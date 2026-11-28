@@ -83,7 +83,10 @@ describe('questionnaireFromParts', () => {
 
 describe('formatQuestionnaireAnswers', () => {
 	for (const [name, answers, answerText] of [
-		['a choice and freeform reasoning', [{ name: 'path', values: ['trace'], freeform: 'I want a concrete example.' }], 'Example trace, I want a concrete example.'],
+		['a choice and freeform reasoning', [{ name: 'path', values: ['trace'], freeform: 'I want a concrete example.' }], 'Example trace\n  Reasoning: I want a concrete example.'],
+		['reasoning with another choice, commas, and a line break (#259)', [{ name: 'path', values: ['trace'], freeform: 'Puzzle, maybe, at first.\nNot now.' }],
+			'Example trace\n  Reasoning: Puzzle, maybe, at first.\nNot now.'],
+		['reasoning without a choice', [{ name: 'path', values: [], freeform: 'I want a concrete example.' }], 'I want a concrete example.'],
 		['the learner skips', [{ name: 'path', values: [], skipped: true }], 'Skipped.'],
 		['no answer for this item', [], 'Skipped.'],
 		['a hint replaces a selection and reasoning', [{ name: 'path', values: ['trace'], freeform: 'ignored', help: 'hint' }], 'Asked for a hint.'],

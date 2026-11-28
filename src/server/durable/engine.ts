@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
 import { historyAdmissionField, inputKind, type Engine, type EngineOptions, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
-import { resolveCardHelp } from './card-hint.ts';
+import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import type { HistoryAdmissions } from './history-admission.ts';
@@ -128,7 +128,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine & { his
 		} catch (error) { await owner.stop(); active.delete(id); throw error; }
 	}
 	return {
-		async submit(id, text, selection, help) {
+		async submit(id, text, selection, help, answer) {
 			const owner = await claim(id);
 			if (!owner) throw new DurableBusyError();
 			try {
@@ -142,10 +142,11 @@ export async function openEngine(options: EngineOptions): Promise<Engine & { his
 				const requestId = randomUUID();
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
+				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
 					entry: { kind: inputKind, data: { requestId, revealConsent: true,
 						...(state.submissions.length === 0 ? { [historyAdmissionField]: true } : {}),
-						...(cardHelp ? { cardHelp } : {}),
+						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const edits = await rejectedTryOnceMoreEdits(owner.root, state.submissions.at(-1), context);
 				const submissionId = edits.length ? await owner.root.commit(async (tx) => {

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { createStreamClient } from '../src/ui/client/conversation-stream.ts';
 import { presentQuestionRetryBodies } from '../src/learning/present-question.ts';
 import { markRevealRetryBodies } from '../src/learning/mark-reveal.ts';
-import { formatQuestionnaireAnswers } from '../src/questionnaire.ts';
+import { cardReasoningLead, formatQuestionnaireAnswers } from '../src/questionnaire.ts';
 import { namespacedConversationId } from '../src/config/session.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { conversationTitle } from '../src/config/conversations.ts';
@@ -26,6 +26,12 @@ const revisedReason = 'Local observation can fail while admitted work continues,
 const baselineAnswer = `Questionnaire answers:\n- What should the client do first when admission is uncertain?: ${baselineChoice}, ${baselineReason}`;
 const comparisonAnswer = `Questionnaire answers:\n- Which observation best distinguishes safe recovery from duplicate work?: ${comparisonChoice}, ${comparisonReason}`;
 const revisedAnswer = `Questionnaire answers:\n- What is your revised recovery action?: ${revisedChoice}, ${revisedReason}`;
+// The browser sends a card's choice and reasoning as fields, so the tutor reads the reasoning on its own line (#259).
+const browserSentAnswers = new Map([
+	[baselineAnswer, baselineAnswer.replace(`, ${baselineReason}`, `${cardReasoningLead}${baselineReason}`)],
+	[comparisonAnswer, comparisonAnswer.replace(`, ${comparisonReason}`, `${cardReasoningLead}${comparisonReason}`)],
+	[revisedAnswer, revisedAnswer.replace(`, ${revisedReason}`, `${cardReasoningLead}${revisedReason}`)],
+]);
 const assistanceText =
 	'A stable submission identifier is evidence that work may continue after the response stream is lost. Rechecking that submission preserves one admission, while resending can create duplicate work. This information was supplied by Socratink.';
 const finalSummary = `Your baseline decision was ${baselineChoice}. Socratink supplied the distinction between losing local observation and losing admitted work. Your revised decision was ${revisedChoice}. This is evidence from this session, not proof of mastery or durable learning.`;
@@ -462,7 +468,7 @@ try {
 		visibleTurns.map(({ role, text }) => ({ role, text })),
 		[
 			{ role: 'You', text: initialMessage },
-			{ role: 'Assistant', text: unboxedBaseline },
+			{ role: 'Assistant', text: '' },
 			{ role: 'You', text: baselineAnswer },
 			{ role: 'Assistant', text: '' },
 			{ role: 'You', text: comparisonAnswer },
@@ -482,7 +488,8 @@ try {
 	assert.deepEqual((await (await fetch(`${origin}${appConfig.conversationsPath}`,
 		{ headers: { cookie: (await mintSessionFixture(origin)).cookie } })).json()).conversations, [],
 		'another learner sees none of it');
-	assert.equal(visibleTurns[1]?.text, unboxedBaseline, 'history cannot unsay the unboxed list');
+	// The corrected reply boxed the listed choices, so the card alone asks them (#163).
+	assert.equal(visibleTurns[1]?.text, '', 'the listed choices show once, on the card');
 	assert.deepEqual(visibleTurns[1]?.questionnaire, baselineCard);
 	assert.deepEqual(visibleTurns[3]?.questionnaire, comparisonCard);
 	assert.deepEqual(visibleTurns[5]?.questionnaire, consent);
@@ -534,7 +541,10 @@ try {
 			{ expectedMessages: [baselineUnknown], text: baselineHint, finishReason: 'stop' },
 			{ expectedMessages: [baselineUnknown, markRevealRetryBodies.requested],
 				tools: [{ id: 'call_unknown_hint', name: 'mark_reveal', arguments: { kind: 'hint' } }], finishReason: 'tool_calls' },
-			...scriptedProviderTurns.slice(2),
+			...scriptedProviderTurns.slice(2).map((turn) => ({
+				...turn,
+				expectedMessages: turn.expectedMessages.map((message) => browserSentAnswers.get(message) ?? message),
+			})),
 		];
 		providerTurns = 0;
 		const { verifyRevealBrowser } = await import('./reveal-browser-smoke.mjs');

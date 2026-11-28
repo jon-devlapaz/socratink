@@ -1,13 +1,13 @@
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
-import type { CardHelpAction } from '../../questionnaire.ts';
+import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 
 export const historyAdmissionField = 'historyAdmission';
 export const inputKind = 'socratink.input';
 
 export type ModelSelection = { provider: string; modelId: string };
 export type CardHelp = CardHelpAction & { target: string };
-export type InputData = { requestId: string; selection?: ModelSelection; revealConsent?: true; [historyAdmissionField]?: true; tryOnceMore?: true; cardHelp?: CardHelp; hintCardFrom?: string };
+export type InputData = { requestId: string; selection?: ModelSelection; revealConsent?: true; [historyAdmissionField]?: true; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string };
 
 /** Older entries stored only the card to show again. That link cannot identify a button press. */
 export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom'>): string | undefined {
@@ -24,9 +24,9 @@ export type ProductTool = {
 };
 export type ProductMessage = {
 	role: 'user' | 'assistant'; submissionId: string; text: string; reasoning?: string;
-	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction };
+	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
 };
-type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; hintCardFrom?: string };
+type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string };
 export type Snapshot = { revision: number; messages: ProductMessage[]; submissions: Submission[] };
 export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;
@@ -44,7 +44,7 @@ export type EngineOptions = {
 	executionMs?: number;
 };
 export type Engine = {
-	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction) => Promise<string>;
+	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer) => Promise<string>;
 	snapshot: (conversationId: string) => Promise<Snapshot>;
 	/** Repeated snapshots of one conversation that read only new commits. Call
 	 * snapshot() one at a time, and close() when done. */

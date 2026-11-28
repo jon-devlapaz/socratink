@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { expect } from 'playwright/test';
 import { assertAccessible } from './browser-accessibility.mjs';
+import { assertFocusCue, readFocusPaint } from './focus-cue-browser.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { conversationTitle } from '../src/config/conversations.ts';
 import { formatSteeringMessage } from '../src/ui/steering.ts';
@@ -225,7 +226,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 	});
 
 	for (const forcedColors of ['none', 'active']) {
-		await check(`keyboard-focus-decoration-${forcedColors}`, async (page, fixture) => {
+		await check(`keyboard-focus-cue-${forcedColors}`, async (page, fixture) => {
 			await page.emulateMedia({ forcedColors });
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.goto(origin);
@@ -235,7 +236,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			const composer = page.locator('#chat');
 			const composerBefore = await readFocusPaint(composer);
 			await page.keyboard.press('Tab');
-			await assertNoFocusDecoration(input, composer, composerBefore);
+			await assertFocusCue(input, composer, composerBefore, 'caret');
 			await page.locator('#menu-trigger').focus();
 			await input.click({ position: { x: 24, y: 20 } });
 			assert.equal(await input.evaluate((node) => node === document.activeElement), true);
@@ -246,14 +247,19 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			const sendBefore = await readFocusPaint(send);
 			await page.keyboard.press('Tab');
 			if (await page.locator('#dictation-toggle:focus').count()) await page.keyboard.press('Tab');
-			await assertNoFocusDecoration(send, send, sendBefore);
+			await assertFocusCue(send, send, sendBefore, 'rule');
+			const trigger = page.locator('#menu-trigger');
+			const triggerBefore = await readFocusPaint(trigger);
+			await page.locator('#main-content').focus();
+			await page.keyboard.press('Shift+Tab');
+			await assertFocusCue(trigger, trigger, triggerBefore, 'rule');
 
 			await page.locator('#menu-trigger').press('Enter');
 			const startOver = page.locator('#start-over');
 			const icon = startOver.locator(':scope > svg');
 			const iconBefore = await readFocusPaint(icon);
 			await page.locator('#sound-toggle').press('Tab');
-			await assertNoFocusDecoration(startOver, icon, iconBefore);
+			await assertFocusCue(startOver, icon, iconBefore, 'rule');
 
 			fixture.mode = 'guest-limit';
 			await page.goto(origin);
@@ -263,14 +269,20 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await choice.waitFor();
 			const choiceBefore = await readFocusPaint(choiceRow);
 			await question.locator('fieldset').press('Tab');
-			await assertNoFocusDecoration(choice, choiceRow, choiceBefore);
+			await assertFocusCue(choice, choiceRow, choiceBefore, 'underline', choiceRow.locator('.questionnaire-choice-label'));
+			const action = question.locator('.questionnaire-button:enabled').first();
+			const actionBefore = await readFocusPaint(action);
+			for (let step = 0; step < 6 && !(await action.evaluate((node) => node === document.activeElement)); step += 1) {
+				await page.keyboard.press('Tab');
+			}
+			await assertFocusCue(action, action, actionBefore, 'underline');
 
 			await page.goto(`${origin}/login.html`);
 			await skipToMain(page);
 			const provider = page.locator('.login-oauth-btn').first();
 			const providerBefore = await readFocusPaint(provider);
 			await page.locator('.login-wordmark').press('Tab');
-			await assertNoFocusDecoration(provider, provider, providerBefore);
+			await assertFocusCue(provider, provider, providerBefore, 'underline', provider.locator(':scope > span'));
 		});
 	}
 
@@ -348,6 +360,25 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await expect(page.getByText('Fresh reply', { exact: true })).toBeVisible();
 			assert.deepEqual(fixture.sent, [formatSteeringMessage('smaller-step'), 'Questionnaire answers:\n- Which step?: Asked for a hint.']);
 			await expect(page.locator('.chat-gate-card')).toHaveCount(0);
+		});
+	}
+
+	for (const width of [390, 1280]) {
+		// A guest sees how many turns are left before the sign-in wall (#185).
+		await check(`guest-turns-left-${width}`, async (page, fixture) => {
+			fixture.userKind = 'guest';
+			fixture.guestTurns = width === 390 ? 9 : 10;
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto(origin);
+			const notice = page.locator('#guest-turns-notice');
+			await expect(notice).toBeEmpty();
+			await send(page, 'A guest question');
+			await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
+			await expect(notice).toHaveText(width === 390 ? '1 guest turn left.' : 'You’ve used your guest turns. Sign in to keep learning.');
+			await expect(notice).toBeVisible();
+			await expect(page.locator('#message')).toBeEnabled();
+			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+			if (width === 390) await assertAccessible(page, 'Guest turns left');
 		});
 	}
 
@@ -820,18 +851,6 @@ async function assertIntroLayout(page) {
 	assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Page fits the phone width');
 }
 
-async function readFocusPaint(locator) {
-	return locator.evaluate(async (node) => {
-		await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {})));
-		const style = getComputedStyle(node);
-		return {
-			backgroundColor: style.backgroundColor,
-			borderColor: style.borderColor,
-			boxShadow: style.boxShadow,
-		};
-	});
-}
-
 async function selectReplyWord(page) {
 	await page.getByText('What would you check?', { exact: true }).evaluate(node => {
 		const range = document.createRange();
@@ -840,14 +859,6 @@ async function selectReplyWord(page) {
 		getSelection().removeAllRanges();
 		getSelection().addRange(range);
 	});
-}
-
-async function assertNoFocusDecoration(control, paintTarget, before) {
-	assert.equal(await control.evaluate((node) => node.matches(':focus-visible')), true,
-		`${control} receives keyboard focus`);
-	assert.equal(await control.evaluate((node) => getComputedStyle(node).outlineStyle), 'none',
-		`${control} has no focus outline`);
-	assert.deepEqual(await readFocusPaint(paintTarget), before, `${paintTarget} keeps its fill, border, and shadow on keyboard focus`);
 }
 
 async function skipToMain(page) {
@@ -934,7 +945,7 @@ function createServices(origin, session) {
 				const known = fixture.conversations.find((row) => row.id === id);
 				if (known) known.updatedAt = updatedAt;
 				else fixture.conversations.push({ id, title: conversationTitle(route.request().postDataJSON().body), updatedAt });
-				return json({ submissionId }, 202);
+				return json({ submissionId }, 202, fixture.guestTurns === undefined ? {} : { 'X-Socratink-Guest-Turns': String(fixture.guestTurns++) });
 			}
 			if (!url.pathname.endsWith('/events')) {
 				if (fixture.mode === 'guest-limit') return json({ messages: [{

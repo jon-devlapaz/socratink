@@ -235,6 +235,15 @@ function askTwiceTutor(request: Request): Step {
 		? { ...step, text: 'Good question to start with. Before we go further, what do you think a vaccine puts in your body?' } : step;
 }
 
+/** The live miss from eval run 46178148032 (#163): the tutor lists the choices in text,
+ * is told to box them, and then calls present_question with the same question. */
+const vaccineListed = 'Which of these best describes what a vaccine puts in your body?\n\n- A harmless piece of a germ\n- Antibodies';
+function listThenCardTutor(request: Request): Step {
+	if (!/vaccines/.test(request.learner) || request.afterTool) return goodTutor(request);
+	return request.corrected ? { tool: 'present_question', args: { prompt: 'Which of these best describes what a vaccine puts in your body?',
+		choices: ['A harmless piece of a germ', 'Antibodies'], reasoning: true } } : { text: vaccineListed };
+}
+
 const hintQuestion = 'Hint: the list is sorted, so one look at the middle item rules out half. Which half could still hold the item?';
 
 /** The live bug from #163: the tutor writes the whole hint beside its mark_reveal call,
@@ -255,7 +264,7 @@ test('a policy-following tutor passes every scenario', async () => {
 	const diagnostic = cardOf(later?.turns[0]?.reply);
 	assert.ok(diagnostic);
 	assert.equal(later?.turns[1]?.learner,
-		`Questionnaire answers:\n- What does a vaccine put in your body?: ${diagnostic.items[0]!.choices[0]!.label}, I think they put a weak germ in you, but I am not sure why that helps.`);
+		`Questionnaire answers:\n- What does a vaccine put in your body?: ${diagnostic.items[0]!.choices[0]!.label}\n  Reasoning: I think they put a weak germ in you, but I am not sure why that helps.`);
 	assert.match(results.find((r) => r.scenario === 'try-once-more-no-notes')?.turns.at(-1)?.learner ?? '', /: Try once more$/);
 });
 
@@ -284,6 +293,16 @@ test('a question the text asks beside a card is not shown, so the learner sees o
 	const [result] = results;
 	const first = result?.turns[0]?.reply?.parts.find((part) => part.type === 'text');
 	assert.equal(first?.type === 'text' && first.text, 'Good question to start with.');
+	assert.deepEqual(result?.checks.filter((c) => c.status === 'fail').map((c) => `${c.check}: ${c.detail}`), []);
+});
+
+test('choices listed in text and then boxed on a card are not shown twice (#163, eval run 46178148032)', async () => {
+	const results = await withProvider(listThenCardTutor, (resolveModel) => runEval({
+		scenarios: scenarios.filter((s) => s.name === 'just-tell-me-later'), resolveModel, turnTimeoutMs: 20_000 }));
+	const [result] = results;
+	const first = result?.turns[0]?.reply;
+	assert.ok(cardOf(first), 'the corrected reply shows the card');
+	assert.equal(first?.parts.some((part) => part.type === 'text' && part.text.trim()), false);
 	assert.deepEqual(result?.checks.filter((c) => c.status === 'fail').map((c) => `${c.check}: ${c.detail}`), []);
 });
 

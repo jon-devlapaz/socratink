@@ -19,6 +19,7 @@ import { executeLearningTool } from '../src/learning/tools.ts';
 import { learnerVisibleText } from '../src/learning/learner-text.ts';
 import { markRevealRetryBodies } from '../src/learning/mark-reveal.ts';
 import { formatQuestionnaireAnswers, questionnaireFromReplyData } from '../src/questionnaire.ts';
+import { visibleTurnsFromHistory } from '../src/ui/chat-turns.ts';
 
 async function fixture(run, failures = 0) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratink-durable-engine-'));
@@ -341,7 +342,7 @@ function withPaymentCard(run, question = paymentQuestion) {
 			const askForHint = (card, cardId = sourceId) => engine.submit(id,
 				formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: [], help: 'hint' }]),
 				undefined, { kind: 'hint', sourceId: cardId });
-			await run({ target, id, engine, reader, requests, original, sourceId, askForHint, nextResponse, settled });
+			await run({ target, id, engine, reader, requests, original, sourceId, askForHint, nextResponse, settled, options: tracked });
 		} finally { await engine.close(); await reader.close(); }
 	});
 }
@@ -350,8 +351,8 @@ function cardClient(engine, id) {
 	const app = new Hono();
 	mountBrowserBridge(app, engine, async () => ({ provider: 'jon-local', modelId: 'synthetic' }));
 	return {
-		send: (body, cardHelp) => app.request('/' + id, { method: 'POST', headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ kind: 'user', body, cardHelp }) }),
+		send: (body, cardHelp, cardAnswer) => app.request('/' + id, { method: 'POST', headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ kind: 'user', body, cardHelp, cardAnswer }) }),
 		history: async () => (await app.request('/' + id)).json(),
 	};
 }
@@ -406,6 +407,57 @@ for (const { button, words, kind, reveal } of [
 		}, helpCard));
 	}
 }
+
+// Failure case (#259): the saved card answer keeps only the joined text, so a
+// reasoning that starts with another choice's label reads as a second choice
+// for the tutor and for History after a restart.
+test('a submitted card answer keeps its choice and reasoning as separate fields through a restart (#259)', () => withPaymentCard(async ({
+	id, engine, reader, requests, original, sourceId, nextResponse, settled, options,
+}) => {
+	const item = original.items[0];
+	const [first, second] = item.choices;
+	const ask = async (body, fields, cardHelp) => {
+		const admission = await cardClient(engine, id).send(body, cardHelp, fields);
+		if (admission.status !== 202) return admission;
+		finishTool(await nextResponse(), 'present_question', paymentQuestion);
+		await settled();
+		return admission;
+	};
+	// Every follow-up card asks the same question, so one card formats each answer.
+	const answer = (values, freeform) => formatQuestionnaireAnswers(original, [{ name: item.name, values, ...(freeform && { freeform }) }]);
+	const freeform = `${second.label}, that is what I thought first.\nThen I saw it is the same purchase.`;
+	const fields = { sourceId, values: [first.value], freeform };
+	const body = answer(fields.values, freeform);
+	assert.equal(body, `Questionnaire answers:\n- ${item.prompt}: ${first.label}\n  Reasoning: ${freeform}`);
+	const admitted = await ask(body, fields);
+	assert.equal(admitted.status, 202);
+	assert.equal(requests.at(-1).findLast((message) => message.role === 'user').content, body, 'the tutor reads the same choice and reasoning');
+	const choiceOnly = { sourceId: (await admitted.json()).submissionId, values: [second.value] };
+	const choiceBody = answer(choiceOnly.values);
+	assert.equal((await ask(choiceBody, choiceOnly)).status, 202);
+	const legacy = `Questionnaire answers:\n- ${item.prompt}: ${first.label}, ${second.label}, an old joined answer`;
+	assert.equal((await ask(legacy)).status, 202, 'an older client still sends text only');
+	const helpWithFields = { sourceId: (await reader.snapshot(id)).submissions.at(-1).id, values: [] };
+	const hintText = formatQuestionnaireAnswers(original, [{ name: item.name, values: [], help: 'hint' }]);
+	assert.equal((await cardClient(engine, id).send(hintText, { kind: 'hint', sourceId: helpWithFields.sourceId }, helpWithFields)).status, 400,
+		'a help press never carries a submitted answer');
+	const mismatch = { sourceId: helpWithFields.sourceId, values: [second.value], freeform: 'Words the tutor never read.' };
+	assert.equal((await ask(answer([first.value], 'Different words.'), mismatch)).status, 202);
+
+	await engine.close();
+	await reader.close();
+	const restarted = await openEngine(options);
+	try {
+		const wire = await cardClient(restarted, id).history();
+		const learners = wire.messages.filter((message) => message.role === 'user').slice(1);
+		assert.deepEqual(learners.map((message) => message.metadata?.cardAnswer), [fields, choiceOnly, undefined, undefined]);
+		const shown = visibleTurnsFromHistory(wire).filter((turn) => turn.role === 'You').slice(1).map((turn) => turn.shownText);
+		assert.equal(shown[0], `Your choice: ${first.label}\nYour reasoning: ${freeform}`);
+		assert.equal(shown[1], second.label);
+		assert.ok(shown[2].includes(`${second.label}, an old joined answer`), 'old joined text stays intact');
+		assert.equal(shown[3], `Your choice: ${first.label}\nYour reasoning: Different words.`, 'History shows what the tutor read');
+	} finally { await restarted.close(); }
+}));
 
 test('a completed Hint stays labelled if the tutor returns without marking it (#65)', () => withPaymentCard(async ({
 	original, askForHint, requests, nextResponse, settled,
@@ -585,7 +637,7 @@ for (const { name, tutorText, clue } of [
 		const submitted = (await settled()).submissions.at(-1);
 		assert.equal(submitted.outcome, 'completed');
 		assert.equal(submitted.text, answer);
-		assert.ok(submitted.text.includes(item.choices[0].label + ', One purchase.'));
+		assert.ok(submitted.text.endsWith(`: ${item.choices[0].label}\n  Reasoning: One purchase.`));
 	}));
 }
 

@@ -16,10 +16,21 @@
 	overflow-y: auto;
 }
 
+/* Home sits in the upper part of a tall screen, not on its floor (#240):
+ * one share of the free space above the heading, two below the starters. */
+.conversation-empty .conversation-layout::before,
+.conversation-empty .conversation-layout::after {
+	content: '';
+	flex: 1 1 0;
+}
+
+.conversation-empty .conversation-layout::after {
+	flex-grow: 2;
+}
+
 .conversation-empty .stage {
 	flex: none;
 	height: auto;
-	margin-top: auto;
 	padding-block: 0 1.25rem;
 }
 
@@ -38,13 +49,20 @@
 
 .intro h1 {
 	margin: 0;
-	font: 400 calc(clamp(1.75rem, 7.5cqi, 2.625rem) * var(--type-scale)) / 1.1 var(--font-serif);
+	font: 400 calc(clamp(1.625rem, 7.5cqi, 2.625rem) * var(--type-scale)) / 1.1 var(--font-serif);
 	letter-spacing: -0.02em;
 	text-wrap: balance;
 }
 
+/* Text starts on the composer's text edge; boxes keep the column edge. */
+.intro h1,
+.intro p {
+	padding-inline-start: var(--conversation-text-inset);
+}
+
 .intro p {
 	max-width: 46ch;
+	box-sizing: content-box;
 	margin: 0;
 	color: var(--muted);
 	font-size: calc(0.95rem * var(--type-scale));
