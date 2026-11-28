@@ -1,6 +1,6 @@
-import type { CardHelpAction } from '../questionnaire.ts';
+import type { CardAnswer, CardHelpAction } from '../questionnaire.ts';
 
-export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; sendId?: string };
+export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; sendId?: string };
 export type WireSendLookup = { kind: 'recover_send'; sendId: string };
 
 export function isSendId(value: unknown): value is string {
@@ -22,7 +22,7 @@ export type WireMessage = {
 	display: 'visible';
 	submissionId?: string;
 	parts: WirePart[];
-	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction };
+	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
 };
 
 export type WireSettlement = {

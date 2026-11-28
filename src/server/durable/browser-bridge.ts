@@ -1,7 +1,7 @@
 import type { Hono } from 'hono';
 import { isSendId } from '../../config/chat-wire.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
-import { isCardHelpAction } from '../../questionnaire.ts';
+import { isCardAnswer, isCardHelpAction } from '../../questionnaire.ts';
 import { InvalidCardActionError } from './card-hint.ts';
 import type { Engine, ModelSelection } from './contract.ts';
 import { AdmissionPendingError, DurableBusyError } from './engine.ts';
@@ -32,6 +32,10 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Prom
 		if (message.cardHelp !== undefined && !isCardHelpAction(message.cardHelp)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown question card action.' } }, 400);
 		}
+		// A help press asks for help instead of answering, so it never carries an answer.
+		if (message.cardAnswer !== undefined && (!isCardAnswer(message.cardAnswer) || message.cardHelp !== undefined)) {
+			return c.json({ error: { type: 'invalid_message', message: 'Unknown question card answer.' } }, 400);
+		}
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
 		let replay = Boolean(sendId);
@@ -41,7 +45,7 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Prom
 				if (refusal) throw new GuestTurnRefused();
 				replay = false;
 				return select();
-			}, message.cardHelp, sendId);
+			}, message.cardHelp, sendId, message.cardAnswer);
 			return c.json({ submissionId }, replay ? 200 : 202);
 		} catch (error) {
 			if (error instanceof GuestTurnRefused && refusal) return c.json({ error: refusal }, 403);

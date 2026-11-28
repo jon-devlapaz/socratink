@@ -255,7 +255,7 @@ test('a policy-following tutor passes every scenario', async () => {
 	const diagnostic = cardOf(later?.turns[0]?.reply);
 	assert.ok(diagnostic);
 	assert.equal(later?.turns[1]?.learner,
-		`Questionnaire answers:\n- What does a vaccine put in your body?: ${diagnostic.items[0]!.choices[0]!.label}, I think they put a weak germ in you, but I am not sure why that helps.`);
+		`Questionnaire answers:\n- What does a vaccine put in your body?: ${diagnostic.items[0]!.choices[0]!.label}\n  Reasoning: I think they put a weak germ in you, but I am not sure why that helps.`);
 	assert.match(results.find((r) => r.scenario === 'try-once-more-no-notes')?.turns.at(-1)?.learner ?? '', /: Try once more$/);
 });
 

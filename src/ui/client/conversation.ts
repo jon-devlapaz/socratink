@@ -9,7 +9,7 @@ import {
 } from '../../config/chat-wire.ts';
 import { appConfig } from '../../config/app.config.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
-import type { CardHelpAction } from '../../questionnaire.ts';
+import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import { assistantTurnHasVisibleContent } from '../assistant-text.ts';
 import { applyToolStreamEvent, type DisplayedToolCall } from '../tool-state.ts';
 import {
@@ -86,6 +86,7 @@ type PendingRequest = {
 	sendId?: string;
 	onAdmitted?: (admission: WireAdmission) => void;
 	cardHelp?: CardHelpAction;
+	cardAnswer?: CardAnswer;
 	controller: AbortController;
 	admission?: SubmissionReference;
 	canceling: boolean;
@@ -215,7 +216,7 @@ export class ChatRequestCoordinator {
 		this.onEvent?.(event);
 	}
 
-	start(text: string, { cardHelp, onAdmitted }: { cardHelp?: CardHelpAction; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
+	start(text: string, { cardHelp, cardAnswer, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
 		if (this.state.kind === 'terminal') {
 			this.pending = undefined;
 			this.state = { kind: 'idle' };
@@ -229,6 +230,7 @@ export class ChatRequestCoordinator {
 		const pending: PendingRequest = {
 			text,
 			cardHelp,
+			cardAnswer,
 			sendId: randomId(),
 			onAdmitted,
 			controller: new AbortController(),
@@ -368,7 +370,8 @@ export class ChatRequestCoordinator {
 		this.streamTools.length = 0;
 		try {
 			const admission = await this.conversation.send({
-				message: { kind: 'user', body: pending.text, sendId: pending.sendId, ...(pending.cardHelp && { cardHelp: pending.cardHelp }) },
+				message: { kind: 'user', body: pending.text, sendId: pending.sendId,
+					...(pending.cardHelp && { cardHelp: pending.cardHelp }), ...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }) },
 			});
 			this.confirmAdmission(pending, admission);
 			if (pending.canceling) return pending.cancelResult.promise;
