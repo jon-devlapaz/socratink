@@ -8,7 +8,10 @@ import { feedbackExtension } from './feedback-extension.ts';
 import { readSnapshot } from './projection.ts';
 import { conversationModels, modelRef, providerHttpStatus } from './provider.ts';
 import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
+import { steeringMessages } from '../../config/chat-message.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
+
+const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
 export class DurableBusyError extends Error {
 	constructor() { super('This conversation is busy.'); this.name = 'DurableBusyError'; }
@@ -138,12 +141,14 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					run(id, owner, Number(pending.id) as SubmissionId);
 					throw new DurableBusyError();
 				}
-				// The same words right after a completed turn usually mean the browser lost the
-				// first send's receipt (#257). Count it to learn whether that happens.
+				// The same typed words right after a completed, visible reply usually mean the
+				// browser lost the first send's receipt (#257). Count it to learn whether that
+				// happens. Steering buttons repeat by design, and the browser retries a reply it
+				// shows as empty, so neither counts.
 				const last = state.submissions.at(-1);
-				if (!help && !answer && last?.outcome === 'completed' && last.text === text) {
-					report('repeated_send', { conversationId: id, submissionId: last.id });
-				}
+				const repeated = !help && !answer && last?.outcome === 'completed' && last.text === text
+					&& !steeringTexts.has(text) && state.messages.some((message) => message.role === 'assistant'
+						&& message.submissionId === last.id && (message.text.trim() || message.tools?.length || Object.keys(message.data ?? {}).length));
 				const requestId = randomUUID();
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
@@ -159,6 +164,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					return submitted;
 				}, context) : (await owner.root.submit(input, context)).id;
 				run(id, owner, submissionId);
+				if (repeated) report('repeated_send', { conversationId: id, submissionId: last.id });
 				return String(submissionId);
 			} catch (error) {
 				if (!owner.done) { await owner.stop(); active.delete(id); }

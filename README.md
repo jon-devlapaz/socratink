@@ -186,10 +186,12 @@ fixed reason, such as `runtime: invalid JSON` or `requests: non-OK HTTP status`.
 If no read fails, the monitor omits this field. `failures` counts each fixed
 category from the app's `socratink_failure` lines, such as
 `conversation_index_failed` (a History write failed) or `repeated_send` (the same
-words right after a completed turn, the usual sign of a lost receipt). Each run
-names categories only from its newest 10 minutes, so a line counts about once
-across runs. `repeated_send` is a signal for error analysis, not an outage, so it
-never fails the run. It never copies Vercel error
+typed words right after a completed, visible reply, the usual sign of a lost
+receipt; steering buttons and retries of an empty reply do not count). Counts are
+keyed by fixed 10-minute buckets that ended inside the run's 45-minute read.
+Several runs report the same bucket with the same count, so a total takes one
+value per bucket. `repeated_send` is a signal for error analysis, not an outage,
+so it never fails the run. It never copies Vercel error
 bodies, request paths, learner text, or credentials into public Actions logs.
 
 Pi emits the same failure categories for model retries and interrupted turns.

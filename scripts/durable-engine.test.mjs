@@ -897,5 +897,15 @@ test('the same words right after a completed turn are counted as a repeated send
 		await until(() => engine.snapshot(id), (value) => value.submissions.at(-1)?.outcome === 'aborted');
 		await turn('Stop this.');
 		assert.deepEqual(reports, [['repeated_send', first]], 'a new topic or a retry after Cancel is not a repeat');
+		const settled = () => until(() => engine.snapshot(id), (value) => value.submissions.at(-1)?.outcome === 'completed');
+		await settled();
+		await turn(steeringMessages['smaller-step']);
+		await settled();
+		await turn(steeringMessages['smaller-step']);
+		await settled();
+		await turn('Explain tides.', (response) => finish(response, ''));
+		await settled();
+		await turn('Explain tides.');
+		assert.deepEqual(reports, [['repeated_send', first]], 'a steering button pressed twice, or a retry after an empty reply, is not a repeat');
 	} finally { await engine.close(); }
 }));
