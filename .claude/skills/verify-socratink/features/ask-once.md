@@ -6,6 +6,7 @@ A tutor reply with a question card asks one question: the card's. When the tutor
 
 - `ask-once-settled`: the settled reply keeps `Each check halves the list.`, shows the card prompt, and does not show the text question.
 - `ask-once-reloaded`: the same after a reload, from the server's history.
+- `ask-once-listed`: a reply that lists its choices in text (`LISTTWICE`) is corrected and boxed; the learner sees the feedback and the card, not the listed question or choices, settled and after a reload.
 
 ## How to get to it (user POV)
 
