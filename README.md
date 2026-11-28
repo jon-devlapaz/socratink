@@ -181,8 +181,10 @@ pages or truncated messages.
 Enable email notifications for failed Actions runs in your GitHub settings.
 The application logs constant failure categories for failed chat submissions
 and recovery failures, including failures after an HTTP 202 admission. The
-monitor publishes counts only; it never copies Vercel error bodies, request
-paths, learner text, or credentials into public Actions logs.
+monitor publishes counts. For each failed read, `readFailureReasons` lists a
+fixed reason, such as `runtime: invalid JSON` or `requests: non-OK HTTP status`.
+If no read fails, the monitor omits this field. It never copies Vercel error
+bodies, request paths, learner text, or credentials into public Actions logs.
 
 Pi emits the same failure categories for model retries and interrupted turns.
 Provider error bodies are not logged. Request failures get a generic response.
