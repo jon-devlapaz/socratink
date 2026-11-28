@@ -183,7 +183,16 @@ The application logs constant failure categories for failed chat submissions
 and recovery failures, including failures after an HTTP 202 admission. The
 monitor publishes counts. For each failed read, `readFailureReasons` lists a
 fixed reason, such as `runtime: invalid JSON` or `requests: non-OK HTTP status`.
-If no read fails, the monitor omits this field. It never copies Vercel error
+If no read fails, the monitor omits this field. `failures` counts each fixed
+category from the app's `socratink_failure` lines, such as
+`conversation_index_failed` (a History write failed) or `repeated_send` (the same
+typed words right after a completed, visible reply, the usual sign of a lost
+receipt; steering buttons and retries of an empty reply do not count). Counts are
+keyed by fixed 10-minute buckets that ended inside the run's 45-minute read, so
+every run that ends 10 to 45 minutes after a bucket starts reports it. For a
+total, take the largest count per bucket across runs: a partial read reports
+less, and a gap of 35 minutes or more between runs loses a bucket. `repeated_send` is a signal for error analysis, not an outage,
+so it never fails the run. It never copies Vercel error
 bodies, request paths, learner text, or credentials into public Actions logs.
 
 Pi emits the same failure categories for model retries and interrupted turns.

@@ -19,7 +19,7 @@ const missingRows = () => Response.json({ hasMoreRows: false });
 const oversized = () => new Response(new Uint8Array(4 * 1024 * 1024 + 1));
 
 function assertResult(result, counts, exitCode, readFailureReasons) {
-	assert.deepEqual(result, { counts: { ...zero, ...counts }, exitCode, readFailureReasons });
+	assert.deepEqual(result, { counts: { ...zero, ...counts }, exitCode, readFailureReasons, failures: {} });
 }
 
 const cases = [

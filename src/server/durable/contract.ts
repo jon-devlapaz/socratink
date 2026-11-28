@@ -38,7 +38,7 @@ export type EngineOptions = {
 	target: DatabaseTarget;
 	resolveModel: (conversationId: string, selection?: ModelSelection) => Promise<ModelConfig>;
 	keepAlive?: (promise: Promise<void>) => void;
-	report?: (category: 'submission_failed' | 'submission_recovery', detail: FailureDetail) => void;
+	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
 };

@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import { appConfig } from '../config/app.config.ts';
 import type { FailureDetail, TurnRecord } from './durable/contract.ts';
 
-type FailureCategory = 'submission_failed' | 'submission_recovery' | 'request_failed' | 'conversation_index_failed' | 'probe_failed';
+/** Every category the runtime monitor may name. A category is a fixed word, never learner text. */
+export const failureCategories = ['submission_failed', 'submission_recovery', 'request_failed', 'conversation_index_failed',
+	'probe_failed', 'repeated_send'] as const;
+type FailureCategory = typeof failureCategories[number];
 
 /** One error line per failure. It names the hashed session, submission, model and
  * provider status where known, so it joins its socratink_turn line, and never
