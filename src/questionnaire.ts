@@ -152,6 +152,27 @@ export function isCardHelpAction(value: unknown): value is CardHelpAction {
 	return v.is(CardHelpActionSchema, value);
 }
 
+const CardAnswerSchema = v.strictObject({
+	sourceId: v.pipe(v.string(), v.regex(/\S/)),
+	values: v.pipe(v.array(v.pipe(v.string(), v.maxLength(120))), v.maxLength(8)),
+	freeform: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(16_000))),
+});
+/** What the learner submitted on the card that `sourceId` replied with, kept
+ * apart from the text the tutor reads (#259). */
+export type CardAnswer = v.InferOutput<typeof CardAnswerSchema>;
+
+export function isCardAnswer(value: unknown): value is CardAnswer {
+	return v.is(CardAnswerSchema, value);
+}
+
+/** Whether the fields can answer this card: known choices, one for a single-choice card, reasoning only where it asks. */
+export function cardAnswerFits(card: QuestionnaireDefinition, { values, freeform }: CardAnswer): boolean {
+	const item = card.items[0];
+	return card.kind !== 'reveal-consent' && item !== undefined && new Set(values).size === values.length
+		&& values.every((value) => item.choices.some((choice) => choice.value === value))
+		&& (item.multiple || values.length <= 1) && (freeform === undefined || item.input !== undefined);
+}
+
 export type QuestionnaireAnswer = {
 	name: string;
 	values: string[];
@@ -181,6 +202,8 @@ export function questionnaireFromParts(
 }
 
 const questionnaireDataName = 'questionnaire';
+/** Reasoning sent beside a choice starts its own line, so it never reads as another choice (#259). */
+export const cardReasoningLead = '\n  Reasoning: ';
 export const questionnaireAnswerPrefix = 'Questionnaire answers:';
 export const questionnaireToolName = 'present_question';
 
@@ -200,6 +223,7 @@ export function formatQuestionnaireAnswers(
 		const labels = answer.values.map(
 			(value) => item.choices.find((choice) => choice.value === value)?.label ?? value,
 		);
+		if (answer.freeform && labels.length) return `- ${item.prompt}: ${labels.join(', ')}${cardReasoningLead}${answer.freeform}`;
 		if (answer.freeform) labels.push(answer.freeform);
 		return `- ${item.prompt}: ${labels.join(', ')}`;
 	});

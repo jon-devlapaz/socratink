@@ -75,10 +75,12 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 	const text = entry.model?.map(messageText).join('') ?? '';
 	snapshot.submissions.push({ id: submissionId, text, ...settlement(record),
 		...(data.cardHelp ? { cardHelp: data.cardHelp } : {}),
+		...(data.cardAnswer ? { cardAnswer: data.cardAnswer } : {}),
 		...(data.hintCardFrom ? { hintCardFrom: data.hintCardFrom } : {}),
 		...(data.tryOnceMore ? { tryOnceMore: true } : {}) });
 	snapshot.messages.push({ role: 'user', submissionId, text,
-		...(data.cardHelp && { metadata: { cardHelp: { kind: data.cardHelp.kind, sourceId: data.cardHelp.sourceId } } }) });
+		...(data.cardHelp && { metadata: { cardHelp: { kind: data.cardHelp.kind, sourceId: data.cardHelp.sourceId } } }),
+		...(data.cardAnswer && { metadata: { cardAnswer: data.cardAnswer } }) });
 	const assistant: ProductMessage = { role: 'assistant', submissionId, text: '' };
 	snapshot.messages.push(assistant);
 	return assistant;

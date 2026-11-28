@@ -1,7 +1,7 @@
 import { steeringMessages } from '../../config/chat-message.ts';
 import { cardHintText, learnerVisibleText } from '../../learning/learner-text.ts';
 import { displayedChoices } from '../../learning/tools.ts';
-import { formatQuestionnaireAnswers, questionnaireFromReplyData, sameQuestion, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireItem } from '../../questionnaire.ts';
+import { cardAnswerFits, formatQuestionnaireAnswers, questionnaireFromReplyData, sameQuestion, type CardAnswer, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireItem } from '../../questionnaire.ts';
 import { revealFromReply } from '../../reveal.ts';
 import { hintCardSource, type CardHelp, type ProductMessage, type Snapshot } from './contract.ts';
 
@@ -26,6 +26,23 @@ export function resolveCardHelp(snapshot: Snapshot, text: string, { kind, source
 		}
 	}
 	throw new InvalidCardActionError();
+}
+
+/** Keep a submitted answer's fields only when they answer the card visible at
+ * admission and match the text the tutor reads. Otherwise the text stands alone, as before (#259). */
+export function resolveCardAnswer(snapshot: Snapshot, text: string, answer: CardAnswer): CardAnswer | undefined {
+	const last = snapshot.submissions.at(-1);
+	if (last?.cardAnswer?.sourceId === answer.sourceId && last.text === text
+		&& (last.outcome === 'failed' || last.outcome === 'aborted')) {
+		return last.cardAnswer;
+	}
+	const reply = snapshot.messages.at(-1);
+	if (last?.id !== answer.sourceId || last.outcome !== 'completed' || reply?.role !== 'assistant' || reply.submissionId !== answer.sourceId) return;
+	const card = questionnaireFromReplyData(reply.data);
+	const item = card?.items[0];
+	if (!card || !item || !cardAnswerFits(card, answer)) return;
+	const fields = { sourceId: answer.sourceId, values: [...answer.values], ...(answer.freeform !== undefined && { freeform: answer.freeform }) };
+	return text === formatQuestionnaireAnswers(card, [{ name: item.name, values: fields.values, freeform: fields.freeform }]) ? fields : undefined;
 }
 
 /** Keep the card without its temporary empty-clue notice for a later click. */

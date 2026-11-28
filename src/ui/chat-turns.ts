@@ -4,10 +4,13 @@ import { modelRouteLabel } from '../config/model-route.ts';
 import { assistantTurnHasVisibleContent } from './assistant-text.ts';
 import { learnerVisibleText } from '../learning/learner-text.ts';
 import {
+	cardReasoningLead,
 	questionnaireAnswerPrefix,
 	questionnaireFromParts,
 	sameQuestion,
+	type CardAnswer,
 	type CardHelpAction,
+	type QuestionnaireAnswer,
 	type QuestionnaireDefinition,
 	type QuestionnaireHelp,
 	type QuestionnaireItem,
@@ -30,6 +33,7 @@ export type DisplayedTurn = {
 	text: string;
 	learnerKind?: LearnerTurnKind;
 	cardHelp?: CardHelpAction;
+	cardAnswer?: CardAnswer;
 	/** What a learner turn shows when its sent text is a message for the tutor. */
 	shownText?: string;
 	questionnaire?: QuestionnaireDefinition;
@@ -61,16 +65,20 @@ export function displayedAssistantTurn(input: {
 
 /** Shows a learner turn in the learner's own words. A card answer drops the
  * protocol header and the question it answers; a steering control shows its
- * short line. `text` stays exactly what was sent. */
-export function displayedLearnerTurn(text: string, answered?: QuestionnaireDefinition, cardHelp?: CardHelpAction): DisplayedTurn {
+ * short line. `text` stays exactly what was sent. Saved answer fields show as
+ * submitted; older text-only answers are read from the text (#259). */
+export function displayedLearnerTurn(text: string, answered?: QuestionnaireDefinition, cardHelp?: CardHelpAction,
+	cardAnswer?: CardAnswer): DisplayedTurn {
 	if (cardHelp) return { role: 'You', text, cardHelp, shownText: cardHelpText[cardHelp.kind] };
 	if (text.startsWith(questionnaireAnswerPrefix)) {
+		const fields = cardAnswer && shownFields(cardAnswer, answered?.items[0]);
 		const answers = answered && answersByPrompt(text, answered) || answerLines(text, answered);
 		return {
 			role: 'You',
 			text,
 			learnerKind: 'questionnaire-reply',
-			shownText: answers.map(({ answer, item }) => shownAnswer(answer, item)).join('\n'),
+			...(cardAnswer && { cardAnswer }),
+			shownText: fields ?? answers.map(({ answer, item }) => shownAnswer(answer, item)).join('\n'),
 		};
 	}
 	if (text.startsWith(steeringPrefix)) {
@@ -84,12 +92,12 @@ export function displayedLearnerTurn(text: string, answered?: QuestionnaireDefin
 	return { role: 'You', text };
 }
 
-type CardAnswer = { answer: string; item?: QuestionnaireItem };
+type SentAnswer = { answer: string; item?: QuestionnaireItem };
 
 /** Each card answer, read against the card's full prompts so a prompt with line breaks stays whole. */
-function answersByPrompt(text: string, answered: QuestionnaireDefinition): CardAnswer[] | undefined {
+function answersByPrompt(text: string, answered: QuestionnaireDefinition): SentAnswer[] | undefined {
 	let rest = text.slice(questionnaireAnswerPrefix.length);
-	const answers: CardAnswer[] = [];
+	const answers: SentAnswer[] = [];
 	for (const [index, item] of answered.items.entries()) {
 		const head = `\n- ${item.prompt}: `;
 		if (!rest.startsWith(head)) return undefined;
@@ -103,7 +111,7 @@ function answersByPrompt(text: string, answered: QuestionnaireDefinition): CardA
 	return rest ? undefined : answers;
 }
 
-function answerLines(text: string, answered?: QuestionnaireDefinition): CardAnswer[] {
+function answerLines(text: string, answered?: QuestionnaireDefinition): SentAnswer[] {
 	return text.slice(questionnaireAnswerPrefix.length).trim().split('\n').map((line) => {
 		const answer = line.replace(/^- /, '');
 		const item = answered?.items.find((candidate) => answer.startsWith(`${candidate.prompt}: `));
@@ -111,13 +119,37 @@ function answerLines(text: string, answered?: QuestionnaireDefinition): CardAnsw
 	});
 }
 
-/** The sent answer joins the chosen labels and the learner's reasoning with ", ".
+/** The fields a card sent with its answer, which the tutor read as the same choice and reasoning. */
+export function submittedCardAnswer(turn: DisplayedTurn, answer: QuestionnaireAnswer | undefined): CardAnswer | undefined {
+	if (!answer || answer.help || answer.skipped || !turn.submissionId || turn.questionnaire?.kind === 'reveal-consent') return undefined;
+	return { sourceId: turn.submissionId, values: answer.values, ...(answer.freeform && { freeform: answer.freeform }) };
+}
+
+function shownFields({ values, freeform }: CardAnswer, item?: QuestionnaireItem): string | undefined {
+	const chosen = values.map((value) => item?.choices.find((choice) => choice.value === value)?.label);
+	if (!item || !chosen.every((label): label is string => label !== undefined)) return undefined;
+	if (!freeform) return chosen.join(', ');
+	return chosen.length ? labelledAnswer(chosen, freeform, item) : freeform;
+}
+
+function labelledAnswer(chosen: readonly string[], reasoning: string, item: QuestionnaireItem): string {
+	return `${chosen.length > 1 ? 'Your choices' : 'Your choice'}: ${chosen.join(', ')}\n${item.input?.label ?? 'Your reasoning'}: ${reasoning}`;
+}
+
+/** Older answers join the chosen labels and the learner's reasoning with ", ".
  * Show the choice and the reasoning as two labelled lines (#241). A
  * single-choice card has at most one label, so its reasoning may start with
- * another label and stays as typed (#259). */
+ * another label and stays as typed. On a multiple-choice card a second label
+ * may be the start of the reasoning, so that old answer shows intact (#259).
+ * Newer answers put the reasoning on its own line. */
 function shownAnswer(answer: string, item?: QuestionnaireItem): string {
 	if (!item?.input) return answer;
 	const labels = item.choices.map((choice) => choice.label);
+	const lead = answer.indexOf(cardReasoningLead);
+	if (lead > 0) {
+		const picked = pickedLabels(answer.slice(0, lead), labels, item.multiple);
+		return picked ? labelledAnswer(picked, answer.slice(lead + cardReasoningLead.length), item) : answer;
+	}
 	const chosen: string[] = [];
 	let reasoning = answer;
 	while (item.multiple || !chosen.length) {
@@ -128,8 +160,23 @@ function shownAnswer(answer: string, item?: QuestionnaireItem): string {
 		chosen.push(label);
 		reasoning = reasoning.slice(label.length + 2);
 	}
-	if (!chosen.length || labels.includes(reasoning) && !chosen.includes(reasoning)) return answer;
-	return `${chosen.length > 1 ? 'Your choices' : 'Your choice'}: ${chosen.join(', ')}\n${item.input.label}: ${reasoning}`;
+	if (chosen.length !== 1 || labels.includes(reasoning) && !chosen.includes(reasoning)) return answer;
+	return labelledAnswer(chosen, reasoning, item);
+}
+
+/** The labels a choice line names, read whole so a label with a comma stays one choice. */
+function pickedLabels(picked: string, labels: readonly string[], multiple: boolean): string[] | undefined {
+	const chosen: string[] = [];
+	let rest = picked;
+	while (rest) {
+		const label = labels.filter((candidate) => !chosen.includes(candidate)
+			&& (rest === candidate || rest.startsWith(`${candidate}, `)))
+			.sort((left, right) => right.length - left.length)[0];
+		if (label === undefined) return undefined;
+		chosen.push(label);
+		rest = rest.slice(label.length + (rest === label ? 0 : 2));
+	}
+	return chosen.length === 1 || multiple && chosen.length ? chosen : undefined;
 }
 
 export function displayLabel(role: ChatMessageRole): string {
@@ -156,7 +203,7 @@ export function visibleTurnsFromHistory(
 		const text = visibleText(message);
 		if (message.role === 'user') {
 			if (!text) continue;
-			visible.push(displayedLearnerTurn(text, visible.at(-1)?.questionnaire, message.metadata?.cardHelp));
+			visible.push(displayedLearnerTurn(text, visible.at(-1)?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer));
 			continue;
 		}
 		const turn = displayedAssistantTurn({

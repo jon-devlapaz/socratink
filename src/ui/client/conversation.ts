@@ -7,8 +7,9 @@ import {
 	type WireSnapshot,
 } from '../../config/chat-wire.ts';
 import { appConfig } from '../../config/app.config.ts';
+import { guestTurnLimit } from '../../config/guest-turns.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
-import type { CardHelpAction } from '../../questionnaire.ts';
+import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import { assistantTurnHasVisibleContent } from '../assistant-text.ts';
 import { applyToolStreamEvent, type DisplayedToolCall } from '../tool-state.ts';
 import {
@@ -56,6 +57,17 @@ export function isGuestCardOnlyError(state: ChatRequestState): boolean {
 	return state.kind === 'terminal' && state.outcome === 'not-admitted' && state.code === 'guest_card_only';
 }
 
+// A quiet line under the composer for the last few guest turns (#185). The
+// count comes from the server's header on each admitted turn, so a reload
+// shows nothing until the next turn. The sign-in prompt replaces it.
+export function guestTurnsNotice(used: number | undefined, state: ChatRequestState): string {
+	if (used === undefined || isGuestTurnLimitError(state)) return '';
+	const left = guestTurnLimit - used;
+	if (left <= 0) return 'You’ve used your guest turns. Sign in to keep learning.';
+	if (left > 3) return '';
+	return left === 1 ? '1 guest turn left.' : `${left} guest turns left.`;
+}
+
 export function chatRequestControls(state: ChatRequestState): {
 	busy: boolean;
 	composerLocked: boolean;
@@ -83,6 +95,7 @@ export function chatRequestControls(state: ChatRequestState): {
 type PendingRequest = {
 	text: string;
 	cardHelp?: CardHelpAction;
+	cardAnswer?: CardAnswer;
 	controller: AbortController;
 	admission?: SubmissionReference;
 	canceling: boolean;
@@ -180,6 +193,7 @@ export function unsettledSubmissionFromHistory(
 
 export class ChatRequestCoordinator {
 	state: ChatRequestState = { kind: 'idle' };
+	guestTurnsUsed: number | undefined;
 	private pending: PendingRequest | undefined;
 	private commandPending = false;
 	private readonly conversation: ChatTurnClient;
@@ -204,7 +218,7 @@ export class ChatRequestCoordinator {
 		this.onEvent?.(event);
 	}
 
-	start(text: string, { cardHelp, onAdmitted }: { cardHelp?: CardHelpAction; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
+	start(text: string, { cardHelp, cardAnswer, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
 		if (this.state.kind === 'terminal') {
 			this.pending = undefined;
 			this.state = { kind: 'idle' };
@@ -218,6 +232,7 @@ export class ChatRequestCoordinator {
 		const pending: PendingRequest = {
 			text,
 			cardHelp,
+			cardAnswer,
 			controller: new AbortController(),
 			canceling: false,
 			admissionResult: deferred(),
@@ -312,8 +327,10 @@ export class ChatRequestCoordinator {
 		this.streamTools.length = 0;
 		try {
 			const admission = await this.conversation.send({
-				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }) },
+				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }),
+					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }) },
 			});
+			if (admission.guestTurns !== undefined) this.guestTurnsUsed = admission.guestTurns;
 			pending.admission = admission;
 			pending.admissionResult.resolve(admission);
 			if (pending.canceling) return pending.cancelResult.promise;

@@ -312,15 +312,22 @@ body.questionnaire-active .stage {
 	width: min(580px, 100%);
 }
 
-#storage-notice {
+#storage-notice,
+#guest-turns-notice {
 	margin: 0 1.25rem;
 	color: var(--muted);
 	font-size: 0.875rem;
 	line-height: 1.5;
 }
 
-#storage-notice:not(:empty) {
+#storage-notice:not(:empty),
+#guest-turns-notice:not(:empty) {
 	padding-bottom: 0.75rem;
+}
+
+/* An open card hides the composer, so its guest-turn line goes too (#185). */
+:is(html:has(.active-node .questionnaire), body.questionnaire-active) #guest-turns-notice {
+	display: none;
 }
 
 #chat {
