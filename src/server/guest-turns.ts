@@ -21,7 +21,7 @@ export const guestTurnLimitError = {
 // Past the limit with card grace left (#185): only an open card's answers go through.
 export const guestCardOnlyError = {
 	type: 'guest_card_only',
-	message: 'Sign in to continue this conversation. You can still answer an open question.',
+	message: 'Sign in to continue this conversation.',
 } as const;
 
 async function readGuestTurnCount(

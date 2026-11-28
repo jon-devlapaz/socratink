@@ -922,7 +922,7 @@ function createServices(origin, session) {
 				const cardAnswer = route.request().postDataJSON().body.startsWith('Questionnaire answers:');
 				if (fixture.mode === 'guest-limit' && !(fixture.guestCardGrace && cardAnswer)) {
 					return json({ error: fixture.guestCardGrace
-						? { type: 'guest_card_only', message: 'Sign in to continue this conversation. You can still answer an open question.' }
+						? { type: 'guest_card_only', message: 'Sign in to continue this conversation.' }
 						: { type: 'guest_turn_limit', message: 'Sign in to continue this conversation.' } }, 403);
 				}
 				if (fixture.mode === 'admission-failure' && fixture.sent.length === 1) {
