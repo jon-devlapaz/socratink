@@ -4,6 +4,12 @@ const project = 'prj_RRYb5o7zx5CaHbmCAYzzDY8bb33Q', team = 'team_bOdbOHK6yluaErC
 export const failureCategories = ['submission_failed', 'submission_recovery', 'request_failed', 'conversation_index_failed',
 	'probe_failed', 'repeated_send'];
 
+// A signal is counted for error analysis, but it is not an outage, so it never fails the run.
+const signalCategories = ['repeated_send'];
+// Runs start every 10 minutes and read 45. Naming a category only from the newest 10 minutes
+// counts each line about once across runs, so a week of runs adds up to a usable count.
+const namedWindowMs = 600_000;
+
 function failureCategory(message) {
 	try {
 		const line = JSON.parse(message);
@@ -68,9 +74,9 @@ export async function checkRuntimeLogs({ env = process.env, request = fetch, now
 						|| (log.messageTruncated !== undefined && typeof log.messageTruncated !== 'boolean')) throw new Error();
 					if (log.messageTruncated === true) { incomplete = true; continue; }
 					if (source !== 'runtime' || !['error', 'fatal'].includes(log.level)) continue;
-					counts.runtimeErrors++;
 					const category = failureCategory(log.message);
-					if (category) failures[category] = (failures[category] ?? 0) + 1;
+					if (!signalCategories.includes(category)) counts.runtimeErrors++;
+					if (category && Date.parse(row.timestamp) > end - namedWindowMs) failures[category] = (failures[category] ?? 0) + 1;
 				}
 				if (source === 'requests') {
 					if (!Number.isInteger(row.statusCode) || row.statusCode < 500 || row.statusCode > 599) throw new Error();
