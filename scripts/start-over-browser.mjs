@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 export async function startOverBrowser(t, { composerOnly = false, history = 'empty', blockedStorage = false } = {}) {
 	let browser;
@@ -25,7 +26,7 @@ export async function startOverBrowser(t, { composerOnly = false, history = 'emp
 		await browser?.close();
 		await server.close();
 	});
-	await server.listen();
+	await listenOnFreePort(server);
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	browser = await chromium.launch({ headless: true });
 	context = await browser.newContext({ viewport: { width: 390, height: 844 } });
