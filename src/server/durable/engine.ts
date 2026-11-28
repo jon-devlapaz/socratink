@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type Engine, type EngineOptions, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
+import { historyAdmissionField, inputKind, type Engine, type EngineOptions, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
 import { resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
+import type { HistoryAdmissions } from './history-admission.ts';
 import { readSnapshot } from './projection.ts';
 import { conversationModels, modelRef, providerHttpStatus } from './provider.ts';
 import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
@@ -16,7 +17,7 @@ export class DurableBusyError extends Error {
 type Owner = { storage: OwnedStorage; harness: Harness; root: Conversation; modelId: () => string | undefined;
 	stop: () => Promise<void>; done?: Promise<void>; interrupted: boolean };
 
-export async function openEngine(options: EngineOptions): Promise<Engine> {
+export async function openEngine(options: EngineOptions): Promise<Engine & { historyAdmissions: HistoryAdmissions }> {
 	const manager = createDurableStorage(options.target);
 	const active = new Map<string, Owner>();
 	const opening = new Map<string, Promise<Owner | undefined>>();
@@ -143,6 +144,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
 					entry: { kind: inputKind, data: { requestId, revealConsent: true,
+						...(state.submissions.length === 0 ? { [historyAdmissionField]: true } : {}),
 						...(cardHelp ? { cardHelp } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const edits = await rejectedTryOnceMoreEdits(owner.root, state.submissions.at(-1), context);
@@ -163,6 +165,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			try { return await follower.snapshot(); } finally { await follower.close(); }
 		},
 		follow,
+		historyAdmissions: manager.historyAdmissions,
 		async abort(id, submissionId) {
 			// Cancel through this submission only: a later one, such as a reply another
 			// tab started after this one settled, keeps running.

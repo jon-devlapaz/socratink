@@ -2,11 +2,12 @@ import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { CardHelpAction } from '../../questionnaire.ts';
 
+export const historyAdmissionField = 'historyAdmission';
 export const inputKind = 'socratink.input';
 
 export type ModelSelection = { provider: string; modelId: string };
 export type CardHelp = CardHelpAction & { target: string };
-export type InputData = { requestId: string; selection?: ModelSelection; revealConsent?: true; tryOnceMore?: true; cardHelp?: CardHelp; hintCardFrom?: string };
+export type InputData = { requestId: string; selection?: ModelSelection; revealConsent?: true; [historyAdmissionField]?: true; tryOnceMore?: true; cardHelp?: CardHelp; hintCardFrom?: string };
 
 /** Older entries stored only the card to show again. That link cannot identify a button press. */
 export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom'>): string | undefined {

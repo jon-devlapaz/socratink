@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { historyAdmissionMarker } from './history-admission.ts';
 import { emptyLog, logFormat, maximumId, type LogBackend, type LogState } from './storage-types.ts';
 
 type Metadata = { format: number; next_id: number; abort_through: number };
@@ -27,6 +28,16 @@ export function sqliteLog(filename: string): LogBackend {
 		catch (error) { db.exec('ROLLBACK'); throw error; }
 	}
 	return {
+		async historyCommits(query) {
+			const rows = 'id' in query
+				? db.prepare('SELECT namespace,writes FROM pi_commits WHERE namespace=? AND instr(writes,?)>0 ORDER BY seq')
+					.all(query.id, historyAdmissionMarker)
+				: db.prepare(`SELECT c.namespace,c.writes FROM json_each(?) p JOIN pi_namespaces n
+					ON substr(n.namespace,1,length(p.value))=p.value JOIN pi_commits c ON c.namespace=n.namespace
+					WHERE n.namespace NOT IN (SELECT value FROM json_each(?)) AND instr(c.writes,?)>0`)
+					.all(JSON.stringify(query.prefixes), JSON.stringify(query.indexed), historyAdmissionMarker);
+			return rows as { namespace: string; writes: string }[];
+		},
 		async exists(namespace) { return !!db.prepare('SELECT 1 FROM pi_namespaces WHERE namespace=?').get(namespace); },
 		async read(namespace, after) { return transaction(() => state(namespace, after)); },
 		async claim(namespace) {

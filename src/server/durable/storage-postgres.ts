@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { sharedPostgresPool } from '../postgres-pool.ts';
 import { setupOnce } from '../setup-once.ts';
+import { historyAdmissionMarker } from './history-admission.ts';
 import { emptyLog, logFormat, maximumId, type LogBackend, type LogState } from './storage-types.ts';
 
 const schema = 'socratink_pi';
@@ -48,6 +49,17 @@ export function postgresLog(connectionString: string): LogBackend {
 			commits: rows.map((row) => ({ seq: Number(row.seq), writes: row.writes })) };
 	}
 	return {
+		async historyCommits(query) {
+			await ready();
+			if ('id' in query) {
+				return (await pool.query<{ namespace: string; writes: string }>(`SELECT namespace,writes FROM ${schema}.commits
+					WHERE namespace=$1 AND strpos(writes,$2)>0 ORDER BY seq`, [query.id, historyAdmissionMarker])).rows;
+			}
+			return (await pool.query<{ namespace: string; writes: string }>(`SELECT c.namespace,c.writes
+				FROM ${schema}.namespaces n JOIN ${schema}.commits c ON c.namespace=n.namespace
+				WHERE n.namespace ^@ ANY($1::text[]) AND NOT (n.namespace = ANY($2::text[]))
+				AND strpos(c.writes,$3)>0`, [query.prefixes, query.indexed, historyAdmissionMarker])).rows;
+		},
 		async exists(namespace) {
 			await ready();
 			return (await pool.query(`SELECT 1 FROM ${schema}.namespaces WHERE namespace=$1`, [namespace])).rowCount === 1;

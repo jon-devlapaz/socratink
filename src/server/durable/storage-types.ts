@@ -8,7 +8,9 @@ export type LogLease = {
 	cancelThrough: () => Promise<number>;
 	close: () => Promise<void>;
 };
+type HistoryCommitQuery = { id: string } | { prefixes: readonly string[]; indexed: readonly string[] };
 export type LogBackend = {
+	historyCommits: (query: HistoryCommitQuery) => Promise<{ namespace: string; writes: string }[]>;
 	exists: (namespace: string) => Promise<boolean>;
 	/** With `after`, only commits whose seq is greater: the log is append-only. */
 	read: (namespace: string, after?: number) => Promise<LogState>;

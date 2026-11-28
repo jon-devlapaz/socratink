@@ -2,6 +2,7 @@ import { MemoryStorage } from '@earendil-works/pi-durable/storage/memory';
 import { BACKGROUND_CONTEXT, type Context } from '@earendil-works/chord/context';
 import type { ConversationId, EntryId, Id, Seq, Storage, StorageWrite } from '@earendil-works/pi-durable';
 import type { DatabaseTarget } from '../../config/database.ts';
+import { historyAdmissions } from './history-admission.ts';
 import { postgresLog } from './storage-postgres.ts';
 import { sqliteLog } from './storage-sqlite.ts';
 import { logFormat, maximumId, type LogLease, type LogState } from './storage-types.ts';
@@ -15,6 +16,7 @@ export function createDurableStorage(target: DatabaseTarget) {
 	const backend = target.kind === 'postgres' ? postgresLog(target.connectionString) : sqliteLog(target.filename);
 	return {
 		exists: backend.exists,
+		historyAdmissions: historyAdmissions(backend),
 		async acquire(id: string): Promise<OwnedStorage | undefined> {
 			const lease = await backend.claim(id);
 			if (!lease) return undefined;

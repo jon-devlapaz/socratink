@@ -15,4 +15,4 @@ const chat = new Hono();
 
 mountBrowserBridge(chat, engine, inference.selection);
 
-export default createApp(chat, inference);
+export default createApp(chat, inference, engine.historyAdmissions);

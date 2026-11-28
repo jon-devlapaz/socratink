@@ -18,18 +18,18 @@ import {
 import { mountSessionRoutes } from './server/session.ts';
 import { mountFeedbackRoute } from './server/feedback-route.ts';
 import { reportFailure } from './server/logging.ts';
+import type { HistoryAdmissions } from './server/durable/history-admission.ts';
 import type { Inference } from './inference/index.ts';
 
 const sessionSecret = resolveSessionSecret(process.env);
 const authDb = getAuthDb();
-const conversationIndex = createConversationIndex(resolveAuthStoreTarget(process.env));
 const authConfig = resolveAuthConfig(process.env);
 const chatRateLimiter = createRateLimiter({
 	windowMs: chatRateLimitWindowMs,
 	max: chatRateLimitMax,
 });
 
-export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'>) {
+export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'>, admissions?: HistoryAdmissions) {
 	const app = new Hono();
 	app.onError((_error, context) => {
 		reportFailure('request_failed');
@@ -60,6 +60,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		`${appConfig.chatAgentPath}/*`,
 		requireChatSession({ secret: sessionSecret, rateLimiter: chatRateLimiter, authDb }),
 	);
+	const conversationIndex = createConversationIndex(resolveAuthStoreTarget(process.env), admissions);
 	mountConversationHistory(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, index: conversationIndex });
 
 	app.route(appConfig.chatAgentPath, chatRouter);
