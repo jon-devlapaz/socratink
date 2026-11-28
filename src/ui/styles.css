@@ -168,7 +168,6 @@ a:not(.turn-markdown a) {
 	.dictation-toggle,
 	.steering-action:not(.steering-action--text),
 	.thinking-cancel,
-	.brand-lockup,
 	.menu-orbs a,
 	.menu-orbs button
 ):focus-visible {
@@ -181,7 +180,6 @@ a:not(.turn-markdown a) {
 	.dictation-toggle,
 	.steering-action:not(.steering-action--text),
 	.thinking-cancel,
-	.brand-lockup,
 	.menu-orbs a,
 	.menu-orbs button
 ):focus-visible::after {
@@ -196,9 +194,19 @@ a:not(.turn-markdown a) {
 }
 
 /* The wordmark's rule runs the width of the lockup, like an underline. */
+.brand-lockup:focus-visible {
+	position: relative;
+}
+
 .brand-lockup:focus-visible::after {
+	content: '';
+	position: absolute;
 	inset-inline: 0;
 	inset-block-end: 0.375rem;
+	height: 2px;
+	border-radius: 1px;
+	background: var(--ink);
+	pointer-events: none;
 }
 
 @media (forced-colors: active) {
@@ -206,9 +214,10 @@ a:not(.turn-markdown a) {
 		border-color: ButtonBorder !important;
 	}
 
+	/* !important: the focus rules above are more specific than this override. */
 	:focus-visible::after {
 		forced-color-adjust: none;
-		background: Highlight;
+		background: Highlight !important;
 	}
 }
 
