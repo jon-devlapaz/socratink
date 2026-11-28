@@ -851,7 +851,9 @@ async function assertFocusCue(control, paintTarget, before, cue, words = control
 	assert.notEqual(rule.content, 'none', `${control} draws a focus rule`);
 	assert.equal(rule.height, '2px', `${control} focus rule is 2px`);
 	assert.notEqual(rule.color, 'rgba(0, 0, 0, 0)', `${control} focus rule has ink`);
-	assert.ok(rule.width >= 16 && rule.width <= rule.boxWidth, `${control} focus rule sits under the control`);
+	// Computed widths serialize rounded, so a rule the full width of the control can read a hair wider.
+	assert.ok(rule.width >= 16 && rule.width <= rule.boxWidth + 0.5,
+		`${control} focus rule sits under the control (rule ${rule.width}px, control ${rule.boxWidth}px)`);
 }
 
 async function skipToMain(page) {
