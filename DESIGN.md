@@ -26,10 +26,11 @@ Use Newsreader at regular weight for headings, structured tutor questions,
 and quotations. Use Inter for explanations, the learner’s writing, and
 controls. Set code, keyboard shortcuts, and attribution labels in monospace.
 
-Keep the conversation in one column, up to 580px wide. Align the current
-turn, the text in the composer, and the dictation status to the same 1.25rem
-inset. Start the first text action under a question on the question’s left
-edge. The header shares the landing page’s 72rem width and side margins of
+Keep the conversation in one column, up to 580px wide. Boxes such as the
+writing field and the starters sit on the column edge. Align text to the same
+1.25rem inset: the opening heading and invitation, the current turn, the
+text in the composer, and the dictation status. Start the first text action
+under a question on the question’s left edge. The header shares the landing page’s 72rem width and side margins of
 1rem on phones and 2rem from 640px up.
 
 ## Reading and writing
