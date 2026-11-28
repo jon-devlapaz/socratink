@@ -139,16 +139,16 @@ function labelledAnswer(chosen: readonly string[], reasoning: string, item: Ques
 /** Older answers join the chosen labels and the learner's reasoning with ", ".
  * Show the choice and the reasoning as two labelled lines (#241). A
  * single-choice card has at most one label, so its reasoning may start with
- * another label and stays as typed (#259). Newer answers put the reasoning on its own line. */
+ * another label and stays as typed. On a multiple-choice card a second label
+ * may be the start of the reasoning, so that old answer shows intact (#259).
+ * Newer answers put the reasoning on its own line. */
 function shownAnswer(answer: string, item?: QuestionnaireItem): string {
 	if (!item?.input) return answer;
 	const labels = item.choices.map((choice) => choice.label);
 	const lead = answer.indexOf(cardReasoningLead);
 	if (lead > 0) {
-		const picked = answer.slice(0, lead);
-		const single = labels.includes(picked);
-		if (!single && !item.multiple) return answer;
-		return labelledAnswer(single ? [picked] : picked.split(', '), answer.slice(lead + cardReasoningLead.length), item);
+		const picked = pickedLabels(answer.slice(0, lead), labels, item.multiple);
+		return picked ? labelledAnswer(picked, answer.slice(lead + cardReasoningLead.length), item) : answer;
 	}
 	const chosen: string[] = [];
 	let reasoning = answer;
@@ -160,8 +160,23 @@ function shownAnswer(answer: string, item?: QuestionnaireItem): string {
 		chosen.push(label);
 		reasoning = reasoning.slice(label.length + 2);
 	}
-	if (!chosen.length || labels.includes(reasoning) && !chosen.includes(reasoning)) return answer;
+	if (chosen.length !== 1 || labels.includes(reasoning) && !chosen.includes(reasoning)) return answer;
 	return labelledAnswer(chosen, reasoning, item);
+}
+
+/** The labels a choice line names, read whole so a label with a comma stays one choice. */
+function pickedLabels(picked: string, labels: readonly string[], multiple: boolean): string[] | undefined {
+	const chosen: string[] = [];
+	let rest = picked;
+	while (rest) {
+		const label = labels.filter((candidate) => !chosen.includes(candidate)
+			&& (rest === candidate || rest.startsWith(`${candidate}, `)))
+			.sort((left, right) => right.length - left.length)[0];
+		if (label === undefined) return undefined;
+		chosen.push(label);
+		rest = rest.slice(label.length + (rest === label ? 0 : 2));
+	}
+	return chosen.length === 1 || multiple && chosen.length ? chosen : undefined;
 }
 
 export function displayLabel(role: ChatMessageRole): string {

@@ -245,6 +245,34 @@ test('a card answer shows the choice and the reasoning as two labelled parts', (
 		`Your choices: ${distance.label}, ${tilt.label}\nYour reasoning: ${reasoning}`);
 });
 
+// Failure case (#259): an older multiple-choice answer joined the labels and
+// the reasoning with ", ", so reasoning that starts with another choice's label
+// cannot be told from a second choice. History shows the old answer intact.
+test('an older multiple-choice answer whose reasoning starts with a label shows intact', () => {
+	const single = questionnaireFromPresentQuestion({
+		prompt: 'Which of these change the seasons?',
+		choices: ['The tilt of the axis, as the year goes on', 'The distance to the sun'],
+		reasoning: true,
+	});
+	const card = { ...single, items: [{ ...single.items[0], multiple: true }] };
+	const [tilt, distance] = card.items[0].choices;
+	const answer = `${tilt.label}, ${distance.label}, is what I thought at first.\nNow I doubt it.`;
+	const text = `Questionnaire answers:\n- ${card.items[0].prompt}: ${answer}`;
+	assert.equal(displayedLearnerTurn(text, card).shownText, answer, 'no choice is guessed from old text');
+	const saved = visibleTurnsFromHistory({
+		settlements: [],
+		messages: [
+			{ role: 'assistant', parts: [{ type: 'data-questionnaire', data: card }] },
+			{ role: 'user', parts: [{ type: 'text', text }] },
+		],
+	});
+	assert.equal(saved.at(-1).shownText, answer, 'a reload shows the whole old answer');
+	assert.equal(saved.at(-1).text, text);
+	const sentWithoutFields = `Questionnaire answers:\n- ${card.items[0].prompt}: ${tilt.label}, ${distance.label}\n  Reasoning: It varies.`;
+	assert.equal(displayedLearnerTurn(sentWithoutFields, card).shownText,
+		`Your choices: ${tilt.label}, ${distance.label}\nYour reasoning: It varies.`, 'a label with a comma stays one choice');
+});
+
 // Failure case (#259): on a single-choice card, reasoning that starts with
 // another choice's label and ", " shows as a second choice, and those words
 // drop out of the reasoning line. Older lessons saved this joined text only.
