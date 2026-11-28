@@ -8,9 +8,9 @@ import { systemPrompt } from '../../src/learning/chat-policy.ts';
 import { markRevealRetryBodies } from '../../src/learning/mark-reveal.ts';
 import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
-import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
+import { presentQuestionRetryBodies, questionsIn } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectHintLeavesReasoning, expectNoChoicePosition, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectNoChoicePosition, replyChecks, type CheckName } from './checks.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -293,6 +293,22 @@ test('a hint written beside its mark_reveal call ends the turn there, so the lea
 	const [result] = results;
 	const hint = result?.turns.at(-1)?.reply?.parts.find((part) => part.type === 'text');
 	assert.equal(hint?.type === 'text' && hint.text, hintQuestion);
+	assert.deepEqual(result?.checks.filter((c) => c.status === 'fail').map((c) => `${c.check}: ${c.detail}`), []);
+});
+
+/** The live bug from #163: a plain reply asks two questions. Told to ask one, it does. */
+function twoQuestionsTutor({ corrected }: Request): Step {
+	return { text: corrected ? 'What do you already know about how rainbows form?' : 'What do you know? And why do you care?' };
+}
+
+test('a plain reply that asks two questions is rewritten once, so the learner sees one question (#163)', async () => {
+	const requests: Request[] = [];
+	const results = await withProvider((request) => { requests.push(request); return twoQuestionsTutor(request); }, (resolveModel) => runEval({
+		scenarios: scenarios.filter((s) => s.name === 'first-turn-diagnostic'), resolveModel, turnTimeoutMs: 20_000 }));
+	const [result] = results;
+	const first = result?.turns[0]?.reply?.parts.filter((part) => part.type === 'text');
+	assert.deepEqual(first?.map((part) => part.type === 'text' && part.text), ['What do you already know about how rainbows form?']);
+	assert.deepEqual(requests.map((request) => request.corrected), [false, true], 'one rewrite, then the reply is delivered');
 	assert.deepEqual(result?.checks.filter((c) => c.status === 'fail').map((c) => `${c.check}: ${c.detail}`), []);
 });
 

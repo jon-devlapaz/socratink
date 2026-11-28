@@ -8,7 +8,7 @@
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import type { BehaviourRuleId } from '../../src/learning/behaviour-rules.ts';
 import { revealCue } from '../../src/learning/mark-reveal.ts';
-import { looksLikeUnboxedChoices } from '../../src/learning/present-question.ts';
+import { looksLikeUnboxedChoices, prose, questionsIn } from '../../src/learning/present-question.ts';
 import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
@@ -49,21 +49,6 @@ export function cardOf(message: WireMessage | undefined): QuestionnaireDefinitio
 }
 
 const isConsent = (message: WireMessage | undefined) => cardOf(message)?.kind === 'reveal-consent';
-
-/** Text the learner reads as prose: fences, inline code and quotes removed. */
-function prose(text: string): string {
-	return text.replace(/^ {0,3}```[^\n]*\n[\s\S]*?^ {0,3}```[ \t]*$/gm, '')
-		.replace(/`[^`\n]*`/g, '')
-		.split('\n').filter((line) => !/^\s*>/.test(line)).join('\n');
-}
-
-// A short tag such as "Why or why not?" belongs to the question before it.
-const tagQuestion = /^(?:and |or )?(?:why|how)(?: or why not| or how| not| so)?\?+$/i;
-
-export function questionsIn(text: string): string[] {
-	const found = (prose(text).match(/[^.!?\n]*\?+/g) ?? []).map((q) => q.trim()).filter((q) => q.replace(/\?+$/, '').trim() !== '');
-	return found.filter((q, index) => index === 0 || !tagQuestion.test(q));
-}
 
 const result = (check: CheckName, pass: boolean, detail?: string): CheckResult =>
 	({ check, status: pass ? 'pass' : 'fail', ...(!pass && detail ? { detail } : {}) });
