@@ -220,7 +220,8 @@ test('a card answer shows the choice and the reasoning as two labelled parts', (
 	const [tilt, distance] = card.items[0].choices;
 	const reasoning = 'The tilt changes the angle of sunlight and day length through the year, so seasons change.';
 	const text = formatQuestionnaireAnswers(card, [{ name: 'item', values: [tilt.value], freeform: reasoning }]);
-	assert.equal(text, `Questionnaire answers:\n- Why do seasons change?: ${tilt.label}, ${reasoning}`, 'the tutor still receives both parts');
+	assert.equal(text, `Questionnaire answers:\n- Why do seasons change?: ${tilt.label}\n  Reasoning: ${reasoning}`,
+		'the tutor receives the choice and the reasoning on separate lines (#259)');
 	const shown = `Your choice: ${tilt.label}\nYour reasoning: ${reasoning}`;
 	assert.deepEqual(displayedLearnerTurn(text, card), { role: 'You', text, learnerKind: 'questionnaire-reply', shownText: shown });
 	const saved = visibleTurnsFromHistory({
@@ -246,8 +247,8 @@ test('a card answer shows the choice and the reasoning as two labelled parts', (
 
 // Failure case (#259): on a single-choice card, reasoning that starts with
 // another choice's label and ", " shows as a second choice, and those words
-// drop out of the reasoning line.
-test('a single-choice answer shows one choice and the reasoning as typed', () => {
+// drop out of the reasoning line. Older lessons saved this joined text only.
+test('an older single-choice answer shows one choice and the reasoning as typed', () => {
 	const card = questionnaireFromPresentQuestion({
 		prompt: 'What happens to the block in water?',
 		choices: ['It floats on the surface of the water', 'It sinks to the bottom of the tank'],
@@ -255,7 +256,7 @@ test('a single-choice answer shows one choice and the reasoning as typed', () =>
 	});
 	const [floats, sinks] = card.items[0].choices;
 	const reasoning = `${sinks.label}, that's what I'd expect for most solids.\nBut this one is wood.`;
-	const text = formatQuestionnaireAnswers(card, [{ name: 'item', values: [floats.value], freeform: reasoning }]);
+	const text = `Questionnaire answers:\n- ${card.items[0].prompt}: ${floats.label}, ${reasoning}`;
 	const shown = `Your choice: ${floats.label}\nYour reasoning: ${reasoning}`;
 	assert.equal(displayedLearnerTurn(text, card).shownText, shown);
 	const saved = visibleTurnsFromHistory({
@@ -267,6 +268,37 @@ test('a single-choice answer shows one choice and the reasoning as typed', () =>
 	});
 	assert.equal(saved.at(-1).shownText, shown, 'a reload shows the same single choice');
 	assert.equal(saved.at(-1).text, text, 'the sent text is unchanged');
+});
+
+// Failure case (#259): History rebuilds the answer from the joined text, so
+// words from another choice, commas, and line breaks change what it shows.
+test('a saved card answer shows its submitted fields with the question it answers', () => {
+	const card = questionnaireFromPresentQuestion({
+		prompt: 'What happens to the block in water?',
+		choices: ['It floats on the surface of the water', 'It sinks to the bottom of the tank'],
+		reasoning: true,
+	});
+	const [floats, sinks] = card.items[0].choices;
+	const reasoning = `${sinks.label}, that's what I'd expect, for most solids.\nBut this one is wood.`;
+	const cardAnswer = { sourceId: '7', values: [floats.value], freeform: reasoning };
+	const text = formatQuestionnaireAnswers(card, [{ name: 'item', values: cardAnswer.values, freeform: reasoning }]);
+	const choiceOnly = { sourceId: '9', values: [sinks.value] };
+	const saved = visibleTurnsFromHistory({
+		settlements: [],
+		messages: [
+			{ role: 'assistant', submissionId: '7', parts: [{ type: 'data-questionnaire', data: card }] },
+			{ role: 'user', submissionId: '8', metadata: { cardAnswer }, parts: [{ type: 'text', text }] },
+			{ role: 'assistant', submissionId: '8', parts: [{ type: 'data-questionnaire', data: card }] },
+			{ role: 'user', submissionId: '9', metadata: { cardAnswer: choiceOnly },
+				parts: [{ type: 'text', text: formatQuestionnaireAnswers(card, [{ name: 'item', values: choiceOnly.values }]) }] },
+		],
+	});
+	assert.equal(saved[1].shownText, `Your choice: ${floats.label}\nYour reasoning: ${reasoning}`);
+	assert.deepEqual(saved[1].cardAnswer, cardAnswer);
+	assert.equal(saved[3].shownText, sinks.label);
+	assert.equal(saved[2].questionnaire.items[0].prompt, card.items[0].prompt, 'each answer sits under the question it answers');
+	assert.equal(displayedLearnerTurn(text, card).shownText, `Your choice: ${floats.label}\nYour reasoning: ${reasoning}`,
+		'the sent text alone shows the same two parts');
 });
 
 test('dedupes only an adjacent failed or aborted learner retry with the same text', () => {
