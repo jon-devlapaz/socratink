@@ -3,13 +3,15 @@ const fadePx = 40;
 const fadeRevealPx = 96;
 
 type TranscriptScroll = {
-	followLiveEdge(): void;
+	followCurrentStep(): void;
 	pinCurrentStart(): void;
 	scrollToStart(): void;
 	/** Paints in place. A learner following the conversation lands on the
-	 * current turn's start, or on the live edge when they were reading it there. */
+	 * current turn's start, or on the live edge when they were reading it there.
+	 * Neither landing scrolls the current step's start out of view. */
 	hold(mutate: () => void | Promise<void>, landing?: 'start' | 'live-edge'): Promise<void>;
-	/** Live content grew: the view stays on the bottom only while the learner follows it. */
+	/** Live content grew: the view follows it only while the learner follows it, and only
+	 * until the current step's start would leave the view. */
 	grow(mutate: () => void): void;
 	stopFollowing(): void;
 };
@@ -67,6 +69,11 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		});
 	}
 
+	/** The scroll position that puts a turn's first line just below the top fade (#240). */
+	function startOf(turn: HTMLElement): number {
+		return scroller.scrollTop + turn.getBoundingClientRect().top - scroller.getBoundingClientRect().top - fadePx;
+	}
+
 	function pinCurrentStart() {
 		following = true;
 		const anchor = activeTurn.querySelector<HTMLElement>(':scope > .turn');
@@ -75,9 +82,20 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 			return;
 		}
 		withProgrammaticScroll(() => {
-			const scrollerBox = scroller.getBoundingClientRect();
-			const anchorBox = anchor.getBoundingClientRect();
-			scroller.scrollTop += anchorBox.top - scrollerBox.top;
+			scroller.scrollTop = startOf(anchor);
+		});
+	}
+
+	/** Follows new words down, but never past the start of the current step.
+	 * A step longer than the view stops with its start in view; Jump to latest offers the rest (#240). */
+	function followCurrentStep() {
+		following = true;
+		const anchor = activeTurn.querySelector<HTMLElement>(':scope > .turn');
+		const bottom = scroller.scrollHeight - scroller.clientHeight;
+		const limit = anchor ? Math.max(0, startOf(anchor)) : bottom;
+		if (limit < bottom - liveEdgePx) following = false;
+		withProgrammaticScroll(() => {
+			scroller.scrollTop = Math.min(bottom, limit);
 		});
 	}
 
@@ -157,13 +175,13 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 	new ResizeObserver(syncChrome).observe(scroller);
 
 	return {
-		followLiveEdge,
+		followCurrentStep,
 		pinCurrentStart,
 		scrollToStart,
 		async hold(mutate, landing = 'start') {
 			if (following) {
 				await mutate();
-				if (landing === 'live-edge') followLiveEdge();
+				if (landing === 'live-edge') followCurrentStep();
 				else pinCurrentStart();
 				return;
 			}
@@ -173,9 +191,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 			const atEdge = atLiveEdge();
 			mutate();
 			if (following && atEdge) {
-				withProgrammaticScroll(() => {
-					scroller.scrollTop = scroller.scrollHeight;
-				});
+				followCurrentStep();
 				return;
 			}
 			following = false;

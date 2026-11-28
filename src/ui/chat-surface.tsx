@@ -255,7 +255,7 @@ export function mountChatSurface(options: Readonly<{
 				return;
 			case 'new-turn':
 				await render();
-				transcript.followLiveEdge();
+				transcript.followCurrentStep();
 				return;
 			case 'restore':
 				await render();

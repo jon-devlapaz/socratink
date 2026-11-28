@@ -226,7 +226,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 	});
 
 	for (const forcedColors of ['none', 'active']) {
-		await check(`keyboard-focus-decoration-${forcedColors}`, async (page, fixture) => {
+		await check(`keyboard-focus-cue-${forcedColors}`, async (page, fixture) => {
 			await page.emulateMedia({ forcedColors });
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.goto(origin);
@@ -236,7 +236,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			const composer = page.locator('#chat');
 			const composerBefore = await readFocusPaint(composer);
 			await page.keyboard.press('Tab');
-			await assertNoFocusDecoration(input, composer, composerBefore);
+			await assertFocusCue(input, composer, composerBefore, 'caret');
 			await page.locator('#menu-trigger').focus();
 			await input.click({ position: { x: 24, y: 20 } });
 			assert.equal(await input.evaluate((node) => node === document.activeElement), true);
@@ -247,14 +247,19 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			const sendBefore = await readFocusPaint(send);
 			await page.keyboard.press('Tab');
 			if (await page.locator('#dictation-toggle:focus').count()) await page.keyboard.press('Tab');
-			await assertNoFocusDecoration(send, send, sendBefore);
+			await assertFocusCue(send, send, sendBefore, 'rule');
+			const trigger = page.locator('#menu-trigger');
+			const triggerBefore = await readFocusPaint(trigger);
+			await page.locator('#main-content').focus();
+			await page.keyboard.press('Shift+Tab');
+			await assertFocusCue(trigger, trigger, triggerBefore, 'rule');
 
 			await page.locator('#menu-trigger').press('Enter');
 			const startOver = page.locator('#start-over');
 			const icon = startOver.locator(':scope > svg');
 			const iconBefore = await readFocusPaint(icon);
 			await page.locator('#sound-toggle').press('Tab');
-			await assertNoFocusDecoration(startOver, icon, iconBefore);
+			await assertFocusCue(startOver, icon, iconBefore, 'rule');
 
 			fixture.mode = 'guest-limit';
 			await page.goto(origin);
@@ -264,14 +269,20 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await choice.waitFor();
 			const choiceBefore = await readFocusPaint(choiceRow);
 			await question.locator('fieldset').press('Tab');
-			await assertNoFocusDecoration(choice, choiceRow, choiceBefore);
+			await assertFocusCue(choice, choiceRow, choiceBefore, 'underline', choiceRow.locator('.questionnaire-choice-label'));
+			const action = question.locator('.questionnaire-button:enabled').first();
+			const actionBefore = await readFocusPaint(action);
+			for (let step = 0; step < 6 && !(await action.evaluate((node) => node === document.activeElement)); step += 1) {
+				await page.keyboard.press('Tab');
+			}
+			await assertFocusCue(action, action, actionBefore, 'underline');
 
 			await page.goto(`${origin}/login.html`);
 			await skipToMain(page);
 			const provider = page.locator('.login-oauth-btn').first();
 			const providerBefore = await readFocusPaint(provider);
 			await page.locator('.login-wordmark').press('Tab');
-			await assertNoFocusDecoration(provider, provider, providerBefore);
+			await assertFocusCue(provider, provider, providerBefore, 'underline', provider.locator(':scope > span'));
 		});
 	}
 
@@ -816,12 +827,31 @@ async function selectReplyWord(page) {
 	});
 }
 
-async function assertNoFocusDecoration(control, paintTarget, before) {
+// Keyboard focus underlines (#263): words underline, an icon or the wordmark gets a 2px rule under it,
+// and a text field shows its caret. No outline, ring or fill.
+async function assertFocusCue(control, paintTarget, before, cue, words = control) {
 	assert.equal(await control.evaluate((node) => node.matches(':focus-visible')), true,
 		`${control} receives keyboard focus`);
 	assert.equal(await control.evaluate((node) => getComputedStyle(node).outlineStyle), 'none',
 		`${control} has no focus outline`);
 	assert.deepEqual(await readFocusPaint(paintTarget), before, `${paintTarget} keeps its fill, border, and shadow on keyboard focus`);
+	if (cue === 'caret') {
+		assert.notEqual(await control.evaluate((node) => getComputedStyle(node).caretColor), 'rgba(0, 0, 0, 0)', `${control} shows its caret`);
+		return;
+	}
+	if (cue === 'underline') {
+		assert.match(await words.evaluate((node) => getComputedStyle(node).textDecorationLine), /underline/, `${words} is underlined`);
+		return;
+	}
+	const rule = await control.evaluate((node) => {
+		const style = getComputedStyle(node, '::after');
+		const box = node.getBoundingClientRect();
+		return { content: style.content, height: style.height, color: style.backgroundColor, width: parseFloat(style.width), boxWidth: box.width };
+	});
+	assert.notEqual(rule.content, 'none', `${control} draws a focus rule`);
+	assert.equal(rule.height, '2px', `${control} focus rule is 2px`);
+	assert.notEqual(rule.color, 'rgba(0, 0, 0, 0)', `${control} focus rule has ink`);
+	assert.ok(rule.width >= 16 && rule.width <= rule.boxWidth, `${control} focus rule sits under the control`);
 }
 
 async function skipToMain(page) {
