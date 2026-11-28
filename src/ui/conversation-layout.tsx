@@ -78,6 +78,7 @@ export function ConversationLayout({ history, active, questionActive }: Transcri
 			<footer className="dock">
 				<div className="composer-shell">
 					<p id="storage-notice" role="status" />
+					<p id="guest-turns-notice" role="status" />
 					<form
 						id="chat"
 						inert={questionActive}

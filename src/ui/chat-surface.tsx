@@ -8,6 +8,7 @@ import {
 	ChatRequestCoordinator,
 	conversationSwitchGuidance,
 	chatRequestControls,
+	guestTurnsNotice,
 	isGuestCardOnlyError,
 	isGuestTurnLimitError,
 	type ChatRequestState,
@@ -92,6 +93,7 @@ export function mountChatSurface(options: Readonly<{
 	});
 	const conversation = openChatConversation(options.userId, options.aliases);
 	const storageNotice = requireElement<HTMLElement>('#storage-notice');
+	const guestNotice = requireElement<HTMLElement>('#guest-turns-notice');
 	if (!conversation.placeSaved) {
 		storageNotice.textContent = 'Reloading this page could lose your place in this chat. You can keep chatting in this tab.';
 	}
@@ -228,6 +230,7 @@ export function mountChatSurface(options: Readonly<{
 				? await requestStateElement(requestState) : null;
 			if (version !== paintVersion) return;
 			status = nextStatus;
+			guestNotice.textContent = guestTurnsNotice(requests.guestTurnsUsed, requestState);
 			questionActive = Boolean(current.at(-1)?.questionnaire) && !cardLocked(requestState);
 			const draftIds = questionsWithDrafts(turns);
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;
@@ -310,7 +313,7 @@ export function mountChatSurface(options: Readonly<{
 	const composerShell = requireElement<HTMLElement>('.composer-shell');
 	new ResizeObserver(() => {
 		const noticeHeight = storageNotice.offsetHeight;
-		const grow = noticeHeight
+		const grow = noticeHeight + guestNotice.offsetHeight
 			+ input.offsetHeight - parseFloat(getComputedStyle(input).minHeight);
 		document.documentElement.style.setProperty('--composer-grow', `${Math.max(0, grow)}px`);
 		document.documentElement.style.setProperty('--storage-notice-height', `${noticeHeight}px`);
