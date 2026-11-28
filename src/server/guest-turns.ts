@@ -4,7 +4,8 @@ import {
 	sessionUsesSecureCookie,
 	type SessionEnvironment,
 } from '../config/session.ts';
-import { guestTurnLimit } from '../config/guest-turns.ts';
+import { guestCardGrace, guestTurnLimit } from '../config/guest-turns.ts';
+import { questionnaireAnswerPrefix } from '../questionnaire.ts';
 import { readSession } from './session.ts';
 import type { AuthDb } from './auth-db.ts';
 
@@ -37,6 +38,14 @@ export function clearGuestTurns(
 	});
 }
 
+// A card answer, or its Hint or I don't know. The shape is trusted: the cookie
+// already makes the limit a nudge, not abuse control.
+function isCardSend(message: unknown): boolean {
+	if (typeof message !== 'object' || message === null) return false;
+	const { body, cardHelp } = message as { body?: unknown; cardHelp?: unknown };
+	return cardHelp !== undefined || (typeof body === 'string' && body.startsWith(questionnaireAnswerPrefix));
+}
+
 export function guestTurnGateMiddleware(options: {
 	secret: string;
 	authDb: AuthDb;
@@ -50,11 +59,17 @@ export function guestTurnGateMiddleware(options: {
 
 		const count = await readGuestTurnCount(context, options.secret);
 		if (count >= guestTurnLimit) {
-			return context.json({ error: guestTurnLimitError }, 403);
+			const graceLeft = count < guestTurnLimit + guestCardGrace;
+			if (!graceLeft || !isCardSend(await context.req.json().catch(() => null))) {
+				return context.json({ error: guestTurnLimitError }, 403);
+			}
 		}
 
-		const updated = count + 1;
 		await next();
+		// Only a send the tutor admitted is a turn. A busy, invalid or failed
+		// send leaves the allowance as it was (#124).
+		if (context.res.status !== 202) return;
+		const updated = count + 1;
 		await setSignedCookie(context, guestTurnsCookieName, String(updated), options.secret, {
 			path: '/',
 			httpOnly: true,

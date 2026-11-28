@@ -129,6 +129,16 @@ export function mountChatSurface(options: Readonly<{
 	// goes back in the composer (#269). A retry keeps its first send's source.
 	let lastSendTyped = false;
 
+	// Past the limit the server still admits answers to an open card (#185), so a
+	// refused typed send leaves the card usable.
+	function cardOpenAtLimit(state: ChatRequestState): boolean {
+		return isGuestTurnLimitError(state) && lastSendTyped && Boolean(turns.at(-1)?.questionnaire);
+	}
+
+	function cardLocked(state: ChatRequestState): boolean {
+		return chatRequestControls(state).composerLocked && !cardOpenAtLimit(state);
+	}
+
 	function renderTranscript() {
 		const pending = requestState.kind === 'waiting' || requestState.kind === 'canceling';
 		const view = requestState.kind === 'waiting' ? liveReply.view() : { markdown: '' };
@@ -161,7 +171,10 @@ export function mountChatSurface(options: Readonly<{
 	) {
 		if (isGuestTurnLimitError(state)) {
 			const providers = await gateProviders();
-			if (providers.google || providers.github) return <AuthGateCard providers={providers} answerNotSent={!lastSendTyped} />;
+			if (providers.google || providers.github) {
+				const reason = !lastSendTyped ? 'answer-not-sent' : cardOpenAtLimit(state) ? 'card-still-open' : 'typed';
+				return <AuthGateCard providers={providers} reason={reason} />;
+			}
 		}
 		return <RequestStateTurn state={state} onAction={() => {
 			if (state.kind === 'recovery') {
@@ -212,7 +225,7 @@ export function mountChatSurface(options: Readonly<{
 				? await requestStateElement(requestState) : null;
 			if (version !== paintVersion) return;
 			status = nextStatus;
-			questionActive = Boolean(current.at(-1)?.questionnaire) && !chatRequestControls(requestState).composerLocked;
+			questionActive = Boolean(current.at(-1)?.questionnaire) && !cardLocked(requestState);
 			const draftIds = questionsWithDrafts(turns);
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;
 			if (turns.at(-1)?.role === 'Assistant') cardDraft.retain(draftIds);
@@ -227,7 +240,7 @@ export function mountChatSurface(options: Readonly<{
 					questionDraft={last ? questionDraft : undefined}
 					announce={kind === 'hold' && last}
 					stagger={kind === 'hold' && hasEntered && !reduceMotion && last && item.role !== 'Assistant'}
-					interactive={last && Boolean(item.questionnaire) && !chatRequestControls(requestState).composerLocked}
+					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					steering={last && item.role === 'Assistant' && requestState.kind === 'idle'}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
@@ -317,7 +330,7 @@ export function mountChatSurface(options: Readonly<{
 
 	async function sendMessage(text: string, source: SendSource) {
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
-		if (!retryOf && chatRequestControls(requests.state).composerLocked) return;
+		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : chatRequestControls(requests.state).composerLocked)) return;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
 		quietToolIds.clear();
