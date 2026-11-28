@@ -870,3 +870,32 @@ test('a turn log line names route, hashed session, model, latency and status, ne
 	assert.deepEqual({ model: failed.model, status: failed.status, error: failed.error, providerStatus: failed.providerStatus },
 		{ model: null, status: 'failed', error: 'model_request_failed', providerStatus: 429 });
 });
+
+test('the same words right after a completed turn are counted as a repeated send, and nothing else is', async () => fixture(async ({ responses, options }) => {
+	const reports = [];
+	const engine = await openEngine({ ...options, report: (category, detail) => reports.push([category, detail.submissionId]) });
+	const id = 'learner:repeat';
+	let sent = 0;
+	const turn = async (text, settle = finish) => {
+		const submissionId = await engine.submit(id, text);
+		sent++;
+		await until(async () => responses.length, (value) => value === sent);
+		settle(responses.at(-1));
+		return submissionId;
+	};
+	try {
+		const first = await turn('Why is the sky blue?');
+		await until(() => engine.snapshot(id), (value) => value.submissions.at(-1)?.outcome === 'completed');
+		await turn('Why is the sky blue?');
+		assert.deepEqual(reports, [['repeated_send', first]], 'only the repeat after a completed turn counts');
+		await until(() => engine.snapshot(id), (value) => value.submissions.at(-1)?.outcome === 'completed');
+		await turn('How do clouds form?');
+		await until(() => engine.snapshot(id), (value) => value.submissions.at(-1)?.outcome === 'completed');
+		const stopped = await turn('Stop this.', () => {});
+		await until(() => engine.snapshot(id), (value) => !!value.messages.at(-1)?.reasoning);
+		assert.equal(await engine.abort(id, stopped), true);
+		await until(() => engine.snapshot(id), (value) => value.submissions.at(-1)?.outcome === 'aborted');
+		await turn('Stop this.');
+		assert.deepEqual(reports, [['repeated_send', first]], 'a new topic or a retry after Cancel is not a repeat');
+	} finally { await engine.close(); }
+}));

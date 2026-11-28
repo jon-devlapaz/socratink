@@ -46,7 +46,7 @@ describe('checkRuntimeLogs', () => {
 		['wrong preview', output([row([], { deploymentId: 'dpl_other', environment: 'preview' })]), output(), { readFailures: 1, readFailureReasons: ['runtime: record validation'] }, { MONITOR_PREVIEW_DEPLOYMENT: 'dpl_synthetic' }],
 		['invalid target', output(), output(), { invalidTarget: 1 }, { MONITOR_PREVIEW_DEPLOYMENT: privateText }],
 	];
-	for (const [name, runtime, requests, { readFailureReasons = [], ...counts }, overrides = {}] of cases) {
+	for (const [name, runtime, requests, { readFailureReasons = [], failures = {}, ...counts }, overrides = {}] of cases) {
 		it(name, async (t) => {
 			const { oversize, network, status, ...settings } = overrides;
 			const env = { VERCEL_TOKEN: 'synthetic-monitor-token', ...settings };
@@ -59,7 +59,7 @@ describe('checkRuntimeLogs', () => {
 			const result = await runSilentMonitor(t, () => checkRuntimeLogs({ env, request: api.request, now: () => now }));
 			const expected = { runtimeErrors: 0, http5xx: 0, readFailures: 0, incompleteReads: 0, invalidTarget: 0, ...counts };
 			const failed = expected.runtimeErrors || expected.http5xx || expected.readFailures || expected.incompleteReads || expected.invalidTarget;
-			assert.deepEqual(result, { counts: expected, exitCode: failed ? 1 : 0, readFailureReasons });
+			assert.deepEqual(result, { counts: expected, exitCode: failed ? 1 : 0, readFailureReasons, failures });
 			assert.equal(api.calls.length, counts.invalidTarget || !env.VERCEL_TOKEN ? 0 : 2);
 			assert.deepEqual(api.canceled, oversize ? [api.calls[0].url] : []);
 			for (const [index, { url, options }] of api.calls.entries()) {

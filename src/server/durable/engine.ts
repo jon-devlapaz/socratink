@@ -22,7 +22,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
 	let closed = false;
-	function report(category: 'submission_failed' | 'submission_recovery', detail: FailureDetail) {
+	function report(category: 'submission_failed' | 'submission_recovery' | 'repeated_send', detail: FailureDetail) {
 		bestEffort(() => options.report?.(category, detail));
 	}
 	async function snapshot(id: string): Promise<Snapshot> {
@@ -137,6 +137,12 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					report('submission_recovery', { conversationId: id, submissionId: pending.id });
 					run(id, owner, Number(pending.id) as SubmissionId);
 					throw new DurableBusyError();
+				}
+				// The same words right after a completed turn usually mean the browser lost the
+				// first send's receipt (#257). Count it to learn whether that happens.
+				const last = state.submissions.at(-1);
+				if (!help && !answer && last?.outcome === 'completed' && last.text === text) {
+					report('repeated_send', { conversationId: id, submissionId: last.id });
 				}
 				const requestId = randomUUID();
 				const tryOnceMore = choseTryOnceMore(state, text);
