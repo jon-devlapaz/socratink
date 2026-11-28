@@ -120,14 +120,6 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	);
 }
 
-/* A short conversation rests on the composer; the space above it stays empty.
- * The pseudo-element takes only free space, so a long conversation scrolls as before. */
-.active-scroll::before {
-	content: '';
-	flex: 1 1 0;
-	pointer-events: none;
-}
-
 .active-node:focus-within {
 	box-shadow: none;
 }
