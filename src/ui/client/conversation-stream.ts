@@ -1,6 +1,8 @@
+import { guestTurnsHeader } from '../../config/guest-turns.ts';
 import { ChatApiError, ChatTurnError, replyFrom, type WireAdmission, type WireEvent, type WireReply, type WireSendLookup, type WireSnapshot, type WireUserInput } from '../../config/chat-wire.ts';
 
 type Headers = Record<string, string> | (() => Record<string, string>);
+export type GuestAdmission = WireAdmission & { guestTurns?: number };
 type ReadOptions = { signal?: AbortSignal; onEvent?: (event: WireEvent) => void | Promise<void> };
 
 const firstRetryMs = 250;
@@ -19,14 +21,25 @@ export function createStreamClient(options: { url: string; headers?: Headers }) 
 		return response.json() as Promise<T>;
 	};
 
+	// A recovered send can be the first response to charge a guest turn, so it reads the count too.
+	const admit = async (message: WireUserInput | WireSendLookup, signal?: AbortSignal): Promise<GuestAdmission> => {
+		const response = await fetch(url, { method: 'POST', body: JSON.stringify(message), signal, cache: 'no-store',
+			headers: { ...headers(), 'content-type': 'application/json' } });
+		if (!response.ok) throw await apiError(response);
+		const admission = await response.json() as WireAdmission;
+		// Only a guest's admitted turn carries the count (#185).
+		const guestTurns = Number(response.headers.get(guestTurnsHeader) ?? NaN);
+		return Number.isInteger(guestTurns) && guestTurns >= 0 ? { ...admission, guestTurns } : admission;
+	};
+
 	return {
 		url,
 		send({ message, signal }: { message: WireUserInput; signal?: AbortSignal }) {
-			return json<WireAdmission>('', { method: 'POST', body: JSON.stringify(message), signal });
+			return admit(message, signal);
 		},
 		recoverSend(sendId: string, signal: AbortSignal) {
 			const message: WireSendLookup = { kind: 'recover_send', sendId };
-			return json<WireAdmission>('', { method: 'POST', body: JSON.stringify(message), signal });
+			return admit(message, signal);
 		},
 		abort({ submissionId, signal }: { submissionId: string; signal?: AbortSignal }) {
 			return json<{ aborted: boolean }>('/abort', { method: 'POST', body: JSON.stringify({ submissionId }), signal });

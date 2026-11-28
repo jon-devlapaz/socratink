@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ChatApiError, ChatTurnError } from '../src/config/chat-wire.ts';
 import { appConfig } from '../src/config/app.config.ts';
+import { guestTurnsHeader } from '../src/config/guest-turns.ts';
 import { createStreamClient } from '../src/ui/client/conversation-stream.ts';
 import {
 	ChatRequestCoordinator,
@@ -966,4 +967,49 @@ test('finishing a restore or acknowledging a reply leaves a recovered admission 
 	assert.throws(() => coordinator.beginRestore(), /already active/);
 	assert.throws(() => coordinator.hydrate('Another', 'sub-2'), /already active/);
 	assert.deepEqual(coordinator.state, recovered);
+});
+
+test('send reads the guest-turn count that the server sets on an admitted guest turn', async (t) => {
+	const responses = [
+		new Response(JSON.stringify({ submissionId: 'sub-1' }), { status: 202, headers: { [guestTurnsHeader]: '8' } }),
+		new Response(JSON.stringify({ submissionId: 'sub-2' }), { status: 202 }),
+		new Response(JSON.stringify({ submissionId: 'sub-3' }), { status: 202, headers: { [guestTurnsHeader]: 'many' } }),
+	];
+	t.mock.method(globalThis, 'fetch', async () => responses.shift());
+	const client = createStreamClient({ url: '/conversation' });
+	const message = { kind: 'user', body: 'Hello' };
+	assert.deepEqual(await client.send({ message }), { submissionId: 'sub-1', guestTurns: 8 });
+	assert.deepEqual(await client.send({ message }), { submissionId: 'sub-2' });
+	assert.deepEqual(await client.send({ message }), { submissionId: 'sub-3' });
+});
+
+test('the coordinator keeps the latest guest-turn count', async () => {
+	const conversation = {
+		async send() { return { ...admission, guestTurns: 9 }; },
+		async read() { return reply; },
+		async abort() { throw new Error('should not abort'); },
+	};
+	const coordinator = new ChatRequestCoordinator(conversation, coordinatorOptions);
+	assert.equal(coordinator.guestTurnsUsed, undefined);
+	await coordinator.start('hello');
+	assert.equal(coordinator.guestTurnsUsed, 9);
+});
+
+test('a recovered send reads the guest-turn count, because its reply can be the first to charge the turn', async (t) => {
+	t.mock.method(globalThis, 'fetch', async () =>
+		new Response(JSON.stringify({ submissionId: 'sub-1' }), { status: 200, headers: { [guestTurnsHeader]: '10' } }));
+	const client = createStreamClient({ url: '/conversation' });
+	assert.deepEqual(await client.recoverSend(crypto.randomUUID(), AbortSignal.timeout(1_000)), { submissionId: 'sub-1', guestTurns: 10 });
+
+	const conversation = {
+		async send() { throw new TypeError('the receipt was lost'); },
+		async recoverSend() { return { ...admission, guestTurns: 10 }; },
+		async read() { return reply; },
+		async abort() { throw new Error('should not abort'); },
+	};
+	const coordinator = new ChatRequestCoordinator(conversation, coordinatorOptions);
+	assert.equal((await coordinator.start('hello')).kind, 'recovery');
+	assert.equal(coordinator.guestTurnsUsed, undefined);
+	await coordinator.recheck();
+	assert.equal(coordinator.guestTurnsUsed, 10);
 });

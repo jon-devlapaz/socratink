@@ -99,6 +99,26 @@ for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900
 		assert.ok(heading.y / viewport.height <= 0.4, `heading starts ${Math.round(heading.y)}px down a ${viewport.height}px screen`);
 		assert.ok(heading.y >= 48, 'heading stays below the header');
 		assert.ok(composer.y + composer.height <= viewport.height && starters.y + starters.height <= viewport.height, 'writing field and starters are on screen');
+		// Home text shares the composer's text edge, and the boxes share the column edge.
+		const edges = await page.evaluate(() => {
+			const textStart = (node) => {
+				const range = document.createRange();
+				range.selectNodeContents(node);
+				return range.getClientRects()[0].left;
+			};
+			const field = document.querySelector('#message');
+			return {
+				heading: textStart(document.querySelector('#intro-title')),
+				invitation: textStart(document.querySelector('.intro p')),
+				composerText: field.getBoundingClientRect().left + parseFloat(getComputedStyle(field).paddingLeft),
+				composerBox: document.querySelector('#chat').getBoundingClientRect().left,
+				startersBox: document.querySelector('ul[aria-label="Ways to start"] button').getBoundingClientRect().left,
+			};
+		});
+		for (const name of ['heading', 'invitation']) {
+			assert.ok(Math.abs(edges[name] - edges.composerText) <= 1, `${name} text starts at ${edges[name]}px, composer text at ${edges.composerText}px`);
+		}
+		assert.ok(Math.abs(edges.startersBox - edges.composerBox) <= 1, `starters start at ${edges.startersBox}px, writing field at ${edges.composerBox}px`);
 	});
 }
 

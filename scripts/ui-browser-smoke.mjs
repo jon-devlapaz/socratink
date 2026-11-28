@@ -363,6 +363,25 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		});
 	}
 
+	for (const width of [390, 1280]) {
+		// A guest sees how many turns are left before the sign-in wall (#185).
+		await check(`guest-turns-left-${width}`, async (page, fixture) => {
+			fixture.userKind = 'guest';
+			fixture.guestTurns = width === 390 ? 9 : 10;
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto(origin);
+			const notice = page.locator('#guest-turns-notice');
+			await expect(notice).toBeEmpty();
+			await send(page, 'A guest question');
+			await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
+			await expect(notice).toHaveText(width === 390 ? '1 guest turn left.' : 'You’ve used your guest turns. Sign in to keep learning.');
+			await expect(notice).toBeVisible();
+			await expect(page.locator('#message')).toBeEnabled();
+			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+			if (width === 390) await assertAccessible(page, 'Guest turns left');
+		});
+	}
+
 	await check('404-recovery-page', async (page) => {
 		await page.goto(`${origin}/404.html`);
 		await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
@@ -926,7 +945,7 @@ function createServices(origin, session) {
 				const known = fixture.conversations.find((row) => row.id === id);
 				if (known) known.updatedAt = updatedAt;
 				else fixture.conversations.push({ id, title: conversationTitle(route.request().postDataJSON().body), updatedAt });
-				return json({ submissionId }, 202);
+				return json({ submissionId }, 202, fixture.guestTurns === undefined ? {} : { 'X-Socratink-Guest-Turns': String(fixture.guestTurns++) });
 			}
 			if (!url.pathname.endsWith('/events')) {
 				if (fixture.mode === 'guest-limit') return json({ messages: [{

@@ -468,7 +468,7 @@ try {
 		visibleTurns.map(({ role, text }) => ({ role, text })),
 		[
 			{ role: 'You', text: initialMessage },
-			{ role: 'Assistant', text: unboxedBaseline },
+			{ role: 'Assistant', text: '' },
 			{ role: 'You', text: baselineAnswer },
 			{ role: 'Assistant', text: '' },
 			{ role: 'You', text: comparisonAnswer },
@@ -488,7 +488,8 @@ try {
 	assert.deepEqual((await (await fetch(`${origin}${appConfig.conversationsPath}`,
 		{ headers: { cookie: (await mintSessionFixture(origin)).cookie } })).json()).conversations, [],
 		'another learner sees none of it');
-	assert.equal(visibleTurns[1]?.text, unboxedBaseline, 'history cannot unsay the unboxed list');
+	// The corrected reply boxed the listed choices, so the card alone asks them (#163).
+	assert.equal(visibleTurns[1]?.text, '', 'the listed choices show once, on the card');
 	assert.deepEqual(visibleTurns[1]?.questionnaire, baselineCard);
 	assert.deepEqual(visibleTurns[3]?.questionnaire, comparisonCard);
 	assert.deepEqual(visibleTurns[5]?.questionnaire, consent);

@@ -35,6 +35,14 @@ export function looksLikeUnboxedChoices(text: string): boolean {
 	return /\b(?:which|choose|pick|select|would you rather|do you want)\b/i.test(lines.slice(0, start).join('\n'));
 }
 
+/** Text without the choice list it ends on, when that list reads as a question's choices. */
+export function withoutListedChoices(text: string): string {
+	if (!looksLikeUnboxedChoices(text)) return text;
+	const lines = text.trimEnd().split('\n');
+	while (lines.length && (listItem.test(lines.at(-1) ?? '') || lines.at(-1)?.trim() === '')) lines.pop();
+	return lines.join('\n').trimEnd();
+}
+
 // Letters may be bold or italic: "**A.**", "*B)*".
 const letteredItem = /^( {0,3})(?:\*\*|__|\*|_)?[A-H][.)](?:\*\*|__|\*|_)?[ \t]+\S/;
 const listItem = /^( {0,3})(?:(?:\*\*|__|\*|_)?[A-H][.)](?:\*\*|__|\*|_)?|[-*+]|\d{1,9}[.)])[ \t]+\S/;

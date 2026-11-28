@@ -8,6 +8,7 @@ import {
 	type WireSnapshot,
 } from '../../config/chat-wire.ts';
 import { appConfig } from '../../config/app.config.ts';
+import { guestTurnLimit } from '../../config/guest-turns.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import { assistantTurnHasVisibleContent } from '../assistant-text.ts';
@@ -18,7 +19,7 @@ import {
 } from '../../config/session.ts';
 import { randomId } from './random-id.ts';
 import { readBrowserStorage, writeBrowserStorage } from './browser-storage.ts';
-import { createStreamClient, type StreamClient } from './conversation-stream.ts';
+import { createStreamClient, type GuestAdmission, type StreamClient } from './conversation-stream.ts';
 
 type ChatTurnClient = Pick<StreamClient, 'send' | 'read' | 'abort' | 'recoverSend'>;
 type SubmissionReference = WireAdmission;
@@ -55,6 +56,17 @@ export function isGuestTurnLimitError(state: ChatRequestState): boolean {
 // Past the limit the server still admits answers to an open card (#185).
 export function isGuestCardOnlyError(state: ChatRequestState): boolean {
 	return state.kind === 'terminal' && state.outcome === 'not-admitted' && state.code === 'guest_card_only';
+}
+
+// A quiet line under the composer for the last few guest turns (#185). The
+// count comes from the server's header on each admitted turn, so a reload
+// shows nothing until the next turn. The sign-in prompt replaces it.
+export function guestTurnsNotice(used: number | undefined, state: ChatRequestState): string {
+	if (used === undefined || isGuestTurnLimitError(state)) return '';
+	const left = guestTurnLimit - used;
+	if (left <= 0) return 'You’ve used your guest turns. Sign in to keep learning.';
+	if (left > 3) return '';
+	return left === 1 ? '1 guest turn left.' : `${left} guest turns left.`;
 }
 
 export function chatRequestControls(state: ChatRequestState): {
@@ -188,6 +200,7 @@ function pendingSendKey(conversationId: string) { return `socratink-pending-send
 
 export class ChatRequestCoordinator {
 	state: ChatRequestState = { kind: 'idle' };
+	guestTurnsUsed: number | undefined;
 	private pending: PendingRequest | undefined;
 	private commandPending = false;
 	private readonly conversation: ChatTurnClient;
@@ -359,7 +372,8 @@ export class ChatRequestCoordinator {
 		this.state = { kind: 'idle' };
 	}
 
-	private confirmAdmission(pending: PendingRequest, admission: WireAdmission) {
+	private confirmAdmission(pending: PendingRequest, admission: GuestAdmission) {
+		if (admission.guestTurns !== undefined) this.guestTurnsUsed = admission.guestTurns;
 		pending.admission = admission;
 		pending.admissionResult.resolve(admission);
 		this.clearSend(pending.sendId);

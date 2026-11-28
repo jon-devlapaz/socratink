@@ -7,14 +7,13 @@ import {
 	type SessionEnvironment,
 } from '../config/session.ts';
 import { isSendId } from '../config/chat-wire.ts';
-import { guestCardGrace, guestTurnLimit } from '../config/guest-turns.ts';
+import { guestCardGrace, guestTurnLimit, guestTurnsHeader } from '../config/guest-turns.ts';
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
 import { readSession } from './session.ts';
 import type { AuthDb } from './auth-db.ts';
 
 const guestTurnsCookieName = 'socratink-guest-turns';
-export { guestTurnLimit } from '../config/guest-turns.ts';
-export const guestTurnsHeader = 'X-Socratink-Guest-Turns';
+export { guestTurnLimit, guestTurnsHeader } from '../config/guest-turns.ts';
 
 export const guestTurnLimitError = {
 	type: 'guest_turn_limit',
