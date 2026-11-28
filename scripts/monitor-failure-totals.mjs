@@ -10,28 +10,43 @@ const repo = 'jon-devlapaz/socratink';
 const bucketMs = 600_000, readMs = 2_700_000;
 const job = 'Production monitor';
 
-/** The monitor's output and when it printed it, from one run's `gh run view --log` text. */
+/** The monitor's output, when its step started and when it printed, from one run's `gh run view --log` text. */
 export function monitorOutput(log) {
+	let startedAt;
 	for (const line of log.split('\n')) {
 		// gh sometimes names the step UNKNOWN STEP, so only the job and the line itself are trusted.
-		const [jobName, , rest = ''] = line.split('\t');
+		// The first line of each step starts with a byte-order mark.
+		const [jobName, , raw = ''] = line.split('\t');
+		const rest = raw.replace(/^\uFEFF/u, '');
 		if (jobName !== job) continue;
 		const space = rest.indexOf(' ');
 		const at = Date.parse(rest.slice(0, space));
-		if (!Number.isFinite(at) || !rest.slice(space + 1).startsWith('{"runtimeErrors"')) continue;
-		try { return { at, output: JSON.parse(rest.slice(space + 1)) }; } catch { return undefined; }
+		const text = rest.slice(space + 1);
+		if (!Number.isFinite(at)) continue;
+		if (text === '##[group]Run node scripts/runtime-monitor.mjs') startedAt = at;
+		if (!text.startsWith('{"runtimeErrors"')) continue;
+		try { return { startedAt, at, output: JSON.parse(text) }; } catch { return undefined; }
 	}
 	return undefined;
+}
+
+// A run read its runtime logs in full only with no incomplete read and no failed runtime read.
+// Older output has no reasons, so any read failure there counts as a failed runtime read.
+function readRuntimeInFull({ incompleteReads, readFailures, readFailureReasons = [] }) {
+	return incompleteReads === 0 && (readFailures === 0
+		|| (readFailureReasons.length === readFailures && readFailureReasons.every((reason) => reason.startsWith('requests:'))));
 }
 
 /** Totals per category over [since, until), and the buckets in that range that no run read. */
 export function failureTotals(outputs, since, until) {
 	const largest = new Map();
 	const read = new Set();
-	for (const { at, output } of outputs) {
-		// The line prints up to a minute after the monitor's clock. Coverage uses the latest
-		// possible start and the earliest possible end, so a gap may be overstated, never hidden.
-		for (let bucket = Math.ceil((at - readMs) / bucketMs) * bucketMs; bucket + bucketMs <= at - 60_000; bucket += bucketMs) read.add(bucket);
+	for (const { startedAt, at, output } of outputs) {
+		// The monitor's clock falls between its step start and its output line. Coverage uses the
+		// latest possible start and the earliest possible end, so a gap may be overstated, never hidden.
+		if (startedAt !== undefined && readRuntimeInFull(output)) {
+			for (let bucket = Math.ceil((at - readMs) / bucketMs) * bucketMs; bucket + bucketMs <= startedAt; bucket += bucketMs) read.add(bucket);
+		}
 		for (const [key, categories] of Object.entries(output.failures ?? {})) {
 			for (const [category, count] of Object.entries(categories)) {
 				const id = `${key} ${category}`;
@@ -43,7 +58,7 @@ export function failureTotals(outputs, since, until) {
 	for (const [id, count] of largest) {
 		const [key, category] = id.split(' ');
 		const bucket = Date.parse(key);
-		if (bucket >= since && bucket < until) totals[category] = (totals[category] ?? 0) + count;
+		if (bucket >= since && bucket + bucketMs <= until) totals[category] = (totals[category] ?? 0) + count;
 	}
 	const unread = [];
 	for (let bucket = Math.ceil(since / bucketMs) * bucketMs; bucket + bucketMs <= until; bucket += bucketMs) {
@@ -52,11 +67,19 @@ export function failureTotals(outputs, since, until) {
 	return { totals, unread };
 }
 
+// gh returns at most 1,000 runs per list, so the range is listed one day at a time.
+const listLimit = 1000, dayMs = 86_400_000;
+
 /** Reads every production monitor run created in the range, through the `gh` CLI. */
 export async function readRuns({ since, until, gh }) {
-	const listed = JSON.parse(await gh(['run', 'list', '-R', repo, '--workflow', 'runtime-monitor.yml', '--limit', '5000',
-		'--created', `${new Date(since - readMs).toISOString()}..${new Date(until + readMs).toISOString()}`,
-		'--json', 'databaseId']));
+	const listed = [];
+	for (let from = since - readMs; from < until + readMs; from += dayMs) {
+		const to = Math.min(from + dayMs, until + readMs);
+		const day = JSON.parse(await gh(['run', 'list', '-R', repo, '--workflow', 'runtime-monitor.yml', '--limit', String(listLimit),
+			'--created', `${new Date(from).toISOString()}..${new Date(to - 1).toISOString()}`, '--json', 'databaseId']));
+		if (day.length >= listLimit) throw new Error(`gh listed ${listLimit} runs for one day, so some may be missing.`);
+		listed.push(...day);
+	}
 	const outputs = [];
 	let missing = 0;
 	for (let index = 0; index < listed.length; index += 8) {
