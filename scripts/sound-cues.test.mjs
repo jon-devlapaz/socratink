@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { before, after, test } from 'node:test';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 const source = await readFile(new URL('../src/ui/sound-cues.ts', import.meta.url), 'utf8');
 const faults = {
@@ -33,7 +34,7 @@ before(async () => {
 			},
 		}],
 	});
-	await server.listen();
+	await listenOnFreePort(server);
 	origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	browser = await chromium.launch({ headless: true });
 });

@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 // #240: on a tall screen Home sat on the floor of the page with most of the screen empty
 // above it, and after a reply the auto-scroll left the start of the step
@@ -32,7 +33,7 @@ async function openApp(t, viewport, history) {
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }
 	});
-	await server.listen();
+	await listenOnFreePort(server);
 	browser = await chromium.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' });
