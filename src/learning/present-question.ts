@@ -10,6 +10,7 @@ export const presentQuestionToolDescription =
 export const presentQuestionRetryBodies = {
 	unboxed: `Those options must be boxed with present_question. Do not list choices in markdown. Call present_question now with ${presentQuestionExampleJson}.`,
 	asText: `Your reply wrote the question card as JSON text, which the learner cannot use. Call present_question now with that input, shaped like ${presentQuestionExampleJson}. Write no text.`,
+	twoQuestions: 'Your reply asked more than one question. Rewrite it to ask exactly one question, and end the message immediately after that question. Keep any other question for a later turn.',
 } as const;
 
 export type PresentQuestionRetryReason = keyof typeof presentQuestionRetryBodies;

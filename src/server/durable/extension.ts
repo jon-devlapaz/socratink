@@ -7,8 +7,8 @@ import type { JsonValue } from '@earendil-works/chord';
 import type { Message } from '@earendil-works/pi-ai';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
-import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
-import { isHelpThenQuestion } from '../../learning/learner-text.ts';
+import { presentQuestionRetryBodies, presentQuestionRetryReason, questionsIn } from '../../learning/present-question.ts';
+import { isHelpThenQuestion, learnerVisibleText } from '../../learning/learner-text.ts';
 import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
 import { parseRevealDefinition, revealToolName } from '../../reveal.ts';
 import { executeLearningTool as executeTool, learningToolDefinitions as toolDefinitions } from '../../learning/tools.ts';
@@ -130,7 +130,13 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						revealed: revealed(entries), learnerText: learnerText(entries), assistantText: messageText(answer), alreadyRetried,
 						cardHelp: inputData(entries[0])?.cardHelp?.kind,
 					});
-					return reveal ? { continue: markRevealRetryBodies[reveal] } : undefined;
+					if (reveal) return { continue: markRevealRetryBodies[reveal] };
+					// One question per turn (#163). Only a reply with no tool call is rewritten, so the
+					// rewrite replaces plain text and never a card or a reveal. A second miss is delivered.
+					const toolRan = messages.some((message) => message.role === 'toolResult')
+						|| answer.content.some((block) => block.type === 'toolCall');
+					return !alreadyRetried && !toolRan && questionsIn(learnerVisibleText(messageText(answer))).length > 1
+						? { continue: presentQuestionRetryBodies.twoQuestions } : undefined;
 				},
 			}),
 		],

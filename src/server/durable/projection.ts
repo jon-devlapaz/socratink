@@ -7,6 +7,7 @@ import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
 import { asksForNoText, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
+import { presentQuestionRetryBodies } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
@@ -17,7 +18,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	if (!await storage.conversation(ROOT_CONVERSATION_ID, context)) return snapshot;
 	let cursor: Cursor | undefined;
 	let assistant: ProductMessage | undefined;
-	let silenced = false;
+	let turn: TurnState = { silenced: false, rewriting: false };
 	const tools = new Map<string, ProductTool>();
 	let tryOnceMore = false;
 	const consentRequired = new Set<string>();
@@ -29,15 +30,15 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 				if ((entry.data as InputData).revealConsent) consentRequired.add(assistant.submissionId);
 				tryOnceMore = (entry.data as InputData).tryOnceMore === true;
 				tools.clear();
-				silenced = false;
-			} else if (assistant) silenced = appendEntry(assistant, entry, tools, tryOnceMore, silenced);
+				turn = { silenced: false, rewriting: false };
+			} else if (assistant) appendEntry(assistant, entry, tools, tryOnceMore, turn);
 		}
 		cursor = page.next;
 	} while (cursor);
 	const record = await storage.findDocument({ kind: LiveDoc.definition.kind,
 		scope: { kind: 'conversation', conversationId: ROOT_CONVERSATION_ID } }, 'current', context);
 	const live = record ? (await storage.document(record.id, 'current', context))?.value as LiveState | undefined : undefined;
-	if (assistant && live?.generation?.message) appendAssistant(assistant, live.generation.message, silenced);
+	if (assistant && live?.generation?.message) appendAssistant(assistant, live.generation.message, turn);
 	for (const slot of live?.tools ?? []) {
 		const tool = tools.get(slot.callId);
 		if (tool && slot.output) tool.output = slot.output;
@@ -86,12 +87,16 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 	return assistant;
 }
 
-function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<string, ProductTool>, tryOnceMore: boolean, silenced: boolean): boolean {
+/** What a correction inside one submission does to the replies after it. */
+type TurnState = { silenced: boolean; rewriting: boolean };
+
+function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<string, ProductTool>, tryOnceMore: boolean, turn: TurnState) {
 	for (const message of entry.model ?? []) {
-		if (message.role === 'user' && asksForNoText(messageText(message))) silenced = true;
+		if (message.role === 'user' && asksForNoText(messageText(message))) turn.silenced = true;
+		if (message.role === 'user' && messageText(message) === presentQuestionRetryBodies.twoQuestions) turn.rewriting = true;
 		if (message.role === 'assistant') {
 			// Each attempt replaces the previous candidate. Only the final question can be shown.
-			if (tryOnceMore && !silenced) {
+			if (tryOnceMore && !turn.silenced) {
 				assistant.text = '';
 				delete assistant.reasoning;
 				delete assistant.tools;
@@ -99,7 +104,7 @@ function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<s
 				delete assistant.metadata;
 				tools.clear();
 			}
-			appendAssistant(assistant, message, silenced);
+			appendAssistant(assistant, message, turn);
 			for (const call of message.content.filter((block) => block.type === 'toolCall')) {
 				const tool: ProductTool = { id: `${entry.id}:${call.id}`, name: call.name, input: call.arguments, state: 'running' };
 				(assistant.tools ??= []).push(tool);
@@ -108,7 +113,6 @@ function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<s
 		}
 		if (message.role === 'toolResult') appendResult(assistant, message, tools);
 	}
-	return silenced;
 }
 
 function appendResult(assistant: ProductMessage, message: Extract<Message, { role: 'toolResult' }>, tools: Map<string, ProductTool>) {
@@ -120,10 +124,14 @@ function appendResult(assistant: ProductMessage, message: Extract<Message, { rol
 	}
 }
 
-function appendAssistant(target: ProductMessage, message: AssistantMessage, silenced: boolean) {
+function appendAssistant(target: ProductMessage, message: AssistantMessage, turn: TurnState) {
 	const split = splitReasoning(messageText(message));
-	const text = silenced ? '' : split.text;
-	const inline = silenced ? [split.text, split.reasoning].filter(Boolean).join('\n\n') : split.reasoning;
+	const text = turn.silenced ? '' : split.text;
+	const inline = turn.silenced ? [split.text, split.reasoning].filter(Boolean).join('\n\n') : split.reasoning;
+	// A reply rewritten to ask one question replaces the reply it corrects (#163).
+	// An empty rewrite keeps the original, so the learner still gets a question.
+	if (text && turn.rewriting) target.text = '';
+	if (text) turn.rewriting = false;
 	const reasoning = [...message.content.flatMap((block) => block.type === 'thinking' && !block.redacted ? [block.thinking] : []), inline]
 		.filter(Boolean).join('\n\n');
 	if (text) target.text += `${target.text ? '\n\n' : ''}${text}`;
