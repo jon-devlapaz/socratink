@@ -351,8 +351,10 @@ function cardClient(engine, id) {
 	const app = new Hono();
 	mountBrowserBridge(app, engine, async () => ({ provider: 'jon-local', modelId: 'synthetic' }));
 	return {
-		send: (body, cardHelp, cardAnswer) => app.request('/' + id, { method: 'POST', headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ kind: 'user', body, cardHelp, cardAnswer }) }),
+		send: (body, cardHelp, cardAnswer, sendId) => app.request('/' + id, { method: 'POST', headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ kind: 'user', body, cardHelp, cardAnswer, sendId }) }),
+		recover: (sendId) => app.request('/' + id, { method: 'POST', headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ kind: 'recover_send', sendId }) }),
 		history: async () => (await app.request('/' + id)).json(),
 	};
 }
@@ -416,8 +418,9 @@ test('a submitted card answer keeps its choice and reasoning as separate fields 
 }) => {
 	const item = original.items[0];
 	const [first, second] = item.choices;
-	const ask = async (body, fields, cardHelp) => {
-		const admission = await cardClient(engine, id).send(body, cardHelp, fields);
+	const client = cardClient(engine, id);
+	const ask = async (body, fields, cardHelp, sendId) => {
+		const admission = await client.send(body, cardHelp, fields, sendId);
 		if (admission.status !== 202) return admission;
 		finishTool(await nextResponse(), 'present_question', paymentQuestion);
 		await settled();
@@ -429,10 +432,19 @@ test('a submitted card answer keeps its choice and reasoning as separate fields 
 	const fields = { sourceId, values: [first.value], freeform };
 	const body = answer(fields.values, freeform);
 	assert.equal(body, `Questionnaire answers:\n- ${item.prompt}: ${first.label}\n  Reasoning: ${freeform}`);
-	const admitted = await ask(body, fields);
+	const sendId = crypto.randomUUID();
+	const admitted = await ask(body, fields, undefined, sendId);
 	assert.equal(admitted.status, 202);
+	const receipt = await admitted.json();
 	assert.equal(requests.at(-1).findLast((message) => message.role === 'user').content, body, 'the tutor reads the same choice and reasoning');
-	const choiceOnly = { sourceId: (await admitted.json()).submissionId, values: [second.value] };
+	const recovered = await cardClient(reader, id).recover(sendId);
+	assert.equal(recovered.status, 200);
+	assert.deepEqual(await recovered.json(), receipt);
+	const replay = await client.send(body, undefined, fields, sendId);
+	assert.equal(replay.status, 200);
+	assert.deepEqual(await replay.json(), receipt);
+	assert.equal(requests.length, 2, 'only the opening question and original card answer call the model');
+	const choiceOnly = { sourceId: receipt.submissionId, values: [second.value] };
 	const choiceBody = answer(choiceOnly.values);
 	assert.equal((await ask(choiceBody, choiceOnly)).status, 202);
 	const legacy = `Questionnaire answers:\n- ${item.prompt}: ${first.label}, ${second.label}, an old joined answer`;
