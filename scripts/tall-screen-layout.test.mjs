@@ -6,8 +6,8 @@ import { expect } from 'playwright/test';
 import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
 
-// #240: on a tall screen Home and the current step sat on the floor of the page with most of
-// the screen empty above them, and after a reply the auto-scroll left the start of the step
+// #240: on a tall screen Home sat on the floor of the page with most of the screen empty
+// above it, and after a reply the auto-scroll left the start of the step
 // under the top fade, a half-clipped line at the top edge.
 const sentences = (label, count) => Array.from({ length: count },
 	(_, index) => `${label} ${index + 1}: the water pushes up with a force equal to the weight of the water the block moves aside.`).join('\n\n');
@@ -122,14 +122,19 @@ for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900
 	});
 }
 
-for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900 }]) {
-	test(`${viewport.width}x${viewport.height}: the current step starts under Earlier steps`, async (t) => {
+// A short current step rests on the writing field, with the free space above it (#158),
+// so the question and the composer stay together. Earlier steps stay at the top of the column.
+for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900 }, { width: 390, height: 844 }]) {
+	test(`${viewport.width}x${viewport.height}: a short current step rests on the writing field`, async (t) => {
 		const page = await openApp(t, viewport, [...earlierSteps, ...currentStep]);
 		await expect(page.getByText('What decides whether something floats?', { exact: true })).toBeVisible();
+		const gap = await page.evaluate(() => {
+			const turns = [...document.querySelectorAll('#active-turn > *')].filter((node) => node.getBoundingClientRect().height > 0);
+			return document.querySelector('.composer-shell').getBoundingClientRect().top - turns.at(-1).getBoundingClientRect().bottom;
+		});
+		assert.ok(gap >= 0 && gap <= 64, `gap above the writing field is ${Math.round(gap)}px`);
 		const toggle = await page.locator('#trail-toggle').boundingBox();
-		const start = await currentStart(page);
-		assert.ok(start.top - (toggle.y + toggle.height) <= 80, `gap under Earlier steps is ${Math.round(start.top - toggle.y - toggle.height)}px`);
-		assert.ok(start.top / viewport.height <= 0.3, `current step starts ${Math.round(start.top)}px down`);
+		assert.ok(toggle.y / viewport.height <= 0.2, 'Earlier steps stays at the top of the column');
 	});
 }
 
