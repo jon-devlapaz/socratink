@@ -191,7 +191,10 @@ receipt; steering buttons and retries of an empty reply do not count). Counts ar
 keyed by fixed 10-minute buckets that ended inside the run's 45-minute read, so
 every run that ends 10 to 45 minutes after a bucket starts reports it. For a
 total, take the largest count per bucket across runs: a partial read reports
-less, and a gap of 35 minutes or more between runs loses a bucket. `repeated_send` is a signal for error analysis, not an outage,
+less, and a gap of 35 minutes or more between runs loses a bucket.
+`node scripts/monitor-failure-totals.mjs --since YYYY-MM-DD [--until YYYY-MM-DD]`
+does this through `gh`. It reads production runs, prints each category's total,
+and counts the buckets no run read, which are missed counts, not zeros. `repeated_send` is a signal for error analysis, not an outage,
 so it never fails the run. It never copies Vercel error
 bodies, request paths, learner text, or credentials into public Actions logs.
 
