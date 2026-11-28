@@ -4,7 +4,6 @@ import { expect } from 'playwright/test';
 import { assertAccessible } from './browser-accessibility.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { conversationTitle } from '../src/config/conversations.ts';
-import { guestTurnLimit } from '../src/server/guest-turns.ts';
 import { formatSteeringMessage } from '../src/ui/steering.ts';
 
 export async function verifyUiBrowser({ browser, origin, session, out }) {
@@ -305,8 +304,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await expect(page.locator('#message')).toBeDisabled();
 				await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
 				assert.equal(await page.locator('.chat-gate-message').innerText(), source === 'composer'
-					? `You’ve had ${guestTurnLimit} turns. Sign in to save your conversation and keep learning.`
-					: `You’ve had ${guestTurnLimit} turns, so your last answer wasn’t sent. Sign in to save your conversation and try it again.`);
+					? 'You’ve used your guest turns. Sign in to save your conversation and keep learning.'
+					: 'You’ve used your guest turns, so your last answer wasn’t sent. Sign in to save your conversation and try it again.');
 				await expect(page.locator('.chat-gate-card a')).toHaveCount(2);
 				if (width === 390 && source === 'question') await assertAccessible(page, 'Guest sign-in prompt');
 				await expect(page.locator('#active-turn .you, #messages .you')).toHaveCount(0);
@@ -323,6 +322,30 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await expect(page.locator('#message')).toHaveValue(source === 'composer' ? expected : '');
 			});
 		}
+	}
+
+	for (const width of [390, 1280]) {
+		// Past the limit a typed send is refused, but the open card can still be answered (#185).
+		await check(`guest-wall-card-still-open-${width}`, async (page, fixture) => {
+			fixture.mode = 'guest-limit';
+			fixture.guestCardGrace = true;
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto(origin);
+			await expect(page.locator('#active-turn .questionnaire')).toBeVisible();
+			await send(page, 'Can I still type?');
+			await page.locator('.chat-gate-card').waitFor();
+			assert.equal(await page.locator('.chat-gate-message').innerText(),
+				'You can still answer this question. To type more, sign in to save your conversation and keep learning.');
+			await expect(page.locator('#message')).toHaveValue('Can I still type?');
+			await expect(page.locator('#message')).toBeDisabled();
+			await expect(page.locator('#active-turn .questionnaire')).toBeVisible();
+			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+			if (width === 390) await assertAccessible(page, 'Guest sign-in prompt with an open card');
+			await page.getByRole('button', { name: 'Hint', exact: true }).click();
+			await expect(page.getByText('Fresh reply', { exact: true })).toBeVisible();
+			assert.deepEqual(fixture.sent, ['Can I still type?', 'Questionnaire answers:\n- Which step?: Asked for a hint.']);
+			await expect(page.locator('.chat-gate-card')).toHaveCount(0);
+		});
 	}
 
 	await check('404-recovery-page', async (page) => {
@@ -854,6 +877,8 @@ function createServices(origin, session) {
 	const fixture = {
 		mode: 'success',
 		showGuestQuestion: true,
+		// Admit card answers in guest-limit mode, as the server does past the limit (#185).
+		guestCardGrace: false,
 		sent: [],
 		// Stands in for the server's conversation index; the rules themselves
 		// are proven by conversation-index.test.mjs and the real-server smoke.
@@ -891,7 +916,8 @@ function createServices(origin, session) {
 			if (route.request().method() === 'POST') {
 				fixture.modelHeaders.push(route.request().headers()['x-socratink-chat-model']);
 				fixture.sent.push(route.request().postDataJSON().body);
-				if (fixture.mode === 'guest-limit') {
+				const cardAnswer = route.request().postDataJSON().body.startsWith('Questionnaire answers:');
+				if (fixture.mode === 'guest-limit' && !(fixture.guestCardGrace && cardAnswer)) {
 					return json({ error: { type: 'guest_turn_limit', message: 'Sign in to continue this conversation.' } }, 403);
 				}
 				if (fixture.mode === 'admission-failure' && fixture.sent.length === 1) {
