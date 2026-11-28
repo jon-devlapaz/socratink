@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
-import { isCardHelpAction } from '../../questionnaire.ts';
+import { isCardAnswer, isCardHelpAction } from '../../questionnaire.ts';
 import { InvalidCardActionError } from './card-hint.ts';
 import type { Engine, ModelSelection } from './contract.ts';
 import { DurableBusyError } from './engine.ts';
@@ -18,6 +18,10 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Prom
 		if (message.cardHelp !== undefined && !isCardHelpAction(message.cardHelp)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown question card action.' } }, 400);
 		}
+		// A help press asks for help instead of answering, so it never carries an answer.
+		if (message.cardAnswer !== undefined && (!isCardAnswer(message.cardAnswer) || message.cardHelp !== undefined)) {
+			return c.json({ error: { type: 'invalid_message', message: 'Unknown question card answer.' } }, 400);
+		}
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
 		const id = c.req.param('id');
@@ -26,7 +30,7 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Prom
 		let submissionId: string;
 		try {
 			const selected = await select();
-			submissionId = await engine.submit(id, message.body, selected, message.cardHelp);
+			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer);
 		} catch (error) {
 			if (error instanceof InferenceUnavailableError) {
 				return c.json({ error: { type: 'inference_unconfigured', message: 'No model provider is set up yet. Please try again later.' } }, 503);

@@ -1,6 +1,6 @@
-import type { CardHelpAction } from '../questionnaire.ts';
+import type { CardAnswer, CardHelpAction } from '../questionnaire.ts';
 
-export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction };
+export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
 
 export type WirePart =
 	| { type: 'text'; text: string; state: 'streaming' | 'done' }
@@ -17,7 +17,7 @@ export type WireMessage = {
 	display: 'visible';
 	submissionId?: string;
 	parts: WirePart[];
-	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction };
+	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
 };
 
 export type WireSettlement = {

@@ -85,8 +85,11 @@ export async function verifyQuestionnaireBrowser({ browser, origin, session, out
 				await reply.waitFor();
 				if (kind === 'required' && width !== 390) await page.screenshot({ path: `${out}/answered-${width}.png` });
 				const answer = kind in help ? help[kind].answer : kind === 'skip' ? 'Skipped.'
-					: `${kind === 'multiple' ? 'First, Second' : 'Second'}, ${reasoning}`;
+					: `${kind === 'multiple' ? 'First, Second' : 'Second'}\n  Reasoning: ${reasoning}`;
 				const expected = { kind: 'user', body: `Questionnaire answers:\n- Saved question?: ${answer}` };
+				if (!(kind in help) && kind !== 'skip') {
+					expected.cardAnswer = { sourceId: 'original-card', values: kind === 'multiple' ? ['first', 'second'] : ['second'], freeform: reasoning };
+				}
 				if (kind in help) {
 					expected.cardHelp = { kind, sourceId: 'original-card' };
 					const action = page.locator('#active-turn .you p.turn-action');
@@ -123,7 +126,8 @@ export async function verifyQuestionnaireBrowser({ browser, origin, session, out
 					assert.deepEqual((await nextPost).postDataJSON(), { ...expected, cardHelp: { kind: 'hint', sourceId: 'saved-card-answer-2' } });
 					await form.getByRole('button', { name: 'Continue', exact: true }).click();
 					await page.getByText('Recorded reply', { exact: true }).waitFor();
-					assert.deepEqual(sent[3], { kind: 'user', body: 'Questionnaire answers:\n- Saved question?: Second, My revised reasoning' });
+					assert.deepEqual(sent[3], { kind: 'user', body: 'Questionnaire answers:\n- Saved question?: Second\n  Reasoning: My revised reasoning',
+						cardAnswer: { sourceId: 'saved-card-answer-3', values: ['second'], freeform: 'My revised reasoning' } });
 					await assertCardDraft(form, [], '');
 				}
 				assert.deepEqual(errors, []);
@@ -389,7 +393,8 @@ async function verifySteeringDraft(browser, origin, session) {
 				await form.getByLabel('Your reason').fill('My revision.');
 				await form.getByRole('button', { name: 'Continue', exact: true }).click();
 				await expect.poll(() => page.locator('#active-turn .you p').last().innerText()).toBe('Your choice: First\nYour reason: My revision.');
-				assert.deepEqual(sent.at(-1), { kind: 'user', body: 'Questionnaire answers:\n- Saved question?: First, My revision.' });
+				assert.deepEqual(sent.at(-1), { kind: 'user', body: 'Questionnaire answers:\n- Saved question?: First\n  Reasoning: My revision.',
+					cardAnswer: { sourceId: `saved-card-answer-${sent.length - 1}`, values: ['first'], freeform: 'My revision.' } });
 			}
 		} finally {
 			resolve();
@@ -438,7 +443,8 @@ async function verifyHelpOrigin(browser, origin, session) {
 			await reply.waitFor();
 			if (marked && kind === 'hint') await assertCardDraft(form, ['first'], 'Still thinking about the first choice.');
 			assert.equal(sent.length, failure ? 2 : 1);
-			assert.deepEqual(sent.at(-1), { kind: 'user', body: edit ?? body, ...(marked && { cardHelp }) });
+			assert.deepEqual(sent.at(-1), { kind: 'user', body: edit ?? body, ...(marked && { cardHelp }),
+				...(!failure && { cardAnswer: { sourceId: 'original-card', values: [], freeform: answer } }) });
 			const learner = page.locator('#active-turn .you p');
 			assert.equal(await learner.innerText(), marked ? label : edit ?? answer);
 			await page.reload();
@@ -486,7 +492,8 @@ async function respond(route, { origin, session, definition, sent, failure, fail
 		if (failure === 'not-admitted' && index + 1 === failAt) continue;
 		const id = `saved-card-answer-${index + 1}`;
 		messages.push({ role: 'user', display: 'visible', submissionId: id, parts: [{ type: 'text', text: input.body }],
-			...(input.cardHelp && { metadata: { cardHelp: input.cardHelp } }) });
+			...((input.cardHelp || input.cardAnswer) && { metadata: {
+				...(input.cardHelp && { cardHelp: input.cardHelp }), ...(input.cardAnswer && { cardAnswer: input.cardAnswer }) } }) });
 		if (pending && index === sent.length - 1) continue;
 		const failed = failure === 'failed' && index + 1 === failAt;
 		settlements.push({ submissionId: id, outcome: failed ? 'failed' : 'completed' });

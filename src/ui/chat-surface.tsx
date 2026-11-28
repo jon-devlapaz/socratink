@@ -30,6 +30,7 @@ import {
 	displayedLearnerTurn,
 	groupEarlierSteps,
 	splitCurrentTurns,
+	submittedCardAnswer,
 	visibleTurnsFromHistory,
 	type DisplayedTurn,
 } from './chat-turns.ts';
@@ -37,6 +38,7 @@ import { modelRouteLabel } from '../config/model-route.ts';
 import {
 	formatQuestionnaireAnswers,
 	questionnaireFromReplyData,
+	type CardAnswer,
 	type CardHelpAction,
 } from '../questionnaire.ts';
 import { revealToolName, revealFromReply } from '../reveal.ts';
@@ -58,7 +60,7 @@ import {
 type PaintKind = 'restore' | 'new-turn' | 'hold';
 type SendSource =
 	| { kind: 'composer' | 'steering' }
-	| { kind: 'card'; cardHelp?: CardHelpAction }
+	| { kind: 'card'; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer }
 	| { kind: 'retry'; attempt: Extract<ChatRequestState, { kind: 'terminal' }> };
 
 export type TranscriptContent = { history: ReactNode; active: ReactNode; questionActive: boolean };
@@ -247,7 +249,8 @@ export function mountChatSurface(options: Readonly<{
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;
 						const cardHelp = kind && item.submissionId ? { kind, sourceId: item.submissionId } : undefined;
-						void sendMessage(formatQuestionnaireAnswers(item.questionnaire, answers), { kind: 'card', cardHelp });
+						void sendMessage(formatQuestionnaireAnswers(item.questionnaire, answers),
+							{ kind: 'card', cardHelp, cardAnswer: submittedCardAnswer(item, answers[0]) });
 					}}
 					onSteer={(kind) => void sendMessage(formatSteeringMessage(kind), { kind: 'steering' })}
 				/>;
@@ -344,10 +347,13 @@ export function mountChatSurface(options: Readonly<{
 		const before = replacesAttempt ? turns.slice(0, -1) : turns;
 		const cardHelp = source.kind === 'card' ? source.cardHelp
 			: replacesAttempt && previous.text === text ? previous.cardHelp : undefined;
-		const learnerTurn = displayedLearnerTurn(text, before.at(-1)?.questionnaire, cardHelp);
+		const cardAnswer = source.kind === 'card' ? source.cardAnswer
+			: replacesAttempt && previous.text === text ? previous.cardAnswer : undefined;
+		const learnerTurn = displayedLearnerTurn(text, before.at(-1)?.questionnaire, cardHelp, cardAnswer);
 		liveReply = createLiveReply(text, cardHelp?.kind);
 		const result = requests.start(text, {
 			cardHelp,
+			cardAnswer,
 			onAdmitted() {
 				if (!keepsQuestionDraft(learnerTurn, before.at(-1)?.questionnaire)) cardDraft.discard(questionsWithDrafts(before).current);
 				if (submittedDraft === undefined || input.value !== submittedDraft) return;
