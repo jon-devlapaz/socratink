@@ -11,6 +11,10 @@
    I don't know) are still admitted for `guestCardGrace` more turns, so a guest
    can finish the question they are in. Any other send in that window gets a
    `guest_card_only` 403; past the grace every send gets `guest_turn_limit`
+   Each admitted guest turn returns the new count in `X-Socratink-Guest-Turns`.
+   For the last three turns, a quiet line above the composer says how many are
+   left, then that the guest turns are used. It hides under an open card and
+   when the gate card shows. A reload shows no line until the next turn
 3. When a send exceeds the allowance, typed text returns to the locked composer
    and an inline auth gate card appears
    with sign-in buttons for the configured providers (`/api/auth/providers`);
