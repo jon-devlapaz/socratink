@@ -74,9 +74,10 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		return scroller.scrollTop + turn.getBoundingClientRect().top - scroller.getBoundingClientRect().top - fadePx;
 	}
 
-	/** Puts the start of the current step at the top. A step longer than the view leaves
-	 * the learner off the live edge, so Jump to latest offers the rest (#240). */
-	function pinCurrentStart() {
+	/** Puts the start of the current step at the top. After a reply (offerRest), a step longer
+	 * than the view leaves the learner off the live edge, so Jump to latest offers the rest (#240).
+	 * A restore keeps Jump hidden, as before. */
+	function pinCurrentStart(offerRest = false) {
 		following = true;
 		const anchor = activeTurn.querySelector<HTMLElement>(':scope > .turn');
 		if (!anchor) {
@@ -84,7 +85,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 			return;
 		}
 		const start = Math.max(0, startOf(anchor));
-		if (start < scroller.scrollHeight - scroller.clientHeight - liveEdgePx) following = false;
+		if (offerRest && start < scroller.scrollHeight - scroller.clientHeight - liveEdgePx) following = false;
 		withProgrammaticScroll(() => {
 			scroller.scrollTop = start;
 		});
@@ -180,13 +181,13 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 
 	return {
 		followCurrentStep,
-		pinCurrentStart,
+		pinCurrentStart: () => pinCurrentStart(),
 		scrollToStart,
 		async hold(mutate, landing = 'start') {
 			if (following) {
 				await mutate();
 				if (landing === 'live-edge') followCurrentStep();
-				else pinCurrentStart();
+				else pinCurrentStart(true);
 				return;
 			}
 			await preserveAround(mutate);
