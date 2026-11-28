@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
@@ -8,11 +9,16 @@ import { feedbackExtension } from './feedback-extension.ts';
 import { readSnapshot } from './projection.ts';
 import { conversationModels, modelRef, providerHttpStatus } from './provider.ts';
 import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
-import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
+import { createDurableStorage, type CommittedStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 
 export class DurableBusyError extends Error {
 	constructor() { super('This conversation is busy.'); this.name = 'DurableBusyError'; }
 }
+export class AdmissionPendingError extends Error {}
+
+const browserRequestId = (sendId: string) => `browser:${sendId}`;
+const byRequest = (storage: CommittedStorage, requestId: string) => storage.submissionByRequest(ROOT_CONVERSATION_ID, requestId, context);
+
 type Owner = { storage: OwnedStorage; harness: Harness; root: Conversation; modelId: () => string | undefined;
 	stop: () => Promise<void>; done?: Promise<void>; interrupted: boolean };
 
@@ -126,11 +132,46 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			run(id, owner, Number(pending.id) as SubmissionId);
 		} catch (error) { await owner.stop(); active.delete(id); throw error; }
 	}
+	async function findSend(id: string, sendId: string) {
+		const reader = await manager.read(id);
+		try {
+			const record = await byRequest(reader, browserRequestId(sendId));
+			return record && String(record.id);
+		} finally { await reader.close(context); }
+	}
+	async function awaitCompetingAdmission(id: string, requestId: string): Promise<string> {
+		const reader = await manager.read(id);
+		try {
+			const deadline = Date.now() + 1_000;
+			for (;;) {
+				const record = await byRequest(reader, requestId);
+				if (record) return String(record.id);
+				const [latest] = (await reader.scanSubmissions({ conversationId: ROOT_CONVERSATION_ID, order: 'descending' }, 1, undefined, context)).items;
+				if (latest?.status === 'placed' || latest?.status === 'queued') throw new DurableBusyError();
+				if (Date.now() >= deadline) throw new AdmissionPendingError();
+				await delay(40);
+				await reader.refresh();
+			}
+		} finally { await reader.close(context); }
+	}
 	return {
-		async submit(id, text, selection, help) {
+		findSend,
+		async submit(id, text, select, help, sendId) {
+			const requestId = sendId ? browserRequestId(sendId) : randomUUID();
+			const existing = sendId && await findSend(id, sendId);
+			if (existing) return existing;
 			const owner = await claim(id);
-			if (!owner) throw new DurableBusyError();
+			if (!owner) {
+				if (sendId) return awaitCompetingAdmission(id, requestId);
+				throw new DurableBusyError();
+			}
 			try {
+				const admitted = sendId && await byRequest(owner.storage, requestId);
+				if (admitted) {
+					await owner.stop();
+					active.delete(id);
+					return String(admitted.id);
+				}
 				const state = await readSnapshot(owner.storage);
 				const pending = state.submissions.find((entry) => !entry.outcome);
 				if (pending) {
@@ -138,7 +179,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					run(id, owner, Number(pending.id) as SubmissionId);
 					throw new DurableBusyError();
 				}
-				const requestId = randomUUID();
+				const selection = typeof select === 'function' ? await select() : select;
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,

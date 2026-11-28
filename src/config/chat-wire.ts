@@ -1,6 +1,11 @@
 import type { CardHelpAction } from '../questionnaire.ts';
 
-export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction };
+export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; sendId?: string };
+export type WireSendLookup = { kind: 'recover_send'; sendId: string };
+
+export function isSendId(value: unknown): value is string {
+	return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+}
 
 export type WirePart =
 	| { type: 'text'; text: string; state: 'streaming' | 'done' }

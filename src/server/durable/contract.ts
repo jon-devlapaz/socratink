@@ -43,7 +43,8 @@ export type EngineOptions = {
 	executionMs?: number;
 };
 export type Engine = {
-	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction) => Promise<string>;
+	submit: (conversationId: string, text: string, selection?: ModelSelection | (() => Promise<ModelSelection>), cardHelp?: CardHelpAction, sendId?: string) => Promise<string>;
+	findSend: (conversationId: string, sendId: string) => Promise<string | undefined>;
 	snapshot: (conversationId: string) => Promise<Snapshot>;
 	/** Repeated snapshots of one conversation that read only new commits. Call
 	 * snapshot() one at a time, and close() when done. */

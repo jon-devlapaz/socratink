@@ -5,6 +5,7 @@ import { assertHelpLayout } from './reveal-browser-layout.mjs';
 import { formatSteeringMessage } from '../src/ui/steering.ts';
 import { namespacedConversationId } from '../src/config/session.ts';
 import { appConfig } from '../src/config/app.config.ts';
+import { isSendId } from '../src/config/chat-wire.ts';
 import { questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
 import { assertAccessible } from './browser-accessibility.mjs';
 
@@ -120,7 +121,7 @@ export async function verifyQuestionnaireBrowser({ browser, origin, session, out
 					await assertCardDraft(form, ['second'], 'My revised reasoning');
 					const nextPost = page.waitForRequest(req => req.method() === 'POST');
 					await form.getByRole('button', { name: 'Hint', exact: true }).click();
-					assert.deepEqual((await nextPost).postDataJSON(), { ...expected, cardHelp: { kind: 'hint', sourceId: 'saved-card-answer-2' } });
+					assert.deepEqual(learnerInput(await nextPost), { ...expected, cardHelp: { kind: 'hint', sourceId: 'saved-card-answer-2' } });
 					await form.getByRole('button', { name: 'Continue', exact: true }).click();
 					await page.getByText('Recorded reply', { exact: true }).waitFor();
 					assert.deepEqual(sent[3], { kind: 'user', body: 'Questionnaire answers:\n- Saved question?: Second, My revised reasoning' });
@@ -473,7 +474,7 @@ async function respond(route, { origin, session, definition, sent, failure, fail
 	if (url.pathname === appConfig.authProvidersPath) return json({ google: false, github: false });
 	if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) throw new Error(`Unexpected API request: ${url.pathname}`);
 	const posting = route.request().method() === 'POST';
-	if (posting) sent.push(route.request().postDataJSON());
+	if (posting) sent.push(learnerInput(route.request()));
 	const submissionId = `saved-card-answer-${sent.length}`;
 	if (posting) {
 		if (failure === 'not-admitted' && sent.length === failAt) return json({ error: { type: 'rejected', message: 'Admission rejected.' } }, 400);
@@ -506,4 +507,10 @@ async function respond(route, { origin, session, definition, sent, failure, fail
 		return route.fulfill({ status: 200, contentType: 'text/event-stream', body: `data: ${JSON.stringify(frame)}\n\n` });
 	}
 	return json({ messages, settlements });
+}
+
+function learnerInput(request) {
+	const { sendId, ...message } = request.postDataJSON();
+	assert.ok(isSendId(sendId), 'each card action or answer has a Send ID');
+	return message;
 }

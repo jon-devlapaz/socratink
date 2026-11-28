@@ -1,6 +1,7 @@
 import {
 	ChatApiError,
 	ChatTurnError,
+	isSendId,
 	type WireAdmission,
 	type WireEvent,
 	type WireReply,
@@ -19,7 +20,7 @@ import { randomId } from './random-id.ts';
 import { readBrowserStorage, writeBrowserStorage } from './browser-storage.ts';
 import { createStreamClient, type StreamClient } from './conversation-stream.ts';
 
-type ChatTurnClient = Pick<StreamClient, 'send' | 'read' | 'abort'>;
+type ChatTurnClient = Pick<StreamClient, 'send' | 'read' | 'abort' | 'recoverSend'>;
 type SubmissionReference = WireAdmission;
 
 const abortRequestTimeoutMs = 5_000;
@@ -82,6 +83,8 @@ export function chatRequestControls(state: ChatRequestState): {
 
 type PendingRequest = {
 	text: string;
+	sendId?: string;
+	onAdmitted?: (admission: WireAdmission) => void;
 	cardHelp?: CardHelpAction;
 	controller: AbortController;
 	admission?: SubmissionReference;
@@ -92,6 +95,8 @@ type PendingRequest = {
 };
 
 type ChatRequestCoordinatorOptions = {
+	conversationId?: string;
+	onStorageFailure?: () => void;
 	abortSignal?: () => AbortSignal;
 	settlementSignal?: () => AbortSignal;
 	onEvent?: (event: WireEvent) => void;
@@ -178,6 +183,8 @@ export function unsettledSubmissionFromHistory(
 	return undefined;
 }
 
+function pendingSendKey(conversationId: string) { return `socratink-pending-send:${conversationId}`; }
+
 export class ChatRequestCoordinator {
 	state: ChatRequestState = { kind: 'idle' };
 	private pending: PendingRequest | undefined;
@@ -187,6 +194,8 @@ export class ChatRequestCoordinator {
 	private readonly settlementSignal: () => AbortSignal;
 	private readonly streamTools: DisplayedToolCall[] = [];
 	private readonly onEvent?: (event: WireEvent) => void;
+	private readonly storageKey?: string;
+	private readonly onStorageFailure?: () => void;
 
 	constructor(
 		conversation: ChatTurnClient,
@@ -197,6 +206,8 @@ export class ChatRequestCoordinator {
 		this.settlementSignal =
 			options.settlementSignal ?? (() => AbortSignal.timeout(settlementReadTimeoutMs));
 		this.onEvent = options.onEvent;
+		this.storageKey = options.conversationId && pendingSendKey(options.conversationId);
+		this.onStorageFailure = options.onStorageFailure;
 	}
 
 	private observeStreamEvent(event: WireEvent): void {
@@ -218,6 +229,8 @@ export class ChatRequestCoordinator {
 		const pending: PendingRequest = {
 			text,
 			cardHelp,
+			sendId: randomId(),
+			onAdmitted,
 			controller: new AbortController(),
 			canceling: false,
 			admissionResult: deferred(),
@@ -225,7 +238,11 @@ export class ChatRequestCoordinator {
 		};
 		this.pending = pending;
 		this.state = { kind: 'waiting', text };
-		return this.sendAndRead(pending, onAdmitted);
+		if (this.storageKey && pending.sendId) {
+			try { sessionStorage.setItem(this.storageKey, pending.sendId); }
+			catch { this.onStorageFailure?.(); }
+		}
+		return this.sendAndRead(pending);
 	}
 
 	beginRestore(): void {
@@ -262,6 +279,29 @@ export class ChatRequestCoordinator {
 		return this.state;
 	}
 
+	restoreSend(textFor: (admission: WireAdmission) => string | undefined): boolean {
+		if (this.state.kind !== 'restoring' || !this.storageKey) return false;
+		let sendId: string | null;
+		try { sendId = sessionStorage.getItem(this.storageKey); }
+		catch { this.onStorageFailure?.(); return false; }
+		if (!isSendId(sendId)) return false;
+		const pending: PendingRequest = {
+			text: '', sendId, controller: new AbortController(), canceling: false,
+			admissionResult: deferred(), cancelResult: deferred(),
+			onAdmitted: (admission) => { pending.text = textFor(admission) ?? ''; },
+		};
+		this.pending = pending;
+		this.recoveryState(pending, 'Recheck to find out if the server accepted this send.');
+		return true;
+	}
+
+	private clearSend(sendId: string | undefined) {
+		if (!this.storageKey || !sendId) return;
+		try {
+			if (sessionStorage.getItem(this.storageKey) === sendId) sessionStorage.removeItem(this.storageKey);
+		} catch { this.onStorageFailure?.(); }
+	}
+
 	async cancel(): Promise<ChatRequestState> {
 		const pending = this.pending;
 		if (!pending || this.commandPending) return this.state;
@@ -291,7 +331,16 @@ export class ChatRequestCoordinator {
 		const pending = this.pending;
 		if (!pending) return this.releaseCommand(this.state);
 		// A send that was still in flight at Cancel can report its id later.
-		const admission = this.state.admission ?? pending.admission;
+		let admission = this.state.admission ?? pending.admission;
+		if (!admission && pending.sendId && this.conversation.recoverSend) {
+			try {
+				admission = await this.conversation.recoverSend(pending.sendId, this.abortSignal());
+				this.confirmAdmission(pending, admission);
+			} catch (error) {
+				return this.releaseCommand(this.recoveryState(pending, error instanceof ChatApiError && error.status === 404
+					? 'The server has not confirmed this send. Recheck or start over.' : 'Could not check this send. Recheck when you reconnect.'));
+			}
+		}
 		if (admission && pending.canceling) return this.releaseCommand(await this.abortAdmitted(pending, admission));
 		if (admission) return this.releaseCommand(await this.readTerminal(pending, admission));
 		return this.releaseCommand(
@@ -308,16 +357,21 @@ export class ChatRequestCoordinator {
 		this.state = { kind: 'idle' };
 	}
 
-	private async sendAndRead(pending: PendingRequest, onAdmitted?: () => void): Promise<ChatRequestState> {
+	private confirmAdmission(pending: PendingRequest, admission: WireAdmission) {
+		pending.admission = admission;
+		pending.admissionResult.resolve(admission);
+		this.clearSend(pending.sendId);
+		if (!pending.canceling) pending.onAdmitted?.(admission);
+	}
+
+	private async sendAndRead(pending: PendingRequest): Promise<ChatRequestState> {
 		this.streamTools.length = 0;
 		try {
 			const admission = await this.conversation.send({
-				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }) },
+				message: { kind: 'user', body: pending.text, sendId: pending.sendId, ...(pending.cardHelp && { cardHelp: pending.cardHelp }) },
 			});
-			pending.admission = admission;
-			pending.admissionResult.resolve(admission);
+			this.confirmAdmission(pending, admission);
 			if (pending.canceling) return pending.cancelResult.promise;
-			onAdmitted?.();
 			const reply = await this.conversation.read(admission, {
 				signal: pending.controller.signal,
 				onEvent: (event) => this.observeStreamEvent(event),
@@ -334,12 +388,14 @@ export class ChatRequestCoordinator {
 	}
 
 	private sendFailedState(pending: PendingRequest, error: unknown): ChatRequestState {
-		if (error instanceof ChatApiError) {
+		const code = envelopeType(error);
+		if (error instanceof ChatApiError && code !== 'admission_pending' && (error.status < 500 || code === 'inference_unconfigured')) {
+			this.clearSend(pending.sendId);
 			return this.terminalState(
 				pending,
 				'not-admitted',
 				chatTurnErrorMessage(error),
-				envelopeType(error),
+				code,
 			);
 		}
 		return this.recoveryState(

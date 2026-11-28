@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
+import { isSendId } from '../src/config/chat-wire.ts';
 import { composerHarness, engines, phones, tapBlank, expectTypedX, expectActions } from './composer-browser-harness.mjs';
 
 for (const [name, engine] of Object.entries(engines)) {
@@ -28,7 +29,9 @@ for (const [name, engine] of Object.entries(engines)) {
 			await expect.poll(() => submissions.length).toBe(1);
 			await expectActions(page, { starts: 1, stops: 1, submits: 1 });
 			assert.match(submissions[0].path, /^\/api\/agents\/chat\//);
-			assert.deepEqual(submissions[0].body, { kind: 'user', body: 'x' });
+			const { sendId, ...message } = submissions[0].body;
+			assert.ok(isSendId(sendId));
+			assert.deepEqual(message, { kind: 'user', body: 'x' });
 		});
 
 		test(`${name} ${phone.width}: unsupported speech and noninteractive composer`, async t => {

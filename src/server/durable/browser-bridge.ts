@@ -1,17 +1,31 @@
 import type { Hono } from 'hono';
+import { isSendId } from '../../config/chat-wire.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
 import { isCardHelpAction } from '../../questionnaire.ts';
 import { InvalidCardActionError } from './card-hint.ts';
 import type { Engine, ModelSelection } from './contract.ts';
-import { DurableBusyError } from './engine.ts';
+import { AdmissionPendingError, DurableBusyError } from './engine.ts';
 import { conversationEvents } from './browser-sse.ts';
 import { project } from './browser-projection.ts';
 import { InferenceUnavailableError } from '../../inference/index.ts';
+
+class GuestTurnRefused extends Error {}
 
 export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Promise<ModelSelection>) {
 	const path = '/:id';
 	app.post(path, async (c) => {
 		const message = await c.req.json().catch(() => null);
+		const id = c.req.param('id');
+		const sendId = isSendId(message?.sendId) ? message.sendId : undefined;
+		if (message?.sendId !== undefined && !sendId || message?.kind === 'recover_send' && !sendId) {
+			return c.json({ error: { type: 'invalid_message', message: 'This send needs a valid ID.' } }, 400);
+		}
+		if (message?.kind === 'recover_send' && sendId) {
+			c.header('Cache-Control', 'no-store');
+			const submissionId = await engine.findSend(id, sendId);
+			return submissionId ? c.json({ submissionId })
+				: c.json({ error: { type: 'send_unconfirmed', message: 'The server has not confirmed this send.' } }, 404);
+		}
 		if (message?.kind !== 'user' || typeof message.body !== 'string' || !message.body.trim()) {
 			return c.json({ error: { type: 'invalid_message', message: 'A learner message is required.' } }, 400);
 		}
@@ -20,14 +34,20 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Prom
 		}
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
-		const id = c.req.param('id');
-		const before = await engine.snapshot(id);
-		if (before.submissions.some((s) => !s.outcome)) return c.json({ error: { type: 'busy', message: 'This conversation has pending work.' } }, 409);
-		let submissionId: string;
+		let replay = Boolean(sendId);
+		const refusal = c.get('guestTurnRefusal');
 		try {
-			const selected = await select();
-			submissionId = await engine.submit(id, message.body, selected, message.cardHelp);
+			const submissionId = await engine.submit(id, message.body, async () => {
+				if (refusal) throw new GuestTurnRefused();
+				replay = false;
+				return select();
+			}, message.cardHelp, sendId);
+			return c.json({ submissionId }, replay ? 200 : 202);
 		} catch (error) {
+			if (error instanceof GuestTurnRefused && refusal) return c.json({ error: refusal }, 403);
+			if (error instanceof AdmissionPendingError) {
+				return c.json({ error: { type: 'admission_pending', message: 'The server has not confirmed this send.' } }, 409);
+			}
 			if (error instanceof InferenceUnavailableError) {
 				return c.json({ error: { type: 'inference_unconfigured', message: 'No model provider is set up yet. Please try again later.' } }, 503);
 			}
@@ -39,7 +59,6 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Prom
 			}
 			throw error;
 		}
-		return c.json({ submissionId }, 202);
 	});
 	app.post(`${path}/abort`, async (c) => {
 		// Cancel names the reply it means. Without that, a late Cancel from one tab

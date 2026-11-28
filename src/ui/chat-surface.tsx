@@ -1,4 +1,4 @@
-import { ChatApiError, type WireReply } from '../config/chat-wire.ts';
+import { ChatApiError, type WireReply, type WireSnapshot } from '../config/chat-wire.ts';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { AuthGateCard } from './chat-gate.tsx';
@@ -90,9 +90,10 @@ export function mountChatSurface(options: Readonly<{
 	});
 	const conversation = openChatConversation(options.userId, options.aliases);
 	const storageNotice = requireElement<HTMLElement>('#storage-notice');
-	if (!conversation.placeSaved) {
+	function warnAboutStorage() {
 		storageNotice.textContent = 'Reloading this page could lose your place in this chat. You can keep chatting in this tab.';
 	}
+	if (!conversation.placeSaved) warnAboutStorage();
 	const draft = mountChatDraft(input, conversation.id);
 	const cardDraft = openQuestionDraft(conversation.id);
 	function hasCardWork() {
@@ -110,6 +111,8 @@ export function mountChatSurface(options: Readonly<{
 	let liveTextShown = false;
 	let liveFrame = 0;
 	const requests = new ChatRequestCoordinator(conversation, {
+		conversationId: conversation.id,
+		onStorageFailure: warnAboutStorage,
 		onEvent: (event) => {
 			const replyChanged = liveReply.apply(event);
 			const toolsChanged = !isQuietToolStreamEvent(event, quietToolIds) && applyToolStreamEvent(liveTools, event);
@@ -129,6 +132,7 @@ export function mountChatSurface(options: Readonly<{
 	// A card or steering send is wire text the learner never typed, so it never
 	// goes back in the composer (#269). A retry keeps its first send's source.
 	let lastSendTyped = false;
+	let restoringSend = false;
 
 	// While the server still admits answers to an open card (#185), a refused
 	// steering send leaves the card usable.
@@ -403,10 +407,18 @@ export function mountChatSurface(options: Readonly<{
 			requestState = requests.state;
 			applyRequestControls(requestState);
 			sound.complete(state.reply);
-			await appendAssistantReply(state.reply);
+			if (restoringSend) {
+				restoringSend = false;
+				if (state.text && input.value.trim() === state.text) {
+					input.value = '';
+					draft.clear();
+				}
+				await restoreConversation();
+			} else await appendAssistantReply(state.reply);
 			if (moveFocus) focusAfterRequestStatePaint(requestState, elements);
 			return;
 		}
+		if (state.kind === 'terminal') restoringSend = false;
 		if (state.kind === 'terminal' && isGuestTurnLimitError(state)) {
 			if (lastSendTyped && !input.value) input.value = state.text;
 			const last = turns.at(-1);
@@ -434,40 +446,31 @@ export function mountChatSurface(options: Readonly<{
 		applyRequestControls(requestState);
 		try {
 			let visible: DisplayedTurn[] = [];
+			let history: WireSnapshot | undefined;
+			const retained = requests.restoreSend(({ submissionId }) => history?.messages
+				.find((message) => message.role === 'user' && message.submissionId === submissionId)?.parts
+				.flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n\n'));
+			if (retained) restoringSend = true;
 			try {
-				const history = await conversation.history();
-				unsettled = unsettledSubmissionFromHistory(history);
-				const unsettledSubmissionId = unsettled?.submissionId;
+				history = await conversation.history();
+				unsettled = retained ? undefined : unsettledSubmissionFromHistory(history);
 				const restoredHistory = unsettled
-					? {
-						...history,
-						messages: history.messages.filter(
-							(message) => message.submissionId !== unsettledSubmissionId || message.role === 'user',
-						),
-					}
+					? { ...history, messages: history.messages.filter(
+						(message) => message.submissionId !== unsettled?.submissionId || message.role === 'user',
+					) }
 					: history;
 				visible = visibleTurnsFromHistory(restoredHistory);
 				if (unsettled) {
 					liveReply = createLiveReply(unsettled.text, unsettled.cardHelp?.kind);
-					requestState = requests.hydrate(unsettled.text, unsettled.submissionId);
-				} else {
-					requests.finishRestore();
-					requestState = requests.state;
+					requests.hydrate(unsettled.text, unsettled.submissionId);
 				}
 			} catch (error) {
-				requests.finishRestore();
-				requestState = requests.state;
-				if (!(error instanceof ChatApiError && error.status === 404)) {
-					turns = [
-						{
-							role: 'Error',
-							text: error instanceof Error ? error.message : 'Unable to restore this conversation.',
-						},
-					];
-					await paint('restore');
-					return;
+				if (!retained && !(error instanceof ChatApiError && error.status === 404)) {
+					visible = [{ role: 'Error', text: error instanceof Error ? error.message : 'Unable to restore this conversation.' }];
 				}
 			}
+			requests.finishRestore();
+			requestState = requests.state;
 			turns = visible;
 			await paint('restore');
 		} finally {

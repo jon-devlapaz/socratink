@@ -17,6 +17,7 @@ function engineOf(states: Snapshot[], fail = false): Engine & { calls: number; f
 		snapshot: async () => { throw new Error('SSE reads through one follower'); },
 		follow: () => { engine.follows++; return { snapshot: next, close: async () => { engine.closes++; } }; },
 		submit: async () => { throw new Error('SSE must not submit work'); },
+		findSend: async () => { throw new Error('SSE must not look up a send'); },
 		abort: async () => { throw new Error('SSE must not abort work'); },
 		close: async () => {},
 	};

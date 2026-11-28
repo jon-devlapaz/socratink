@@ -12,6 +12,7 @@ test('a GET reads the private history snapshot without submitting work', async (
 		submissions: [{ id: 'submission', text: 'Synthetic question', outcome: 'completed' }],
 	};
 	const engine: Engine = {
+		findSend: async () => undefined,
 		snapshot: async () => snapshot,
 		submit: async () => { throw new Error('Read requests must not submit work'); },
 		abort: async () => { throw new Error('Read requests must not abort work'); },
@@ -32,8 +33,13 @@ test('a GET reads the private history snapshot without submitting work', async (
 
 test('a send with no model provider is refused before admission, with a reason the browser can show', async () => {
 	const engine: Engine = {
+		findSend: async () => undefined,
 		snapshot: async () => ({ revision: 0, messages: [], submissions: [] }),
-		submit: async () => { throw new Error('Unconfigured inference must not admit work'); },
+		submit: async (_id, _text, select) => {
+			assert.equal(typeof select, 'function');
+			if (typeof select === 'function') await select();
+			throw new Error('Unconfigured inference must not admit work');
+		},
 		abort: async () => false,
 		follow: () => { throw new Error('Plain requests must not follow'); },
 		close: async () => {},
@@ -49,6 +55,7 @@ test('a send with no model provider is refused before admission, with a reason t
 
 test('an admitted send answers with only its submission id', async () => {
 	const engine: Engine = {
+		findSend: async () => undefined,
 		snapshot: async () => ({ revision: 0, messages: [], submissions: [] }),
 		submit: async () => 'submission-1',
 		abort: async () => false,
@@ -67,6 +74,7 @@ test('an admitted send answers with only its submission id', async () => {
 test('Cancel stops only the submission it names', async () => {
 	const aborts: [string, string][] = [];
 	const engine: Engine = {
+		findSend: async () => undefined,
 		snapshot: async () => { throw new Error('Cancel reads pending work in the engine'); },
 		submit: async () => { throw new Error('Cancel must not submit work'); },
 		abort: async (id, submissionId) => { aborts.push([id, submissionId]); return submissionId === '2'; },
