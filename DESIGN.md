@@ -63,7 +63,8 @@ ring, or fill. Preserve accessible names. Let headings and button labels wrap at
 On a short screen, keep the writing field and its actions reachable. Let wide code and
 tables scroll within the reading column.
 
-Start the current step at the top of the column, under Earlier steps. Keep the
+Rest a short current step on the writing field, with the free space above it,
+so the question and the composer stay together. Keep the
 question in place as controls appear or a reply ends, and never scroll the
 start of the current step out of view on the learner’s behalf. During a
 conversation, the wordmark fades to its ink dot. The name returns on hover
