@@ -1,17 +1,20 @@
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { guestTurnLimit } from '../config/guest-turns.ts';
 import type { AuthProviders } from './session.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
 
-export function AuthGateCard({ providers, answerNotSent = false }: { providers: AuthProviders; answerNotSent?: boolean }) {
+type GateReason = 'typed' | 'answer-not-sent' | 'card-still-open';
+
+const gateMessage: Record<GateReason, string> = {
+	typed: 'You’ve used your guest turns. Sign in to save your conversation and keep learning.',
+	'answer-not-sent': 'You’ve used your guest turns, so your last answer wasn’t sent. Sign in to save your conversation and try it again.',
+	'card-still-open': 'That wasn’t sent, but you can still answer this question. Sign in to save your conversation and keep learning.',
+};
+
+export function AuthGateCard({ providers, reason = 'typed' }: { providers: AuthProviders; reason?: GateReason }) {
 	return (
 		<Card className="chat-gate-card gap-0 rounded-none border-x-0 shadow-none" role="status" aria-live="polite">
-			<p className="chat-gate-message">
-				{answerNotSent
-					? `You’ve had ${guestTurnLimit} turns, so your last answer wasn’t sent. Sign in to save your conversation and try it again.`
-					: `You’ve had ${guestTurnLimit} turns. Sign in to save your conversation and keep learning.`}
-			</p>
+			<p className="chat-gate-message">{gateMessage[reason]}</p>
 			<div className="chat-gate-actions">
 				{providers.google && <Button asChild variant="outline" className="chat-gate-btn chat-gate-google">
 					<a href="/api/auth/google/login" onClick={keepDraftsForSignIn}>Continue with Google</a>

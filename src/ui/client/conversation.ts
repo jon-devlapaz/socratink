@@ -48,7 +48,12 @@ export type ChatRequestState =
 export function isGuestTurnLimitError(state: ChatRequestState): boolean {
 	return state.kind === 'terminal'
 		&& state.outcome === 'not-admitted'
-		&& state.code === 'guest_turn_limit';
+		&& (state.code === 'guest_turn_limit' || state.code === 'guest_card_only');
+}
+
+// Past the limit the server still admits answers to an open card (#185).
+export function isGuestCardOnlyError(state: ChatRequestState): boolean {
+	return state.kind === 'terminal' && state.outcome === 'not-admitted' && state.code === 'guest_card_only';
 }
 
 export function chatRequestControls(state: ChatRequestState): {

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hono } from 'hono';
 import { appConfig } from '../src/config/app.config.ts';
+import { guestCardGrace } from '../src/config/guest-turns.ts';
 import {
 	guestTurnLimit,
+	guestCardOnlyError,
 	guestTurnLimitError,
 	guestTurnsHeader,
 	guestTurnGateMiddleware,
@@ -71,7 +73,7 @@ test(`guest turn gate enforces ${guestTurnLimit}-turn limit for guests and incre
 			`${appConfig.chatAgentPath}/*`,
 			guestTurnGateMiddleware({ secret: testSecret, authDb }),
 		);
-		app.all(`${appConfig.chatAgentPath}/*`, (context) => context.json({ ok: true }));
+		app.all(`${appConfig.chatAgentPath}/*`, (context) => context.json({ ok: true }, 202));
 
 		const sessionRes = await app.request(appConfig.sessionPath, { method: 'POST' });
 		const { userId } = await sessionRes.json();
@@ -82,7 +84,7 @@ test(`guest turn gate enforces ${guestTurnLimit}-turn limit for guests and incre
 				method: 'POST',
 				headers: { Cookie: cookieHeader },
 			});
-			assert.equal(turnRes.status, 200);
+			assert.equal(turnRes.status, 202);
 			assert.equal(turnRes.headers.get(guestTurnsHeader), String(turn));
 			cookieHeader = mergeCookies(turnRes, cookieHeader);
 		}
@@ -93,12 +95,13 @@ test(`guest turn gate enforces ${guestTurnLimit}-turn limit for guests and incre
 		});
 		assert.equal(blockedRes.status, 403);
 		const errorBody = await blockedRes.json();
-		assert.deepEqual(errorBody, { error: guestTurnLimitError });
+		// A send with no card answer past the limit; card grace is still left (#185).
+		assert.deepEqual(errorBody, { error: guestCardOnlyError });
 	});
 });
 
 
-test('guest quota survives raw downstream responses and keeps attempt charging and exemptions', async () => {
+test('guest quota counts only admitted turns and survives raw downstream responses', async () => {
 	await withAuthDb(async (authDb) => {
 		const app = new Hono();
 		mountSessionRoutes(app, { secret: testSecret, authDb });
@@ -110,37 +113,85 @@ test('guest quota survives raw downstream responses and keeps attempt charging a
 		app.all(`${appConfig.chatAgentPath}/*`, (context) => {
 			handled += 1;
 			if (context.req.path.endsWith('/error')) throw new Error('Synthetic failure');
-			return Response.json({ handled }, {
-				status: context.req.path.endsWith('/rejected') ? 403 : 202,
-				headers: { 'Set-Cookie': 'downstream=preserved; Path=/; HttpOnly' },
-			});
+			const status = context.req.path.endsWith('/rejected') ? 403 : context.req.path.endsWith('/busy') ? 409 : 202;
+			return Response.json({ handled }, { status, headers: { 'Set-Cookie': 'downstream=preserved; Path=/; HttpOnly' } });
 		});
 		const session = await app.request(appConfig.sessionPath, { method: 'POST' });
 		const { userId } = await session.json();
 		let cookie = cookiePairFromResponse(session);
 		const path = `${appConfig.chatAgentPath}/${userId}:raw`;
-		for (const [index, suffix] of ['', '/rejected', '/error'].entries()) {
-			const response = await app.request(path + suffix, { method: 'POST', headers: { cookie } });
-			assert.equal(response.status, suffix === '/error' ? 500 : suffix === '/rejected' ? 403 : 202);
-			assert.equal(response.headers.get(guestTurnsHeader), String(index + 1));
-			assert.ok(response.headers.getSetCookie().some((value) => value.startsWith('downstream=preserved;')));
-			cookie = mergeCookies(response, cookie);
-		}
-		for (let turn = 4; turn <= guestTurnLimit; turn++) {
+		for (let turn = 1; turn < guestTurnLimit; turn++) {
 			const response = await app.request(path, { method: 'POST', headers: { cookie } });
-			assert.equal(response.status, 202);
 			assert.equal(response.headers.get(guestTurnsHeader), String(turn));
 			cookie = mergeCookies(response, cookie);
 		}
+		// One turn below the limit, a send the tutor did not admit leaves the allowance unchanged (#124).
+		for (const suffix of ['/rejected', '/busy', '/error']) {
+			const response = await app.request(path + suffix, { method: 'POST', headers: { cookie } });
+			assert.equal(response.status, suffix === '/error' ? 500 : suffix === '/busy' ? 409 : 403);
+			assert.equal(response.headers.get(guestTurnsHeader), null);
+			assert.equal(response.headers.getSetCookie().some((value) => value.startsWith('socratink-guest-turns=')), false);
+			assert.ok(response.headers.getSetCookie().some((value) => value.startsWith('downstream=preserved;')));
+		}
+		const last = await app.request(path, { method: 'POST', headers: { cookie } });
+		assert.equal(last.status, 202);
+		assert.equal(last.headers.get(guestTurnsHeader), String(guestTurnLimit));
+		assert.ok(last.headers.getSetCookie().some((value) => value.startsWith('downstream=preserved;')));
+		cookie = mergeCookies(last, cookie);
 		const blocked = await app.request(path, { method: 'POST', headers: { cookie } });
 		assert.equal(blocked.status, 403);
-		assert.deepEqual(await blocked.json(), { error: guestTurnLimitError });
-		assert.equal(handled, guestTurnLimit, 'quota rejection happens before downstream admission');
+		assert.deepEqual(await blocked.json(), { error: guestCardOnlyError });
+		assert.equal(handled, guestTurnLimit + 3, 'quota rejection happens before downstream admission');
 		for (const [method, suffix] of [['GET', ''], ['POST', '/abort']]) {
 			const response = await app.request(path + suffix, { method, headers: { cookie } });
 			assert.equal(response.status, 202);
 			assert.equal(response.headers.get(guestTurnsHeader), null);
 			assert.equal(response.headers.getSetCookie().some((value) => value.startsWith('socratink-guest-turns=')), false);
 		}
+	});
+});
+
+test(`past the limit, only answers to an open card are admitted, for ${guestCardGrace} more turns (#185)`, async () => {
+	await withAuthDb(async (authDb) => {
+		const app = new Hono();
+		mountSessionRoutes(app, { secret: testSecret, authDb });
+		app.use(`${appConfig.chatAgentPath}/*`, guestTurnGateMiddleware({ secret: testSecret, authDb }));
+		const received = [];
+		app.post(`${appConfig.chatAgentPath}/*`, async (context) => {
+			const message = await context.req.json();
+			received.push(message.body);
+			return context.json({ submissionId: String(received.length) }, message.body === 'stale card' ? 409 : 202);
+		});
+		const session = await app.request(appConfig.sessionPath, { method: 'POST' });
+		const { userId } = await session.json();
+		let cookie = cookiePairFromResponse(session);
+		const path = `${appConfig.chatAgentPath}/${userId}:card`;
+		const send = async (message) => {
+			const response = await app.request(path, {
+				method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'user', ...message }),
+			});
+			cookie = mergeCookies(response, cookie);
+			return response;
+		};
+		const answer = { body: 'Questionnaire answers:\n- Which coin?: Heads' };
+		const hint = { body: 'Questionnaire answers:\n- Which coin?: Asked for a hint.', cardHelp: { kind: 'hint', sourceId: '10' } };
+		for (let turn = 1; turn <= guestTurnLimit; turn++) assert.equal((await send({ body: `typed ${turn}` })).status, 202);
+
+		const typed = await send({ body: 'typed past the limit' });
+		assert.equal(typed.status, 403);
+		assert.deepEqual(await typed.json(), { error: guestCardOnlyError });
+		assert.equal((await send({ body: 'stale card', cardHelp: { kind: 'hint', sourceId: '1' } })).status, 409);
+		const graceTurns = [];
+		for (let index = 0; index < guestCardGrace; index++) {
+			const response = await send(index % 2 ? hint : answer);
+			assert.equal(response.status, 202);
+			graceTurns.push(response.headers.get(guestTurnsHeader));
+		}
+		assert.deepEqual(graceTurns, Array.from({ length: guestCardGrace }, (_, index) => String(guestTurnLimit + index + 1)));
+		const ceiling = await send(answer);
+		assert.equal(ceiling.status, 403);
+		assert.deepEqual(await ceiling.json(), { error: guestTurnLimitError });
+		assert.equal(received.includes('typed past the limit'), false);
+		assert.equal(received.length, guestTurnLimit + 1 + guestCardGrace);
 	});
 });

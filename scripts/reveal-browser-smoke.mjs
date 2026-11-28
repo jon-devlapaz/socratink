@@ -5,10 +5,11 @@ import { assertHelpLayout } from './reveal-browser-layout.mjs';
 import { assertAccessible } from './browser-accessibility.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { namespacedConversationId } from '../src/config/session.ts';
-import { guestTurnLimit, guestTurnsHeader } from '../src/server/guest-turns.ts';
+import { serializeSigned } from 'hono/utils/cookie';
+import { guestCardGrace, guestTurnLimit } from '../src/config/guest-turns.ts';
 
 // Browser proof uses only the fake provider and synthetic session from smoke.
-export async function verifyRevealBrowser({ origin, session, savedConversationId, initialMessage, assistanceText,
+export async function verifyRevealBrowser({ origin, session, sessionSecret, savedConversationId, initialMessage, assistanceText,
 	baselineChoice, baselineReason, baselineHint, comparisonChoice, comparisonReason, revisedChoice, revisedReason }) {
 	const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 	const browser = await chromium.launch({
@@ -34,13 +35,11 @@ export async function verifyRevealBrowser({ origin, session, savedConversationId
 	}, conversationId);
 	const page = await context.newPage();
 	const artifacts = [];
-	let guestTurns = 0;
 	async function answer(choice, reason) {
 		const form = page.getByRole('form', { name: 'Questions', exact: true });
 		await form.getByText(choice, { exact: true }).click();
 		await form.getByRole('textbox').fill(reason);
 		await form.getByRole('button', { name: 'Submit', exact: true }).click();
-		guestTurns += 1;
 	}
 	try {
 		const { verifyUiBrowser } = await import('./ui-browser-smoke.mjs');
@@ -114,7 +113,6 @@ export async function verifyRevealBrowser({ origin, session, savedConversationId
 		await page.getByRole('button', { name: 'Send message', exact: true }).click();
 		const { submissionId } = await (await admitted).json();
 		assert.ok(submissionId, 'the original card turn is admitted');
-		guestTurns += 1;
 		const card = page.getByRole('form', { name: 'Questions', exact: true });
 		const choices = card.locator('label').filter({ has: page.getByRole('radio') });
 		await expect(choices).toHaveCount(4);
@@ -123,7 +121,6 @@ export async function verifyRevealBrowser({ origin, session, savedConversationId
 		const originalPrompt = await prompt.innerText();
 		assert.equal(posts.length, 1, 'the original question starts with one chat POST');
 		await card.getByRole('button', { name: "I don't know", exact: true }).click();
-		guestTurns += 1;
 		const hint = page.locator('#active-turn .turn.assistant .reveal-copy');
 		await expect(hint).toContainText(baselineHint);
 		await expect(hint.locator('.reveal-mark')).toHaveText('Hint from Socratink');
@@ -151,7 +148,6 @@ export async function verifyRevealBrowser({ origin, session, savedConversationId
 		await consent.getByText(consentLine, { exact: true }).waitFor();
 		assert.deepEqual(await consent.getByRole('button').allTextContents(), ['See it', 'Try once more']);
 		await consent.getByRole('button', { name: 'See it', exact: true }).click();
-		guestTurns += 1;
 		// The settled turn, not the pending turn that may show the same text live.
 		const supplied = page.locator('#active-turn .turn.assistant .reveal-copy');
 		await supplied.waitFor();
@@ -176,12 +172,13 @@ export async function verifyRevealBrowser({ origin, session, savedConversationId
 			await page.screenshot({ path: `${out}/${width}-restored.png` });
 			artifacts.push({ width, live, geometry, accessibility: await supplied.ariaSnapshot() });
 		}
-		for (let turn = guestTurns; turn < guestTurnLimit; turn++) {
-			const response = await context.request.post(`${origin}/api/agents/chat/not-owned`);
-			assert.equal(response.status(), 403);
-			assert.notEqual((await response.json()).error.type, 'guest_turn_limit');
-			assert.equal(response.headers()[guestTurnsHeader.toLowerCase()], String(turn + 1));
-		}
+		// Only admitted sends count, and card answers get a grace past the limit
+		// (#124, #185), so start the guest at the hard ceiling.
+		const ceiling = guestTurnLimit + guestCardGrace;
+		const signed = await serializeSigned('socratink-guest-turns', String(ceiling), sessionSecret);
+		await context.addCookies([{
+			name: 'socratink-guest-turns', value: signed.slice(signed.indexOf('=') + 1).split(';')[0], url: origin,
+		}]);
 		const limitResponse = page.waitForResponse(response =>
 			response.request().method() === 'POST' && response.url().startsWith(`${origin}/api/agents/chat/`));
 		await answer(revisedChoice, revisedReason);
@@ -196,7 +193,7 @@ export async function verifyRevealBrowser({ origin, session, savedConversationId
 		await page.reload();
 		await supplied.waitFor();
 		assert.equal(await supplied.locator('.reveal-mark').innerText(), 'Full answer from Socratink');
-		artifacts.push({ kind: 'guest-limit', rejectedTurn: guestTurnLimit + 1, priorRevealRestored: true });
+		artifacts.push({ kind: 'guest-limit', rejectedTurn: guestTurnLimit + guestCardGrace + 1, priorRevealRestored: true });
 		await page.evaluate(id => localStorage.setItem('socratink-chat-conversation-id', id), savedConversationId);
 		await page.reload();
 		await page.setViewportSize({ width: 375, height: 667 });
