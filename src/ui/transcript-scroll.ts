@@ -74,6 +74,8 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		return scroller.scrollTop + turn.getBoundingClientRect().top - scroller.getBoundingClientRect().top - fadePx;
 	}
 
+	/** Puts the start of the current step at the top. A step longer than the view leaves
+	 * the learner off the live edge, so Jump to latest offers the rest (#240). */
 	function pinCurrentStart() {
 		following = true;
 		const anchor = activeTurn.querySelector<HTMLElement>(':scope > .turn');
@@ -81,8 +83,10 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 			syncChrome();
 			return;
 		}
+		const start = Math.max(0, startOf(anchor));
+		if (start < scroller.scrollHeight - scroller.clientHeight - liveEdgePx) following = false;
 		withProgrammaticScroll(() => {
-			scroller.scrollTop = startOf(anchor);
+			scroller.scrollTop = start;
 		});
 	}
 
