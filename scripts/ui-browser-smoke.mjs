@@ -332,18 +332,21 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(origin);
 			await expect(page.locator('#active-turn .questionnaire')).toBeVisible();
-			await send(page, 'Can I still type?');
+			// The composer is hidden under an open card, so the reachable refused
+			// send is steering from the card's More menu.
+			await page.getByRole('button', { name: 'More options', exact: true }).click();
+			await page.getByRole('menuitem', { name: 'Smaller step', exact: true }).click();
 			await page.locator('.chat-gate-card').waitFor();
 			assert.equal(await page.locator('.chat-gate-message').innerText(),
-				'You can still answer this question. To type more, sign in to save your conversation and keep learning.');
-			await expect(page.locator('#message')).toHaveValue('Can I still type?');
+				'That wasn’t sent, but you can still answer this question. Sign in to save your conversation and keep learning.');
+			await expect(page.locator('#message')).toHaveValue('');
 			await expect(page.locator('#message')).toBeDisabled();
 			await expect(page.locator('#active-turn .questionnaire')).toBeVisible();
 			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 			if (width === 390) await assertAccessible(page, 'Guest sign-in prompt with an open card');
 			await page.getByRole('button', { name: 'Hint', exact: true }).click();
 			await expect(page.getByText('Fresh reply', { exact: true })).toBeVisible();
-			assert.deepEqual(fixture.sent, ['Can I still type?', 'Questionnaire answers:\n- Which step?: Asked for a hint.']);
+			assert.deepEqual(fixture.sent, [formatSteeringMessage('smaller-step'), 'Questionnaire answers:\n- Which step?: Asked for a hint.']);
 			await expect(page.locator('.chat-gate-card')).toHaveCount(0);
 		});
 	}
@@ -918,7 +921,9 @@ function createServices(origin, session) {
 				fixture.sent.push(route.request().postDataJSON().body);
 				const cardAnswer = route.request().postDataJSON().body.startsWith('Questionnaire answers:');
 				if (fixture.mode === 'guest-limit' && !(fixture.guestCardGrace && cardAnswer)) {
-					return json({ error: { type: 'guest_turn_limit', message: 'Sign in to continue this conversation.' } }, 403);
+					return json({ error: fixture.guestCardGrace
+						? { type: 'guest_card_only', message: 'Sign in to continue this conversation. You can still answer an open question.' }
+						: { type: 'guest_turn_limit', message: 'Sign in to continue this conversation.' } }, 403);
 				}
 				if (fixture.mode === 'admission-failure' && fixture.sent.length === 1) {
 					return json({ error: { type: 'rejected', message: 'Admission rejected.' } }, 400);

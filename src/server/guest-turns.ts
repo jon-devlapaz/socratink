@@ -18,6 +18,12 @@ export const guestTurnLimitError = {
 	message: 'Sign in to continue this conversation.',
 } as const;
 
+// Past the limit with card grace left (#185): only an open card's answers go through.
+export const guestCardOnlyError = {
+	type: 'guest_card_only',
+	message: 'Sign in to continue this conversation. You can still answer an open question.',
+} as const;
+
 async function readGuestTurnCount(
 	context: Context,
 	secret: string,
@@ -60,8 +66,9 @@ export function guestTurnGateMiddleware(options: {
 		const count = await readGuestTurnCount(context, options.secret);
 		if (count >= guestTurnLimit) {
 			const graceLeft = count < guestTurnLimit + guestCardGrace;
-			if (!graceLeft || !isCardSend(await context.req.json().catch(() => null))) {
-				return context.json({ error: guestTurnLimitError }, 403);
+			if (!graceLeft) return context.json({ error: guestTurnLimitError }, 403);
+			if (!isCardSend(await context.req.json().catch(() => null))) {
+				return context.json({ error: guestCardOnlyError }, 403);
 			}
 		}
 

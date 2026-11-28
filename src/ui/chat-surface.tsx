@@ -8,6 +8,7 @@ import {
 	ChatRequestCoordinator,
 	conversationSwitchGuidance,
 	chatRequestControls,
+	isGuestCardOnlyError,
 	isGuestTurnLimitError,
 	type ChatRequestState,
 	openChatConversation,
@@ -129,10 +130,10 @@ export function mountChatSurface(options: Readonly<{
 	// goes back in the composer (#269). A retry keeps its first send's source.
 	let lastSendTyped = false;
 
-	// Past the limit the server still admits answers to an open card (#185), so a
-	// refused typed send leaves the card usable.
+	// While the server still admits answers to an open card (#185), a refused
+	// steering send leaves the card usable.
 	function cardOpenAtLimit(state: ChatRequestState): boolean {
-		return isGuestTurnLimitError(state) && lastSendTyped && Boolean(turns.at(-1)?.questionnaire);
+		return isGuestCardOnlyError(state) && Boolean(turns.at(-1)?.questionnaire);
 	}
 
 	function cardLocked(state: ChatRequestState): boolean {
@@ -172,7 +173,7 @@ export function mountChatSurface(options: Readonly<{
 		if (isGuestTurnLimitError(state)) {
 			const providers = await gateProviders();
 			if (providers.google || providers.github) {
-				const reason = !lastSendTyped ? 'answer-not-sent' : cardOpenAtLimit(state) ? 'card-still-open' : 'typed';
+				const reason = cardOpenAtLimit(state) ? 'card-still-open' : !lastSendTyped ? 'answer-not-sent' : 'typed';
 				return <AuthGateCard providers={providers} reason={reason} />;
 			}
 		}

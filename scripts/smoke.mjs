@@ -112,6 +112,7 @@ const transferQuestionnaire = {
 		input: { label: 'Your reasoning' },
 	}],
 };
+const smokeSessionSecret = 'socratink-smoke-session-secret';
 const sockets = new Set();
 
 function listen(server) {
@@ -333,7 +334,7 @@ function startApp(appPort, providerPort) {
 			GITHUB_CLIENT_SECRET: '',
 			AUTH_REDIRECT_BASE_URL: '',
 			PORT: String(appPort),
-			SESSION_SECRET: 'socratink-smoke-session-secret',
+			SESSION_SECRET: smokeSessionSecret,
 			JON_LOCAL_BASE_URL: `http://127.0.0.1:${providerPort}/v1`,
 			JON_LOCAL_API_KEY: 'smoke-test-key',
 			JON_LOCAL_MODEL_ID: 'auto',
@@ -537,7 +538,7 @@ try {
 		];
 		providerTurns = 0;
 		const { verifyRevealBrowser } = await import('./reveal-browser-smoke.mjs');
-		await verifyRevealBrowser({ origin, session, savedConversationId: conversationId, initialMessage, assistanceText,
+		await verifyRevealBrowser({ origin, session, sessionSecret: smokeSessionSecret, savedConversationId: conversationId, initialMessage, assistanceText,
 			baselineChoice, baselineReason, baselineHint, comparisonChoice, comparisonReason, revisedChoice, revisedReason });
 	}
 	console.log(

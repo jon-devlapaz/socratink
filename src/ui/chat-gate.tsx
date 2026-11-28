@@ -8,7 +8,7 @@ type GateReason = 'typed' | 'answer-not-sent' | 'card-still-open';
 const gateMessage: Record<GateReason, string> = {
 	typed: 'You’ve used your guest turns. Sign in to save your conversation and keep learning.',
 	'answer-not-sent': 'You’ve used your guest turns, so your last answer wasn’t sent. Sign in to save your conversation and try it again.',
-	'card-still-open': 'You can still answer this question. To type more, sign in to save your conversation and keep learning.',
+	'card-still-open': 'That wasn’t sent, but you can still answer this question. Sign in to save your conversation and keep learning.',
 };
 
 export function AuthGateCard({ providers, reason = 'typed' }: { providers: AuthProviders; reason?: GateReason }) {

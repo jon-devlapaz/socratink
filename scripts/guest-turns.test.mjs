@@ -5,6 +5,7 @@ import { appConfig } from '../src/config/app.config.ts';
 import { guestCardGrace } from '../src/config/guest-turns.ts';
 import {
 	guestTurnLimit,
+	guestCardOnlyError,
 	guestTurnLimitError,
 	guestTurnsHeader,
 	guestTurnGateMiddleware,
@@ -94,7 +95,8 @@ test(`guest turn gate enforces ${guestTurnLimit}-turn limit for guests and incre
 		});
 		assert.equal(blockedRes.status, 403);
 		const errorBody = await blockedRes.json();
-		assert.deepEqual(errorBody, { error: guestTurnLimitError });
+		// A send with no card answer past the limit; card grace is still left (#185).
+		assert.deepEqual(errorBody, { error: guestCardOnlyError });
 	});
 });
 
@@ -138,7 +140,7 @@ test('guest quota counts only admitted turns and survives raw downstream respons
 		cookie = mergeCookies(last, cookie);
 		const blocked = await app.request(path, { method: 'POST', headers: { cookie } });
 		assert.equal(blocked.status, 403);
-		assert.deepEqual(await blocked.json(), { error: guestTurnLimitError });
+		assert.deepEqual(await blocked.json(), { error: guestCardOnlyError });
 		assert.equal(handled, guestTurnLimit + 3, 'quota rejection happens before downstream admission');
 		for (const [method, suffix] of [['GET', ''], ['POST', '/abort']]) {
 			const response = await app.request(path + suffix, { method, headers: { cookie } });
@@ -175,7 +177,9 @@ test(`past the limit, only answers to an open card are admitted, for ${guestCard
 		const hint = { body: 'Questionnaire answers:\n- Which coin?: Asked for a hint.', cardHelp: { kind: 'hint', sourceId: '10' } };
 		for (let turn = 1; turn <= guestTurnLimit; turn++) assert.equal((await send({ body: `typed ${turn}` })).status, 202);
 
-		assert.equal((await send({ body: 'typed past the limit' })).status, 403);
+		const typed = await send({ body: 'typed past the limit' });
+		assert.equal(typed.status, 403);
+		assert.deepEqual(await typed.json(), { error: guestCardOnlyError });
 		assert.equal((await send({ body: 'stale card', cardHelp: { kind: 'hint', sourceId: '1' } })).status, 409);
 		const graceTurns = [];
 		for (let index = 0; index < guestCardGrace; index++) {

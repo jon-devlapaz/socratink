@@ -9,12 +9,14 @@
    Only a send the tutor admits (202) counts; a busy, invalid or failed send
    does not. Past the limit, answers to an open question card (and its Hint or
    I don't know) are still admitted for `guestCardGrace` more turns, so a guest
-   can finish the question they are in
+   can finish the question they are in. Any other send in that window gets a
+   `guest_card_only` 403; past the grace every send gets `guest_turn_limit`
 3. When a send exceeds the allowance, typed text returns to the locked composer
    and an inline auth gate card appears
    with sign-in buttons for the configured providers (`/api/auth/providers`);
    with no provider configured the generic failed-request turn shows instead.
-   If a card is open, it stays usable and the gate card says so.
+   On `guest_card_only` with a card open, the card stays usable and the gate
+   card says so.
    A card or steering answer stays out of the composer; the gate card says it
    wasn't sent, and the card is still there after sign-in
 4. Clicking a sign-in button navigates to `/api/auth/:provider/login`, which
