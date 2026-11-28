@@ -188,9 +188,10 @@ category from the app's `socratink_failure` lines, such as
 `conversation_index_failed` (a History write failed) or `repeated_send` (the same
 typed words right after a completed, visible reply, the usual sign of a lost
 receipt; steering buttons and retries of an empty reply do not count). Counts are
-keyed by fixed 10-minute buckets that ended inside the run's 45-minute read.
-Several runs report the same bucket with the same count, so a total takes one
-value per bucket. `repeated_send` is a signal for error analysis, not an outage,
+keyed by fixed 10-minute buckets that ended inside the run's 45-minute read, so
+every run that ends 10 to 45 minutes after a bucket starts reports it. For a
+total, take the largest count per bucket across runs: a partial read reports
+less, and a gap of 35 minutes or more between runs loses a bucket. `repeated_send` is a signal for error analysis, not an outage,
 so it never fails the run. It never copies Vercel error
 bodies, request paths, learner text, or credentials into public Actions logs.
 

@@ -906,6 +906,21 @@ test('the same words right after a completed turn are counted as a repeated send
 		await turn('Explain tides.', (response) => finish(response, ''));
 		await settled();
 		await turn('Explain tides.');
-		assert.deepEqual(reports, [['repeated_send', first]], 'a steering button pressed twice, or a retry after an empty reply, is not a repeat');
+		await settled();
+		// A reply with only the quiet mark_reveal tool shows nothing, so the browser offers Retry.
+		await engine.submit(id, 'Explain rain.');
+		await until(async () => responses.length, (value) => value === sent + 1);
+		finishTool(responses.at(-1), 'mark_reveal', { kind: 'hint' });
+		for (let answered = sent + 1; ;) {
+			const state = await engine.snapshot(id);
+			if (state.submissions.at(-1)?.outcome === 'completed') break;
+			if (responses.length > answered) finish(responses[answered++], '');
+			await delay(20);
+		}
+		sent = responses.length;
+		const quiet = (await engine.snapshot(id)).messages.at(-1);
+		assert.deepEqual([quiet.text, quiet.tools?.map(({ name }) => name)], ['', ['mark_reveal']]);
+		await turn('Explain rain.');
+		assert.deepEqual(reports, [['repeated_send', first]], 'a steering button pressed twice, or a retry after a reply the browser shows as empty, is not a repeat');
 	} finally { await engine.close(); }
 }));

@@ -9,6 +9,7 @@ import { readSnapshot } from './projection.ts';
 import { conversationModels, modelRef, providerHttpStatus } from './provider.ts';
 import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
+import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
@@ -144,11 +145,11 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				// The same typed words right after a completed, visible reply usually mean the
 				// browser lost the first send's receipt (#257). Count it to learn whether that
 				// happens. Steering buttons repeat by design, and the browser retries a reply it
-				// shows as empty, so neither counts.
+				// shows as empty, so neither counts. The browser's own rule decides "empty".
 				const last = state.submissions.at(-1);
 				const repeated = !help && !answer && last?.outcome === 'completed' && last.text === text
 					&& !steeringTexts.has(text) && state.messages.some((message) => message.role === 'assistant'
-						&& message.submissionId === last.id && (message.text.trim() || message.tools?.length || Object.keys(message.data ?? {}).length));
+						&& message.submissionId === last.id && assistantTurnHasVisibleContent(message));
 				const requestId = randomUUID();
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
