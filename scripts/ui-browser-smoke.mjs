@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { expect } from 'playwright/test';
 import { assertAccessible } from './browser-accessibility.mjs';
+import { assertFocusCue, readFocusPaint } from './focus-cue-browser.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { conversationTitle } from '../src/config/conversations.ts';
 import { formatSteeringMessage } from '../src/ui/steering.ts';
@@ -831,18 +832,6 @@ async function assertIntroLayout(page) {
 	assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Page fits the phone width');
 }
 
-async function readFocusPaint(locator) {
-	return locator.evaluate(async (node) => {
-		await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {})));
-		const style = getComputedStyle(node);
-		return {
-			backgroundColor: style.backgroundColor,
-			borderColor: style.borderColor,
-			boxShadow: style.boxShadow,
-		};
-	});
-}
-
 async function selectReplyWord(page) {
 	await page.getByText('What would you check?', { exact: true }).evaluate(node => {
 		const range = document.createRange();
@@ -851,35 +840,6 @@ async function selectReplyWord(page) {
 		getSelection().removeAllRanges();
 		getSelection().addRange(range);
 	});
-}
-
-// Keyboard focus underlines (#263): words underline, an icon or the wordmark gets a 2px rule under it,
-// and a text field shows its caret. No outline, ring or fill.
-async function assertFocusCue(control, paintTarget, before, cue, words = control) {
-	assert.equal(await control.evaluate((node) => node.matches(':focus-visible')), true,
-		`${control} receives keyboard focus`);
-	assert.equal(await control.evaluate((node) => getComputedStyle(node).outlineStyle), 'none',
-		`${control} has no focus outline`);
-	assert.deepEqual(await readFocusPaint(paintTarget), before, `${paintTarget} keeps its fill, border, and shadow on keyboard focus`);
-	if (cue === 'caret') {
-		assert.notEqual(await control.evaluate((node) => getComputedStyle(node).caretColor), 'rgba(0, 0, 0, 0)', `${control} shows its caret`);
-		return;
-	}
-	if (cue === 'underline') {
-		assert.match(await words.evaluate((node) => getComputedStyle(node).textDecorationLine), /underline/, `${words} is underlined`);
-		return;
-	}
-	const rule = await control.evaluate((node) => {
-		const style = getComputedStyle(node, '::after');
-		const box = node.getBoundingClientRect();
-		return { content: style.content, height: style.height, color: style.backgroundColor, width: parseFloat(style.width), boxWidth: box.width };
-	});
-	assert.notEqual(rule.content, 'none', `${control} draws a focus rule`);
-	assert.equal(rule.height, '2px', `${control} focus rule is 2px`);
-	assert.notEqual(rule.color, 'rgba(0, 0, 0, 0)', `${control} focus rule has ink`);
-	// Computed widths serialize rounded, so a rule the full width of the control can read a hair wider.
-	assert.ok(rule.width >= 16 && rule.width <= rule.boxWidth + 0.5,
-		`${control} focus rule sits under the control (rule ${rule.width}px, control ${rule.boxWidth}px)`);
 }
 
 async function skipToMain(page) {
