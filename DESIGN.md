@@ -35,7 +35,7 @@ edge. The header shares the landing page’s 72rem width and side margins of
 ## Reading and writing
 
 On the opening page, place a heading and a short invitation above the writing
-field. The three starters sit below it. Choosing one puts words in the draft
+field, in the upper part of a tall screen. The three starters sit below it. Choosing one puts words in the draft
 and returns focus to the field. The learner decides when to send.
 
 Give a question a fine rule above and below it. Set the choices in rows with
@@ -55,13 +55,16 @@ control for tools such as Hint. For the choice to reveal an answer,
 “Try once more” is primary and “See it” is secondary.
 
 Give each control a touch target at least 44px high. Make the whole choice label
-selectable. Keep keyboard and reading order together. Underline the label
-when a question action or sign-in provider has keyboard focus. Preserve
-accessible names. Let headings and button labels wrap at larger text sizes.
+selectable. Keep keyboard and reading order together. Keyboard focus
+underlines: a control with words underlines them, and a control shown only as
+an icon or the wordmark gets a 2px ink rule under it. Focus adds no outline,
+ring, or fill. Preserve accessible names. Let headings and button labels wrap at larger text sizes.
 On a short screen, keep the writing field and its actions reachable. Let wide code and
 tables scroll within the reading column.
 
-Keep the question in place as controls appear or a reply ends. During a
+Start the current step at the top of the column, under Earlier steps. Keep the
+question in place as controls appear or a reply ends, and never scroll the
+start of the current step out of view on the learner’s behalf. During a
 conversation, the wordmark fades to its ink dot. The name returns on hover
 or keyboard focus. Thinking and Transcribing remain
 readable as plain text with reduced motion. Support the learner’s text size

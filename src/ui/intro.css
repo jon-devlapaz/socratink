@@ -16,10 +16,21 @@
 	overflow-y: auto;
 }
 
+/* Home sits in the upper part of a tall screen, not on its floor (#240):
+ * one share of the free space above the heading, two below the starters. */
+.conversation-empty .conversation-layout::before,
+.conversation-empty .conversation-layout::after {
+	content: '';
+	flex: 1 1 0;
+}
+
+.conversation-empty .conversation-layout::after {
+	flex-grow: 2;
+}
+
 .conversation-empty .stage {
 	flex: none;
 	height: auto;
-	margin-top: auto;
 	padding-block: 0 1.25rem;
 }
 
