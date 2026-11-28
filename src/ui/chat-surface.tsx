@@ -8,6 +8,7 @@ import {
 	ChatRequestCoordinator,
 	conversationSwitchGuidance,
 	chatRequestControls,
+	isGuestCardOnlyError,
 	isGuestTurnLimitError,
 	type ChatRequestState,
 	openChatConversation,
@@ -125,6 +126,19 @@ export function mountChatSurface(options: Readonly<{
 	let status: ReactNode = null;
 	let questionActive = false;
 	let paintVersion = 0;
+	// A card or steering send is wire text the learner never typed, so it never
+	// goes back in the composer (#269). A retry keeps its first send's source.
+	let lastSendTyped = false;
+
+	// While the server still admits answers to an open card (#185), a refused
+	// steering send leaves the card usable.
+	function cardOpenAtLimit(state: ChatRequestState): boolean {
+		return isGuestCardOnlyError(state) && Boolean(turns.at(-1)?.questionnaire);
+	}
+
+	function cardLocked(state: ChatRequestState): boolean {
+		return chatRequestControls(state).composerLocked && !cardOpenAtLimit(state);
+	}
 
 	function renderTranscript() {
 		const pending = requestState.kind === 'waiting' || requestState.kind === 'canceling';
@@ -158,7 +172,10 @@ export function mountChatSurface(options: Readonly<{
 	) {
 		if (isGuestTurnLimitError(state)) {
 			const providers = await gateProviders();
-			if (providers.google || providers.github) return <AuthGateCard providers={providers} />;
+			if (providers.google || providers.github) {
+				const reason = cardOpenAtLimit(state) ? 'card-still-open' : !lastSendTyped ? 'answer-not-sent' : 'typed';
+				return <AuthGateCard providers={providers} reason={reason} />;
+			}
 		}
 		return <RequestStateTurn state={state} onAction={() => {
 			if (state.kind === 'recovery') {
@@ -209,7 +226,7 @@ export function mountChatSurface(options: Readonly<{
 				? await requestStateElement(requestState) : null;
 			if (version !== paintVersion) return;
 			status = nextStatus;
-			questionActive = Boolean(current.at(-1)?.questionnaire) && !chatRequestControls(requestState).composerLocked;
+			questionActive = Boolean(current.at(-1)?.questionnaire) && !cardLocked(requestState);
 			const draftIds = questionsWithDrafts(turns);
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;
 			if (turns.at(-1)?.role === 'Assistant') cardDraft.retain(draftIds);
@@ -224,7 +241,7 @@ export function mountChatSurface(options: Readonly<{
 					questionDraft={last ? questionDraft : undefined}
 					announce={kind === 'hold' && last}
 					stagger={kind === 'hold' && hasEntered && !reduceMotion && last && item.role !== 'Assistant'}
-					interactive={last && Boolean(item.questionnaire) && !chatRequestControls(requestState).composerLocked}
+					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					steering={last && item.role === 'Assistant' && requestState.kind === 'idle'}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
@@ -314,7 +331,8 @@ export function mountChatSurface(options: Readonly<{
 
 	async function sendMessage(text: string, source: SendSource) {
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
-		if (!retryOf && chatRequestControls(requests.state).composerLocked) return;
+		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : chatRequestControls(requests.state).composerLocked)) return;
+		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
 		quietToolIds.clear();
 		liveTextShown = false;
@@ -390,7 +408,7 @@ export function mountChatSurface(options: Readonly<{
 			return;
 		}
 		if (state.kind === 'terminal' && isGuestTurnLimitError(state)) {
-			if (!input.value) input.value = state.text;
+			if (lastSendTyped && !input.value) input.value = state.text;
 			const last = turns.at(-1);
 			if (last?.role === 'You' && last.text === state.text) turns = turns.slice(0, -1);
 		}

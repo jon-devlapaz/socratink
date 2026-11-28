@@ -28,6 +28,7 @@ describe('chatRequestControls', () => {
 		['failed', { kind: 'terminal', text: 'Hello', outcome: 'failed', detail: 'Failed.' }, ready],
 		['rejected', { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', detail: 'Rejected.' }, ready],
 		['guest allowance used', { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit reached.' }, locked],
+		['guest card grace only', { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_card_only', detail: 'Card only.' }, locked],
 	]) {
 		it(name, () => assert.deepEqual(chatRequestControls(state), expected));
 	}
