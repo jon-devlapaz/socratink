@@ -8,7 +8,7 @@
  * (eval runs 45948005835, 45984402183). check:structure keeps these rules here. */
 
 import { presentQuestionJson } from '../questionnaire.ts';
-import { markRevealRetryBodies, revealCue } from './mark-reveal.ts';
+import { markRevealRetryBodies } from './mark-reveal.ts';
 import { presentQuestionRetryBodies, withoutListedChoices } from './present-question.ts';
 
 const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked, presentQuestionRetryBodies.asText];
@@ -127,14 +127,6 @@ export function withoutQuestionBesideCard(text: string): string {
 }
 
 const endingQuestion = /\?["'”’)*_]*$/u;
-
-/** Whether the learner-visible text gives help and then ends on its question.
- * Such a reply is complete: any text after it asks again or repeats it (#163).
- * A bare question, such as "What do we know?", may still lead into the help. */
-export function isHelpThenQuestion(text: string): boolean {
-	const visible = learnerVisibleText(text).trimEnd();
-	return endingQuestion.test(visible) && (revealCue.test(visible) || withoutQuestionBesideCard(visible) !== '');
-}
 
 /** Whether a correction told the tutor to write no text. Whatever text it
  * writes after one is addressed to the correction, never to the learner. */
