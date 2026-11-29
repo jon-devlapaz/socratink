@@ -71,6 +71,11 @@ describe('drawMap', () => {
 		assert.equal(second.value.version, 2);
 		assert.deepEqual(second.value.rooms.map((r) => r.id),
 			['base-case', 'stack-frames', 'unwinding', 'recursive-step', 'write-recursion']);
+		const retried = drawMap({ ...input, reason: 'Split the call stack in two',
+			rooms: [rooms[0], ...split, rooms[2], rooms[3]],
+			doors: [doors[0], { from: 'stack-frames', to: 'unwinding' }, { from: 'unwinding', to: 'recursive-step' }, doors[2]],
+		}, second.value);
+		assert.deepEqual(retried, { ok: true, value: second.value }, 'a retried re-draw returns the map it already made');
 		const bad = drawMap({ ...input, rooms: [{ ...rooms[0], replaces: ['never-existed'] }, ...rooms.slice(1)] }, first);
 		assert.match(bad.problems.join('\n'), /replaces "never-existed", which is not in the previous map/);
 	});
@@ -194,6 +199,8 @@ describe('deriveMap: level evidence', () => {
 		assert.equal(level(reached), 4);
 		assert.equal(level([...reached, check('base-case', 4, { result: 'wrong' })]), 3);
 		assert.equal(level([...reached, check('base-case', 4, { result: 'wrong', aided: true })]), 4);
+		assert.equal(level([...reached, check('base-case', 4, { result: 'wrong', response: 'card', reasoned: false, unprompted: false })]), 3,
+			'a wrong card pick without help is a miss too');
 	});
 
 	it('after one miss, one fresh unprompted free recall gives the level back', () => {

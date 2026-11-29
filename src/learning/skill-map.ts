@@ -70,6 +70,8 @@ type Result<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
 	const parsed = v.safeParse(DrawMapInputSchema, input);
 	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
+	const drawn = { ...parsed.output, targetLevel: parsed.output.targetLevel ?? 4, version: previous?.version ?? 0 };
+	if (previous && JSON.stringify(drawn) === JSON.stringify(previous)) return { ok: true, value: previous };
 	const { rooms, doors } = parsed.output;
 	const ids = new Set<string>();
 	const problems: string[] = [];
@@ -96,8 +98,6 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
 		if (room.id !== goal && !leadsTo(room.id, goal, doors)) problems.push(`Room "${room.id}" has no path of doors to the goal room.`);
 	}
 	if (problems.length) return { ok: false, problems };
-	const drawn = { ...parsed.output, targetLevel: parsed.output.targetLevel ?? 4, version: previous?.version ?? 0 };
-	if (previous && JSON.stringify(drawn) === JSON.stringify(previous)) return { ok: true, value: previous };
 	return { ok: true, value: { ...drawn, version: drawn.version + 1 } };
 }
 
@@ -177,12 +177,11 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		here = check.roomId;
 		if (check.aided) room.helped = true;
 		noteMisconception(room, check);
-		const counts = !check.aided && check.kind !== 'placement'
-			&& (check.response === 'free' || check.reasoned === true)
-			&& !stillHelped(reveals, effective, check);
+		const unhelped = !check.aided && check.kind !== 'placement' && !stillHelped(reveals, effective, check);
+		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
 		if (counts) room.lastChecked = check.at;
 		if (check.kind === 'final') room.finals.push(check);
-		else step(room, check, counts);
+		else step(room, check, counts, unhelped);
 	}
 	const rooms = map.rooms.map((room) => roomState(room, progress.get(room.id)!, cleared(room.id), open(room.id)));
 	for (const state of rooms) {
@@ -197,12 +196,12 @@ const recognitionOnly = 2;
 
 /** Level evidence (#290). Levels move one step toward what the evidence supports;
  * placement sets a starting level of at most 3 and a failed review lowers one step. */
-function step(room: Progress, check: Check, counts: boolean): void {
+function step(room: Progress, check: Check, counts: boolean, unhelped: boolean): void {
 	if (check.kind === 'placement') {
 		room.level = Math.max(room.level, placementLevel[check.result]) as Level;
 		return;
 	}
-	if (check.result === 'wrong' && counts && room.level >= 2) {
+	if (check.result === 'wrong' && unhelped && room.level >= 2) {
 		room.levelBeforeMiss = room.level;
 		room.level = room.level - 1 as Level;
 		room.counted = [];
