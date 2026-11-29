@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 export async function menuHarness() {
 	const server = await createServer({
@@ -9,7 +10,7 @@ export async function menuHarness() {
 	});
 	let browser;
 	try {
-		await server.listen();
+		await listenOnFreePort(server);
 		browser = await chromium.launch({ headless: true });
 	} catch (error) {
 		await server.close();

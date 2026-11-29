@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { chromium, webkit } from 'playwright';
 import { expect } from 'playwright/test';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 export const phones = [
 	{ width: 390, height: 664, colorScheme: 'light' },
@@ -16,7 +17,7 @@ export async function composerHarness(engine) {
 	});
 	let browser;
 	try {
-		await server.listen();
+		await listenOnFreePort(server);
 		browser = await engine.launch({ headless: true });
 	} catch (error) {
 		await server.close();

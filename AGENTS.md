@@ -27,7 +27,9 @@ and mastery within a conversation by the policy in `src/learning/`.
 A tutor-behaviour bug gets a scenario in `evals/tutor/` that fails on the live
 model before the fix; a new rule goes in `src/learning/behaviour-rules.ts`.
 Prompt or model changes report a paired `pnpm eval:tutor:ci --compare main`
-summary from a pushed branch. Jon approves each paid run in GitHub.
+summary from a pushed branch, with `--only` set to the scenarios the change
+touches. Make one teaching change at a time, and keep it only if the paired
+score moves. Jon approves each paid run in GitHub.
 Tests and synthetic runs do not establish retention, transfer, mastery,
 learning effectiveness, or production readiness.
 Keep secrets and learner data out of source and logs. Use synthetic data for
@@ -37,7 +39,10 @@ external-service checks.
 
 Run `pnpm check` and `pnpm smoke` before handoff unless the user narrows the
 checks or the environment prevents them. Report what ran and what is unproven.
-Do not weaken tests to make them pass. Use browser or live checks when needed
+A logic fix needs a test that fails without the fix; say that you saw it fail.
+Do not weaken tests to make them pass. For a UI, layout, or streaming change,
+run the matching journey in `.claude/skills/verify-socratink/SKILL.md` and call
+anything not checked in a real browser unverified. Use live checks when needed
 and authorized.
 If knip (`pnpm check:unused`) flags code, delete it or remove the `export`.
 Add a `knip.json` ignore entry only with a reason in the PR.

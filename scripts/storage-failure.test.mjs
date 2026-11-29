@@ -3,6 +3,7 @@ import { before, after, test } from 'node:test';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { appConfig } from '../src/config/app.config.ts';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 const guidance = 'Reloading this page could lose your place in this chat. You can keep chatting in this tab.';
 let server;
@@ -14,7 +15,7 @@ before(async () => {
 		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
 		server: { host: '127.0.0.1', port: 0 },
 	});
-	await server.listen();
+	await listenOnFreePort(server);
 	origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	browser = await chromium.launch({ headless: true });
 });

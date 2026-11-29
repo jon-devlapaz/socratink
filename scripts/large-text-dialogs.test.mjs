@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { requestStartOver } from './start-over-browser.mjs';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 const draft = 'Local draft, unfinished.';
 const localWarning = 'Your unsent text in this tab will be deleted. Saved conversations are in History.';
@@ -23,7 +24,7 @@ async function harness(t) {
 	});
 	let context;
 	t.after(async () => { await context?.close(); await server.close(); });
-	await server.listen();
+	await listenOnFreePort(server);
 	context = await chromium.launchPersistentContext(profile, {
 		channel: 'chromium', headless: true, viewport: { width: 375, height: 667 }, reducedMotion: 'reduce',
 	});

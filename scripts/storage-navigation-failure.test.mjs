@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { appConfig } from '../src/config/app.config.ts';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 const draft = 'Unfinished thought, keep this.';
 const guidance = 'Browser storage could not save the switch. Your conversation and unsent work are still here. You can keep chatting, or allow site storage in your browser and try again.';
@@ -29,7 +30,7 @@ async function run(t, baseline, mode, action) {
 	});
 	let browser;
 	try {
-		await server.listen();
+		await listenOnFreePort(server);
 		const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 		browser = await chromium.launch({ headless: true });
 		const context = await browser.newContext({ viewport: { width: 390, height: 844 } });

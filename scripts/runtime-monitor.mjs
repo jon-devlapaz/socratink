@@ -1,15 +1,40 @@
 const project = 'prj_RRYb5o7zx5CaHbmCAYzzDY8bb33Q', team = 'team_bOdbOHK6yluaErCcwM1iZaUD';
 
+// The app's fixed failure categories (src/server/logging.ts). Only these words leave a log line.
+export const failureCategories = ['submission_failed', 'submission_recovery', 'request_failed', 'conversation_index_failed',
+	'probe_failed', 'repeated_send'];
+
+// A signal is counted for error analysis, but it is not an outage, so it never fails the run.
+const signalCategories = ['repeated_send'];
+// Categories are counted per fixed 10-minute bucket, and only for buckets that ended inside
+// this run's 45-minute read. Several runs report the same bucket with the same count, so a
+// total takes one value per bucket, and late or skipped runs lose nothing.
+const bucketMs = 600_000;
+const marker = '{"event":"socratink_failure"';
+
+function failureCategory(message) {
+	const at = message.indexOf(marker); // A log service prefix before the JSON line is ignored.
+	if (at < 0) return undefined;
+	try {
+		const line = JSON.parse(message.slice(at));
+		return line?.event === 'socratink_failure' && failureCategories.includes(line.category) ? line.category : undefined;
+	} catch { return undefined; }
+}
+
 export async function checkRuntimeLogs({ env = process.env, request = fetch, now = Date.now } = {}) {
 	const counts = { runtimeErrors: 0, http5xx: 0, readFailures: 0, incompleteReads: 0, invalidTarget: 0 };
+	const readFailureReasons = [];
+	const failures = {};
 	const preview = env.MONITOR_PREVIEW_DEPLOYMENT;
 	if (preview && !/^dpl_[A-Za-z0-9]+$/.test(preview)) counts.invalidTarget = 1;
 	const end = now(), start = end - 2_700_000;
 	const environment = preview ? 'preview' : 'production';
 
 	for (const source of counts.invalidTarget ? [] : ['runtime', 'requests']) {
+		let step = 'missing credentials';
 		try {
 			if (!env.VERCEL_TOKEN) throw new Error();
+			step = 'request rejected';
 			const query = new URLSearchParams({ projectId: project, ownerId: team, teamId: team,
 				page: '0', startDate: String(start), endDate: String(end),
 				...(preview ? { deploymentId: preview } : { environment }),
@@ -17,7 +42,12 @@ export async function checkRuntimeLogs({ env = process.env, request = fetch, now
 			const response = await request(`https://api.vercel.com/v1/projects/${project}/request-logs?${query}`, {
 				headers: { Authorization: `Bearer ${env.VERCEL_TOKEN}` }, redirect: 'error', signal: AbortSignal.timeout(45_000),
 			});
-			if (!response.ok) { await response.body?.cancel(); throw new Error(); }
+			if (!response.ok) {
+				step = 'non-OK HTTP status';
+				await response.body?.cancel();
+				throw new Error();
+			}
+			step = 'body processing';
 			let bytes = 0, body = '';
 			const decoder = new TextDecoder();
 			for await (const chunk of response.body) {
@@ -26,7 +56,10 @@ export async function checkRuntimeLogs({ env = process.env, request = fetch, now
 				body += decoder.decode(chunk, { stream: true });
 			}
 			if (bytes > 4 * 1024 * 1024) { counts.incompleteReads++; continue; }
-			const data = JSON.parse(body + decoder.decode());
+			const text = body + decoder.decode();
+			step = 'invalid JSON';
+			const data = JSON.parse(text);
+			step = 'record validation';
 			if (!Array.isArray(data?.rows) || data.hasMoreRows !== false || data.rows.length > 100) {
 				counts.incompleteReads++; continue;
 			}
@@ -45,7 +78,13 @@ export async function checkRuntimeLogs({ env = process.env, request = fetch, now
 						|| (log.messageTruncated !== undefined && typeof log.messageTruncated !== 'boolean')) throw new Error();
 					if (log.messageTruncated === true) { incomplete = true; continue; }
 					if (source !== 'runtime' || !['error', 'fatal'].includes(log.level)) continue;
-					counts.runtimeErrors++;
+					const category = failureCategory(log.message);
+					if (!signalCategories.includes(category)) counts.runtimeErrors++;
+					const bucket = Math.floor(Date.parse(row.timestamp) / bucketMs) * bucketMs;
+					if (category && bucket >= start && bucket + bucketMs <= end) {
+						const key = new Date(bucket).toISOString();
+						failures[key] = { ...failures[key], [category]: (failures[key]?.[category] ?? 0) + 1 };
+					}
 				}
 				if (source === 'requests') {
 					if (!Number.isInteger(row.statusCode) || row.statusCode < 500 || row.statusCode > 599) throw new Error();
@@ -55,15 +94,17 @@ export async function checkRuntimeLogs({ env = process.env, request = fetch, now
 			if (incomplete) counts.incompleteReads++;
 		} catch {
 			// Response bodies and errors can contain private learner/provider content.
-			counts.readFailures++;
+			readFailureReasons.push(`${source}: ${step}`);
 		}
 	}
 
-	return { counts, exitCode: counts.runtimeErrors + counts.http5xx + counts.readFailures + counts.incompleteReads + counts.invalidTarget > 0 ? 1 : 0 };
+	counts.readFailures = readFailureReasons.length;
+	return { counts, exitCode: counts.runtimeErrors + counts.http5xx + counts.readFailures + counts.incompleteReads + counts.invalidTarget > 0 ? 1 : 0, readFailureReasons, failures };
 }
 
 if (import.meta.main) {
-	const { counts, exitCode } = await checkRuntimeLogs();
-	console.log(JSON.stringify(counts));
+	const { counts, exitCode, readFailureReasons, failures } = await checkRuntimeLogs();
+	console.log(JSON.stringify({ ...counts, ...(readFailureReasons.length ? { readFailureReasons } : {}),
+		...(Object.keys(failures).length ? { failures } : {}) }));
 	process.exitCode = exitCode;
 }

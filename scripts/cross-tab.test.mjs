@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 let server;
 let browser;
@@ -12,7 +13,7 @@ before(async () => {
 		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
 		server: { host: '127.0.0.1', port: 0 },
 	});
-	await server.listen();
+	await listenOnFreePort(server);
 	origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	browser = await chromium.launch({ headless: true });
 });

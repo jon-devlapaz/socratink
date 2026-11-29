@@ -9,7 +9,7 @@
 
 import { presentQuestionJson } from '../questionnaire.ts';
 import { markRevealRetryBodies, revealCue } from './mark-reveal.ts';
-import { presentQuestionRetryBodies } from './present-question.ts';
+import { presentQuestionRetryBodies, withoutListedChoices } from './present-question.ts';
 
 const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked, presentQuestionRetryBodies.asText];
 const leadingMarkers = /^(?:«[A-Z][A-Z0-9_]*»\s*)+/u;
@@ -113,10 +113,15 @@ export function withoutQuestionBesideCard(text: string): string {
 	// beside the card too: the lead-in only points at the card.
 	const pointing = before.replace(leadIn, '').trimEnd();
 	let visible = pointing !== before && question.test(pointing) ? pointing : before;
-	while (question.test(visible)) {
-		let start = 0;
-		for (const match of visible.matchAll(/[.!?]["'”’)*_]*[ \t]+|\n/gu)) start = match.index + match[0].length;
-		visible = visible.slice(0, start).trimEnd();
+	// Choices listed in text belong on the card too, as does the question they follow.
+	for (let previous = ''; previous !== visible;) {
+		previous = visible;
+		while (question.test(visible)) {
+			let start = 0;
+			for (const match of visible.matchAll(/[.!?]["'”’)*_]*[ \t]+|\n/gu)) start = match.index + match[0].length;
+			visible = visible.slice(0, start).trimEnd();
+		}
+		visible = withoutListedChoices(visible);
 	}
 	return visible === before ? visible : visible.replace(leadIn, '').trimEnd();
 }

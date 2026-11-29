@@ -17,7 +17,7 @@ describe('checkRuntimeLogs', () => {
 		['HTTP5xx without runtime logs', output(), output([row(undefined, { statusCode: 503, logs: undefined })]), { http5xx: 1 }],
 		['the pg SSL warning is a runtime error', output([row([log(warning)])]), output(), { runtimeErrors: 1 }],
 		['other warning is a runtime error', output([row([log('(node:7) Warning: another warning')])]), output(), { runtimeErrors: 1 }],
-		['malformed JSON', privateText, output(), { readFailures: 1 }],
+		['malformed JSON', privateText, output(), { readFailures: 1, readFailureReasons: ['runtime: invalid JSON'] }],
 		['API error body', { error: privateText }, output(), { incompleteReads: 1 }],
 		['truncated message', output([row([log(privateText, { messageTruncated: true })])]), output(), { incompleteReads: 1 }],
 		['more pages', output([], { hasMoreRows: true }), output(), { incompleteReads: 1 }],
@@ -34,19 +34,19 @@ describe('checkRuntimeLogs', () => {
 		['unused extra timestamp type', output([row([log(privateText, { timestamp: 123 })])]), output(), { runtimeErrors: 1 }],
 		['stale row', output([row([], { timestamp: new Date(now - 3_000_000).toISOString() })]), output(), { incompleteReads: 1 }],
 		['future row', output([row([], { timestamp: new Date(now + 600_000).toISOString() })]), output(), { incompleteReads: 1 }],
-		['invalid timestamp', output([row([], { timestamp: privateText })]), output(), { readFailures: 1 }],
-		['wrong environment', output([row([], { environment: 'preview' })]), output(), { readFailures: 1 }],
-		['wrong project', output([row([], { projectId: 'prj_other' })]), output(), { readFailures: 1 }],
-		['unexpected log level', output([row([log(privateText, { level: 'unknown' })])]), output(), { readFailures: 1 }],
-		['wrong HTTP filter', output(), output([row([], { statusCode: 200 })]), { readFailures: 1 }],
-		['HTTP permission failure', output(), output(), { readFailures: 2 }, { status: 403 }],
-		['network failure', output(), output(), { readFailures: 2 }, { network: true }],
-		['missing token sends no request', output(), output(), { readFailures: 2 }, { VERCEL_TOKEN: '' }],
+		['invalid timestamp', output([row([], { timestamp: privateText })]), output(), { readFailures: 1, readFailureReasons: ['runtime: record validation'] }],
+		['wrong environment', output([row([], { environment: 'preview' })]), output(), { readFailures: 1, readFailureReasons: ['runtime: record validation'] }],
+		['wrong project', output([row([], { projectId: 'prj_other' })]), output(), { readFailures: 1, readFailureReasons: ['runtime: record validation'] }],
+		['unexpected log level', output([row([log(privateText, { level: 'unknown' })])]), output(), { readFailures: 1, readFailureReasons: ['runtime: record validation'] }],
+		['wrong HTTP filter', output(), output([row([], { statusCode: 200 })]), { readFailures: 1, readFailureReasons: ['requests: record validation'] }],
+		['HTTP permission failure', output(), output(), { readFailures: 2, readFailureReasons: ['runtime: non-OK HTTP status', 'requests: non-OK HTTP status'] }, { status: 403 }],
+		['network failure', output(), output(), { readFailures: 2, readFailureReasons: ['runtime: request rejected', 'requests: request rejected'] }, { network: true }],
+		['missing token sends no request', output(), output(), { readFailures: 2, readFailureReasons: ['runtime: missing credentials', 'requests: missing credentials'] }, { VERCEL_TOKEN: '' }],
 		['explicit preview', output([row([log()], { deploymentId: 'dpl_synthetic', environment: 'preview' })]), output(), { runtimeErrors: 1 }, { MONITOR_PREVIEW_DEPLOYMENT: 'dpl_synthetic' }],
-		['wrong preview', output([row([], { deploymentId: 'dpl_other', environment: 'preview' })]), output(), { readFailures: 1 }, { MONITOR_PREVIEW_DEPLOYMENT: 'dpl_synthetic' }],
+		['wrong preview', output([row([], { deploymentId: 'dpl_other', environment: 'preview' })]), output(), { readFailures: 1, readFailureReasons: ['runtime: record validation'] }, { MONITOR_PREVIEW_DEPLOYMENT: 'dpl_synthetic' }],
 		['invalid target', output(), output(), { invalidTarget: 1 }, { MONITOR_PREVIEW_DEPLOYMENT: privateText }],
 	];
-	for (const [name, runtime, requests, counts, overrides = {}] of cases) {
+	for (const [name, runtime, requests, { readFailureReasons = [], failures = {}, ...counts }, overrides = {}] of cases) {
 		it(name, async (t) => {
 			const { oversize, network, status, ...settings } = overrides;
 			const env = { VERCEL_TOKEN: 'synthetic-monitor-token', ...settings };
@@ -59,7 +59,7 @@ describe('checkRuntimeLogs', () => {
 			const result = await runSilentMonitor(t, () => checkRuntimeLogs({ env, request: api.request, now: () => now }));
 			const expected = { runtimeErrors: 0, http5xx: 0, readFailures: 0, incompleteReads: 0, invalidTarget: 0, ...counts };
 			const failed = expected.runtimeErrors || expected.http5xx || expected.readFailures || expected.incompleteReads || expected.invalidTarget;
-			assert.deepEqual(result, { counts: expected, exitCode: failed ? 1 : 0 });
+			assert.deepEqual(result, { counts: expected, exitCode: failed ? 1 : 0, readFailureReasons, failures });
 			assert.equal(api.calls.length, counts.invalidTarget || !env.VERCEL_TOKEN ? 0 : 2);
 			assert.deepEqual(api.canceled, oversize ? [api.calls[0].url] : []);
 			for (const [index, { url, options }] of api.calls.entries()) {
@@ -83,18 +83,27 @@ describe('runtime-monitor command', () => {
 	const counts = { runtimeErrors: 0, http5xx: 0, readFailures: 0, incompleteReads: 0, invalidTarget: 0 };
 	it('a clean response', () => {
 		checkMonitorCommand('scripts/runtime-monitor.mjs', {
-			env: { VERCEL_TOKEN: 'synthetic-token' }, counts, exitCode: 0,
+			env: { VERCEL_TOKEN: 'synthetic-monitor-token' }, counts, exitCode: 0,
 			preload: 'globalThis.fetch = async () => Response.json({ rows: [], hasMoreRows: false });',
 		});
 	});
 	it('a private error returned by the log service', () => {
 		checkMonitorCommand('scripts/runtime-monitor.mjs', {
 			env: { VERCEL_TOKEN: 'synthetic-monitor-token' },
-			preload: 'globalThis.fetch = async () => { throw new Error("synthetic private log"); };',
-			counts: { ...counts, readFailures: 2 }, exitCode: 1,
+			preload: 'globalThis.fetch = async () => { throw new Error("PRIVATE learner: /private-request-path!"); };',
+			counts: { ...counts, readFailures: 2, readFailureReasons: ['runtime: request rejected', 'requests: request rejected'] }, exitCode: 1,
+		});
+	});
+	it('a non-OK response with a private body', () => {
+		checkMonitorCommand('scripts/runtime-monitor.mjs', {
+			env: { VERCEL_TOKEN: 'synthetic-monitor-token' },
+			preload: 'globalThis.fetch = async () => new Response("PRIVATE response: denied!", { status: 503 });',
+			counts: { ...counts, readFailures: 2, readFailureReasons: ['runtime: non-OK HTTP status', 'requests: non-OK HTTP status'] }, exitCode: 1,
 		});
 	});
 	it('a missing token', () => {
-		checkMonitorCommand('scripts/runtime-monitor.mjs', { env: {}, counts: { ...counts, readFailures: 2 }, exitCode: 1 });
+		checkMonitorCommand('scripts/runtime-monitor.mjs', {
+			env: {}, counts: { ...counts, readFailures: 2, readFailureReasons: ['runtime: missing credentials', 'requests: missing credentials'] }, exitCode: 1,
+		});
 	});
 });

@@ -27,6 +27,11 @@ The app provides a single-learner conversation with an AI learning partner:
   device; a guest's list follows their guest session. Conversations from before
   2026-11-22 are not listed, and learners cannot delete conversations yet.
 - Voice dictation as an input option, plus theme and text-size controls.
+- An opt-in sound cue: with sound on in the menu, a soft tick when a tutor
+  reply finishes. It stays silent for a reply that supplies help and with
+  reduced motion.
+- In-app feedback through Modem from the menu, and a tutor-drafted report the
+  learner approves before it is sent.
 - Signed guest sessions, configured Google/GitHub sign-in, conversation
   ownership checks, and rate limits. Every learner uses the operator model route.
 
@@ -66,7 +71,7 @@ are parked. They are not built capabilities and not commitments.
 | Retry-practice prototype and three requested-help cases | Operator archive, branches `personal-tutor` and `a-learner` |
 | Harness comparison that selected Pi Durable | Operator archive, `harness-comparison.tar.gz` |
 | Tinkery workflow scaffold | Operator archive, branch `ink-control-local` |
-| Defend-it mode, sound cues, spoken replies, magic-link sign-in, help guards | Issues #93, #89, #48, #31, #32, #65 |
+| Defend-it mode, spoken replies, magic-link sign-in, help guards | Issues #93, #48, #31, #32, #65 |
 
 The operator archive is on the operator's machine: local branches named
 `archive/2026-11-14/<name>` and `~/dev/archives/socratink-2026-11-14/`, which

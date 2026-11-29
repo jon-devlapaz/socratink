@@ -7,6 +7,7 @@ import { expect } from 'playwright/test';
 import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
 import { questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
+import { listenOnFreePort } from './vite-test-server.mjs';
 
 const setup = 'The factory uses a scanner. In this batch it flagged 40 tiles. The inspection team found a crack in 28 of those tiles; the rest were flagged for other reasons.';
 const prompt = 'Of the tiles the scanner flags, what fraction has a crack, and which total belongs in the denominator?';
@@ -26,7 +27,7 @@ async function openScanner(t) {
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }
 	});
-	await server.listen();
+	await listenOnFreePort(server);
 	browser = await webkit.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	const context = await browser.newContext({
