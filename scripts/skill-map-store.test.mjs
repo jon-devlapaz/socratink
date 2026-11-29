@@ -37,9 +37,9 @@ const judged = (fields = {}) => ({ roomId: 'base-case', kind: 'recall', unprompt
 	result: 'correct', response: 'free', ...fields });
 
 /** The server path: the tutor's judgment is checked against the stored map, then stored. */
-async function judge(store, conversationId, args, submissionId, turn) {
+async function judge(store, conversationId, args, submissionId, turn, callId = `${submissionId}:call`, reveals = []) {
 	const map = await store.latestMap(conversationId, [conversationId.split(':')[0]]);
-	const result = recordCheck(args, { map, reveals: [], submissionId, turn,
+	const result = recordCheck(args, { map, reveals, submissionId, callId, turn,
 		at: new Date(Date.UTC(2026, 10, 29, 0, turn)).toISOString() });
 	assert.equal(result.ok, true, JSON.stringify(result.problems));
 	return store.recordCheck(conversationId, result.value);
@@ -91,6 +91,37 @@ for (const [name, open] of backends) {
 		assert.deepEqual(await store.checks(`${guest}:lesson`, ['someone-else']), []);
 		assert.deepEqual(await store.checks(`${guest}:lesson`, []), []);
 		await assert.rejects(store.saveMap('no-owner', drawMap(input).value), /names its owner/);
+		await store.close();
+	});
+
+	test(`${name}: a correction is a new call, kept beside the first, and the latest call wins`, { skip }, async () => {
+		const store = open();
+		const conversation = id('correct');
+		await store.saveMap(conversation, drawMap(input).value);
+		const base = async () => deriveMap(await store.latestMap(conversation, [learner]), await store.checks(conversation, [learner]), []).rooms[0];
+		await judge(store, conversation, judged({ kind: 'placement' }), 'submission-1', 1);
+		await judge(store, conversation, judged(), 'submission-2', 2);
+		await judge(store, conversation, judged(), 'submission-3', 3);
+		assert.equal((await base()).level, 4);
+		const wrong = judged({ result: 'wrong', misconception });
+		assert.equal(await judge(store, conversation, wrong, 'submission-3', 3, 'call-b'), true, 'the correction is stored');
+		assert.deepEqual([(await base()).level, (await base()).openMisconception], [2, misconception]);
+		assert.equal(await judge(store, conversation, judged(), 'submission-3', 3, 'call-c'), true, 'a correction back to the first judgment');
+		assert.equal((await base()).level, 4);
+		assert.equal(await judge(store, conversation, wrong, 'submission-3', 3, 'call-b'), false, 'a replay of an old call writes nothing');
+		assert.equal((await base()).level, 4);
+		assert.deepEqual((await store.checks(conversation, [learner])).map((check) => check.result),
+			['correct', 'correct', 'correct', 'wrong', 'correct'], 'history is kept');
+		await store.close();
+	});
+
+	test(`${name}: a replayed call stays one check even when the replay sees a later reveal`, { skip }, async () => {
+		const store = open();
+		const conversation = id('replay-reveal');
+		await store.saveMap(conversation, drawMap(input).value);
+		await judge(store, conversation, judged(), 'submission-1', 3);
+		assert.equal(await judge(store, conversation, judged(), 'submission-1', 5, 'submission-1:call', [{ roomId: 'base-case', turn: 5 }]), false);
+		assert.deepEqual((await store.checks(conversation, [learner])).map((check) => check.aided), [false]);
 		await store.close();
 	});
 
