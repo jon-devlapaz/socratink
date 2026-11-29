@@ -60,7 +60,8 @@ async function settled(engine: Engine, conversationId: string, submissionId: str
 /** Each scenario `runs` times, each in a fresh conversation, on a temporary SQLite
  * database that is removed afterwards. */
 export async function runEval(options: { scenarios: readonly Scenario[]; runs?: number; resolveModel: EngineOptions['resolveModel'];
-	turnTimeoutMs?: number; onResult?: (result: ScenarioResult) => void; onStop?: (reason: string) => void }): Promise<ScenarioResult[]> {
+	turnTimeoutMs?: number; onResult?: (result: ScenarioResult) => void; onStop?: (reason: string) => void;
+	skillMap?: EngineOptions['skillMap'] }): Promise<ScenarioResult[]> {
 	await mkdir('.cache', { recursive: true });
 	const directory = await mkdtemp(resolve('.cache/tutor-eval-db-'));
 	const work: Promise<void>[] = [];
@@ -72,7 +73,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 			const config = await options.resolveModel(...args);
 			if (config.apiKey) keys.add(config.apiKey);
 			return config;
-		}, keepAlive: (promise) => work.push(promise),
+		}, keepAlive: (promise) => work.push(promise), skillMap: options.skillMap,
 		logTurn: (turn) => { if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus); } });
 	// The engine logs a turn after it settles, so wait for its work before reading.
 	const providerStatus = async (conversationId: string, submissionId: string) => {
