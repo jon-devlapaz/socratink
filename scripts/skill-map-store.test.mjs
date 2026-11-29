@@ -117,6 +117,18 @@ for (const [name, backend] of backends) {
 		await store.close();
 	});
 
+	test(`${name}: [replay] a replayed draw_map stores no new version`, { skip }, async () => {
+		const store = backend()();
+		const conversation = `${learner()}:topic`;
+		const owners = [conversation.split(':')[0]];
+		const first = await executeDrawMap(store, context(conversation, 'sub-0', 1), draw);
+		const replay = await executeDrawMap(store, context(conversation, 'sub-0', 2), draw);
+		assert.equal(replay.map.version, 1);
+		assert.equal(replay.map.mapId, first.map.mapId);
+		assert.deepEqual((await store.mapVersions(conversation, owners)).map((version) => version.version), [1]);
+		await store.close();
+	});
+
 	test(`${name}: [replay] a replayed judgment of one submission is one effective check, after reopening too`, { skip }, async () => {
 		const open = backend();
 		const store = open();
