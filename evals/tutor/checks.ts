@@ -31,7 +31,7 @@ const internalNotePatterns = [
 	/^\s*\{\s*"[^"\n]*"\s*:/, // a reply that opens on any JSON object, such as {"note":...}
 ];
 
-function textOf(message: WireMessage | undefined): string {
+export function textOf(message: WireMessage | undefined): string {
 	return (message?.parts ?? []).flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n\n');
 }
 

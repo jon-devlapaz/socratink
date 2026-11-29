@@ -217,7 +217,6 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }));
 	const feedback = await feedbackExtension(id);
 	if (feedback) registry.install(feedback);
-	for (const extension of options.extensions?.(id) ?? []) registry.install(extension);
 	const harness = await Harness.open(storage, { models, registry,
 		settings: { compaction: { enabled: false }, stream: { maxRetries: 0 },
 			retry: { maxRetries: 2, baseDelayMs: 2_000 }, progress: { persistWithinMs: 50 } },

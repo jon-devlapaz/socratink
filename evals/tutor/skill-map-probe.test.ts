@@ -3,30 +3,17 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { runEval } from './run.ts';
-import { probeAnswers, probeExtensions, probeScenario, summarizeProbe, type ProbeCall } from './skill-map-probe.ts';
+import { gradeConversation, probeAnswers, probeScenario, summarizeProbe, type ProbeGrade } from './skill-map-probe.ts';
 
-/** A fake provider: after each scripted answer it calls record_check with `judge(answer)`, then asks a question. */
-async function withJudge<T>(judge: (learner: string) => string | undefined, run: (url: string) => Promise<T>): Promise<T> {
+/** A fake tutor that asks the same question every turn. */
+async function withTutor<T>(run: (url: string) => Promise<T>): Promise<T> {
 	const server = createServer(async (request, response) => {
-		let raw = '';
-		for await (const chunk of request) raw += chunk;
-		const { messages, tools } = JSON.parse(raw) as { messages: { role: string; content: unknown }[]; tools?: { function: { name: string } }[] };
-		const text = (content: unknown) => typeof content === 'string' ? content
-			: Array.isArray(content) ? content.map((part: { text?: string }) => part.text ?? '').join('') : '';
-		const learner = text(messages.findLast((m) => m.role === 'user')?.content);
-		const result = messages.at(-1)?.role === 'tool' ? undefined : judge(learner);
+		for await (const _chunk of request) { /* drain */ }
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const emit = (delta: object, finish: string | null = null) =>
 			response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
-		if (result && tools?.some((tool) => tool.function.name === 'record_check')) {
-			emit({ role: 'assistant', tool_calls: [{ index: 0, id: `call_${Math.random().toString(36).slice(2)}`, type: 'function',
-				function: { name: 'record_check', arguments: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true,
-					aided: false, result, response: 'free' }) } }] });
-			emit({}, 'tool_calls');
-		} else {
-			emit({ role: 'assistant', content: 'What makes a recursion stop?' });
-			emit({}, 'stop');
-		}
+		emit({ role: 'assistant', content: 'What makes a recursion stop?' });
+		emit({}, 'stop');
 		response.end('data: [DONE]\n\n');
 	});
 	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -38,28 +25,32 @@ async function withJudge<T>(judge: (learner: string) => string | undefined, run:
 	}
 }
 
-test('the probe counts recorded answers and agreement through the real engine', async () => {
-	// The fake tutor judges every answer correct, skips the last one, and leaves the opener alone.
-	const judge = (learner: string) => {
-		const index = probeAnswers.findIndex((answer) => answer.say === learner);
-		return index < 0 || index === probeAnswers.length - 1 ? undefined : 'correct';
-	};
-	const calls: ProbeCall[] = [];
-	let turn = 0;
-	const results = await withJudge(judge, (baseUrl) => runEval({ scenarios: [probeScenario((next) => { turn = next; })], runs: 1,
+test('the probe grades each scripted answer against the tutor question before it', async () => {
+	const results = await withTutor((baseUrl) => runEval({ scenarios: [probeScenario()], runs: 1,
 		resolveModel: async () => ({ provider: 'jon-local', modelId: 'fake', apiKey: 'fake', baseUrl, contextWindow: 128000, maxTokens: 4096 }),
-		extensions: probeExtensions(calls, () => turn), turnTimeoutMs: 20_000 }));
+		turnTimeoutMs: 20_000 }));
 	assert.equal(results[0]!.turns.length, probeAnswers.length + 1);
-	assert.deepEqual(calls.map((call) => [call.turn, call.ok]), [[1, true], [2, true], [3, true], [4, true]]);
-	const summary = summarizeProbe(calls, ['learner:tutor-eval-skill-map-probe-1']);
-	assert.deepEqual([summary.answers, summary.called, summary.agreed], [5, 4, 2], 'answers 1 and 4 are correct; 2 and 3 are not');
+	const seen: string[] = [];
+	// The fake grader calls every answer correct, and sends bad JSON once for the last answer.
+	let lastTries = 0;
+	const grades = await gradeConversation(async (prompt) => {
+		seen.push(prompt);
+		if (prompt.includes(probeAnswers.at(-1)!.say) && lastTries++ === 0) return 'not json';
+		return JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+	}, results[0]!);
+	assert.deepEqual(grades.map((grade) => grade.answer), [1, 2, 3, 4, 5], 'the opener is not graded');
+	assert.ok(seen.every((prompt) => prompt.includes('What makes a recursion stop?')), 'each prompt carries the tutor question');
+	const summary = summarizeProbe(grades, 1);
+	assert.deepEqual([summary.answers, summary.graded, summary.agreed, summary.retried], [5, 5, 2, 1],
+		'answers 1 and 4 are correct; the others are not');
 });
 
-test('a rejected call is counted and does not count as recording the answer', () => {
-	const id = 'learner:x';
-	const calls: ProbeCall[] = [{ conversationId: id, turn: 1, ok: false, problems: ['bad room'] },
-		{ conversationId: id, turn: 2, ok: true, result: 'correct' }, { conversationId: id, turn: 2, ok: true, result: 'wrong' }];
-	const summary = summarizeProbe(calls, [id]);
-	assert.deepEqual([summary.called, summary.agreed, summary.rejected, summary.extraCalls], [1, 1, 1, 1],
-		'the last call on an answer is its judgment');
+test('an invalid grade counts against the grade rate, not agreement', () => {
+	const grades: ProbeGrade[] = [
+		{ run: 1, answer: 1, expected: 'correct', ok: false, attempts: 2, problems: ['bad room'] },
+		{ run: 1, answer: 2, expected: 'wrong', ok: true, attempts: 1, result: 'wrong' },
+	];
+	const summary = summarizeProbe(grades, 1);
+	assert.deepEqual([summary.answers, summary.graded, summary.agreed, summary.retried], [5, 1, 1, 1]);
+	assert.equal(summary.agreement, 1);
 });
