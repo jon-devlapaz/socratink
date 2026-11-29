@@ -1,8 +1,5 @@
 import * as v from 'valibot';
 
-/** Typed skill map (#290, slice 1): schemas, validation and the pure derivation.
- * Code, not the model, sets every level from stored checks. */
-
 /** Learner turns after a reveal on a room during which its checks do not count toward 4 or 5.
  * chat-policy.ts says "the last few turns"; 3 is an agent choice for the owner to review. */
 export const revealWindowTurns = 3;
@@ -49,10 +46,8 @@ export type RecordCheckInput = v.InferOutput<typeof RecordCheckInputSchema>;
 
 export type SkillMap = Omit<DrawMapInput, 'targetLevel'> & { mapId: string; version: number; targetLevel: 4 | 5 };
 
-/** A stored check: the judged fields plus what the server sets. */
 export type StoredCheck = RecordCheckInput & { submissionId: string; turn: number; at: string };
 
-/** Help that landed on a room at a turn (a reveal or card help). */
 export type RoomHelp = { roomId: string; turn: number };
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -64,7 +59,7 @@ function issues(list: readonly v.BaseIssue<unknown>[]): string {
 	}).join('; ');
 }
 
-/** Validate a draw or re-draw. previous is the latest stored version, if any. */
+/** previous is the latest stored version, if any. */
 export function drawMap(args: unknown, mapId: string, previous?: SkillMap): Result<SkillMap> {
 	const parsed = v.safeParse(DrawMapInputSchema, args);
 	if (!parsed.success) return { ok: false, error: issues(parsed.issues) };
@@ -95,7 +90,13 @@ export function drawMap(args: unknown, mapId: string, previous?: SkillMap): Resu
 			if (!known.has(id)) return { ok: false, error: `Room "${room.id}" replaces "${id}", which the previous map does not have.` };
 		}
 	}
+	if (previous && drawing(previous) === drawing(input)) return { ok: true, value: previous };
 	return { ok: true, value: { ...input, mapId: previous?.mapId ?? mapId, version: (previous?.version ?? 0) + 1 } };
+}
+
+/** What a draw says, without its identity: a replay of the latest draw is that version, not a new one. */
+function drawing(map: DrawMapInput | SkillMap): string {
+	return JSON.stringify([map.goal, map.targetLevel, map.rooms, map.doors, map.otherBranches ?? null, map.reason ?? null]);
 }
 
 function findCycle(ids: string[], doors: readonly Door[]): string[] | undefined {
@@ -211,7 +212,6 @@ type RoomState = {
 	lastCheckedAt?: string;
 };
 
-/** Does this check count toward level 4 or 5? */
 function counts(check: StoredCheck, help: readonly RoomHelp[]): boolean {
 	if (check.kind === 'placement' || check.kind === 'final' || check.aided) return false;
 	if (check.response === 'card' && check.reasoned !== true) return false;
@@ -253,7 +253,6 @@ function step(state: RoomState, check: StoredCheck, help: readonly RoomHelp[]): 
 	}
 }
 
-/** Derive levels, open, early, fogged, here, trail and helped from the map and its stored checks. */
 export function deriveMap(map: SkillMap, stored: readonly StoredCheck[], help: readonly RoomHelp[] = []): DerivedMap {
 	const goal = map.rooms.find((room) => room.goal)!.id;
 	const states = new Map<string, RoomState>(map.rooms.map((room) => [room.id, {

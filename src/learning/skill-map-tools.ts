@@ -2,13 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { SkillMapStore } from '../server/skill-map-store.ts';
 import { deriveMap, drawMap, judgeCheck, type DerivedMap, type RoomHelp } from './skill-map.ts';
 
-/** draw_map and record_check (#290). Built and tested, not yet given to the tutor.
- * The server, never the tool input, supplies the submission, turn and time. */
-
 const drawMapToolName = 'draw_map';
 const recordCheckToolName = 'record_check';
 
-/** Server facts for one tool call. */
+/** The server, never the tool input, supplies the submission, turn and time. */
 export type SkillMapContext = {
 	conversationId: string;
 	/** The learner's own admitted ids: the conversation owner. */
@@ -17,7 +14,6 @@ export type SkillMapContext = {
 	submissionId: string;
 	turn: number;
 	now: Date;
-	/** Reveals and card help on rooms so far. */
 	help?: readonly RoomHelp[];
 };
 
