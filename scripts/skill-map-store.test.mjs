@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { deriveMap, drawMap, recordCheck } from '../src/learning/skill-map.ts';
+import { createSkillMapStore, createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { startDisposablePostgres } from './durable-postgres-fixture.mjs';
+
+let postgres;
+const folder = mkdtempSync(join(tmpdir(), 'socratink-skill-map-'));
+before(async () => { if (process.env.DURABLE_TEST_POSTGRES === '1') postgres = await startDisposablePostgres(); });
+after(async () => { await postgres?.stop(); rmSync(folder, { recursive: true, force: true }); });
+
+const backends = [
+	['sqlite', (file = ':memory:') => createSqliteSkillMapStore(file)],
+	['postgres', () => createSkillMapStore({ kind: 'postgres', connectionString: postgres.connectionString })],
+];
+
+const input = {
+	goal: 'Write recursive functions',
+	rooms: [
+		{ id: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops' },
+		{ id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes' },
+		{ id: 'recursive-step', title: 'Recursive step', canDo: 'Shrink a problem toward the base case' },
+		{ id: 'write-recursion', title: 'Write a recursion', canDo: 'Write and defend a recursive function', goal: true },
+	],
+	doors: [
+		{ from: 'base-case', to: 'recursive-step' },
+		{ from: 'call-stack', to: 'recursive-step' },
+		{ from: 'recursive-step', to: 'write-recursion' },
+	],
+};
+const misconception = 'Expects a recursion to stop without a base case';
+const judged = (fields = {}) => ({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false,
+	result: 'correct', response: 'free', ...fields });
+
+/** The server path: the tutor's judgment is checked against the stored map, then stored. */
+async function judge(store, conversationId, args, submissionId, turn) {
+	const map = await store.latestMap(conversationId, [conversationId.split(':')[0]]);
+	const result = recordCheck(args, { map, reveals: [], submissionId, turn,
+		at: new Date(Date.UTC(2026, 10, 29, 0, turn)).toISOString() });
+	assert.equal(result.ok, true, JSON.stringify(result.problems));
+	return store.recordCheck(conversationId, result.value);
+}
+
+for (const [name, open] of backends) {
+	const skip = name === 'postgres' && process.env.DURABLE_TEST_POSTGRES !== '1' ? 'set DURABLE_TEST_POSTGRES=1' : false;
+	const learner = `learner-${name}`;
+	const id = (suffix) => `${learner}:${suffix}`;
+
+	test(`${name}: writes and reads a map and its checks`, { skip }, async () => {
+		const store = open();
+		const map = drawMap(input).value;
+		assert.equal(await store.saveMap(id('one'), map), true);
+		assert.deepEqual(await store.latestMap(id('one'), [learner]), map);
+		assert.equal(await judge(store, id('one'), judged({ result: 'wrong', misconception }), 'submission-1', 1), true);
+		assert.equal(await judge(store, id('one'), judged(), 'submission-2', 2), true);
+		const checks = await store.checks(id('one'), [learner]);
+		assert.deepEqual(checks.map((check) => [check.submissionId, check.result, check.turn]),
+			[['submission-1', 'wrong', 1], ['submission-2', 'correct', 2]]);
+		assert.equal(checks[0].misconception, misconception);
+		await store.close();
+	});
+
+	test(`${name}: a re-draw keeps old versions, and checks on kept rooms survive it`, { skip }, async () => {
+		const store = open();
+		const first = drawMap(input).value;
+		await store.saveMap(id('redraw'), first);
+		await judge(store, id('redraw'), judged(), 'submission-1', 1);
+		const second = drawMap({ ...input, reason: 'Renamed the goal',
+			rooms: input.rooms.map((room) => room.goal ? { ...room, title: 'Write and test a recursion' } : room) }, first).value;
+		assert.equal(await store.saveMap(id('redraw'), second), true);
+		assert.equal(await store.saveMap(id('redraw'), second), false, 'a second save of one version writes nothing');
+		const latest = await store.latestMap(id('redraw'), [learner]);
+		assert.equal(latest.version, 2);
+		const state = deriveMap(latest, await store.checks(id('redraw'), [learner]), []);
+		assert.equal(state.rooms.find((room) => room.id === 'base-case').level, 1);
+		await store.close();
+	});
+
+	test(`${name}: reads only the owner and their guest aliases`, { skip }, async () => {
+		const store = open();
+		const guest = `guest-${name}`;
+		await store.saveMap(`${guest}:lesson`, drawMap(input).value);
+		await judge(store, `${guest}:lesson`, judged(), 'submission-1', 1);
+		assert.equal((await store.latestMap(`${guest}:lesson`, [learner, guest])).version, 1, 'after sign-in the guest map is still there');
+		assert.equal((await store.checks(`${guest}:lesson`, [learner, guest])).length, 1);
+		assert.equal(await store.latestMap(`${guest}:lesson`, [learner]), undefined);
+		assert.deepEqual(await store.checks(`${guest}:lesson`, ['someone-else']), []);
+		assert.deepEqual(await store.checks(`${guest}:lesson`, []), []);
+		await assert.rejects(store.saveMap('no-owner', drawMap(input).value), /names its owner/);
+		await store.close();
+	});
+
+	test(`${name}: never logs a check row or misconception text`, { skip }, async () => {
+		const lines = [];
+		const methods = ['log', 'info', 'warn', 'error', 'debug'];
+		const originals = methods.map((method) => console[method]);
+		for (const method of methods) console[method] = (...args) => lines.push(args.map(String).join(' '));
+		try {
+			const store = open();
+			await store.saveMap(id('quiet'), drawMap(input).value);
+			await judge(store, id('quiet'), judged({ result: 'wrong', misconception }), 'submission-1', 1);
+			await judge(store, id('quiet'), judged({ result: 'wrong', misconception }), 'submission-1', 1);
+			deriveMap(await store.latestMap(id('quiet'), [learner]), await store.checks(id('quiet'), [learner]), []);
+			await store.close();
+		} finally {
+			methods.forEach((method, index) => { console[method] = originals[index]; });
+		}
+		assert.deepEqual(lines.filter((line) => line.includes(misconception) || line.includes('submission-1')), []);
+	});
+
+	test(`${name}: a replayed judgment of one submission stays one check after the lesson reopens`, { skip }, async () => {
+		const file = join(folder, `replay-${name}.sqlite`);
+		const conversation = id('replay');
+		let store = open(file);
+		await store.saveMap(conversation, drawMap(input).value);
+		await judge(store, conversation, judged({ kind: 'placement' }), 'submission-1', 1);
+		assert.equal(await judge(store, conversation, judged(), 'submission-2', 2), true);
+		assert.equal(await judge(store, conversation, judged(), 'submission-2', 3), false, 'the retry replays submission-2');
+		await store.close();
+
+		store = open(file);
+		const level = async () => deriveMap(await store.latestMap(conversation, [learner]),
+			await store.checks(conversation, [learner]), []).rooms[0].level;
+		assert.equal((await store.checks(conversation, [learner])).length, 2);
+		assert.equal(await level(), 3, 'one counting check is not enough for level 4');
+		await judge(store, conversation, judged(), 'submission-3', 4);
+		assert.equal(await level(), 4, 'a second, distinct answer raises it');
+		await store.close();
+	});
+}
+
+test('no app code updates or deletes a stored check', () => {
+	const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'api'], { encoding: 'utf8' })
+		.split('\n').filter((file) => /\.tsx?$/.test(file));
+	const writers = files.filter((file) => /\b(?:UPDATE|DELETE\s+FROM)\s+socratink_checks\b/i.test(readFileSync(file, 'utf8')));
+	assert.deepEqual(writers, []);
+	assert.ok(files.includes('src/server/skill-map-store.ts'), 'the scan reaches the store');
+});

@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { deriveMap, drawMap, recordCheck } from '../src/learning/skill-map.ts';
+
+const rooms = [
+	{ id: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops' },
+	{ id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes' },
+	{ id: 'recursive-step', title: 'Recursive step', canDo: 'Shrink a problem toward the base case' },
+	{ id: 'write-recursion', title: 'Write a recursion', canDo: 'Write and defend a recursive function', goal: true },
+];
+const doors = [
+	{ from: 'base-case', to: 'recursive-step' },
+	{ from: 'call-stack', to: 'recursive-step' },
+	{ from: 'recursive-step', to: 'write-recursion' },
+];
+const input = { goal: 'Write recursive functions', rooms, doors };
+
+function map(overrides = {}) {
+	const result = drawMap({ ...input, ...overrides });
+	assert.equal(result.ok, true, JSON.stringify(result.problems));
+	return result.value;
+}
+
+let submission = 0;
+/** A stored check as recordCheck returns it; every field is the tutor's judgment except turn. */
+function check(roomId, turn, fields = {}) {
+	submission += 1;
+	return { roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free',
+		submissionId: `submission-${submission}`, turn, at: new Date(Date.UTC(2026, 10, 29, 0, turn)).toISOString(), ...fields };
+}
+
+const room = (state, id) => state.rooms.find((candidate) => candidate.id === id);
+const level = (checks, reveals = [], id = 'base-case') => room(deriveMap(map(), checks, reveals), id).level;
+
+describe('drawMap', () => {
+	it('accepts a valid map as version 1 with the default target level 4', () => {
+		const drawn = map();
+		assert.equal(drawn.version, 1);
+		assert.equal(drawn.targetLevel, 4);
+	});
+
+	for (const [name, overrides, problem] of [
+		['a cycle', { doors: [...doors, { from: 'recursive-step', to: 'call-stack' }] }, /cycle/],
+		['a dangling door', { doors: [...doors, { from: 'tail-calls', to: 'recursive-step' }] }, /"tail-calls", which is not a room/],
+		['a duplicate id', { rooms: [...rooms, { ...rooms[0], title: 'Again' }] }, /used twice/],
+		['zero goal rooms', { rooms: rooms.map(({ goal, ...rest }) => rest) }, /exactly one goal room; it has 0/],
+		['two goal rooms', { rooms: rooms.map((r) => r.id === 'base-case' ? { ...r, goal: true } : r) }, /exactly one goal room; it has 2/],
+		['an unreachable goal', { doors: doors.slice(0, 2) }, /"recursive-step" has no path of doors to the goal/],
+		['a room that requires itself', { doors: [...doors, { from: 'base-case', to: 'base-case' }] }, /cannot require itself/],
+		['fewer than four rooms', { rooms: rooms.slice(1) }, /rooms/],
+		['a bad room id', { rooms: [{ ...rooms[0], id: 'Base Case' }, ...rooms.slice(1)] }, /rooms\.0\.id/],
+	]) {
+		it(`rejects ${name} with a reason the tutor can act on`, () => {
+			const result = drawMap({ ...input, ...overrides });
+			assert.equal(result.ok, false);
+			assert.match(result.problems.join('\n'), problem);
+		});
+	}
+
+	it('a re-draw bumps the version, keeps surviving ids, and may only replace rooms the old map had', () => {
+		const first = map();
+		const split = [
+			{ id: 'stack-frames', title: 'Stack frames', canDo: 'Say what one call keeps', replaces: ['call-stack'] },
+			{ id: 'unwinding', title: 'Unwinding', canDo: 'Trace returns back up the stack', replaces: ['call-stack'] },
+		];
+		const second = drawMap({ ...input, reason: 'Split the call stack in two',
+			rooms: [rooms[0], ...split, rooms[2], rooms[3]],
+			doors: [doors[0], { from: 'stack-frames', to: 'unwinding' }, { from: 'unwinding', to: 'recursive-step' }, doors[2]],
+		}, first);
+		assert.equal(second.ok, true, JSON.stringify(second.problems));
+		assert.equal(second.value.version, 2);
+		assert.deepEqual(second.value.rooms.map((r) => r.id),
+			['base-case', 'stack-frames', 'unwinding', 'recursive-step', 'write-recursion']);
+		const bad = drawMap({ ...input, rooms: [{ ...rooms[0], replaces: ['never-existed'] }, ...rooms.slice(1)] }, first);
+		assert.match(bad.problems.join('\n'), /replaces "never-existed", which is not in the previous map/);
+	});
+});
+
+describe('recordCheck', () => {
+	const context = { map: map(), reveals: [], submissionId: 's-1', turn: 5, at: '2026-11-29T00:05:00.000Z' };
+	const judged = { roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free' };
+
+	it('stamps the submission, turn and time from the server', () => {
+		const result = recordCheck(judged, context);
+		assert.deepEqual(result.value, { ...judged, submissionId: 's-1', turn: 5, at: '2026-11-29T00:05:00.000Z' });
+	});
+
+	for (const field of ['turn', 'at', 'submissionId']) {
+		it(`rejects a tool input that sends ${field}`, () => {
+			assert.equal(recordCheck({ ...judged, [field]: field === 'turn' ? 99 : 'x' }, context).ok, false);
+		});
+	}
+
+	for (const [name, fields, problem] of [
+		['an unknown room', { roomId: 'tail-calls' }, /"tail-calls" is not a room/],
+		['reasoned on a free answer', { reasoned: true }, /reasoned applies only to a card/],
+		['a misconception on a correct answer', { misconception: 'Thinks every loop is recursion' }, /no misconception/],
+	]) {
+		it(`rejects ${name}`, () => {
+			const result = recordCheck({ ...judged, ...fields }, context);
+			assert.equal(result.ok, false);
+			assert.match(result.problems.join('\n'), problem);
+		});
+	}
+
+	it('marks an answer aided when help on that room came in the asking or answering turn, whatever the input says', () => {
+		for (const turn of [4, 5]) {
+			const result = recordCheck(judged, { ...context, reveals: [{ roomId: 'base-case', turn }] });
+			assert.equal(result.value.aided, true, `reveal at turn ${turn}`);
+			assert.equal(result.value.unprompted, false);
+		}
+		assert.equal(recordCheck(judged, { ...context, reveals: [{ roomId: 'call-stack', turn: 5 }] }).value.aided, false);
+	});
+
+	it('never records a card answer or an answer after recent help as unprompted', () => {
+		assert.equal(recordCheck({ ...judged, response: 'card', reasoned: true }, context).value.unprompted, false);
+		const recent = recordCheck(judged, { ...context, reveals: [{ roomId: 'base-case', turn: 2 }] }).value;
+		assert.deepEqual([recent.aided, recent.unprompted], [false, false]);
+		assert.equal(recordCheck(judged, { ...context, reveals: [{ roomId: 'base-case', turn: 1 }] }).value.unprompted, true);
+	});
+});
+
+describe('deriveMap: level evidence', () => {
+	it('starts every room at 0 with no checks', () => {
+		assert.deepEqual(deriveMap(map(), [], []).rooms.map((r) => r.level), [0, 0, 0, 0]);
+	});
+
+	it('placement sets a starting level by result and never above 3', () => {
+		assert.equal(level([check('base-case', 1, { kind: 'placement', result: 'wrong' })]), 1);
+		assert.equal(level([check('base-case', 1, { kind: 'placement', result: 'partial' })]), 2);
+		assert.equal(level([check('base-case', 1, { kind: 'placement' }), check('base-case', 2, { kind: 'placement' })]), 3);
+	});
+
+	it('placement checks never count toward level 4', () => {
+		const placements = [1, 2, 3, 4].map((turn) => check('base-case', turn, { kind: 'placement' }));
+		assert.equal(level([...placements, check('base-case', 5)]), 3);
+	});
+
+	it('a wrong answer that knows the term reaches 1; a partial reaches 2', () => {
+		assert.equal(level([check('base-case', 1, { result: 'wrong' })]), 1);
+		assert.equal(level([check('base-case', 1, { result: 'partial' }), check('base-case', 2, { result: 'partial' })]), 2);
+		assert.equal(level([1, 2, 3].map((turn) => check('base-case', turn, { result: 'partial' }))), 2);
+	});
+
+	it('levels move one step at a time', () => {
+		assert.equal(level([check('base-case', 1)]), 1);
+	});
+
+	it('an aided correct answer reaches 3 but never 4', () => {
+		const aided = [1, 2, 3, 4, 5, 6].map((turn) => check('base-case', turn, { aided: true }));
+		assert.equal(level(aided), 3);
+	});
+
+	it('level 4 needs two counting checks, at least one an unprompted free recall', () => {
+		const placed = check('base-case', 1, { kind: 'placement' });
+		assert.equal(level([placed, check('base-case', 2, { kind: 'apply' })]), 3);
+		assert.equal(level([placed, check('base-case', 2, { kind: 'apply' }), check('base-case', 3)]), 4);
+		const prompted = [2, 3, 4].map((turn) => check('base-case', turn, { kind: 'apply', unprompted: false }));
+		assert.equal(level([placed, ...prompted]), 3);
+	});
+
+	it('a card answer counts only with sound reasoning, and never as the unprompted check', () => {
+		const placed = check('base-case', 1, { kind: 'placement' });
+		const card = (turn, reasoned) => check('base-case', turn, { response: 'card', reasoned, unprompted: false });
+		assert.equal(level([placed, card(2, false), card(3, false), check('base-case', 4)]), 3);
+		assert.equal(level([placed, card(2, true), check('base-case', 3)]), 4);
+		assert.equal(level([placed, card(2, true), card(3, true)]), 3);
+	});
+
+	it('a check right after a reveal on that room does not count', () => {
+		const placed = check('base-case', 1, { kind: 'placement' });
+		const checks = [placed, check('base-case', 4, { unprompted: false }), check('base-case', 5)];
+		assert.equal(level(checks, [{ roomId: 'base-case', turn: 3 }]), 3);
+		assert.equal(level(checks, [{ roomId: 'call-stack', turn: 3 }]), 4);
+	});
+
+	it('a failed review lowers the level one step and restarts the count', () => {
+		const placed = check('base-case', 1, { kind: 'placement' });
+		const reached = [placed, check('base-case', 2), check('base-case', 3)];
+		assert.equal(level(reached), 4);
+		assert.equal(level([...reached, check('base-case', 4, { result: 'wrong' })]), 3);
+		assert.equal(level([...reached, check('base-case', 4, { result: 'wrong' }), check('base-case', 5)]), 3);
+		assert.equal(level([...reached, check('base-case', 4, { result: 'wrong', aided: true })]), 4);
+	});
+
+	it('level 5 needs level 4 plus a correct defend and a correct teach_back', () => {
+		const reached = [check('base-case', 1, { kind: 'placement' }), check('base-case', 2), check('base-case', 3)];
+		assert.equal(level([...reached, check('base-case', 4, { kind: 'defend' })]), 4);
+		assert.equal(level([...reached, check('base-case', 4, { kind: 'teach_back' })]), 4);
+		assert.equal(level([...reached, check('base-case', 4, { kind: 'defend' }), check('base-case', 5, { kind: 'teach_back' })]), 5);
+		assert.equal(level([...reached, check('base-case', 4, { kind: 'defend', aided: true }),
+			check('base-case', 5, { kind: 'teach_back' })]), 4);
+	});
+});
+
+describe('deriveMap: room states', () => {
+	const independent = (id, from) => [check(id, from, { kind: 'placement' }), check(id, from + 1), check(id, from + 2)];
+
+	it('rooms without doors are open, rooms behind uncleared doors are not, and fog lies past the frontier', () => {
+		const state = deriveMap(map(), [], []);
+		assert.deepEqual(state.rooms.map((r) => [r.id, r.open, r.fogged]), [
+			['base-case', true, false], ['call-stack', true, false],
+			['recursive-step', false, false], ['write-recursion', false, true],
+		]);
+	});
+
+	it('clearing every room behind a door opens it', () => {
+		const state = deriveMap(map(), [...independent('base-case', 1), ...independent('call-stack', 4)], []);
+		assert.deepEqual(state.rooms.map((r) => r.cleared), [true, true, false, false]);
+		assert.equal(room(state, 'recursive-step').open, true);
+		assert.equal(room(state, 'write-recursion').fogged, false);
+		assert.equal(state.clearedCount, 2);
+	});
+
+	it('a target level of 5 keeps a level-4 room uncleared', () => {
+		assert.equal(room(deriveMap(map({ targetLevel: 5 }), independent('base-case', 1), []), 'base-case').cleared, false);
+	});
+
+	it('a room checked before its door opens is marked early on the trail and opens nothing', () => {
+		const state = deriveMap(map(), [check('base-case', 1), ...independent('recursive-step', 2)], []);
+		assert.deepEqual(state.trail, [{ roomId: 'base-case', early: false }, { roomId: 'recursive-step', early: true }]);
+		assert.equal(room(state, 'recursive-step').level, 0);
+		assert.equal(room(state, 'write-recursion').open, false);
+		assert.equal(state.here, 'recursive-step');
+	});
+
+	it('the goal room opens only when every other room is cleared and clears on an unaided final assessment', () => {
+		const others = [...independent('base-case', 1), ...independent('call-stack', 4), ...independent('recursive-step', 7)];
+		const finals = (from, fields = {}) => [0, 1, 2, 3].map((i) => check('write-recursion', from + i, { kind: 'final', ...fields }));
+		const goal = (checks) => room(deriveMap(map(), checks, []), 'write-recursion');
+		assert.equal(goal(others.slice(0, 6)).open, false);
+		assert.deepEqual([goal(others).open, goal(others).cleared], [true, false]);
+		assert.equal(goal([...others, ...finals(10)]).cleared, true);
+		assert.equal(goal([...others, ...finals(10).slice(0, 3)]).cleared, false);
+		assert.equal(goal([...others, ...finals(10, { aided: true })]).cleared, false);
+		const lastWrong = [...finals(10).slice(0, 3), check('write-recursion', 13, { kind: 'final', result: 'wrong' })];
+		assert.equal(goal([...others, ...lastWrong]).cleared, false);
+		assert.equal(goal([...finals(1), ...others.map((c) => ({ ...c, turn: c.turn + 4 }))]).cleared, false,
+			'finals before the goal opened are early and count for nothing');
+	});
+
+	it('help shows on a room after a reveal or an aided check', () => {
+		const state = deriveMap(map(), [check('call-stack', 2, { aided: true })], [{ roomId: 'base-case', turn: 1 }]);
+		assert.deepEqual(state.rooms.map((r) => r.helped), [true, true, false, false]);
+	});
+
+	it('the trail lists rooms in the order first checked and here is the latest room', () => {
+		const state = deriveMap(map(), [check('call-stack', 1), check('base-case', 2), check('call-stack', 3)], []);
+		assert.deepEqual(state.trail.map((visit) => visit.roomId), ['call-stack', 'base-case']);
+		assert.equal(state.here, 'call-stack');
+	});
+
+	it('last checked is the time of the latest counting check', () => {
+		const counted = check('base-case', 1);
+		const state = deriveMap(map(), [counted, check('base-case', 2, { aided: true })], []);
+		assert.equal(room(state, 'base-case').lastChecked, counted.at);
+	});
+
+	it('an open misconception and a confident error stay until a later correct unaided answer', () => {
+		const wrong = check('base-case', 1, { result: 'wrong', confidence: 'sure', misconception: 'Expects recursion to stop by itself' });
+		const open = room(deriveMap(map(), [wrong, check('base-case', 2, { aided: true })], []), 'base-case');
+		assert.deepEqual([open.openMisconception, open.confidentError], ['Expects recursion to stop by itself', true]);
+		const fixed = room(deriveMap(map(), [wrong, check('base-case', 2)], []), 'base-case');
+		assert.deepEqual([fixed.openMisconception, fixed.confidentError], [undefined, false]);
+		const unsure = room(deriveMap(map(), [check('base-case', 1, { result: 'wrong', confidence: 'unsure' })], []), 'base-case');
+		assert.equal(unsure.confidentError, false);
+	});
+
+	it('checks on a room a re-draw removed stay out of the derived map', () => {
+		const second = drawMap({ ...input, rooms: [rooms[0], { ...rooms[1], id: 'stack-frames', replaces: ['call-stack'] }, rooms[2], rooms[3]],
+			doors: [doors[0], { from: 'stack-frames', to: 'recursive-step' }, doors[2]] }, map()).value;
+		const state = deriveMap(second, [check('call-stack', 1), check('base-case', 2)], []);
+		assert.deepEqual(state.trail.map((visit) => visit.roomId), ['base-case']);
+	});
+});
