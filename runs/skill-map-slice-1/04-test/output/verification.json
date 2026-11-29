@@ -1,0 +1,30 @@
+{
+  "result": "passed",
+  "candidate": {
+    "head": "bfd280a6e6d904ec31b47b54818ea4777971471c",
+    "tree": "f2b19a78fb5ede87aa1c1d8d32081f70071a8bda6e89df0dc57dadb7c4b22239"
+  },
+  "inputs": "360f98024c5d50dc1a43d453309729c0800bba75a298bd9e74919a65171d502d",
+  "policy": "932230fb30b4483b3ec779b4597759d776f38973c706126bfb2540f14b91fb12",
+  "review_policy": "acf5bc3e1ae44d8f72608758c3cf79a417ca00a5410a9294a556210809d22b26",
+  "test_lock": null,
+  "checklist": "38d5247483fba17c99d1a1af6a1a2485479c30dc0fe3e085befc1d87bc3d2bbe",
+  "manual_marks": {},
+  "checklist_items": {
+    "tables": "proven",
+    "append-only": "proven",
+    "draw-map-rejects": "proven",
+    "redraw": "proven",
+    "record-check": "proven",
+    "derived-table": "proven",
+    "level-evidence": "proven",
+    "early": "proven",
+    "replay": "proven",
+    "server-stamps": "proven",
+    "guest-alias": "proven",
+    "no-logs": "proven",
+    "tutor-unchanged": "proven",
+    "pnpm-check": "proven"
+  },
+  "log": "eb34373c49d3145b27fc3722b3d2f4fe4d8f3fb6527f94b1eb3c563bbc021a3a"
+}
