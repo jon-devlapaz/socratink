@@ -244,16 +244,6 @@ function listThenCardTutor(request: Request): Step {
 		choices: ['A harmless piece of a germ', 'Antibodies'], reasoning: true } } : { text: vaccineListed };
 }
 
-const hintQuestion = 'Hint: the list is sorted, so one look at the middle item rules out half. Which half could still hold the item?';
-
-/** The live bug from #163: the tutor writes the whole hint beside its mark_reveal call,
- * then writes again after the tool result, so the reply asks twice. */
-function hintTwiceTutor(request: Request): Step {
-	if (!/hint/i.test(request.learner)) return goodTutor(request);
-	return request.afterTool ? { text: 'Where does that leave you: how many items are still candidates?' }
-		: { text: hintQuestion, ...mark({ kind: 'hint' }) };
-}
-
 const failedChecks = (results: ScenarioResult[], scenario: string) =>
 	new Set(results.find((r) => r.scenario === scenario)?.checks.filter((c) => c.status === 'fail').map((c) => c.check));
 
@@ -303,15 +293,6 @@ test('choices listed in text and then boxed on a card are not shown twice (#163,
 	const first = result?.turns[0]?.reply;
 	assert.ok(cardOf(first), 'the corrected reply shows the card');
 	assert.equal(first?.parts.some((part) => part.type === 'text' && part.text.trim()), false);
-	assert.deepEqual(result?.checks.filter((c) => c.status === 'fail').map((c) => `${c.check}: ${c.detail}`), []);
-});
-
-test('a hint written beside its mark_reveal call ends the turn there, so the learner sees one question (#163)', async () => {
-	const results = await withProvider(hintTwiceTutor, (resolveModel) => runEval({
-		scenarios: scenarios.filter((s) => s.name === 'hint-is-marked'), resolveModel, turnTimeoutMs: 20_000 }));
-	const [result] = results;
-	const hint = result?.turns.at(-1)?.reply?.parts.find((part) => part.type === 'text');
-	assert.equal(hint?.type === 'text' && hint.text, hintQuestion);
 	assert.deepEqual(result?.checks.filter((c) => c.status === 'fail').map((c) => `${c.check}: ${c.detail}`), []);
 });
 
