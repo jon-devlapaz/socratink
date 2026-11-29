@@ -1,5 +1,5 @@
 import { steeringPrefix } from '../config/chat-message.ts';
-import { questionnaireAnswerPrefix, type QuestionnaireHelp } from '../questionnaire.ts';
+import { isPlacementAnswer, questionnaireAnswerPrefix, type QuestionnaireHelp } from '../questionnaire.ts';
 import { revealJson, revealToolName, type RevealDefinition } from '../reveal.ts';
 
 
@@ -45,7 +45,7 @@ const answerRequest = /\b(?:(?:just )?(?:tell|give|show) me the (?:full )?answer
  * message, including a first message that also asks the question. Card answers,
  * steering, quoted lines and fenced code are not the learner's request. */
 export function asksForAnswer(learnerText: string): boolean {
-	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return false;
+	if (learnerText.startsWith(questionnaireAnswerPrefix) || isPlacementAnswer(learnerText) || learnerText.startsWith(steeringPrefix)) return false;
 	const own = learnerText.replace(/^(```|~~~)[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm, '')
 		.split('\n').filter((line) => !line.trimStart().startsWith('>')).join('\n');
 	return answerRequest.test(own);

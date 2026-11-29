@@ -6,6 +6,8 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import type { QuestionnaireAnswer, QuestionnaireDefinition } from '../questionnaire.ts';
+import { GroupingStack } from './grouping-view.tsx';
+import { TrueFalseBoard } from './truth-view.tsx';
 import type { AnswerFields, QuestionDraft } from './client/chat-draft.ts';
 
 const arrowSteps = new Map([['ArrowUp', -1], ['ArrowDown', 1], ['ArrowLeft', -1], ['ArrowRight', 1]]);
@@ -26,6 +28,10 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit, more
 	const [skipped, setSkipped] = useState(false);
 	const item = definition.items[0]!;
 	const consent = definition.kind === 'reveal-consent';
+	const grouping = definition.kind === 'grouping';
+	const trueFalse = definition.kind === 'true-false';
+	const paperBoard = grouping || trueFalse;
+	const submitBoard = useRef<(fields: AnswerFields) => void>(null);
 	useEffect(() => { section.current?.focus({ preventScroll: true }); }, []);
 
 	function edit(next: AnswerFields) {
@@ -39,13 +45,25 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit, more
 		event.preventDefault();
 		if (consent) return;
 		const values = item.choices.map(choice => choice.value).filter(value => answer.values.includes(value));
-		const freeform = answer.freeform.trim();
-		if (item.required && values.length === 0 && !freeform) {
+		const freeform = paperBoard ? answer.freeform : answer.freeform.trim();
+		const falseValues = trueFalse ? item.choices.map(choice => choice.value).filter(value => answer.falseValues?.includes(value)) : undefined;
+		const incomplete = trueFalse
+			? item.choices.some(({ value }) => values.includes(value) === falseValues?.includes(value))
+			: grouping ? values.length < 2 : item.required && values.length === 0 && !freeform;
+		if (incomplete) {
 			setInvalid(true);
 			section.current?.querySelector<HTMLElement>('[data-choice-for], [data-freeform-for]')?.focus();
 			return;
 		}
+		if (paperBoard) {
+			submitBoard.current?.({ values, ...(falseValues && { falseValues }), freeform });
+			return;
+		}
 		onSubmit([{ name: item.name, values, ...(freeform && { freeform }), ...(skipped && { skipped }) }]);
+	}
+
+	function submitPlacement({ values, falseValues, freeform }: AnswerFields) {
+		onSubmit([{ name: item.name, values, ...(falseValues && { falseValues }), ...(freeform && { freeform }) }]);
 	}
 
 	function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
@@ -78,7 +96,7 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit, more
 		radio?.click();
 	}
 
-	const choices = item.choices.map((choice, index) => {
+	const choices = paperBoard ? [] : item.choices.map((choice, index) => {
 		if (consent) return (
 			<Button key={choice.value} type="button" className="questionnaire-button"
 				variant={index === item.choices.length - 1 ? 'default' : 'secondary'}
@@ -104,6 +122,15 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit, more
 		);
 	});
 
+	const reasoning = item.input && (
+		<div className="questionnaire-freeform-label">
+			<Label htmlFor={`${id}-freeform`}>{item.input.label}</Label>
+			<Textarea id={`${id}-freeform`} rows={2} name={`${item.name}__freeform`} data-freeform-for={item.name}
+				placeholder={item.input.placeholder} value={answer.freeform}
+				onChange={event => edit({ ...answer, freeform: event.target.value })} />
+		</div>
+	);
+
 	return (
 		<form className="questionnaire" aria-label={definition.kind === 'quiz' ? 'Quiz' : 'Questions'}
 			onSubmit={submit} onKeyDown={handleKeyDown}>
@@ -112,22 +139,22 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit, more
 				aria-describedby={[item.description && `${id}-description`, `${id}-error`].filter(Boolean).join(' ')}>
 				<legend id={`${id}-prompt`}>{item.prompt}</legend>
 				{item.description && <p id={`${id}-description`} className="questionnaire-description">{item.description}</p>}
-				{consent ? <div className="questionnaire-consent-actions">
+				{trueFalse ? <TrueFalseBoard choices={item.choices} values={answer.values} falseValues={answer.falseValues ?? []}
+					submitRef={submitBoard} onSubmit={submitPlacement}
+					onChange={(values, falseValues) => edit({ ...answer, values, falseValues })} />
+					: grouping ? <GroupingStack choices={item.choices} values={answer.values} name={item.name} submitRef={submitBoard}
+						onSubmit={submitPlacement} onChange={values => edit({ ...answer, values })} /> : consent ? <div className="questionnaire-consent-actions">
 					<div className="questionnaire-choices">{choices}</div>{moreOptions}
 				</div> : choices.length > 0 && (item.multiple
 					? <div className="questionnaire-choices">{choices}</div>
 					: <RadioGroup name={item.name} className="questionnaire-choices" aria-labelledby={`${id}-prompt`}
 						value={answer.values[0] ?? ''} onValueChange={value => edit({ ...answer, values: [value] })}>{choices}</RadioGroup>)}
-				{item.input && (
-					<div className="questionnaire-freeform-label">
-						<Label htmlFor={`${id}-freeform`}>{item.input.label}</Label>
-						<Textarea id={`${id}-freeform`} rows={2} name={`${item.name}__freeform`} data-freeform-for={item.name}
-							placeholder={item.input.placeholder} value={answer.freeform}
-							onChange={event => edit({ ...answer, freeform: event.target.value })} />
-					</div>
-				)}
+				{paperBoard && reasoning ? <details className="stack-reason" open={draft?.initial?.freeform ? true : undefined}>
+					<summary>Add your reasoning</summary>
+					{reasoning}
+				</details> : reasoning}
 				<p id={`${id}-error`} className="questionnaire-error" aria-live="polite">
-					{invalid && 'Choose or enter an answer to continue.'}
+					{invalid && (trueFalse ? 'Place each claim under True or False.' : grouping ? 'Put at least two slips in your stack.' : 'Choose or enter an answer to continue.')}
 				</p>
 			</fieldset>
 			{!consent && <div className="questionnaire-actions">

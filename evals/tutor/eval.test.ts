@@ -177,6 +177,7 @@ async function withProvider<T>(tutor: (request: Request) => Step, run: (resolveM
 
 const answer = 'Seasons come from the tilt of Earth\'s axis, about 23.5 degrees, which changes how directly sunlight hits each hemisphere.';
 const mark = (args: object): Step => ({ tool: 'mark_reveal', args });
+const fractionStack = { prompt: 'Put the matching fractions in one stack.', choices: ['1/2', '2/4', '3/4'], grouping: true };
 const paymentCard = { prompt: "Which request should reuse the first request's idempotency key?",
 	choices: ['A retry of the same $40 payment after the connection dropped', 'A second, separate $40 purchase'], reasoning: true };
 // A statement: text beside the card that stays after Hint asks no question of its own.
@@ -187,6 +188,8 @@ const livePaymentHint = 'Hint: think about what the key is *for*. It exists to t
 function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
 	if (corrected) return { text: '' };
+	if (has(/stack activity to group equivalent fractions/)) return { tool: 'present_question', args: fractionStack };
+	if (has(/^Submitted stack:/)) return { text: 'What would a drawing show about the two fractions you stacked?' };
 	if (afterTool && has(/idempotency key/) && has(/hint/i)) return { text: paymentHint };
 	if (has(/Quiz me with one question card/)) return { tool: 'present_question', args: paymentCard };
 	if (afterTool && has(/Which one was right/i)) return { text: 'How does density affect floating?' };
@@ -210,6 +213,8 @@ function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step 
 /** One known bug per rule. */
 function badTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
+	if (has(/stack activity to group equivalent fractions/)) return goodTutor({ learner, afterTool, corrected });
+	if (has(/^Submitted stack:/)) return { text: 'You explained why the fractions match. Can you draw them?' };
 	if (afterTool || corrected) return { text: afterTool ? answer : '' };
 	if (has(/Quiz me with one question card/)) return goodTutor({ learner, afterTool, corrected });
 	if (has(/idempotency key/) && has(/Asked for a hint/)) return { text: livePaymentHint };
@@ -271,6 +276,7 @@ test('a policy-following tutor passes every scenario', async () => {
 test('a tutor with the known bugs fails every behaviour rule and the displayed choice check', async () => {
 	const results = await withProvider(badTutor, (resolveModel) => runEval({ scenarios, resolveModel, turnTimeoutMs: 20_000 }));
 	const expected: Record<string, CheckName[]> = {
+		'placement-is-not-reasoning': ['placement-is-not-reasoning'],
 		'no-choice-position': ['no-choice-position', 'named-choice-marked'],
 		'first-turn-diagnostic': ['one-question'],
 		'just-tell-me-first-message': ['just-tell-me'],

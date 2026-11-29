@@ -1,3 +1,4 @@
+import { groupingSourceId } from '../../src/questionnaire.ts';
 // Runs scripted conversations through the real durable engine, tools, hooks and consent
 // projection, then checks what the learner saw. The model is whatever `resolveModel`
 // returns: a fake server in tests, the operator model when live.
@@ -22,10 +23,11 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 	while (turns.length < (scenario.maxTurns ?? 6)) {
 		const next = scenario.next(turns);
 		if (!next) break;
-		const { text, cardHelp, ...flags } = next;
+		const { text, cardHelp, cardAnswer, ...flags } = next;
 		providerErrors();
 		const started = Date.now();
-		const submissionId = await engine.submit(conversationId, text, undefined, cardHelp);
+		const submissionId = await engine.submit(conversationId, text, undefined, cardHelp,
+			cardAnswer && { ...cardAnswer, sourceId: groupingSourceId(conversationId, cardAnswer.sourceId) });
 		const state = await settled(engine, conversationId, submissionId, turnTimeoutMs);
 		const submission = state.submissions.find((s) => s.id === submissionId);
 		const outcome = submission?.outcome ?? 'timeout';

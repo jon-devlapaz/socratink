@@ -7,6 +7,8 @@ import { Markdown } from './chat-markdown.tsx';
 import { displayLabel, type DisplayedTurn } from './chat-turns.ts';
 import type { LiveReplyView } from './live-reply.ts';
 import type { AnswerFields, QuestionDraft } from './client/chat-draft.ts';
+import { GroupingStack } from './grouping-view.tsx';
+import { TrueFalseBoard } from './truth-view.tsx';
 import { Questionnaire } from './questionnaire.tsx';
 import { RevealMark } from './reveal-mark.tsx';
 import type { SteeringKind } from './steering.ts';
@@ -20,6 +22,14 @@ type HistoryStepProps = {
 	previousReply?: DisplayedTurn;
 	drafts?: ReadonlyMap<string, AnswerFields>;
 };
+
+function SubmittedBoard({ item }: { item: DisplayedTurn }) {
+	if (item.trueFalse && item.cardAnswer?.falseValues) {
+		return <TrueFalseBoard choices={item.trueFalse} values={item.cardAnswer.values} falseValues={item.cardAnswer.falseValues} />;
+	}
+	return item.grouping && item.cardAnswer
+		? <GroupingStack choices={item.grouping} values={item.cardAnswer.values} /> : null;
+}
 
 export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepProps) {
 	const help = step[0]?.cardHelp;
@@ -35,17 +45,21 @@ export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepP
 				const showQuestion = question && !(turnIndex === 1 && question === hintedQuestion);
 				const showBody = body && (reveal || body !== question);
 				const draft = item.submissionId ? drafts?.get(item.submissionId) : undefined;
-				if (!showBody && !showQuestion && !draft) return null;
+				if (!showBody && !showQuestion && !draft && !item.grouping && !item.trueFalse) return null;
 				return <div key={turnIndex} className={`history-turn ${item.role.toLowerCase()}${item.cardHelp ? ' turn-action' : ''}`}>
 					{!reveal && <span className="sr-only">{displayLabel(item.role)}</span>}
-					{showBody && <p className={reveal ? 'reveal-copy' : undefined}>
+					{showBody && <p className={reveal ? 'reveal-copy' : item.grouping || item.trueFalse ? 'stack-words' : undefined}>
 						{reveal && <RevealMark reveal={reveal} />}{body}
 					</p>}
+					<SubmittedBoard item={item} />
 					{showQuestion && <p className="history-question">{question}</p>}
 					{draft && <aside className="history-draft" aria-label="Unsent draft in this tab">
 						<p><strong>Unsent draft in this tab</strong></p>
-						{item.questionnaire?.items[0]?.choices.filter(choice => draft.values.includes(choice.value)).map(choice =>
-							<p key={choice.value}>{choice.label}</p>)}
+						{item.questionnaire?.items[0]?.choices.map(choice => {
+							if (draft.values.includes(choice.value)) return <p key={choice.value}>{item.questionnaire?.kind === 'true-false' && 'True · '}{choice.label}</p>;
+							if (draft.falseValues?.includes(choice.value)) return <p key={choice.value}>False · {choice.label}</p>;
+							return null;
+						})}
 						{draft.freeform && <p>{draft.freeform}</p>}
 					</aside>}
 				</div>;
@@ -79,8 +93,9 @@ export function ActiveTurn({ item, announce, stagger, interactive, steering, que
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
 	const shown = item.shownText ?? text;
 	const activeCard = interactive && questionnaire;
-	const actions = steering && role === 'Assistant' && text.trim()
-		? <SteeringBar sourceText={text} selectionRoot={selectionRoot} onSteer={onSteer} inMenu={Boolean(activeCard)} />
+	const sourceText = text.trim() ? text : activeCard && activeCard.kind !== 'reveal-consent' && activeCard.items[0]?.prompt;
+	const actions = steering && role === 'Assistant' && sourceText
+		? <SteeringBar sourceText={sourceText} selectionRoot={selectionRoot} onSteer={onSteer} inMenu={Boolean(activeCard)} />
 		: null;
 	return <div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}`}
 		ref={selectionRoot} aria-live={announce ? 'polite' : undefined}
@@ -90,7 +105,8 @@ export function ActiveTurn({ item, announce, stagger, interactive, steering, que
 		</div>}
 		{role === 'Assistant'
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} />
-			: <p hidden={!shown} className={item.cardHelp ? 'turn-action' : undefined}>{shown}</p>}
+			: <p hidden={!shown} className={item.cardHelp ? 'turn-action' : item.grouping || item.trueFalse ? 'stack-words' : undefined}>{shown}</p>}
+		<SubmittedBoard item={item} />
 		{item.tools && <ToolList calls={item.tools} />}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} moreOptions={actions} /> : actions}

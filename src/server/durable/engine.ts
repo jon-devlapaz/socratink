@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
 import { inputKind, type Engine, type EngineOptions, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
-import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
+import { InvalidCardActionError, resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { readSnapshot } from './projection.ts';
@@ -11,6 +11,7 @@ import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts'
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
+import { isPlacementAnswer, isPlacementCard, questionnaireAnswerPrefix, questionnaireFromReplyData } from '../../questionnaire.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
@@ -153,7 +154,12 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const requestId = randomUUID();
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
-				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
+				const cardAnswer = answer && resolveCardAnswer(state, id, text, answer);
+				const placement = isPlacementCard(questionnaireFromReplyData(state.messages.at(-1)?.data)?.kind);
+				if (!cardAnswer && (answer?.falseValues !== undefined || isPlacementAnswer(text.trimStart())
+					|| (placement && !cardHelp && (answer || text.trimStart().startsWith(questionnaireAnswerPrefix))))) {
+					throw new InvalidCardActionError();
+				}
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
 					entry: { kind: inputKind, data: { requestId, revealConsent: true,
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}),

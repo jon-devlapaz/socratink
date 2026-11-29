@@ -5,7 +5,7 @@ export const presentQuestionToolName = questionnaireToolName;
 const presentQuestionExampleJson = JSON.stringify(presentQuestionExample);
 
 export const presentQuestionToolDescription =
-	`Box exactly one question on the card when the learner must choose among two or more defined options. Do not call it for open-ended reasoning. Do not list those options in markdown. Input is ${presentQuestionExampleJson}.`;
+	`Box exactly one question on the card when the learner must choose among two or more defined options. For a single stack use grouping: true with three to six cases to sort. For a True/False tink tool use trueFalse: true with two to six distinct statements about the current target. Do not call it for open-ended reasoning. Do not list those options in markdown. Input is ${presentQuestionExampleJson}.`;
 
 export const presentQuestionRetryBodies = {
 	unboxed: `Those options must be boxed with present_question. Do not list choices in markdown. Call present_question now with ${presentQuestionExampleJson}.`,

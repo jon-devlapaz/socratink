@@ -232,3 +232,5 @@
 		scale: 1;
 	}
 }
+
+.stack-words { white-space: pre-wrap; }

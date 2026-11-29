@@ -1,0 +1,144 @@
+.truth-board {
+	display: grid;
+	min-width: 0;
+	gap: 0.55rem;
+	margin-block: 0.55rem;
+	padding: 0.7rem;
+}
+
+.truth-status, .truth-tab {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.45rem;
+}
+
+.truth-status, .truth-guide {
+	color: var(--muted);
+	font: 0.8rem/1.35 var(--font-sans);
+}
+
+.truth-status {
+	position: relative;
+	min-height: 1.75rem;
+	padding-inline: 0.15rem;
+	font: 0.73rem/1.3 var(--font-mono);
+}
+
+.truth-undo {
+	position: absolute;
+	inset-inline-end: 0;
+	appearance: none;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+	min-height: 44px;
+	padding-inline: 0.35rem;
+	color: var(--ink);
+	font: 0.82rem var(--font-sans);
+	text-decoration: underline;
+	text-underline-offset: 0.18em;
+}
+
+.truth-undo:disabled { visibility: hidden; }
+.truth-deck { min-width: 0; padding: 0 0.2rem 0.2rem; }
+
+.truth-current {
+	min-height: 5.6rem;
+	padding: 0.9rem 1.35rem 0.9rem 1rem;
+	white-space: pre-line;
+	line-height: 1.24;
+	font-size: clamp(1.26rem, 4vw, 1.55rem);
+	box-shadow: 1px 2px 1px var(--rule), 1px 4px 0 -1px var(--paper), 2px 5px 1px -1px var(--rule);
+}
+
+[data-drag-claim] {
+	touch-action: none;
+	-webkit-touch-callout: none;
+	-webkit-user-select: none;
+	user-select: none;
+	cursor: grab;
+}
+[data-drag-claim][data-held] { opacity: 0.4; }
+
+.truth-drag.truth-current, .truth-drag.truth-filed {
+	position: fixed;
+	z-index: 20;
+	pointer-events: none;
+	margin: 0;
+	cursor: grabbing;
+	box-shadow: 0 0.45rem 0.9rem color-mix(in srgb, var(--ink) 17%, transparent);
+}
+
+.truth-complete {
+	margin: 0;
+	padding-block: 0.4rem 0;
+	font: 1.35rem/1.16 var(--font-serif);
+}
+.truth-guide { margin: 0; padding: 0.15rem; }
+
+.truth-pockets {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: stretch;
+	gap: 0.65rem;
+}
+
+.truth-pocket {
+	--pocket-ink: var(--accent);
+	position: relative;
+	align-content: start;
+	display: grid;
+	min-width: 0;
+	gap: 0.3rem;
+	padding: 0.25rem;
+	background: linear-gradient(to bottom, var(--paper) 3px, color-mix(in srgb, var(--pocket-ink) 8%, var(--paper)) 4px);
+	border: 1px solid color-mix(in srgb, var(--pocket-ink) 42%, transparent);
+	border-radius: 2px 2px 5px 5px;
+	box-shadow: 0 2px 0 color-mix(in srgb, var(--pocket-ink) 16%, transparent);
+}
+.truth-pocket[data-pocket=False] { --pocket-ink: var(--muted); }
+.truth-pocket[data-over] { outline: 2px solid var(--pocket-ink); outline-offset: 2px; }
+.truth-tab {
+	padding: 0.6rem 0.52rem 0.5rem;
+	min-height: 48px;
+	color: var(--pocket-ink);
+	font: 1.36rem/1 var(--font-serif);
+	white-space: normal;
+}
+button.truth-tab {
+	appearance: none;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	cursor: pointer;
+}
+button.truth-tab::before { content: ''; position: absolute; inset: 0; }
+button.truth-tab[aria-disabled=true] { cursor: default; }
+button.truth-filed { position: relative; z-index: 1; }
+.truth-tab span { color: var(--muted); font: 0.7rem/1.2 var(--font-mono); }
+.truth-filed {
+	width: 100%;
+	min-width: 0;
+	min-height: 44px;
+	margin: 0;
+	padding: 0.46rem 0.52rem;
+	background: var(--paper);
+	color: var(--ink);
+	border: 1px solid var(--rule);
+	box-shadow: 0 1px 1px var(--rule);
+	text-align: start;
+	font: 1.01rem/1.22 var(--font-serif);
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+button.truth-filed[aria-pressed=true] { outline: 1px solid var(--pocket-ink); }
+.truth-board button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) {
+	.truth-tab:is(button):not([aria-disabled=true]):hover, button.truth-filed:hover {
+		background: color-mix(in srgb, var(--pocket-ink) 8%, var(--paper));
+	}
+}
+@media (max-width: 28rem) {
+	.truth-board[data-editable=false] .truth-pockets { grid-template-columns: 1fr; }
+}

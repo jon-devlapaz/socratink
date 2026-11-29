@@ -3,6 +3,10 @@ import { steeringMessages } from '../config/chat-message.ts';
 export type SteeringKind = keyof typeof steeringMessages;
 
 export const steeringCopy: Record<SteeringKind, { label: string; said: string }> = {
+	'true-false': {
+		label: 'True / False',
+		said: 'Let me sort claims about this.',
+	},
 	'smaller-step': {
 		label: 'Smaller step',
 		said: 'Smaller step, please.',
@@ -13,7 +17,7 @@ export const steeringCopy: Record<SteeringKind, { label: string; said: string }>
 	},
 };
 
-export const steeringKinds = ['smaller-step', 'try-unaided'] as const satisfies readonly SteeringKind[];
+export const steeringKinds = ['smaller-step', 'try-unaided', 'true-false'] as const satisfies readonly SteeringKind[];
 
 export function formatSteeringMessage(kind: SteeringKind): string {
 	return steeringMessages[kind];

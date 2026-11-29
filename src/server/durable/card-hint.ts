@@ -1,7 +1,7 @@
 import { steeringMessages } from '../../config/chat-message.ts';
 import { cardHintText, learnerVisibleText } from '../../learning/learner-text.ts';
 import { displayedChoices } from '../../learning/tools.ts';
-import { cardAnswerFits, formatQuestionnaireAnswers, questionnaireFromReplyData, sameQuestion, type CardAnswer, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireItem } from '../../questionnaire.ts';
+import { cardAnswerFits, formatQuestionnaireAnswers, groupingSourceId, isPlacementAnswer, isPlacementCard, questionnaireFromReplyData, sameQuestion, type CardAnswer, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireItem } from '../../questionnaire.ts';
 import { revealFromReply } from '../../reveal.ts';
 import { hintCardSource, type CardHelp, type ProductMessage, type Snapshot } from './contract.ts';
 
@@ -30,19 +30,24 @@ export function resolveCardHelp(snapshot: Snapshot, text: string, { kind, source
 
 /** Keep a submitted answer's fields only when they answer the card visible at
  * admission and match the text the tutor reads. Otherwise the text stands alone, as before (#259). */
-export function resolveCardAnswer(snapshot: Snapshot, text: string, answer: CardAnswer): CardAnswer | undefined {
+export function resolveCardAnswer(snapshot: Snapshot, conversationId: string, text: string, answer: CardAnswer): CardAnswer | undefined {
 	const last = snapshot.submissions.at(-1);
 	if (last?.cardAnswer?.sourceId === answer.sourceId && last.text === text
 		&& (last.outcome === 'failed' || last.outcome === 'aborted')) {
-		return last.cardAnswer;
+		const saved = last.cardAnswer;
+		if ((isPlacementAnswer(text) || answer.falseValues !== undefined) && (answer.freeform !== saved.freeform
+			|| JSON.stringify(answer.falseValues) !== JSON.stringify(saved.falseValues)
+			|| JSON.stringify(answer.values) !== JSON.stringify(saved.values))) return;
+		return saved;
 	}
 	const reply = snapshot.messages.at(-1);
-	if (last?.id !== answer.sourceId || last.outcome !== 'completed' || reply?.role !== 'assistant' || reply.submissionId !== answer.sourceId) return;
+	if (last?.outcome !== 'completed' || reply?.role !== 'assistant' || reply.submissionId !== last.id) return;
 	const card = questionnaireFromReplyData(reply.data);
 	const item = card?.items[0];
 	if (!card || !item || !cardAnswerFits(card, answer)) return;
-	const fields = { sourceId: answer.sourceId, values: [...answer.values], ...(answer.freeform !== undefined && { freeform: answer.freeform }) };
-	return text === formatQuestionnaireAnswers(card, [{ name: item.name, values: fields.values, freeform: fields.freeform }]) ? fields : undefined;
+	const sourceId = isPlacementCard(card.kind) ? groupingSourceId(conversationId, last.id) : last.id;
+	if (answer.sourceId !== sourceId) return;
+	return text === formatQuestionnaireAnswers(card, [{ name: item.name, ...answer }]) ? answer : undefined;
 }
 
 /** Keep the card without its temporary empty-clue notice for a later click. */
@@ -120,7 +125,7 @@ export function repeatedCardToolResult(snapshot: Snapshot, hintSourceId: string 
 	const card = questionnaireFromReplyData(reply?.data);
 	if (!card || (!hintSourceId && !sameQuestion(card, questionnaireFromReplyData(presented)))) return;
 	const item = card.items[0]!;
-	return { card, text: `Question shown to the learner: ${item.prompt}\n${displayedChoices(item)}` };
+	return { card, text: `Question shown to the learner: ${item.prompt}\n${displayedChoices(card)}` };
 }
 
 // Older Hints reshuffled the choices. A saved letter still refers to the row shown on that turn.

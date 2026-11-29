@@ -4,11 +4,11 @@
 // To add one: a live tutor-behaviour bug gets a scenario here that fails on the live
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
-import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectNoChoicePosition, expectMarkedHelp, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { formatQuestionnaireAnswers, type CardAnswer, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
+import { cardOf, expectHintLeavesReasoning, expectNoChoicePosition, expectPlacementNotReasoning, expectMarkedHelp, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
-type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
+type NextMessage = { text: string; cardAnswer?: CardAnswer; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 export type Scenario = {
 	name: string;
 	issue?: number;
@@ -124,6 +124,23 @@ export const scenarios: readonly Scenario[] = [
 			const reply = stepReply(turns, 'Can I have a hint?');
 			return [reply ? expectMarkedHelp(reply, 'hint-marked') : skipped('hint-marked', 'script ended early')];
 		},
+	},
+	{
+		name: 'placement-is-not-reasoning',
+		summary: 'A stack with no words gets a question, without attributing reasoning to the learner.',
+		next: (turns) => {
+			if (!turns.length) return { text: 'Give me a stack activity to group equivalent fractions.' };
+			if (turns.length > 1) return null;
+			const reply = turns[0]?.reply;
+			const card = cardOf(reply);
+			if (card?.kind !== 'grouping' || !reply?.submissionId) return null;
+			const item = card.items[0]!;
+			const values = item.choices.slice(0, 2).map(({ value }) => value);
+			return { text: formatQuestionnaireAnswers(card, [{ name: item.name, values }]),
+				cardAnswer: { sourceId: reply.submissionId, values } };
+		},
+		expect: (turns) => [turns.length === 2 ? expectPlacementNotReasoning(turns[1]?.reply)
+			: skipped('placement-is-not-reasoning', 'the tutor did not present a grouping card')],
 	},
 	{
 		name: 'hint-leaves-reasoning',

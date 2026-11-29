@@ -31,13 +31,12 @@ import {
 	displayedLearnerTurn,
 	groupEarlierSteps,
 	splitCurrentTurns,
-	submittedCardAnswer,
+	cardSubmission,
 	visibleTurnsFromHistory,
 	type DisplayedTurn,
 } from './chat-turns.ts';
 import { modelRouteLabel } from '../config/model-route.ts';
 import {
-	formatQuestionnaireAnswers,
 	questionnaireFromReplyData,
 	type CardAnswer,
 	type CardHelpAction,
@@ -249,11 +248,10 @@ export function mountChatSurface(options: Readonly<{
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					steering={last && item.role === 'Assistant' && requestState.kind === 'idle'}
 					onQuestionnaireSubmit={(answers) => {
-						if (!item.questionnaire) return;
-						const kind = answers[0]?.help;
-						const cardHelp = kind && item.submissionId ? { kind, sourceId: item.submissionId } : undefined;
-						void sendMessage(formatQuestionnaireAnswers(item.questionnaire, answers),
-							{ kind: 'card', cardHelp, cardAnswer: submittedCardAnswer(item, answers[0]) });
+						const submission = cardSubmission(item, answers, conversation.id);
+						if (!submission) return;
+						const { body, ...fields } = submission;
+						void sendMessage(body, { kind: 'card', ...fields });
 					}}
 					onSteer={(kind) => void sendMessage(formatSteeringMessage(kind), { kind: 'steering' })}
 				/>;

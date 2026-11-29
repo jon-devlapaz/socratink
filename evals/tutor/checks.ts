@@ -192,3 +192,10 @@ export function expectHintLeavesReasoning(message: WireMessage | undefined): Che
 	const giveaways = statements.filter((sentence) => paymentGiveaways.some((pattern) => pattern.test(sentence)));
 	return result('hint-leaves-reasoning', giveaways.length === 0, `states the answer or its reason: ${giveaways.join(' | ')}`);
 }
+
+export function expectPlacementNotReasoning(message: WireMessage | undefined): CheckResult {
+	const text = textOf(message);
+	const attribution = /\byou (?:reasoned|explained|proved|mastered|understand)\b/i.test(text);
+	return result('placement-is-not-reasoning', questionsIn(text).length === 1 && !attribution,
+		'ask one follow-up without claiming reasoning or mastery');
+}

@@ -62,7 +62,10 @@ export function mountChatDraft(input: HTMLTextAreaElement, conversationId: strin
 	return { clear: () => draft.save('') };
 }
 
-const savedQuestion = v.object({ questionId: v.string(), answer: v.object({ values: v.array(v.string()), freeform: v.string() }) });
+const savedQuestion = v.object({
+	questionId: v.string(),
+	answer: v.object({ values: v.array(v.string()), falseValues: v.optional(v.array(v.string())), freeform: v.string() }),
+});
 type SavedQuestion = v.InferOutput<typeof savedQuestion>;
 export type AnswerFields = SavedQuestion['answer'];
 export type QuestionDraft = { initial?: AnswerFields; save: (answer: AnswerFields) => void };
@@ -92,7 +95,7 @@ export function openQuestionDraft(conversationId: string) {
 			return {
 				initial: drafts.get(questionId),
 				save(answer) {
-					if (!answer.values.length && !answer.freeform) return discard(questionId);
+					if (!answer.values.length && !answer.falseValues?.length && !answer.freeform) return discard(questionId);
 					drafts.set(questionId, answer);
 					persist();
 				},
@@ -107,7 +110,7 @@ export function openQuestionDraft(conversationId: string) {
 		},
 		earlierDrafts: (ids: ReadonlySet<string>) => new Map([...drafts].filter(([id]) => ids.has(id))),
 		discard,
-		hasWork: () => [...drafts.values()].some(answer => answer.values.length || answer.freeform.trim()),
+		hasWork: () => [...drafts.values()].some(answer => answer.values.length || answer.falseValues?.length || answer.freeform.trim()),
 		clear() {
 			drafts.clear();
 			storage.save('');

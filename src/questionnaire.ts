@@ -35,11 +35,16 @@ const QuestionnaireItemSchema = v.pipe(
 	),
 );
 
-const QuestionnaireSchema = v.strictObject({
-	kind: v.picklist(['question', 'quiz', 'reveal-consent']),
+const QuestionnaireSchema = v.pipe(v.strictObject({
+	kind: v.picklist(['question', 'quiz', 'grouping', 'true-false', 'reveal-consent']),
 	submitLabel: boundedString(80),
 	items: v.pipe(v.array(QuestionnaireItemSchema), v.minLength(1), v.maxLength(1)),
-});
+}), v.check(({ kind, items }) => {
+	if (kind !== 'grouping' && kind !== 'true-false') return true;
+	const item = items[0];
+	return item?.multiple === true && item.required
+		&& item.choices.length >= (kind === 'grouping' ? 3 : 2) && item.choices.length <= 6;
+}));
 
 export type QuestionnaireDefinition = v.InferOutput<typeof QuestionnaireSchema>;
 export type QuestionnaireItem = QuestionnaireDefinition['items'][number];
@@ -57,18 +62,26 @@ const helpLike = (choice: v.InferOutput<typeof PresentQuestionChoiceSchema>) =>
 	Object.values(questionnaireHelpText).some((text) =>
 		(typeof choice === 'string' ? choice : choice.label).trim().toLowerCase() === text.toLowerCase());
 
-export const PresentQuestionInputSchema = v.strictObject({
+export const PresentQuestionInputSchema = v.pipe(v.strictObject({
 	prompt: boundedString(320),
 	choices: v.pipe(v.array(PresentQuestionChoiceSchema), v.minLength(2), v.maxLength(8),
 		v.check((choices) => !choices.some(helpLike), 'A choice cannot repeat a help button; the card already offers Hint and I don\'t know.')),
 	reasoning: v.optional(v.boolean()),
-});
+	trueFalse: v.optional(v.boolean()),
+	grouping: v.optional(v.boolean()),
+}), v.check(({ grouping, choices }) => !grouping || (choices.length >= 3 && choices.length <= 6),
+	'Grouping requires three to six cases.'),
+	v.check(({ trueFalse, grouping, choices }) => !trueFalse || (!grouping && choices.length <= 6),
+		'True/false requires two to six claims and cannot be combined with grouping.'),
+	v.check(({ trueFalse, choices }) => !trueFalse || new Set(choices.map(choice =>
+		(typeof choice === 'string' ? choice : choice.label).replace(/\s+/gu, ' '))).size === choices.length,
+		'Each True/False claim must have different text.'));
 
 export type PresentQuestionInput = v.InferOutput<typeof PresentQuestionInputSchema>;
 
 /** Where a present_question input written out as JSON text, not called,
  * begins: an object opening on one of its keys (#164). */
-export const presentQuestionJson = /\{\s*"(?:prompt|choices|reasoning)"\s*:/u;
+export const presentQuestionJson = /\{\s*"(?:prompt|choices|reasoning|grouping|trueFalse)"\s*:/u;
 
 export const presentQuestionExample = {
 	prompt: 'Which recovery action should the client take first?',
@@ -96,14 +109,14 @@ export function questionnaireFromPresentQuestion(
 		return { value, label };
 	});
 	return {
-		kind: 'question',
+		kind: input.trueFalse ? 'true-false' : input.grouping ? 'grouping' : 'question',
 		submitLabel: 'Submit',
 		items: [
 			{
 				name: 'item',
 				prompt: input.prompt,
 				required: true,
-				multiple: false,
+				multiple: input.grouping === true || input.trueFalse === true,
 				choices,
 				...(input.reasoning ? { input: { label: 'Your reasoning' } } : {}),
 			},
@@ -152,9 +165,12 @@ export function isCardHelpAction(value: unknown): value is CardHelpAction {
 	return v.is(CardHelpActionSchema, value);
 }
 
+const choiceValues = v.pipe(v.array(v.pipe(v.string(), v.maxLength(120))), v.maxLength(8));
 const CardAnswerSchema = v.strictObject({
 	sourceId: v.pipe(v.string(), v.regex(/\S/)),
-	values: v.pipe(v.array(v.pipe(v.string(), v.maxLength(120))), v.maxLength(8)),
+	values: choiceValues,
+	/** On a True/False board, values holds every True ID and falseValues every False ID. */
+	falseValues: v.optional(choiceValues),
 	freeform: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(16_000))),
 });
 /** What the learner submitted on the card that `sourceId` replied with, kept
@@ -166,16 +182,22 @@ export function isCardAnswer(value: unknown): value is CardAnswer {
 }
 
 /** Whether the fields can answer this card: known choices, one for a single-choice card, reasoning only where it asks. */
-export function cardAnswerFits(card: QuestionnaireDefinition, { values, freeform }: CardAnswer): boolean {
+export function cardAnswerFits(card: QuestionnaireDefinition, { values, falseValues, freeform }: CardAnswer): boolean {
 	const item = card.items[0];
-	return card.kind !== 'reveal-consent' && item !== undefined && new Set(values).size === values.length
-		&& values.every((value) => item.choices.some((choice) => choice.value === value))
-		&& (item.multiple || values.length <= 1) && (freeform === undefined || item.input !== undefined);
+	if (!item || card.kind === 'reveal-consent' || (freeform !== undefined && !item.input)) return false;
+	if ((card.kind === 'true-false') !== (falseValues !== undefined)) return false;
+	const placed = falseValues ? [...values, ...falseValues] : values;
+	return new Set(placed).size === placed.length
+		&& placed.every(value => item.choices.some(choice => choice.value === value))
+		&& (card.kind !== 'true-false' || placed.length === item.choices.length)
+		&& (card.kind !== 'grouping' || values.length >= 2)
+		&& (item.multiple || values.length <= 1);
 }
 
 export type QuestionnaireAnswer = {
 	name: string;
 	values: string[];
+	falseValues?: string[];
 	freeform?: string;
 	skipped?: boolean;
 	/** The learner asked the card for help instead of answering. */
@@ -205,6 +227,21 @@ const questionnaireDataName = 'questionnaire';
 /** Reasoning sent beside a choice starts its own line, so it never reads as another choice (#259). */
 export const cardReasoningLead = '\n  Reasoning: ';
 export const questionnaireAnswerPrefix = 'Questionnaire answers:';
+export const groupingAnswerPrefix = 'Submitted stack:';
+
+export const trueFalseAnswerPrefix = 'Submitted judgments:';
+
+export function isPlacementAnswer(text: string): boolean {
+	return text.startsWith(groupingAnswerPrefix) || text.startsWith(trueFalseAnswerPrefix);
+}
+
+export function isPlacementCard(kind?: QuestionnaireDefinition['kind']): boolean {
+	return kind === 'grouping' || kind === 'true-false';
+}
+
+export function groupingSourceId(conversationId: string, submissionId: string): string {
+	return JSON.stringify([conversationId, submissionId]);
+}
 export const questionnaireToolName = 'present_question';
 
 export function isQuestionnaireTool(name: string): boolean {
@@ -215,6 +252,17 @@ export function formatQuestionnaireAnswers(
 	definition: QuestionnaireDefinition,
 	answers: QuestionnaireAnswer[],
 ): string {
+	if (isPlacementCard(definition.kind) && !answers[0]?.help) {
+		const item = definition.items[0]!;
+		const answer = answers[0];
+		const labels = (ids: readonly string[] = []) =>
+			ids.map(id => item.choices.find(choice => choice.value === id)?.label ?? id);
+		const reason = answer?.freeform ? cardReasoningLead + answer.freeform : '';
+		if (definition.kind === 'true-false') {
+			return `${trueFalseAnswerPrefix} ${JSON.stringify({ True: labels(answer?.values), False: labels(answer?.falseValues) })}${reason}`;
+		}
+		return `${groupingAnswerPrefix} ${JSON.stringify(labels(answer?.values))}${reason}`;
+	}
 	const byName = new Map(answers.map((answer) => [answer.name, answer]));
 	const lines = definition.items.map((item) => {
 		const answer = byName.get(item.name);

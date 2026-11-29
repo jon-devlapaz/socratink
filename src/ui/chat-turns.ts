@@ -5,6 +5,11 @@ import { assistantTurnHasVisibleContent } from './assistant-text.ts';
 import { learnerVisibleText } from '../learning/learner-text.ts';
 import {
 	cardReasoningLead,
+	formatQuestionnaireAnswers,
+	groupingAnswerPrefix,
+	groupingSourceId,
+	isPlacementCard,
+	trueFalseAnswerPrefix,
 	questionnaireAnswerPrefix,
 	questionnaireFromParts,
 	sameQuestion,
@@ -34,6 +39,8 @@ export type DisplayedTurn = {
 	learnerKind?: LearnerTurnKind;
 	cardHelp?: CardHelpAction;
 	cardAnswer?: CardAnswer;
+	grouping?: QuestionnaireItem['choices'];
+	trueFalse?: QuestionnaireItem['choices'];
 	/** What a learner turn shows when its sent text is a message for the tutor. */
 	shownText?: string;
 	questionnaire?: QuestionnaireDefinition;
@@ -70,6 +77,12 @@ export function displayedAssistantTurn(input: {
 export function displayedLearnerTurn(text: string, answered?: QuestionnaireDefinition, cardHelp?: CardHelpAction,
 	cardAnswer?: CardAnswer): DisplayedTurn {
 	if (cardHelp) return { role: 'You', text, cardHelp, shownText: cardHelpText[cardHelp.kind] };
+	if (cardAnswer && ((answered?.kind === 'grouping' && text.startsWith(groupingAnswerPrefix))
+		|| (answered?.kind === 'true-false' && text.startsWith(trueFalseAnswerPrefix)))) {
+		const choices = answered.items[0]!.choices;
+		return { role: 'You', text, cardAnswer, ...(answered.kind === 'grouping' ? { grouping: choices } : { trueFalse: choices }),
+			learnerKind: 'questionnaire-reply', shownText: cardAnswer.freeform ?? '' };
+	}
 	if (text.startsWith(questionnaireAnswerPrefix)) {
 		const fields = cardAnswer && shownFields(cardAnswer, answered?.items[0]);
 		const answers = answered && answersByPrompt(text, answered) || answerLines(text, answered);
@@ -120,9 +133,18 @@ function answerLines(text: string, answered?: QuestionnaireDefinition): SentAnsw
 }
 
 /** The fields a card sent with its answer, which the tutor read as the same choice and reasoning. */
-export function submittedCardAnswer(turn: DisplayedTurn, answer: QuestionnaireAnswer | undefined): CardAnswer | undefined {
+function submittedCardAnswer(turn: DisplayedTurn, answer: QuestionnaireAnswer | undefined, conversationId: string): CardAnswer | undefined {
 	if (!answer || answer.help || answer.skipped || !turn.submissionId || turn.questionnaire?.kind === 'reveal-consent') return undefined;
-	return { sourceId: turn.submissionId, values: answer.values, ...(answer.freeform && { freeform: answer.freeform }) };
+	const sourceId = isPlacementCard(turn.questionnaire?.kind) ? groupingSourceId(conversationId, turn.submissionId) : turn.submissionId;
+	return { sourceId, values: answer.values, ...(answer.falseValues && { falseValues: answer.falseValues }), ...(answer.freeform && { freeform: answer.freeform }) };
+}
+
+export function cardSubmission(turn: DisplayedTurn, answers: QuestionnaireAnswer[], conversationId: string) {
+	if (!turn.questionnaire) return;
+	const kind = answers[0]?.help;
+	const cardHelp = kind && turn.submissionId ? { kind, sourceId: turn.submissionId } : undefined;
+	const cardAnswer = submittedCardAnswer(turn, answers[0], conversationId);
+	return { body: formatQuestionnaireAnswers(turn.questionnaire, answers), ...(cardHelp && { cardHelp }), ...(cardAnswer && { cardAnswer }) };
 }
 
 function shownFields({ values, freeform }: CardAnswer, item?: QuestionnaireItem): string | undefined {

@@ -41,8 +41,9 @@ const htmlConstants: Record<string, string> = {
 	TYPE_SIZE_STORAGE_KEY: appConfig.typeSizeStorageKey,
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	root: ui,
+	...(mode === 'grouping-preview' && { envDir: false as const }),
 	resolve: { alias },
 	plugins: [renderPages(), tailwindcss(), {
 		name: 'socratink-ui-notices',
@@ -69,7 +70,7 @@ export default defineConfig({
 		name: 'vercel-web-analytics',
 		apply: 'build',
 		transformIndexHtml(_html, { path }) {
-			if (process.env.VERCEL_ENV !== 'production' || (path !== '/index.html' && path !== '/login.html')) return;
+			if (mode === 'grouping-preview' || process.env.VERCEL_ENV !== 'production' || (path !== '/index.html' && path !== '/login.html')) return;
 			return [{
 				tag: 'script',
 				attrs: { defer: true, src: '/_vercel/insights/script.js' },
@@ -78,7 +79,7 @@ export default defineConfig({
 		},
 	}],
 	build: {
-		outDir: '../../dist/client',
+		outDir: mode === 'grouping-preview' ? '../../dist/grouping-preview' : '../../dist/client',
 		emptyOutDir: true,
 		license: { fileName: 'licenses/dependencies.txt' },
 		rollupOptions: {
@@ -86,7 +87,11 @@ export default defineConfig({
 				main: resolve(rootDir, 'src/ui/index.html'),
 				login: resolve(rootDir, 'src/ui/login.html'),
 				notFound: resolve(rootDir, 'src/ui/404.html'),
+				...(mode === 'grouping-preview' && {
+					grouping: resolve(ui, 'grouping.html'),
+					trueFalse: resolve(ui, 'true-false.html'),
+				}),
 			},
 		},
 	},
-});
+}));

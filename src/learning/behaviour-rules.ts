@@ -2,6 +2,7 @@
  * Each rule quotes the system prompt sentence it tests; policy.test.ts fails when a
  * quote leaves the prompt, so a removed rule cannot keep a passing check. */
 export const behaviourRules = {
+	'placement-is-not-reasoning': { policy: 'A placement alone is neither learner reasoning nor proof of mastery.', issues: [] },
 	'one-question': { policy: 'Ask ONE question at a time.', issues: [163] },
 	'ends-on-question': { policy: 'End the message immediately after the question', issues: [163] },
 	'choices-boxed': { policy: 'Never write the choices as a numbered, lettered, or bullet list in text', issues: [] },

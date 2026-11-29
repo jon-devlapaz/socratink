@@ -5,7 +5,7 @@ import {
 	type SessionEnvironment,
 } from '../config/session.ts';
 import { guestCardGrace, guestTurnLimit, guestTurnsHeader } from '../config/guest-turns.ts';
-import { questionnaireAnswerPrefix } from '../questionnaire.ts';
+import { isPlacementAnswer, questionnaireAnswerPrefix } from '../questionnaire.ts';
 import { readSession } from './session.ts';
 import type { AuthDb } from './auth-db.ts';
 
@@ -48,7 +48,7 @@ export function clearGuestTurns(
 function isCardSend(message: unknown): boolean {
 	if (typeof message !== 'object' || message === null) return false;
 	const { body, cardHelp } = message as { body?: unknown; cardHelp?: unknown };
-	return cardHelp !== undefined || (typeof body === 'string' && body.startsWith(questionnaireAnswerPrefix));
+	return cardHelp !== undefined || (typeof body === 'string' && (body.startsWith(questionnaireAnswerPrefix) || isPlacementAnswer(body)));
 }
 
 export function guestTurnGateMiddleware(options: {

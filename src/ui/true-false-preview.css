@@ -1,0 +1,59 @@
+html.truth-preview-page, .truth-preview-page body, .truth-preview-page #root {
+	height: auto;
+	min-height: 100%;
+}
+html.truth-preview-page { overflow-x: clip; overflow-y: auto; }
+.truth-preview-page body { overflow: visible; }
+
+.truth-example {
+	display: grid;
+	align-items: center;
+	min-height: 6rem;
+	margin-block: 0.75rem;
+	border: 1px solid var(--rule);
+	border-radius: 0.25rem;
+	background-color: var(--paper);
+}
+
+.truth-shape {
+	--grid: 14px;
+	justify-items: center;
+	background-image: radial-gradient(var(--rule) 1px, transparent 1px);
+	background-size: var(--grid) var(--grid);
+	background-position: center;
+}
+
+.truth-shape i {
+	box-sizing: border-box;
+	display: block;
+	width: calc(3 * var(--grid));
+	height: calc(3 * var(--grid));
+	box-shadow: inset 0 0 0 2px var(--accent);
+	background-color: color-mix(in srgb, var(--accent) 13%, var(--paper));
+	background-image:
+		linear-gradient(to right, var(--rule) 1px, transparent 1px),
+		linear-gradient(to bottom, var(--rule) 1px, transparent 1px);
+	background-size: var(--grid) var(--grid);
+}
+
+.truth-shape .rectangle {
+	width: calc(5 * var(--grid));
+	height: calc(2 * var(--grid));
+}
+
+.truth-shape .turned-square { transform: rotate(45deg); }
+
+.truth-track {
+	justify-items: start;
+	align-content: center;
+	gap: 0.2rem;
+	padding-inline: 1.25rem;
+}
+
+.truth-track span { color: var(--muted); font: 0.8rem var(--font-sans); }
+.truth-track strong { font: 1.5rem var(--font-serif); }
+
+.truth-follow-up { padding-block-end: 0.75rem; }
+.truth-follow-up:focus { outline: none; }
+.truth-earlier { border-block-start: 1px solid var(--rule); }
+.truth-earlier summary { padding-block: 0.8rem; cursor: pointer; font: 0.9rem var(--font-sans); }

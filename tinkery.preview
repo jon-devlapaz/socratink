@@ -1,1 +1,1 @@
-{"command":"pnpm build:ui && node --env-file-if-exists=src/ui/.env.local src/server.ts","url":"http://127.0.0.1:3000"}
+{"command":"pnpm install --frozen-lockfile && pnpm build:grouping-preview && pnpm exec vite preview --config vite.config.ui.ts --mode grouping-preview --host 127.0.0.1 --port 4177 --strictPort","url":"http://127.0.0.1:4177/true-false.html"}

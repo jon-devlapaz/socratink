@@ -1,0 +1,107 @@
+.stack-board, .stack-mat, .stack-loose, .stack-pile {
+	display: grid;
+	min-width: 0;
+}
+.stack-board { margin-block: 0.45rem; gap: 0.5rem; }
+.stack-instructions, .stack-count {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.8rem;
+	line-height: 1.35;
+}
+.stack-mat {
+	gap: 0.7rem;
+	padding: 0.85rem 0.72rem 0.72rem;
+	border: 1px solid color-mix(in srgb, var(--accent) 21%, var(--rule));
+	border-radius: 0.42rem;
+	background-color: color-mix(in srgb, var(--accent) 7%, var(--paper));
+	background-image: radial-gradient(color-mix(in srgb, var(--accent) 21%, transparent) 0.65px, transparent 0.9px);
+	background-size: 9px 9px;
+}
+.stack-loose { gap: 0.56rem; }
+.stack-loose:empty { display: none; }
+.stack-loose .stack-slip { width: calc(100% - 0.42rem); }
+.stack-loose .stack-slip:nth-child(even) { justify-self: end; }
+.stack-slip {
+	position: relative;
+	display: grid;
+	align-content: center;
+	gap: 0.18rem;
+	min-width: 0;
+	min-height: 46px;
+	padding: 0.58rem 1.3rem 0.51rem 0.72rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+	border-inline-start: 3px solid color-mix(in srgb, var(--accent) 54%, var(--paper));
+	border-radius: 2px;
+	background: linear-gradient(106deg, color-mix(in srgb, var(--paper) 90%, white), var(--paper) 70%);
+	color: var(--ink);
+	text-align: start;
+	font: 400 1.16rem/1.13 var(--font-serif);
+	overflow-wrap: anywhere;
+	box-shadow: 0 1px 0 0 var(--paper-2), 1px 3px 4px -2px color-mix(in srgb, var(--ink) 27%, transparent);
+}
+.stack-slip::after {
+	content: '';
+	position: absolute;
+	inset: 4px 0.5rem;
+	border-inline-end: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent);
+	pointer-events: none;
+}
+.stack-slip-meta {
+	color: var(--muted);
+	font: 0.65rem/1.3 var(--font-mono);
+	letter-spacing: 0.055em;
+}
+button.stack-slip { touch-action: none; user-select: none; cursor: grab; }
+button.stack-slip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stack-slip[data-drop-target] { border-color: var(--accent); background: var(--paper-2); }
+.stack-pile {
+	position: relative;
+	gap: 0.26rem;
+	padding: 0.5rem 0.75rem;
+	border: 1px dashed color-mix(in srgb, var(--muted) 44%, transparent);
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+.stack-pile[data-filled] {
+	border: 1px solid color-mix(in srgb, var(--accent) 58%, transparent);
+	border-inline-start: 3px solid var(--accent);
+	padding-block: 0.67rem 0.75rem;
+	background: color-mix(in srgb, var(--accent) 7%, var(--paper));
+	box-shadow: 1px 3px 0 -1px var(--paper-2), 2px 4px 0 -1px var(--rule);
+}
+.stack-pile[data-filled]::after {
+	content: '';
+	position: absolute;
+	inset: -0.22rem 0.75rem auto auto;
+	width: 0.42rem;
+	height: 1.15rem;
+	border: 2px solid var(--accent);
+	border-radius: 0.33rem;
+	transform: rotate(10deg);
+	pointer-events: none;
+}
+.stack-pile[data-filled] .stack-count { color: var(--accent); margin-block-end: 0.15rem; }
+.stack-pile .stack-slip { width: calc(100% - 0.3rem); }
+.stack-pile .stack-slip + .stack-slip { margin-inline-start: 0.3rem; }
+.stack-undo { justify-self: start; min-height: 44px; text-decoration: underline; text-underline-offset: 0.18em; }
+.stack-undo:disabled { display: none; }
+.stack-drag {
+	position: fixed;
+	z-index: 10;
+	pointer-events: none;
+	max-width: min(17rem, 70vw);
+	transform: translate(-45%, -50%) rotate(-2deg);
+	box-shadow: 0 0.45rem 1rem var(--rule);
+}
+.stack-words { white-space: pre-wrap; }
+.stack-reason { margin-block: 0.55rem; }
+.stack-reason summary { display: flex; align-items: center; gap: 0.45rem; width: fit-content; min-height: 44px; font-size: 0.86rem; cursor: pointer; }
+.stack-reason summary::before { content: '+'; color: var(--accent); }
+.stack-reason[open] summary::before { content: '−'; }
+.stack-reason summary::-webkit-details-marker { display: none; }
+.stack-reason summary:focus-visible { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+	.stack-pile[data-filled] .stack-slip { animation: stack-settle 140ms ease-out; }
+	@keyframes stack-settle { from { transform: translateY(-0.22rem); } }
+}

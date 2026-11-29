@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import * as v from 'valibot';
 import { toJsonSchema } from '@valibot/to-json-schema';
-import { PresentQuestionInputSchema, questionnaireFromPresentQuestion, type QuestionnaireItem } from '../questionnaire.ts';
+import { PresentQuestionInputSchema, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../questionnaire.ts';
 import { RevealSchema, revealToolDescription, revealToolName } from '../reveal.ts';
 import { presentQuestionToolDescription, presentQuestionToolName } from './present-question.ts';
 
@@ -12,8 +12,10 @@ export const learningToolDefinitions = [
 		parameters: toJsonSchema(RevealSchema, { errorMode: 'ignore' }) },
 ];
 
-export function displayedChoices(item: QuestionnaireItem): string {
-	return 'Choices in displayed order:\n' + item.choices.map((choice) =>
+export function displayedChoices(card: QuestionnaireDefinition): string {
+	const heading = card.kind === 'true-false' ? 'Claims to judge True or False:'
+		: card.kind === 'grouping' ? 'Cases for one stack (refer to cases by name):' : 'Choices in displayed order:';
+	return heading + '\n' + card.items[0]!.choices.map((choice) =>
 		choice.shortcut ? `${choice.shortcut}. ${choice.label}` : choice.label).join('\n');
 }
 
@@ -32,8 +34,8 @@ export function executeLearningTool(name: string, args: unknown, callId: string)
 		}));
 		ranked.sort((a, b) => Number(a.last) - Number(b.last)
 			|| (a.last ? 0 : a.rank.localeCompare(b.rank)));
-		item.choices = ranked.map(({ choice }, index) => ({ ...choice, shortcut: String.fromCharCode(65 + index) }));
-		return { output: `Question presented on the card. ${displayedChoices(item)}`,
+		item.choices = ranked.map(({ choice }, index) => ({ ...choice, ...(input.grouping || input.trueFalse ? {} : { shortcut: String.fromCharCode(65 + index) }) }));
+		return { output: `Question presented on the card. ${displayedChoices(questionnaire)}`,
 			data: { questionnaire: [questionnaire] }, terminate: true };
 	}
 	if (name === revealToolName) {
