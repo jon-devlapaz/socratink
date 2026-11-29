@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { toJsonSchema } from '@valibot/to-json-schema';
 
 /** The typed skill map (#290 stage 1, slice 1). The tutor proposes a map and judges
  * answers; code here validates both and derives every level and room state from the
@@ -48,6 +49,8 @@ const RecordCheckInputSchema = v.strictObject({
 	/** Finals only: the room this question tests, or the goal room for the integrative problem. */
 	covers: v.optional(roomId),
 });
+
+export const recordCheckParameters = toJsonSchema(RecordCheckInputSchema, { errorMode: 'ignore' });
 
 export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
 	/** The learner submission this check judges. One effective check per submission and room. */

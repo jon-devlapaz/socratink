@@ -1,3 +1,4 @@
+import type { Extension } from '@earendil-works/pi-durable';
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
@@ -41,6 +42,8 @@ export type EngineOptions = {
 	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
+	/** Evals only: more tools and prompt sections for one conversation. */
+	extensions?: (conversationId: string) => Extension[];
 };
 export type Engine = {
 	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer) => Promise<string>;
