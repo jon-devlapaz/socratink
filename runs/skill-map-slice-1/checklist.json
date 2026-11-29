@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "tables",
+      "description": "socratink_maps and socratink_checks are created on both Postgres and SQLite, with a test that writes and reads a map and its checks.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(DURABLE_TEST_POSTGRES=1 node --test --test-reporter=tap --test-name-pattern '\\[tables\\]' scripts/skill-map-store.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 600
+      }
+    },
+    {
+      "id": "append-only",
+      "description": "No app code path updates or deletes a row in socratink_checks.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "! git grep -nIiE '(UPDATE|DELETE[[:space:]]+FROM)[[:space:]]+socratink_checks' -- src api && out=$(node --test --test-reporter=tap --test-name-pattern '\\[append-only\\]' scripts/skill-map-store.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "draw-map-rejects",
+      "description": "draw_map validation rejects a cycle, a dangling door, a duplicate id, zero or two goal rooms, and an unreachable goal, each with a test.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[draw-map\\]' scripts/skill-map.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "redraw",
+      "description": "A re-draw that keeps a room keeps its id and its checks; the version goes up; old versions are kept.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[redraw\\]' scripts/skill-map-store.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "record-check",
+      "description": "record_check validation rejects an unknown roomId, reasoned on a free check, and misconception on a correct check; code forces aided after a reveal on that room and unprompted: false on a card check.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[record-check\\]' scripts/skill-map.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "derived-table",
+      "description": "The derivation function has unit tests for each row of #290's derived table, including an aided correct answer that does not raise a level, a card answer without sound reasoning that does not count, a check right after a reveal that does not count, and a failed review that lowers a level.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[derived\\]' scripts/skill-map.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "level-evidence",
+      "description": "Unit tests cover each row of #290's Level evidence: aided correct reaches 3 not 4, placement never above 3, level 5 needs defend and teach_back, goal room clears only after every other room and the final checks.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[level\\]' scripts/skill-map.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "early",
+      "description": "A room checked before its door opens is marked early and opens nothing.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[early\\]' scripts/skill-map.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "replay",
+      "description": "Replaying a judgment for the same learner submission stores one effective check (deterministic fixture).",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[replay\\]' scripts/skill-map-store.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "server-stamps",
+      "description": "Stored checks carry server-set turn and at; tool input that sends either is ignored or rejected, with a test.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[stamps\\]' scripts/skill-map-store.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "guest-alias",
+      "description": "A guest's map is still readable after they sign in (alias read, as History does).",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "out=$(node --test --test-reporter=tap --test-name-pattern '\\[alias\\]' scripts/skill-map-store.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "no-logs",
+      "description": "No log line contains a check row or misconception text.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "! grep -nE 'console\\.|reportFailure|logTurn' src/learning/skill-map.ts src/learning/skill-map-tools.ts src/server/skill-map-store.ts && out=$(node --test --test-reporter=tap --test-name-pattern '\\[logs\\]' scripts/skill-map-store.test.mjs) || { echo \"$out\"; exit 1; }; echo \"$out\" | grep -E '^# (pass|fail) '; echo \"$out\" | grep -qE '^# pass [1-9]'"
+        ],
+        "timeout_seconds": 300
+      }
+    },
+    {
+      "id": "tutor-unchanged",
+      "description": "The tutor's tool list and prompt are unchanged (tools not registered yet).",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "bash",
+          "-c",
+          "git diff --quiet 5075363f5aa80b4ffc2b36b7f90daaccf720cd4f -- src/learning/tools.ts src/learning/chat-policy.ts src/learning/socratic-tutor.ts src/learning/behaviour-rules.ts src/learning/present-question.ts src/reveal.ts src/questionnaire.ts evals && ! git grep -nE 'skill-map' -- src/server src/inference src/ui src/learning/tools.ts ':!src/server/skill-map-store.ts'"
+        ],
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "id": "pnpm-check",
+      "description": "pnpm check passes.",
+      "verify": "Run the check; it must exit 0 and report at least one passing test where it runs tests.",
+      "check": {
+        "argv": [
+          "pnpm",
+          "check"
+        ],
+        "timeout_seconds": 1800
+      }
+    }
+  ]
+}
