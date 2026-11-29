@@ -11,6 +11,8 @@ import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts'
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
+import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
+import type { SkillMapStore } from '../skill-map-store.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
@@ -95,6 +97,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					const submission = turn.submissions.find((entry) => entry.id === String(submissionId));
 					const reply = turn.messages.findLast((m) => m.role === 'assistant' && m.submissionId === submission?.id);
 					ended = { status: submission?.outcome ?? 'unsettled', model: reply?.metadata?.socratink?.routedModel ?? owner.modelId() };
+					if (submission?.outcome === 'completed' && options.skillMap) judge(id, turn, submission.id, options.skillMap);
 					if (submission?.outcome === 'failed') {
 						const recent = await owner.storage.scanEntries({ conversationId: ROOT_CONVERSATION_ID, order: 'descending' }, 20, undefined, context);
 						const reply = recent.items.flatMap((entry) => [...(entry.model ?? [])].reverse())
@@ -115,6 +118,12 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			}
 		})();
 		bestEffort(() => options.keepAlive?.(done));
+	}
+	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. */
+	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore) {
+		const judging = options.resolveModel(id).then((config) => judgeSubmission({ store, complete: completeWith(config),
+			conversationId: id, snapshot, submissionId })).then(() => {}, () => {});
+		bestEffort(() => options.keepAlive?.(judging));
 	}
 	async function recover(id: string) {
 		if (closed || active.has(id) || opening.has(id) || retryAfter.has(id)) return;

@@ -1,5 +1,5 @@
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
-import { recordCheck, type Check, type RoomReveal, type SkillMap } from './skill-map.ts';
+import { drawMap, recordCheck, type Check, type RoomReveal, type SkillMap } from './skill-map.ts';
 
 /** Judges one learner answer in its own model call, outside the tutor, so every answer gets a
  * judgment whether or not the tutor remembers to record one (#290 slice 2; the paid probe of a
@@ -11,11 +11,13 @@ export type GradeContext = {
 	/** The tutor message the learner answered. */
 	question: string; answer: string; submissionId: string; callId: string; turn: number; at: string;
 };
-export type Grade = { ok: true; check: Check; attempts: number } | { ok: false; problems: string[]; attempts: number };
+export type Grade = { ok: true; check: Check; attempts: number } | { ok: true; skipped: true; attempts: number }
+	| { ok: false; problems: string[]; attempts: number };
 
 export function graderPrompt(map: SkillMap, question: string, answer: string): string {
 	const card = answer.startsWith(questionnaireAnswerPrefix);
 	return `You grade one learner answer for a tutoring app. Reply with one JSON object and nothing else.
+If the learner's message does not try to answer a question about the subject (a greeting, a request, a question of their own, a choice of topic), reply {"skip": true}.
 
 Skill map rooms (id: title. what the learner can do there):
 ${map.rooms.map((room) => `- ${room.id}: ${room.title}. ${room.canDo}`).join('\n')}
@@ -61,10 +63,45 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 			problems = ['The reply was not a JSON object.'];
 			continue;
 		}
+		if ((parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
 		const judged = recordCheck({ ...parsed, response }, { map: context.map, checks: context.checks, reveals: context.reveals,
 			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at });
 		if (judged.ok) return { ok: true, check: judged.value, attempts: attempt };
 		problems = judged.problems;
+	}
+	return { ok: false, problems, attempts: 2 };
+}
+
+function mapPrompt(learnerMessages: readonly string[]): string {
+	return `You plan a skill map for a tutoring app. Reply with one JSON object and nothing else.
+The learner wrote:
+"""
+${learnerMessages.join('\n---\n')}
+"""
+
+If no learning goal is clear yet, reply {"skip": true}. Otherwise reply:
+{"goal": "...", "rooms": [{"id": "...", "title": "...", "canDo": "..."}], "doors": [{"from": "...", "to": "..."}]}
+- goal: what the learner wants to be able to do, at most 200 characters.
+- rooms: 4 to 10 skills on the way to the goal. id is lowercase letters, digits and hyphens. title is at most 60 characters. canDo says what the learner can do once the room is cleared, at most 140 characters. Exactly one room, the last skill, has "goal": true.
+- doors: "from" is a skill that "to" needs first. No cycles, and every room must lead to the goal room through doors.
+Add no other fields.`;
+}
+
+export type Draft = { ok: true; map: SkillMap; attempts: number } | { ok: true; skipped: true; attempts: number }
+	| { ok: false; problems: string[]; attempts: number };
+
+/** Drafts a first map from what the learner has written; on a rejected reply, asks once more. */
+export async function draftMap(complete: Complete, learnerMessages: readonly string[]): Promise<Draft> {
+	const prompt = mapPrompt(learnerMessages);
+	let problems: string[] = [];
+	for (let attempt = 1; attempt <= 2; attempt += 1) {
+		const reply = await complete(attempt === 1 ? prompt
+			: `${prompt}\n\nYour last reply was rejected: ${problems.join(' ')} Reply again with a corrected JSON object.`);
+		const parsed = parseGrade(reply);
+		if (parsed && typeof parsed === 'object' && (parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
+		const drawn = drawMap(parsed);
+		if (drawn.ok) return { ok: true, map: drawn.value, attempts: attempt };
+		problems = parsed ? drawn.problems : ['The reply was not a JSON object.'];
 	}
 	return { ok: false, problems, attempts: 2 };
 }
