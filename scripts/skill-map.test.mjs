@@ -26,7 +26,7 @@ let submission = 0;
 function check(roomId, turn, fields = {}) {
 	submission += 1;
 	return { roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free',
-		submissionId: `submission-${submission}`, callId: `call-${submission}`, turn, at: new Date(Date.UTC(2026, 10, 29, 0, turn)).toISOString(), ...fields };
+		submissionId: `submission-${submission}`, callId: `call-${submission}`, early: false, turn, at: new Date(Date.UTC(2026, 10, 29, 0, turn)).toISOString(), ...fields };
 }
 
 const room = (state, id) => state.rooms.find((candidate) => candidate.id === id);
@@ -82,15 +82,20 @@ describe('drawMap', () => {
 });
 
 describe('recordCheck', () => {
-	const context = { map: map(), reveals: [], submissionId: 's-1', callId: 'call-1', turn: 5, at: '2026-11-29T00:05:00.000Z' };
+	const context = { map: map(), checks: [], reveals: [], submissionId: 's-1', callId: 'call-1', turn: 5, at: '2026-11-29T00:05:00.000Z' };
 	const judged = { roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free' };
 
 	it('stamps the submission, turn and time from the server', () => {
 		const result = recordCheck(judged, context);
-		assert.deepEqual(result.value, { ...judged, submissionId: 's-1', callId: 'call-1', turn: 5, at: '2026-11-29T00:05:00.000Z' });
+		assert.deepEqual(result.value, { ...judged, submissionId: 's-1', callId: 'call-1', turn: 5, at: '2026-11-29T00:05:00.000Z', early: false });
 	});
 
-	for (const field of ['turn', 'at', 'submissionId', 'callId']) {
+	it('stamps a check on a room that is not open yet as early', () => {
+		assert.equal(recordCheck({ ...judged, roomId: 'recursive-step' }, context).value.early, true);
+		assert.equal(recordCheck(judged, context).value.early, false);
+	});
+
+	for (const field of ['turn', 'at', 'submissionId', 'callId', 'early']) {
 		it(`rejects a tool input that sends ${field}`, () => {
 			assert.equal(recordCheck({ ...judged, [field]: field === 'turn' ? 99 : 'x' }, context).ok, false);
 		});
@@ -154,9 +159,11 @@ describe('deriveMap: level evidence', () => {
 		assert.equal(level([check('base-case', 1)]), 1);
 	});
 
-	it('a correct answer with help or a bare card pick shows recognition and reaches only 2', () => {
+	it('a correct answer with help reaches 3 but never 4, and a bare card pick reaches only 2', () => {
 		const aided = [1, 2, 3, 4, 5, 6].map((turn) => check('base-case', turn, { aided: true }));
-		assert.equal(level(aided), 2);
+		assert.equal(level(aided), 3);
+		const afterReveal = [2, 3, 4].map((turn) => check('base-case', turn));
+		assert.equal(level(afterReveal, [{ roomId: 'base-case', turn: 1 }]), 3, 'help within the window also reaches 3');
 		const picks = [1, 2, 3].map((turn) => check('base-case', turn, { response: 'card', reasoned: false, unprompted: false }));
 		assert.equal(level(picks), 2);
 		assert.equal(level([1, 2, 3].map((turn) => check('base-case', turn, { unprompted: false }))), 3, 'free recall reaches 3');
@@ -241,7 +248,8 @@ describe('deriveMap: level evidence', () => {
 });
 
 describe('deriveMap: room states', () => {
-	const independent = (id, from) => [check(id, from, { kind: 'placement' }), check(id, from + 1), check(id, from + 2)];
+	const independent = (id, from, fields = {}) => [check(id, from, { kind: 'placement', ...fields }), check(id, from + 1, fields),
+		check(id, from + 2, fields)];
 
 	it('rooms without doors are open, rooms behind uncleared doors are not, and fog lies past the frontier', () => {
 		const state = deriveMap(map(), [], []);
@@ -264,13 +272,14 @@ describe('deriveMap: room states', () => {
 	});
 
 	it('a room checked before its door opens keeps the level it earns but stays shut and opens nothing', () => {
-		const state = deriveMap(map(), [check('base-case', 1), ...independent('recursive-step', 2)], []);
+		const state = deriveMap(map(), [check('base-case', 1), ...independent('recursive-step', 2, { early: true })], []);
 		assert.deepEqual(state.trail, [{ roomId: 'base-case', early: false }, { roomId: 'recursive-step', early: true }]);
 		assert.deepEqual([room(state, 'recursive-step').level, room(state, 'recursive-step').open, room(state, 'recursive-step').cleared],
 			[4, false, false]);
 		assert.equal(room(state, 'write-recursion').open, false);
 		assert.equal(state.here, 'recursive-step');
-		const later = deriveMap(map(), [...independent('recursive-step', 1), ...independent('base-case', 4), ...independent('call-stack', 7)], []);
+		const later = deriveMap(map(), [...independent('recursive-step', 1, { early: true }), ...independent('base-case', 4),
+			...independent('call-stack', 7)], []);
 		assert.equal(room(later, 'recursive-step').cleared, true, 'it clears once its doors open');
 		assert.equal(room(later, 'write-recursion').open, true);
 	});
@@ -294,13 +303,26 @@ describe('deriveMap: room states', () => {
 		assert.equal(goal([...others, ...lastWrong]).cleared, false);
 		assert.equal(goal([...others, ...lastWrong, check('write-recursion', 15, { kind: 'final', covers: 'call-stack' })]).cleared, true,
 			'a later right answer on that room clears it');
-		const early = deriveMap(map(), [...finals(1, { result: 'wrong', confidence: 'sure', misconception: 'Thinks it loops forever' }),
+		const early = deriveMap(map(), [...finals(1, { early: true, result: 'wrong', confidence: 'sure', misconception: 'Thinks it loops forever' }),
 			...others.map((c) => ({ ...c, turn: c.turn + 4 }))], []);
 		assert.equal(room(early, 'write-recursion').cleared, false, 'finals before the goal opened count for nothing');
 		assert.deepEqual([room(early, 'write-recursion').openMisconception, room(early, 'write-recursion').confidentError], [undefined, false]);
 		assert.equal(early.trail.some((visit) => visit.roomId === 'write-recursion'), false);
 	});
 
+
+	it('a room cleared while open stays cleared when a re-draw adds a door to it', () => {
+		const checks = [...independent('base-case', 1), ...independent('call-stack', 4)];
+		const second = drawMap({ ...input, reason: 'Found a prerequisite',
+			rooms: [...rooms, { id: 'functions', title: 'Functions', canDo: 'Call a function and use its result' }],
+			doors: [...doors, { from: 'functions', to: 'base-case' }] }, map()).value;
+		const state = deriveMap(second, checks, []);
+		assert.deepEqual([room(state, 'base-case').level, room(state, 'base-case').cleared], [4, true]);
+		assert.equal(room(state, 'recursive-step').open, true, 'what it opened stays open');
+		assert.equal(room(state, 'write-recursion').open, false, 'the goal still needs the new room');
+		const early = deriveMap(second, [...independent('base-case', 1, { early: true }), ...independent('call-stack', 4)], []);
+		assert.equal(room(early, 'base-case').cleared, false, 'checks made before its door opened still open nothing');
+	});
 
 	it('help shows on a room after a reveal or an aided check', () => {
 		const state = deriveMap(map(), [check('call-stack', 2, { aided: true })], [{ roomId: 'base-case', turn: 1 }]);

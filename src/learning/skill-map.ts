@@ -57,6 +57,8 @@ export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
 	/** The judged submission's turn, also on a later correction of it. */
 	turn: number;
 	at: string;
+	/** The room was not open when the check was recorded. A later re-draw does not change it. */
+	early: boolean;
 };
 
 /** A reveal the tutor marked on a room, at the learner turn it answered. */
@@ -107,7 +109,8 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
  * the model: help on the room makes the answer aided, and a card or recent help is
  * never unprompted. */
 export function recordCheck(input: unknown, context: {
-	map: SkillMap; reveals: readonly RoomReveal[]; submissionId: string; callId: string; turn: number; at: string;
+	map: SkillMap; checks: readonly Check[]; reveals: readonly RoomReveal[];
+	submissionId: string; callId: string; turn: number; at: string;
 }): Result<Check> {
 	const parsed = v.safeParse(RecordCheckInputSchema, input);
 	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
@@ -126,8 +129,9 @@ export function recordCheck(input: unknown, context: {
 	const aided = check.aided || helpedRooms.some((id) => revealedWithin(context.reveals, id, context.turn, aidedTurns));
 	const unprompted = check.unprompted && check.response === 'free'
 		&& !revealedWithin(context.reveals, check.roomId, context.turn, recentRevealTurns);
+	const early = !deriveMap(context.map, context.checks, context.reveals).rooms.find((room) => room.id === check.roomId)!.open;
 	return { ok: true, value: { ...check, aided, unprompted,
-		submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at } };
+		submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at, early } };
 }
 
 type Level = 0 | 1 | 2 | 3 | 4 | 5;
@@ -151,6 +155,8 @@ type Progress = {
 	/** Counting correct checks since the last failed review. */
 	counted: Check[];
 	levelBeforeMiss?: Level;
+	/** Cleared by checks made while the room was open, so a re-draw that adds a door keeps it cleared. */
+	earnedClear?: boolean;
 	/** The latest counting result of each final question, by the room it covers. */
 	finals: Map<string, boolean>;
 	helped: boolean;
@@ -169,7 +175,10 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		helped: reveals.some((reveal) => reveal.roomId === room.id),
 	} as Progress]));
 	const goal = map.rooms.find((room) => room.goal)!.id;
-	const cleared = (id: string): boolean => open(id) && isCleared(id === goal, progress.get(id)!, map);
+	const cleared = (id: string): boolean => {
+		const room = progress.get(id)!;
+		return (open(id) || room.earnedClear === true) && isCleared(id === goal, room, map);
+	};
 	const open = (id: string): boolean => id === goal
 		? map.rooms.every((room) => room.id === goal || cleared(room.id))
 		: map.doors.every((door) => door.to !== id || cleared(door.from));
@@ -179,10 +188,9 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		.filter((check) => progress.has(check.roomId));
 	for (const check of effective) {
 		const room = progress.get(check.roomId)!;
-		const early = !open(check.roomId);
-		const prematureFinal = early && check.kind === 'final';
+		const prematureFinal = check.early && check.kind === 'final';
 		if (prematureFinal) continue;
-		if (!trail.some((visit) => visit.roomId === check.roomId)) trail.push({ roomId: check.roomId, early });
+		if (!trail.some((visit) => visit.roomId === check.roomId)) trail.push({ roomId: check.roomId, early: check.early });
 		here = check.roomId;
 		if (check.aided) room.helped = true;
 		noteMisconception(room, check);
@@ -191,6 +199,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		if (counts) room.lastChecked = check.at;
 		if (check.kind === 'final') room.finals.set(check.covers!, counts && check.result === 'correct');
 		else step(room, check, counts, unhelped);
+		if (!check.early && isCleared(check.roomId === goal, room, map)) room.earnedClear = true;
 	}
 	const rooms = map.rooms.map((room) => roomState(room, progress.get(room.id)!, cleared(room.id), open(room.id)));
 	for (const state of rooms) {
@@ -224,7 +233,7 @@ function step(room: Progress, check: Check, counts: boolean, unhelped: boolean):
 		return;
 	}
 	const supported = check.result === 'wrong' ? 1 : check.result === 'partial' ? 2
-		: counts ? supportedByCorrect(room) : recognitionOnly;
+		: counts ? supportedByCorrect(room) : check.response === 'card' && check.reasoned !== true ? recognitionOnly : 3;
 	if (supported > room.level) room.level = room.level + 1 as Level;
 }
 

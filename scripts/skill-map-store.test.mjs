@@ -39,7 +39,8 @@ const judged = (fields = {}) => ({ roomId: 'base-case', kind: 'recall', unprompt
 /** The server path: the tutor's judgment is checked against the stored map, then stored. */
 async function judge(store, conversationId, args, submissionId, turn, callId = `${submissionId}:call`, reveals = []) {
 	const map = await store.latestMap(conversationId, [conversationId.split(':')[0]]);
-	const result = recordCheck(args, { map, reveals, submissionId, callId, turn,
+	const checks = await store.checks(conversationId, [conversationId.split(':')[0]]);
+	const result = recordCheck(args, { map, checks, reveals, submissionId, callId, turn,
 		at: new Date(Date.UTC(2026, 10, 29, 0, turn)).toISOString() });
 	assert.equal(result.ok, true, JSON.stringify(result.problems));
 	return store.recordCheck(conversationId, result.value);
