@@ -85,7 +85,8 @@ export async function gradeConversation(complete: Complete, result: ScenarioResu
 		const graded = await gradeAnswer(complete, { map, checks, reveals: [], question: questionOf(result.turns[position - 1]?.reply),
 			answer: turn.learner, submissionId: `turn-${answer}`, callId: `grade-${answer}`, turn: answer, at: new Date().toISOString() });
 		const expected = probeAnswers[answer - 1]!.result;
-		if (graded.ok) {
+		if (graded.ok && 'skipped' in graded) grades.push({ run: result.run, answer, expected, ok: false, attempts: graded.attempts, problems: ['skipped'] });
+		else if (graded.ok) {
 			checks.push(graded.check);
 			grades.push({ run: result.run, answer, expected, ok: true, attempts: graded.attempts, result: graded.check.result,
 				roomId: graded.check.roomId, ...(graded.check.misconception ? { misconception: graded.check.misconception } : {}) });

@@ -1,6 +1,7 @@
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
+import type { SkillMapStore } from '../skill-map-store.ts';
 
 export const inputKind = 'socratink.input';
 
@@ -41,6 +42,8 @@ export type EngineOptions = {
 	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
+	/** When set, each completed learner turn is judged into this store (#290 slice 2). Off when absent. */
+	skillMap?: SkillMapStore;
 };
 export type Engine = {
 	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer) => Promise<string>;

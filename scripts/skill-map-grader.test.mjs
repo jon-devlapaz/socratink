@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { gradeAnswer, graderPrompt, parseGrade } from '../src/learning/skill-map-grader.ts';
+import { draftMap, gradeAnswer, graderPrompt, parseGrade } from '../src/learning/skill-map-grader.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
 
@@ -59,5 +59,22 @@ describe('skill map grader', () => {
 	it('asks for reasoning only on a card answer', () => {
 		assert.doesNotMatch(graderPrompt(map, 'Q', 'free answer'), /reasoned/);
 		assert.match(graderPrompt(map, 'Q', `${questionnaireAnswerPrefix} b`), /reasoned/);
+	});
+
+	it('skips a message that is not an answer', async () => {
+		const grade = await gradeAnswer(async () => '{"skip": true}', context('Can we do loops instead?'));
+		assert.deepEqual(grade, { ok: true, skipped: true, attempts: 1 });
+	});
+
+	it('drafts a first map, retrying once on a map the rules reject', async () => {
+		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
+		const replies = [JSON.stringify({ ...input, doors: [...input.doors, { from: 'write-recursion', to: 'base-case' }] }), JSON.stringify(input)];
+		const prompts = [];
+		const drafted = await draftMap(async (prompt) => { prompts.push(prompt); return replies.shift(); }, ['I want to learn recursion.']);
+		assert.ok(drafted.ok && 'map' in drafted);
+		assert.equal(drafted.map.version, 1);
+		assert.equal(drafted.attempts, 2);
+		assert.match(prompts[1], /cycle/);
+		assert.deepEqual(await draftMap(async () => '{"skip": true}', ['hi']), { ok: true, skipped: true, attempts: 1 });
 	});
 });
