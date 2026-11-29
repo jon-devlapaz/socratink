@@ -1,0 +1,319 @@
+import * as v from 'valibot';
+
+/** The typed skill map (#290 stage 1, slice 1). The tutor proposes a map and judges
+ * answers; code here validates both and derives every level and room state from the
+ * stored checks. The model never sets a level. One map per conversation: the
+ * conversation id is the map id. Not yet given to the tutor as tools. */
+
+const roomId = v.pipe(v.string(), v.regex(/^[a-z0-9-]{2,40}$/u));
+const text = (maxLength: number) => v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(maxLength));
+
+const RoomSchema = v.strictObject({
+	id: roomId,
+	title: text(60),
+	canDo: text(140),
+	goal: v.optional(v.boolean()),
+	/** Re-draws only: ids from the previous version this room splits from or merges. */
+	replaces: v.optional(v.array(roomId)),
+});
+
+const DrawMapInputSchema = v.strictObject({
+	goal: text(200),
+	targetLevel: v.optional(v.picklist([4, 5])),
+	rooms: v.pipe(v.array(RoomSchema), v.minLength(4), v.maxLength(10)),
+	/** `from` is required by `to`. */
+	doors: v.array(v.strictObject({ from: roomId, to: roomId })),
+	otherBranches: v.optional(v.array(text(60))),
+	/** Re-draws only: what changed and why, shown to the learner. */
+	reason: v.optional(text(140)),
+});
+
+type DrawMapInput = v.InferOutput<typeof DrawMapInputSchema>;
+type Room = DrawMapInput['rooms'][number];
+export type SkillMap = Omit<DrawMapInput, 'targetLevel'> & { version: number; targetLevel: 4 | 5 };
+
+/** Server-set fields (`turn`, `at`, `submissionId`, `callId`) are not part of the input, and the
+ * strict object refuses them. */
+const RecordCheckInputSchema = v.strictObject({
+	roomId,
+	kind: v.picklist(['placement', 'recall', 'explain', 'apply', 'predict', 'defend', 'teach_back', 'final']),
+	unprompted: v.boolean(),
+	aided: v.boolean(),
+	result: v.picklist(['correct', 'partial', 'wrong']),
+	response: v.picklist(['free', 'card']),
+	reasoned: v.optional(v.boolean()),
+	confidence: v.optional(v.picklist(['sure', 'unsure'])),
+	/** The idea to clear, in the tutor's words, never a quote of the learner. */
+	misconception: v.optional(text(140)),
+	/** Finals only: the room this question tests, or the goal room for the integrative problem. */
+	covers: v.optional(roomId),
+});
+
+export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
+	/** The learner submission this check judges. One effective check per submission and room. */
+	submissionId: string;
+	/** The tool call that made this judgment. A replay reruns the same call; a correction is a new one. */
+	callId: string;
+	/** The judged submission's turn, also on a later correction of it. */
+	turn: number;
+	at: string;
+	/** The room was not open when the check was recorded. A later re-draw does not change it. */
+	early: boolean;
+};
+
+/** A reveal the tutor marked on a room, at the learner turn it answered. */
+export type RoomReveal = { roomId: string; turn: number };
+
+/** A reveal in the turn that asked the question or the turn that answers it makes the answer aided. */
+const aidedTurns = 1;
+/** "A check on content you revealed in the last few turns does not count" (chat-policy.ts). */
+const recentRevealTurns = 3;
+
+type Result<T> = { ok: true; value: T } | { ok: false; problems: string[] };
+
+export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
+	const parsed = v.safeParse(DrawMapInputSchema, input);
+	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
+	const drawn = { ...parsed.output, targetLevel: parsed.output.targetLevel ?? 4, version: previous?.version ?? 0 };
+	if (previous && JSON.stringify(drawn) === JSON.stringify(previous)) return { ok: true, value: previous };
+	const { rooms, doors } = parsed.output;
+	const ids = new Set<string>();
+	const problems: string[] = [];
+	for (const room of rooms) {
+		if (ids.has(room.id)) problems.push(`Room id "${room.id}" is used twice.`);
+		ids.add(room.id);
+	}
+	for (const door of doors) {
+		for (const end of [door.from, door.to]) if (!ids.has(end)) problems.push(`A door names "${end}", which is not a room.`);
+		if (door.from === door.to) problems.push(`Room "${door.from}" cannot require itself.`);
+	}
+	const goals = rooms.filter((room) => room.goal);
+	if (goals.length !== 1) problems.push(`The map needs exactly one goal room; it has ${goals.length}.`);
+	const previousIds = new Set(previous?.rooms.map((room) => room.id));
+	for (const room of rooms) {
+		for (const old of room.replaces ?? []) {
+			if (!previousIds.has(old)) problems.push(`Room "${room.id}" replaces "${old}", which is not in the previous map.`);
+		}
+	}
+	if (problems.length) return { ok: false, problems };
+	if (hasCycle(rooms, doors)) return { ok: false, problems: ['The doors form a cycle. A room cannot require itself through other rooms.'] };
+	const goal = goals[0]!.id;
+	for (const room of rooms) {
+		if (room.id !== goal && !leadsTo(room.id, goal, doors)) problems.push(`Room "${room.id}" has no path of doors to the goal room.`);
+	}
+	if (problems.length) return { ok: false, problems };
+	return { ok: true, value: { ...drawn, version: drawn.version + 1 } };
+}
+
+/** Check the tutor's judgment against the map, then apply what code knows better than
+ * the model: help on the room makes the answer aided, and a card or recent help is
+ * never unprompted. */
+export function recordCheck(input: unknown, context: {
+	map: SkillMap; checks: readonly Check[]; reveals: readonly RoomReveal[];
+	submissionId: string; callId: string; turn: number; at: string;
+}): Result<Check> {
+	const parsed = v.safeParse(RecordCheckInputSchema, input);
+	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
+	const check = parsed.output;
+	const problems: string[] = [];
+	if (!context.map.rooms.some((room) => room.id === check.roomId)) problems.push(`"${check.roomId}" is not a room on the map.`);
+	if (check.response === 'free' && check.reasoned !== undefined) problems.push('reasoned applies only to a card answer.');
+	if (check.result === 'correct' && check.misconception !== undefined) problems.push('A correct answer has no misconception.');
+	const goal = context.map.rooms.find((room) => room.goal)!.id;
+	if (check.kind === 'final') {
+		if (check.roomId !== goal) problems.push(`A final check belongs to the goal room "${goal}".`);
+		if (!context.map.rooms.some((room) => room.id === check.covers)) problems.push('A final check names the room it covers.');
+	} else if (check.covers !== undefined) problems.push('covers applies only to a final check.');
+	if (problems.length) return { ok: false, problems };
+	const helpedRooms = [check.roomId, ...(check.covers ? [check.covers] : [])];
+	const aided = check.aided || helpedRooms.some((id) => revealedWithin(context.reveals, id, context.turn, aidedTurns));
+	const unprompted = check.unprompted && check.response === 'free'
+		&& !revealedWithin(context.reveals, check.roomId, context.turn, recentRevealTurns);
+	const early = !deriveMap(context.map, context.checks, context.reveals).rooms.find((room) => room.id === check.roomId)!.open;
+	return { ok: true, value: { ...check, aided, unprompted,
+		submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at, early } };
+}
+
+type Level = 0 | 1 | 2 | 3 | 4 | 5;
+
+type RoomState = {
+	id: string; title: string; canDo: string; goal: boolean;
+	level: Level; cleared: boolean; open: boolean; fogged: boolean; helped: boolean;
+	lastChecked?: string; openMisconception?: string; confidentError: boolean;
+};
+
+export type MapState = {
+	version: number; targetLevel: 4 | 5; rooms: RoomState[];
+	here?: string;
+	/** Rooms in the order first checked, detours included. An early visit opened nothing. */
+	trail: { roomId: string; early: boolean }[];
+	clearedCount: number;
+};
+
+type Progress = {
+	level: Level;
+	/** Counting correct checks since the last failed review. */
+	counted: Check[];
+	levelBeforeMiss?: Level;
+	/** Cleared by checks made while the room was open, so a re-draw that adds a door keeps it cleared. */
+	earnedClear?: boolean;
+	/** The latest counting result of each final question, by the room it covers. */
+	finals: Map<string, boolean>;
+	helped: boolean;
+	lastChecked?: string;
+	misconception?: string;
+	confidentError: boolean;
+};
+
+/** Pure: the latest map version plus every stored check and reveal gives each room's
+ * level and state. Checks on rooms no longer on the map stay stored and are skipped.
+ * A later judgment of the same submission and room is a correction: it replaces the
+ * earlier one, which stays stored. */
+export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: readonly RoomReveal[]): MapState {
+	const progress = new Map(map.rooms.map((room) => [room.id, {
+		level: 0, counted: [], finals: new Map(), confidentError: false,
+		helped: reveals.some((reveal) => reveal.roomId === room.id),
+	} as Progress]));
+	const goal = map.rooms.find((room) => room.goal)!.id;
+	const cleared = (id: string): boolean => {
+		const room = progress.get(id)!;
+		return (open(id) || room.earnedClear === true) && isCleared(id === goal, room, map);
+	};
+	const open = (id: string): boolean => id === goal
+		? map.rooms.every((room) => room.id === goal || cleared(room.id))
+		: map.doors.every((door) => door.to !== id || cleared(door.from));
+	const trail: MapState['trail'] = [];
+	let here: string | undefined;
+	const effective = latestJudgments([...checks].sort((a, b) => a.turn - b.turn))
+		.filter((check) => progress.has(check.roomId));
+	for (const check of effective) {
+		const room = progress.get(check.roomId)!;
+		const prematureFinal = check.early && check.kind === 'final';
+		if (prematureFinal) continue;
+		if (!trail.some((visit) => visit.roomId === check.roomId)) trail.push({ roomId: check.roomId, early: check.early });
+		here = check.roomId;
+		if (check.aided) room.helped = true;
+		noteMisconception(room, check);
+		const unhelped = !check.aided && check.kind !== 'placement' && !stillHelped(reveals, effective, check);
+		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
+		if (counts) room.lastChecked = check.at;
+		if (check.kind === 'final') room.finals.set(check.covers!, counts && check.result === 'correct');
+		else step(room, check, counts, unhelped);
+		if (!check.early && isCleared(check.roomId === goal, room, map)) room.earnedClear = true;
+	}
+	const rooms = map.rooms.map((room) => roomState(room, progress.get(room.id)!, cleared(room.id), open(room.id)));
+	for (const state of rooms) {
+		state.fogged = !state.open && !map.doors.some((door) => door.to === state.id && open(door.from));
+	}
+	return { version: map.version, targetLevel: map.targetLevel, rooms, here, trail,
+		clearedCount: rooms.filter((room) => room.cleared).length };
+}
+
+const placementLevel = { wrong: 1, partial: 2, correct: 3 } as const;
+const recognitionOnly = 2;
+
+/** Level evidence (#290). Levels move one step toward what the evidence supports;
+ * placement sets a starting level of at most 3 and a failed review lowers one step. */
+function step(room: Progress, check: Check, counts: boolean, unhelped: boolean): void {
+	if (check.kind === 'placement') {
+		room.level = Math.max(room.level, placementLevel[check.result]) as Level;
+		return;
+	}
+	if (check.result === 'wrong' && unhelped && room.level >= 2) {
+		room.levelBeforeMiss = room.level;
+		room.level = room.level - 1 as Level;
+		room.counted = [];
+		return;
+	}
+	if (check.result === 'correct' && counts) room.counted.push(check);
+	const freshRecall = check.result === 'correct' && counts && check.unprompted && check.response === 'free';
+	if (freshRecall && room.levelBeforeMiss !== undefined && room.levelBeforeMiss > room.level) {
+		room.level = room.levelBeforeMiss;
+		room.levelBeforeMiss = undefined;
+		return;
+	}
+	const supported = check.result === 'wrong' ? 1 : check.result === 'partial' ? 2
+		: counts ? supportedByCorrect(room) : check.response === 'card' && check.reasoned !== true ? recognitionOnly : 3;
+	if (supported > room.level) room.level = room.level + 1 as Level;
+}
+
+function supportedByCorrect(room: Progress): Level {
+	const independent = room.counted.length >= 2
+		&& room.counted.some((check) => check.unprompted && check.response === 'free');
+	if (!independent) return 3;
+	const teaches = room.counted.some((check) => check.kind === 'defend')
+		&& room.counted.some((check) => check.kind === 'teach_back');
+	return teaches && room.level >= 4 ? 5 : 4;
+}
+
+/** The goal room clears on the final mixed assessment: one question per other room plus
+ * one integrative problem (covering the goal room), the latest of each correct and counting. */
+function isCleared(goal: boolean, room: Progress, map: SkillMap): boolean {
+	if (!goal) return room.level >= map.targetLevel;
+	return map.rooms.every((other) => room.finals.get(other.id) === true);
+}
+
+function noteMisconception(room: Progress, check: Check): void {
+	if (check.result !== 'correct') {
+		if (check.misconception) room.misconception = check.misconception;
+		if (check.result === 'wrong' && check.confidence === 'sure') room.confidentError = true;
+	} else if (!check.aided) {
+		room.misconception = undefined;
+		room.confidentError = false;
+	}
+}
+
+function roomState(room: Room, progress: Progress, cleared: boolean, open: boolean): RoomState {
+	return { id: room.id, title: room.title, canDo: room.canDo, goal: room.goal === true,
+		level: progress.level, cleared, open, fogged: false, helped: progress.helped,
+		...(progress.lastChecked ? { lastChecked: progress.lastChecked } : {}),
+		...(progress.misconception ? { openMisconception: progress.misconception } : {}),
+		confidentError: progress.confidentError };
+}
+
+function latestJudgments(checks: readonly Check[]): Check[] {
+	const latest = new Map<string, Check>();
+	for (const check of checks) {
+		const key = JSON.stringify([check.submissionId, check.roomId]);
+		latest.delete(key);
+		latest.set(key, check);
+	}
+	const kept = new Set(latest.values());
+	return checks.filter((check) => kept.has(check));
+}
+
+function stillHelped(reveals: readonly RoomReveal[], checks: readonly Check[], check: Check): boolean {
+	const anotherRoomBetween = (reveal: RoomReveal) => checks.some((other) => other.roomId !== check.roomId
+		&& other.turn > reveal.turn && other.turn < check.turn);
+	return reveals.some((reveal) => reveal.roomId === check.roomId && reveal.turn <= check.turn
+		&& (reveal.turn >= check.turn - recentRevealTurns || !anotherRoomBetween(reveal)));
+}
+
+function revealedWithin(reveals: readonly RoomReveal[], roomId: string, turn: number, span: number): boolean {
+	return reveals.some((reveal) => reveal.roomId === roomId && reveal.turn <= turn && reveal.turn >= turn - span);
+}
+
+function hasCycle(rooms: readonly Room[], doors: DrawMapInput['doors']): boolean {
+	const state = new Map<string, 'visiting' | 'done'>();
+	const visit = (id: string): boolean => {
+		if (state.get(id) === 'done') return false;
+		if (state.get(id) === 'visiting') return true;
+		state.set(id, 'visiting');
+		const cyclic = doors.some((door) => door.from === id && visit(door.to));
+		state.set(id, 'done');
+		return cyclic;
+	};
+	return rooms.some((room) => visit(room.id));
+}
+
+function leadsTo(from: string, goal: string, doors: DrawMapInput['doors'], seen = new Set<string>()): boolean {
+	if (from === goal) return true;
+	if (seen.has(from)) return false;
+	seen.add(from);
+	return doors.some((door) => door.from === from && leadsTo(door.to, goal, doors, seen));
+}
+
+function issueText(issue: v.BaseIssue<unknown>): string {
+	const path = issue.path?.map((item) => String(item.key)).join('.');
+	return path ? `${path}: ${issue.message}` : issue.message;
+}
