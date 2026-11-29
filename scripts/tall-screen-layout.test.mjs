@@ -120,6 +120,13 @@ for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900
 			assert.ok(Math.abs(edges[name] - edges.composerText) <= 1, `${name} text starts at ${edges[name]}px, composer text at ${edges.composerText}px`);
 		}
 		assert.ok(Math.abs(edges.startersBox - edges.composerBox) <= 1, `starters start at ${edges.startersBox}px, writing field at ${edges.composerBox}px`);
+		// Words, then the writing field with its starters: tight inside a group, wider between.
+		const box = (selector) => page.locator(selector).evaluate((node) => node.getBoundingClientRect().toJSON());
+		const [title, invitation, field, list] = await Promise.all(['#intro-title', '.intro p', '#chat', 'ul[aria-label="Ways to start"]'].map(box));
+		const inside = [invitation.top - title.bottom, list.top - field.bottom];
+		const between = field.top - invitation.bottom;
+		for (const gap of inside) assert.ok(Math.abs(gap - inside[0]) <= 1, `gaps inside the groups are ${inside.join(' and ')}px`);
+		assert.ok(between >= 2 * inside[0], `gap between the groups is ${between}px, inside them ${inside[0]}px`);
 	});
 }
 

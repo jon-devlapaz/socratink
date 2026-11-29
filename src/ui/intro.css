@@ -28,10 +28,12 @@
 	flex-grow: 2;
 }
 
+/* Two groups, the words and the writing field with its starters: 0.75rem
+ * inside a group, 1.75rem between them. */
 .conversation-empty .stage {
 	flex: none;
 	height: auto;
-	padding-block: 0 1.25rem;
+	padding-block: 0 1.75rem;
 }
 
 .conversation-empty .dock {
@@ -74,7 +76,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5rem;
-	margin: 0.85rem 0 0;
+	margin: 0.75rem 0 0;
 	padding: 0;
 	list-style: none;
 }
