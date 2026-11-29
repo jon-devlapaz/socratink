@@ -100,6 +100,9 @@ describe('recordCheck', () => {
 		['an unknown room', { roomId: 'tail-calls' }, /"tail-calls" is not a room/],
 		['reasoned on a free answer', { reasoned: true }, /reasoned applies only to a card/],
 		['a misconception on a correct answer', { misconception: 'Thinks every loop is recursion' }, /no misconception/],
+		['a final without the room it covers', { kind: 'final', roomId: 'write-recursion' }, /names the room it covers/],
+		['a final outside the goal room', { kind: 'final', covers: 'base-case' }, /belongs to the goal room/],
+		['covers on a non-final check', { covers: 'call-stack' }, /only to a final/],
 	]) {
 		it(`rejects ${name}`, () => {
 			const result = recordCheck({ ...judged, ...fields }, context);
@@ -272,23 +275,32 @@ describe('deriveMap: room states', () => {
 		assert.equal(room(later, 'write-recursion').open, true);
 	});
 
-	it('the goal room opens only when every other room is cleared and clears on an unaided final assessment', () => {
+	it('the goal room opens only when every other room is cleared and clears on a covering final assessment', () => {
 		const others = [...independent('base-case', 1), ...independent('call-stack', 4), ...independent('recursive-step', 7)];
-		const finals = (from, fields = {}) => [0, 1, 2, 3].map((i) => check('write-recursion', from + i, { kind: 'final', ...fields }));
+		const covered = ['base-case', 'call-stack', 'recursive-step', 'write-recursion'];
+		const finals = (from, fields = {}) => covered.map((covers, i) => check('write-recursion', from + i, { kind: 'final', covers, ...fields }));
 		const goal = (checks) => room(deriveMap(map(), checks, []), 'write-recursion');
 		assert.equal(goal(others.slice(0, 6)).open, false);
 		assert.deepEqual([goal(others).open, goal(others).cleared], [true, false]);
 		assert.equal(goal([...others, ...finals(10)]).cleared, true);
-		assert.equal(goal([...others, ...finals(10).slice(0, 3)]).cleared, false);
+		assert.equal(goal([...others, ...finals(10).slice(0, 3)]).cleared, false, 'no integrative problem');
 		assert.equal(goal([...others, ...finals(10, { aided: true })]).cleared, false);
-		const lastWrong = [...finals(10).slice(0, 3), check('write-recursion', 13, { kind: 'final', result: 'wrong' })];
+		assert.equal(goal([...others, ...finals(10, { response: 'card', reasoned: false, unprompted: false })]).cleared, false,
+			'bare card picks do not clear the goal');
+		assert.equal(goal([...others, ...finals(10, { response: 'card', reasoned: true, unprompted: false })]).cleared, true);
+		const repeated = covered.map((_, i) => check('write-recursion', 10 + i, { kind: 'final', covers: 'base-case' }));
+		assert.equal(goal([...others, ...repeated]).cleared, false, 'four questions on one room do not cover the map');
+		const lastWrong = [...finals(10), check('write-recursion', 14, { kind: 'final', covers: 'call-stack', result: 'wrong' })];
 		assert.equal(goal([...others, ...lastWrong]).cleared, false);
+		assert.equal(goal([...others, ...lastWrong, check('write-recursion', 15, { kind: 'final', covers: 'call-stack' })]).cleared, true,
+			'a later right answer on that room clears it');
 		const early = deriveMap(map(), [...finals(1, { result: 'wrong', confidence: 'sure', misconception: 'Thinks it loops forever' }),
 			...others.map((c) => ({ ...c, turn: c.turn + 4 }))], []);
 		assert.equal(room(early, 'write-recursion').cleared, false, 'finals before the goal opened count for nothing');
 		assert.deepEqual([room(early, 'write-recursion').openMisconception, room(early, 'write-recursion').confidentError], [undefined, false]);
 		assert.equal(early.trail.some((visit) => visit.roomId === 'write-recursion'), false);
 	});
+
 
 	it('help shows on a room after a reveal or an aided check', () => {
 		const state = deriveMap(map(), [check('call-stack', 2, { aided: true })], [{ roomId: 'base-case', turn: 1 }]);

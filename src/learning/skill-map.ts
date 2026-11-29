@@ -45,6 +45,8 @@ const RecordCheckInputSchema = v.strictObject({
 	confidence: v.optional(v.picklist(['sure', 'unsure'])),
 	/** The idea to clear, in the tutor's words, never a quote of the learner. */
 	misconception: v.optional(text(140)),
+	/** Finals only: the room this question tests, or the goal room for the integrative problem. */
+	covers: v.optional(roomId),
 });
 
 export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
@@ -114,8 +116,14 @@ export function recordCheck(input: unknown, context: {
 	if (!context.map.rooms.some((room) => room.id === check.roomId)) problems.push(`"${check.roomId}" is not a room on the map.`);
 	if (check.response === 'free' && check.reasoned !== undefined) problems.push('reasoned applies only to a card answer.');
 	if (check.result === 'correct' && check.misconception !== undefined) problems.push('A correct answer has no misconception.');
+	const goal = context.map.rooms.find((room) => room.goal)!.id;
+	if (check.kind === 'final') {
+		if (check.roomId !== goal) problems.push(`A final check belongs to the goal room "${goal}".`);
+		if (!context.map.rooms.some((room) => room.id === check.covers)) problems.push('A final check names the room it covers.');
+	} else if (check.covers !== undefined) problems.push('covers applies only to a final check.');
 	if (problems.length) return { ok: false, problems };
-	const aided = check.aided || revealedWithin(context.reveals, check.roomId, context.turn, aidedTurns);
+	const helpedRooms = [check.roomId, ...(check.covers ? [check.covers] : [])];
+	const aided = check.aided || helpedRooms.some((id) => revealedWithin(context.reveals, id, context.turn, aidedTurns));
 	const unprompted = check.unprompted && check.response === 'free'
 		&& !revealedWithin(context.reveals, check.roomId, context.turn, recentRevealTurns);
 	return { ok: true, value: { ...check, aided, unprompted,
@@ -143,7 +151,8 @@ type Progress = {
 	/** Counting correct checks since the last failed review. */
 	counted: Check[];
 	levelBeforeMiss?: Level;
-	finals: Check[];
+	/** The latest counting result of each final question, by the room it covers. */
+	finals: Map<string, boolean>;
 	helped: boolean;
 	lastChecked?: string;
 	misconception?: string;
@@ -156,7 +165,7 @@ type Progress = {
  * earlier one, which stays stored. */
 export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: readonly RoomReveal[]): MapState {
 	const progress = new Map(map.rooms.map((room) => [room.id, {
-		level: 0, counted: [], finals: [], confidentError: false,
+		level: 0, counted: [], finals: new Map(), confidentError: false,
 		helped: reveals.some((reveal) => reveal.roomId === room.id),
 	} as Progress]));
 	const goal = map.rooms.find((room) => room.goal)!.id;
@@ -180,7 +189,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		const unhelped = !check.aided && check.kind !== 'placement' && !stillHelped(reveals, effective, check);
 		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
 		if (counts) room.lastChecked = check.at;
-		if (check.kind === 'final') room.finals.push(check);
+		if (check.kind === 'final') room.finals.set(check.covers!, counts && check.result === 'correct');
 		else step(room, check, counts, unhelped);
 	}
 	const rooms = map.rooms.map((room) => roomState(room, progress.get(room.id)!, cleared(room.id), open(room.id)));
@@ -228,13 +237,11 @@ function supportedByCorrect(room: Progress): Level {
 	return teaches && room.level >= 4 ? 5 : 4;
 }
 
-/** The goal room clears on the final mixed assessment: one unaided question per other
- * room plus one integrative problem, the latest of them all correct. */
+/** The goal room clears on the final mixed assessment: one question per other room plus
+ * one integrative problem (covering the goal room), the latest of each correct and counting. */
 function isCleared(goal: boolean, room: Progress, map: SkillMap): boolean {
 	if (!goal) return room.level >= map.targetLevel;
-	const needed = map.rooms.length;
-	const latest = room.finals.slice(-needed);
-	return latest.length === needed && latest.every((check) => check.result === 'correct' && !check.aided);
+	return map.rooms.every((other) => room.finals.get(other.id) === true);
 }
 
 function noteMisconception(room: Progress, check: Check): void {
