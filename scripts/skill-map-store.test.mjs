@@ -73,6 +73,10 @@ for (const [name, open] of backends) {
 			rooms: input.rooms.map((room) => room.goal ? { ...room, title: 'Write and test a recursion' } : room) }, first).value;
 		assert.equal(await store.saveMap(id('redraw'), second), true);
 		assert.equal(await store.saveMap(id('redraw'), second), false, 'a second save of one version writes nothing');
+		const replayed = drawMap({ ...input, reason: 'Renamed the goal',
+			rooms: input.rooms.map((room) => room.goal ? { ...room, title: 'Write and test a recursion' } : room) }, second).value;
+		assert.equal(replayed.version, 2, 'a replayed draw of the latest map is that map');
+		assert.equal(await store.saveMap(id('redraw'), replayed), false);
 		const latest = await store.latestMap(id('redraw'), [learner]);
 		assert.equal(latest.version, 2);
 		const state = deriveMap(latest, await store.checks(id('redraw'), [learner]), []);

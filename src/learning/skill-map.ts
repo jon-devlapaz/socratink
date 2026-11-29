@@ -96,7 +96,9 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
 		if (room.id !== goal && !leadsTo(room.id, goal, doors)) problems.push(`Room "${room.id}" has no path of doors to the goal room.`);
 	}
 	if (problems.length) return { ok: false, problems };
-	return { ok: true, value: { ...parsed.output, targetLevel: parsed.output.targetLevel ?? 4, version: (previous?.version ?? 0) + 1 } };
+	const drawn = { ...parsed.output, targetLevel: parsed.output.targetLevel ?? 4, version: previous?.version ?? 0 };
+	if (previous && JSON.stringify(drawn) === JSON.stringify(previous)) return { ok: true, value: previous };
+	return { ok: true, value: { ...drawn, version: drawn.version + 1 } };
 }
 
 /** Check the tutor's judgment against the map, then apply what code knows better than
