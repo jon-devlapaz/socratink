@@ -41,9 +41,22 @@ const judge = (store, model, state, submissionId) =>
 test('no map is drawn or answer graded before the tutor shows its first skill map', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const model = fakeModel(placed);
-	assert.deepEqual(await judge(store, model, snapshot(opener), '1'), {});
+	assert.deepEqual(await judge(store, model, snapshot(opener), '1'), { map: 'waiting' }, 'logged, so a trigger that never fires shows');
 	assert.equal(model.prompts.length, 0, 'the diagnostic is not interrupted by model calls');
 	assert.equal(await store.latestMap(id, owners), undefined);
+	await store.close();
+});
+
+test('a skill map on the tutor\'s first reply, before any answer, draws nothing', async () => {
+	// The tutor's first reply in a real production eval (runs/socratink-learners-get-no-clue-to/evidence/prod-eval-after-build-4.json).
+	const firstReply = 'Topic: **Why ice floats on water**\n\n```\nTopic: Why ice floats on water                    overall: ######.... 50%\n'
+		+ '-----------------------------------------------------------------\nSubskill 1: Density & buoyancy basics              [####........]  2/5\n'
+		+ 'Subskill 2: Density change on melting/freezing     [########....]  4/5\n-----------------------------------------------------------------\n```\n\n'
+		+ 'I\'ll start by asking a few questions, one at a time, to see what you already know.\n\n**Question 1:** Why does an object float in water in general?';
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed);
+	assert.deepEqual(await judge(store, model, snapshot(['Why does ice float?', firstReply]), '1'), { map: 'waiting' });
+	assert.equal(model.prompts.length, 0);
 	await store.close();
 });
 

@@ -83,7 +83,7 @@ test('with a store, the tutor\'s first skill map draws a map and later answers a
 			const checks = await store.checks(id, owners);
 			assert.deepEqual(checks.map((check) => [check.submissionId, check.result]), [[answered, 'wrong']]);
 			assert.equal(requests.judge, 2);
-			assert.deepEqual(logged.map(({ turn, judged }) => [turn, judged]), [[1, { map: 'drawn' }], [2, { grade: 'recorded' }]],
+			assert.deepEqual(logged.map(({ turn, judged }) => [turn, judged]), [[0, { map: 'waiting' }], [1, { map: 'drawn' }], [2, { grade: 'recorded' }]],
 				'each judged turn logs its outcome and place, and nothing the learner wrote');
 			const learnerSaw = (await engine.snapshot(id)).messages.filter((m) => m.role === 'assistant').map((m) => m.text);
 			assert.deepEqual(learnerSaw, ['What makes a recursion stop?', tutorMap, 'What makes a recursion stop?'], 'judging adds nothing the learner sees');
@@ -108,7 +108,7 @@ test('a failing map call leaves the turn completed and logs an error', async () 
 		await turn(engine, settle, 'It stops at some point.');
 		assert.equal((await engine.snapshot(id)).submissions[1].outcome, 'completed');
 		assert.equal(await store.latestMap(id, owners), undefined);
-		assert.deepEqual(logged.map((record) => record.judged), [{ error: true }]);
+		assert.deepEqual(logged.map((record) => record.judged), [{ map: 'waiting' }, { error: true }]);
 	} finally { await engine.close(); await store.close(); }
 }));
 

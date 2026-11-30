@@ -103,6 +103,9 @@ describe('skill map grader', () => {
 		const map = '```text\nTopic: recursion\nbase case   [####......]  2/5\ncall stack  [##........]  1/5  <- current focus\n```';
 		assert.equal(showsSkillMap(`Here is where you stand.\n\n${map}\n\nWant to start with the base case?`), true);
 		assert.equal(showsSkillMap('You got 3/5 right, and 4/5 on the last set.'), false, 'scores in prose are not a map');
+		const live = 'Topic: **Why ice floats on water**\n\n```\nTopic: Why ice floats on water     overall: ######.... 50%\n---------\n'
+			+ 'Subskill 1: Density & buoyancy basics   [####........]  2/5\nSubskill 2: Density change on melting   [########....]  4/5\n---------\n```';
+		assert.equal(showsSkillMap(live), true, 'the live tutor\'s untagged fence, from a production eval transcript');
 		assert.equal(showsSkillMap('```text\nbase case  2/5\n```'), false, 'one bar is not a map');
 		assert.equal(showsSkillMap('```js\nconst x = 1;\n```'), false);
 	});

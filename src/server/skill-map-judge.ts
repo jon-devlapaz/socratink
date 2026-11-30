@@ -17,7 +17,9 @@ import type { SkillMapStore } from './skill-map-store.ts';
  * - After that, each answer is graded against the tutor message it answers.
  * Learner text goes only to the conversation's own model. */
 
-export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' };
+/** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
+ * waiting means the trigger never fired, as when the tutor's map looks different from what code expects. */
+export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' };
 
 export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date }): Promise<Judged> {
@@ -31,7 +33,9 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const previousMap = await store.latestMap(conversationId, [owner]);
 	const checks = await store.checks(conversationId, [owner]);
 	const proposal = checks.every((check) => check.kind === 'placement');
-	if (proposal && showsSkillMap(replyTo(submissionId)?.text ?? '')) {
+	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
+	// tutor showed guessed levels and then started its diagnostic, so it is not the diagnostic's map.
+	if (proposal && index >= 1 && showsSkillMap(replyTo(submissionId)?.text ?? '')) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
 		const drafted = await draftMap(complete, exchanges, previousMap);
 		if (!drafted.ok) return { map: 'failed' };
@@ -49,7 +53,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		}
 		return { map: previousMap ? 'redrawn' : 'drawn' };
 	}
-	if (!previousMap) return {};
+	if (!previousMap) return { map: 'waiting' };
 	const previous = snapshot.submissions[index - 1];
 	const question = previous && replyTo(previous.id);
 	if (!question) return {};
