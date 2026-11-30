@@ -7,6 +7,7 @@ import { resolveChatModel } from './inference/operator.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
+import { mountSkillMapRoute } from './server/skill-map-route.ts';
 import { createSkillMapStore } from './server/skill-map-store.ts';
 
 const target = resolveDatabaseTarget(process.env);
@@ -16,6 +17,7 @@ const skillMap = process.env.SOCRATINK_SKILL_MAP === '1' ? createSkillMapStore(t
 const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged });
 const chat = new Hono();
 
+mountSkillMapRoute(chat, skillMap);
 mountBrowserBridge(chat, engine, inference.selection);
 
 export default createApp(chat, inference);

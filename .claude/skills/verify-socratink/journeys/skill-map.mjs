@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+// Feature: skill-map (features/skill-map.md). Origin: #290 slice 2.
+// A conversation with a stored map shows a Map button; the map page shows the goal on top,
+// cleared, open, locked and unexplored rooms, help marks and room details. Needs a run
+// launched with SOCRATINK_SKILL_MAP=1. The map and checks are seeded straight into the
+// run's database, so the page is checked apart from the judge's accuracy.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
+import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
+import { journey, send, waitForReply } from '../learner.mjs';
+
+const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
+const drawn = drawMap({
+	goal: 'Recursion',
+	rooms: [
+		room('functions-return', 'Functions return values', 'Say what a call gives back to its caller'),
+		room('call-stack', 'The call stack', 'Show which calls are waiting at any moment'),
+		room('base-case', 'Base case', 'Name when a recursion stops'),
+		room('recursive-case', 'Recursive case', 'Shrink a problem toward the base case'),
+		room('tracing', 'Tracing a recursion', 'Follow each call down to the base case and each return back up'),
+		room('lists', 'Recursion on lists', 'Process a list as its head and the rest'),
+		room('tree-shapes', 'Tree shapes', 'Describe a tree as a node and its subtrees'),
+		room('tree-depth', 'Tree depth', 'Find how deep a tree goes'),
+		room('walk-tree', 'Walk a tree recursively', 'Write a function that visits every node of a tree', true),
+	],
+	doors: [
+		{ from: 'functions-return', to: 'base-case' }, { from: 'functions-return', to: 'recursive-case' },
+		{ from: 'call-stack', to: 'recursive-case' }, { from: 'base-case', to: 'tracing' },
+		{ from: 'base-case', to: 'lists' }, { from: 'recursive-case', to: 'lists' },
+		{ from: 'tracing', to: 'tree-shapes' }, { from: 'lists', to: 'tree-depth' },
+		{ from: 'tree-shapes', to: 'walk-tree' }, { from: 'tree-depth', to: 'walk-tree' },
+	],
+});
+assert.equal(drawn.ok, true, JSON.stringify(drawn.problems));
+const map = drawn.value;
+// Four counting answers clear a room (one level per check); an aided answer marks help and counts toward 3 only.
+const answers = [
+	...['functions-return', 'base-case'].flatMap((roomId) => [0, 1, 2, 3].map(() => ({ roomId }))),
+	{ roomId: 'call-stack', aided: true }, ...[0, 1, 2, 3].map(() => ({ roomId: 'call-stack' })),
+	{ roomId: 'recursive-case', aided: true },
+];
+
+async function seed(state, conversationId) {
+	const store = createSqliteSkillMapStore(join(state.appDir, '.cache/socratink/local.db'));
+	try {
+		await store.saveMap(conversationId, map);
+		const checks = [];
+		for (const [turn, fields] of answers.entries()) {
+			const made = recordCheck({ kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free', ...fields },
+				{ map, checks, reveals: [], submissionId: `seed-${turn}`, callId: `seed-${turn}`, turn: 100 + turn, at: new Date().toISOString() });
+			assert.equal(made.ok, true, JSON.stringify(made.problems));
+			checks.push(made.value);
+			await store.recordCheck(conversationId, made.value);
+		}
+	} finally {
+		await store.close();
+	}
+}
+
+await journey('skill-map', async ({ state, newLearner, record, shot }) => {
+	for (const viewport of [{ width: 1440, height: 1080 }, { width: 390, height: 844 }]) {
+		const size = `${viewport.width}x${viewport.height}`;
+		const learner = await newLearner({ viewport });
+		const tab = await learner.newTab();
+		await send(tab, 'Teach me recursion');
+		await waitForReply(tab);
+		const beforeMap = await tab.locator('#map-trigger').count();
+		const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
+		await seed(state, conversationId);
+		await tab.reload();
+		await tab.locator('#map-trigger').waitFor();
+		await shot(tab, `${size}-1-chat`);
+
+		await tab.locator('#map-trigger').click();
+		const dialog = tab.locator('#skill-map-dialog');
+		await dialog.locator('.skill-map-graph').waitFor();
+		await tab.waitForTimeout(400); // the dialog fades in over 200ms
+		const summary = await dialog.locator('#skill-map-summary').textContent();
+		const named = await dialog.locator('.skill-map-node-button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')));
+		const unexplored = await dialog.locator('[role="img"][aria-label="Unexplored room"]').count();
+		const pageText = await dialog.textContent();
+		const details = await dialog.locator('.skill-map-details').textContent();
+		await shot(tab, `${size}-2-map`);
+
+		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
+		const lockedDetails = await dialog.locator('.skill-map-details').textContent();
+		await dialog.locator('.skill-map-details').scrollIntoViewIfNeeded();
+		await shot(tab, `${size}-3-locked-room`);
+
+		await tab.keyboard.press('Escape');
+		await dialog.waitFor({ state: 'detached' });
+		const focusBack = await tab.evaluate(() => document.activeElement?.id);
+
+		record(size, { beforeMap, summary, named, unexplored, details, lockedDetails, focusBack });
+		assert.equal(beforeMap, 0, 'no Map button before a map exists');
+		assert.equal(summary, '3 of 9 rooms cleared. 2 doors are open.');
+		assert.equal(named[0], 'Walk a tree recursively, goal, unexplored, level 0 of 5', 'the goal is first and named');
+		assert.ok(named.includes('Recursive case, you are here, open door, level 1 of 5, had help'), named.join(' | '));
+		assert.ok(named.includes('The call stack, cleared, level 4 of 5, had help'), named.join(' | '));
+		assert.equal(unexplored, 1, 'one room is past the frontier');
+		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
+		assert.match(details, /^You are hereRecursive case.*Level1 of 5, heard of it.*You had help in this room\.$/);
+		assert.match(lockedDetails, /Opens when you clear Recursive case\.$/);
+		assert.equal(focusBack, 'map-trigger', 'closing the map returns focus to the Map button');
+	}
+});

@@ -8,6 +8,7 @@ import { requireElement } from './dom.ts';
 import './styles.css';
 import './menu.css';
 import './history.css';
+import './skill-map.css';
 import './feedback.css';
 import './transcript.css';
 import './reveal-mark.css';

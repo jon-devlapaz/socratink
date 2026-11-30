@@ -6,13 +6,17 @@ import { FeedbackDialog } from './feedback.tsx';
 import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
+import { SkillMapDialog } from './skill-map.tsx';
+import { fetchSkillMap } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
 import wordmark from './brand-wordmark.png';
 
 type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
-type DialogPage = 'history' | 'start-over' | 'feedback';
+type DialogPage = 'history' | 'start-over' | 'feedback' | 'map';
+/** The map is drawn beside the tutor after a turn ends, so look again once, a little later. */
+const mapLookAgainMs = 8000;
 
 type ChatPageProps = {
 	startChat?: (
@@ -33,6 +37,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [startOverDisabled, setStartOverDisabled] = useState(true);
 	const [startOverDescription, setStartOverDescription] = useState('');
 	const [navigationError, setNavigationError] = useState(false);
+	const [hasMap, setHasMap] = useState(false);
 	const brand = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
@@ -49,6 +54,18 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			mounted?.dispose();
 		};
 	}, [startChat]);
+	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
+	useEffect(() => {
+		if (!session || hasMap) return;
+		let active = true;
+		const look = () => fetchSkillMap(session.conversationId).then((map) => { if (active && map) setHasMap(true); }, () => {});
+		void look();
+		const again = setTimeout(look, mapLookAgainMs);
+		return () => {
+			active = false;
+			clearTimeout(again);
+		};
+	}, [session, content.history, hasMap]);
 	const openMenu = () => {
 		if (!session) return;
 		skipMenuFocus.current = false;
@@ -98,6 +115,11 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							<img className="brand-name" src={wordmark} alt="" />
 							<span className="sr-only">Open menu</span>
 						</Button>
+						{hasMap && (
+							<Button type="button" variant="ghost" id="map-trigger" aria-haspopup="dialog" onClick={() => openDialog('map')}>
+								Map
+							</Button>
+						)}
 					</div>
 				</header>
 				<ConversationLayout {...content} />
@@ -176,6 +198,14 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					</div>
 				</DialogContent>
 			</Dialog>
+			{session && hasMap && (
+				<SkillMapDialog
+					open={layer === 'map'}
+					conversationId={session.conversationId}
+					onClose={closeDialog}
+					onCloseFocus={() => document.getElementById('map-trigger')?.focus()}
+				/>
+			)}
 			{feedbackToken && session && (
 				<FeedbackDialog
 					open={layer === 'feedback'}
