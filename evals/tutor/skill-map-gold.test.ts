@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { callBound, compareGold, draftGold, gradeGold, loadGold, parseGold, type GoldConversation } from './skill-map-gold.ts';
+import { callBound, compareGold, draftGold, gradeGold, loadGold, parseGold, retryOnce, type GoldConversation } from './skill-map-gold.ts';
 
 const conversations = await loadGold();
 const goldFile = fileURLToPath(new URL('../skill-map/gold/gold-recursion-01.json', import.meta.url));
@@ -106,6 +106,40 @@ test('a reply that is never valid JSON is an invalid reply, not a skip', async (
 	assert.equal(report.summary.buckets['invalid reply'], graded);
 });
 
+test('a call that fails keeps its reason, and the run keeps every other turn', async () => {
+	const failing = 'It would get to the answer faster';
+	const report = await gradeGold(async (prompt) => {
+		if (prompt.includes(failing)) throw new Error('The skill map call did not complete (error: 503 Service Unavailable).');
+		return echo(prompt);
+	}, conversations, 1);
+	assert.equal(report.summary.items, learnerGolds(conversations).length, 'every turn is still in the report');
+	assert.equal(report.summary.buckets['call failed'], 1);
+	assert.equal(report.summary.right, report.summary.items - 1, 'the turns that were graded still score');
+	const failed = report.items.find((item) => item.bucket === 'call failed');
+	assert.equal(failed?.id, 'gold-recursion-01#5');
+	assert.match(failed?.majority.error ?? '', /503 Service Unavailable/u);
+});
+
+test('a failed call is tried once more, and a second failure keeps its own reason', async () => {
+	const lines: string[] = [];
+	const waits: number[] = [];
+	const options = { wait: async (ms: number) => { waits.push(ms); }, log: (line: string) => { lines.push(line); } };
+	let calls = 0;
+	const once = retryOnce(async () => {
+		calls += 1;
+		if (calls === 1) throw new Error('first: 429 Too Many Requests.');
+		return 'reply';
+	}, options);
+	assert.equal(await once('prompt'), 'reply');
+	assert.deepEqual([calls, waits.length], [2, 1]);
+	assert.match(lines.join('\n'), /429 Too Many Requests\. Trying it once more/u);
+	let tries = 0;
+	await assert.rejects(retryOnce(async () => { tries += 1; throw new Error(`attempt ${tries}: 503`); }, options)('prompt'), /attempt 2: 503/u);
+	assert.equal(tries, 2, 'never a third try');
+	assert.equal(await retryOnce(async () => 'fine', options)('prompt'), 'fine');
+	assert.equal(waits.length, 2, 'a call that succeeds first time never waits');
+});
+
 test('comparing two results counts fixed and broken items and applies the gates', async () => {
 	const correct = await gradeGold(async (prompt) => {
 		const gold = turnOf(prompt).gold;
@@ -141,5 +175,5 @@ test('the runner refuses to call a model without --live and prints the call coun
 	});
 	assert.equal(code, 2);
 	assert.match(stdout, new RegExp(`at most ${callBound(conversations, 'grade')} model calls plus one route check[\\s\\S]*Add --live to run it`, 'u'));
-	assert.equal(callBound(conversations, 'grade'), learnerGolds(conversations).filter(({ first }) => !first).length * 2 * 3);
+	assert.equal(callBound(conversations, 'grade'), learnerGolds(conversations).filter(({ first }) => !first).length * 2 * 2 * 3);
 });

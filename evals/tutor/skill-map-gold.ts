@@ -169,10 +169,27 @@ function snapshotThrough(conversation: GoldConversation, ordinal: number): Snaps
 	return { revision: 1, submissions, messages };
 }
 
-type Judgment = { outcome: 'recorded' | 'skipped' | 'failed' | 'unasked'; check?: Check };
+/** `error` is a call that failed twice, with the provider's reason; the turn is not graded. */
+type Judgment = { outcome: 'recorded' | 'skipped' | 'failed' | 'unasked' | 'error'; check?: Check; error?: string };
+
+/** A call that throws is tried once more after a short wait. The first reason goes to the log; a
+ * second failure rejects with its own reason. */
+export function retryOnce(complete: Complete, { wait = (ms: number) => new Promise((done) => setTimeout(done, ms)),
+	log = (line: string) => console.error(line) } = {}): Complete {
+	return async (prompt) => {
+		try {
+			return await complete(prompt);
+		} catch (error) {
+			log(`A grader call failed: ${(error as Error).message} Trying it once more.`);
+			await wait(2_000);
+			return complete(prompt);
+		}
+	};
+}
 
 /** One pass over a conversation: a fresh store seeded with the frozen map, then the judge on each
- * learner turn in order, as the app runs it. */
+ * learner turn in order, as the app runs it. A turn whose call fails is kept as an error and the
+ * pass goes on, as the app's judge does, so one failed call never discards the graded turns. */
 async function judgeConversation(complete: Complete, conversation: GoldConversation): Promise<Judgment[]> {
 	const store = createSqliteSkillMapStore(':memory:');
 	const conversationId = `gold:${conversation.id}`;
@@ -180,7 +197,13 @@ async function judgeConversation(complete: Complete, conversation: GoldConversat
 	const judgments: Judgment[] = [];
 	for (let ordinal = 0; ordinal < learnerTurns(conversation).length; ordinal += 1) {
 		const submissionId = String(ordinal + 1);
-		const judged = await judgeSubmission({ store, complete, conversationId, snapshot: snapshotThrough(conversation, ordinal), submissionId });
+		let judged;
+		try {
+			judged = await judgeSubmission({ store, complete, conversationId, snapshot: snapshotThrough(conversation, ordinal), submissionId });
+		} catch (error) {
+			judgments.push({ outcome: 'error', error: (error as Error).message });
+			continue;
+		}
 		const grade = judged.grade;
 		if (judged.map || grade === 'already') throw new Error(`${conversation.id}: the judge found no seeded map or a stored check; the run store is wrong.`);
 		const check = grade === 'recorded'
@@ -192,9 +215,10 @@ async function judgeConversation(complete: Complete, conversation: GoldConversat
 }
 
 /** In the order the plan lists them, plus two it lacks so every miss has one: the judge marking
- * help the gold has not, and a misconception present on one side only. A miss goes in the first that fits. */
+ * help the gold has not, and a misconception present on one side only. A miss goes in the first that
+ * fits. "call failed" is a provider failure, not a grading mistake. */
 const buckets = ['non-answer graded', 'false credit', 'hint not counted', 'answer skipped', 'wrong result', 'wrong room',
-	'unprompted wrong', 'kind wrong', 'help invented', 'misconception wrong', 'invalid reply'] as const;
+	'unprompted wrong', 'kind wrong', 'help invented', 'misconception wrong', 'invalid reply', 'call failed'] as const;
 type Bucket = typeof buckets[number];
 const fields = ['roomId', 'result', 'aided', 'unprompted', 'kind', 'misconception'] as const;
 type Field = typeof fields[number];
@@ -208,6 +232,7 @@ function agrees(gold: Answer, check: Check, field: Field): boolean {
 
 function bucketOf(gold: Gold, judgment: Judgment): Bucket | undefined {
 	const check = judgment.check;
+	if (judgment.outcome === 'error') return 'call failed';
 	if (!gold.answer) return check ? 'non-answer graded' : judgment.outcome === 'failed' ? 'invalid reply' : undefined;
 	if (!check) return judgment.outcome === 'failed' ? 'invalid reply' : 'answer skipped';
 	if (check.result === 'correct' && gold.result !== 'correct') return 'false credit';
@@ -316,9 +341,9 @@ export async function draftGold(complete: Complete, conversations: readonly Gold
 	return runs.flat();
 }
 
-/** At most two attempts per call. The judge never grades a first learner turn, which answers nothing. */
+/** At most two attempts per call, and a failed attempt is tried once more. The judge never grades a first learner turn, which answers nothing. */
 export function callBound(conversations: readonly GoldConversation[], mode: 'grade' | 'draft'): number {
-	return conversations.reduce((sum, conversation) => sum + (learnerTurns(conversation).length - (mode === 'grade' ? 1 : 0)) * 2, 0) * repeats;
+	return conversations.reduce((sum, conversation) => sum + (learnerTurns(conversation).length - (mode === 'grade' ? 1 : 0)) * 2 * 2, 0) * repeats;
 }
 
 function printReport({ summary, items, levels }: GoldReport): void {
@@ -328,7 +353,11 @@ function printReport({ summary, items, levels }: GoldReport): void {
 	for (const field of fields) console.log(`${field.padEnd(14)} ${share(summary.fields[field])}`);
 	console.log('\nMisses by bucket');
 	for (const bucket of buckets) if (summary.buckets[bucket]) console.log(`${bucket.padEnd(20)} ${summary.buckets[bucket]}`);
-	for (const item of items) if (item.bucket || item.flipped) console.log(`  ${item.id}: ${item.bucket ?? 'right'}${item.flipped ? ', flipped' : ''}`);
+	for (const item of items) {
+		const error = item.majority.error ? ` (${item.majority.error})` : '';
+		if (item.bucket || item.flipped) console.log(`  ${item.id}: ${item.bucket ?? 'right'}${error}${item.flipped ? ', flipped' : ''}`);
+	}
+	if (summary.buckets['call failed']) console.log('A "call failed" item is a provider failure, not a grading mistake. Rerun before comparing.');
 	console.log(`\nRooms whose level differs from the gold replay: ${summary.levels.differ}/${summary.levels.rooms}`);
 	for (const { conversation, rooms } of levels) {
 		for (const room of rooms) if (room.gold !== room.judge) console.log(`  ${conversation} ${room.roomId}: gold ${room.gold}, judge ${room.judge}`);
@@ -370,7 +399,7 @@ async function main() {
 	const routeProblem = await modelRouteProblem(config);
 	if (routeProblem) throw new Error(`${routeProblem}\nNothing was graded.`);
 	const startedAt = new Date().toISOString();
-	const complete = completeWith(config);
+	const complete = retryOnce(completeWith(config));
 	const output = mode === 'draft' ? { drafts: await draftGold(complete, conversations) } : await gradeGold(complete, conversations);
 	if ('drafts' in output) {
 		for (const run of output.drafts) {

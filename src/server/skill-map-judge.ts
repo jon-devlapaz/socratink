@@ -59,7 +59,10 @@ export function completeWith(config: ModelConfig): Complete {
 		const reply = await openAICompletionsApi().streamSimple(model,
 			normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
 			{ apiKey: config.apiKey, maxTokens: model.maxTokens, signal: AbortSignal.timeout(60_000) }).result();
-		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') throw new Error('The skill map call did not complete.');
+		// The provider's reason, never the prompt: the app logs only that a judge call failed.
+		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
+			throw new Error(`The skill map call did not complete (${reply.stopReason}: ${reply.errorMessage ?? 'no reason given'}).`);
+		}
 		return reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('');
 	};
 }
