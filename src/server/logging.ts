@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { appConfig } from '../config/app.config.ts';
-import type { FailureDetail, TurnRecord } from './durable/contract.ts';
+import type { FailureDetail, JudgeRecord, TurnRecord } from './durable/contract.ts';
 
 /** Every category the runtime monitor may name. A category is a fixed word, never learner text. */
 export const failureCategories = ['submission_failed', 'submission_recovery', 'request_failed', 'conversation_index_failed',
@@ -26,6 +26,12 @@ function sessionHash(conversationId: string): string {
 const turnErrors: Partial<Record<TurnRecord['status'], string>> = {
 	failed: 'model_request_failed', error: 'engine_error', interrupted: 'execution_stopped', unsettled: 'no_settlement',
 };
+
+/** One line per judged turn, with outcomes only (#290). */
+export function logJudged(record: JudgeRecord): void {
+	console.log(JSON.stringify({ event: 'socratink_skill_map', session: sessionHash(record.conversationId),
+		submission: record.submissionId, ...record.judged }));
+}
 
 export function logTurn(turn: TurnRecord): void {
 	const error = turnErrors[turn.status];

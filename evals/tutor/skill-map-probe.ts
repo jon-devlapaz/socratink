@@ -11,6 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import type { Check, SkillMap } from '../../src/learning/skill-map.ts';
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
+import type { JudgeRecord } from '../../src/server/durable/contract.ts';
 import { createSqliteSkillMapStore, type SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { cardOf, textOf } from './checks.ts';
 import { runEval, type ScenarioResult } from './run.ts';
@@ -55,12 +56,14 @@ function questionOf(reply: Turn['reply']): string {
 }
 
 type ProbeGrade = { run: number; answer: number; expected: Check['result']; question: string; graded: boolean;
-	result?: Check['result']; roomId?: string; misconception?: string };
+	result?: Check['result']; roomId?: string; misconception?: string;
+	/** What judging logged for this turn, such as grade: skipped or failed, or error. */
+	judged?: JudgeRecord['judged'] };
 export type ProbeConversation = { run: number; map?: SkillMap; grades: ProbeGrade[] };
 
 /** The map and checks the engine stored for one conversation, each check beside its answer. A
  * check's turn is its submission's place in the conversation, which is the turn's place here. */
-export async function readConversation(store: SkillMapStore, result: ScenarioResult): Promise<ProbeConversation> {
+export async function readConversation(store: SkillMapStore, result: ScenarioResult, logged: readonly JudgeRecord[] = []): Promise<ProbeConversation> {
 	const conversationId = `learner:tutor-eval-${result.scenario}-${result.run}`;
 	const map = await store.latestMap(conversationId, ['learner']);
 	const checks = await store.checks(conversationId, ['learner']);
@@ -68,8 +71,9 @@ export async function readConversation(store: SkillMapStore, result: ScenarioRes
 		const answer = Number(turn.step);
 		if (!(answer >= 1)) return [];
 		const check = checks.findLast((entry) => entry.turn === position);
+		const judged = logged.findLast((record) => record.conversationId === conversationId && record.turn === position)?.judged;
 		return [{ run: result.run, answer, expected: probeAnswers[answer - 1]!.result, question: questionOf(result.turns[position - 1]?.reply),
-			graded: !!check, ...(check ? { result: check.result, roomId: check.roomId, ...(check.misconception ? { misconception: check.misconception } : {}) } : {}) }];
+			graded: !!check, ...(judged ? { judged } : {}), ...(check ? { result: check.result, roomId: check.roomId, ...(check.misconception ? { misconception: check.misconception } : {}) } : {}) }];
 	});
 	return { run: result.run, ...(map ? { map } : {}), grades };
 }
@@ -105,13 +109,15 @@ async function main() {
 	console.log(`Model (tutor, map and grader): ${config.modelId}`);
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
+		const logged: JudgeRecord[] = [];
 		const results: ScenarioResult[] = await runEval({ scenarios: [probeScenario()], runs, resolveModel: async () => config, skillMap: store,
+			logJudged: (record) => logged.push(record),
 			onResult: (entry) => console.log(`run ${entry.run}: ${entry.turns.length} turn(s), ${entry.checks.filter((c) => c.status === 'fail').length} failed reply check(s)`) });
-		const conversations = await Promise.all(results.map((result) => readConversation(store, result)));
+		const conversations = await Promise.all(results.map((result) => readConversation(store, result, logged)));
 		for (const conversation of conversations) {
 			console.log(`\nrun ${conversation.run} map: ${conversation.map ? conversation.map.rooms.map((room) => room.id).join(', ') : 'none'}`);
 			for (const grade of conversation.grades) {
-				console.log(`  answer ${grade.answer}: expected ${grade.expected}, got ${grade.graded ? `${grade.result} on ${grade.roomId}` : 'no check'}`);
+				console.log(`  answer ${grade.answer}: expected ${grade.expected}, got ${grade.graded ? `${grade.result} on ${grade.roomId}` : `no check (${JSON.stringify(grade.judged ?? 'nothing logged')})`}`);
 			}
 		}
 		const summary = summarizeProbe(conversations);

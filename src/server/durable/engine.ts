@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type Engine, type EngineOptions, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
+import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
@@ -121,8 +121,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	}
 	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore) {
+		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
+		const log = (judged: JudgeRecord['judged']) => bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged }));
 		const judging = options.resolveModel(id).then((config) => judgeSubmission({ store, complete: completeWith(config),
-			conversationId: id, snapshot, submissionId })).then(() => {}, () => {});
+			conversationId: id, snapshot, submissionId })).then(log, () => log({ error: true }));
 		bestEffort(() => options.keepAlive?.(judging));
 	}
 	async function recover(id: string) {
