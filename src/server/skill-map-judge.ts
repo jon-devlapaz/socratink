@@ -10,8 +10,9 @@ import type { SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
  * (#290 slice 3), beside the tutor and never inside it: the tutor's prompt and tools are unchanged.
- * - The map is drawn only once the tutor shows its own first skill map, which the skill does after
- *   the diagnostic. The diagnostic answers become placement checks, only for the rooms they tested.
+ * - The map is drawn once the tutor shows its own first skill map, which the skill does after the
+ *   diagnostic, or, if it never does, after the learner's `mapAfterAnswers`th reply. The diagnostic
+ *   answers become placement checks, only for the rooms they tested.
  * - While the map is still a proposal (no practice answer graded yet), a tutor reply that shows a
  *   skill map again re-draws it, as when the learner asked to change the plan.
  * - After that, each answer is graded against the tutor message it answers.
@@ -20,6 +21,11 @@ import type { SkillMapStore } from './skill-map-store.ts';
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
  * waiting means the trigger never fired, as when the tutor's map looks different from what code expects. */
 export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' };
+
+/** A dogfood run on the hosted tutor went 13 turns without the tutor showing its map, so the learner
+ * never got one. A diagnostic is usually three to five questions, so after this many learner replies
+ * past the opening message the map is drawn anyway. */
+const mapAfterAnswers = 4;
 
 export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date }): Promise<Judged> {
@@ -35,7 +41,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const proposal = checks.every((check) => check.kind === 'placement');
 	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
 	// tutor showed guessed levels and then started its diagnostic, so it is not the diagnostic's map.
-	if (proposal && index >= 1 && showsSkillMap(replyTo(submissionId)?.text ?? '')) {
+	const overdue = !previousMap && index >= mapAfterAnswers;
+	if (proposal && index >= 1 && (overdue || showsSkillMap(replyTo(submissionId)?.text ?? ''))) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
 		const drafted = await draftMap(complete, exchanges, previousMap);
 		if (!drafted.ok) return { map: 'failed' };

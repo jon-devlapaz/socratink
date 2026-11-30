@@ -103,3 +103,17 @@ test('a goal that is still unclear, a failed turn and a non-learner conversation
 	assert.equal(await store.latestMap(id, owners), undefined);
 	await store.close();
 });
+
+test('if the tutor never shows its map, the map is drawn after the fourth reply past the opener', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed);
+	const plain = (n) => [`Answer ${n}.`, `Question ${n + 1}?`];
+	const turns = [opener, plain(1), plain(2), plain(3)];
+	assert.deepEqual(await judge(store, model, snapshot(...turns), '4'), { map: 'waiting' }, 'three replies is still the diagnostic');
+	assert.equal(model.prompts.length, 0);
+	assert.deepEqual(await judge(store, model, snapshot(...turns, plain(4)), '5'), { map: 'drawn' });
+	assert.equal(model.prompts.length, 1);
+	assert.match(model.prompts[0], /Turn 5\nLearner: Answer 4\./);
+	assert.deepEqual(await judge(store, model, snapshot(...turns, plain(4), plain(5)), '6'), { grade: 'recorded' }, 'drawn once, then graded');
+	await store.close();
+});

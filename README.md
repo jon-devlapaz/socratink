@@ -58,7 +58,8 @@ unconfigured: `/healthz` returns 503 and a send is refused with
 `inference_unconfigured`. Non-Vercel runs keep the `JON_LOCAL_*` settings.
 
 `SOCRATINK_SKILL_MAP=1` turns on skill map judging (#290): once the tutor shows
-its first skill map after the diagnostic, an extra model call drafts the map, and
+its first skill map after the diagnostic (or after the learner's fourth reply, if
+it never does), an extra model call drafts the map, and
 after that one extra call grades each answer. Once a map
 exists, the header shows a Map button that opens the learner's map. It is off when
 unset.
