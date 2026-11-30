@@ -57,12 +57,19 @@ export function guestTurnGateMiddleware(options: {
 }): MiddlewareHandler {
 	return async (context, next) => {
 		if (context.req.method !== 'POST') return next();
-		if (context.req.path.endsWith('/abort')) return next();
 
 		const session = await readSession(context, options.secret, options.authDb);
 		if (!session || session.kind === 'registered') return next();
 
 		const count = await readGuestTurnCount(context, options.secret);
+		if (context.req.path.endsWith('/abort')) {
+			await next();
+			// A canceled reply was admitted, so it counted. A Cancel that stopped it
+			// gives the turn back; the tutor never sees that turn again (#124).
+			const result = context.res.ok ? await context.res.clone().json().catch(() => null) : null;
+			if (result?.aborted === true && count > 0) await writeGuestTurns(context, count - 1, options.secret);
+			return;
+		}
 		if (count >= guestTurnLimit) {
 			const graceLeft = count < guestTurnLimit + guestCardGrace;
 			if (!graceLeft) return context.json({ error: guestTurnLimitError }, 403);
@@ -75,13 +82,16 @@ export function guestTurnGateMiddleware(options: {
 		// Only a send the tutor admitted is a turn. A busy, invalid or failed
 		// send leaves the allowance as it was (#124).
 		if (context.res.status !== 202) return;
-		const updated = count + 1;
-		await setSignedCookie(context, guestTurnsCookieName, String(updated), options.secret, {
-			path: '/',
-			httpOnly: true,
-			sameSite: 'Lax',
-			secure: sessionUsesSecureCookie(process.env),
-		});
-		context.header(guestTurnsHeader, String(updated));
+		await writeGuestTurns(context, count + 1, options.secret);
 	};
+}
+
+async function writeGuestTurns(context: Context, count: number, secret: string): Promise<void> {
+	await setSignedCookie(context, guestTurnsCookieName, String(count), secret, {
+		path: '/',
+		httpOnly: true,
+		sameSite: 'Lax',
+		secure: sessionUsesSecureCookie(process.env),
+	});
+	context.header(guestTurnsHeader, String(count));
 }

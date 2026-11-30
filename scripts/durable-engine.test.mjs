@@ -132,6 +132,40 @@ test('cross-instance cancellation persists and does not abort the next admission
 	} finally { await first.close(); await second.close(); }
 }));
 
+test('a canceled turn stays out of the tutor\'s context for every later turn (#124)', async () => fixture(async ({ requests, responses, options }) => {
+	const engine = await openEngine(options);
+	const id = 'learner:cancel-context';
+	const userTexts = (messages) => messages.filter((message) => message.role === 'user').map((message) => JSON.stringify(message.content));
+	const assistantTexts = (messages) => messages.filter((message) => message.role === 'assistant').map((message) => JSON.stringify(message));
+	try {
+		await engine.submit(id, 'Kept question.');
+		await until(async () => responses.length, (value) => value === 1);
+		finish(responses[0], 'Kept reply.');
+		await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome === 'completed');
+		const stopped = await engine.submit(id, 'Canceled question.');
+		await until(() => engine.snapshot(id), (value) => !!value.messages[3]?.reasoning);
+		chunk(responses[1], { content: 'Partial canceled reply.' });
+		await until(() => engine.snapshot(id), (value) => value.messages[3]?.text === 'Partial canceled reply.');
+		assert.equal(await engine.abort(id, stopped), true);
+		await until(() => engine.snapshot(id), (value) => value.submissions[1]?.outcome === 'aborted');
+		for (const [index, text] of [[2, 'Next question.'], [3, 'Later question.']]) {
+			await engine.submit(id, text);
+			await until(async () => responses.length, (value) => value === index + 1);
+			finish(responses[index]);
+			await until(() => engine.snapshot(id), (value) => value.submissions[index]?.outcome === 'completed');
+			const sent = requests[index];
+			assert.ok(userTexts(sent).some((content) => content.includes('Kept question.')), 'a completed turn stays');
+			assert.ok(assistantTexts(sent).some((content) => content.includes('Kept reply.')), 'a completed reply stays');
+			assert.ok(userTexts(sent).some((content) => content.includes(text)));
+			assert.equal(JSON.stringify(sent).includes('Canceled question.'), false, 'the canceled message is not sent');
+			assert.equal(JSON.stringify(sent).includes('Partial canceled reply.'), false, 'the canceled reply is not sent');
+		}
+		const saved = await engine.snapshot(id);
+		assert.equal(saved.messages.find((message) => message.submissionId === stopped && message.role === 'user').text, 'Canceled question.',
+			'the learner still sees what they canceled');
+	} finally { await engine.close(); }
+}));
+
 test('a late Cancel for a settled reply leaves the next reply from another tab running', async () => fixture(async ({ responses, options }) => {
 	const background = [];
 	const first = await openEngine({ ...options, keepAlive: (work) => background.push(work) });

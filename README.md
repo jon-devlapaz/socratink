@@ -137,6 +137,9 @@ appears on the run page. `--only a,b` picks scenarios (default `all`, the ones
 every ref shares), `--runs` takes 1 to 5 (default 3), `--ref` names another
 pushed ref, and `--no-wait` returns after printing the link. It refuses a ref
 that is not on GitHub or differs from your local copy.
+`--suite skill-map-gold` runs the skill map gold set (`evals/tutor/skill-map-gold.ts`,
+3 repeats; the log starts with its most model calls) instead of the tutor scenarios, and
+with `--compare` the summary shows the two results' fixed and broken items and gates.
 
 One-time setup, done once by Jon: create an AI Gateway API key in Vercel (team
 settings, AI Gateway, API keys; a 1-year expiry and a monthly budget), then
@@ -185,8 +188,9 @@ pages or truncated messages.
 Enable email notifications for failed Actions runs in your GitHub settings.
 The application logs constant failure categories for failed chat submissions
 and recovery failures, including failures after an HTTP 202 admission. The
-monitor publishes counts. For each failed read, `readFailureReasons` lists a
-fixed reason, such as `runtime: invalid JSON` or `requests: non-OK HTTP status`.
+monitor publishes counts. A read that gets a busy (429) or server (5xx) answer is
+retried once after one second. For each failed read, `readFailureReasons` lists a
+fixed reason, such as `runtime: invalid JSON` or `requests: non-OK HTTP status 503`.
 If no read fails, the monitor omits this field. `failures` counts each fixed
 category from the app's `socratink_failure` lines, such as
 `conversation_index_failed` (a History write failed) or `repeated_send` (the same

@@ -39,7 +39,7 @@ describe('checkRuntimeLogs', () => {
 		['wrong project', output([row([], { projectId: 'prj_other' })]), output(), { readFailures: 1, readFailureReasons: ['runtime: record validation'] }],
 		['unexpected log level', output([row([log(privateText, { level: 'unknown' })])]), output(), { readFailures: 1, readFailureReasons: ['runtime: record validation'] }],
 		['wrong HTTP filter', output(), output([row([], { statusCode: 200 })]), { readFailures: 1, readFailureReasons: ['requests: record validation'] }],
-		['HTTP permission failure', output(), output(), { readFailures: 2, readFailureReasons: ['runtime: non-OK HTTP status', 'requests: non-OK HTTP status'] }, { status: 403 }],
+		['HTTP permission failure', output(), output(), { readFailures: 2, readFailureReasons: ['runtime: non-OK HTTP status 403', 'requests: non-OK HTTP status 403'] }, { status: 403 }],
 		['network failure', output(), output(), { readFailures: 2, readFailureReasons: ['runtime: request rejected', 'requests: request rejected'] }, { network: true }],
 		['missing token sends no request', output(), output(), { readFailures: 2, readFailureReasons: ['runtime: missing credentials', 'requests: missing credentials'] }, { VERCEL_TOKEN: '' }],
 		['explicit preview', output([row([log()], { deploymentId: 'dpl_synthetic', environment: 'preview' })]), output(), { runtimeErrors: 1 }, { MONITOR_PREVIEW_DEPLOYMENT: 'dpl_synthetic' }],
@@ -98,7 +98,7 @@ describe('runtime-monitor command', () => {
 		checkMonitorCommand('scripts/runtime-monitor.mjs', {
 			env: { VERCEL_TOKEN: 'synthetic-monitor-token' },
 			preload: 'globalThis.fetch = async () => new Response("PRIVATE response: denied!", { status: 503 });',
-			counts: { ...counts, readFailures: 2, readFailureReasons: ['runtime: non-OK HTTP status', 'requests: non-OK HTTP status'] }, exitCode: 1,
+			counts: { ...counts, readFailures: 2, readFailureReasons: ['runtime: non-OK HTTP status 503', 'requests: non-OK HTTP status 503'] }, exitCode: 1,
 		});
 	});
 	it('a missing token', () => {
