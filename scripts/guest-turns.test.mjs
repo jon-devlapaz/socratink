@@ -195,3 +195,49 @@ test(`past the limit, only answers to an open card are admitted, for ${guestCard
 		assert.equal(received.length, guestTurnLimit + 1 + guestCardGrace);
 	});
 });
+
+test('a Cancel that stops a reply gives its guest turn back, once (#124)', async () => {
+	await withAuthDb(async (authDb) => {
+		const app = new Hono();
+		mountSessionRoutes(app, { secret: testSecret, authDb });
+		app.use(`${appConfig.chatAgentPath}/*`, guestTurnGateMiddleware({ secret: testSecret, authDb }));
+		const pending = new Set();
+		app.post(`${appConfig.chatAgentPath}/:id/abort`, async (context) => {
+			const { submissionId } = await context.req.json();
+			if (submissionId === 'broken') return context.json({ aborted: true }, 500);
+			return context.json({ aborted: pending.delete(submissionId) });
+		});
+		app.post(`${appConfig.chatAgentPath}/:id`, async (context) => {
+			const submissionId = String(pending.size + 100);
+			pending.add(submissionId);
+			return context.json({ submissionId }, 202);
+		});
+		const session = await app.request(appConfig.sessionPath, { method: 'POST' });
+		const { userId } = await session.json();
+		let cookie = cookiePairFromResponse(session);
+		const path = `${appConfig.chatAgentPath}/${userId}:cancel`;
+		const post = async (suffix, body) => {
+			const response = await app.request(path + suffix, {
+				method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body),
+			});
+			cookie = mergeCookies(response, cookie);
+			return response;
+		};
+		assert.equal((await post('', { kind: 'user', body: 'kept' })).headers.get(guestTurnsHeader), '1');
+		pending.clear();
+		const sent = await post('', { kind: 'user', body: 'canceled' });
+		assert.equal(sent.headers.get(guestTurnsHeader), '2');
+		const { submissionId } = await sent.json();
+
+		const stopped = await post('/abort', { submissionId });
+		assert.deepEqual(await stopped.json(), { aborted: true });
+		assert.equal(stopped.headers.get(guestTurnsHeader), '1', 'the canceled turn is given back');
+
+		for (const target of [submissionId, 'settled', 'broken']) {
+			const late = await post('/abort', { submissionId: target });
+			assert.equal(late.headers.get(guestTurnsHeader), null, `no refund for ${target}`);
+			assert.equal(late.headers.getSetCookie().some((value) => value.startsWith('socratink-guest-turns=')), false);
+		}
+		assert.equal((await post('', { kind: 'user', body: 'next' })).headers.get(guestTurnsHeader), '2');
+	});
+});

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
-import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
+import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
 import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
@@ -169,10 +169,12 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					entry: { kind: inputKind, data: { requestId, revealConsent: true,
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
-				const edits = await rejectedTryOnceMoreEdits(owner.root, state.submissions.at(-1), context);
+				const previous = state.submissions.at(-1);
+				const canceled = previous?.outcome === 'aborted';
+				const edits = canceled ? await canceledTurnEdits(owner.root) : await rejectedTryOnceMoreEdits(owner.root, previous, context);
 				const submissionId = edits.length ? await owner.root.commit(async (tx) => {
 					const submitted = await owner.root.submit(tx, input);
-					await tx.appendEntry(owner.root.id, { kind: 'socratink.try-once-more-context', edits });
+					await tx.appendEntry(owner.root.id, { kind: canceled ? 'socratink.canceled-turn-context' : 'socratink.try-once-more-context', edits });
 					return submitted;
 				}, context) : (await owner.root.submit(input, context)).id;
 				run(id, owner, submissionId);
@@ -265,4 +267,20 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 
 function bestEffort(hook: () => void) {
 	try { hook(); } catch {}
+}
+
+/** The learner took a canceled turn back, so the tutor never reads its message
+ * or its partial reply. The learner still sees both in the transcript (#124). */
+async function canceledTurnEdits(root: Conversation): Promise<ContextEdit[]> {
+	const edits: ContextEdit[] = [];
+	let cursor: Cursor | undefined;
+	do {
+		const page = await root.entries({ order: 'descending' }, 100, cursor, context);
+		for (const entry of page.items) {
+			if (entry.model?.length) edits.push({ action: 'omit', target: entry.id });
+			if (entry.kind === inputKind) return edits;
+		}
+		cursor = page.next;
+	} while (cursor);
+	return edits;
 }

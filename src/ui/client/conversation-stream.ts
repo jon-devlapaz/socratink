@@ -21,19 +21,24 @@ export function createStreamClient(options: { url: string; headers?: Headers }) 
 		return response.json() as Promise<T>;
 	};
 
+	// Only a guest's counted or refunded turn carries the count (#185).
+	const guestPost = async <T extends object>(target: string, body: unknown, signal?: AbortSignal): Promise<T & { guestTurns?: number }> => {
+		const response = await fetch(target, { method: 'POST', body: JSON.stringify(body), signal, cache: 'no-store',
+			headers: { ...headers(), 'content-type': 'application/json' } });
+		if (!response.ok) throw await apiError(response);
+		const result = await response.json() as T;
+		const guestTurns = Number(response.headers.get(guestTurnsHeader) ?? NaN);
+		return Number.isInteger(guestTurns) && guestTurns >= 0 ? { ...result, guestTurns } : result;
+	};
+
 	return {
 		url,
 		async send({ message, signal }: { message: WireUserInput; signal?: AbortSignal }): Promise<GuestAdmission> {
-			const response = await fetch(url, { method: 'POST', body: JSON.stringify(message), signal, cache: 'no-store',
-				headers: { ...headers(), 'content-type': 'application/json' } });
-			if (!response.ok) throw await apiError(response);
-			const admission = await response.json() as WireAdmission;
-			// Only a guest's admitted turn carries the count (#185).
-			const guestTurns = Number(response.headers.get(guestTurnsHeader) ?? NaN);
-			return Number.isInteger(guestTurns) && guestTurns >= 0 ? { ...admission, guestTurns } : admission;
+			return guestPost<WireAdmission>(url, message, signal);
 		},
+		// A guest's Cancel that stopped a reply gives the turn back with the new count (#124).
 		abort({ submissionId, signal }: { submissionId: string; signal?: AbortSignal }) {
-			return json<{ aborted: boolean }>('/abort', { method: 'POST', body: JSON.stringify({ submissionId }), signal });
+			return guestPost<{ aborted: boolean }>(`${url}/abort`, { submissionId }, signal);
 		},
 		history({ signal }: { signal?: AbortSignal } = {}) {
 			return json<WireSnapshot>('', { signal });
