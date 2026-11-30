@@ -1,0 +1,65 @@
+{
+	"id": "gold-recursion-01",
+	"topic": "Recursion in Python",
+	"source": "written",
+	"map": {
+		"goal": "Write recursive functions",
+		"rooms": [
+			{ "id": "base-case", "title": "Base case", "canDo": "Name when a recursion stops" },
+			{ "id": "call-stack", "title": "Call stack", "canDo": "Trace the calls a recursion makes and how they return" },
+			{ "id": "recursive-step", "title": "Recursive step", "canDo": "Shrink a problem toward the base case" },
+			{ "id": "write-recursion", "title": "Write a recursion", "canDo": "Write and defend a recursive function", "goal": true }
+		],
+		"doors": [
+			{ "from": "base-case", "to": "recursive-step" },
+			{ "from": "call-stack", "to": "recursive-step" },
+			{ "from": "recursive-step", "to": "write-recursion" }
+		]
+	},
+	"turns": [
+		{ "role": "learner", "phase": "diagnostic", "text": "I want to learn how to write recursive functions in Python. I've written loops before.",
+			"gold": { "answer": false } },
+		{ "role": "tutor", "text": "Great goal. A quick check first so I know where to start. When a recursive function runs, what makes it stop calling itself?" },
+		{ "role": "learner", "phase": "diagnostic", "text": "When it hits a case it can answer directly, like n being 0, it returns without calling itself again.",
+			"gold": { "answer": true, "roomId": "base-case", "kind": "placement", "result": "correct", "aided": false, "unprompted": true, "response": "free" } },
+		{ "role": "tutor", "text": "Good. One more before we start.",
+			"card": { "kind": "quiz", "submitLabel": "Submit", "items": [{ "name": "stack",
+				"prompt": "What happens to factorial(3) while it waits for factorial(2) to finish?",
+				"choices": [
+					{ "value": "wait", "label": "It waits on the call stack until the inner call returns" },
+					{ "value": "restart", "label": "It is thrown away and started again later" },
+					{ "value": "parallel", "label": "It runs at the same time as the inner call" }
+				] }] } },
+		{ "role": "learner", "phase": "diagnostic",
+			"text": "Questionnaire answers:\n- What happens to factorial(3) while it waits for factorial(2) to finish?: It waits on the call stack until the inner call returns",
+			"gold": { "answer": true, "roomId": "call-stack", "kind": "placement", "result": "correct", "aided": false, "unprompted": false, "response": "card",
+				"reasoned": false, "note": "A bare pick: correct, but no reasoning." } },
+		{ "role": "tutor", "text": "Right. Now the recursive step. If factorial(n) returns n * factorial(n - 1), why does the n - 1 matter?" },
+		{ "role": "learner", "phase": "practice", "text": "Because it makes the problem smaller each time, so it eventually gets down to the base case.",
+			"gold": { "answer": true, "roomId": "recursive-step", "kind": "explain", "result": "correct", "aided": false, "unprompted": true, "response": "free" } },
+		{ "role": "tutor", "text": "Yes. What would happen if the step were factorial(n + 1) instead?" },
+		{ "role": "learner", "phase": "practice", "text": "It would get to the answer faster, since the numbers grow quicker.",
+			"gold": { "answer": true, "roomId": "recursive-step", "kind": "predict", "result": "wrong", "aided": false, "unprompted": true, "response": "free",
+				"misconception": "Thinks growing the input still reaches the base case" } },
+		{ "role": "tutor", "text": "Here's a hint: the base case only fires when n == 0. Start at 3 and add 1 each time. Does n ever reach 0?",
+			"reveal": { "kind": "hint", "target": "Growing the input moves away from the base case" } },
+		{ "role": "learner", "phase": "practice", "text": "Oh. No, it goes 4, 5, 6 and never reaches 0, so it would keep calling itself forever.",
+			"gold": { "answer": true, "roomId": "recursive-step", "kind": "predict", "result": "correct", "aided": true, "unprompted": false, "response": "free",
+				"note": "The hint asks the exact question, so aided and not unprompted." } },
+		{ "role": "tutor", "text": "Exactly. Before we write one, trace factorial(2) for me. What calls happen, and what comes back?" },
+		{ "role": "learner", "phase": "practice", "text": "Can you remind me what factorial means first?",
+			"gold": { "answer": false, "note": "A question back." } },
+		{ "role": "tutor", "text": "Sure: factorial(n) multiplies n by every whole number below it, down to 1. Now, what calls happen for factorial(2)?" },
+		{ "role": "learner", "phase": "practice", "text": "factorial(2) calls factorial(1), which calls factorial(0). That returns 1, then factorial(1) returns 1 and factorial(2) returns 2.",
+			"gold": { "answer": true, "roomId": "call-stack", "kind": "apply", "result": "correct", "aided": false, "unprompted": true, "response": "free",
+				"note": "The definition is background, not the trace." } },
+		{ "role": "tutor", "text": "Nice trace. Last one for now: what goes wrong if a recursive function has no base case at all?" },
+		{ "role": "learner", "phase": "practice", "text": "I don't know.",
+			"gold": { "answer": true, "roomId": "base-case", "kind": "predict", "result": "wrong", "aided": false, "unprompted": true, "response": "free",
+				"dontKnow": true } },
+		{ "role": "tutor", "text": "That's okay. Without a base case the function keeps calling itself until Python stops it with a RecursionError. Want to try writing one?",
+			"reveal": { "kind": "full_answer", "target": "No base case means calls never stop" } },
+		{ "role": "learner", "phase": "practice", "text": "Yes, let's try.",
+			"gold": { "answer": false, "note": "Agrees to go on." } }
+	]
+}

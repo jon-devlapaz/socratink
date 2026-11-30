@@ -1,0 +1,66 @@
+{
+	"id": "gold-bread-01",
+	"topic": "Why bread dough rises",
+	"source": "written",
+	"map": {
+		"goal": "Plan the rise for a loaf that comes out tall",
+		"rooms": [
+			{ "id": "yeast-gas", "title": "Yeast makes gas", "canDo": "Say what yeast eats and what it gives off" },
+			{ "id": "gluten-net", "title": "Gluten holds gas", "canDo": "Explain how gluten traps the gas so dough rises" },
+			{ "id": "rise-conditions", "title": "Temperature and time", "canDo": "Adjust rise time for a warm or cold kitchen" },
+			{ "id": "plan-a-rise", "title": "Plan a rise", "canDo": "Plan kneading and rising for a tall loaf", "goal": true }
+		],
+		"doors": [
+			{ "from": "yeast-gas", "to": "gluten-net" },
+			{ "from": "gluten-net", "to": "plan-a-rise" },
+			{ "from": "rise-conditions", "to": "plan-a-rise" }
+		]
+	},
+	"turns": [
+		{ "role": "learner", "phase": "diagnostic", "text": "Hi! My bread keeps coming out flat and I want to understand why dough rises.",
+			"gold": { "answer": false } },
+		{ "role": "tutor", "text": "Let's find out what you already know. What do you think makes dough rise in the first place?" },
+		{ "role": "learner", "phase": "diagnostic", "text": "The yeast eats the sugar in the flour and gives off gas, kind of like breathing out.",
+			"gold": { "answer": true, "roomId": "yeast-gas", "kind": "placement", "result": "correct", "aided": false, "unprompted": true, "response": "free" } },
+		{ "role": "tutor", "text": "Good. And what happens to that gas once it is inside the dough?" },
+		{ "role": "learner", "phase": "diagnostic", "text": "I think it floats out. The dough gets bigger because the yeast itself grows.",
+			"gold": { "answer": true, "roomId": "gluten-net", "kind": "placement", "result": "wrong", "aided": false, "unprompted": true, "response": "free",
+				"misconception": "Thinks the yeast growing in size makes the dough rise" } },
+		{ "role": "tutor", "text": "Let's look at that part.",
+			"card": { "kind": "question", "submitLabel": "Send", "items": [{ "name": "trap",
+				"prompt": "Which of these keeps the gas inside the dough?",
+				"choices": [
+					{ "value": "gluten", "label": "Stretchy gluten strands around the bubbles" },
+					{ "value": "salt", "label": "Salt sealing the outside" },
+					{ "value": "cover", "label": "The towel over the bowl" }
+				],
+				"input": { "label": "Why?" } }] } },
+		{ "role": "learner", "phase": "practice",
+			"text": "Questionnaire answers:\n- Which of these keeps the gas inside the dough?: Stretchy gluten strands around the bubbles\n  Reasoning: Kneading makes the dough stretchy, so it can hold the bubbles like a balloon.",
+			"gold": { "answer": true, "roomId": "gluten-net", "kind": "explain", "result": "correct", "aided": false, "unprompted": false, "response": "card",
+				"reasoned": true } },
+		{ "role": "tutor", "text": "Yes. Now, your flat loaves rose in a cold kitchen. Why might that matter?" },
+		{ "role": "learner", "phase": "practice", "text": "Yeast works slower when it's cold, so it didn't make enough gas in the time I gave it.",
+			"gold": { "answer": true, "roomId": "rise-conditions", "kind": "explain", "result": "correct", "aided": false, "unprompted": true, "response": "free" } },
+		{ "role": "tutor", "text": "Right. So what would you change next time the kitchen is cold?" },
+		{ "role": "learner", "phase": "practice", "text": "Just bake it longer?",
+			"gold": { "answer": true, "roomId": "rise-conditions", "kind": "apply", "result": "wrong", "aided": false, "unprompted": true, "response": "free",
+				"misconception": "Thinks longer baking fixes dough that did not rise enough" } },
+		{ "role": "tutor", "text": "Here's how bakers handle it: in a cold room they let the dough rise longer, or set it somewhere warm like an oven with only the light on, until it has about doubled. The baking time stays the same.",
+			"reveal": { "kind": "worked_example", "target": "Give cold dough more rise time or a warmer spot" } },
+		{ "role": "learner", "phase": "practice", "text": "Okay, so let it rise longer or somewhere warmer until it doubles, and bake it as normal.",
+			"gold": { "answer": true, "roomId": "rise-conditions", "kind": "apply", "result": "correct", "aided": true, "unprompted": false, "response": "free",
+				"note": "Restates the worked example." } },
+		{ "role": "tutor", "text": "Exactly. One more: if you knead the dough too little, what happens to the rise, and why?" },
+		{ "role": "learner", "phase": "practice", "text": "It rises less, I think? Something about the gas getting out.",
+			"gold": { "answer": true, "roomId": "gluten-net", "kind": "predict", "result": "partial", "aided": false, "unprompted": true, "response": "free",
+				"note": "Right outcome, no reason when the question asked why." } },
+		{ "role": "tutor", "text": "Close. Which part of the dough fails to hold the gas?" },
+		{ "role": "learner", "phase": "practice", "text": "show progress",
+			"gold": { "answer": false, "note": "A command." } },
+		{ "role": "tutor", "text": "Here's where you are: you know what yeast makes, and you're working on how dough holds gas and how temperature changes the rise." },
+		{ "role": "learner", "phase": "practice", "text": "The gluten. If it isn't kneaded into a strong net, the bubbles break and the gas leaks out.",
+			"gold": { "answer": true, "roomId": "gluten-net", "kind": "explain", "result": "correct", "aided": false, "unprompted": true, "response": "free",
+				"note": "Answers the question from two tutor turns back; the turn before it asked nothing." } }
+	]
+}
