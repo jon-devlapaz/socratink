@@ -122,7 +122,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore) {
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
-		const log = (judged: JudgeRecord['judged']) => bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged }));
+		// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
+		const log = (judged: JudgeRecord['judged']) => {
+			if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged }));
+		};
 		const judging = options.resolveModel(id).then((config) => judgeSubmission({ store, complete: completeWith(config),
 			conversationId: id, snapshot, submissionId })).then(log, () => log({ error: true }));
 		bestEffort(() => options.keepAlive?.(judging));

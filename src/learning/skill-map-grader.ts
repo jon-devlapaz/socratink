@@ -72,36 +72,61 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 	return { ok: false, problems, attempts: 2 };
 }
 
-function mapPrompt(learnerMessages: readonly string[]): string {
+/** One learner message and the tutor's reply to it. */
+export type Exchange = { learner: string; tutor?: string };
+type Placement = { turn: number; roomId: string; result: 'correct' | 'partial' | 'wrong' };
+
+/** True when a tutor reply shows the socratic-tutor skill's text map: a fenced block with level bars
+ * such as "3/5" on at least two lines. The skill shows its first map once the diagnostic ends. */
+export function showsSkillMap(text: string): boolean {
+	return [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/gu)]
+		.some(([, block]) => block!.split('\n').filter((line) => /\b[0-5]\s*\/\s*5\b/u.test(line)).length >= 2);
+}
+
+function mapPrompt(exchanges: readonly Exchange[], previous?: SkillMap): string {
+	const turns = exchanges.map(({ learner, tutor }, index) =>
+		`Turn ${index + 1}\nLearner: ${learner}${tutor === undefined ? '' : `\nTutor: ${tutor}`}`).join('\n---\n');
 	return `You plan a skill map for a tutoring app. Reply with one JSON object and nothing else.
-The learner wrote:
+The conversation so far:
 """
-${learnerMessages.join('\n---\n')}
+${turns}
 """
 
 If no learning goal is clear yet, reply {"skip": true}. Otherwise reply:
-{"goal": "...", "rooms": [{"id": "...", "title": "...", "canDo": "..."}], "doors": [{"from": "...", "to": "..."}]}
+{"goal": "...", "rooms": [{"id": "...", "title": "...", "canDo": "..."}], "doors": [{"from": "...", "to": "..."}], "placements": [{"turn": 2, "roomId": "...", "result": "partial"}]}
 - goal: what the learner wants to be able to do, at most 200 characters.
-- rooms: 4 to 10 skills on the way to the goal. id is lowercase letters, digits and hyphens. title is at most 60 characters. canDo says what the learner can do once the room is cleared, at most 140 characters. Exactly one room, the last skill, has "goal": true.
+- rooms: 4 to 10 skills on the way to the goal. When the tutor showed a skill map, use its subskills as the rooms, in its words. id is lowercase letters, digits and hyphens. title is at most 60 characters. canDo says what the learner can do once the room is cleared, at most 140 characters. Exactly one room, the last skill, has "goal": true.
 - doors: "from" is a skill that "to" needs first. No cycles, and every room must lead to the goal room through doors.
-Add no other fields.`;
+- placements: one for each learner answer to a tutor question that tested one room: the turn number of the answer, that room's id, and whether the answer was correct, partial or wrong. Leave out messages that answer no question. Never place a room that no answer tested.
+${previous ? `- This replaces an earlier map. Keep these ids for rooms that stay the same: ${previous.rooms.map((room) => room.id).join(', ')}.\n` : ''}Add no other fields.`;
 }
 
-export type Draft = { ok: true; map: SkillMap; attempts: number } | { ok: true; skipped: true; attempts: number }
+export type Draft = { ok: true; map: SkillMap; placements: Placement[]; attempts: number } | { ok: true; skipped: true; attempts: number }
 	| { ok: false; problems: string[]; attempts: number };
 
-/** Drafts a first map from what the learner has written; on a rejected reply, asks once more. */
-export async function draftMap(complete: Complete, learnerMessages: readonly string[]): Promise<Draft> {
-	const prompt = mapPrompt(learnerMessages);
+/** Drafts a map from the conversation so far, or a re-draw of `previous`; on a rejected reply, asks
+ * once more. Placements that name no answered turn or no room on the map are dropped, never guessed. */
+export async function draftMap(complete: Complete, exchanges: readonly Exchange[], previous?: SkillMap): Promise<Draft> {
+	const prompt = mapPrompt(exchanges, previous);
 	let problems: string[] = [];
 	for (let attempt = 1; attempt <= 2; attempt += 1) {
 		const reply = await complete(attempt === 1 ? prompt
 			: `${prompt}\n\nYour last reply was rejected: ${problems.join(' ')} Reply again with a corrected JSON object.`);
 		const parsed = parseGrade(reply);
 		if (parsed && typeof parsed === 'object' && (parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
-		const drawn = drawMap(parsed);
-		if (drawn.ok) return { ok: true, map: drawn.value, attempts: attempt };
+		const { placements, ...input } = (parsed && typeof parsed === 'object' ? parsed : {}) as { placements?: unknown };
+		const drawn = drawMap(parsed ? input : parsed, previous);
+		if (drawn.ok) return { ok: true, map: drawn.value, placements: validPlacements(placements, drawn.value, exchanges.length), attempts: attempt };
 		problems = parsed ? drawn.problems : ['The reply was not a JSON object.'];
 	}
 	return { ok: false, problems, attempts: 2 };
+}
+
+function validPlacements(placements: unknown, map: SkillMap, turns: number): Placement[] {
+	if (!Array.isArray(placements)) return [];
+	const rooms = new Set(map.rooms.map((room) => room.id));
+	return placements.filter((item): item is Placement => typeof item === 'object' && item !== null
+		&& Number.isInteger(item.turn) && item.turn >= 1 && item.turn <= turns && rooms.has(item.roomId)
+		&& ['correct', 'partial', 'wrong'].includes(item.result))
+		.map(({ turn, roomId, result }) => ({ turn, roomId, result }));
 }

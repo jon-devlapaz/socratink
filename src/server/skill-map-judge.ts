@@ -1,18 +1,23 @@
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
-import { draftMap, gradeAnswer, type Complete } from '../learning/skill-map-grader.ts';
+import { draftMap, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
+import { recordCheck } from '../learning/skill-map.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorApiModel } from './durable/provider.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 
-/** After a learner turn completes, draws the conversation's first skill map if it has none, then
- * grades the learner's answer to the tutor's previous message and stores the check (#290 slice 2).
- * Runs beside the tutor, never inside it: the tutor's prompt and tools are unchanged, and nothing
- * here is shown to the learner yet. Learner text goes only to the conversation's own model. */
+/** After a learner turn completes, keeps the conversation's skill map in step with the tutor
+ * (#290 slice 3), beside the tutor and never inside it: the tutor's prompt and tools are unchanged.
+ * - The map is drawn only once the tutor shows its own first skill map, which the skill does after
+ *   the diagnostic. The diagnostic answers become placement checks, only for the rooms they tested.
+ * - While the map is still a proposal (no practice answer graded yet), a tutor reply that shows a
+ *   skill map again re-draws it, as when the learner asked to change the plan.
+ * - After that, each answer is graded against the tutor message it answers.
+ * Learner text goes only to the conversation's own model. */
 
-export type Judged = { map?: 'drawn' | 'skipped' | 'failed'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' };
+export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' };
 
 export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date }): Promise<Judged> {
@@ -22,28 +27,39 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 	const submission = snapshot.submissions[index];
 	if (!owner || submission?.outcome !== 'completed') return {};
-	const judged: Judged = {};
-	let map = await store.latestMap(conversationId, [owner]);
-	if (!map) {
-		const drafted = await draftMap(complete, snapshot.submissions.slice(0, index + 1).map((entry) => entry.text));
-		if (!drafted.ok) return { map: 'failed' };
-		if ('skipped' in drafted) return { map: 'skipped' };
-		await store.saveMap(conversationId, drafted.map, now);
-		// Another tab may have saved its own first map at the same moment; grade against the stored one.
-		map = await store.latestMap(conversationId, [owner]) ?? drafted.map;
-		judged.map = 'drawn';
-	}
-	const previous = snapshot.submissions[index - 1];
-	const question = previous && snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === previous.id);
-	if (!question) return judged;
+	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
+	const previousMap = await store.latestMap(conversationId, [owner]);
 	const checks = await store.checks(conversationId, [owner]);
-	if (checks.some((check) => check.submissionId === submissionId)) return { ...judged, grade: 'already' };
-	const graded = await gradeAnswer(complete, { map, checks, reveals: [], question: questionOf(question), answer: submission.text,
+	const proposal = checks.every((check) => check.kind === 'placement');
+	if (proposal && showsSkillMap(replyTo(submissionId)?.text ?? '')) {
+		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
+		const drafted = await draftMap(complete, exchanges, previousMap);
+		if (!drafted.ok) return { map: 'failed' };
+		// A skip, or a re-draw that changes nothing, keeps the map as it is.
+		if ('skipped' in drafted || drafted.map.version === previousMap?.version) return { map: 'skipped' };
+		await store.saveMap(conversationId, drafted.map, now);
+		// Another tab may have saved the same version at the same moment; place against the stored one.
+		const map = await store.latestMap(conversationId, [owner]) ?? drafted.map;
+		for (const placement of drafted.placements) {
+			const placed = snapshot.submissions[placement.turn - 1]!;
+			const check = recordCheck({ roomId: placement.roomId, kind: 'placement', unprompted: false, aided: false,
+				result: placement.result, response: 'free' }, { map, checks, reveals: [], submissionId: placed.id,
+				callId: `place-${map.version}-${placed.id}`, turn: placement.turn - 1, at: now.toISOString() });
+			if (check.ok) await store.recordCheck(conversationId, check.value);
+		}
+		return { map: previousMap ? 'redrawn' : 'drawn' };
+	}
+	if (!previousMap) return {};
+	const previous = snapshot.submissions[index - 1];
+	const question = previous && replyTo(previous.id);
+	if (!question) return {};
+	if (checks.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
+	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: [], question: questionOf(question), answer: submission.text,
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString() });
-	if (!graded.ok) return { ...judged, grade: 'failed' };
-	if ('skipped' in graded) return { ...judged, grade: 'skipped' };
+	if (!graded.ok) return { grade: 'failed' };
+	if ('skipped' in graded) return { grade: 'skipped' };
 	await store.recordCheck(conversationId, graded.check);
-	return { ...judged, grade: 'recorded' };
+	return { grade: 'recorded' };
 }
 
 /** What the learner read: the reply text, and a card's prompt and choices. */

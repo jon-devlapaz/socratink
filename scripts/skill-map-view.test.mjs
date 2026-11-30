@@ -44,12 +44,12 @@ test('a new map names open rooms and the goal, and hides fogged rooms', () => {
 	const view = mapView(map, []);
 	assert.equal(view.clearedCount, 0);
 	assert.deepEqual(view.rooms.map((each) => [each.id, each.state]), [
-		['base-case', 'open'], ['call-stack', 'open'], ['recursive-step', 'locked'], ['trace-tree', 'fogged'], ['write-recursion', 'fogged'],
+		['base-case', 'open'], ['call-stack', 'open'], ['recursive-step', 'later'], ['trace-tree', 'fogged'], ['write-recursion', 'fogged'],
 	]);
 	assert.equal(room(view, 'trace-tree').title, undefined, 'a fogged room keeps its name hidden');
 	assert.equal(room(view, 'trace-tree').level, undefined, 'and its level');
 	assert.equal(room(view, 'write-recursion').title, 'Write a recursion', 'the goal stays named');
-	assert.equal(room(view, 'recursive-step').title, 'Recursive step', 'a locked room next to an open one is named');
+	assert.equal(room(view, 'recursive-step').title, 'Recursive step', 'a room suggested later, next to an open one, is named');
 });
 
 test('cleared rooms, the trail, help and you-are-here come from the checks', () => {
@@ -73,7 +73,7 @@ test('cleared rooms, the trail, help and you-are-here come from the checks', () 
 
 test('a fogged room the learner already answered in is named, and still opens nothing', () => {
 	const view = mapView(map, checksFor([{ roomId: 'trace-tree' }]));
-	assert.equal(room(view, 'trace-tree').state, 'locked');
+	assert.equal(room(view, 'trace-tree').state, 'later');
 	assert.equal(room(view, 'trace-tree').title, 'Trace a tree walk');
 	assert.equal(room(view, 'write-recursion').state, 'fogged');
 });

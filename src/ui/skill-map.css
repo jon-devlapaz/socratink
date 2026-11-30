@@ -166,12 +166,12 @@
 }
 
 [data-room='open'][data-here] .skill-map-node,
-[data-room='locked'][data-here] .skill-map-node {
+[data-room='later'][data-here] .skill-map-node {
 	border: 2px solid var(--ink);
 }
 
 [data-room='open'][data-here] .skill-map-node::after,
-[data-room='locked'][data-here] .skill-map-node::after {
+[data-room='later'][data-here] .skill-map-node::after {
 	content: '';
 	position: absolute;
 	inset: 6px;
@@ -213,7 +213,7 @@
 	font-weight: 500;
 }
 
-[data-room='locked'] .skill-map-label {
+[data-room='later'] .skill-map-label {
 	color: var(--muted);
 }
 

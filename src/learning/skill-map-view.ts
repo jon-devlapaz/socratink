@@ -7,7 +7,7 @@ import { deriveMap, type Check, type SkillMap } from './skill-map.ts';
 type RoomView = {
 	id: string;
 	goal: boolean;
-	state: 'cleared' | 'open' | 'locked' | 'fogged';
+	state: 'cleared' | 'open' | 'later' | 'fogged';
 	here: boolean;
 	/** On the learner's trail: a room they answered a question in. */
 	visited: boolean;
@@ -33,7 +33,7 @@ export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
 	const rooms = derived.rooms.map((room): RoomView => {
 		// A room the learner already answered in is no longer fog to them, even if it opened nothing.
 		const fogged = room.fogged && !visited.has(room.id);
-		const state = room.cleared ? 'cleared' : room.open ? 'open' : fogged ? 'fogged' : 'locked';
+		const state = room.cleared ? 'cleared' : room.open ? 'open' : fogged ? 'fogged' : 'later';
 		const shared = { id: room.id, goal: room.goal, state, here: derived.here === room.id,
 			visited: visited.has(room.id), helped: room.helped } as const;
 		// The goal stays named: the learner should always see where the way leads.

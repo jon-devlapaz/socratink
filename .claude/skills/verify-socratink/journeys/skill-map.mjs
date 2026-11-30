@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Feature: skill-map (features/skill-map.md). Origin: #290 slice 2.
 // A conversation with a stored map shows a Map button; the map page shows the goal on top,
-// cleared, open, locked and unexplored rooms, help marks and room details. Needs a run
+// cleared, open, suggested-later and unexplored rooms, help marks and room details. Needs a run
 // launched with SOCRATINK_SKILL_MAP=1. The map and checks are seeded straight into the
 // run's database, so the page is checked apart from the judge's accuracy.
 import assert from 'node:assert/strict';
@@ -80,28 +80,31 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const named = await dialog.locator('.skill-map-node-button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')));
 		const unexplored = await dialog.locator('[role="img"][aria-label="Unexplored room"]').count();
 		const pageText = await dialog.textContent();
+		const unchecked = await dialog.getByRole('button', { name: /^Tracing a recursion/ }).getAttribute('aria-label');
 		const details = await dialog.locator('.skill-map-details').textContent();
 		await shot(tab, `${size}-2-map`);
 
 		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
-		const lockedDetails = await dialog.locator('.skill-map-details').textContent();
+		const laterDetails = await dialog.locator('.skill-map-details').textContent();
 		await dialog.locator('.skill-map-details').scrollIntoViewIfNeeded();
-		await shot(tab, `${size}-3-locked-room`);
+		await shot(tab, `${size}-3-later-room`);
 
 		await tab.keyboard.press('Escape');
 		await dialog.waitFor({ state: 'detached' });
 		const focusBack = await tab.evaluate(() => document.activeElement?.id);
 
-		record(size, { beforeMap, summary, named, unexplored, details, lockedDetails, focusBack });
+		record(size, { beforeMap, summary, named, unchecked, unexplored, details, laterDetails, focusBack });
 		assert.equal(beforeMap, 0, 'no Map button before a map exists');
 		assert.equal(summary, '3 of 9 rooms cleared. 2 doors are open.');
-		assert.equal(named[0], 'Walk a tree recursively, goal, unexplored, level 0 of 5', 'the goal is first and named');
-		assert.ok(named.includes('Recursive case, you are here, open door, level 1 of 5, had help'), named.join(' | '));
-		assert.ok(named.includes('The call stack, cleared, level 4 of 5, had help'), named.join(' | '));
+		assert.equal(named[0], 'Walk a tree recursively, goal, unexplored, not checked yet', 'the goal is first and named');
+		assert.ok(named.includes('Recursive case, you are here, open door, level today 1 of 5, had help'), named.join(' | '));
+		assert.ok(named.includes('The call stack, cleared, level today 4 of 5, had help'), named.join(' | '));
+		assert.equal(unchecked, 'Tracing a recursion, open door, not checked yet', 'a room with no answer has no level yet');
+		assert.match(pageText, /The tutor's plan, drawn from your first answers\. It changes as you learn\./);
 		assert.equal(unexplored, 1, 'one room is past the frontier');
 		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
-		assert.match(details, /^You are hereRecursive case.*Level1 of 5, heard of it.*You had help in this room\.$/);
-		assert.match(lockedDetails, /Opens when you clear Recursive case\.$/);
+		assert.match(details, /^You are hereRecursive case.*Level today1 of 5, heard of it.*You had help in this room\.$/);
+		assert.match(laterDetails, /Suggested after Recursive case\. You can still go there now\.$/);
 		assert.equal(focusBack, 'map-trigger', 'closing the map returns focus to the Map button');
 	}
 });

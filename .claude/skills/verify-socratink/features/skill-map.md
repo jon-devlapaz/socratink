@@ -1,18 +1,19 @@
 # Skill map
 
-A conversation with a skill map shows a quiet **Map** button in the header. It opens a full-screen map: the learner's goal on top, foundations at the bottom, each room cleared, open, locked or unexplored, ochre marks where they had help, the trail in ink, and a details section for the chosen room with its level in the skill's words (#290 slice 2). Unexplored rooms past the frontier show no name.
+A conversation with a skill map shows a quiet **Map** button in the header. It opens a full-screen map: the learner's goal on top, foundations at the bottom, each room cleared, open, suggested later or unexplored, ochre marks where they had help, the trail in ink, and a details section for the chosen room with today's level in the skill's words (#290 slices 2 and 3). Unexplored rooms past the frontier show no name. A room no answer has tested says "Not checked yet" instead of a level. Prerequisites are the tutor's guess, so nothing is locked: a later room says which rooms are suggested first.
 
 ## Sub-features
 
 - No Map button before a map exists.
 - Summary line: rooms cleared out of total, and open doors.
 - Each named room is a button whose label reads its title, state, level and help, goal first; an unexplored room reads "Unexplored room".
-- Choosing a locked room says which rooms open it.
+- Choosing a room suggested later names the rooms suggested first, and says the learner can still go there now.
+- A line under the summary says the map is the tutor's plan and changes as you learn.
 - Escape closes the map and returns focus to the Map button.
 
 ## How to get to it (user POV)
 
-The map is drawn beside the tutor after a turn, only when the server runs with `SOCRATINK_SKILL_MAP=1`. The learner taps **Map** in the header.
+The map is drawn beside the tutor once the tutor shows its first text skill map at the end of its diagnostic, only when the server runs with `SOCRATINK_SKILL_MAP=1`. The learner taps **Map** in the header.
 
 ## Driving it with learner.mjs
 

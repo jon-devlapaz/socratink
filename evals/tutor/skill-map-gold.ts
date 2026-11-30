@@ -325,14 +325,15 @@ export function compareGold(base: GoldReport, head: GoldReport): { fixed: string
 
 type DraftRun = { conversation: string; repeat: number; learnerTurns: number; map?: SkillMap; problems?: string[] };
 
-/** Drafts each conversation's map from the learner text the judge would use: the learner turns so
- * far, one more each time no map comes back. Rooms are labeled on the frozen map, so this is scored by hand. */
+/** Drafts each conversation's map from the learner turns so far, one more each time no map comes back.
+ * The engine now drafts from both sides once the tutor shows its skill map (#290 slice 3), so this
+ * scores the drafting call alone, not when the engine would call it. Rooms are labeled on the frozen map, so this is scored by hand. */
 export async function draftGold(complete: Complete, conversations: readonly GoldConversation[], times = repeats): Promise<DraftRun[]> {
 	const runs = await Promise.all(Array.from({ length: times }, (_, repeat) => Promise.all(conversations.map(async (conversation): Promise<DraftRun> => {
 		const texts = learnerTurns(conversation).map((turn) => turn.text);
 		let problems: string[] | undefined;
 		for (let count = 1; count <= texts.length; count += 1) {
-			const drafted = await draftMap(complete, texts.slice(0, count));
+			const drafted = await draftMap(complete, texts.slice(0, count).map((learner) => ({ learner })));
 			if (drafted.ok && 'map' in drafted) return { conversation: conversation.id, repeat: repeat + 1, learnerTurns: count, map: drafted.map };
 			problems = drafted.ok ? undefined : drafted.problems;
 		}

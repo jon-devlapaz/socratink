@@ -8,9 +8,9 @@ import { layoutMap } from './skill-map-layout.ts';
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
 
-/** The socratic-tutor skill's words for each level. */
-const levelMeaning = ['unaware', 'heard of it', 'can follow along', 'can do with help', 'can do independently', 'can teach it'];
-const stateLabel = { cleared: 'Cleared', open: 'Open door', locked: 'Locked', fogged: 'Unexplored' } as const;
+/** The socratic-tutor skill's words, for this conversation only: mastery needs a later re-check. */
+const levelMeaning = ['unaware', 'heard of it', 'can follow along', 'can do with help', 'can do it on your own', 'can teach it'];
+const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested later', fogged: 'Unexplored' } as const;
 const rowHeight = 112;
 
 type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void };
@@ -50,6 +50,7 @@ function SkillMapPage({ conversationId, onClose }: Pick<SkillMapProps, 'conversa
 					? 'Your map appears after the tutor learns where you stand.'
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
+			{map && <p className="skill-map-note">The tutor's plan, drawn from your first answers. It changes as you learn.</p>}
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
@@ -128,7 +129,7 @@ function doorKind(from: Room, to: Room): string {
 
 function roomLabel(room: Room): string {
 	return [room.title, room.goal ? 'goal' : undefined, room.here ? 'you are here' : undefined, stateLabel[room.state].toLowerCase(),
-		room.level === undefined ? undefined : `level ${room.level} of 5`, room.helped ? 'had help' : undefined]
+		room.level === undefined ? undefined : room.visited ? `level today ${room.level} of 5` : 'not checked yet', room.helped ? 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }
 
@@ -143,15 +144,16 @@ function RoomDetails({ map, room }: { map: MapView; room: Room }) {
 			<h3>{room.title}</h3>
 			<p>{room.canDo}</p>
 			<div className="skill-map-level">
-				<p><span className="skill-map-quiet">Level</span><br />{level} of 5, {levelMeaning[level]}</p>
+				<p><span className="skill-map-quiet">Level today</span><br />
+					{room.visited ? `${level} of 5, ${levelMeaning[level]}` : 'Not checked yet'}</p>
 				<span className="skill-map-meter" aria-hidden="true">
 					{[1, 2, 3, 4, 5].map((step) => <span key={step} data-on={step <= level || undefined} />)}
 				</span>
 			</div>
 			{room.helped && <p className="skill-map-helped">You had help in this room.</p>}
-			{(room.state === 'locked' || room.state === 'fogged') && (room.goal || needs.length > 0) && (
+			{(room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0) && (
 				<p className="skill-map-quiet">
-					{room.goal ? 'Opens when every other room is cleared.' : `Opens when you clear ${names(needs)}.`}
+					{room.goal ? 'Suggested last, after every other room.' : `Suggested after ${names(needs)}. You can still go there now.`}
 				</p>
 			)}
 		</section>
@@ -169,7 +171,7 @@ function Legend() {
 			<li data-room="cleared"><span className="skill-map-node" />Cleared</li>
 			<li data-room="open" data-here><span className="skill-map-node" />Here</li>
 			<li data-room="open"><span className="skill-map-node" />Open door</li>
-			<li data-room="locked"><span className="skill-map-node" />Locked</li>
+			<li data-room="later"><span className="skill-map-node" />Suggested later</li>
 			<li data-room="fogged"><span className="skill-map-node" />Unexplored</li>
 			<li><span className="skill-map-help" />Had help</li>
 			<li><span className="skill-map-trail" />Your trail</li>

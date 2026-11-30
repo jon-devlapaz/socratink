@@ -19,7 +19,8 @@ const gradeReply = JSON.stringify({ roomId: 'base-case', kind: 'recall', unpromp
 /** Answers map prompts with `map` and grade prompts with `grade`, and keeps every prompt. */
 function fakeModel(map = mapReply, grade = gradeReply) {
 	const prompts = [];
-	return { prompts, complete: async (prompt) => { prompts.push(prompt); return prompt.startsWith('You plan a skill map') ? map : grade; } };
+	const model = { prompts, map, complete: async (prompt) => { prompts.push(prompt); return prompt.startsWith('You plan a skill map') ? model.map : grade; } };
+	return model;
 }
 const snapshot = (...turns) => ({
 	revision: 1,
@@ -27,62 +28,65 @@ const snapshot = (...turns) => ({
 	messages: turns.flatMap(([text, reply], index) => [{ role: 'user', submissionId: String(index + 1), text },
 		...(reply ? [{ role: 'assistant', submissionId: String(index + 1), text: reply }] : [])]),
 });
+const skillMapText = '```text\nTopic: recursion\nbase case       [####......]  2/5\ncall stack      [##........]  1/5\n```';
 const opener = ['I want to learn recursion.', 'What makes a recursion stop?'];
-const answer = ['It just stops after enough runs.', 'Not quite. What would stop it?'];
+const diagnostic = ['It just stops after enough runs.', `Thanks. Here is where you stand.\n\n${skillMapText}\n\nStart with the base case?`];
+const goOn = ['Yes, the base case.', 'What does factorial(1) return?'];
+const practice = ['It returns 1.', 'Right. Now, what calls does factorial(3) make?'];
+const placed = JSON.stringify({ ...JSON.parse(mapReply), placements: [{ turn: 2, roomId: 'base-case', result: 'wrong' }] });
+const owners = ['learner-judge'];
+const judge = (store, model, state, submissionId) =>
+	judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: state, submissionId });
 
-test('the opener draws a map and grades nothing', async () => {
+test('no map is drawn or answer graded before the tutor shows its first skill map', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
-	const model = fakeModel();
-	assert.deepEqual(await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: snapshot(opener), submissionId: '1' }),
-		{ map: 'drawn' });
-	assert.equal((await store.latestMap(id, ['learner-judge'])).rooms.length, 4);
-	assert.deepEqual(await store.checks(id, ['learner-judge']), []);
-	assert.equal(model.prompts.length, 1);
+	const model = fakeModel(placed);
+	assert.deepEqual(await judge(store, model, snapshot(opener), '1'), {});
+	assert.equal(model.prompts.length, 0, 'the diagnostic is not interrupted by model calls');
+	assert.equal(await store.latestMap(id, owners), undefined);
 	await store.close();
 });
 
-test('an answer is graded against the tutor message before it, once', async () => {
+test('the tutor\'s first skill map draws the map, from both sides of the diagnostic, and places only tested rooms', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
-	const model = fakeModel();
-	const state = snapshot(opener, answer);
-	await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: snapshot(opener), submissionId: '1' });
-	assert.deepEqual(await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: state, submissionId: '2' }),
-		{ grade: 'recorded' });
-	assert.match(model.prompts.at(-1), /What makes a recursion stop\?/);
-	assert.match(model.prompts.at(-1), /It just stops after enough runs\./);
-	const [check] = await store.checks(id, ['learner-judge']);
-	assert.deepEqual([check.submissionId, check.callId, check.result, check.response], ['2', 'grade-2', 'wrong', 'free']);
-	const calls = model.prompts.length;
-	assert.deepEqual(await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: state, submissionId: '2' }),
-		{ grade: 'already' }, 'a second run of the same turn calls no model and stores nothing');
-	assert.equal(model.prompts.length, calls);
-	assert.equal((await store.checks(id, ['learner-judge'])).length, 1);
+	const model = fakeModel(placed);
+	assert.deepEqual(await judge(store, model, snapshot(opener, diagnostic), '2'), { map: 'drawn' });
+	assert.equal(model.prompts.length, 1, 'the diagnostic answer is placed by the draft, not graded again');
+	assert.match(model.prompts[0], /Turn 1\nLearner: I want to learn recursion\.\nTutor: What makes a recursion stop\?/);
+	const checks = await store.checks(id, owners);
+	assert.deepEqual(checks.map((check) => [check.submissionId, check.roomId, check.kind, check.result, check.callId]),
+		[['2', 'base-case', 'placement', 'wrong', 'place-1-2']]);
 	await store.close();
 });
 
-test('with no clear goal yet, nothing is drawn or graded until there is one', async () => {
+test('while the map is a proposal, a new tutor skill map re-draws it; after a graded answer it does not', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
-	const vague = fakeModel('{"skip": true}');
-	assert.deepEqual(await judgeSubmission({ store, complete: vague.complete, conversationId: id, snapshot: snapshot(['hi', 'Hi! What would you like to learn?']), submissionId: '1' }),
-		{ map: 'skipped' });
-	const later = fakeModel();
-	const state = snapshot(['hi', 'Hi! What would you like to learn?'], ['Recursion, please.', 'What makes a recursion stop?']);
-	await judgeSubmission({ store, complete: later.complete, conversationId: id, snapshot: state, submissionId: '2' });
-	assert.match(later.prompts[0], /hi\n---\nRecursion, please\./, 'the map sees every learner message so far');
-	assert.ok(await store.latestMap(id, ['learner-judge']));
+	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const unchanged = ['Looks good.', `Great.\n\n${skillMapText}`];
+	assert.deepEqual(await judge(store, model, snapshot(opener, diagnostic, unchanged), '3'), { map: 'skipped' }, 'the same map again is no re-draw');
+	model.map = JSON.stringify({ ...JSON.parse(placed), goal: 'Write recursion without the call stack' });
+	const changed = ['Can we skip the call stack?', `Sure, here is the new plan.\n\n${skillMapText}`];
+	assert.deepEqual(await judge(store, model, snapshot(opener, diagnostic, changed), '3'), { map: 'redrawn' });
+	assert.equal((await store.latestMap(id, owners)).version, 2);
+	assert.match(model.prompts.at(-1), /Keep these ids/);
+	const state = snapshot(opener, diagnostic, changed, goOn, practice);
+	assert.deepEqual(await judge(store, model, state, '4'), { grade: 'recorded' }, 'the learner carried on: graded as practice');
+	const again = snapshot(opener, diagnostic, changed, goOn, [practice[0], `Good.\n\n${skillMapText}`]);
+	assert.deepEqual(await judge(store, model, again, '5'), { grade: 'recorded' }, 'a level-change map after practice is not a re-draw');
+	assert.equal((await store.latestMap(id, owners)).version, 2);
+	assert.deepEqual(await judge(store, model, again, '5'), { grade: 'already' }, 'a second run of the same turn stores nothing');
 	await store.close();
 });
 
-test('a non-answer, a failed turn and a non-learner conversation store no check', async () => {
+test('a goal that is still unclear, a failed turn and a non-learner conversation draw nothing', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
-	const model = fakeModel(mapReply, '{"skip": true}');
-	await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: snapshot(opener), submissionId: '1' });
-	assert.deepEqual(await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: snapshot(opener, answer), submissionId: '2' }),
-		{ grade: 'skipped' });
-	const failed = snapshot(opener, answer);
+	assert.deepEqual(await judge(store, fakeModel('{"skip": true}'), snapshot(opener, diagnostic), '2'), { map: 'skipped' });
+	const failed = snapshot(opener, diagnostic);
 	failed.submissions[1].outcome = 'failed';
-	assert.deepEqual(await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: failed, submissionId: '2' }), {});
-	assert.deepEqual(await judgeSubmission({ store, complete: model.complete, conversationId: 'not-a-learner', snapshot: snapshot(opener), submissionId: '1' }), {});
-	assert.deepEqual(await store.checks(id, ['learner-judge']), []);
+	assert.deepEqual(await judge(store, fakeModel(placed), failed, '2'), {});
+	assert.deepEqual(await judgeSubmission({ store, complete: fakeModel(placed).complete, conversationId: 'not-a-learner',
+		snapshot: snapshot(opener, diagnostic), submissionId: '2' }), {});
+	assert.equal(await store.latestMap(id, owners), undefined);
 	await store.close();
 });
