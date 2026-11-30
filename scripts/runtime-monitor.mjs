@@ -21,7 +21,8 @@ function failureCategory(message) {
 	} catch { return undefined; }
 }
 
-export async function checkRuntimeLogs({ env = process.env, request = fetch, now = Date.now } = {}) {
+export async function checkRuntimeLogs({ env = process.env, request = fetch, now = Date.now,
+	wait = (ms) => new Promise((done) => setTimeout(done, ms)) } = {}) {
 	const counts = { runtimeErrors: 0, http5xx: 0, readFailures: 0, incompleteReads: 0, invalidTarget: 0 };
 	const readFailureReasons = [];
 	const failures = {};
@@ -39,11 +40,18 @@ export async function checkRuntimeLogs({ env = process.env, request = fetch, now
 				page: '0', startDate: String(start), endDate: String(end),
 				...(preview ? { deploymentId: preview } : { environment }),
 				...(source === 'runtime' ? { level: 'error,fatal' } : { statusCode: '5xx' }) });
-			const response = await request(`https://api.vercel.com/v1/projects/${project}/request-logs?${query}`, {
-				headers: { Authorization: `Bearer ${env.VERCEL_TOKEN}` }, redirect: 'error', signal: AbortSignal.timeout(45_000),
-			});
+			// A busy (429) or server (5xx) answer is retried once; a second one, or any other status, fails the read.
+			let response;
+			for (let attempt = 1; ; attempt++) {
+				response = await request(`https://api.vercel.com/v1/projects/${project}/request-logs?${query}`, {
+					headers: { Authorization: `Bearer ${env.VERCEL_TOKEN}` }, redirect: 'error', signal: AbortSignal.timeout(45_000),
+				});
+				if (response.ok || attempt === 2 || (response.status !== 429 && response.status < 500)) break;
+				await response.body?.cancel();
+				await wait(1_000);
+			}
 			if (!response.ok) {
-				step = 'non-OK HTTP status';
+				step = `non-OK HTTP status ${response.status}`;
 				await response.body?.cancel();
 				throw new Error();
 			}

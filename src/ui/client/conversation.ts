@@ -367,7 +367,8 @@ export class ChatRequestCoordinator {
 
 	private async abortAdmitted(pending: PendingRequest, admission: SubmissionReference): Promise<ChatRequestState> {
 		try {
-			await this.conversation.abort({ submissionId: admission.submissionId, signal: this.abortSignal() });
+			const result = await this.conversation.abort({ submissionId: admission.submissionId, signal: this.abortSignal() });
+			if (result.guestTurns !== undefined) this.guestTurnsUsed = result.guestTurns;
 		} catch (error) {
 			return this.recoveryState(
 				pending,

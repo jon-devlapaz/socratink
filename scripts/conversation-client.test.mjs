@@ -974,6 +974,7 @@ test('send reads the guest-turn count that the server sets on an admitted guest 
 		new Response(JSON.stringify({ submissionId: 'sub-1' }), { status: 202, headers: { [guestTurnsHeader]: '8' } }),
 		new Response(JSON.stringify({ submissionId: 'sub-2' }), { status: 202 }),
 		new Response(JSON.stringify({ submissionId: 'sub-3' }), { status: 202, headers: { [guestTurnsHeader]: 'many' } }),
+		new Response(JSON.stringify({ aborted: true }), { status: 200, headers: { [guestTurnsHeader]: '7' } }),
 	];
 	t.mock.method(globalThis, 'fetch', async () => responses.shift());
 	const client = createStreamClient({ url: '/conversation' });
@@ -981,16 +982,19 @@ test('send reads the guest-turn count that the server sets on an admitted guest 
 	assert.deepEqual(await client.send({ message }), { submissionId: 'sub-1', guestTurns: 8 });
 	assert.deepEqual(await client.send({ message }), { submissionId: 'sub-2' });
 	assert.deepEqual(await client.send({ message }), { submissionId: 'sub-3' });
+	assert.deepEqual(await client.abort({ submissionId: 'sub-3' }), { aborted: true, guestTurns: 7 }, 'a refunded Cancel (#124)');
 });
 
-test('the coordinator keeps the latest guest-turn count', async () => {
-	const conversation = {
-		async send() { return { ...admission, guestTurns: 9 }; },
-		async read() { return reply; },
-		async abort() { throw new Error('should not abort'); },
-	};
-	const coordinator = new ChatRequestCoordinator(conversation, coordinatorOptions);
+test('the coordinator keeps the latest guest-turn count, lowered by a refunded Cancel (#124)', async () => {
+	let read = async () => reply;
+	const coordinator = new ChatRequestCoordinator({ send: async () => ({ ...admission, guestTurns: 9 }), read: () => read(),
+		abort: async () => ({ aborted: true, guestTurns: 8 }) }, coordinatorOptions);
 	assert.equal(coordinator.guestTurnsUsed, undefined);
 	await coordinator.start('hello');
 	assert.equal(coordinator.guestTurnsUsed, 9);
+	coordinator.acknowledgeCompleted();
+	read = async () => { throw executionError('aborted'); };
+	const started = coordinator.start('again');
+	assert.equal((await coordinator.cancel()).outcome, 'aborted');
+	assert.equal((await started, coordinator.guestTurnsUsed), 8);
 });
