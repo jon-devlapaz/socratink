@@ -137,6 +137,9 @@ appears on the run page. `--only a,b` picks scenarios (default `all`, the ones
 every ref shares), `--runs` takes 1 to 5 (default 3), `--ref` names another
 pushed ref, and `--no-wait` returns after printing the link. It refuses a ref
 that is not on GitHub or differs from your local copy.
+`--suite skill-map-gold` runs the skill map gold set (`evals/tutor/skill-map-gold.ts`,
+3 repeats; the log starts with its most model calls) instead of the tutor scenarios, and
+with `--compare` the summary shows the two results' fixed and broken items and gates.
 
 One-time setup, done once by Jon: create an AI Gateway API key in Vercel (team
 settings, AI Gateway, API keys; a 1-year expiry and a monthly budget), then
