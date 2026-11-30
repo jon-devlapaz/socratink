@@ -49,7 +49,9 @@ Add a `knip.json` ignore entry only with a reason in the PR.
 Inspect `git status --short` before editing and handoff. Preserve unrelated work.
 Stage, commit, amend, push, create branches, or open PRs only when asked.
 For **git golden**, run `scripts/git-golden.sh`. Stop on failure and report every
-`FAIL` line. Do not delete branches, worktrees, stashes, or dirty files unless asked.
+`FAIL` line. Remove finished work under the global cleanup rule: a merged branch
+whose upstream is gone and whose files match `main`, and a clean worktree on it.
+Keep branches, worktrees, stashes, and dirty files that hold unique work.
 
 ## Response style
 
