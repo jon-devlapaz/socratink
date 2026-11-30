@@ -12,6 +12,9 @@
    can finish the question they are in. Any other send in that window gets a
    `guest_card_only` 403; past the grace every send gets `guest_turn_limit`
    Each admitted guest turn returns the new count in `X-Socratink-Guest-Turns`.
+   A Cancel that stops a reply gives that turn back and returns the lowered
+   count the same way; the tutor never reads the canceled message or its
+   partial reply.
    For the last three turns, a quiet line above the composer says how many are
    left, then that the guest turns are used. It hides under an open card and
    when the gate card shows. A reload shows no line until the next turn
