@@ -1,6 +1,7 @@
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
+import type { Judged } from '../skill-map-judge.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
 
 export const inputKind = 'socratink.input';
@@ -44,7 +45,11 @@ export type EngineOptions = {
 	executionMs?: number;
 	/** When set, each completed learner turn is judged into this store (#290 slice 2). Off when absent. */
 	skillMap?: SkillMapStore;
+	/** What judging did with one turn: a map drawn or skipped, a grade stored, skipped or failed. */
+	logJudged?: (record: JudgeRecord) => void;
 };
+/** Outcomes only: never learner text, map content or the grade itself. `turn` is the submission's place. */
+export type JudgeRecord = { conversationId: string; submissionId: string; turn: number; judged: Judged | { error: true } };
 export type Engine = {
 	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer) => Promise<string>;
 	snapshot: (conversationId: string) => Promise<Snapshot>;
