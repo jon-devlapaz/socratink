@@ -1,6 +1,8 @@
 name: Tutor eval
 
 # A paid run of the tutor behaviour eval (evals/tutor/) on the production model route.
+# With suite skill-map-gold it runs the skill map gold set (evals/tutor/skill-map-gold.ts)
+# instead: 3 repeats of every gold item, and `only` and `runs` are not used.
 # Start it with `pnpm eval:tutor:ci` or the Run workflow button. It waits for approval
 # in the `tutor-eval` environment, which holds AI_GATEWAY_API_KEY, before any paid call.
 #
@@ -12,6 +14,11 @@ name: Tutor eval
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: Which eval to run
+        type: choice
+        options: [tutor, skill-map-gold]
+        default: tutor
       ref:
         description: Branch, tag or commit to evaluate
         type: string
@@ -91,6 +98,7 @@ jobs:
 
       - name: Plan scenarios and runs
         id: plan
+        if: inputs.suite == 'tutor'
         shell: bash
         env:
           EVAL_ONLY: ${{ inputs.only }}
@@ -109,6 +117,7 @@ jobs:
 
       - name: Run the eval on the ref under test
         id: candidate
+        if: inputs.suite == 'tutor'
         shell: bash
         working-directory: candidate
         env:
@@ -125,7 +134,7 @@ jobs:
           exit 0
 
       - name: Run the eval on the comparison ref
-        if: inputs.compare != ''
+        if: inputs.suite == 'tutor' && inputs.compare != ''
         shell: bash
         working-directory: base
         env:
@@ -139,6 +148,39 @@ jobs:
           code=$?
           if [ "$code" -ge 2 ]; then exit "$code"; fi
           exit 0
+
+      - name: Run the gold set on the ref under test
+        if: inputs.suite == 'skill-map-gold'
+        working-directory: candidate
+        env:
+          VERCEL: '1'
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+        run: node evals/tutor/skill-map-gold.ts --live
+
+      - name: Run the gold set on the comparison ref
+        if: inputs.suite == 'skill-map-gold' && inputs.compare != ''
+        working-directory: base
+        env:
+          VERCEL: '1'
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+        run: node evals/tutor/skill-map-gold.ts --live
+
+      - name: Summarize the gold set
+        if: always() && inputs.suite == 'skill-map-gold'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          latest() { ls -t "$1"/.cache/tutor-eval/skill-map-gold-*.json 2>/dev/null | head -1; }
+          if ! file=$(latest candidate) || [ -z "$file" ]; then echo "No gold set results were written." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          cp "$file" results/candidate.json
+          if [ -d base ] && file=$(latest base) && [ -n "$file" ]; then
+            cp "$file" results/base.json
+            # Exit 1 means a gate failed, which is a result to read, not a broken run.
+            { echo '## Skill map gold set'; echo '```'; node harness/evals/tutor/skill-map-gold.ts --compare results/base.json results/candidate.json || true; echo '```'; } | tee results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Gold set results are in the tutor-eval-results artifact, and the run log shows the report.' | tee results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Summarize
         if: always() && steps.plan.outcome == 'success'

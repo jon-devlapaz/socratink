@@ -10,12 +10,14 @@ import { dispatchArgs, gitIn, refProblem } from './remote.ts';
 // typo'd ref runs nothing after approval, an input becomes shell text, and a
 // run compares a ref with itself.
 test('the workflow inputs are separate arguments, bounded and checked before anything starts', () => {
-	assert.deepEqual(dispatchArgs({ ref: 'fix', compare: 'main', only: 'a,b', runs: '3' }),
-		['workflow', 'run', 'tutor-eval.yml', '--ref', 'main', '-f', 'ref=fix', '-f', 'compare=main', '-f', 'only=a,b', '-f', 'runs=3']);
-	assert.equal(dispatchArgs({ ref: 'fix', compare: '', only: ' ', runs: '1' }).at(-3), 'only=all');
-	assert.throws(() => dispatchArgs({ ref: 'fix', compare: '', only: 'all', runs: '9' }), /1 to 5/);
-	assert.throws(() => dispatchArgs({ ref: 'main', compare: 'main', only: 'all', runs: '3' }), /must differ/);
-	assert.throws(() => dispatchArgs({ ref: ' ', compare: '', only: 'all', runs: '3' }), /--ref/);
+	assert.deepEqual(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: 'main', only: 'a,b', runs: '3' }),
+		['workflow', 'run', 'tutor-eval.yml', '--ref', 'main', '-f', 'suite=tutor', '-f', 'ref=fix', '-f', 'compare=main', '-f', 'only=a,b', '-f', 'runs=3']);
+	assert.equal(dispatchArgs({ suite: 'skill-map-gold', ref: 'fix', compare: '', only: 'all', runs: '3' })[6], 'suite=skill-map-gold');
+	assert.equal(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: ' ', runs: '1' }).at(-3), 'only=all');
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '9' }), /1 to 5/);
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'main', compare: 'main', only: 'all', runs: '3' }), /must differ/);
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: ' ', compare: '', only: 'all', runs: '3' }), /--ref/);
+	assert.throws(() => dispatchArgs({ suite: 'gold', ref: 'fix', compare: '', only: 'all', runs: '3' }), /--suite must be one of: tutor, skill-map-gold/);
 });
 
 test('a ref must be on GitHub, and the check says what to do when it cannot tell', () => {

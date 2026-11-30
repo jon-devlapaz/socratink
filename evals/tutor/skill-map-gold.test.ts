@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { callBound, compareGold, draftGold, gradeGold, loadGold, parseGold, type GoldConversation } from './skill-map-gold.ts';
+
+const conversations = await loadGold();
+const goldFile = fileURLToPath(new URL('../skill-map/gold/gold-recursion-01.json', import.meta.url));
+
+/** The learner turn a grade prompt carries, found by its text. */
+function turnOf(prompt: string) {
+	const answer = /Learner's answer:\n"""\n([\s\S]*?)\n"""/u.exec(prompt)?.[1];
+	const found = conversations.flatMap((conversation) => conversation.turns).find((turn) => turn.role === 'learner' && turn.text === answer);
+	if (found?.role !== 'learner') throw new Error(`No gold turn has the answer ${JSON.stringify(answer)}.`);
+	return found;
+}
+
+/** Replies to each grade prompt with that turn's gold labels. */
+const echo = async (prompt: string) => {
+	const gold = turnOf(prompt).gold;
+	if (!gold.answer) return '{"skip": true}';
+	const { roomId, kind, unprompted, aided, result, reasoned, misconception } = gold;
+	return JSON.stringify({ roomId, kind, unprompted, aided, result, ...(reasoned === undefined ? {} : { reasoned }), ...(misconception ? { misconception } : {}) });
+};
+
+const learnerGolds = (list: readonly GoldConversation[]) => list.flatMap((conversation) =>
+	conversation.turns.flatMap((turn, index) => turn.role === 'learner' ? [{ gold: turn.gold, first: index === 0 }] : []));
+
+test('every gold file is valid and synthetic', () => {
+	assert.ok(conversations.length >= 2, 'the starter set has two conversations');
+	assert.ok(new Set(conversations.map((conversation) => conversation.topic)).size >= 2, 'more than one topic');
+	const texts = conversations.flatMap((conversation) => conversation.turns.flatMap((turn) => turn.role === 'learner' ? [turn.text] : []));
+	assert.equal(new Set(texts).size, texts.length, 'learner texts are unique, so a fake can find a turn by its text');
+});
+
+test('a gold file with a bad label is refused, naming the turn', async () => {
+	const file = JSON.parse(await readFile(goldFile, 'utf8'));
+	const broken = (change: (copy: typeof file) => void) => {
+		const copy = structuredClone(file);
+		change(copy);
+		const parsed = parseGold('gold-recursion-01.json', copy);
+		return parsed.ok ? [] : parsed.problems;
+	};
+	assert.deepEqual(broken(() => {}), []);
+	assert.match(broken((copy) => { copy.turns[2].gold.roomId = 'loops'; }).join('\n'), /turns\.2: "loops" is not a room on the map/u);
+	assert.match(broken((copy) => { copy.turns[4].text = 'It waits on the call stack.'; }).join('\n'), /turns\.4: response is "card" exactly/u);
+	assert.match(broken((copy) => { copy.turns[4].gold.unprompted = true; }).join('\n'), /turns\.4: a card answer is never unprompted/u);
+	assert.match(broken((copy) => { copy.turns[0].gold = copy.turns[2].gold; }).join('\n'), /turns\.0: the first learner turn/u);
+	assert.match(broken((copy) => { copy.turns[6].gold.kind = 'placement'; }).join('\n'), /turns\.6: kind is placement exactly in the diagnostic/u);
+	assert.match(broken((copy) => { copy.turns[6].gold.misconception = 'None'; }).join('\n'), /turns\.6: A correct answer has no misconception/u);
+	assert.match(broken((copy) => { copy.turns[6].gold.result = 'maybe'; }).join('\n'), /turns\.6\.gold/u);
+	assert.match(broken((copy) => { copy.turns.splice(1, 1); }).join('\n'), /turns alternate/u);
+	assert.match(broken((copy) => { copy.id = 'gold-other-01'; }).join('\n'), /file name must be gold-other-01\.json/u);
+});
+
+test('a judge that echoes the gold labels scores every item right', async () => {
+	const report = await gradeGold(echo, conversations);
+	assert.equal(report.summary.items, learnerGolds(conversations).length);
+	assert.equal(report.summary.right, report.summary.items);
+	assert.equal(report.summary.flipped, 0);
+	assert.deepEqual(report.summary.skip, { agree: report.summary.items, total: report.summary.items });
+	const answers = learnerGolds(conversations).filter(({ gold }) => gold.answer).length;
+	for (const [field, tally] of Object.entries(report.summary.fields)) assert.deepEqual(tally, { agree: answers, total: answers }, field);
+	assert.ok(Object.values(report.summary.buckets).every((count) => count === 0));
+	// Code still lowers a level on "I don't know" (plan decision 3 is not built yet), so only rooms with one may differ.
+	const dontKnowRooms = new Set(conversations.flatMap((conversation) => conversation.turns.flatMap((turn) =>
+		turn.role === 'learner' && turn.gold.answer && turn.gold.dontKnow ? [`${conversation.id} ${turn.gold.roomId}`] : [])));
+	const differ = report.levels.flatMap(({ conversation, rooms }) => rooms.filter((room) => room.gold !== room.judge).map((room) => `${conversation} ${room.roomId}`));
+	assert.ok(differ.every((room) => dontKnowRooms.has(room)), `only "I don't know" rooms differ: ${differ.join(', ')}`);
+	assert.ok(report.levels.some(({ rooms }) => rooms.some((room) => room.gold > 0)), 'the gold replay moves levels');
+});
+
+test('a judge that grades everything correct shows false credit and graded non-answers', async () => {
+	const report = await gradeGold(async (prompt) => {
+		const gold = turnOf(prompt).gold;
+		return JSON.stringify({ roomId: gold.answer ? gold.roomId : 'base-case', kind: 'recall', unprompted: false, aided: false, result: 'correct',
+			...(gold.answer && gold.response === 'card' ? { reasoned: true } : {}) });
+	}, conversations.filter((conversation) => conversation.id === 'gold-recursion-01'));
+	const golds = learnerGolds(conversations.filter((conversation) => conversation.id === 'gold-recursion-01'));
+	assert.equal(report.summary.buckets['false credit'], golds.filter(({ gold }) => gold.answer && gold.result !== 'correct').length);
+	assert.equal(report.summary.buckets['non-answer graded'], golds.filter(({ gold, first }) => !gold.answer && !first).length,
+		'every non-answer but the first turn, which the judge never grades');
+	const misses = Object.values(report.summary.buckets).reduce((sum, count) => sum + count, 0);
+	assert.equal(misses, report.summary.items - report.summary.right, 'each miss is in exactly one bucket');
+	assert.ok(report.summary.buckets['false credit'] > 0);
+});
+
+test('an item whose repeats disagree counts as flipped and is scored on the majority', async () => {
+	let first = true;
+	const report = await gradeGold(async (prompt) => {
+		if (prompt.includes('It would get to the answer faster') && first) {
+			first = false;
+			return JSON.stringify({ roomId: 'recursive-step', kind: 'predict', unprompted: true, aided: false, result: 'correct' });
+		}
+		return echo(prompt);
+	}, conversations);
+	assert.equal(report.summary.flipped, 1);
+	assert.equal(report.summary.right, report.summary.items, 'two of three repeats agree with the gold');
+	assert.equal(report.items.find((item) => item.flipped)?.id, 'gold-recursion-01#5');
+});
+
+test('a reply that is never valid JSON is an invalid reply, not a skip', async () => {
+	const report = await gradeGold(async () => 'not json', conversations, 1);
+	const graded = learnerGolds(conversations).filter(({ first }) => !first).length;
+	assert.equal(report.summary.buckets['invalid reply'], graded);
+});
+
+test('comparing two results counts fixed and broken items and applies the gates', async () => {
+	const correct = await gradeGold(async (prompt) => {
+		const gold = turnOf(prompt).gold;
+		return gold.answer ? JSON.stringify({ roomId: gold.roomId, kind: gold.kind, unprompted: gold.unprompted, aided: gold.aided, result: 'correct',
+			...(gold.reasoned === undefined ? {} : { reasoned: gold.reasoned }) }) : '{"skip": true}';
+	}, conversations, 1);
+	const exact = await gradeGold(echo, conversations, 1);
+	const better = compareGold(correct, exact);
+	assert.equal(better.fixed.length, correct.summary.items - correct.summary.right);
+	assert.deepEqual(better.broken, []);
+	const passed = (gates: typeof better.gates) => Object.fromEntries(gates.map((gate) => [gate.gate, gate.pass]));
+	assert.deepEqual([passed(better.gates)['False credit not higher'], passed(better.gates)['Non-answer graded not higher'],
+		passed(better.gates)['Fixed minus broken is 2 or more']], [true, true, true]);
+	const worse = compareGold(exact, correct);
+	assert.equal(worse.broken.length, better.fixed.length);
+	assert.deepEqual([passed(worse.gates)['False credit not higher'], passed(worse.gates)['Fixed minus broken is 2 or more']], [false, false]);
+	assert.equal(worse.gates.length, 4, 'the level replay gate is reported too');
+	assert.throws(() => compareGold(exact, { ...exact, items: exact.items.slice(1) }), /different items/u);
+});
+
+test('the map draft check retries on later learner turns until a map comes back', async () => {
+	const map = JSON.stringify({ goal: 'Bake a tall loaf', doors: [{ from: 'a-room', to: 'd-room' }, { from: 'b-room', to: 'd-room' }, { from: 'c-room', to: 'd-room' }],
+		rooms: ['a', 'b', 'c', 'd'].map((id) => ({ id: `${id}-room`, title: id, canDo: `Do ${id}`, ...(id === 'd' ? { goal: true } : {}) })) });
+	const drafts = await draftGold(async (prompt) => prompt.includes('---') ? map : '{"skip": true}', conversations, 1);
+	assert.deepEqual(drafts.map((draft) => [draft.learnerTurns, draft.map?.goal]), conversations.map(() => [2, 'Bake a tall loaf']));
+});
+
+test('the runner refuses to call a model without --live and prints the call count first', async () => {
+	const script = fileURLToPath(new URL('./skill-map-gold.ts', import.meta.url));
+	const { code, stdout } = await new Promise<{ code: number | null; stdout: string }>((done) => {
+		execFile(process.execPath, [script], { env: { PATH: process.env.PATH } },
+			(error, out) => done({ code: error ? (typeof error.code === 'number' ? error.code : null) : 0, stdout: out }));
+	});
+	assert.equal(code, 2);
+	assert.match(stdout, new RegExp(`at most ${callBound(conversations, 'grade')} model calls plus one route check[\\s\\S]*Add --live to run it`, 'u'));
+	assert.equal(callBound(conversations, 'grade'), learnerGolds(conversations).filter(({ first }) => !first).length * 2 * 3);
+});
