@@ -185,8 +185,9 @@ pages or truncated messages.
 Enable email notifications for failed Actions runs in your GitHub settings.
 The application logs constant failure categories for failed chat submissions
 and recovery failures, including failures after an HTTP 202 admission. The
-monitor publishes counts. For each failed read, `readFailureReasons` lists a
-fixed reason, such as `runtime: invalid JSON` or `requests: non-OK HTTP status`.
+monitor publishes counts. A read that gets a busy (429) or server (5xx) answer is
+retried once after one second. For each failed read, `readFailureReasons` lists a
+fixed reason, such as `runtime: invalid JSON` or `requests: non-OK HTTP status 503`.
 If no read fails, the monitor omits this field. `failures` counts each fixed
 category from the app's `socratink_failure` lines, such as
 `conversation_index_failed` (a History write failed) or `repeated_send` (the same
