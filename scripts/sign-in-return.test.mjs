@@ -45,6 +45,8 @@ async function fixture(t, width = 390, javaScriptEnabled = true) {
 			return request.headers().cookie?.includes('socratink-session=synthetic-guest')
 				? route.fulfill({ json: session }) : route.fulfill({ status: 401 });
 		}
+		// This server does not judge skill maps, so the page asks once and stops.
+		if (url.pathname.endsWith('/map')) return route.fulfill({ json: { map: null, off: true } });
 		if (url.pathname.startsWith('/api/agents/chat/')) {
 			assert.equal(request.method(), 'GET');
 			const id = decodeURIComponent(url.pathname.slice('/api/agents/chat/'.length));

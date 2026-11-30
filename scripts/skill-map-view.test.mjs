@@ -94,15 +94,15 @@ test('GET :id/map returns null with judging off or before a map, and the view af
 		mountSkillMapRoute(app, store);
 		const response = await app.request(`/${encodeURIComponent(conversationId)}/map`);
 		assert.equal(response.headers.get('Cache-Control'), 'no-store');
-		return (await response.json()).map;
+		return response.json();
 	};
-	assert.equal(await get(undefined), null);
+	assert.deepEqual(await get(undefined), { map: null, off: true }, 'judging off: the page stops asking');
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
-		assert.equal(await get(store), null);
+		assert.deepEqual(await get(store), { map: null });
 		await store.saveMap(conversationId, map);
 		for (const check of checksFor([{ roomId: 'base-case' }])) await store.recordCheck(conversationId, check);
-		const view = await get(store);
+		const { map: view } = await get(store);
 		assert.equal(view.goal, 'Write recursive functions');
 		assert.equal(room(view, 'base-case').here, true);
 		assert.equal(room(view, 'trace-tree').title, undefined);

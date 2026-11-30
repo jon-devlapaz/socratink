@@ -37,7 +37,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [startOverDisabled, setStartOverDisabled] = useState(true);
 	const [startOverDescription, setStartOverDescription] = useState('');
 	const [navigationError, setNavigationError] = useState(false);
-	const [hasMap, setHasMap] = useState(false);
+	const [map, setMap] = useState<'none' | 'shown' | 'off'>('none');
+	const hasMap = map === 'shown';
 	const brand = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
@@ -56,16 +57,18 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	}, [startChat]);
 	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
 	useEffect(() => {
-		if (!session || hasMap) return;
+		if (!session || map !== 'none') return;
 		let active = true;
-		const look = () => fetchSkillMap(session.conversationId).then((map) => { if (active && map) setHasMap(true); }, () => {});
+		const look = () => fetchSkillMap(session.conversationId).then((found) => {
+			if (active && found) setMap(found === 'off' ? 'off' : 'shown');
+		}, () => {});
 		void look();
 		const again = setTimeout(look, mapLookAgainMs);
 		return () => {
 			active = false;
 			clearTimeout(again);
 		};
-	}, [session, content.history, hasMap]);
+	}, [session, content.history, map]);
 	const openMenu = () => {
 		if (!session) return;
 		skipMenuFocus.current = false;

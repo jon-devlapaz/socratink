@@ -32,7 +32,7 @@ function SkillMapPage({ conversationId, onClose }: Pick<SkillMapProps, 'conversa
 	useEffect(() => {
 		let current = true;
 		void fetchSkillMap(conversationId).then(
-			(map) => { if (current) setState(map ? { kind: 'loaded', map } : { kind: 'none' }); },
+			(map) => { if (current) setState(map && map !== 'off' ? { kind: 'loaded', map } : { kind: 'none' }); },
 			() => { if (current) setState({ kind: 'error' }); },
 		);
 		return () => { current = false; };
