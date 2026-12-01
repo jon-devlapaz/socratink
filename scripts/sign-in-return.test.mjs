@@ -91,7 +91,7 @@ for (const width of [390, 1280]) {
 		const cookies = await context.cookies();
 		assert.equal(cookies.find(cookie => cookie.name === 'socratink-session')?.value, 'synthetic-guest');
 		await page.locator('#message').fill(unsentText);
-		await page.locator('#menu-trigger').click();
+		await page.locator('#settings-trigger').click();
 		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
 		await expect(page).toHaveURL(`${origin}/login.html`);
 		await assertReason(page);
@@ -118,7 +118,7 @@ test('a completed sign-in returns the unsent message once', async t => {
 	await page.goto(origin);
 	await expect(page.locator('#message')).toBeEnabled();
 	await page.locator('#message').fill(unsentText);
-	await page.locator('#menu-trigger').click();
+	await page.locator('#settings-trigger').click();
 	await page.getByRole('link', { name: 'Sign in', exact: true }).click();
 	await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
 	await expect(page).toHaveURL(`${origin}/`);

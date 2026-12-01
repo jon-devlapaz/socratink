@@ -47,11 +47,11 @@ export async function verifySignInBrowser({ browser, app, fixture }) {
 		await google.click();
 		await page.getByRole('button', { name: 'Allow' }).click();
 		await expect(composer).toBeEnabled();
-		await page.locator('#menu-trigger').click();
+		await page.locator('#settings-trigger').click();
 		await expect(page.getByRole('link', { name: 'Sign out' })).toBeVisible();
 		await page.reload();
 		await expect(composer).toBeEnabled();
-		await page.locator('#menu-trigger').click();
+		await page.locator('#settings-trigger').click();
 		await expect(page.getByRole('link', { name: 'Sign out' })).toBeVisible();
 		assert.equal((await (await page.request.get(`${app.origin}/api/session`)).json()).kind, 'registered');
 		return { guestFeedbackDialogScanned: feedbackAvailable };
