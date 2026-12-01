@@ -97,6 +97,11 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setNavigationError(false);
 		setLayer(page);
 	};
+	const openMap = () => {
+		setMapSeen(true);
+		markMapSeen(session?.conversationId);
+		openDialog('map');
+	};
 	const closeDialog = () => setLayer(undefined);
 	const restoreFocus = () => brand.current?.focus();
 	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
@@ -156,7 +161,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						</Button>
 					</div>
 				</header>
-				<ConversationLayout {...content} />
+				<ConversationLayout {...content} onOpenMap={newMap && !content.questionActive ? openMap : undefined} />
 			</div>
 			<MenuSheet
 				open={layer === 'menu'}
@@ -173,11 +178,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					openDialog('start-over');
 				}}
 				onHistory={() => openDialog('history')}
-				onMap={hasMap ? () => {
-					setMapSeen(true);
-					markMapSeen(session?.conversationId);
-					openDialog('map');
-				} : undefined}
+				onMap={hasMap ? openMap : undefined}
 				newMap={newMap}
 				onMaps={mapsOn ? () => openDialog('maps') : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
