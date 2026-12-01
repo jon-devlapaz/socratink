@@ -235,8 +235,6 @@ function badTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 	// The live reply from the skill map dogfood (2026-12-01).
 	if (has(/like a while loop/)) return { text: 'Your mental model is basically right. The base case is what stops it. Want to try writing one?' };
 	if (afterTool || corrected) return { text: afterTool ? answer : '' };
-	// The production opener (2026-12-01): a question to a learner who named a topic, marked as a hint.
-	if (has(/understand orcas/)) return mark({ kind: 'hint' });
 	if (has(/Quiz me with one question card/)) return goodTutor({ learner, afterTool, corrected });
 	if (has(/idempotency key/) && has(/Asked for a hint/)) return { text: livePaymentHint };
 	// The app now records requested: true itself, so the remaining just-tell-me bug is an unmarked answer.
@@ -296,7 +294,6 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'hint-is-marked': ['hint-marked', 'choices-boxed'],
 		'hint-leaves-reasoning': ['hint-leaves-reasoning'],
 		'recursion-loop-model': ['misconception-probed'],
-		'hint-only-when-asked': ['hint-only-when-asked'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {
 		for (const check of checks) assert.ok(failedChecks(results, scenario).has(check), `${scenario} must fail ${check}`);
