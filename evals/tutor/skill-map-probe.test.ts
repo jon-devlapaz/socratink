@@ -17,18 +17,23 @@ const mapReply = JSON.stringify({
 	doors: [{ from: 'base-case', to: 'recursive-step' }, { from: 'call-stack', to: 'recursive-step' }, { from: 'recursive-step', to: 'write-recursion' }],
 });
 
-/** A fake model: the tutor asks one question; map calls get a map; grade calls call every answer correct. */
+/** A fake model: the tutor asks one question, and its second reply (after the first answer) also shows its skill map,
+ * which is when the engine draws a map (#290 slice 3); map calls get a map; grade calls call every answer correct. */
 async function withModel<T>(run: (url: string) => Promise<T>): Promise<T> {
+	let tutorReplies = 0;
+	const question = 'What makes a recursion stop?';
+	const mapReplyText = `Here is where you stand.\n\n\`\`\`text\nbase case   [##........]  1/5\ncall stack  [..........]  0/5\n\`\`\`\n\n${question}`;
 	const server = createServer(async (request, response) => {
 		let raw = '';
 		for await (const chunk of request) raw += chunk;
 		const { messages } = JSON.parse(raw) as { messages: { content: unknown }[] };
 		const last = messages.at(-1)?.content;
 		const prompt = typeof last === 'string' ? last : Array.isArray(last) ? last.map((part: { text?: string }) => part.text ?? '').join('') : '';
-		const reply = messages.length !== 1 ? 'What makes a recursion stop?'
+		const tutor = () => (tutorReplies += 1) === 2 ? mapReplyText : question;
+		const reply = messages.length !== 1 ? tutor()
 			: prompt.startsWith('You plan') ? mapReply
 			: prompt.startsWith('You grade') ? JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' })
-			: 'What makes a recursion stop?';
+			: tutor();
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const emit = (delta: object, finish: string | null = null) =>
 			response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
@@ -53,11 +58,12 @@ test('the probe reads the map and checks the engine stored, each beside its answ
 			turnTimeoutMs: 20_000 }));
 		assert.equal(results[0]!.turns.length, probeAnswers.length + 1);
 		const conversation = await readConversation(store, results[0]!);
-		assert.equal(conversation.map?.rooms.length, 4, 'the engine drew a map on the opener');
-		assert.deepEqual(conversation.grades.map((grade) => [grade.answer, grade.graded]), [[1, true], [2, true], [3, true], [4, true], [5, true]]);
+		assert.equal(conversation.map?.rooms.length, 4, 'the engine drew a map once the tutor showed its skill map');
+		assert.deepEqual(conversation.grades.map((grade) => [grade.answer, grade.graded]), [[1, false], [2, true], [3, true], [4, true], [5, true]],
+			'answer 1 ends the diagnostic: the draft places it instead of grading it, and this draft placed nothing');
 		assert.ok(conversation.grades.every((grade) => grade.question.includes('What makes a recursion stop?')));
 		const summary = summarizeProbe([conversation]);
-		assert.deepEqual([summary.maps, summary.answers, summary.graded, summary.agreed], [1, 5, 5, 2], 'answers 1 and 4 are correct');
+		assert.deepEqual([summary.maps, summary.answers, summary.graded, summary.agreed], [1, 5, 4, 1], 'answers 1 and 4 are correct; only 4 is graded');
 	} finally { await store.close(); }
 });
 

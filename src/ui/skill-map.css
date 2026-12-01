@@ -1,0 +1,346 @@
+/* The learner's skill map (#290 slice 2): paper and ink, hairline doors, teal for a door
+ * the learner can walk through, ochre for help. States differ by fill, outline and dash,
+ * never by colour alone. */
+
+#skill-map-dialog {
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+	border-radius: 0;
+	box-shadow: none;
+	margin: 0;
+	padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+	border: 0;
+	background: var(--paper);
+	color: var(--ink);
+	display: flex;
+	justify-content: center;
+	overflow-y: auto;
+}
+
+.skill-map-page {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	width: min(100%, 580px);
+	min-width: 0;
+}
+
+.skill-map-head {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.skill-map-head h2 {
+	margin: 0;
+	min-width: 0;
+	font-family: var(--font-serif);
+	font-size: 1.85rem;
+	font-weight: 400;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+}
+
+.skill-map-note,
+.skill-map-quiet {
+	margin: 0;
+	color: var(--muted);
+}
+
+.skill-map-retry {
+	align-self: flex-start;
+}
+
+.skill-map-graph {
+	position: relative;
+	flex: none;
+	margin-block: 1.5rem 0.5rem;
+}
+
+.skill-map-graph svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.skill-map-door {
+	stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+	stroke-width: 1;
+}
+
+.skill-map-door.is-fog {
+	stroke: color-mix(in srgb, var(--ink) 28%, transparent);
+	stroke-dasharray: 3 4;
+}
+
+.skill-map-door.is-trail {
+	stroke: var(--ink);
+	stroke-width: 2;
+}
+
+.skill-map-door.is-open {
+	stroke: var(--accent);
+	stroke-width: 2;
+}
+
+.skill-map-graph ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.skill-map-room {
+	position: absolute;
+	width: 9.5rem;
+	transform: translate(-50%, -14px);
+	display: flex;
+	justify-content: center;
+}
+
+.skill-map-node-button {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.45rem;
+	min-width: 44px;
+	padding: 0 0.25rem 0.25rem;
+	border: 0;
+	border-radius: 0.75rem;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.skill-map-node-button:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.skill-map-node {
+	position: relative;
+	flex: none;
+	box-sizing: border-box;
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	border: 1.5px dashed color-mix(in srgb, var(--ink) 50%, transparent);
+	background: var(--paper);
+	transition: transform 160ms var(--press);
+}
+
+.skill-map-node-button[aria-pressed='true'] .skill-map-node {
+	box-shadow: 0 0 0 3px var(--paper), 0 0 0 4.5px var(--ink);
+}
+
+[data-room='cleared'] > .skill-map-node,
+[data-room='cleared'] .skill-map-node {
+	border: 0;
+	background: var(--ink);
+}
+
+[data-room='cleared'] .skill-map-node::after {
+	content: '';
+	position: absolute;
+	left: 10px;
+	top: 7px;
+	width: 5px;
+	height: 10px;
+	border: solid var(--paper);
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+
+[data-room='open'] .skill-map-node {
+	border: 2px solid var(--accent);
+}
+
+[data-room='fogged'] .skill-map-node {
+	border: 1.5px dotted color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+/* A room the learner answered in: solid ring and ink name, so progress shows before anything clears. */
+[data-room='later'][data-checked] .skill-map-node {
+	border: 1.5px solid var(--ink);
+}
+
+[data-room='later'][data-checked] .skill-map-label {
+	color: var(--ink);
+}
+
+[data-room='open'][data-here] .skill-map-node,
+[data-room='later'][data-here] .skill-map-node {
+	border: 2px solid var(--ink);
+}
+
+[data-room='open'][data-here] .skill-map-node::after,
+[data-room='later'][data-here] .skill-map-node::after {
+	content: '';
+	position: absolute;
+	inset: 6px;
+	border-radius: 50%;
+	background: var(--ink);
+}
+
+.skill-map-help {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--tutor-help);
+}
+
+.skill-map-node .skill-map-help {
+	position: absolute;
+	top: -5px;
+	right: -5px;
+	box-shadow: 0 0 0 2px var(--paper);
+}
+
+.skill-map-label {
+	display: flex;
+	flex-direction: column;
+	font-size: 0.9rem;
+	line-height: 1.25;
+	text-align: center;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+	/* Doors run behind the names, never through them. */
+	padding: 0 0.3rem;
+	border-radius: 0.3rem;
+	background: var(--paper);
+}
+
+[data-room='open'] .skill-map-label {
+	color: var(--accent);
+	font-weight: 500;
+}
+
+[data-room='later'] .skill-map-label {
+	color: var(--muted);
+}
+
+[data-goal] .skill-map-label,
+[data-here] .skill-map-label {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.skill-map-here {
+	color: var(--muted);
+	font-size: 0.8rem;
+	font-weight: 400;
+}
+
+.skill-map-details {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--rule);
+}
+
+.skill-map-details p,
+.skill-map-details h3 {
+	margin: 0;
+}
+
+.skill-map-details h3 {
+	font-family: var(--font-serif);
+	font-size: 1.5rem;
+	font-weight: 400;
+}
+
+.skill-map-kicker {
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.skill-map-details[data-room='open'] .skill-map-kicker {
+	color: var(--accent);
+}
+
+.skill-map-level {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding-top: 0.6rem;
+	border-top: 1px solid var(--rule);
+}
+
+.skill-map-meter {
+	display: flex;
+	gap: 4px;
+}
+
+.skill-map-meter span {
+	width: 28px;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--ui);
+}
+
+.skill-map-meter span[data-on] {
+	background: var(--ink);
+}
+
+.skill-map-helped {
+	padding-left: 0.75rem;
+	border-left: 3px solid var(--tutor-help);
+	color: var(--tutor-help);
+}
+
+.skill-map-legend {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.1rem;
+	margin: 1rem 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.skill-map-legend li {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.skill-map-legend .skill-map-node {
+	width: 14px;
+	height: 14px;
+}
+
+.skill-map-legend [data-room='cleared'] .skill-map-node::after {
+	content: none;
+}
+
+.skill-map-legend [data-here] .skill-map-node {
+	border: 2px solid var(--ink);
+}
+
+.skill-map-trail {
+	width: 18px;
+	height: 2px;
+	background: var(--ink);
+}
+
+#map-trigger {
+	margin-inline-start: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skill-map-node {
+		transition: none;
+	}
+}

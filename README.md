@@ -57,9 +57,12 @@ Vercel always uses AI Gateway. Gateway credentials come from
 unconfigured: `/healthz` returns 503 and a send is refused with
 `inference_unconfigured`. Non-Vercel runs keep the `JON_LOCAL_*` settings.
 
-`SOCRATINK_SKILL_MAP=1` turns on skill map judging (#290): after each finished
-turn, up to two extra model calls draw a map and grade the answer. Learners see
-nothing from it yet. It is off when unset.
+`SOCRATINK_SKILL_MAP=1` turns on skill map judging (#290): once the tutor shows
+its first skill map after the diagnostic (or after the learner's fourth reply, if
+it never does), an extra model call drafts the map, and
+after that one extra call grades each answer. Once a map
+exists, the header shows a Map button that opens the learner's map. It is off when
+unset.
 
 Use private database connectivity. Local checks do not validate deployed
 identity settings, external providers, multi-instance hosting, or suitability

@@ -1,0 +1,175 @@
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { mapSummary, mapTitle, type MapView } from '../learning/skill-map-view.ts';
+import { fetchSkillMap } from './client/skill-map.ts';
+import { layoutMap } from './skill-map-layout.ts';
+
+type Room = MapView['rooms'][number];
+type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
+
+/** The socratic-tutor skill's words, for this conversation only: mastery needs a later re-check. */
+const levelMeaning = ['unaware', 'heard of it', 'can follow along', 'can do with help', 'can do it on your own', 'can teach it'];
+const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested later', fogged: 'Unexplored' } as const;
+const rowHeight = 112;
+
+type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void };
+
+export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus }: SkillMapProps) {
+	return (
+		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
+			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
+				<SkillMapPage conversationId={conversationId} onClose={onClose} />
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function SkillMapPage({ conversationId, onClose }: Pick<SkillMapProps, 'conversationId' | 'onClose'>) {
+	const [state, setState] = useState<MapState>({ kind: 'loading' });
+	const [attempt, setAttempt] = useState(0);
+	const [selected, setSelected] = useState<string>();
+	useEffect(() => {
+		let current = true;
+		void fetchSkillMap(conversationId).then(
+			(map) => { if (current) setState(map && map !== 'off' ? { kind: 'loaded', map } : { kind: 'none' }); },
+			() => { if (current) setState({ kind: 'error' }); },
+		);
+		return () => { current = false; };
+	}, [conversationId, attempt]);
+	const map = state.kind === 'loaded' ? state.map : undefined;
+	const chosen = map?.rooms.find((room) => room.id === (selected ?? map.rooms.find((each) => each.here)?.id));
+	return (
+		<div className="skill-map-page">
+			<div className="skill-map-head">
+				<DialogTitle>{map ? mapTitle(map) : 'Your map'}</DialogTitle>
+				<Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
+			</div>
+			<DialogDescription className="skill-map-note" id="skill-map-summary">
+				{map ? mapSummary(map) : state.kind === 'none'
+					? 'Your map appears after the tutor learns where you stand.'
+					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
+			</DialogDescription>
+			{map && <p className="skill-map-note">The tutor's plan, drawn from your first answers. It changes as you learn.</p>}
+			{state.kind === 'error' && (
+				<Button type="button" variant="secondary" className="skill-map-retry"
+					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
+					Try again
+				</Button>
+			)}
+			{map && (
+				<>
+					<MapGraph map={map} selected={chosen?.id} onSelect={setSelected} />
+					{chosen && <RoomDetails map={map} room={chosen} />}
+					<Legend />
+				</>
+			)}
+		</div>
+	);
+}
+
+function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string; onSelect: (id: string) => void }) {
+	const layout = layoutMap(map);
+	const at = new Map(layout.rooms.map((room) => [room.id, room]));
+	const byId = new Map(map.rooms.map((room) => [room.id, room]));
+	const y = (row: number) => row * rowHeight + 28;
+	const height = layout.rows * rowHeight;
+	return (
+		<div className="skill-map-graph" style={{ height }}>
+			<svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
+				{map.doors.map((door) => {
+					const from = at.get(door.from)!;
+					const to = at.get(door.to)!;
+					return <line key={`${door.from}>${door.to}`} className={`skill-map-door ${doorKind(byId.get(door.from)!, byId.get(door.to)!)}`}
+						x1={from.x} y1={y(from.row)} x2={to.x} y2={y(to.row)} vectorEffect="non-scaling-stroke" />;
+				})}
+			</svg>
+			<ol aria-label="Rooms, goal first">
+				{layout.rooms.map((place) => {
+					const room = byId.get(place.id)!;
+					// Names in a row share its width, so neighbours never overlap.
+					const inRow = layout.rooms.filter((each) => each.row === place.row).length;
+					const style = { left: `${place.x}%`, top: y(place.row), maxWidth: `${100 / (inRow + 1)}%` };
+					return (
+						<li key={room.id} className="skill-map-room" data-room={room.state} data-here={room.here || undefined}
+							data-checked={(room.visited && room.state !== 'cleared') || undefined}
+							data-goal={room.goal || undefined} style={style}>
+							{room.title === undefined
+								? <span className="skill-map-node" role="img" aria-label="Unexplored room" />
+								: (
+									<button type="button" className="skill-map-node-button" aria-pressed={room.id === selected}
+										aria-label={roomLabel(room)} onClick={() => onSelect(room.id)}>
+										<span className="skill-map-node" aria-hidden="true">{room.helped && <span className="skill-map-help" />}</span>
+										<span className="skill-map-label" aria-hidden="true">
+											{room.title}
+											{room.here && <span className="skill-map-here">You are here</span>}
+										</span>
+									</button>
+								)}
+						</li>
+					);
+				})}
+			</ol>
+		</div>
+	);
+}
+
+/** The trail is ink, a door the learner can walk through now is teal, and the way into fog is faint. */
+function doorKind(from: Room, to: Room): string {
+	if (to.state === 'fogged') return 'is-fog';
+	if (from.visited && to.visited) return 'is-trail';
+	if (from.state === 'cleared' && to.state === 'open') return 'is-open';
+	return '';
+}
+
+function roomLabel(room: Room): string {
+	return [room.title, room.goal ? 'goal' : undefined, room.here ? 'you are here' : undefined, stateLabel[room.state].toLowerCase(),
+		room.level === undefined ? undefined : room.visited ? `level today ${room.level} of 5` : 'not checked yet', room.helped ? 'had help' : undefined]
+		.filter(Boolean).join(', ');
+}
+
+function RoomDetails({ map, room }: { map: MapView; room: Room }) {
+	const needs = map.doors.filter((door) => door.to === room.id)
+		.map((door) => map.rooms.find((each) => each.id === door.from)!)
+		.filter((each) => each.state !== 'cleared');
+	const level = room.level ?? 0;
+	return (
+		<section className="skill-map-details" aria-live="polite" data-room={room.state}>
+			<p className="skill-map-kicker">{room.here ? 'You are here' : stateLabel[room.state]}</p>
+			<h3>{room.title}</h3>
+			<p>{room.canDo}</p>
+			<div className="skill-map-level">
+				<p><span className="skill-map-quiet">Level today</span><br />
+					{room.visited ? `${level} of 5, ${levelMeaning[level]}` : 'Not checked yet'}</p>
+				<span className="skill-map-meter" aria-hidden="true">
+					{[1, 2, 3, 4, 5].map((step) => <span key={step} data-on={step <= level || undefined} />)}
+				</span>
+			</div>
+			{room.helped && <p className="skill-map-helped">You had help in this room.</p>}
+			{(room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0) && (
+				<p className="skill-map-quiet">
+					{room.goal ? 'Suggested last, after every other room.' : `Suggested after ${names(needs)}. You can still go there now.`}
+				</p>
+			)}
+		</section>
+	);
+}
+
+function names(rooms: Room[]): string {
+	const titles = rooms.map((room) => room.title ?? 'an unexplored room');
+	return titles.length < 2 ? titles.join('') : `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`;
+}
+
+function Legend() {
+	return (
+		<ul className="skill-map-legend" aria-hidden="true">
+			<li data-room="cleared"><span className="skill-map-node" />Cleared</li>
+			<li data-room="open" data-here><span className="skill-map-node" />Here</li>
+			<li data-room="open"><span className="skill-map-node" />Open door</li>
+			<li data-room="later"><span className="skill-map-node" />Suggested later</li>
+			<li data-room="fogged"><span className="skill-map-node" />Unexplored</li>
+			<li><span className="skill-map-help" />Had help</li>
+			<li><span className="skill-map-trail" />Your trail</li>
+		</ul>
+	);
+}

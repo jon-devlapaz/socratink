@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { draftMap, gradeAnswer, graderPrompt, parseGrade } from '../src/learning/skill-map-grader.ts';
+import { draftMap, gradeAnswer, graderPrompt, parseGrade, showsSkillMap } from '../src/learning/skill-map-grader.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
 
@@ -70,11 +70,43 @@ describe('skill map grader', () => {
 		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
 		const replies = [JSON.stringify({ ...input, doors: [...input.doors, { from: 'write-recursion', to: 'base-case' }] }), JSON.stringify(input)];
 		const prompts = [];
-		const drafted = await draftMap(async (prompt) => { prompts.push(prompt); return replies.shift(); }, ['I want to learn recursion.']);
+		const drafted = await draftMap(async (prompt) => { prompts.push(prompt); return replies.shift(); }, [{ learner: 'I want to learn recursion.' }]);
 		assert.ok(drafted.ok && 'map' in drafted);
 		assert.equal(drafted.map.version, 1);
 		assert.equal(drafted.attempts, 2);
 		assert.match(prompts[1], /cycle/);
-		assert.deepEqual(await draftMap(async () => '{"skip": true}', ['hi']), { ok: true, skipped: true, attempts: 1 });
+		assert.deepEqual(await draftMap(async () => '{"skip": true}', [{ learner: 'hi' }]), { ok: true, skipped: true, attempts: 1 });
+	});
+
+	it('keeps only placements on an answered turn and a room on the map', async () => {
+		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
+		const placements = [{ turn: 2, roomId: 'base-case', result: 'partial' }, { turn: 3, roomId: 'call-stack', result: 'correct' },
+			{ turn: 2, roomId: 'no-such-room', result: 'wrong' }, { turn: 2, roomId: 'call-stack', result: 'sure' }, { turn: 1.5, roomId: 'base-case', result: 'wrong' }];
+		const prompts = [];
+		const drafted = await draftMap(async (prompt) => { prompts.push(prompt); return JSON.stringify({ ...input, placements }); },
+			[{ learner: 'Recursion please.', tutor: 'What stops it?' }, { learner: 'A base case?', tutor: '```text\na 1/5\nb 2/5\n```' }]);
+		assert.deepEqual(drafted.placements, [{ turn: 2, roomId: 'base-case', result: 'partial' }], 'turn 3 was never answered');
+		assert.match(prompts[0], /Turn 2\nLearner: A base case\?\nTutor: /, 'the draft reads both sides of the diagnostic');
+		assert.match(prompts[0], /Never place a room that no answer tested/);
+	});
+
+	it('re-draws keep the earlier ids where they can and bump the version', async () => {
+		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
+		const prompts = [];
+		const drafted = await draftMap(async (prompt) => { prompts.push(prompt); return JSON.stringify({ ...input, goal: 'Write and trace recursion' }); },
+			[{ learner: 'Change it' }], map);
+		assert.equal(drafted.map.version, map.version + 1);
+		assert.match(prompts[0], /Keep these ids for rooms that stay the same: base-case, /);
+	});
+
+	it('recognises the tutor skill map only in a fenced block with level bars', () => {
+		const map = '```text\nTopic: recursion\nbase case   [####......]  2/5\ncall stack  [##........]  1/5  <- current focus\n```';
+		assert.equal(showsSkillMap(`Here is where you stand.\n\n${map}\n\nWant to start with the base case?`), true);
+		assert.equal(showsSkillMap('You got 3/5 right, and 4/5 on the last set.'), false, 'scores in prose are not a map');
+		const live = 'Topic: **Why ice floats on water**\n\n```\nTopic: Why ice floats on water     overall: ######.... 50%\n---------\n'
+			+ 'Subskill 1: Density & buoyancy basics   [####........]  2/5\nSubskill 2: Density change on melting   [########....]  4/5\n---------\n```';
+		assert.equal(showsSkillMap(live), true, 'the live tutor\'s untagged fence, from a production eval transcript');
+		assert.equal(showsSkillMap('```text\nbase case  2/5\n```'), false, 'one bar is not a map');
+		assert.equal(showsSkillMap('```js\nconst x = 1;\n```'), false);
 	});
 });
