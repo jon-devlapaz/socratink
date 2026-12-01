@@ -7,6 +7,7 @@ import { watchSystemAppearance } from './theme.ts';
 import { requireElement } from './dom.ts';
 import './styles.css';
 import './menu.css';
+import './settings.css';
 import './history.css';
 import './skill-map.css';
 import './feedback.css';

@@ -20,10 +20,10 @@ async function assertSound(page, on) {
 }
 
 for (const width of [390, 1280]) {
-	test(`menu and sound expose their state at ${width}px`, async t => {
+	test(`menu opener and sound in Settings expose their state at ${width}px`, async t => {
 		const page = await harness.page(t, width);
 		await assertOpener(page);
-		await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+		await page.getByRole('button', { name: 'Settings', exact: true }).click();
 		await assertSound(page, false);
 		await page.locator('#sound-toggle').click();
 		await assertSound(page, true);
@@ -31,7 +31,7 @@ for (const width of [390, 1280]) {
 		await page.reload();
 		await page.locator('#message:enabled').waitFor();
 		await assertOpener(page);
-		await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+		await page.getByRole('button', { name: 'Settings', exact: true }).click();
 		await assertSound(page, true);
 		await page.locator('#sound-toggle').click();
 		await assertSound(page, false);

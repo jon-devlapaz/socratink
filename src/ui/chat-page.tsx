@@ -6,6 +6,7 @@ import { FeedbackDialog } from './feedback.tsx';
 import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
+import { SettingsDialog } from './settings.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { namespacedConversationId } from '../config/session.ts';
@@ -19,7 +20,7 @@ import { conversationSwitchGuidance } from './client/conversation.ts';
 import wordmark from './brand-wordmark.png';
 
 type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
-type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps';
+type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps' | 'settings';
 /** The map is drawn beside the tutor after a turn ends, so look again a few times. Drafting took 29s
  * on the hosted preview, and each judge call may run 60s. */
 const mapLookAgainMs = [8_000, 20_000, 45_000, 90_000];
@@ -53,6 +54,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [mapSeen, setMapSeen] = useState(true);
 	const newMap = hasMap && !mapSeen;
 	const brand = useRef<HTMLButtonElement>(null);
+	const settingsTrigger = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
 	useEffect(() => {
@@ -134,6 +136,24 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							<img className="brand-name" src={wordmark} alt="" />
 							<span className="sr-only">{newMap ? 'Open menu. Your map is ready.' : 'Open menu'}</span>
 						</Button>
+						<Button
+							ref={settingsTrigger}
+							variant="ghost"
+							className="settings-trigger"
+							id="settings-trigger"
+							type="button"
+							aria-label="Settings"
+							aria-haspopup="dialog"
+							aria-expanded={layer === 'settings'}
+							disabled={!session}
+							onClick={() => openDialog('settings')}
+						>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+								<circle cx="15" cy="7" r="2" />
+								<circle cx="9" cy="17" r="2" />
+							</svg>
+						</Button>
 					</div>
 				</header>
 				<ConversationLayout {...content} />
@@ -145,7 +165,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				onCloseFocus={() => {
 					if (!skipMenuFocus.current) restoreFocus();
 				}}
-				registered={session?.user.kind === 'registered'}
 				startOverDisabled={startOverDisabled}
 				onStartOver={() => {
 					const description = session?.startOverDescription();
@@ -153,7 +172,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					setStartOverDescription(description);
 					openDialog('start-over');
 				}}
-				sound={session?.sound}
 				onHistory={() => openDialog('history')}
 				onMap={hasMap ? () => {
 					setMapSeen(true);
@@ -163,6 +181,13 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				newMap={newMap}
 				onMaps={mapsOn ? () => openDialog('maps') : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
+			/>
+			<SettingsDialog
+				open={layer === 'settings'}
+				registered={session?.user.kind === 'registered'}
+				sound={session?.sound}
+				onClose={closeDialog}
+				onCloseFocus={() => settingsTrigger.current?.focus()}
 			/>
 			{session && (
 				<HistoryDialog

@@ -77,7 +77,7 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 			}
 		}
 		await page.emulateMedia({ colorScheme: 'light' });
-		await page.locator('#menu-trigger').click();
+		await page.locator('#settings-trigger').click();
 		await page.locator('#appearance-toggle').click();
 		await page.getByRole('radio', { name: 'Big' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -94,7 +94,7 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 			await page.unroute('**/assets/*.js', blockModules);
 		}
 		await page.reload();
-		await page.locator('#menu-trigger').click();
+		await page.locator('#settings-trigger').click();
 		await expect(page.locator('#appearance-toggle')).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.getByRole('radio', { name: 'Big' })).toHaveAttribute('aria-checked', 'true');
 		await page.locator('#appearance-toggle').click();

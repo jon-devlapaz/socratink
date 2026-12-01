@@ -192,7 +192,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		}
 		await page.setViewportSize({ width: 375, height: 667 });
 		await assertIntroLayout(page);
-		await page.locator('#menu-trigger').click();
+		await page.locator('#settings-trigger').click();
 		const size = page.getByRole('radiogroup', { name: 'Text size' });
 		await size.getByRole('radio', { name: 'Big' }).click();
 		assert.equal(await size.getByRole('radio', { name: 'Big' }).getAttribute('aria-checked'), 'true');
@@ -250,16 +250,20 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await assertFocusCue(send, send, sendBefore, 'rule');
 			const trigger = page.locator('#menu-trigger');
 			const triggerBefore = await readFocusPaint(trigger);
+			const settings = page.locator('#settings-trigger');
+			const settingsBefore = await readFocusPaint(settings);
 			await page.locator('#main-content').focus();
+			await page.keyboard.press('Shift+Tab');
+			await assertFocusCue(settings, settings, settingsBefore, 'rule');
 			await page.keyboard.press('Shift+Tab');
 			await assertFocusCue(trigger, trigger, triggerBefore, 'rule');
 
 			await page.locator('#menu-trigger').press('Enter');
-			const startOver = page.locator('#start-over');
-			const icon = startOver.locator(':scope > svg');
+			const history = page.locator('#history-trigger');
+			const icon = history.locator(':scope > svg');
 			const iconBefore = await readFocusPaint(icon);
-			await page.locator('#sound-toggle').press('Tab');
-			await assertFocusCue(startOver, icon, iconBefore, 'rule');
+			await page.locator('#start-over').press('Tab');
+			await assertFocusCue(history, icon, iconBefore, 'rule');
 
 			fixture.mode = 'guest-limit';
 			await page.goto(origin);
@@ -423,7 +427,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await drag('touchStart', 10);
 		await drag('touchMove', 90);
 		await drag('touchEnd');
-		await page.waitForFunction(() => document.activeElement.id === 'appearance-toggle');
+		await page.waitForFunction(() => document.activeElement === document.querySelector('#menu-dialog :is(button, a):not(:disabled)'));
 		assert.equal(await page.locator('#menu-trigger').getAttribute('aria-expanded'), 'true');
 	});
 

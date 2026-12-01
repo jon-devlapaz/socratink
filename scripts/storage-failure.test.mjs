@@ -107,7 +107,7 @@ for (const [mode, description] of [
 		await page.getByRole('heading', { level: 1, name: 'Make the thinking your own.', exact: true }).waitFor();
 		await assertNoticeLayout(page, null);
 		if (mode === 'blocked') {
-			await page.locator('#menu-trigger').click();
+			await page.locator('#settings-trigger').click();
 			assert.equal(await page.locator('#appearance-toggle').getAttribute('aria-pressed'), 'false');
 			assert.equal(await page.locator('html').getAttribute('data-type-size'), 'medium');
 			assert.equal(await page.locator('#sound-toggle').getAttribute('aria-pressed'), 'false');

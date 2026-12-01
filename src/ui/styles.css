@@ -169,7 +169,8 @@ a:not(.turn-markdown a) {
 	.steering-action:not(.steering-action--text),
 	.thinking-cancel,
 	.menu-orbs a,
-	.menu-orbs button
+	.menu-orbs button,
+	.settings-trigger
 ):focus-visible {
 	position: relative;
 	overflow: visible;
@@ -181,7 +182,8 @@ a:not(.turn-markdown a) {
 	.steering-action:not(.steering-action--text),
 	.thinking-cancel,
 	.menu-orbs a,
-	.menu-orbs button
+	.menu-orbs button,
+	.settings-trigger
 ):focus-visible::after {
 	content: '';
 	position: absolute;
