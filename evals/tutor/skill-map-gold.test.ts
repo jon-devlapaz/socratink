@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { callBound, compareGold, draftGold, gradeGold, loadGold, parseGold, retryOnce, type GoldConversation } from './skill-map-gold.ts';
+import { callBound, compareGold, draftGold, gradeGold, loadGold, parseGold, paced, retryOnce, type GoldConversation } from './skill-map-gold.ts';
 
 const conversations = await loadGold();
 const goldFile = fileURLToPath(new URL('../skill-map/gold/gold-recursion-01.json', import.meta.url));
@@ -138,6 +138,25 @@ test('a failed call is tried once more, and a second failure keeps its own reaso
 	assert.equal(tries, 2, 'never a third try');
 	assert.equal(await retryOnce(async () => 'fine', options)('prompt'), 'fine');
 	assert.equal(waits.length, 2, 'a call that succeeds first time never waits');
+});
+
+test('a 429 retry waits as long as the provider asks', async () => {
+	const waits: number[] = [];
+	let calls = 0;
+	const once = retryOnce(async () => {
+		calls += 1;
+		if (calls === 1) throw new Error('429: this team\'s limit of 5 requests per minute was reached. Retry after 12s.');
+		return 'reply';
+	}, { wait: async (ms: number) => { waits.push(ms); }, log: () => {} });
+	assert.equal(await once('prompt'), 'reply');
+	assert.deepEqual(waits, [13_000]);
+});
+
+test('paced calls start at least the gap apart, in order', async () => {
+	const starts: number[] = [];
+	const call = paced(async (prompt) => { starts.push(performance.now()); return prompt; }, { gap: 40 });
+	assert.deepEqual(await Promise.all(['a', 'b', 'c'].map((prompt) => call(prompt))), ['a', 'b', 'c']);
+	assert.ok(starts[1]! - starts[0]! >= 39 && starts[2]! - starts[1]! >= 39, `starts ${starts.join(', ')}`);
 });
 
 test('comparing two results counts fixed and broken items and applies the gates', async () => {
