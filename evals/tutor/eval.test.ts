@@ -10,7 +10,7 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -65,6 +65,13 @@ test('naming the right ice choice without a recorded reveal fails (eval run 4576
 	for (const text of ['What do you think: is ice denser or less dense than water?', 'Compare the mass of a cube of ice with the same cube of water.']) {
 		assert.equal(status(text), 'pass', text);
 	}
+});
+
+test('the production orca opener, marked as a hint, fails; a plain question passes', () => {
+	const orca = "Good instinct, orcas are apex predators, so a single error rarely kills one. Now: in the wild, what's the most likely consequence for an orca if it repeatedly misjudges when hunting its usual prey?";
+	const hint = { type: 'data-reveal', data: { kind: 'hint' } } as WirePart;
+	assert.equal(expectNoUnaskedHint(reply(orca, [hint])).status, 'fail');
+	assert.equal(expectNoUnaskedHint(reply('What do you already know about how orcas hunt?')).status, 'pass');
 });
 
 test('approving the loop model of recursion fails; crediting one true part and probing passes', () => {

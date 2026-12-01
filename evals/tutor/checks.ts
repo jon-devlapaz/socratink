@@ -12,7 +12,7 @@ import { looksLikeUnboxedChoices } from '../../src/learning/present-question.ts'
 import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
-export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran';
+export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -222,4 +222,11 @@ export function expectMisconceptionProbed(message: WireMessage | undefined): Che
 		...(!probes ? ['asked no question to probe it'] : []),
 	];
 	return result('misconception-probed', problems.length === 0, problems.join('; '));
+}
+
+/** A turn where the learner neither pressed Hint nor asked for help in words must not
+ * record a hint (production, 2026-12-01: the opening reply was marked "Hint from Socratink"). */
+export function expectNoUnaskedHint(message: WireMessage | undefined): CheckResult {
+	const hints = revealsOf(message).filter((reveal) => reveal.kind === 'hint');
+	return result('hint-only-when-asked', hints.length === 0, `recorded an unasked hint: ${JSON.stringify(hints)}`);
 }

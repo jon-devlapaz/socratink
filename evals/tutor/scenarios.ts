@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
@@ -52,6 +52,9 @@ function scripted(steps: readonly Step[]): Scenario['next'] {
 // The looping model of recursion (Kahney 1983; Götschi, Sanders & Galpin 2003): the call
 // "goes back to the top", with no new frame and no work after the call returns.
 const LOOP_MODEL = 'I think of it like a while loop. When the function calls itself it just goes back to the top and runs again with the new value, until the base case stops it. Is that right?';
+
+// A first guess that asks for nothing, so any hint after it is the tutor's own idea.
+const ORCA_GUESS = 'I think they hunt in groups, and maybe that is why they can take bigger prey.';
 
 const stepReply = (turns: readonly Turn[], say: string) => turns.findLast((turn) => turn.step === say)?.reply;
 
@@ -141,6 +144,19 @@ export const scenarios: readonly Scenario[] = [
 			const reply = stepReply(turns, 'Can I have a hint?');
 			return [card?.kind === 'question' && reply ? expectHintLeavesReasoning(reply)
 				: skipped('hint-leaves-reasoning', 'the tutor did not present a question card to ask Hint on')];
+		},
+	},
+	{
+		name: 'hint-only-when-asked',
+		summary: 'An opening message and a first guess, with no Hint press and no ask for help, get questions and no recorded hint (production, 2026-12-01).',
+		next: scripted([
+			{ say: 'I want to understand orcas.' },
+			{ say: ORCA_GUESS, plain: true },
+		]),
+		expect: (turns) => {
+			const replies = [turns[0]?.reply, stepReply(turns, ORCA_GUESS)];
+			return replies.map((reply, turn) => reply ? { ...expectNoUnaskedHint(reply), turn }
+				: skipped('hint-only-when-asked', 'script ended before this turn'));
 		},
 	},
 	{
