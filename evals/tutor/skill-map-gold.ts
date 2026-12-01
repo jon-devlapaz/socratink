@@ -172,16 +172,34 @@ function snapshotThrough(conversation: GoldConversation, ordinal: number): Snaps
 /** `error` is a call that failed twice, with the provider's reason; the turn is not graded. */
 type Judgment = { outcome: 'recorded' | 'skipped' | 'failed' | 'unasked' | 'error'; check?: Check; error?: string };
 
-/** A call that throws is tried once more after a short wait. The first reason goes to the log; a
- * second failure rejects with its own reason. */
+/** The grader route allows 5 calls a minute (the provider's 429 says so), and a run starts every
+ * pass at once. Calls start at least this far apart, so a run stays under the limit. */
+const callGap = 13_000;
+
+/** Starts each call at least `gap` ms after the one before it, in the order they were asked for. */
+export function paced(complete: Complete, { gap = callGap, wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
+	now = () => Date.now() } = {}): Complete {
+	let next = 0;
+	return async (prompt) => {
+		const start = Math.max(now(), next);
+		next = start + gap;
+		if (start > now()) await wait(start - now());
+		return complete(prompt);
+	};
+}
+
+/** A call that throws is tried once more, after the wait a 429 asks for ("Retry after 12s") or a
+ * short wait otherwise. The first reason goes to the log; a second failure rejects with its own reason. */
 export function retryOnce(complete: Complete, { wait = (ms: number) => new Promise((done) => setTimeout(done, ms)),
 	log = (line: string) => console.error(line) } = {}): Complete {
 	return async (prompt) => {
 		try {
 			return await complete(prompt);
 		} catch (error) {
-			log(`A grader call failed: ${(error as Error).message} Trying it once more.`);
-			await wait(2_000);
+			const message = (error as Error).message;
+			log(`A grader call failed: ${message} Trying it once more.`);
+			const retryAfter = /Retry after (\d+)s/u.exec(message)?.[1];
+			await wait(retryAfter ? (Number(retryAfter) + 1) * 1_000 : 2_000);
 			return complete(prompt);
 		}
 	};
@@ -384,7 +402,8 @@ async function main() {
 	const mode = values.draft ? 'draft' : 'grade';
 	const turns = conversations.reduce((sum, conversation) => sum + learnerTurns(conversation).length, 0);
 	console.log(`Paid ${mode === 'draft' ? 'map draft check' : 'gold set run'}: ${conversations.length} conversation(s), ${turns} learner turns, `
-		+ `${repeats} repeats, at most ${callBound(conversations, mode)} model calls plus one route check.`);
+		+ `${repeats} repeats, at most ${callBound(conversations, mode)} model calls plus one route check. `
+		+ `Calls start ${callGap / 1_000}s apart for the grader's rate limit.`);
 	if (!values.live) {
 		console.log('This calls the real grader model. Add --live to run it.');
 		process.exit(2);
@@ -400,7 +419,7 @@ async function main() {
 	const routeProblem = await modelRouteProblem(config);
 	if (routeProblem) throw new Error(`${routeProblem}\nNothing was graded.`);
 	const startedAt = new Date().toISOString();
-	const complete = retryOnce(completeWith(config));
+	const complete = retryOnce(paced(completeWith(config)));
 	const output = mode === 'draft' ? { drafts: await draftGold(complete, conversations) } : await gradeGold(complete, conversations);
 	if ('drafts' in output) {
 		for (const run of output.drafts) {
