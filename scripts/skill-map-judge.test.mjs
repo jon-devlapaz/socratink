@@ -158,3 +158,31 @@ test('after sign-in, a room practiced from a map drawn as a guest grades against
 	assert.equal((await store.mapChecks(guestMap, ['learner-judge', 'guest-judge'])).length, 2, 'the answer counts on the guest map');
 	await store.close();
 });
+
+test('help the tutor marked in the question counts as help on the answer, and the check names its grader and model', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const hinted = snapshot(opener, diagnostic, goOn, practice);
+	// The reply to "Yes, the base case." gave a hint, so the next answer leaned on it.
+	hinted.messages.find((message) => message.role === 'assistant' && message.submissionId === '3').data = { reveal: [{ kind: 'hint' }] };
+	assert.deepEqual(await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: hinted, submissionId: '4',
+		model: 'xiaomi/mimo-v2.6-flash' }), { grade: 'recorded' });
+	const [check] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
+	assert.deepEqual([check.aided, check.unprompted], [true, false]);
+	assert.equal(check.by.model, 'xiaomi/mimo-v2.6-flash');
+	assert.match(check.by.grader, /^grade-/u);
+	await store.close();
+});
+
+test('the card\'s I don\'t know is graded wrong and never lowers a level', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'partial' }));
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const pressed = snapshot(opener, diagnostic, goOn, ["I don't know.", 'That is fine. Here is a smaller step.']);
+	pressed.submissions[3].cardHelp = { kind: 'unknown', target: 'factorial(1)' };
+	assert.deepEqual(await judge(store, model, pressed, '4'), { grade: 'recorded' });
+	const [check] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
+	assert.deepEqual([check.result, check.dontKnow], ['wrong', true]);
+	await store.close();
+});

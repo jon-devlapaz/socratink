@@ -1,8 +1,12 @@
-import { deriveMap, type Check, type SkillMap } from './skill-map.ts';
+import { deriveMap, latestJudgments, type Check, type SkillMap } from './skill-map.ts';
 
-/** What the learner's map page shows (#290 slice 2): each room's derived state, never a
- * level the model set. A fogged room is past the frontier, so its name and level stay
- * hidden. Only judged checks feed it; reveals do not carry a room yet. */
+/** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
+ * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
+ * they did in a room, never a 0 to 5 score we cannot yet stand behind. A fogged room is past the
+ * frontier, so its name and evidence stay hidden. */
+
+/** One mark per standing answer, oldest first: on their own, partly right, with help, or not yet. */
+export type Mark = 'own' | 'partly' | 'helped' | 'notYet';
 
 type RoomView = {
 	id: string;
@@ -14,7 +18,9 @@ type RoomView = {
 	helped: boolean;
 	title?: string;
 	canDo?: string;
-	level?: number;
+	marks?: Mark[];
+	/** When the learner last answered here, as an ISO time. */
+	lastTried?: string;
 };
 
 export type MapView = {
@@ -32,6 +38,7 @@ export type MapListing = { id: string; title: string; cleared: number; rooms: nu
 
 export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
 	const derived = deriveMap(map, checks, []);
+	const standing = latestJudgments([...checks].sort((a, b) => a.turn - b.turn));
 	const visited = new Set(derived.trail.map((visit) => visit.roomId));
 	const rooms = derived.rooms.map((room): RoomView => {
 		// A room the learner already answered in is no longer fog to them, even if it opened nothing.
@@ -41,10 +48,29 @@ export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
 			visited: visited.has(room.id), helped: room.helped } as const;
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
-		return { ...shared, title: room.title, canDo: room.canDo, level: room.level };
+		const answers = standing.filter((check) => check.roomId === room.id);
+		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map(markOf),
+			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)! } : {}) };
 	});
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
+}
+
+function markOf(check: Check): Mark {
+	if (check.aided) return 'helped';
+	return check.result === 'correct' ? 'own' : check.result === 'partial' ? 'partly' : 'notYet';
+}
+
+const markWords: Record<Mark, string> = { own: 'on your own', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
+
+/** One plain sentence for a room's answers, such as "3 answers: 2 on your own, 1 with help." */
+export function evidenceSentence(marks: readonly Mark[] | undefined): string {
+	if (!marks?.length) return 'No answers here yet.';
+	const parts = (['own', 'partly', 'helped', 'notYet'] as const).flatMap((mark) => {
+		const count = marks.filter((each) => each === mark).length;
+		return count ? [`${count} ${markWords[mark]}`] : [];
+	});
+	return `${marks.length === 1 ? '1 answer' : `${marks.length} answers`}: ${parts.join(', ')}.`;
 }
 
 /** The page title: the goal room's short name, not the drafted goal sentence, which can run to 200

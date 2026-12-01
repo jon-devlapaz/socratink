@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { draftMap, gradeAnswer, graderPrompt, parseGrade, showsSkillMap } from '../src/learning/skill-map-grader.ts';
+import { createHash } from 'node:crypto';
+import { draftMap, gradeAnswer, graderPrompt, graderVersion, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
 
@@ -25,6 +26,33 @@ const context = (answer = 'It stops at the base case.') => ({ map, checks: [], r
 const valid = { roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' };
 
 describe('skill map grader', () => {
+	it('finds a bare "I don\'t know" and grades it wrong with no misconception, whatever the model says', async () => {
+		for (const said of ["I don't know.", 'idk', 'Honestly no idea', "I'm stuck", 'not sure, sorry', 'I dont know what is it?', 'I give up']) {
+			assert.equal(saysDontKnow(said), true, said);
+		}
+		for (const said of ["I don't know, maybe it stops at zero?", 'It stops at the base case.', 'Not sure it ever stops without a base case']) {
+			assert.equal(saysDontKnow(said), false, said);
+		}
+		const shrug = await gradeAnswer(async () => JSON.stringify({ ...valid, result: 'partial', misconception: 'Guesses' }), context("I don't know."));
+		assert.ok(shrug.ok);
+		assert.deepEqual([shrug.check.result, shrug.check.dontKnow, shrug.check.misconception], ['wrong', true, undefined]);
+		const pressed = await gradeAnswer(async () => JSON.stringify(valid), { ...context("I don't know."), dontKnow: true });
+		assert.deepEqual([pressed.check.result, pressed.check.dontKnow], ['wrong', true], 'the card\'s I don\'t know button');
+		const tried = await gradeAnswer(async () => JSON.stringify(valid), context("I don't know, maybe it stops at the base case?"));
+		assert.deepEqual([tried.check.result, tried.check.dontKnow], ['correct', undefined]);
+	});
+
+	it('stamps each check with the grader version and the model asked', async () => {
+		const grade = await gradeAnswer(async () => JSON.stringify(valid), { ...context(), model: 'xiaomi/mimo-v2.6-flash' });
+		assert.deepEqual(grade.check.by, { grader: graderVersion, model: 'xiaomi/mimo-v2.6-flash' });
+	});
+
+	it('pins the prompt to its version: change graderVersion with any change to the prompt', () => {
+		const prompt = graderPrompt(map, '{question}', '{answer}') + graderPrompt(map, '{question}', `${questionnaireAnswerPrefix}{answer}`);
+		const digest = createHash('sha256').update(prompt).digest('hex').slice(0, 12);
+		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-01', digest: '012f67b7d7c0' });
+	});
+
 	it('reads a JSON object inside a fenced reply', () => {
 		assert.deepEqual(parseGrade('```json\n{"result":"wrong"}\n```'), { result: 'wrong' });
 		assert.equal(parseGrade('no json here'), undefined);

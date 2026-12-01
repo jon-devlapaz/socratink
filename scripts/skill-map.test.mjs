@@ -125,6 +125,27 @@ describe('recordCheck', () => {
 		assert.equal(recordCheck(judged, { ...context, reveals: [{ roomId: 'call-stack', turn: 5 }] }).value.aided, false);
 	});
 
+	it('makes the very next answer aided when the tutor marked a reveal without naming a room', () => {
+		for (const turn of [4, 5]) {
+			const result = recordCheck(judged, { ...context, reveals: [{ turn }] });
+			assert.deepEqual([result.value.aided, result.value.unprompted], [true, false], `reveal at turn ${turn}`);
+		}
+		const older = recordCheck(judged, { ...context, reveals: [{ turn: 3 }] }).value;
+		assert.deepEqual([older.aided, older.unprompted], [false, true], 'help two turns back may have been on another room');
+	});
+
+	it('records "I don\'t know" only as wrong', () => {
+		assert.equal(recordCheck({ ...judged, result: 'wrong', dontKnow: true }, context).value.dontKnow, true);
+		assert.match(recordCheck({ ...judged, dontKnow: true }, context).problems.join('\n'), /graded wrong/);
+	});
+
+	it('stamps the grader and model when the server names them', () => {
+		const by = { grader: 'grade-test', model: 'test/model' };
+		assert.deepEqual(recordCheck(judged, { ...context, by }).value.by, by);
+		assert.equal('by' in recordCheck(judged, context).value, false);
+		assert.equal(recordCheck({ ...judged, by }, context).ok, false, 'the model cannot send it');
+	});
+
 	it('never records a card answer or an answer after recent help as unprompted', () => {
 		assert.equal(recordCheck({ ...judged, response: 'card', reasoned: true }, context).value.unprompted, false);
 		const recent = recordCheck(judged, { ...context, reveals: [{ roomId: 'base-case', turn: 2 }] }).value;
@@ -211,6 +232,16 @@ describe('deriveMap: level evidence', () => {
 		assert.equal(level([...reached, check('base-case', 4, { result: 'wrong', aided: true })]), 4);
 		assert.equal(level([...reached, check('base-case', 4, { result: 'wrong', response: 'card', reasoned: false, unprompted: false })]), 3,
 			'a wrong card pick without help is a miss too');
+	});
+
+	it('"I don\'t know" never lowers a level or undoes earned checks', () => {
+		const placed = check('base-case', 1, { kind: 'placement' });
+		const reached = [placed, check('base-case', 2), check('base-case', 3)];
+		const shrug = check('base-case', 4, { result: 'wrong', dontKnow: true });
+		assert.equal(level([...reached, shrug]), 4);
+		assert.equal(level([check('base-case', 1, { kind: 'placement', result: 'partial' }), check('base-case', 2), shrug, check('base-case', 5)]), 4,
+			'the counted answer before it still counts toward the next step');
+		assert.equal(level([shrug]), 1, 'on a room with no evidence it says the learner has met the idea, no more');
 	});
 
 	it('after one miss, one fresh unprompted free recall gives the level back', () => {

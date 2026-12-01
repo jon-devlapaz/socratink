@@ -1,8 +1,9 @@
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
-import { draftMap, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
-import { recordCheck } from '../learning/skill-map.ts';
+import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
+import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
+import { revealDataName, revealToolName } from '../reveal.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorApiModel } from './durable/provider.ts';
@@ -30,8 +31,8 @@ export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiti
 const mapAfterAnswers = 4;
 
 export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
-	snapshot: Snapshot; submissionId: string; now?: Date }): Promise<Judged> {
-	const { store, complete, conversationId, snapshot, submissionId } = options;
+	snapshot: Snapshot; submissionId: string; now?: Date; model?: string }): Promise<Judged> {
+	const { store, complete, conversationId, snapshot, submissionId, model } = options;
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
@@ -60,7 +61,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 			const placed = snapshot.submissions[placement.turn - 1]!;
 			const check = recordCheck({ roomId: placement.roomId, kind: 'placement', unprompted: false, aided: false,
 				result: placement.result, response: 'free' }, { map, checks, reveals: [], submissionId: placed.id,
-				callId: `place-${map.version}-${placed.id}`, turn: placement.turn - 1, at: now.toISOString() });
+				callId: `place-${map.version}-${placed.id}`, turn: placement.turn - 1, at: now.toISOString(),
+				...(model ? { by: { grader: drafterVersion, model } } : {}) });
 			if (check.ok) await store.recordCheck(conversationId, check.value);
 		}
 		return { map: previousMap ? 'redrawn' : 'drawn' };
@@ -71,12 +73,24 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	if (!question) return {};
 	const own = await store.checks(conversationId, [owner]);
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
-	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: [], question: questionOf(question), answer: submission.text,
-		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString() });
+	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
+		question: questionOf(question), answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown',
+		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}) });
 	if (!graded.ok) return { grade: 'failed' };
 	if ('skipped' in graded) return { grade: 'skipped' };
 	await store.recordCheck(conversationId, graded.check);
 	return { grade: 'recorded' };
+}
+
+/** Every tutor reply before learner turn `index` that marked a reveal, at the turn it answered. The tutor
+ * names no room when it marks one, so each counts as help on whatever room the next answers are about. */
+function revealsBefore(snapshot: Snapshot, index: number, replyTo: (id: string) => ProductMessage | undefined): RoomReveal[] {
+	return snapshot.submissions.slice(0, index).flatMap((entry, turn) => revealed(replyTo(entry.id)) ? [{ turn }] : []);
+}
+
+function revealed(message: ProductMessage | undefined): boolean {
+	return (message?.data?.[revealDataName]?.length ?? 0) > 0
+		|| message?.tools?.some((tool) => tool.name === revealToolName && tool.state === 'done' && !tool.isError) === true;
 }
 
 /** What the learner read: the reply text, and a card's prompt and choices. */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { mapSummary, mapTitle, mapView, practiceOpener } from '../src/learning/skill-map-view.ts';
+import { evidenceSentence, mapSummary, mapTitle, mapView, practiceOpener } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -51,7 +51,8 @@ test('a new map names open rooms and the goal, and hides fogged rooms', () => {
 		['base-case', 'open'], ['call-stack', 'open'], ['recursive-step', 'later'], ['trace-tree', 'fogged'], ['write-recursion', 'fogged'],
 	]);
 	assert.equal(room(view, 'trace-tree').title, undefined, 'a fogged room keeps its name hidden');
-	assert.equal(room(view, 'trace-tree').level, undefined, 'and its level');
+	assert.equal(room(view, 'trace-tree').marks, undefined, 'and its answers');
+	assert.deepEqual(room(view, 'base-case').marks, [], 'an open room with no answers has no marks yet');
 	assert.equal(room(view, 'write-recursion').title, 'Write a recursion', 'the goal stays named');
 	assert.equal(room(view, 'recursive-step').title, 'Recursive step', 'a room suggested later, next to an open one, is named');
 });
@@ -66,7 +67,10 @@ test('cleared rooms, the trail, help and you-are-here come from the checks', () 
 		{ roomId: 'call-stack', aided: true },
 	]));
 	assert.equal(room(view, 'base-case').state, 'cleared');
-	assert.equal(room(view, 'base-case').level, 4);
+	assert.deepEqual(room(view, 'base-case').marks, ['own', 'own', 'own', 'own']);
+	assert.equal(room(view, 'base-case').lastTried, '2026-11-30T00:03:00.000Z');
+	assert.deepEqual(room(view, 'call-stack').marks, ['helped']);
+	assert.ok(view.rooms.every((each) => !('level' in each)), 'the page shows no levels until the grader is proven');
 	assert.equal(room(view, 'call-stack').state, 'open');
 	assert.equal(room(view, 'call-stack').helped, true);
 	assert.equal(room(view, 'call-stack').here, true);
@@ -236,4 +240,17 @@ test('after sign-in, Practice this room works on a map drawn as a guest, and onl
 	} finally {
 		await store.close();
 	}
+});
+
+test('a room shows one mark per standing answer, in plain words', () => {
+	const view = mapView(map, checksFor([
+		{ roomId: 'base-case' },
+		{ roomId: 'base-case', result: 'partial', unprompted: false },
+		{ roomId: 'base-case', result: 'wrong', unprompted: false },
+		{ roomId: 'base-case', aided: true, unprompted: false },
+	]));
+	assert.deepEqual(room(view, 'base-case').marks, ['own', 'partly', 'notYet', 'helped']);
+	assert.equal(evidenceSentence(room(view, 'base-case').marks), '4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet.');
+	assert.equal(evidenceSentence(['own']), '1 answer: 1 on your own.');
+	assert.equal(evidenceSentence([]), 'No answers here yet.');
 });
