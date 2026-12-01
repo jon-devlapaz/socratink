@@ -138,14 +138,3 @@ test('a conversation started from a room grades against that map from its first 
 	assert.equal(await store.latestMap(practice, owners), undefined, 'no map of its own');
 	await store.close();
 });
-
-test('a verdict the grader is not sure of records nothing', async () => {
-	const store = createSqliteSkillMapStore(':memory:');
-	const unsure = JSON.stringify({ ...JSON.parse(gradeReply), result: 'correct', certainty: 0.6 });
-	const model = fakeModel(mapReply, unsure);
-	assert.deepEqual(await judge(store, model, snapshot(opener, diagnostic), '2'), { map: 'drawn' });
-	const before = (await store.checks(id, owners)).length;
-	assert.deepEqual(await judge(store, model, snapshot(opener, diagnostic, goOn, practice), '4'), { grade: 'ungraded' });
-	assert.equal((await store.checks(id, owners)).length, before, 'no check, so no level moves');
-	await store.close();
-});

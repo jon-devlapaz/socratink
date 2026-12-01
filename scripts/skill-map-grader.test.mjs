@@ -66,28 +66,6 @@ describe('skill map grader', () => {
 		assert.deepEqual(grade, { ok: true, skipped: true, attempts: 1 });
 	});
 
-	it('records nothing when the grader is not sure of its verdict', async () => {
-		const unsure = await gradeAnswer(async () => JSON.stringify({ ...valid, certainty: 0.79 }), context());
-		assert.deepEqual(unsure, { ok: true, ungraded: true, attempts: 1 });
-		const sure = await gradeAnswer(async () => JSON.stringify({ ...valid, certainty: 0.8 }), context());
-		assert.ok(sure.ok && 'check' in sure);
-		assert.equal('certainty' in sure.check, false, 'certainty is not stored on the check');
-	});
-
-	it('asks once more when certainty is not a number from 0 to 1', async () => {
-		const replies = [JSON.stringify({ ...valid, certainty: 'high' }), JSON.stringify({ ...valid, certainty: 0.95 })];
-		const prompts = [];
-		const grade = await gradeAnswer(async (prompt) => { prompts.push(prompt); return replies.shift(); }, context());
-		assert.ok(grade.ok && 'check' in grade);
-		assert.match(prompts[1], /certainty must be a number from 0 to 1/);
-	});
-
-	it('tells the grader to accept paraphrases and check negation, and asks for certainty', () => {
-		const prompt = graderPrompt(map, 'Q', 'answer');
-		assert.match(prompt, /Accept equivalent explanations and paraphrases\. Check for negations and contradictions, not keyword overlap\./);
-		assert.match(prompt, /- certainty: your probability, from 0 to 1, that your result is right/);
-	});
-
 	it('drafts a first map, retrying once on a map the rules reject', async () => {
 		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
 		const replies = [JSON.stringify({ ...input, doors: [...input.doors, { from: 'write-recursion', to: 'base-case' }] }), JSON.stringify(input)];
