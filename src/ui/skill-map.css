@@ -298,12 +298,13 @@
 	color: var(--tutor-help);
 }
 
+/* The one action sits apart from the facts above it. */
 .skill-map-practice {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: 0.4rem;
-	padding-top: 0.6rem;
+	gap: 0.6rem;
+	padding-top: 1rem;
 }
 
 .skill-map-legend {

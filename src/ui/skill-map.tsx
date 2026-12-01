@@ -156,7 +156,7 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 			)}
 			{onPractice && room.state !== 'cleared' && (
 				<div className="skill-map-practice">
-					<Button type="button" disabled={practice === 'opening'} onClick={() => {
+					<Button id="skill-map-practice" type="button" disabled={practice === 'opening'} onClick={() => {
 						setPractice('opening');
 						void onPractice(map, room).then((started) => { if (!started) setPractice('failed'); });
 					}}>
@@ -164,7 +164,7 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 					</Button>
 					<p className="skill-map-quiet">{practice === 'failed'
 						? 'The room could not open. Check your connection and try again.'
-						: 'Starts a new conversation on this room. Your answers there count on this map.'}</p>
+						: 'Opens a new conversation. Your answers there count on this map.'}</p>
 				</div>
 			)}
 		</section>
