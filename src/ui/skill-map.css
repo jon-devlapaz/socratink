@@ -291,7 +291,7 @@
 	border-radius: 50%;
 	box-sizing: border-box;
 	border: 2px solid var(--ink);
-	animation: skill-map-mark-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+	animation: skill-map-mark-in 200ms var(--ease-out) both;
 }
 .skill-map-marks span[data-mark="own"] {
 	background: var(--ink);
@@ -308,11 +308,13 @@
 	border-color: var(--quiet);
 }
 @keyframes skill-map-mark-in {
-	from { opacity: 0; transform: scale(0.4); }
-	to { opacity: 1; transform: scale(1); }
+	from { opacity: 0; transform: scale(0.9); }
+}
+@keyframes skill-map-mark-fade {
+	from { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-	.skill-map-marks span { animation: none; }
+	.skill-map-marks span { animation-name: skill-map-mark-fade; }
 }
 
 .skill-map-helped {
@@ -371,7 +373,7 @@
  * Teal marks only what the learner must find; the ring settles in once and never pulses. */
 .brand-mark[data-new-map] {
 	box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px var(--accent);
-	animation: map-ring-in 400ms var(--ease-out) both;
+	animation: map-ring-in 240ms var(--ease-out) both;
 }
 
 #map-trigger[data-new-map] > svg {
@@ -406,7 +408,7 @@
 }
 
 @keyframes map-ring-in {
-	from { box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px transparent; scale: 0.8; }
+	from { box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px transparent; scale: 0.95; }
 }
 
 @media (prefers-reduced-motion: reduce) {

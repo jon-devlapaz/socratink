@@ -103,7 +103,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// The same cue in words under the reply: the ring alone went unseen by simulated learners.
 		const readyLine = await tab.locator('#map-ready').textContent();
 		const headerButtons = await tab.locator('.app-header-row button:not(#settings-trigger)').count();
-		await tab.waitForTimeout(500); // the ring settles in over 400ms
+		await tab.waitForTimeout(500); // the ring settles in over 240ms
 		await shot(tab, `${size}-1-chat`);
 		await tab.locator('#menu-trigger').click();
 		await tab.locator('#map-trigger[data-new-map]').waitFor();
