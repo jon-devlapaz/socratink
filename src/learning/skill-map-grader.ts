@@ -11,8 +11,12 @@ export type GradeContext = {
 	/** The tutor message the learner answered. */
 	question: string; answer: string; submissionId: string; callId: string; turn: number; at: string;
 };
+/** `ungraded`: the grader was not sure enough of its own verdict, so nothing is recorded and no level moves. */
 export type Grade = { ok: true; check: Check; attempts: number } | { ok: true; skipped: true; attempts: number }
-	| { ok: false; problems: string[]; attempts: number };
+	| { ok: true; ungraded: true; attempts: number } | { ok: false; problems: string[]; attempts: number };
+
+/** Below this certainty a verdict is not recorded: a careful grader could read the answer either way. */
+const certaintyBar = 0.8;
 
 export function graderPrompt(map: SkillMap, question: string, answer: string): string {
 	const card = answer.startsWith(questionnaireAnswerPrefix);
@@ -37,8 +41,9 @@ Fields:
 - kind: recall (states a fact or definition), explain (says why or how), apply (uses the idea on a case), predict (says what will happen), defend (argues for a choice) or teach_back (explains it as if teaching).
 - unprompted: true unless the tutor's message already named the idea the answer gives.
 - aided: true if the tutor's message gave a hint, an example of the answer or the answer itself.
-- result: correct, partial or wrong. Judge the content, not the confidence of the wording.
+- result: correct, partial or wrong. Judge the content, not the confidence of the wording. Accept equivalent explanations and paraphrases. Check for negations and contradictions, not keyword overlap.
 ${card ? '- reasoned: true if the learner wrote reasoning for the choice and it is sound.\n' : ''}- misconception: only when result is wrong or partial and a clear wrong idea shows, that idea in your own words, at most 140 characters.
+- certainty: your probability, from 0 to 1, that your result is right. 0.9 or above when the answer clearly is what you say, 0.8 to 0.89 with a minor reservation, below 0.8 only when a careful grader could reasonably disagree.
 Add no other fields.`;
 }
 
@@ -64,7 +69,13 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 			continue;
 		}
 		if ((parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
-		const judged = recordCheck({ ...parsed, response }, { map: context.map, checks: context.checks, reveals: context.reveals,
+		const { certainty, ...input } = parsed as { certainty?: unknown };
+		if (certainty !== undefined && (typeof certainty !== 'number' || !(certainty >= 0 && certainty <= 1))) {
+			problems = ['certainty must be a number from 0 to 1.'];
+			continue;
+		}
+		if (certainty !== undefined && certainty < certaintyBar) return { ok: true, ungraded: true, attempts: attempt };
+		const judged = recordCheck({ ...input, response }, { map: context.map, checks: context.checks, reveals: context.reveals,
 			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at });
 		if (judged.ok) return { ok: true, check: judged.value, attempts: attempt };
 		problems = judged.problems;

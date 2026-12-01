@@ -170,7 +170,7 @@ function snapshotThrough(conversation: GoldConversation, ordinal: number): Snaps
 }
 
 /** `error` is a call that failed twice, with the provider's reason; the turn is not graded. */
-type Judgment = { outcome: 'recorded' | 'skipped' | 'failed' | 'unasked' | 'error'; check?: Check; error?: string };
+type Judgment = { outcome: 'recorded' | 'skipped' | 'ungraded' | 'failed' | 'unasked' | 'error'; check?: Check; error?: string };
 
 /** The grader route allows 5 calls a minute (the provider's 429 says so), and a run starts every
  * pass at once. Calls start at least this far apart, so a run stays under the limit. */
@@ -232,10 +232,10 @@ async function judgeConversation(complete: Complete, conversation: GoldConversat
 	return judgments;
 }
 
-/** In the order the plan lists them, plus two it lacks so every miss has one: the judge marking
- * help the gold has not, and a misconception present on one side only. A miss goes in the first that
+/** In the order the plan lists them, plus three it lacks so every miss has one: the grader abstaining
+ * on an answer, the judge marking help the gold has not, and a misconception present on one side only. A miss goes in the first that
  * fits. "call failed" is a provider failure, not a grading mistake. */
-const buckets = ['non-answer graded', 'false credit', 'hint not counted', 'answer skipped', 'wrong result', 'wrong room',
+const buckets = ['non-answer graded', 'false credit', 'hint not counted', 'abstained', 'answer skipped', 'wrong result', 'wrong room',
 	'unprompted wrong', 'kind wrong', 'help invented', 'misconception wrong', 'invalid reply', 'call failed'] as const;
 type Bucket = typeof buckets[number];
 const fields = ['roomId', 'result', 'aided', 'unprompted', 'kind', 'misconception'] as const;
@@ -252,7 +252,7 @@ function bucketOf(gold: Gold, judgment: Judgment): Bucket | undefined {
 	const check = judgment.check;
 	if (judgment.outcome === 'error') return 'call failed';
 	if (!gold.answer) return check ? 'non-answer graded' : judgment.outcome === 'failed' ? 'invalid reply' : undefined;
-	if (!check) return judgment.outcome === 'failed' ? 'invalid reply' : 'answer skipped';
+	if (!check) return judgment.outcome === 'failed' ? 'invalid reply' : judgment.outcome === 'ungraded' ? 'abstained' : 'answer skipped';
 	if (check.result === 'correct' && gold.result !== 'correct') return 'false credit';
 	if (gold.aided && !check.aided) return 'hint not counted';
 	if (check.result !== gold.result) return 'wrong result';

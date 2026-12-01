@@ -15,14 +15,15 @@ import type { SkillMapStore } from './skill-map-store.ts';
  *   answers become placement checks, only for the rooms they tested.
  * - While the map is still a proposal (no practice answer graded yet), a tutor reply that shows a
  *   skill map again re-draws it, as when the learner asked to change the plan.
- * - After that, each answer is graded against the tutor message it answers.
+ * - After that, each answer is graded against the tutor message it answers. A verdict the grader is
+ *   not sure of (`ungraded`) is not recorded, so a shaky call never moves a level.
  * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
  *   map from its first answer and never draws one; its checks stay under its own conversation.
  * Learner text goes only to the conversation's own model. */
 
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
  * waiting means the trigger never fired, as when the tutor's map looks different from what code expects. */
-export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' };
+export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'ungraded' | 'failed' | 'already' };
 
 /** A dogfood run on the hosted tutor went 13 turns without the tutor showing its map, so the learner
  * never got one. A diagnostic is usually three to five questions, so after this many learner replies
@@ -75,6 +76,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString() });
 	if (!graded.ok) return { grade: 'failed' };
 	if ('skipped' in graded) return { grade: 'skipped' };
+	if ('ungraded' in graded) return { grade: 'ungraded' };
 	await store.recordCheck(conversationId, graded.check);
 	return { grade: 'recorded' };
 }

@@ -140,6 +140,20 @@ test('a failed call is tried once more, and a second failure keeps its own reaso
 	assert.equal(waits.length, 2, 'a call that succeeds first time never waits');
 });
 
+test('an answer the grader abstains on is its own miss and moves no level', async () => {
+	const report = await gradeGold(async (prompt) => {
+		const gold = turnOf(prompt).gold;
+		if (!gold.answer) return '{"skip": true}';
+		const { roomId, kind, unprompted, aided, result, reasoned, misconception } = gold;
+		return JSON.stringify({ roomId, kind, unprompted, aided, result, ...(reasoned === undefined ? {} : { reasoned }),
+			...(misconception ? { misconception } : {}), certainty: 0.5 });
+	}, conversations, 1);
+	const answers = report.items.filter((item) => item.gold.answer && item.turn > 1);
+	assert.ok(answers.length > 0);
+	for (const item of answers) assert.equal(item.bucket, 'abstained', item.id);
+	assert.equal(report.summary.buckets['false credit'], 0);
+});
+
 test('a 429 retry waits as long as the provider asks', async () => {
 	const waits: number[] = [];
 	let calls = 0;
