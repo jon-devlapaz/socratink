@@ -135,7 +135,7 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 		},
 		async linkMap(conversationId, mapConversationId, roomId, at = new Date()) {
 			const owner = ownerOf(conversationId);
-			const home = await this.mapHome(mapConversationId, [owner]);
+			const home = await this.mapHome(mapConversationId, mapOwners(owner, mapConversationId));
 			const result = await client.query(POSTGRES.linkMap, [conversationId, home, owner, roomId, at.toISOString()]);
 			return result.rows.length === 1;
 		},
@@ -195,7 +195,7 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 		},
 		async linkMap(conversationId, mapConversationId, roomId, at = new Date()) {
 			const owner = ownerOf(conversationId);
-			const home = await this.mapHome(mapConversationId, [owner]);
+			const home = await this.mapHome(mapConversationId, mapOwners(owner, mapConversationId));
 			const result = database.prepare(`INSERT INTO socratink_map_links
 				(conversation_id, map_conversation_id, owner_user_id, room_id, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
 				.run(conversationId, home, owner, roomId, at.toISOString());
@@ -245,6 +245,14 @@ async function joinChecks(home: string, linked: readonly string[], read: (id: st
 	const runs = await Promise.all([home, ...linked].map(read));
 	return runs.flatMap((checks, index) => index === 0 ? checks : checks.map((check) => ({ ...check,
 		submissionId: `${linked[index - 1]}/${check.submissionId}`, turn: index * linkedTurnSpan + check.turn })));
+}
+
+/** Who may read the map at `home` from a conversation of `owner`: the owner, and also the home's own owner
+ * when a link leads to a map drawn under a guest alias before sign-in. Links are made only after the route
+ * checked that the session owns the map (its id or an alias), so following one grants nothing new. */
+export function mapOwners(owner: string, home: string): string[] {
+	const homeOwner = userIdFromConversationId(home);
+	return homeOwner && homeOwner !== owner ? [owner, homeOwner] : [owner];
 }
 
 function ownerOf(conversationId: string): string {

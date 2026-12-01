@@ -211,3 +211,29 @@ test('GET /api/maps lists only the session learner\'s maps and their guest alias
 		await authDb.close();
 	}
 });
+
+test('after sign-in, Practice this room works on a map drawn as a guest, and only for that learner\'s aliases', async () => {
+	const guest = 'guest_11111111-1111-4111-8111-111111111111';
+	const learner = 'guest_33333333-3333-4333-8333-333333333333';
+	const guestMap = `${guest}:home`;
+	const practice = `${learner}:practice`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const appFor = (aliases) => {
+		const app = new Hono();
+		mountSkillMapRoute(app, store, async (userId) => userId === learner ? aliases : []);
+		return app;
+	};
+	const link = (app, body) => app.request(`/${encodeURIComponent(practice)}/map/link`, { method: 'POST', body: JSON.stringify(body),
+		headers: { 'Content-Type': 'application/json' } });
+	try {
+		await store.saveMap(guestMap, map);
+		for (const check of checksFor([{ roomId: 'base-case' }])) await store.recordCheck(guestMap, check);
+		assert.equal((await link(appFor([]), { from: guestMap, roomId: 'call-stack' })).status, 400, 'not without the alias');
+		assert.equal((await link(appFor([guest]), { from: guestMap, roomId: 'call-stack' })).status, 200);
+		const view = (await (await appFor([guest]).request(`/${encodeURIComponent(practice)}/map`)).json()).map;
+		assert.equal(view?.goal, 'Write recursive functions', 'the practice conversation shows the guest map');
+		assert.equal(room(view, 'base-case').visited, true, 'with the answer given as a guest');
+	} finally {
+		await store.close();
+	}
+});

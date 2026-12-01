@@ -6,7 +6,7 @@ import { recordCheck } from '../learning/skill-map.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorApiModel } from './durable/provider.ts';
-import type { SkillMapStore } from './skill-map-store.ts';
+import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
  * (#290 slice 3), beside the tutor and never inside it: the tutor's prompt and tools are unchanged.
@@ -41,8 +41,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
-	const previousMap = await store.latestMap(home, [owner]);
-	const checks = await store.mapChecks(home, [owner]);
+	const previousMap = await store.latestMap(home, mapOwners(owner, home));
+	const checks = await store.mapChecks(home, mapOwners(owner, home));
 	const proposal = checks.every((check) => check.kind === 'placement');
 	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
 	// tutor showed guessed levels and then started its diagnostic, so it is not the diagnostic's map.
