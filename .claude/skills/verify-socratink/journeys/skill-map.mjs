@@ -43,7 +43,8 @@ assert.equal(other.ok, true, JSON.stringify(other.problems));
 const answers = [
 	...['functions-return', 'base-case'].flatMap((roomId) => [0, 1, 2, 3].map(() => ({ roomId }))),
 	{ roomId: 'call-stack', aided: true }, ...[0, 1, 2, 3].map(() => ({ roomId: 'call-stack' })),
-	{ roomId: 'recursive-case', aided: true },
+	{ roomId: 'recursive-case', aided: true }, { roomId: 'recursive-case', result: 'partial', unprompted: false },
+	{ roomId: 'recursive-case', result: 'wrong', dontKnow: true, unprompted: false }, { roomId: 'recursive-case' },
 ];
 
 async function seed(state, conversationId, seeded = map, seededAnswers = answers, at = new Date()) {
@@ -99,7 +100,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await tab.reload();
 		// No header button: a new map puts a teal ring on the ink dot, and the menu gains a Map orb.
 		await ring.waitFor();
-		const headerButtons = await tab.locator('.app-header-row button').count();
+		const headerButtons = await tab.locator('.app-header-row button:not(#settings-trigger)').count();
 		await tab.waitForTimeout(500); // the ring settles in over 400ms
 		await shot(tab, `${size}-1-chat`);
 		await tab.locator('#menu-trigger').click();
@@ -118,6 +119,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const checkedRooms = await dialog.locator('.skill-map-graph [data-checked]').count();
 		const unchecked = await dialog.getByRole('button', { name: /^Tracing a recursion/ }).getAttribute('aria-label');
 		const details = await dialog.locator('.skill-map-details').textContent();
+		const marks = (await dialog.locator('.skill-map-details .skill-map-marks span').evaluateAll((spans) => spans.map((span) => span.dataset.mark))).join(' ');
 		await shot(tab, `${size}-2-map`);
 
 		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
@@ -168,7 +170,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const ownTitle = await dialog.locator('h2').first().textContent();
 		await tab.keyboard.press('Escape');
 
-		record(size, { headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
+		record(size, { marks, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceSummary });
 		assert.equal(emptyMaps, 'Your maps appear here after the tutor draws one.');
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 rooms cleared'], ['Join two tables', '0 of 4 rooms cleared']],
@@ -180,20 +182,23 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
 		assert.equal(practiceSummary, summary, 'the new conversation shows the same map');
 		assert.equal(beforeMap, 0, 'no Map orb and no ring before a map exists');
-		assert.equal(headerButtons, 1, 'the header holds only the wordmark');
+		assert.equal(headerButtons, 1, 'besides Settings (#344), the header holds only the wordmark: no Map button');
 		assert.equal(ringAfterOpen, 0, 'opening the map clears the ring');
 		assert.equal(ringAfterReload, 0, 'and it stays cleared after a reload');
 		assert.equal(summary, '3 of 9 rooms cleared. 1 more checked. 2 doors are open.', 'the room answered in counts');
 		assert.equal(title, 'Walk a tree recursively', 'the goal room\'s short name, not the goal sentence');
 		assert.equal(checkedRooms, 1, 'only the answered, uncleared room is drawn as checked');
-		assert.equal(named[0], 'Walk a tree recursively, goal, unexplored, not checked yet', 'the goal is first and named');
-		assert.ok(named.includes('Recursive case, you are here, open door, level today 1 of 5, had help'), named.join(' | '));
-		assert.ok(named.includes('The call stack, cleared, level today 4 of 5, had help'), named.join(' | '));
-		assert.equal(unchecked, 'Tracing a recursion, open door, not checked yet', 'a room with no answer has no level yet');
+		assert.equal(named[0], 'Walk a tree recursively, goal, unexplored, no answers here yet', 'the goal is first and named');
+		assert.ok(named.includes('Recursive case, you are here, open door, 4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet, had help'),
+			named.join(' | '));
+		assert.ok(named.includes('The call stack, cleared, 5 answers: 4 on your own, 1 with help, had help'), named.join(' | '));
+		assert.equal(unchecked, 'Tracing a recursion, open door, no answers here yet', 'a room with no answer shows no marks');
+		assert.ok(!/level/iu.test(pageText), 'no levels on the page until the grader is proven');
 		assert.match(pageText, /The tutor's plan, drawn from your first answers\. It changes as you learn\./);
 		assert.equal(unexplored, 1, 'one room is past the frontier');
 		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
-		assert.match(details, /^You are hereRecursive case.*Level today1 of 5, heard of it.*You had help in this room\.Practice this room/);
+		assert.match(details, /^You are hereRecursive case.*Your answers here4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet\. Last tried .*You had help in this room\.Practice this room/);
+		assert.equal(marks, 'helped partly notYet own', 'one mark per answer, in order');
 		assert.match(laterDetails, /Suggested after Recursive case\. You can still go there now\.Practice this room/);
 		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the wordmark, where the menu opens');
 	}

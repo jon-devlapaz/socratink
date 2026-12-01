@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { mapSummary, mapTitle, type MapView } from '../learning/skill-map-view.ts';
+import { evidenceSentence, mapSummary, mapTitle, type MapView } from '../learning/skill-map-view.ts';
 import { fetchSkillMap } from './client/skill-map.ts';
+import { usedLabel } from './history.tsx';
 import { layoutMap } from './skill-map-layout.ts';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
 
-/** The socratic-tutor skill's words, for this conversation only: mastery needs a later re-check. */
-const levelMeaning = ['unaware', 'heard of it', 'can follow along', 'can do with help', 'can do it on your own', 'can teach it'];
 const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested later', fogged: 'Unexplored' } as const;
 const rowHeight = 112;
 
@@ -126,7 +125,7 @@ function doorKind(from: Room, to: Room): string {
 
 function roomLabel(room: Room): string {
 	return [room.title, room.goal ? 'goal' : undefined, room.here ? 'you are here' : undefined, stateLabel[room.state].toLowerCase(),
-		room.level === undefined ? undefined : room.visited ? `level today ${room.level} of 5` : 'not checked yet', room.helped ? 'had help' : undefined]
+		room.marks === undefined ? undefined : evidenceSentence(room.marks).toLowerCase().replace(/\.$/u, ''), room.helped ? 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }
 
@@ -135,18 +134,20 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 	const needs = map.doors.filter((door) => door.to === room.id)
 		.map((door) => map.rooms.find((each) => each.id === door.from)!)
 		.filter((each) => each.state !== 'cleared');
-	const level = room.level ?? 0;
 	return (
 		<section className="skill-map-details" aria-live="polite" data-room={room.state}>
 			<p className="skill-map-kicker">{room.here ? 'You are here' : stateLabel[room.state]}</p>
 			<h3>{room.title}</h3>
 			<p>{room.canDo}</p>
-			<div className="skill-map-level">
-				<p><span className="skill-map-quiet">Level today</span><br />
-					{room.visited ? `${level} of 5, ${levelMeaning[level]}` : 'Not checked yet'}</p>
-				<span className="skill-map-meter" aria-hidden="true">
-					{[1, 2, 3, 4, 5].map((step) => <span key={step} data-on={step <= level || undefined} />)}
-				</span>
+			<div className="skill-map-evidence">
+				<p><span className="skill-map-quiet">Your answers here</span><br />
+					{evidenceSentence(room.marks)}
+					{room.lastTried && <span className="skill-map-quiet"> Last tried {usedLabel(room.lastTried)}.</span>}</p>
+				{room.marks && room.marks.length > 0 && (
+					<span className="skill-map-marks" aria-hidden="true">
+						{room.marks.map((mark, index) => <span key={index} data-mark={mark} style={{ animationDelay: `${index * 60}ms` }} />)}
+					</span>
+				)}
 			</div>
 			{room.helped && <p className="skill-map-helped">You had help in this room.</p>}
 			{(room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0) && (

@@ -63,11 +63,9 @@ test('a judge that echoes the gold labels scores every item right', async () => 
 	const answers = learnerGolds(conversations).filter(({ gold }) => gold.answer).length;
 	for (const [field, tally] of Object.entries(report.summary.fields)) assert.deepEqual(tally, { agree: answers, total: answers }, field);
 	assert.ok(Object.values(report.summary.buckets).every((count) => count === 0));
-	// Code still lowers a level on "I don't know" (plan decision 3 is not built yet), so only rooms with one may differ.
-	const dontKnowRooms = new Set(conversations.flatMap((conversation) => conversation.turns.flatMap((turn) =>
-		turn.role === 'learner' && turn.gold.answer && turn.gold.dontKnow ? [`${conversation.id} ${turn.gold.roomId}`] : [])));
+	// "I don't know" never lowers a level (plan decision 3), so the echo's levels match gold exactly.
 	const differ = report.levels.flatMap(({ conversation, rooms }) => rooms.filter((room) => room.gold !== room.judge).map((room) => `${conversation} ${room.roomId}`));
-	assert.ok(differ.every((room) => dontKnowRooms.has(room)), `only "I don't know" rooms differ: ${differ.join(', ')}`);
+	assert.deepEqual(differ, [], 'levels from the echoed labels match the gold levels');
 	assert.ok(report.levels.some(({ rooms }) => rooms.some((room) => room.gold > 0)), 'the gold replay moves levels');
 });
 
@@ -78,7 +76,8 @@ test('a judge that grades everything correct shows false credit and graded non-a
 			...(gold.answer && gold.response === 'card' ? { reasoned: true } : {}) });
 	}, conversations.filter((conversation) => conversation.id === 'gold-recursion-01'));
 	const golds = learnerGolds(conversations.filter((conversation) => conversation.id === 'gold-recursion-01'));
-	assert.equal(report.summary.buckets['false credit'], golds.filter(({ gold }) => gold.answer && gold.result !== 'correct').length);
+	// Code grades a bare "I don't know" wrong whatever the judge says, so it is never false credit.
+	assert.equal(report.summary.buckets['false credit'], golds.filter(({ gold }) => gold.answer && gold.result !== 'correct' && !gold.dontKnow).length);
 	assert.equal(report.summary.buckets['non-answer graded'], golds.filter(({ gold, first }) => !gold.answer && !first).length,
 		'every non-answer but the first turn, which the judge never grades');
 	const misses = Object.values(report.summary.buckets).reduce((sum, count) => sum + count, 0);

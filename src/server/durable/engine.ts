@@ -127,7 +127,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged }));
 		};
 		const judging = options.resolveModel(id).then((config) => judgeSubmission({ store, complete: completeWith(config),
-			conversationId: id, snapshot, submissionId })).then(log, () => log({ error: true }));
+			conversationId: id, snapshot, submissionId, model: config.modelId })).then(log, () => log({ error: true }));
 		bestEffort(() => options.keepAlive?.(judging));
 	}
 	async function recover(id: string) {

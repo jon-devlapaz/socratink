@@ -47,6 +47,8 @@ const RecordCheckInputSchema = v.strictObject({
 	misconception: v.optional(text(140)),
 	/** Finals only: the room this question tests, or the goal room for the integrative problem. */
 	covers: v.optional(roomId),
+	/** The learner said they don't know or gave up. Recorded as wrong, and it never lowers a level (#290 decision 3). */
+	dontKnow: v.optional(v.literal(true)),
 });
 
 export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
@@ -59,10 +61,17 @@ export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
 	at: string;
 	/** The room was not open when the check was recorded. A later re-draw does not change it. */
 	early: boolean;
+	/** What made this judgment, so checks from a grader later found wrong can be set aside and levels derived again. */
+	by?: CheckSource;
 };
 
-/** A reveal the tutor marked on a room, at the learner turn it answered. */
-export type RoomReveal = { roomId: string; turn: number };
+/** The grader prompt version and the model asked. Stamped by the server, never by the model. */
+export type CheckSource = { grader: string; model: string };
+
+/** A reveal the tutor marked, at the learner turn it answered. A reveal with no room is one the
+ * tutor marked without naming a room (every reveal today): it makes the very next answer aided,
+ * whatever room that answer is about. The longer help window needs the room, so it skips these. */
+export type RoomReveal = { roomId?: string; turn: number };
 
 /** A reveal in the turn that asked the question or the turn that answers it makes the answer aided. */
 const aidedTurns = 1;
@@ -110,7 +119,7 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
  * never unprompted. */
 export function recordCheck(input: unknown, context: {
 	map: SkillMap; checks: readonly Check[]; reveals: readonly RoomReveal[];
-	submissionId: string; callId: string; turn: number; at: string;
+	submissionId: string; callId: string; turn: number; at: string; by?: CheckSource;
 }): Result<Check> {
 	const parsed = v.safeParse(RecordCheckInputSchema, input);
 	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
@@ -119,6 +128,7 @@ export function recordCheck(input: unknown, context: {
 	if (!context.map.rooms.some((room) => room.id === check.roomId)) problems.push(`"${check.roomId}" is not a room on the map.`);
 	if (check.response === 'free' && check.reasoned !== undefined) problems.push('reasoned applies only to a card answer.');
 	if (check.result === 'correct' && check.misconception !== undefined) problems.push('A correct answer has no misconception.');
+	if (check.dontKnow && check.result !== 'wrong') problems.push('An "I don\'t know" answer is graded wrong.');
 	const goal = context.map.rooms.find((room) => room.goal)!.id;
 	if (check.kind === 'final') {
 		if (check.roomId !== goal) problems.push(`A final check belongs to the goal room "${goal}".`);
@@ -126,12 +136,15 @@ export function recordCheck(input: unknown, context: {
 	} else if (check.covers !== undefined) problems.push('covers applies only to a final check.');
 	if (problems.length) return { ok: false, problems };
 	const helpedRooms = [check.roomId, ...(check.covers ? [check.covers] : [])];
+	// A reveal with no room counts on the answer right after it, whatever room that answer is about.
 	const aided = check.aided || helpedRooms.some((id) => revealedWithin(context.reveals, id, context.turn, aidedTurns));
 	const unprompted = check.unprompted && check.response === 'free'
-		&& !revealedWithin(context.reveals, check.roomId, context.turn, recentRevealTurns);
+		&& !revealedWithin(context.reveals.filter((reveal) => reveal.roomId !== undefined), check.roomId, context.turn, recentRevealTurns)
+		&& !revealedWithin(context.reveals, check.roomId, context.turn, aidedTurns);
 	const early = !deriveMap(context.map, context.checks, context.reveals).rooms.find((room) => room.id === check.roomId)!.open;
 	return { ok: true, value: { ...check, aided, unprompted,
-		submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at, early } };
+		submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at, early,
+		...(context.by ? { by: context.by } : {}) } };
 }
 
 type Level = 0 | 1 | 2 | 3 | 4 | 5;
@@ -219,6 +232,11 @@ function step(room: Progress, check: Check, counts: boolean, unhelped: boolean):
 		room.level = Math.max(room.level, placementLevel[check.result]) as Level;
 		return;
 	}
+	if (check.dontKnow) {
+		// Saying "I don't know" is honest, not a failed review: it never lowers a level or resets earned checks.
+		if (room.level < 1) room.level = 1;
+		return;
+	}
 	if (check.result === 'wrong' && unhelped && room.level >= 2) {
 		room.levelBeforeMiss = room.level;
 		room.level = room.level - 1 as Level;
@@ -271,7 +289,8 @@ function roomState(room: Room, progress: Progress, cleared: boolean, open: boole
 		confidentError: progress.confidentError };
 }
 
-function latestJudgments(checks: readonly Check[]): Check[] {
+/** The checks that stand: a later judgment of the same submission and room replaces the earlier one. */
+export function latestJudgments(checks: readonly Check[]): Check[] {
 	const latest = new Map<string, Check>();
 	for (const check of checks) {
 		const key = JSON.stringify([check.submissionId, check.roomId]);
@@ -290,7 +309,7 @@ function stillHelped(reveals: readonly RoomReveal[], checks: readonly Check[], c
 }
 
 function revealedWithin(reveals: readonly RoomReveal[], roomId: string, turn: number, span: number): boolean {
-	return reveals.some((reveal) => reveal.roomId === roomId && reveal.turn <= turn && reveal.turn >= turn - span);
+	return reveals.some((reveal) => (reveal.roomId === undefined || reveal.roomId === roomId) && reveal.turn <= turn && reveal.turn >= turn - span);
 }
 
 function hasCycle(rooms: readonly Room[], doors: DrawMapInput['doors']): boolean {

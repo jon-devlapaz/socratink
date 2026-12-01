@@ -1,5 +1,5 @@
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
-import { drawMap, recordCheck, type Check, type RoomReveal, type SkillMap } from './skill-map.ts';
+import { drawMap, recordCheck, type Check, type CheckSource, type RoomReveal, type SkillMap } from './skill-map.ts';
 
 /** Judges one learner answer in its own model call, outside the tutor, so every answer gets a
  * judgment whether or not the tutor remembers to record one (#290 slice 2; the paid probe of a
@@ -10,7 +10,24 @@ export type GradeContext = {
 	map: SkillMap; checks: readonly Check[]; reveals: readonly RoomReveal[];
 	/** The tutor message the learner answered. */
 	question: string; answer: string; submissionId: string; callId: string; turn: number; at: string;
+	/** The learner pressed the card's I don't know. A typed "I don't know" is found from the answer itself. */
+	dontKnow?: boolean;
+	/** The model the grader asks; stamped on the check with the grader version. */
+	model?: string;
 };
+
+/** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
+ * gradeAnswer changes how answers are judged; a test pins the prompt to this version. */
+export const graderVersion = 'grade-2026-12-01';
+/** Names the map drafter's prompt on the placement checks it makes, as graderVersion does for grades. */
+export const drafterVersion = 'draft-2026-12-01';
+
+/** A whole message that only says the learner doesn't know or gives up. An attempt alongside it,
+ * such as "I don't know, maybe it stops at zero?", is an answer and is graded as one. */
+export function saysDontKnow(answer: string): boolean {
+	const words = answer.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/gu, ' ');
+	return /^(?:(?:honestly|sorry|um+|hmm+|uh+|no|ok|okay) )*(?:i (?:really |honestly )?(?:dont|do not) know|i (?:really )?(?:have )?no (?:idea|clue)|no (?:idea|clue)|idk|dunno|i give up|im stuck|i am stuck|not sure|im not sure|i am not sure|i cant remember|i dont remember)(?: (?:sorry|honestly|at all|tbh|anymore|what is it|whats the answer|can you tell me|this one|here|yet))*$/u.test(words);
+}
 export type Grade = { ok: true; check: Check; attempts: number } | { ok: true; skipped: true; attempts: number }
 	| { ok: false; problems: string[]; attempts: number };
 
@@ -54,6 +71,7 @@ export function parseGrade(reply: string): unknown {
 export async function gradeAnswer(complete: Complete, context: GradeContext): Promise<Grade> {
 	const prompt = graderPrompt(context.map, context.question, context.answer);
 	const response = context.answer.startsWith(questionnaireAnswerPrefix) ? 'card' : 'free';
+	const dontKnow = context.dontKnow === true || saysDontKnow(context.answer);
 	let problems: string[] = [];
 	for (let attempt = 1; attempt <= 2; attempt += 1) {
 		const reply = await complete(attempt === 1 ? prompt
@@ -64,8 +82,15 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 			continue;
 		}
 		if ((parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
-		const judged = recordCheck({ ...parsed, response }, { map: context.map, checks: context.checks, reveals: context.reveals,
-			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at });
+		// Code knows "I don't know" better than the model: it is wrong, names no misconception, and never lowers a level.
+		const input: Record<string, unknown> = { ...parsed, response };
+		if (dontKnow) {
+			delete input.misconception;
+			Object.assign(input, { result: 'wrong', dontKnow: true });
+		}
+		const judged = recordCheck(input, { map: context.map, checks: context.checks, reveals: context.reveals,
+			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at,
+			...(context.model ? { by: { grader: graderVersion, model: context.model } satisfies CheckSource } : {}) });
 		if (judged.ok) return { ok: true, check: judged.value, attempts: attempt };
 		problems = judged.problems;
 	}
