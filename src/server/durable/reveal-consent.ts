@@ -46,15 +46,15 @@ export async function rejectedTryOnceMoreEdits(root: Conversation, previous: Sna
 	return edits;
 }
 
-function protectedReveal(message: ProductMessage, permission: RevealDefinition | 'asked' | undefined): RevealDefinition | undefined {
-	// The learner asked for the answer in words, so no card stands between them and it.
-	if (permission === 'asked') return undefined;
+function protectedReveal(message: ProductMessage, permission: boolean): RevealDefinition | undefined {
+	// The learner chose See it or asked for the answer in words, so no card stands between
+	// them and the next reveal, even when the tutor renames its target.
+	if (permission) return undefined;
 	const reveals = [
 		...(message.data?.reveal ?? []),
 		...(message.tools ?? []).filter((tool) => tool.name === revealToolName && !tool.isError).map((tool) => tool.input),
 	].map(parseRevealDefinition);
-	return reveals.find((reveal) => reveal && !reveal.requested && (reveal.kind === 'full_answer' || reveal.kind === 'worked_example')
-		&& (permission?.kind !== reveal.kind || permission?.target !== reveal.target));
+	return reveals.find((reveal) => reveal && !reveal.requested && (reveal.kind === 'full_answer' || reveal.kind === 'worked_example'));
 }
 
 function consentCard(reveal: RevealDefinition): QuestionnaireDefinition {
@@ -69,15 +69,15 @@ function consentCard(reveal: RevealDefinition): QuestionnaireDefinition {
 
 export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlySet<string>): Snapshot {
 	let pending: RevealDefinition | undefined;
-	let permission: RevealDefinition | 'asked' | undefined;
+	let permission = false;
 	const completed = new Set(snapshot.submissions.filter((s) => s.outcome === 'completed').map((s) => s.id));
 	const attempts = new Set(snapshot.submissions.filter((s) => s.tryOnceMore).map((s) => s.id));
 	const failed = new Set<string>();
 	const messages = snapshot.messages.flatMap((message): ProductMessage[] => {
 		if (message.role === 'user') {
 			const card = pending ? consentCard(pending) : undefined;
-			permission = card && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }])
-				? pending : asksForAnswer(message.text) ? 'asked' : undefined;
+			permission = (card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]))
+				|| asksForAnswer(message.text);
 			pending = undefined;
 			return [message];
 		}
