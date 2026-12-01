@@ -80,6 +80,8 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const named = await dialog.locator('.skill-map-node-button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')));
 		const unexplored = await dialog.locator('[role="img"][aria-label="Unexplored room"]').count();
 		const pageText = await dialog.textContent();
+		const title = await dialog.locator('h2').first().textContent();
+		const checkedRooms = await dialog.locator('.skill-map-graph [data-checked]').count();
 		const unchecked = await dialog.getByRole('button', { name: /^Tracing a recursion/ }).getAttribute('aria-label');
 		const details = await dialog.locator('.skill-map-details').textContent();
 		await shot(tab, `${size}-2-map`);
@@ -93,9 +95,11 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await dialog.waitFor({ state: 'detached' });
 		const focusBack = await tab.evaluate(() => document.activeElement?.id);
 
-		record(size, { beforeMap, summary, named, unchecked, unexplored, details, laterDetails, focusBack });
+		record(size, { beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack });
 		assert.equal(beforeMap, 0, 'no Map button before a map exists');
-		assert.equal(summary, '3 of 9 rooms cleared. 2 doors are open.');
+		assert.equal(summary, '3 of 9 rooms cleared. 1 more checked. 2 doors are open.', 'the room answered in counts');
+		assert.equal(title, 'Walk a tree recursively', 'the goal room\'s short name, not the goal sentence');
+		assert.equal(checkedRooms, 1, 'only the answered, uncleared room is drawn as checked');
 		assert.equal(named[0], 'Walk a tree recursively, goal, unexplored, not checked yet', 'the goal is first and named');
 		assert.ok(named.includes('Recursive case, you are here, open door, level today 1 of 5, had help'), named.join(' | '));
 		assert.ok(named.includes('The call stack, cleared, level today 4 of 5, had help'), named.join(' | '));

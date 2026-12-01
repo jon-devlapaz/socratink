@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { mapView } from '../src/learning/skill-map-view.ts';
+import { mapSummary, mapTitle, mapView } from '../src/learning/skill-map-view.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { layoutMap } from '../src/ui/skill-map-layout.ts';
@@ -109,4 +109,14 @@ test('GET :id/map returns null with judging off or before a map, and the view af
 	} finally {
 		await store.close();
 	}
+});
+
+test('the title is the goal room\'s name, and the summary counts checked rooms, not only cleared ones', () => {
+	const fresh = mapView(map, []);
+	assert.equal(mapTitle(fresh), 'Write a recursion', 'the short room name, not the goal sentence');
+	assert.equal(mapSummary(fresh), '0 of 5 rooms cleared. 2 doors are open.');
+	const once = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	assert.equal(mapSummary(once), '0 of 5 rooms cleared. 1 more checked. 2 doors are open.', 'one answer shows on the page');
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack' }]));
+	assert.match(mapSummary(view), /^0 of 5 rooms cleared\. 2 more checked\./);
 });

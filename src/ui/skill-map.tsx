@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import type { MapView } from '../learning/skill-map-view.ts';
+import { mapSummary, mapTitle, type MapView } from '../learning/skill-map-view.ts';
 import { fetchSkillMap } from './client/skill-map.ts';
 import { layoutMap } from './skill-map-layout.ts';
 
@@ -42,11 +42,11 @@ function SkillMapPage({ conversationId, onClose }: Pick<SkillMapProps, 'conversa
 	return (
 		<div className="skill-map-page">
 			<div className="skill-map-head">
-				<DialogTitle>{map?.goal ?? 'Your map'}</DialogTitle>
+				<DialogTitle>{map ? mapTitle(map) : 'Your map'}</DialogTitle>
 				<Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
 			</div>
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
-				{map ? summary(map) : state.kind === 'none'
+				{map ? mapSummary(map) : state.kind === 'none'
 					? 'Your map appears after the tutor learns where you stand.'
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
@@ -66,12 +66,6 @@ function SkillMapPage({ conversationId, onClose }: Pick<SkillMapProps, 'conversa
 			)}
 		</div>
 	);
-}
-
-function summary(map: MapView): string {
-	const openDoors = map.rooms.filter((room) => room.state === 'open').length;
-	const doors = openDoors === 0 ? '' : openDoors === 1 ? ' One door is open.' : ` ${openDoors} doors are open.`;
-	return `${map.clearedCount} of ${map.rooms.length} rooms cleared.${doors}`;
 }
 
 function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string; onSelect: (id: string) => void }) {
@@ -98,6 +92,7 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 					const style = { left: `${place.x}%`, top: y(place.row), maxWidth: `${100 / (inRow + 1)}%` };
 					return (
 						<li key={room.id} className="skill-map-room" data-room={room.state} data-here={room.here || undefined}
+							data-checked={(room.visited && room.state !== 'cleared') || undefined}
 							data-goal={room.goal || undefined} style={style}>
 							{room.title === undefined
 								? <span className="skill-map-node" role="img" aria-label="Unexplored room" />

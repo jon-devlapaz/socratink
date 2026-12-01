@@ -43,3 +43,18 @@ export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
 }
+
+/** The page title: the goal room's short name, not the drafted goal sentence, which can run to 200
+ * characters and filled a phone screen in the first dogfood run. */
+export function mapTitle(view: MapView): string {
+	return view.rooms.find((room) => room.goal)?.title ?? view.goal;
+}
+
+/** One line under the title. Checked rooms count too, so four answers never read as "nothing yet". */
+export function mapSummary(view: MapView): string {
+	const checked = view.rooms.filter((room) => room.visited && room.state !== 'cleared').length;
+	const open = view.rooms.filter((room) => room.state === 'open').length;
+	return [`${view.clearedCount} of ${view.rooms.length} rooms cleared.`,
+		checked === 0 ? '' : checked === 1 ? '1 more checked.' : `${checked} more checked.`,
+		open === 0 ? '' : open === 1 ? 'One door is open.' : `${open} doors are open.`].filter(Boolean).join(' ');
+}

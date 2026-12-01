@@ -165,6 +165,15 @@
 	border: 1.5px dotted color-mix(in srgb, var(--ink) 35%, transparent);
 }
 
+/* A room the learner answered in: solid ring and ink name, so progress shows before anything clears. */
+[data-room='later'][data-checked] .skill-map-node {
+	border: 1.5px solid var(--ink);
+}
+
+[data-room='later'][data-checked] .skill-map-label {
+	color: var(--ink);
+}
+
 [data-room='open'][data-here] .skill-map-node,
 [data-room='later'][data-here] .skill-map-node {
 	border: 2px solid var(--ink);

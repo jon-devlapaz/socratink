@@ -15,8 +15,9 @@ import wordmark from './brand-wordmark.png';
 
 type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
 type DialogPage = 'history' | 'start-over' | 'feedback' | 'map';
-/** The map is drawn beside the tutor after a turn ends, so look again once, a little later. */
-const mapLookAgainMs = 8000;
+/** The map is drawn beside the tutor after a turn ends, so look again a few times. Drafting took 29s
+ * on the hosted preview, and each judge call may run 60s. */
+const mapLookAgainMs = [8_000, 20_000, 45_000, 90_000];
 
 type ChatPageProps = {
 	startChat?: (
@@ -63,10 +64,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			if (active && found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
 		void look();
-		const again = setTimeout(look, mapLookAgainMs);
+		const again = mapLookAgainMs.map((ms) => setTimeout(look, ms));
 		return () => {
 			active = false;
-			clearTimeout(again);
+			again.forEach(clearTimeout);
 		};
 	}, [session, content.history, map]);
 	const openMenu = () => {
