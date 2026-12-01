@@ -1,6 +1,7 @@
-// Vendored verbatim from Jane Street's agent_skills, socratic-tutor/SKILL.md
-// (frontmatter removed). Do not edit; update by re-vendoring.
-// Source: https://github.com/janestreet/agent_skills/blob/7c6715c29548a3b39d4a9545c698ee4fd17a7213/socratic-tutor/SKILL.md
+// Started as Jane Street's agent_skills socratic-tutor/SKILL.md (frontmatter removed), copied verbatim from
+// https://github.com/janestreet/agent_skills/blob/7c6715c29548a3b39d4a9545c698ee4fd17a7213/socratic-tutor/SKILL.md
+// Socratink owns this text now (2026-12-01): edit it like the bindings in chat-policy.ts, one teaching change at a
+// time, each gated by a paired eval vs main. Keep the licence notice below.
 //
 // The MIT License
 //

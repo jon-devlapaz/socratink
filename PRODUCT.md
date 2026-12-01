@@ -36,7 +36,7 @@ The app provides a single-learner conversation with an AI learning partner:
   ownership checks, and rate limits. Every learner uses the operator model route.
 
 Conversations run through `src/server/durable/` with the teaching policy
-(the vendored skill plus Socratink bindings) in `src/learning/` and model routing in `src/inference/`.
+(the tutor text, adapted from Jane Street's skill and now owned here, plus Socratink bindings) in `src/learning/` and model routing in `src/inference/`.
 
 The owning implementation is `src/learning/`, `src/app.ts`, and their
 linked UI, configuration, and server modules. Setup and software checks are

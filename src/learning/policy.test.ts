@@ -8,14 +8,19 @@ import { socraticTutorSkill } from './socratic-tutor.ts';
 import { presentQuestionRetryReason } from './present-question.ts';
 import { executeLearningTool, learningToolDefinitions } from './tools.ts';
 
-test('the teaching policy is the vendored socratic-tutor skill followed by Socratink bindings', () => {
-	// Upstream SKILL.md body at the pinned commit, frontmatter removed.
-	assert.equal(createHash('sha256').update(socraticTutorSkill).digest('hex'),
-		'ebad4b06102a4449b7acb3be606a0b726890f10fdfdfadc67795ca94c3f33fda');
+test('the teaching policy is the Socratink-owned tutor text followed by Socratink bindings', () => {
 	assert.ok(systemPrompt.startsWith(socraticTutorSkill));
 	for (const binding of ['present_question', 'mark_reveal', 'Skip the intent guard', steeringPrefix, questionnaireAnswerPrefix, 'retention is untested']) {
 		assert.ok(systemPrompt.includes(binding), binding);
 	}
+});
+
+// Every prompt edit is a teaching change. Update this hash in the same commit as the edit, so the
+// change is visible in review and gets its paired eval. Taking ownership on 2026-12-01 kept main's prompt
+// (1fb0764) byte for byte.
+test('the system prompt changes only on purpose', () => {
+	assert.equal(createHash('sha256').update(systemPrompt).digest('hex'),
+		'3bfaa4969d819cd914f163817e5402f75611179cfe3e7101ac2ae6822db90163');
 });
 
 test('only an explicit answer request in the learner own last message bypasses consent', () => {
