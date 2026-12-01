@@ -43,7 +43,6 @@ import {
 	type CardHelpAction,
 } from '../questionnaire.ts';
 import { revealToolName, revealFromReply } from '../reveal.ts';
-import { formatSteeringMessage } from './steering.ts';
 import {
 	applyToolStreamEvent,
 	type DisplayedToolCall,
@@ -60,7 +59,7 @@ import {
 
 type PaintKind = 'restore' | 'new-turn' | 'hold';
 type SendSource =
-	| { kind: 'composer' | 'steering' }
+	| { kind: 'composer' }
 	| { kind: 'card'; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer }
 	| { kind: 'retry'; attempt: Extract<ChatRequestState, { kind: 'terminal' }> };
 
@@ -130,12 +129,12 @@ export function mountChatSurface(options: Readonly<{
 	let status: ReactNode = null;
 	let questionActive = false;
 	let paintVersion = 0;
-	// A card or steering send is wire text the learner never typed, so it never
+	// A card send is wire text the learner never typed, so it never
 	// goes back in the composer (#269). A retry keeps its first send's source.
 	let lastSendTyped = false;
 
 	// While the server still admits answers to an open card (#185), a refused
-	// steering send leaves the card usable.
+	// refused send leaves the card usable.
 	function cardOpenAtLimit(state: ChatRequestState): boolean {
 		return isGuestCardOnlyError(state) && Boolean(turns.at(-1)?.questionnaire);
 	}
@@ -247,7 +246,6 @@ export function mountChatSurface(options: Readonly<{
 					announce={kind === 'hold' && last}
 					stagger={kind === 'hold' && hasEntered && !reduceMotion && last && item.role !== 'Assistant'}
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
-					steering={last && item.role === 'Assistant' && requestState.kind === 'idle'}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;
@@ -255,7 +253,6 @@ export function mountChatSurface(options: Readonly<{
 						void sendMessage(formatQuestionnaireAnswers(item.questionnaire, answers),
 							{ kind: 'card', cardHelp, cardAnswer: submittedCardAnswer(item, answers[0]) });
 					}}
-					onSteer={(kind) => void sendMessage(formatSteeringMessage(kind), { kind: 'steering' })}
 				/>;
 			});
 			renderTranscript();

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import type { QuestionnaireAnswer } from '../questionnaire.ts';
@@ -9,8 +9,6 @@ import type { LiveReplyView } from './live-reply.ts';
 import type { AnswerFields, QuestionDraft } from './client/chat-draft.ts';
 import { Questionnaire } from './questionnaire.tsx';
 import { RevealMark } from './reveal-mark.tsx';
-import type { SteeringKind } from './steering.ts';
-import { SteeringBar } from './steering-view.tsx';
 import { ToolList } from './tool-card.tsx';
 import type { DisplayedToolCall } from './tool-state.ts';
 
@@ -67,23 +65,17 @@ type ActiveTurnProps = {
 	announce?: boolean;
 	stagger?: boolean;
 	interactive?: boolean;
-	steering?: boolean;
 	onQuestionnaireSubmit: (answers: QuestionnaireAnswer[]) => void;
-	onSteer: (kind: SteeringKind) => void;
 };
 
-export function ActiveTurn({ item, announce, stagger, interactive, steering, questionDraft, onQuestionnaireSubmit, onSteer }: ActiveTurnProps) {
-	const selectionRoot = useRef<HTMLDivElement>(null);
+export function ActiveTurn({ item, announce, stagger, interactive, questionDraft, onQuestionnaireSubmit }: ActiveTurnProps) {
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
 	const shown = item.shownText ?? text;
 	const activeCard = interactive && questionnaire;
-	const actions = steering && role === 'Assistant' && text.trim()
-		? <SteeringBar sourceText={text} selectionRoot={selectionRoot} onSteer={onSteer} inMenu={Boolean(activeCard)} />
-		: null;
 	return <div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}`}
-		ref={selectionRoot} aria-live={announce ? 'polite' : undefined}
+		aria-live={announce ? 'polite' : undefined}
 		data-model-route={role === 'Assistant' ? modelRoute : undefined}>
 		{!reveal && <div className="turn-head">
 			<span className="turn-label">{displayLabel(role)}</span>
@@ -93,7 +85,7 @@ export function ActiveTurn({ item, announce, stagger, interactive, steering, que
 			: <p hidden={!shown} className={item.cardHelp ? 'turn-action' : undefined}>{shown}</p>}
 		{item.tools && <ToolList calls={item.tools} />}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
-			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} moreOptions={actions} /> : actions}
+			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>;
 }
 

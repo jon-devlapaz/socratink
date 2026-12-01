@@ -150,7 +150,6 @@ a:not(.turn-markdown a) {
 	.intro-starter,
 	.jump-latest,
 	.request-action,
-	.steering-action--text,
 	.code-block-copy,
 	.start-over-actions button,
 	.feedback-actions button,
@@ -158,8 +157,7 @@ a:not(.turn-markdown a) {
 	#history-close,
 	#history-retry
 ):focus-visible,
-.questionnaire-choice:has(:focus-visible) .questionnaire-choice-label,
-.steering-menu [role='menuitem'][data-highlighted] {
+.questionnaire-choice:has(:focus-visible) .questionnaire-choice-label {
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
 }
@@ -167,7 +165,6 @@ a:not(.turn-markdown a) {
 :is(
 	.composer-send button[type='submit'],
 	.dictation-toggle,
-	.steering-action:not(.steering-action--text),
 	.thinking-cancel,
 	.menu-orbs a,
 	.menu-orbs button,
@@ -180,7 +177,6 @@ a:not(.turn-markdown a) {
 :is(
 	.composer-send button[type='submit'],
 	.dictation-toggle,
-	.steering-action:not(.steering-action--text),
 	.thinking-cancel,
 	.menu-orbs a,
 	.menu-orbs button,

@@ -17,7 +17,6 @@ import './chat-markdown.css';
 import './questionnaire.css';
 import './tool-card.css';
 import './dictation.css';
-import './steering.css';
 import './buttons.css';
 
 async function startChat(

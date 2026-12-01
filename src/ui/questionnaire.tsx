@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
@@ -14,11 +14,10 @@ type QuestionnaireProps = {
 	draft?: QuestionDraft;
 	definition: QuestionnaireDefinition;
 	canAskForHelp: boolean;
-	moreOptions?: ReactNode;
 	onSubmit: (answers: QuestionnaireAnswer[]) => void;
 };
 
-export function Questionnaire({ definition, canAskForHelp, draft, onSubmit, moreOptions }: QuestionnaireProps) {
+export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: QuestionnaireProps) {
 	const id = useId();
 	const section = useRef<HTMLFieldSetElement>(null);
 	const [answer, setAnswer] = useState<AnswerFields>(() => draft?.initial ?? { values: [], freeform: '' });
@@ -113,7 +112,7 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit, more
 				<legend id={`${id}-prompt`}>{item.prompt}</legend>
 				{item.description && <p id={`${id}-description`} className="questionnaire-description">{item.description}</p>}
 				{consent ? <div className="questionnaire-consent-actions">
-					<div className="questionnaire-choices">{choices}</div>{moreOptions}
+					<div className="questionnaire-choices">{choices}</div>
 				</div> : choices.length > 0 && (item.multiple
 					? <div className="questionnaire-choices">{choices}</div>
 					: <RadioGroup name={item.name} className="questionnaire-choices" aria-labelledby={`${id}-prompt`}
@@ -137,7 +136,6 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit, more
 				}}>Skip</Button>}
 				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'hint' }])}>Hint</Button>
 				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'unknown' }])}>I don't know</Button>
-				{moreOptions}
 				<Button className="questionnaire-button questionnaire-button-primary" type="submit">{definition.submitLabel}</Button>
 			</div>}
 		</form>
