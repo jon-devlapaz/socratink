@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import type { mountSoundCues } from './sound-cues.ts';
-import { cycleTypeSize, initTypeSize } from './type-size.ts';
+import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
 import { initAppearance, toggleAppearance } from './theme.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
 
@@ -142,33 +142,15 @@ function MenuActions({
 	onFeedback,
 	onClose,
 }: MenuProps) {
-	const type = useRef<HTMLButtonElement>(null);
 	const appearance = useRef<HTMLButtonElement>(null);
 	const [soundOn, setSoundOn] = useState(sound?.enabled ?? false);
 	const closeGesture = useSheetGesture('close', onClose);
 	useEffect(() => {
-		if (type.current) initTypeSize(type.current);
 		if (appearance.current) initAppearance(appearance.current);
 	}, []);
 	return (
 		<>
 			<nav className="menu-orbs" aria-label="Menu actions">
-				<Button
-					variant="ghost"
-					id="type-size-toggle"
-					ref={type}
-					type="button"
-					data-size="medium"
-					aria-label="Text size medium. Switch to small."
-					onClick={(event) => cycleTypeSize(event.currentTarget)}
-				>
-					<span className="orb-glyph" aria-hidden="true">
-						<span className="type-icon is-small" />
-						<span className="type-icon is-medium" />
-						<span className="type-icon is-big" />
-					</span>
-					<span id="type-size-label">Medium</span>
-				</Button>
 				<Button
 					variant="ghost"
 					id="appearance-toggle"
@@ -281,6 +263,7 @@ function MenuActions({
 					</Button>
 				)}
 			</nav>
+			<TypeSizeControl />
 			<Button
 				variant="ghost"
 				className="menu-handle"
@@ -290,5 +273,44 @@ function MenuActions({
 				{...closeGesture}
 			/>
 		</>
+	);
+}
+
+const typeSizeCaption = { small: 'Small', medium: 'Medium', big: 'Big' } satisfies Record<TypeSize, string>;
+
+/** After the Segmented control on designs.here (free licence): a well with a raised thumb that slides to the pick. */
+function TypeSizeControl() {
+	const [size, setSize] = useState<TypeSize>(initTypeSize);
+	const group = useRef<HTMLDivElement>(null);
+	const moved = useRef(false);
+	useLayoutEffect(() => {
+		const element = group.current;
+		if (!element) return;
+		const place = (animate: boolean) => {
+			const picked = element.querySelector<HTMLElement>('[aria-checked="true"]');
+			if (!picked) return;
+			element.toggleAttribute('data-still', !animate);
+			element.style.setProperty('--seg-left', `${picked.offsetLeft}px`);
+			element.style.setProperty('--seg-width', `${picked.offsetWidth}px`);
+			element.setAttribute('data-ready', '');
+		};
+		place(moved.current);
+		const watcher = new ResizeObserver(() => place(false));
+		watcher.observe(element);
+		return () => watcher.disconnect();
+	}, [size]);
+	return (
+		<div className="menu-setting">
+			<span id="type-size-heading">Text size</span>
+			<div ref={group} className="segmented" id="type-size" role="radiogroup" aria-labelledby="type-size-heading">
+				{typeSizes.map((option) => (
+					<button key={option} type="button" role="radio" aria-checked={option === size}
+						data-size={option}
+						onClick={() => { moved.current = true; setTypeSize(option); setSize(option); }}>
+						{typeSizeCaption[option]}
+					</button>
+				))}
+			</div>
+		</div>
 	);
 }

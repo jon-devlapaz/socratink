@@ -193,9 +193,9 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.setViewportSize({ width: 375, height: 667 });
 		await assertIntroLayout(page);
 		await page.locator('#menu-trigger').click();
-		const size = page.locator('#type-size-toggle');
-		await size.click();
-		await size.click();
+		const size = page.getByRole('radiogroup', { name: 'Text size' });
+		await size.getByRole('radio', { name: 'Big' }).click();
+		assert.equal(await size.getByRole('radio', { name: 'Big' }).getAttribute('aria-checked'), 'true');
 		await page.keyboard.press('Escape');
 		await page.locator('html[data-type-size=big]').waitFor();
 		const big = await fontSizes();
@@ -423,7 +423,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await drag('touchStart', 10);
 		await drag('touchMove', 90);
 		await drag('touchEnd');
-		await page.waitForFunction(() => document.activeElement.id === 'type-size-toggle');
+		await page.waitForFunction(() => document.activeElement.id === 'appearance-toggle');
 		assert.equal(await page.locator('#menu-trigger').getAttribute('aria-expanded'), 'true');
 	});
 

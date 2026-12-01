@@ -232,8 +232,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	position: relative;
 }
 
-.menu-orbs .theme-icon,
-.menu-orbs .type-icon {
+.menu-orbs .theme-icon {
 	display: grid;
 	width: 1.7rem;
 	height: 1.7rem;
@@ -252,36 +251,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	box-shadow: none;
 }
 
-.menu-orbs .type-icon {
-	font-weight: 650;
-	font-synthesis: none;
-	line-height: 1;
-	user-select: none;
-}
-
-.menu-orbs .type-icon::before {
-	content: 's' / '';
-}
-
-.menu-orbs .type-icon.is-big::before {
-	content: 'S' / '';
-}
-
-.menu-orbs .type-icon.is-small {
-	font-size: 0.72rem;
-}
-
-.menu-orbs .type-icon.is-medium {
-	font-size: 1.02rem;
-}
-
-.menu-orbs .type-icon.is-big {
-	font-size: 1.32rem;
-}
-
-.menu-orbs .theme-icon.is-moon,
-.menu-orbs .type-icon.is-small,
-.menu-orbs .type-icon.is-big {
+.menu-orbs .theme-icon.is-moon {
 	position: absolute;
 	inset: 0.85rem;
 	opacity: 0;
@@ -289,20 +259,111 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	scale: 0.25;
 }
 
-#appearance-toggle.is-night .theme-icon.is-sun,
-#type-size-toggle[data-size='small'] .type-icon.is-medium,
-#type-size-toggle[data-size='big'] .type-icon.is-medium {
+#appearance-toggle.is-night .theme-icon.is-sun {
 	opacity: 0;
 	filter: blur(4px);
 	scale: 0.25;
 }
 
-#appearance-toggle.is-night .theme-icon.is-moon,
-#type-size-toggle[data-size='small'] .type-icon.is-small,
-#type-size-toggle[data-size='big'] .type-icon.is-big {
+#appearance-toggle.is-night .theme-icon.is-moon {
 	opacity: 1;
 	filter: blur(0);
 	scale: 1;
+}
+
+/* After the Segmented control on designs.here: a paper well, a raised thumb
+ * that slides to the pick, and plain words. Taps stay at 44px. */
+.menu-setting {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: 0.5rem 0.9rem;
+	margin: 0.9rem auto 0.4rem;
+	color: var(--muted);
+	font-size: 0.75rem;
+}
+
+.segmented {
+	--seg-thumb: var(--paper);
+	position: relative;
+	display: inline-flex;
+	padding: 0.2rem;
+	border-radius: 999px;
+	background: var(--paper-2);
+	box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.segmented button {
+	position: relative;
+	z-index: 1;
+	min-width: 4.4rem;
+	height: 44px;
+	padding: 0 1rem;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 0.8125rem;
+	cursor: pointer;
+	transition: color 200ms var(--ease-out), scale 150ms var(--press);
+}
+
+.segmented button:hover,
+.segmented button[aria-checked='true'] {
+	color: var(--ink);
+}
+
+.segmented button:active {
+	scale: 0.96;
+}
+
+.segmented button:focus-visible {
+	outline: none;
+	text-decoration: underline;
+	text-underline-offset: 0.25em;
+}
+
+.segmented::before,
+.segmented:not([data-ready]) button[aria-checked='true'] {
+	background: var(--seg-thumb);
+	box-shadow: var(--shadow-border), 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.segmented[data-ready]::before {
+	content: '';
+	position: absolute;
+	top: 0.2rem;
+	bottom: 0.2rem;
+	left: 0;
+	width: var(--seg-width);
+	border-radius: 999px;
+	transform: translateX(var(--seg-left));
+	transition:
+		transform 380ms cubic-bezier(0.3, 1.25, 0.4, 1),
+		width 380ms cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+
+:root[data-theme='dark'] .segmented {
+	--seg-thumb: var(--ui);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) .segmented {
+		--seg-thumb: var(--ui);
+	}
+}
+
+.segmented[data-still]::before {
+	transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.segmented::before,
+	.segmented button {
+		transition: none;
+	}
 }
 
 .menu-handle {
@@ -359,7 +420,6 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	.menu-orbs a,
 	.menu-orbs button,
 	.theme-icon,
-	.type-icon,
 	.peek-handle::after,
 	.menu-handle::after,
 	.brand-mark {
@@ -382,29 +442,20 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 		scale: none;
 	}
 
-	#appearance-toggle.is-night .theme-icon.is-sun,
-	#type-size-toggle[data-size='small'] .type-icon.is-medium,
-	#type-size-toggle[data-size='big'] .type-icon.is-medium {
+	#appearance-toggle.is-night .theme-icon.is-sun {
 		opacity: 0;
 		filter: none;
 		scale: none;
 	}
 
 	#appearance-toggle.is-night .theme-icon.is-moon,
-	.theme-icon.is-sun,
-	#type-size-toggle[data-size='small'] .type-icon.is-small,
-	#type-size-toggle[data-size='medium'] .type-icon.is-medium,
-	#type-size-toggle[data-size='big'] .type-icon.is-big {
+	.theme-icon.is-sun {
 		opacity: 1;
 		filter: none;
 		scale: none;
 	}
 
-	#appearance-toggle:not(.is-night) .theme-icon.is-moon,
-	#type-size-toggle[data-size='medium'] .type-icon.is-small,
-	#type-size-toggle[data-size='medium'] .type-icon.is-big,
-	#type-size-toggle[data-size='small'] .type-icon.is-big,
-	#type-size-toggle[data-size='big'] .type-icon.is-small {
+	#appearance-toggle:not(.is-night) .theme-icon.is-moon {
 		opacity: 0;
 	}
 }

@@ -111,7 +111,7 @@ for (const [mode, description] of [
 			assert.equal(await page.locator('#appearance-toggle').getAttribute('aria-pressed'), 'false');
 			assert.equal(await page.locator('html').getAttribute('data-type-size'), 'medium');
 			assert.equal(await page.locator('#sound-toggle').getAttribute('aria-pressed'), 'false');
-			await page.locator('#type-size-toggle').click();
+			await page.getByRole('radio', { name: 'Small' }).click();
 			await page.locator('#sound-toggle').click();
 			await page.locator('#appearance-toggle').click();
 			await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
