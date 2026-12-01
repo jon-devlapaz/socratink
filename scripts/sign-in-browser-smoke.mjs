@@ -34,8 +34,10 @@ export async function verifySignInBrowser({ browser, app, fixture }) {
 			await expect(dialog.getByRole('textbox', { name: 'Message', exact: true })).toBeEditable();
 			await assertAccessible(page, 'Guest feedback dialog');
 			await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-			await page.locator('#menu-trigger').click();
+		} else {
+			await page.keyboard.press('Escape');
 		}
+		await page.locator('#settings-trigger').click();
 		await page.getByRole('link', { name: 'Sign in', exact: true }).click();
 		const google = page.getByRole('button', { name: 'Continue with Google', exact: true });
 		await expect(google).toBeVisible();
