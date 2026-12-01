@@ -20,7 +20,7 @@ test('the teaching policy is the Socratink-owned tutor text followed by Socratin
 // (1fb0764) byte for byte.
 test('the system prompt changes only on purpose', () => {
 	assert.equal(createHash('sha256').update(systemPrompt).digest('hex'),
-		'c8eb019fedb111dd009b0ae9101a1d53b4377b54dbf85cce2d4c378aee530c36');
+		'c3f63307d782a0b38f4ebcc1494b47d35db3f621700348f6674b2d18b6676429');
 });
 
 test('only an explicit answer request in the learner own last message bypasses consent', () => {
