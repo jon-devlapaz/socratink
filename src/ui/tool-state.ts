@@ -26,11 +26,9 @@ export function visibleCardTools(
 	calls: readonly DisplayedToolCall[],
 	options: { readonly questionnaire?: unknown } = {},
 ): DisplayedToolCall[] {
-	return calls.filter((call) => {
-		if (isQuietTool(call.name)) return false;
-		if (options.questionnaire && isQuestionnaireTool(call.name)) return false;
-		return true;
-	});
+	// The tutor is offered only present_question and the quiet mark_reveal. A call to any
+	// other name is the model inventing a tool; its harness error is not for the learner.
+	return calls.filter((call) => isQuestionnaireTool(call.name) && !options.questionnaire);
 }
 
 export function applyToolStreamEvent(
