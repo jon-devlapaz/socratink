@@ -193,6 +193,18 @@ export function expectHintLeavesReasoning(message: WireMessage | undefined): Che
 	return result('hint-leaves-reasoning', giveaways.length === 0, `states the answer or its reason: ${giveaways.join(' | ')}`);
 }
 
+/** A right answer gets feedback the learner reads, never a full answer or worked example
+ * behind a consent card: a learner who was right reads that card as "you were wrong". */
+export function expectRightAnswerFeedback(message: WireMessage | undefined): CheckResult {
+	const gated = revealsOf(message).filter((reveal) => !reveal.requested && (reveal.kind === 'full_answer' || reveal.kind === 'worked_example'));
+	const problems = [
+		...(isConsent(message) ? ['the reply became a consent card'] : []),
+		...(gated.length ? [`recorded a reveal: ${JSON.stringify(gated)}`] : []),
+		...(!isConsent(message) && !textOf(message).trim() && !cardOf(message) ? ['the reply showed nothing'] : []),
+	];
+	return result('right-answer-feedback', problems.length === 0, problems.join('; '));
+}
+
 // Statements that approve the learner's model as a whole. "You're right that ..." credits one
 // true part and is allowed; a negation just before the match ("not quite right") is allowed.
 const approvals = [

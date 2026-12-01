@@ -178,6 +178,15 @@ for (const kind of ['full_answer', 'worked_example']) {
 	}
 }
 
+test('See it shows the next reveal even when the tutor renames its target', async () => fixture(async (f) => {
+	const pending = await f.turn('I think it is 41.', { kind: 'full_answer', target: 'Find the number' }, protectedText, withheld);
+	const card = questionnaireFromParts(pending.reply.parts);
+	const answer = formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['see-it'] }]);
+	const seen = await f.turn(answer, { kind: 'full_answer', target: 'Name the number' }, protectedText);
+	assert.equal(questionnaireFromParts(seen.reply.parts), undefined, 'the learner already chose See it, so no second card');
+	assert.match(seen.reply.parts.filter((p) => p.type === 'text').map((p) => p.text).join(''), /The answer is 42\./);
+}));
+
 test('prose that answers a no-text correction never reaches the browser, live or settled', async () => fixture(async (f) => {
 	const question = 'What color would the sky look on the Moon?';
 	const note = 'Your last reply only asked a question and supplied no target content, so no reveal was marked.';
