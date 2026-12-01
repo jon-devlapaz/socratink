@@ -167,10 +167,11 @@ test('a 429 retry waits as long as the provider asks', async () => {
 });
 
 test('paced calls start at least the gap apart, in order', async () => {
-	const starts: number[] = [];
-	const call = paced(async (prompt) => { starts.push(performance.now()); return prompt; }, { gap: 40 });
+	// The clock stands still, so each call waits out the gaps of the calls asked for before it.
+	const waits: number[] = [];
+	const call = paced(async (prompt) => prompt, { gap: 13_000, now: () => 0, wait: async (ms: number) => { waits.push(ms); } });
 	assert.deepEqual(await Promise.all(['a', 'b', 'c'].map((prompt) => call(prompt))), ['a', 'b', 'c']);
-	assert.ok(starts[1]! - starts[0]! >= 39 && starts[2]! - starts[1]! >= 39, `starts ${starts.join(', ')}`);
+	assert.deepEqual(waits, [13_000, 26_000]);
 });
 
 test('comparing two results counts fixed and broken items and applies the gates', async () => {
