@@ -77,12 +77,11 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 			}
 		}
 		await page.emulateMedia({ colorScheme: 'light' });
-		await page.locator('#menu-trigger').click();
+		await page.locator('#settings-trigger').click();
 		await page.locator('#appearance-toggle').click();
-		await page.locator('#type-size-toggle').click();
-		await page.locator('#type-size-toggle').click();
+		await page.getByRole('radio', { name: 'Big' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-		assert.equal(await page.locator('#type-size-label').innerText(), 'Big');
+		await expect(page.getByRole('radio', { name: 'Big' })).toHaveAttribute('aria-checked', 'true');
 		await assertAccessible(page, 'Menu, dark theme and large text');
 		const blockModules = route => route.abort();
 		await page.route('**/assets/*.js', blockModules);
@@ -95,11 +94,11 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 			await page.unroute('**/assets/*.js', blockModules);
 		}
 		await page.reload();
-		await page.locator('#menu-trigger').click();
+		await page.locator('#settings-trigger').click();
 		await expect(page.locator('#appearance-toggle')).toHaveAttribute('aria-pressed', 'true');
-		assert.equal(await page.locator('#type-size-label').innerText(), 'Big');
+		await expect(page.getByRole('radio', { name: 'Big' })).toHaveAttribute('aria-checked', 'true');
 		await page.locator('#appearance-toggle').click();
-		await page.locator('#type-size-toggle').click();
+		await page.getByRole('radio', { name: 'Medium' }).click();
 		await page.keyboard.press('Escape');
 		await assertAccessible(page, 'Empty conversation, light theme');
 		artifacts.push({ kind: 'preferences', restoredBeforeAppModule: true, themeAndTextSizeSurviveReload: true });

@@ -218,91 +218,13 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 }
 
 .menu-orbs > a > svg,
-.menu-orbs > button > svg,
-.menu-orbs .orb-glyph {
+.menu-orbs > button > svg {
 	display: block;
 	width: 1.7rem;
 	height: 1.7rem;
 	padding: 0.85rem;
 	box-sizing: content-box;
 	color: var(--ink);
-}
-
-.menu-orbs .orb-glyph {
-	position: relative;
-}
-
-.menu-orbs .theme-icon,
-.menu-orbs .type-icon {
-	display: grid;
-	width: 1.7rem;
-	height: 1.7rem;
-	place-items: center;
-	transition-property: opacity, filter, scale;
-	transition-duration: 300ms;
-	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
-}
-
-.menu-orbs :is(.theme-icon, .orb-glyph) svg {
-	width: 1.7rem;
-	height: 1.7rem;
-	padding: 0;
-	border-radius: 0;
-	background: none;
-	box-shadow: none;
-}
-
-.menu-orbs .type-icon {
-	font-weight: 650;
-	font-synthesis: none;
-	line-height: 1;
-	user-select: none;
-}
-
-.menu-orbs .type-icon::before {
-	content: 's' / '';
-}
-
-.menu-orbs .type-icon.is-big::before {
-	content: 'S' / '';
-}
-
-.menu-orbs .type-icon.is-small {
-	font-size: 0.72rem;
-}
-
-.menu-orbs .type-icon.is-medium {
-	font-size: 1.02rem;
-}
-
-.menu-orbs .type-icon.is-big {
-	font-size: 1.32rem;
-}
-
-.menu-orbs .theme-icon.is-moon,
-.menu-orbs .type-icon.is-small,
-.menu-orbs .type-icon.is-big {
-	position: absolute;
-	inset: 0.85rem;
-	opacity: 0;
-	filter: blur(4px);
-	scale: 0.25;
-}
-
-#appearance-toggle.is-night .theme-icon.is-sun,
-#type-size-toggle[data-size='small'] .type-icon.is-medium,
-#type-size-toggle[data-size='big'] .type-icon.is-medium {
-	opacity: 0;
-	filter: blur(4px);
-	scale: 0.25;
-}
-
-#appearance-toggle.is-night .theme-icon.is-moon,
-#type-size-toggle[data-size='small'] .type-icon.is-small,
-#type-size-toggle[data-size='big'] .type-icon.is-big {
-	opacity: 1;
-	filter: blur(0);
-	scale: 1;
 }
 
 .menu-handle {
@@ -358,8 +280,6 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	.menu-panel,
 	.menu-orbs a,
 	.menu-orbs button,
-	.theme-icon,
-	.type-icon,
 	.peek-handle::after,
 	.menu-handle::after,
 	.brand-mark {
@@ -381,37 +301,6 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	.menu-orbs button:active:not(:disabled) {
 		scale: none;
 	}
-
-	#appearance-toggle.is-night .theme-icon.is-sun,
-	#type-size-toggle[data-size='small'] .type-icon.is-medium,
-	#type-size-toggle[data-size='big'] .type-icon.is-medium {
-		opacity: 0;
-		filter: none;
-		scale: none;
-	}
-
-	#appearance-toggle.is-night .theme-icon.is-moon,
-	.theme-icon.is-sun,
-	#type-size-toggle[data-size='small'] .type-icon.is-small,
-	#type-size-toggle[data-size='medium'] .type-icon.is-medium,
-	#type-size-toggle[data-size='big'] .type-icon.is-big {
-		opacity: 1;
-		filter: none;
-		scale: none;
-	}
-
-	#appearance-toggle:not(.is-night) .theme-icon.is-moon,
-	#type-size-toggle[data-size='medium'] .type-icon.is-small,
-	#type-size-toggle[data-size='medium'] .type-icon.is-big,
-	#type-size-toggle[data-size='small'] .type-icon.is-big,
-	#type-size-toggle[data-size='big'] .type-icon.is-small {
-		opacity: 0;
-	}
-}
-
-#sound-toggle[aria-pressed='false'] .sound-waves,
-#sound-toggle[aria-pressed='true'] .sound-mute {
-	display: none;
 }
 
 /* Start over asks once before it closes the conversation and its draft. */

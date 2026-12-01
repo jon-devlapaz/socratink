@@ -513,8 +513,27 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	color: var(--muted);
 }
 
+/* After the Notice on designs.here: a quiet paper well, ink words, and the
+ * error red kept to one small dot. */
 .turn.request-state.failed p {
-	color: var(--error);
+	display: flex;
+	gap: 0.65em;
+	width: fit-content;
+	max-width: 100%;
+	padding: 0.55em 0.9em;
+	border-radius: 0.6rem;
+	background: var(--paper-2);
+	color: var(--ink);
+}
+
+.turn.request-state.failed p::before {
+	content: '';
+	flex: none;
+	width: 0.45em;
+	height: 0.45em;
+	margin-top: 0.6em;
+	border-radius: 50%;
+	background: var(--error);
 }
 
 .turn.error p {

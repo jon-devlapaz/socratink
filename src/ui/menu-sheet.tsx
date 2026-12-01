@@ -1,10 +1,6 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useRef, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import type { mountSoundCues } from './sound-cues.ts';
-import { cycleTypeSize, initTypeSize } from './type-size.ts';
-import { initAppearance, toggleAppearance } from './theme.ts';
-import { keepDraftsForSignIn } from './client/chat-draft.ts';
 
 type Gesture = {
 	startY: number;
@@ -79,7 +75,6 @@ type MenuProps = {
 	pullDistance: number;
 	onClose: () => void;
 	onCloseFocus: () => void;
-	registered: boolean;
 	startOverDisabled: boolean;
 	onStartOver: () => void;
 	onHistory: () => void;
@@ -89,7 +84,6 @@ type MenuProps = {
 	newMap?: boolean;
 	/** Set only while skill maps are on. */
 	onMaps?: () => void;
-	sound?: ReturnType<typeof mountSoundCues>;
 	onFeedback?: () => void;
 };
 
@@ -131,87 +125,19 @@ export function MenuSheet(props: MenuProps) {
 }
 
 function MenuActions({
-	registered,
 	startOverDisabled,
 	onStartOver,
 	onHistory,
 	onMap,
 	newMap,
 	onMaps,
-	sound,
 	onFeedback,
 	onClose,
 }: MenuProps) {
-	const type = useRef<HTMLButtonElement>(null);
-	const appearance = useRef<HTMLButtonElement>(null);
-	const [soundOn, setSoundOn] = useState(sound?.enabled ?? false);
 	const closeGesture = useSheetGesture('close', onClose);
-	useEffect(() => {
-		if (type.current) initTypeSize(type.current);
-		if (appearance.current) initAppearance(appearance.current);
-	}, []);
 	return (
 		<>
 			<nav className="menu-orbs" aria-label="Menu actions">
-				<Button
-					variant="ghost"
-					id="type-size-toggle"
-					ref={type}
-					type="button"
-					data-size="medium"
-					aria-label="Text size medium. Switch to small."
-					onClick={(event) => cycleTypeSize(event.currentTarget)}
-				>
-					<span className="orb-glyph" aria-hidden="true">
-						<span className="type-icon is-small" />
-						<span className="type-icon is-medium" />
-						<span className="type-icon is-big" />
-					</span>
-					<span id="type-size-label">Medium</span>
-				</Button>
-				<Button
-					variant="ghost"
-					id="appearance-toggle"
-					ref={appearance}
-					type="button"
-					aria-label="Switch to dark appearance"
-					aria-pressed={false}
-					onClick={(event) => void toggleAppearance(event.currentTarget)}
-				>
-					<span className="orb-glyph" aria-hidden="true">
-						<span className="theme-icon is-sun">
-							<svg viewBox="0 0 24 24">
-								<circle cx="12" cy="12" r="4" />
-								<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
-							</svg>
-						</span>
-						<span className="theme-icon is-moon">
-							<svg viewBox="0 0 24 24">
-								<path d="M15.4 13.6A6.4 6.4 0 0 1 10.2 5.4 6.9 6.9 0 1 0 18.6 14a6.4 6.4 0 0 1-3.2-.4z" />
-							</svg>
-						</span>
-					</span>
-					Appearance
-				</Button>
-				<Button
-					id="sound-toggle"
-					variant="ghost"
-					type="button"
-					aria-pressed={soundOn}
-					onClick={(event) => {
-						if (sound) setSoundOn(sound.toggle(event.nativeEvent));
-					}}
-				>
-					<span className="orb-glyph" aria-hidden="true">
-						<svg viewBox="0 0 24 24">
-							<path d="M4 9.5h3l4.5-4v13L7 14.5H4z" />
-							<path className="sound-waves" d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10" />
-							<path className="sound-mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
-						</svg>
-					</span>
-					<span id="sound-label">{soundOn ? 'Sound: on' : 'Sound: off'}</span>
-				</Button>
-
 				<Button
 					variant="ghost"
 					id="start-over"
@@ -257,15 +183,6 @@ function MenuActions({
 						Your maps
 					</Button>
 				)}
-				<Button asChild variant="ghost">
-					<a id="auth-link" href={registered ? '/api/session/logout' : '/login.html'}
-						onClick={registered ? undefined : keepDraftsForSignIn}>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<path d="M10 7V5.5A1.5 1.5 0 0 1 11.5 4h7A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 10 18.5V17M4 12h10M7.5 8.5 4 12l3.5 3.5" />
-						</svg>
-						<span id="auth-link-label">{registered ? 'Sign out' : 'Sign in'}</span>
-					</a>
-				</Button>
 				{onFeedback && (
 					<Button
 						variant="ghost"
@@ -292,3 +209,4 @@ function MenuActions({
 		</>
 	);
 }
+

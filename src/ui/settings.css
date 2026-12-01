@@ -1,0 +1,414 @@
+/* Settings: shadcn's responsive dialog, drawn in paper and ink.
+ * On a phone it is a drawer from the bottom in Emil Kowalski's Vaul manner:
+ * a grab bar, a drag down to dismiss, and the page behind it settles back.
+ * On a wide screen it is a small card that scales in from 96%. */
+
+.settings-trigger {
+	display: inline-grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	margin-left: auto;
+	margin-right: -0.6rem;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	color: var(--muted);
+	background: transparent;
+	cursor: pointer;
+	transition: color 150ms var(--ease-out), scale 150ms var(--press);
+}
+
+.settings-trigger:hover {
+	color: var(--ink);
+}
+
+.settings-trigger:active:not(:disabled) {
+	scale: 0.94;
+}
+
+.settings-trigger svg {
+	width: 1.3rem;
+	height: 1.3rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+}
+
+#settings-dialog {
+	--sheet: var(--paper);
+	--well: color-mix(in srgb, var(--ink) 6%, var(--sheet));
+	--seg-thumb: var(--paper);
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	width: min(26rem, calc(100% - 2rem));
+	max-width: none;
+	padding: 1.25rem 1.25rem 0.5rem;
+	border: 1px solid var(--rule);
+	border-radius: 1rem;
+	background: var(--sheet);
+	color: var(--ink);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 16px 40px -12px rgb(0 0 0 / 0.18);
+	transform-origin: 50% 50%;
+}
+
+#settings-dialog[data-state='open'] {
+	animation: settings-card-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+#settings-dialog[data-state='closed'] {
+	animation: settings-card-out 150ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+@keyframes settings-card-in {
+	from { opacity: 0; scale: 0.96; }
+}
+
+@keyframes settings-card-out {
+	to { opacity: 0; scale: 0.96; }
+}
+
+.settings-grab {
+	display: none;
+}
+
+.settings-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding-bottom: 0.5rem;
+}
+
+.settings-head h2 {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.4rem;
+	font-weight: 400;
+	line-height: 1.2;
+}
+
+#settings-close {
+	min-height: 44px;
+	height: auto;
+}
+
+.settings-groups {
+	display: grid;
+	gap: 1.5rem;
+	padding-block: 0.75rem 1rem;
+}
+
+.settings-rows {
+	margin: 0;
+	min-width: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.settings-rows li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+	min-height: 3.5rem;
+	padding-block: 0.25rem;
+}
+
+.settings-label {
+	font-size: 0.9375rem;
+}
+
+/* A switch, after the designs.here Toggle. Off is an outlined track with a
+ * graphite knob; on fills with ink and the knob turns to paper. Ink, not teal,
+ * so the one accent stays on Send. Both states clear 3:1 against the sheet. */
+.settings-switch {
+	position: relative;
+	flex: none;
+	width: 3.25rem;
+	height: 44px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+}
+
+.settings-switch::before {
+	content: '';
+	position: absolute;
+	inset: calc(50% - 0.8rem) 0;
+	border-radius: 999px;
+	background: var(--sheet);
+	box-shadow: inset 0 0 0 1.5px var(--quiet);
+	transition: background-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+
+.settings-switch::after {
+	content: '';
+	position: absolute;
+	top: calc(50% - 0.55rem);
+	left: 0.25rem;
+	width: 1.1rem;
+	height: 1.1rem;
+	border-radius: 999px;
+	background: var(--quiet);
+	transition: transform 260ms cubic-bezier(0.3, 1.25, 0.4, 1), background-color 200ms var(--ease-out);
+}
+
+.settings-switch[aria-pressed='true']::before {
+	background: var(--ink);
+	box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.settings-switch[aria-pressed='true']::after {
+	background: var(--sheet);
+	transform: translateX(1.65rem);
+}
+
+.settings-switch:active::after {
+	scale: 1.1 0.92;
+}
+
+.settings-switch:focus-visible {
+	outline: none;
+}
+
+.settings-switch:focus-visible::before {
+	box-shadow: inset 0 0 0 1.5px var(--ink), 0 4px 0 -2px var(--ink);
+}
+
+.settings-account {
+	min-height: 44px;
+}
+
+/* Text size, after the designs.here Segmented control: a paper well and a
+ * raised thumb that slides to the pick. Taps stay at 44px. */
+.segmented {
+	position: relative;
+	display: inline-flex;
+	max-width: 100%;
+	padding: 0.2rem;
+	border-radius: 999px;
+	background: var(--well);
+	box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.segmented button {
+	position: relative;
+	z-index: 1;
+	min-width: 0;
+	height: 44px;
+	padding: 0 clamp(0.5rem, 3vw, 1rem);
+	white-space: nowrap;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 0.8125rem;
+	cursor: pointer;
+	transition: color 200ms var(--ease-out), scale 150ms var(--press);
+}
+
+.segmented button:hover {
+	color: var(--ink);
+}
+
+.segmented button[aria-checked='true'] {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.segmented button:active {
+	scale: 0.96;
+}
+
+.segmented button:focus-visible {
+	outline: none;
+	text-decoration: underline;
+	text-underline-offset: 0.25em;
+}
+
+.segmented::before,
+.segmented:not([data-ready]) button[aria-checked='true'] {
+	background: var(--seg-thumb);
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.segmented[data-ready]::before {
+	content: '';
+	position: absolute;
+	top: 0.2rem;
+	bottom: 0.2rem;
+	left: 0;
+	width: var(--seg-width);
+	border-radius: 999px;
+	transform: translateX(var(--seg-left));
+	transition:
+		transform 380ms cubic-bezier(0.3, 1.25, 0.4, 1),
+		width 380ms cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+
+/* Dark: the sheet lifts a step above the page, and the page dims further,
+ * so the drawer reads as its own surface. */
+:root[data-theme='dark'] #settings-dialog {
+	--sheet: var(--paper-2);
+	--seg-thumb: color-mix(in srgb, var(--ink) 20%, var(--sheet));
+	border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+:root[data-theme='dark'] [data-slot='dialog-overlay']:has(+ #settings-dialog) {
+	background: rgb(0 0 0 / 0.72);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) #settings-dialog {
+		--sheet: var(--paper-2);
+		--seg-thumb: color-mix(in srgb, var(--ink) 20%, var(--sheet));
+		border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+	}
+
+	:root:not([data-theme='light']) [data-slot='dialog-overlay']:has(+ #settings-dialog) {
+		background: rgb(0 0 0 / 0.72);
+	}
+}
+
+/* One grab bar at a time: the page's pull handle steps back while Settings is open. */
+html:has(#settings-dialog[data-state='open']) .peek-handle {
+	visibility: hidden;
+	pointer-events: none;
+}
+
+.segmented[data-still]::before {
+	transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.segmented::before,
+	.segmented button {
+		transition: none;
+	}
+}
+
+@media (max-width: 40rem) {
+	#settings-dialog {
+		inset: auto 0 0 0;
+		width: 100%;
+		max-height: calc(100dvh - 2rem);
+		overflow-y: auto;
+		padding: 0 20px max(1.5rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+		border-width: 1px 0 0;
+		border-radius: 1.25rem 1.25rem 0 0;
+		--tw-translate-x: 0;
+		--tw-translate-y: 0;
+		translate: 0 0;
+		touch-action: pan-y;
+	}
+
+	#settings-dialog[data-state='open'] {
+		animation: settings-drawer-in 420ms var(--drawer);
+	}
+
+	#settings-dialog[data-state='closed'] {
+		animation: settings-drawer-out 260ms var(--drawer) forwards;
+	}
+
+	#settings-dialog[data-dragging] {
+		transition: none;
+	}
+
+	#settings-dialog[data-settling] {
+		transition: transform 420ms var(--drawer);
+	}
+
+	.settings-grab {
+		display: block;
+		position: relative;
+		width: 100%;
+		height: 28px;
+		margin-bottom: 0.25rem;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		touch-action: none;
+		cursor: grab;
+	}
+
+	.settings-grab::after {
+		content: '';
+		position: absolute;
+		top: 12px;
+		left: calc(50% - var(--grab-bar-width) / 2);
+		width: var(--grab-bar-width);
+		height: 4px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--ink) 22%, transparent);
+	}
+
+	.settings-rows li:has(.segmented) {
+		flex-direction: column;
+		align-items: stretch;
+		padding-block: 0.5rem 0;
+	}
+
+	.settings-rows .segmented {
+		display: flex;
+	}
+
+	.settings-rows .segmented button {
+		flex: 1 1 auto;
+		padding-inline: clamp(6px, 2.5vw, 1rem);
+	}
+
+	html:has(#settings-dialog[data-state='open']) .app-canvas {
+		overflow: hidden;
+		border-radius: 10px;
+		transform: scale(calc((100vw - 26px) / 100vw));
+		transition: transform 420ms var(--drawer), border-radius 420ms var(--drawer);
+	}
+}
+
+@keyframes settings-drawer-in {
+	from { transform: translateY(100%); }
+}
+
+@keyframes settings-drawer-out {
+	to { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#settings-dialog[data-state='open'] {
+		animation: settings-fade-in 150ms ease-out;
+	}
+
+	#settings-dialog[data-state='closed'] {
+		animation: settings-fade-out 150ms ease-out forwards;
+	}
+
+	.settings-switch::before,
+	.settings-switch::after,
+	.settings-trigger,
+	html:has(#settings-dialog[data-state='open']) .app-canvas {
+		transition: none;
+	}
+
+	html:has(#settings-dialog[data-state='open']) .app-canvas {
+		transform: none;
+		border-radius: 0;
+	}
+}
+
+@keyframes settings-fade-in {
+	from { opacity: 0; }
+}
+
+@keyframes settings-fade-out {
+	to { opacity: 0; }
+}
+
+#settings-dialog .settings-account {
+	text-decoration: none;
+}
