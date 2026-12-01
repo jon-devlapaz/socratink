@@ -1,6 +1,7 @@
 import { waitUntil } from '@vercel/functions';
 import { Hono } from 'hono';
 import { createApp } from './app-factory.ts';
+import { getAuthDb } from './server/auth-runtime.ts';
 import { resolveDatabaseTarget } from './config/database.ts';
 import { createInference } from './inference/index.ts';
 import { resolveChatModel } from './inference/operator.ts';
@@ -17,7 +18,7 @@ const skillMap = process.env.SOCRATINK_SKILL_MAP === '1' ? createSkillMapStore(t
 const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged });
 const chat = new Hono();
 
-mountSkillMapRoute(chat, skillMap);
+mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId));
 mountBrowserBridge(chat, engine, inference.selection);
 
 export default createApp(chat, inference, skillMap);

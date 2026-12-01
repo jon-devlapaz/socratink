@@ -138,3 +138,23 @@ test('a conversation started from a room grades against that map from its first 
 	assert.equal(await store.latestMap(practice, owners), undefined, 'no map of its own');
 	await store.close();
 });
+
+test('after sign-in, a room practiced from a map drawn as a guest grades against that map and draws none', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed);
+	const guestMap = 'guest-judge:lesson';
+	await judgeSubmission({ store, complete: model.complete, conversationId: guestMap, snapshot: snapshot(opener, diagnostic), submissionId: '2' });
+	assert.ok(await store.latestMap(guestMap, ['guest-judge']), 'the guest drew a map');
+	// The learner signed in as learner-judge; the link route checked the guest id is their alias.
+	const practice = 'learner-judge:after-sign-in';
+	assert.equal(await store.linkMap(practice, guestMap, 'base-case'), true);
+	const run = (state, submissionId) => judgeSubmission({ store, complete: model.complete, conversationId: practice, snapshot: state, submissionId });
+	const start = ['I want to practice Base case.', 'What does factorial(0) return?'];
+	const turns = [start, ...[1, 2, 3, 4].map((n) => [`Answer ${n}.`, `Question ${n + 1}?`])];
+	const prompts = model.prompts.length;
+	assert.deepEqual(await run(snapshot(...turns), '5'), { grade: 'recorded' }, 'graded on the guest map, not drawn anew');
+	assert.equal(model.prompts.length, prompts + 1, 'one grade call, no draft call');
+	assert.equal(await store.latestMap(practice, owners), undefined, 'no map of its own');
+	assert.equal((await store.mapChecks(guestMap, ['learner-judge', 'guest-judge'])).length, 2, 'the answer counts on the guest map');
+	await store.close();
+});
