@@ -22,8 +22,21 @@ export interface SkillMapStore {
 	recordCheck(conversationId: string, check: Check): Promise<boolean>;
 	/** By turn, then in the order stored; read for the learner and their guest aliases. */
 	checks(conversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
+	/** Starts `conversationId` on the map `mapConversationId` belongs to, at `roomId` (saved maps,
+	 * slice B). False when the conversation already has a link. A link to a linked conversation goes
+	 * to that conversation's map, so every link names a map's own conversation. */
+	linkMap(conversationId: string, mapConversationId: string, roomId: string, at?: Date): Promise<boolean>;
+	/** The conversation that owns the map this conversation works on: itself unless it was linked. */
+	mapHome(conversationId: string, ownerIds: readonly string[]): Promise<string>;
+	/** Checks from the map's own conversation, then from each linked one in the order they were linked.
+	 * Ids and turns of linked conversations are made distinct so `deriveMap` reads one ordered run.
+	 * For deriving a map only: store checks with `recordCheck` under their own conversation. */
+	mapChecks(mapConversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
 	close(): Promise<void>;
 }
+
+/** Turns of the n-th linked conversation start at n times this, after every earlier one. */
+const linkedTurnSpan = 1_000_000;
 
 const createSql = (sequence: string) => `CREATE TABLE IF NOT EXISTS socratink_maps (
 	conversation_id TEXT NOT NULL,
@@ -45,7 +58,15 @@ CREATE TABLE IF NOT EXISTS socratink_checks (
 	check_json TEXT NOT NULL,
 	UNIQUE (conversation_id, submission_id, room_id, call_id)
 );
-CREATE INDEX IF NOT EXISTS socratink_checks_owner_room ON socratink_checks (owner_user_id, room_id);`;
+CREATE INDEX IF NOT EXISTS socratink_checks_owner_room ON socratink_checks (owner_user_id, room_id);
+CREATE TABLE IF NOT EXISTS socratink_map_links (
+	conversation_id TEXT PRIMARY KEY,
+	map_conversation_id TEXT NOT NULL,
+	owner_user_id TEXT NOT NULL,
+	room_id TEXT NOT NULL,
+	created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS socratink_map_links_map ON socratink_map_links (map_conversation_id);`;
 
 const POSTGRES = {
 	saveMap: `INSERT INTO socratink_maps (conversation_id, version, owner_user_id, map, created_at)
@@ -56,6 +77,11 @@ ORDER BY version DESC LIMIT 1`,
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING 1`,
 	checks: `SELECT check_json FROM socratink_checks WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY turn, seq`,
+	linkMap: `INSERT INTO socratink_map_links (conversation_id, map_conversation_id, owner_user_id, room_id, created_at)
+VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`,
+	mapHome: `SELECT map_conversation_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
+	linked: `SELECT conversation_id FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
+ORDER BY created_at, conversation_id`,
 };
 
 export function createSkillMapStore(target: DatabaseTarget): SkillMapStore {
@@ -99,6 +125,25 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 			await ensure();
 			return (await client.query(POSTGRES.checks, [conversationId, ownerIds])).rows.map(parseCheck);
 		},
+		async linkMap(conversationId, mapConversationId, roomId, at = new Date()) {
+			const owner = ownerOf(conversationId);
+			const home = await this.mapHome(mapConversationId, [owner]);
+			const result = await client.query(POSTGRES.linkMap, [conversationId, home, owner, roomId, at.toISOString()]);
+			return result.rows.length === 1;
+		},
+		async mapHome(conversationId, ownerIds) {
+			if (ownerIds.length === 0) return conversationId;
+			await ensure();
+			const row = (await client.query(POSTGRES.mapHome, [conversationId, ownerIds])).rows[0] as { map_conversation_id: string } | undefined;
+			return row?.map_conversation_id ?? conversationId;
+		},
+		async mapChecks(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return [];
+			await ensure();
+			const linked = (await client.query(POSTGRES.linked, [mapConversationId, ownerIds])).rows
+				.map((row) => (row as { conversation_id: string }).conversation_id);
+			return joinChecks(mapConversationId, linked, (id) => this.checks(id, ownerIds));
+		},
 		async close() { await client.end(); },
 	};
 }
@@ -135,8 +180,36 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				WHERE conversation_id = ? AND owner_user_id IN (${owners(ownerIds)}) ORDER BY turn, seq`)
 				.all(conversationId, ...ownerIds).map(parseCheck);
 		},
+		async linkMap(conversationId, mapConversationId, roomId, at = new Date()) {
+			const owner = ownerOf(conversationId);
+			const home = await this.mapHome(mapConversationId, [owner]);
+			const result = database.prepare(`INSERT INTO socratink_map_links
+				(conversation_id, map_conversation_id, owner_user_id, room_id, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+				.run(conversationId, home, owner, roomId, at.toISOString());
+			return result.changes === 1;
+		},
+		async mapHome(conversationId, ownerIds) {
+			if (ownerIds.length === 0) return conversationId;
+			const row = database.prepare(`SELECT map_conversation_id FROM socratink_map_links
+				WHERE conversation_id = ? AND owner_user_id IN (${owners(ownerIds)})`)
+				.get(conversationId, ...ownerIds) as { map_conversation_id: string } | undefined;
+			return row?.map_conversation_id ?? conversationId;
+		},
+		async mapChecks(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return [];
+			const linked = database.prepare(`SELECT conversation_id FROM socratink_map_links
+				WHERE map_conversation_id = ? AND owner_user_id IN (${owners(ownerIds)}) ORDER BY created_at, conversation_id`)
+				.all(mapConversationId, ...ownerIds).map((row) => (row as { conversation_id: string }).conversation_id);
+			return joinChecks(mapConversationId, linked, (id) => this.checks(id, ownerIds));
+		},
 		async close() { database.close(); },
 	};
+}
+
+async function joinChecks(home: string, linked: readonly string[], read: (id: string) => Promise<Check[]>): Promise<Check[]> {
+	const runs = await Promise.all([home, ...linked].map(read));
+	return runs.flatMap((checks, index) => index === 0 ? checks : checks.map((check) => ({ ...check,
+		submissionId: `${linked[index - 1]}/${check.submissionId}`, turn: index * linkedTurnSpan + check.turn })));
 }
 
 function ownerOf(conversationId: string): string {

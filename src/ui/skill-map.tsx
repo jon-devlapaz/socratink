@@ -13,19 +13,21 @@ const levelMeaning = ['unaware', 'heard of it', 'can follow along', 'can do with
 const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested later', fogged: 'Unexplored' } as const;
 const rowHeight = 112;
 
-type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void };
+type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void;
+	/** Starts a new conversation at this room. Resolves false when it could not. */
+	onPractice?: (map: MapView, room: Room) => Promise<boolean> };
 
-export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onPractice }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
-				<SkillMapPage conversationId={conversationId} onClose={onClose} />
+				<SkillMapPage conversationId={conversationId} onClose={onClose} onPractice={onPractice} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, onClose }: Pick<SkillMapProps, 'conversationId' | 'onClose'>) {
+function SkillMapPage({ conversationId, onClose, onPractice }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onPractice'>) {
 	const [state, setState] = useState<MapState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const [selected, setSelected] = useState<string>();
@@ -60,7 +62,7 @@ function SkillMapPage({ conversationId, onClose }: Pick<SkillMapProps, 'conversa
 			{map && (
 				<>
 					<MapGraph map={map} selected={chosen?.id} onSelect={setSelected} />
-					{chosen && <RoomDetails map={map} room={chosen} />}
+					{chosen && <RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} />}
 					<Legend />
 				</>
 			)}
@@ -128,7 +130,8 @@ function roomLabel(room: Room): string {
 		.filter(Boolean).join(', ');
 }
 
-function RoomDetails({ map, room }: { map: MapView; room: Room }) {
+function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'] }) {
+	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const needs = map.doors.filter((door) => door.to === room.id)
 		.map((door) => map.rooms.find((each) => each.id === door.from)!)
 		.filter((each) => each.state !== 'cleared');
@@ -150,6 +153,19 @@ function RoomDetails({ map, room }: { map: MapView; room: Room }) {
 				<p className="skill-map-quiet">
 					{room.goal ? 'Suggested last, after every other room.' : `Suggested after ${names(needs)}. You can still go there now.`}
 				</p>
+			)}
+			{onPractice && room.state !== 'cleared' && (
+				<div className="skill-map-practice">
+					<Button type="button" disabled={practice === 'opening'} onClick={() => {
+						setPractice('opening');
+						void onPractice(map, room).then((started) => { if (!started) setPractice('failed'); });
+					}}>
+						{practice === 'opening' ? 'Opening…' : 'Practice this room'}
+					</Button>
+					<p className="skill-map-quiet">{practice === 'failed'
+						? 'The room could not open. Check your connection and try again.'
+						: 'Starts a new conversation on this room. Your answers there count on this map.'}</p>
+				</div>
 			)}
 		</section>
 	);

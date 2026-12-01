@@ -10,3 +10,12 @@ export async function fetchSkillMap(conversationId: string): Promise<MapView | n
 	if (!body || body.map === undefined) throw new Error(`The map could not load (${response.status}).`);
 	return body.off === true ? 'off' : body.map;
 }
+
+/** Starts the new conversation `conversationId` on the map of `from`, at `roomId`. Throws on failure. */
+export async function linkSkillMap(conversationId: string, from: string, roomId: string): Promise<void> {
+	const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map/link`, {
+		method: 'POST', cache: 'no-store', credentials: 'same-origin',
+		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId }),
+	});
+	if (!response.ok) throw new Error(`The room could not open (${response.status}).`);
+}

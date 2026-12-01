@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { mapSummary, mapTitle, mapView } from '../src/learning/skill-map-view.ts';
+import { mapSummary, mapTitle, mapView, practiceOpener } from '../src/learning/skill-map-view.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { layoutMap } from '../src/ui/skill-map-layout.ts';
@@ -119,4 +119,45 @@ test('the title is the goal room\'s name, and the summary counts checked rooms, 
 	assert.equal(mapSummary(once), '0 of 5 rooms cleared. 1 more checked. 2 doors are open.', 'one answer shows on the page');
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack' }]));
 	assert.match(mapSummary(view), /^0 of 5 rooms cleared\. 2 more checked\./);
+});
+
+test('POST :id/map/link starts a new conversation on a room of the learner\'s map, and GET shows that map', async () => {
+	const owner = 'guest_11111111-1111-4111-8111-111111111111';
+	const home = `${owner}:home`;
+	const practice = `${owner}:practice`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountSkillMapRoute(app, store);
+	const link = (id, body) => app.request(`/${encodeURIComponent(id)}/map/link`, { method: 'POST', body: JSON.stringify(body),
+		headers: { 'Content-Type': 'application/json' } });
+	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map;
+	try {
+		await store.saveMap(home, map);
+		for (const check of checksFor([{ roomId: 'base-case' }])) await store.recordCheck(home, check);
+		assert.equal((await link(practice, { from: home, roomId: 'not-a-room' })).status, 400);
+		assert.equal((await link(practice, { from: 'guest_22222222-2222-4222-8222-222222222222:theirs', roomId: 'base-case' })).status, 400,
+			'only a map of the same learner');
+		assert.equal((await link(practice, { roomId: 'base-case' })).status, 400);
+		assert.equal((await link(home, { from: home, roomId: 'base-case' })).status, 400, 'not onto itself');
+		assert.equal(await get(practice), null, 'before the link the new conversation has no map');
+		const linked = await link(practice, { from: home, roomId: 'call-stack' });
+		assert.equal(linked.status, 200);
+		assert.equal((await link(practice, { from: home, roomId: 'base-case' })).status, 409, 'a conversation keeps its first link');
+		const view = await get(practice);
+		assert.equal(view.goal, 'Write recursive functions');
+		assert.equal(room(view, 'base-case').visited, true, 'the earlier conversation\'s answer shows');
+		assert.deepEqual(await get(practice), await get(home), 'both conversations show one map');
+	} finally {
+		await store.close();
+	}
+	const off = new Hono();
+	mountSkillMapRoute(off, undefined);
+	assert.equal((await off.request(`/${encodeURIComponent(practice)}/map/link`, { method: 'POST', body: '{}' })).status, 404);
+});
+
+test('the practice opener names the room, the map and what the learner wants to do, in their voice', () => {
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	assert.equal(practiceOpener(view, room(view, 'call-stack')),
+		'I want to practice "Call stack" from my map for Write a recursion. By the end I want to trace the calls a recursion makes.');
+	assert.match(practiceOpener(view, { title: 'SQL joins', canDo: 'SQL joins two tables.' }), /I want to SQL joins two tables\.$/, 'an acronym keeps its case');
 });

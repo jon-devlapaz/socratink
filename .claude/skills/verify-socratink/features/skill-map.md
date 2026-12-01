@@ -10,6 +10,7 @@ A conversation with a skill map shows a quiet **Map** button in the header. It o
 - Choosing a room suggested later names the rooms suggested first, and says the learner can still go there now.
 - A line under the summary says the map is the tutor's plan and changes as you learn.
 - Escape closes the map and returns focus to the Map button.
+- Practice this room on an uncleared room starts a new conversation: the opener ("I want to practice ...") waits in the composer, and the Map button there opens the same map.
 
 ## How to get to it (user POV)
 
@@ -17,10 +18,10 @@ The map is drawn beside the tutor once the tutor shows its first text skill map 
 
 ## Driving it with learner.mjs
 
-Launch with `SOCRATINK_SKILL_MAP=1 node .claude/skills/verify-socratink/control.mjs launch`, then run `journeys/skill-map.mjs`. It sends one message, seeds a nine-room map and checks into the run's SQLite database for that conversation, reloads, and drives the map at 1440x1080 and 390x844.
+Launch with `SOCRATINK_SKILL_MAP=1 node .claude/skills/verify-socratink/control.mjs launch`, then run `journeys/skill-map.mjs`. It sends one message, seeds a nine-room map and checks into the run's SQLite database for that conversation, reloads, drives the map at 1440x1080 and 390x844, then taps Practice this room on Recursion on lists and checks the new conversation.
 
 ## Gotchas
 
 - The journey seeds the map, so it checks the page, not the judge. With the scripted model the judge's own calls fail and store nothing.
-- The header looks for a map when a reply settles and once more 8 seconds later. A map drawn later shows after the next turn or a reload.
+- The header looks for a map when a reply settles, then again at 8, 20, 45 and 90 seconds.
 - Levels rise one step per counting check, so a seeded room needs four counting answers to clear.
