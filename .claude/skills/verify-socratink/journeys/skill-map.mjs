@@ -4,6 +4,7 @@
 // cleared, open, suggested-later and unexplored rooms, help marks and room details. Needs a run
 // launched with SOCRATINK_SKILL_MAP=1. The map and checks are seeded straight into the
 // run's database, so the page is checked apart from the judge's accuracy.
+// Saved maps, slice A: the menu's "Your maps" lists every map the learner owns and opens any of them.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
@@ -34,6 +35,10 @@ const drawn = drawMap({
 });
 assert.equal(drawn.ok, true, JSON.stringify(drawn.problems));
 const map = drawn.value;
+const other = drawMap({ goal: 'SQL joins', rooms: [room('rows', 'Rows and columns', 'Read a table'), room('keys', 'Keys', 'Say what a key names'),
+	room('match', 'Matching rows', 'Pair rows that share a key'), room('join', 'Join two tables', 'Write a join', true)],
+	doors: [{ from: 'rows', to: 'keys' }, { from: 'keys', to: 'match' }, { from: 'match', to: 'join' }] });
+assert.equal(other.ok, true, JSON.stringify(other.problems));
 // Four counting answers clear a room (one level per check); an aided answer marks help and counts toward 3 only.
 const answers = [
 	...['functions-return', 'base-case'].flatMap((roomId) => [0, 1, 2, 3].map(() => ({ roomId }))),
@@ -41,14 +46,14 @@ const answers = [
 	{ roomId: 'recursive-case', aided: true },
 ];
 
-async function seed(state, conversationId) {
+async function seed(state, conversationId, seeded = map, seededAnswers = answers, at = new Date()) {
 	const store = createSqliteSkillMapStore(join(state.appDir, '.cache/socratink/local.db'));
 	try {
-		await store.saveMap(conversationId, map);
+		await store.saveMap(conversationId, seeded, at);
 		const checks = [];
-		for (const [turn, fields] of answers.entries()) {
+		for (const [turn, fields] of seededAnswers.entries()) {
 			const made = recordCheck({ kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free', ...fields },
-				{ map, checks, reveals: [], submissionId: `seed-${turn}`, callId: `seed-${turn}`, turn: 100 + turn, at: new Date().toISOString() });
+				{ map: seeded, checks, reveals: [], submissionId: `seed-${turn}`, callId: `seed-${turn}`, turn: 100 + turn, at: new Date().toISOString() });
 			assert.equal(made.ok, true, JSON.stringify(made.problems));
 			checks.push(made.value);
 			await store.recordCheck(conversationId, made.value);
@@ -67,7 +72,21 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await waitForReply(tab);
 		const beforeMap = await tab.locator('#map-trigger').count();
 		const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
+		const maps = tab.locator('#maps-dialog');
+		const openYourMaps = async () => {
+			await tab.locator('#menu-trigger').click();
+			await tab.locator('#maps-trigger').click();
+			await maps.locator('#maps-list, #maps-empty').first().waitFor();
+			await tab.waitForTimeout(400);
+		};
+		await openYourMaps();
+		const emptyMaps = await maps.locator('#maps-empty').textContent();
+		await shot(tab, `${size}-0-maps-empty`);
+		await tab.keyboard.press('Escape');
+		await maps.waitFor({ state: 'detached' });
 		await seed(state, conversationId);
+		// A map drawn two days ago in another conversation of the same learner.
+		await seed(state, `${conversationId.split(':')[0]}:earlier`, other.value, [], new Date(Date.now() - 2 * 86_400_000));
 		await tab.reload();
 		await tab.locator('#map-trigger').waitFor();
 		await shot(tab, `${size}-1-chat`);
@@ -109,9 +128,34 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const practiceSummary = await dialog.locator('#skill-map-summary').textContent();
 		await shot(tab, `${size}-5-practice-map`);
 		await tab.keyboard.press('Escape');
+		await dialog.waitFor({ state: 'detached' });
 
-		record(size, { beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
+		// Your maps: both maps, latest activity first; a row opens that map, even one this conversation did not draw.
+		await openYourMaps();
+		const rows = await maps.locator('#maps-list li').evaluateAll((items) => items.map((item) =>
+			[item.querySelector('.maps-title').textContent, item.querySelector('.maps-progress').textContent]));
+		await shot(tab, `${size}-6-your-maps`);
+		await maps.getByRole('button', { name: /^Join two tables/ }).click();
+		await dialog.locator('.skill-map-graph').waitFor();
+		await tab.waitForTimeout(400);
+		const listedTitle = await dialog.locator('h2').first().textContent();
+		const listedSummary = await dialog.locator('#skill-map-summary').textContent();
+		await shot(tab, `${size}-7-listed-map`);
+		await tab.keyboard.press('Escape');
+		await dialog.waitFor({ state: 'detached' });
+		await tab.locator('#map-trigger').click();
+		await dialog.locator('.skill-map-graph').waitFor();
+		const ownTitle = await dialog.locator('h2').first().textContent();
+		await tab.keyboard.press('Escape');
+
+		record(size, { emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceSummary });
+		assert.equal(emptyMaps, 'Your maps appear here after the tutor draws one.');
+		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 rooms cleared'], ['Join two tables', '0 of 4 rooms cleared']],
+			'one row per map, the practice conversation adds none, latest activity first');
+		assert.equal(listedTitle, 'Join two tables', 'a row opens its own map');
+		assert.equal(listedSummary, '0 of 4 rooms cleared. One door is open.');
+		assert.equal(ownTitle, 'Walk a tree recursively', 'afterwards the Map button shows this conversation\'s map again');
 		assert.notEqual(practiceId, conversationId, 'a new conversation');
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
 		assert.equal(practiceSummary, summary, 'the new conversation shows the same map');

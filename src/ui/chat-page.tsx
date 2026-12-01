@@ -7,6 +7,7 @@ import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
+import { YourMapsDialog } from './your-maps.tsx';
 import { namespacedConversationId } from '../config/session.ts';
 import { practiceOpener } from '../learning/skill-map-view.ts';
 import { seedChatDraft } from './client/chat-draft.ts';
@@ -18,7 +19,7 @@ import { conversationSwitchGuidance } from './client/conversation.ts';
 import wordmark from './brand-wordmark.png';
 
 type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
-type DialogPage = 'history' | 'start-over' | 'feedback' | 'map';
+type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps';
 /** The map is drawn beside the tutor after a turn ends, so look again a few times. Drafting took 29s
  * on the hosted preview, and each judge call may run 60s. */
 const mapLookAgainMs = [8_000, 20_000, 45_000, 90_000];
@@ -44,6 +45,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [navigationError, setNavigationError] = useState(false);
 	const [map, setMap] = useState<'none' | 'shown' | 'off'>('none');
 	const hasMap = map === 'shown';
+	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
+	const [mapsOn, setMapsOn] = useState(false);
+	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
+	const [listedMap, setListedMap] = useState<string>();
 	const brand = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
@@ -65,7 +70,9 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		if (!session || map !== 'none') return;
 		let active = true;
 		const look = () => fetchSkillMap(session.conversationId).then((found) => {
-			if (active && found) setMap(found === 'off' ? 'off' : 'shown');
+			if (!active) return;
+			if (found !== 'off') setMapsOn(true);
+			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
 		void look();
 		const again = mapLookAgainMs.map((ms) => setTimeout(look, ms));
@@ -149,6 +156,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				}}
 				sound={session?.sound}
 				onHistory={() => openDialog('history')}
+				onMaps={mapsOn ? () => openDialog('maps') : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
 			/>
 			{session && (
@@ -206,15 +214,29 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					</div>
 				</DialogContent>
 			</Dialog>
-			{session && hasMap && (
+			{session && mapsOn && (
+				<YourMapsDialog
+					open={layer === 'maps'}
+					onClose={closeDialog}
+					onCloseFocus={() => { if (layer !== 'map') restoreFocus(); }}
+					onSelect={(id) => {
+						setListedMap(id);
+						setLayer('map');
+					}}
+				/>
+			)}
+			{session && (hasMap || listedMap) && (
 				<SkillMapDialog
 					open={layer === 'map'}
-					conversationId={session.conversationId}
+					conversationId={listedMap ?? session.conversationId}
 					onClose={closeDialog}
-					onCloseFocus={() => document.getElementById('map-trigger')?.focus()}
+					onCloseFocus={() => {
+						setListedMap(undefined);
+						(document.getElementById('map-trigger') ?? brand.current)?.focus();
+					}}
 					onPractice={async (view, room) => {
 						const next = namespacedConversationId(session.user.userId, randomId());
-						try { await linkSkillMap(next, session.conversationId, room.id); } catch { return false; }
+						try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
 						seedChatDraft(next, practiceOpener(view, room));
 						return session.switchConversation(next);
 					}}

@@ -83,6 +83,8 @@ type MenuProps = {
 	startOverDisabled: boolean;
 	onStartOver: () => void;
 	onHistory: () => void;
+	/** Set only while skill maps are on. */
+	onMaps?: () => void;
 	sound?: ReturnType<typeof mountSoundCues>;
 	onFeedback?: () => void;
 };
@@ -129,6 +131,7 @@ function MenuActions({
 	startOverDisabled,
 	onStartOver,
 	onHistory,
+	onMaps,
 	sound,
 	onFeedback,
 	onClose,
@@ -228,6 +231,14 @@ function MenuActions({
 					</svg>
 					History
 				</Button>
+				{onMaps && (
+					<Button id="maps-trigger" type="button" variant="ghost" aria-haspopup="dialog" onClick={onMaps}>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M4 6.5 9 4.5l6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" />
+						</svg>
+						Your maps
+					</Button>
+				)}
 				<Button asChild variant="ghost">
 					<a id="auth-link" href={registered ? '/api/session/logout' : '/login.html'}
 						onClick={registered ? undefined : keepDraftsForSignIn}>

@@ -36,6 +36,9 @@ const misconception = 'Expects a recursion to stop without a base case';
 const judged = (fields = {}) => ({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false,
 	result: 'correct', response: 'free', ...fields });
 
+const judgedCheck = () => recordCheck(judged(), { map: drawMap(input).value, checks: [], reveals: [], submissionId: 'p1',
+	callId: 'p1:call', turn: 1, at: new Date(Date.UTC(2026, 11, 1)).toISOString() }).value;
+
 /** The server path: the tutor's judgment is checked against the stored map, then stored. */
 async function judge(store, conversationId, args, submissionId, turn, callId = `${submissionId}:call`, reveals = []) {
 	const map = await store.latestMap(conversationId, [conversationId.split(':')[0]]);
@@ -107,6 +110,33 @@ for (const [name, open] of backends) {
 		const state = deriveMap(await store.latestMap(id('home'), [learner]), joined, []);
 		assert.equal(state.rooms.find((room) => room.id === 'base-case').level, 2, 'all three answers count; with clashing ids only the last would, at level 1');
 		assert.deepEqual(await store.mapChecks(id('home'), ['someone-else']), []);
+		await store.close();
+	});
+
+	test(`${name}: lists each map the learner and their guest aliases own once, latest activity first`, { skip }, async () => {
+		const store = open();
+		const owner = `lister-${name}`;
+		const guest = `lister-guest-${name}`;
+		const at = (day) => new Date(Date.UTC(2026, 11, day));
+		const first = drawMap(input).value;
+		await store.saveMap(`${owner}:recursion`, first, at(1));
+		await store.saveMap(`${owner}:recursion`, drawMap({ ...input, reason: 'Renamed the goal',
+			rooms: input.rooms.map((room) => room.goal ? { ...room, title: 'Write and test a recursion' } : room) }, first).value, at(2));
+		await store.saveMap(`${owner}:sql`, drawMap({ ...input, goal: 'Join tables' }).value, at(3));
+		await store.saveMap(`${guest}:before-sign-in`, drawMap(input).value, at(4));
+		await store.saveMap(`someone-else-${name}:theirs`, drawMap(input).value, at(9));
+		// An answer in a practice conversation is activity on the map it was started from.
+		await store.linkMap(`${owner}:practice`, `${owner}:recursion`, 'base-case', at(5));
+		await store.recordCheck(`${owner}:practice`, { ...judgedCheck(), at: at(6).toISOString() });
+		const rows = await store.listMaps([owner, guest]);
+		assert.deepEqual(rows.map((row) => [row.id, row.title, row.cleared, row.rooms, row.lastActiveAt]), [
+			[`${owner}:recursion`, 'Write and test a recursion', 0, 4, at(6).toISOString()],
+			[`${guest}:before-sign-in`, 'Write a recursion', 0, 4, at(4).toISOString()],
+			[`${owner}:sql`, 'Write a recursion', 0, 4, at(3).toISOString()],
+		]);
+		assert.deepEqual((await store.listMaps([owner])).map((row) => row.id), [`${owner}:recursion`, `${owner}:sql`],
+			'a guest map shows only once the alias is passed');
+		assert.deepEqual(await store.listMaps([]), []);
 		await store.close();
 	});
 

@@ -11,6 +11,7 @@ A conversation with a skill map shows a quiet **Map** button in the header. It o
 - A line under the summary says the map is the tutor's plan and changes as you learn.
 - Escape closes the map and returns focus to the Map button.
 - Practice this room on an uncleared room starts a new conversation: the opener ("I want to practice ...") waits in the composer, and the Map button there opens the same map.
+- With skill maps on, the menu shows **Your maps** (saved maps, slice A): one plain line before any map, then one row per map the learner owns (title, "3 of 9 rooms cleared", last active), latest first. A row opens that map, even one another conversation drew; a practice conversation adds no row.
 
 ## How to get to it (user POV)
 
@@ -18,7 +19,7 @@ The map is drawn beside the tutor once the tutor shows its first text skill map 
 
 ## Driving it with learner.mjs
 
-Launch with `SOCRATINK_SKILL_MAP=1 node .claude/skills/verify-socratink/control.mjs launch`, then run `journeys/skill-map.mjs`. It sends one message, seeds a nine-room map and checks into the run's SQLite database for that conversation, reloads, drives the map at 1440x1080 and 390x844, then taps Practice this room on Recursion on lists and checks the new conversation.
+Launch with `SOCRATINK_SKILL_MAP=1 node .claude/skills/verify-socratink/control.mjs launch`, then run `journeys/skill-map.mjs`. It sends one message, seeds a nine-room map and checks into the run's SQLite database for that conversation, reloads, drives the map at 1440x1080 and 390x844, then taps Practice this room on Recursion on lists and checks the new conversation. It opens Your maps before seeding (empty line) and at the end (two rows, the second seeded two days back), and opens the older map from its row.
 
 ## Gotchas
 

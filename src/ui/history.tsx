@@ -161,7 +161,7 @@ export function forgetLegacyHistory() {
 	} catch {}
 }
 
-function usedLabel(usedAt: string, now = new Date()): string {
+export function usedLabel(usedAt: string, now = new Date()): string {
 	const used = new Date(usedAt);
 	if (used.toDateString() === now.toDateString()) {
 		return used.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });

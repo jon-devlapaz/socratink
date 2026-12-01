@@ -3,6 +3,7 @@ export const appConfig = {
 	soundStorageKey: 'socratink-sound',
 	sessionPath: '/api/session',
 	conversationsPath: '/api/conversations',
+	mapsPath: '/api/maps',
 	authProvidersPath: '/api/auth/providers',
 	chatConversationStorageKey: 'socratink-chat-conversation-id',
 	chatConversationResetKey: 'socratink-chat-conversation-reset',
