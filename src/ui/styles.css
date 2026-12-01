@@ -55,7 +55,8 @@
 	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 	--shadow-border: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
 	--shadow-border-hover: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent);
-	--ease-out: ease-out;
+	/* Strong ease-out (Emil Kowalski's UI curve): the built-in keyword is too weak. */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	--press: cubic-bezier(0.2, 0, 0, 1);
 	--drawer: cubic-bezier(0.32, 0.72, 0, 1);
 	/* Kinetik's pop spring (stiffness 420, damping 24) sampled over 500ms. */

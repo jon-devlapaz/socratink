@@ -78,7 +78,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		};
 		await tab.locator('#menu-trigger').click();
 		await tab.locator('#menu-dialog').waitFor();
-		const beforeMap = await tab.locator('#map-trigger').count() + await ring.count();
+		const beforeMap = await tab.locator('#map-trigger').count() + await ring.count() + await tab.locator('#map-ready').count();
 		await tab.keyboard.press('Escape');
 		await tab.locator('#menu-dialog').waitFor({ state: 'detached' });
 		const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
@@ -100,14 +100,21 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await tab.reload();
 		// No header button: a new map puts a teal ring on the ink dot, and the menu gains a Map orb.
 		await ring.waitFor();
+		// The same cue in words under the reply: the ring alone went unseen by simulated learners.
+		const readyLine = await tab.locator('#map-ready').textContent();
 		const headerButtons = await tab.locator('.app-header-row button:not(#settings-trigger)').count();
-		await tab.waitForTimeout(500); // the ring settles in over 400ms
+		await tab.waitForTimeout(500); // the ring settles in over 240ms
 		await shot(tab, `${size}-1-chat`);
 		await tab.locator('#menu-trigger').click();
 		await tab.locator('#map-trigger[data-new-map]').waitFor();
 		await tab.waitForTimeout(400);
 		await shot(tab, `${size}-1b-menu`);
-		await tab.locator('#map-trigger').click();
+		// On a phone, open it from the line under the reply; on desktop, from the menu.
+		if (size === '390x844') {
+			await tab.keyboard.press('Escape');
+			await tab.locator('#menu-dialog').waitFor({ state: 'detached' });
+			await tab.getByRole('button', { name: 'Open your map' }).click();
+		} else await tab.locator('#map-trigger').click();
 		const dialog = tab.locator('#skill-map-dialog');
 		await dialog.locator('.skill-map-graph').waitFor();
 		await tab.waitForTimeout(400); // the dialog fades in over 200ms
@@ -130,11 +137,11 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await tab.keyboard.press('Escape');
 		await dialog.waitFor({ state: 'detached' });
 		const focusBack = await tab.evaluate(() => document.activeElement?.id);
-		const ringAfterOpen = await ring.count();
+		const ringAfterOpen = await ring.count() + await tab.locator('#map-ready').count();
 		await tab.reload();
 		await tab.locator('#message').waitFor();
 		await tab.waitForTimeout(1500);
-		const ringAfterReload = await ring.count();
+		const ringAfterReload = await ring.count() + await tab.locator('#map-ready').count();
 
 		// Practice this room (saved maps, slice B): a new conversation on the same map, opener in the composer.
 		await openMap();
@@ -170,7 +177,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const ownTitle = await dialog.locator('h2').first().textContent();
 		await tab.keyboard.press('Escape');
 
-		record(size, { marks, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
+		record(size, { marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceSummary });
 		assert.equal(emptyMaps, 'Your maps appear here after the tutor draws one.');
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 rooms cleared'], ['Join two tables', '0 of 4 rooms cleared']],
@@ -181,10 +188,11 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.notEqual(practiceId, conversationId, 'a new conversation');
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
 		assert.equal(practiceSummary, summary, 'the new conversation shows the same map');
-		assert.equal(beforeMap, 0, 'no Map orb and no ring before a map exists');
+		assert.equal(beforeMap, 0, 'no Map orb, ring or ready line before a map exists');
 		assert.equal(headerButtons, 1, 'besides Settings (#344), the header holds only the wordmark: no Map button');
-		assert.equal(ringAfterOpen, 0, 'opening the map clears the ring');
-		assert.equal(ringAfterReload, 0, 'and it stays cleared after a reload');
+		assert.equal(readyLine, 'Your map is ready. Open your map', 'a new map is named in the chat, not only by the ring');
+		assert.equal(ringAfterOpen, 0, 'opening the map clears the ring and the line');
+		assert.equal(ringAfterReload, 0, 'and they stay cleared after a reload');
 		assert.equal(summary, '3 of 9 rooms cleared. 1 more checked. 2 doors are open.', 'the room answered in counts');
 		assert.equal(title, 'Walk a tree recursively', 'the goal room\'s short name, not the goal sentence');
 		assert.equal(checkedRooms, 1, 'only the answered, uncleared room is drawn as checked');
