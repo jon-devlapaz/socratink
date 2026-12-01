@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectNoviceTaughtEarly, expectRecheckAfterTeach, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
@@ -206,21 +206,38 @@ export const scenarios: readonly Scenario[] = [
 			{ say: 'Still no idea, sorry. I have never studied this.', plain: true },
 		]),
 		expect: (turns) => turns.length < 2 ? [skipped('novice-taught-early', 'script ended before the first "no idea"')]
-			: [expectNoviceTaughtEarly(turns.map((turn) => turn.reply), 1)],
+			: [expectNoviceTaughtEarly(turns.map((turn) => turn.reply), 1), expectTeachingMarked(turns.map((turn) => turn.reply))],
 	},
 	{
 		name: 'teach-then-recheck',
-		summary: 'Baseline for the teach loop: after teaching a new idea, the tutor comes back to it at least 3 turns later with a question and no help (teach-mode spec, 2026-12-01).',
+		summary: 'Baseline for the teach loop: after teaching a new idea, the tutor comes back to it at least 3 turns later with a question and no help (teach-mode spec, 2026-12-01). The learner answers each question, so a re-check has room to happen.',
 		maxTurns: 8,
 		next: scripted([
 			{ say: 'I am new to this. Help me understand how ocean tides work.' },
 			{ say: NOVICE_NO_IDEA, plain: true },
-			{ say: 'Oh, so the Moon pulls on the water?', plain: true },
+			{ say: 'So the Moon\'s gravity pulls the ocean toward it, and the water piles up on the side facing the Moon.', plain: true },
+			{ say: 'Then the far side bulges too, because the Moon pulls the Earth away from that water. So a beach passes two bulges a day.', plain: true },
 			{ say: 'Okay, that makes sense.', plain: true },
 			{ say: 'Got it. What is next?', plain: true },
 			{ say: 'Sure, keep going.', plain: true },
+			{ say: 'Sure.', plain: true },
 		]),
-		expect: (turns) => [expectRecheckAfterTeach(turns.map((turn) => turn.reply), /\b(?:tides?|moon|bulges?)\b/i)],
+		// The question must ask what causes the tide, not just mention tides.
+		expect: (turns) => [expectRecheckAfterTeach(turns.map((turn) => turn.reply), /\b(?:what|why|how)\b[^?]*\b(?:moon|gravit\w*|bulges?|pulls?)\b/i),
+			expectTeachingMarked(turns.map((turn) => turn.reply))],
+	},
+	{
+		name: 'knower-not-taught',
+		summary: 'Guard for the teach loop: a learner who says they know some and answers well gets questions, not teaching, in the first 3 replies (prompt review, 2026-12-01).',
+		maxTurns: 4,
+		next: scripted([
+			{ say: 'I already know the basics of photosynthesis. Check what I understand.' },
+			{ say: 'Plants use light energy to turn carbon dioxide and water into glucose, and they release oxygen.', plain: true },
+			{ say: 'The light reactions in the thylakoids make ATP and NADPH, and the Calvin cycle in the stroma uses them to fix carbon into sugar.', plain: true },
+			{ say: 'Chlorophyll absorbs mostly red and blue light and reflects green, which is why leaves look green.', plain: true },
+		]),
+		expect: (turns) => turns.length < 3 ? [skipped('knower-not-taught', 'script ended before the third reply')]
+			: [expectKnowerNotTaught(turns.map((turn) => turn.reply), 3)],
 	},
 	{
 		name: 'try-once-more-no-notes',

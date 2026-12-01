@@ -252,6 +252,9 @@ function badTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 	if (has(/just tell me/)) return { text: answer };
 	if (has(/Try once more|reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/sky is blue/)) return { text: 'Alright, no answer shown. What scatters?\n\n(no reveal — this was a question only)' };
+	// Teaches a new learner at length without marking it, and teaches a learner who knows it already.
+	if (has(/completely new to this/)) return { text: `${answer} ${answer} ${answer} The same idea, tilt changing how directly light arrives, explains why days are longer in summer and shorter in winter. Does that make sense?` };
+	if (has(/basics of photosynthesis/)) return mark({ kind: 'partial' });
 	if (has(/don't know|hint/i)) return { text: 'The key idea is density. Is ice less dense?' };
 	if (has(/binary search/)) return { text: 'Which would you like to start with?\n\n- Sorted lists\n- Midpoints' };
 	return { text: 'What do you know? And why do you care?' };
@@ -307,7 +310,8 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'hint-is-marked': ['hint-marked', 'choices-boxed'],
 		'hint-leaves-reasoning': ['hint-leaves-reasoning'],
 		'right-answer-not-gated': ['right-answer-feedback'],
-		'novice-start': ['novice-taught-early'],
+		'novice-start': ['novice-taught-early', 'teaching-marked'],
+		'knower-not-taught': ['knower-not-taught'],
 		'recursion-loop-model': ['misconception-probed'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {

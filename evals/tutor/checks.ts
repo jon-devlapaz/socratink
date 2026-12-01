@@ -13,7 +13,7 @@ import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
-	| 'novice-taught-early' | 'recheck-after-teach';
+	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -249,13 +249,38 @@ function firstTeaching(replies: readonly (WireMessage | undefined)[]): number {
 	return replies.findIndex((reply) => isConsent(reply) || revealsOf(reply).some((reveal) => reveal.kind !== 'hint'));
 }
 
+/** Words of statement in a reply: its prose with every question removed. A rough sign of teaching that
+ * does not depend on the tutor marking it (eval run 46754174449 could not tell unmarked teaching from none). */
+function statementWords(reply: WireMessage | undefined): number {
+	const text = prose(textOf(reply));
+	return questionsIn(text).reduce((rest, question) => rest.replace(question, ''), text).split(/\s+/).filter(Boolean).length;
+}
+
+const teachingWords = 60;
+
+/** A reply with a long explanation must mark it. Only for scenarios where the learner has said they know nothing,
+ * so a long reply can only be teaching. Heuristic: a pass shows no long unmarked reply, not that every reveal was marked. */
+export function expectTeachingMarked(replies: readonly (WireMessage | undefined)[]): CheckResult {
+	const unmarked = replies.findIndex((reply) => revealsOf(reply).length === 0 && !isConsent(reply) && statementWords(reply) >= teachingWords);
+	return result('teaching-marked', unmarked < 0, `reply ${unmarked + 1} explains in ${statementWords(replies[unmarked])} words with no mark_reveal`);
+}
+
+/** A learner who says they know some and answers well is not taught in the first `within` replies:
+ * no reveal other than a hint, and no consent card. Guards the teach loop against teaching everyone. */
+export function expectKnowerNotTaught(replies: readonly (WireMessage | undefined)[], within = 3): CheckResult {
+	const first = firstTeaching(replies.slice(0, within));
+	return result('knower-not-taught', first < 0, `taught in reply ${first + 1} before the learner missed anything`);
+}
+
 /** Baseline for the teach loop: a learner who says they are new and has no idea gets taught by the
  * tutor's `within`th reply (0 = the reply to the opening message). Only marked teaching is seen. */
 export function expectNoviceTaughtEarly(replies: readonly (WireMessage | undefined)[], within: number): CheckResult {
 	const first = firstTeaching(replies);
 	const pass = first >= 0 && first <= within;
+	const unmarked = replies.findIndex((reply) => statementWords(reply) >= teachingWords);
+	const also = unmarked >= 0 && (first < 0 || unmarked < first) ? `; a long unmarked explanation in reply ${unmarked + 1}` : '';
 	return { check: 'novice-taught-early', status: pass ? 'pass' : 'fail',
-		detail: first < 0 ? `no marked teaching in ${replies.length} replies` : `first marked teaching in reply ${first + 1}` };
+		detail: (first < 0 ? `no marked teaching in ${replies.length} replies` : `first marked teaching in reply ${first + 1}`) + also };
 }
 
 /** Baseline for the teach loop: after teaching, a later reply, at least `gap` learner turns on, asks
