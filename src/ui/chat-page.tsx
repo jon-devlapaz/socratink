@@ -49,6 +49,9 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
 	const [listedMap, setListedMap] = useState<string>();
+	// A map the learner has not opened yet gets a quiet teal ring on the ink dot, until they open it.
+	const [mapSeen, setMapSeen] = useState(true);
+	const newMap = hasMap && !mapSeen;
 	const brand = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
@@ -72,6 +75,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		const look = () => fetchSkillMap(session.conversationId).then((found) => {
 			if (!active) return;
 			if (found !== 'off') setMapsOn(true);
+			if (found && found !== 'off') setMapSeen(mapWasSeen(session.conversationId));
 			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
 		void look();
@@ -126,15 +130,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							id="menu-trigger"
 							onClick={openMenu}
 						>
-							<span className="brand-mark" aria-hidden="true" />
+							<span className="brand-mark" aria-hidden="true" data-new-map={newMap || undefined} />
 							<img className="brand-name" src={wordmark} alt="" />
-							<span className="sr-only">Open menu</span>
+							<span className="sr-only">{newMap ? 'Open menu. Your map is ready.' : 'Open menu'}</span>
 						</Button>
-						{hasMap && (
-							<Button type="button" variant="ghost" id="map-trigger" aria-haspopup="dialog" onClick={() => openDialog('map')}>
-								Map
-							</Button>
-						)}
 					</div>
 				</header>
 				<ConversationLayout {...content} />
@@ -156,6 +155,12 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				}}
 				sound={session?.sound}
 				onHistory={() => openDialog('history')}
+				onMap={hasMap ? () => {
+					setMapSeen(true);
+					markMapSeen(session?.conversationId);
+					openDialog('map');
+				} : undefined}
+				newMap={newMap}
 				onMaps={mapsOn ? () => openDialog('maps') : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
 			/>
@@ -232,7 +237,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					onClose={closeDialog}
 					onCloseFocus={() => {
 						setListedMap(undefined);
-						(document.getElementById('map-trigger') ?? brand.current)?.focus();
+						restoreFocus();
 					}}
 					onPractice={async (view, room) => {
 						const next = namespacedConversationId(session.user.userId, randomId());
@@ -253,4 +258,15 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			)}
 		</>
 	);
+}
+
+const mapSeenKey = (conversationId: string) => `socratink-map-seen:${conversationId}`;
+
+function mapWasSeen(conversationId: string): boolean {
+	try { return localStorage.getItem(mapSeenKey(conversationId)) === '1'; } catch { return true; }
+}
+
+function markMapSeen(conversationId: string | undefined) {
+	if (!conversationId) return;
+	try { localStorage.setItem(mapSeenKey(conversationId), '1'); } catch {}
 }
