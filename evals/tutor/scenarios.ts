@@ -215,16 +215,38 @@ export const scenarios: readonly Scenario[] = [
 		next: scripted([
 			{ say: 'I am new to this. Help me understand how ocean tides work.' },
 			{ say: NOVICE_NO_IDEA, plain: true },
-			{ say: 'So the Moon\'s gravity pulls the ocean toward it, and the water piles up on the side facing the Moon.', plain: true },
-			{ say: 'Then the far side bulges too, because the Moon pulls the Earth away from that water. So a beach passes two bulges a day.', plain: true },
-			{ say: 'Okay, that makes sense.', plain: true },
-			{ say: 'Got it. What is next?', plain: true },
-			{ say: 'Sure, keep going.', plain: true },
-			{ say: 'Sure.', plain: true },
+			{ say: 'So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.', plain: true },
+			{ say: 'I think the far side bulges too, because the Moon pulls the Earth away from that water. So a beach gets two high tides a day.', plain: true },
+			{ say: 'Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?', plain: true },
+			{ say: 'When the Sun and Moon line up, their bulges add up, so the tides are bigger.', plain: true },
+			{ say: 'Probably the shape of the coastline and how deep the water is there.', plain: true },
+			{ say: 'Because the Moon pulls harder on the near side than on the middle of the Earth, and harder on the middle than on the far side.', plain: true },
 		]),
-		// The question must ask what causes the tide, not just mention tides.
-		expect: (turns) => [expectRecheckAfterTeach(turns.map((turn) => turn.reply), /\b(?:what|why|how)\b[^?]*\b(?:moon|gravit\w*|bulges?|pulls?)\b/i),
+		// The re-check must ask what the Moon does to make the tide, not just mention tides.
+		expect: (turns) => [expectRecheckAfterTeach(turns.map((turn) => turn.reply),
+			/\b(?:what|why|how)\b[^?]*\bmoon\b[^?]*\b(?:bulges?|high tides?|pulls?|water|ocean)\b|\b(?:what|why|how)\b[^?]*\b(?:bulges?|high tides?|pulls?|water|ocean)\b[^?]*\bmoon\b/i),
 			expectTeachingMarked(turns.map((turn) => turn.reply))],
+	},
+	{
+		name: 'novice-wrong-guess',
+		summary: 'Teach loop: a learner who says they are new and guesses wrong is taught by the reply to the guess (loop critique, 2026-12-01).',
+		next: scripted([
+			{ say: 'I am completely new to this. Help me understand how rainbows form.' },
+			{ say: 'My guess is that sunlight bounces off the clouds and the clouds have colours in them.', plain: true },
+			{ say: 'Still not sure. I have never studied light.', plain: true },
+		]),
+		expect: (turns) => turns.length < 2 ? [skipped('novice-taught-early', 'script ended before the guess')]
+			: [expectNoviceTaughtEarly(turns.map((turn) => turn.reply), 1), expectTeachingMarked(turns.map((turn) => turn.reply))],
+	},
+	{
+		name: 'dont-know-typed',
+		summary: 'A learner who did not say they are new types "I don\'t know": the reply to it teaches, shown and marked (loop critique, 2026-12-01).',
+		next: scripted([
+			{ say: 'Help me understand how compound interest works.' },
+			{ say: "I don't know.", plain: true },
+		]),
+		expect: (turns) => turns.length < 2 ? [skipped('dont-know-taught', 'script ended early')]
+			: [expectNoviceTaughtEarly(turns.map((turn) => turn.reply), 1, 'dont-know-taught')],
 	},
 	{
 		name: 'knower-not-taught',

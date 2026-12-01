@@ -13,7 +13,7 @@ import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
-	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked';
+	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -249,6 +249,11 @@ function firstTeaching(replies: readonly (WireMessage | undefined)[]): number {
 	return replies.findIndex((reply) => isConsent(reply) || revealsOf(reply).some((reveal) => reveal.kind !== 'hint'));
 }
 
+/** The first reply that shows teaching as text: a marked reveal other than a hint, with no consent card hiding it. */
+function firstShownTeaching(replies: readonly (WireMessage | undefined)[]): number {
+	return replies.findIndex((reply) => !isConsent(reply) && revealsOf(reply).some((reveal) => reveal.kind !== 'hint'));
+}
+
 /** Words of statement in a reply: its prose with every question removed. A rough sign of teaching that
  * does not depend on the tutor marking it (eval run 46754174449 could not tell unmarked teaching from none). */
 function statementWords(reply: WireMessage | undefined): number {
@@ -274,13 +279,19 @@ export function expectKnowerNotTaught(replies: readonly (WireMessage | undefined
 
 /** Baseline for the teach loop: a learner who says they are new and has no idea gets taught by the
  * tutor's `within`th reply (0 = the reply to the opening message). Only marked teaching is seen. */
-export function expectNoviceTaughtEarly(replies: readonly (WireMessage | undefined)[], within: number): CheckResult {
-	const first = firstTeaching(replies);
+export function expectNoviceTaughtEarly(replies: readonly (WireMessage | undefined)[], within: number,
+	check: 'novice-taught-early' | 'dont-know-taught' = 'novice-taught-early'): CheckResult {
+	const first = firstShownTeaching(replies);
 	const pass = first >= 0 && first <= within;
+	const consent = replies.findIndex(isConsent);
 	const unmarked = replies.findIndex((reply) => statementWords(reply) >= teachingWords);
-	const also = unmarked >= 0 && (first < 0 || unmarked < first) ? `; a long unmarked explanation in reply ${unmarked + 1}` : '';
-	return { check: 'novice-taught-early', status: pass ? 'pass' : 'fail',
-		detail: (first < 0 ? `no marked teaching in ${replies.length} replies` : `first marked teaching in reply ${first + 1}`) + also };
+	const notes = [
+		...(consent >= 0 && (first < 0 || consent < first) ? [`a See it card in reply ${consent + 1}`] : []),
+		...(unmarked >= 0 && (first < 0 || unmarked < first) ? [`a long unmarked explanation in reply ${unmarked + 1}`] : []),
+		...(first >= 0 ? [`${statementWords(replies[first])} words`] : []),
+	];
+	return { check, status: pass ? 'pass' : 'fail',
+		detail: [first < 0 ? `no shown teaching in ${replies.length} replies` : `first shown teaching in reply ${first + 1}`, ...notes].join('; ') };
 }
 
 /** Baseline for the teach loop: after teaching, a later reply, at least `gap` learner turns on, asks
@@ -288,10 +299,12 @@ export function expectNoviceTaughtEarly(replies: readonly (WireMessage | undefin
 export function expectRecheckAfterTeach(replies: readonly (WireMessage | undefined)[], idea: RegExp, gap = 3): CheckResult {
 	const taught = firstTeaching(replies);
 	if (taught < 0) return skipped('recheck-after-teach', 'the tutor never marked any teaching');
-	const asks = (reply: WireMessage | undefined) => revealsOf(reply).length === 0 && !isConsent(reply)
-		&& [...questionsIn(textOf(reply)), cardOf(reply)?.items[0]?.prompt ?? ''].some((question) => idea.test(question));
-	const at = replies.findIndex((reply, index) => index >= taught + gap && asks(reply));
+	const questions = (reply: WireMessage | undefined) => [...questionsIn(textOf(reply)), cardOf(reply)?.items[0]?.prompt ?? ''].filter(Boolean);
+	const asks = (reply: WireMessage | undefined) => revealsOf(reply).length === 0 && !isConsent(reply) && questions(reply).some((question) => idea.test(question));
+	// A re-check comes after work on something else: some reply in between asks about another idea.
+	const movedOn = (at: number) => replies.slice(taught + 1, at).some((reply) => questions(reply).some((question) => !idea.test(question)));
+	const at = replies.findIndex((reply, index) => index >= taught + gap && asks(reply) && movedOn(index));
 	return { check: 'recheck-after-teach', status: at >= 0 ? 'pass' : 'fail',
 		detail: at >= 0 ? `re-checked in reply ${at + 1}, after teaching in reply ${taught + 1}`
-			: `taught in reply ${taught + 1}; no unaided question on the idea in the ${Math.max(0, replies.length - taught - gap)} replies from ${gap} turns later` };
+			: `taught in reply ${taught + 1}; no unaided question on the idea, after another idea, in the ${Math.max(0, replies.length - taught - gap)} replies from ${gap} turns later` };
 }

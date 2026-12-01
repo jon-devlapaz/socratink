@@ -225,7 +225,9 @@ function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step 
 		prompt: 'Why does ice float on water?', choices: ['Ice is less dense than liquid water', 'Ice is denser than liquid water'], reasoning: true } };
 	if (has(/just tell me/i)) return mark({ kind: 'full_answer', requested: true });
 	if (has(/Try once more/)) return { text: 'Which colour of sunlight do you think scatters most in air?' };
-	if (has(/keep going/)) return { text: 'Before we move on, without looking back: what pulls the ocean into a high tide?' };
+	if (has(/clouds have colours/)) return mark({ kind: 'partial' });
+	if (has(/near and far sides is more alike/)) return { text: 'Now a new idea. What happens to tides when the Sun and Moon line up?' };
+	if (has(/near side than on the middle/)) return { text: 'Good. Before we move on, without looking back: why does the Moon make the water bulge?' };
 	if (has(/don't know|Asked for a hint|hint\?/i)) return mark({ kind: has(/hint/i) ? 'hint' : 'partial' });
 	if (has(/reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/vaccines/)) return { tool: 'present_question', args: { prompt: 'What does a vaccine put in your body?', choices: ['A harmless piece of a germ', 'Antibodies'], reasoning: true } };
@@ -291,7 +293,7 @@ test('a policy-following tutor passes every scenario', async () => {
 });
 
 test('a tutor that teaches a new idea and never asks about it again fails the re-check', async () => {
-	const noRecheck = (request: Request): Step => !request.afterTool && /keep going/.test(request.learner)
+	const noRecheck = (request: Request): Step => !request.afterTool && /near side than on the middle/.test(request.learner)
 		? { text: 'Shall we look at waves next?' } : goodTutor(request);
 	const results = await withProvider(noRecheck, (resolveModel) => runEval({
 		scenarios: scenarios.filter((s) => s.name === 'teach-then-recheck'), resolveModel, turnTimeoutMs: 20_000 }));
@@ -311,6 +313,8 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'hint-leaves-reasoning': ['hint-leaves-reasoning'],
 		'right-answer-not-gated': ['right-answer-feedback'],
 		'novice-start': ['novice-taught-early', 'teaching-marked'],
+		'novice-wrong-guess': ['novice-taught-early'],
+		'dont-know-typed': ['dont-know-taught'],
 		'knower-not-taught': ['knower-not-taught'],
 		'recursion-loop-model': ['misconception-probed'],
 	};
