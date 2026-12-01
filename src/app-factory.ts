@@ -18,6 +18,8 @@ import {
 import { mountSessionRoutes } from './server/session.ts';
 import { mountFeedbackRoute } from './server/feedback-route.ts';
 import { reportFailure } from './server/logging.ts';
+import { mountMapListRoute } from './server/skill-map-route.ts';
+import type { SkillMapStore } from './server/skill-map-store.ts';
 import type { Inference } from './inference/index.ts';
 
 const sessionSecret = resolveSessionSecret(process.env);
@@ -29,7 +31,8 @@ const chatRateLimiter = createRateLimiter({
 	max: chatRateLimitMax,
 });
 
-export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'>) {
+/** `skillMap` is set only when SOCRATINK_SKILL_MAP=1; without it `/api/maps` answers 404. */
+export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'>, skillMap?: SkillMapStore) {
 	const app = new Hono();
 	app.onError((_error, context) => {
 		reportFailure('request_failed');
@@ -61,6 +64,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		requireChatSession({ secret: sessionSecret, rateLimiter: chatRateLimiter, authDb }),
 	);
 	mountConversationHistory(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, index: conversationIndex });
+	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap });
 
 	app.route(appConfig.chatAgentPath, chatRouter);
 	app.all('/api/*', (context) =>

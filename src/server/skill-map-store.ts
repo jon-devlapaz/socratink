@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import type { Check, SkillMap } from '../learning/skill-map.ts';
+import { mapTitle, mapView, type MapListing } from '../learning/skill-map-view.ts';
 import type { AuthPgClient } from './auth-db.ts';
 import { sharedPostgresPool } from './postgres-pool.ts';
 import { setupOnce } from './setup-once.ts';
@@ -32,8 +33,13 @@ export interface SkillMapStore {
 	 * Ids and turns of linked conversations are made distinct so `deriveMap` reads one ordered run.
 	 * For deriving a map only: store checks with `recordCheck` under their own conversation. */
 	mapChecks(mapConversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
+	/** One row per map (a conversation that drew one, never a linked one) of the learner and their
+	 * guest aliases, latest activity first: the newest map version or answer, practice answers included. */
+	listMaps(ownerIds: readonly string[]): Promise<MapListing[]>;
 	close(): Promise<void>;
 }
+
+const mapListLimit = 50;
 
 /** Turns of the n-th linked conversation start at n times this, after every earlier one. */
 const linkedTurnSpan = 1_000_000;
@@ -82,6 +88,8 @@ VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`,
 	mapHome: `SELECT map_conversation_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	linked: `SELECT conversation_id FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY created_at, conversation_id`,
+	homes: `SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps WHERE owner_user_id = ANY($1::text[])
+GROUP BY conversation_id`,
 };
 
 export function createSkillMapStore(target: DatabaseTarget): SkillMapStore {
@@ -144,6 +152,11 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 				.map((row) => (row as { conversation_id: string }).conversation_id);
 			return joinChecks(mapConversationId, linked, (id) => this.checks(id, ownerIds));
 		},
+		async listMaps(ownerIds) {
+			if (ownerIds.length === 0) return [];
+			await ensure();
+			return listings(this, (await client.query(POSTGRES.homes, [ownerIds])).rows as Home[], ownerIds);
+		},
 		async close() { await client.end(); },
 	};
 }
@@ -202,8 +215,30 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				.all(mapConversationId, ...ownerIds).map((row) => (row as { conversation_id: string }).conversation_id);
 			return joinChecks(mapConversationId, linked, (id) => this.checks(id, ownerIds));
 		},
+		async listMaps(ownerIds) {
+			if (ownerIds.length === 0) return [];
+			const homes = database.prepare(`SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps
+				WHERE owner_user_id IN (${owners(ownerIds)}) GROUP BY conversation_id`).all(...ownerIds) as Home[];
+			return listings(this, homes, ownerIds);
+		},
 		async close() { database.close(); },
 	};
+}
+
+type Home = { conversation_id: string; drawn_at: string };
+
+async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: readonly string[]): Promise<MapListing[]> {
+	const rows = await Promise.all(homes.map(async (home): Promise<MapListing | undefined> => {
+		const id = home.conversation_id;
+		const map = await store.latestMap(id, ownerIds);
+		if (!map) return undefined;
+		const checks = await store.mapChecks(id, ownerIds);
+		const view = mapView(map, checks);
+		const lastActiveAt = checks.reduce((latest, check) => check.at > latest ? check.at : latest, home.drawn_at);
+		return { id, title: mapTitle(view), cleared: view.clearedCount, rooms: view.rooms.length, lastActiveAt };
+	}));
+	return rows.filter((row) => row !== undefined)
+		.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt) || a.id.localeCompare(b.id)).slice(0, mapListLimit);
 }
 
 async function joinChecks(home: string, linked: readonly string[], read: (id: string) => Promise<Check[]>): Promise<Check[]> {

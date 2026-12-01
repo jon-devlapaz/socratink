@@ -20,4 +20,4 @@ const chat = new Hono();
 mountSkillMapRoute(chat, skillMap);
 mountBrowserBridge(chat, engine, inference.selection);
 
-export default createApp(chat, inference);
+export default createApp(chat, inference, skillMap);

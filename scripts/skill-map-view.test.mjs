@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { mapSummary, mapTitle, mapView, practiceOpener } from '../src/learning/skill-map-view.ts';
-import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
+import { appConfig } from '../src/config/app.config.ts';
+import { createSqliteAuthDb } from '../src/server/auth-db.ts';
+import { createRateLimiter } from '../src/server/rate-limit.ts';
+import { mintSessionUserId, writeSessionCookie } from '../src/server/session.ts';
+import { mountMapListRoute, mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { layoutMap } from '../src/ui/skill-map-layout.ts';
 
@@ -160,4 +164,50 @@ test('the practice opener names the room, the map and what the learner wants to 
 	assert.equal(practiceOpener(view, room(view, 'call-stack')),
 		'I want to practice "Call stack" from my map for Write a recursion. By the end I want to trace the calls a recursion makes.');
 	assert.match(practiceOpener(view, { title: 'SQL joins', canDo: 'SQL joins two tables.' }), /I want to SQL joins two tables\.$/, 'an acronym keeps its case');
+});
+
+test('GET /api/maps lists only the session learner\'s maps and their guest aliases, and 404s with maps off', async () => {
+	const secret = 'synthetic-map-list-secret-0123456789abcdef';
+	const authDb = createSqliteAuthDb(':memory:');
+	const store = createSqliteSkillMapStore(':memory:');
+	const appWith = (mapStore) => {
+		const app = new Hono();
+		app.post(appConfig.sessionPath, async (c) => c.json({ userId: await mintSessionUserId(c, secret, {}, authDb) }));
+		// Test-only stand-in for the OAuth signup: the guest id becomes an account.
+		app.post('/test/register', async (c) => {
+			const { userId } = await c.req.json();
+			await authDb.createUser(userId, `${userId}@example.com`);
+			await writeSessionCookie(c, userId, secret, {}, 'registered');
+			return c.json({});
+		});
+		mountMapListRoute(app, { secret, rateLimiter: createRateLimiter({ windowMs: 1_000, max: 120 }), authDb, store: mapStore });
+		return app;
+	};
+	const app = appWith(store);
+	const guest = async () => {
+		const response = await app.request(appConfig.sessionPath, { method: 'POST' });
+		return { userId: (await response.json()).userId, cookie: response.headers.get('set-cookie').split(';')[0] };
+	};
+	const list = (target, learner) => target.request(appConfig.mapsPath, { headers: learner ? { cookie: learner.cookie } : {} });
+	try {
+		const [learner, earlier, stranger] = [await guest(), await guest(), await guest()];
+		await store.saveMap(`${learner.userId}:mine`, map, new Date(Date.UTC(2026, 11, 1)));
+		await store.saveMap(`${earlier.userId}:before`, map, new Date(Date.UTC(2026, 11, 2)));
+		await store.saveMap(`${stranger.userId}:theirs`, map, new Date(Date.UTC(2026, 11, 3)));
+		const mine = await list(app, learner);
+		assert.equal(mine.status, 200);
+		assert.equal(mine.headers.get('Cache-Control'), 'no-store');
+		assert.deepEqual((await mine.json()).maps, [{ id: `${learner.userId}:mine`, title: 'Write a recursion', cleared: 0, rooms: 5,
+			lastActiveAt: new Date(Date.UTC(2026, 11, 1)).toISOString() }], 'another learner\'s map is never listed');
+		const registered = await app.request('/test/register', { method: 'POST', body: JSON.stringify({ userId: learner.userId }) });
+		learner.cookie = registered.headers.get('set-cookie').split(';')[0];
+		await authDb.createAlias(earlier.userId, learner.userId);
+		assert.deepEqual((await (await list(app, learner)).json()).maps.map((row) => row.id),
+			[`${earlier.userId}:before`, `${learner.userId}:mine`], 'a guest alias\'s map joins the list');
+		assert.equal((await list(app, undefined)).status, 401);
+		assert.equal((await list(appWith(undefined), learner)).status, 404, 'maps off');
+	} finally {
+		await store.close();
+		await authDb.close();
+	}
 });

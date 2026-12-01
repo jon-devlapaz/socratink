@@ -27,6 +27,9 @@ export type MapView = {
 	otherBranches: string[];
 };
 
+/** One row of the learner's "Your maps" list (saved maps, slice A). The id is the map's own conversation. */
+export type MapListing = { id: string; title: string; cleared: number; rooms: number; lastActiveAt: string };
+
 export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
 	const derived = deriveMap(map, checks, []);
 	const visited = new Set(derived.trail.map((visit) => visit.roomId));
