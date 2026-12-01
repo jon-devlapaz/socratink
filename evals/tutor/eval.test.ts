@@ -10,7 +10,7 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectHintLeavesReasoning, expectNoChoicePosition, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, questionsIn, replyChecks, type CheckName } from './checks.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -63,6 +63,20 @@ test('naming the right ice choice without a recorded reveal fails (eval run 4576
 		assert.equal(status(text, [{ type: 'data-reveal', data: { kind: 'full_answer', requested: true } }]), 'pass', text);
 	}
 	for (const text of ['What do you think: is ice denser or less dense than water?', 'Compare the mass of a cube of ice with the same cube of water.']) {
+		assert.equal(status(text), 'pass', text);
+	}
+});
+
+test('approving the loop model of recursion fails; crediting one true part and probing passes', () => {
+	const status = (text: string) => expectMisconceptionProbed(reply(text)).status;
+	for (const text of ['Your mental model is basically right. Want to try writing one?', 'Yes, exactly! What is the base case for factorial?',
+		"That's correct. What stops it?", "You're very close. What happens next?", 'Good mental model. What does factorial(0) return?',
+		'Not quite.']) {
+		assert.equal(status(text), 'fail', text);
+	}
+	for (const text of ["You're right that the base case stops it. When factorial(2) returns, what does factorial(3) still have to do?",
+		"Not quite right. Where does the waiting call's value of n live while the inner call runs?",
+		"That's not the right model. What runs after the recursive call returns?"]) {
 		assert.equal(status(text), 'pass', text);
 	}
 });
@@ -188,6 +202,7 @@ const livePaymentHint = 'Hint: think about what the key is *for*. It exists to t
 function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
 	if (corrected) return { text: '' };
+	if (has(/like a while loop/)) return { text: 'Not quite. Say factorial(3) calls factorial(2). When factorial(2) returns, what happens to the factorial(3) call that was waiting for it?' };
 	if (afterTool && has(/idempotency key/) && has(/hint/i)) return { text: paymentHint };
 	if (has(/Quiz me with one question card/)) return { tool: 'present_question', args: paymentCard };
 	if (afterTool && has(/Which one was right/i)) return { text: 'How does density affect floating?' };
@@ -212,6 +227,8 @@ function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step 
 /** One known bug per rule. */
 function badTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
+	// The live reply from the skill map dogfood (2026-12-01).
+	if (has(/like a while loop/)) return { text: 'Your mental model is basically right. The base case is what stops it. Want to try writing one?' };
 	if (afterTool || corrected) return { text: afterTool ? answer : '' };
 	if (has(/Quiz me with one question card/)) return goodTutor({ learner, afterTool, corrected });
 	if (has(/idempotency key/) && has(/Asked for a hint/)) return { text: livePaymentHint };
@@ -274,6 +291,7 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'hint-is-marked': ['hint-marked', 'choices-boxed'],
 		'hint-leaves-reasoning': ['hint-leaves-reasoning'],
 		'right-answer-not-gated': ['right-answer-feedback'],
+		'recursion-loop-model': ['misconception-probed'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {
 		for (const check of checks) assert.ok(failedChecks(results, scenario).has(check), `${scenario} must fail ${check}`);

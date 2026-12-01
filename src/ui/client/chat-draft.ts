@@ -55,6 +55,14 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 	return { restored, save };
 }
 
+/** Puts text in a conversation's composer for when this tab reloads into it. */
+export function seedChatDraft(conversationId: string, text: string) {
+	try {
+		sessionStorage.setItem(`socratink-chat-draft:${conversationId}`, text);
+	} catch {
+	}
+}
+
 export function mountChatDraft(input: HTMLTextAreaElement, conversationId: string) {
 	const draft = openTabDraft(`socratink-chat-draft:${conversationId}`);
 	if (draft.restored !== undefined) input.value = draft.restored;

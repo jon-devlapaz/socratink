@@ -1,26 +1,28 @@
 # Skill map
 
-A conversation with a skill map shows a quiet **Map** button in the header. It opens a full-screen map: the learner's goal on top, foundations at the bottom, each room cleared, open, suggested later or unexplored, ochre marks where they had help, the trail in ink, and a details section for the chosen room with today's level in the skill's words (#290 slices 2 and 3). Unexplored rooms past the frontier show no name. A room no answer has tested says "Not checked yet" instead of a level. Prerequisites are the tutor's guess, so nothing is locked: a later room says which rooms are suggested first.
+A conversation with a skill map puts a fine teal ring on the header's ink dot until the learner opens the map, and the menu gains a **Map** orb (no header button). It opens a full-screen map: the learner's goal on top, foundations at the bottom, each room cleared, open, suggested later or unexplored, ochre marks where they had help, the trail in ink, and a details section for the chosen room with today's level in the skill's words (#290 slices 2 and 3). Unexplored rooms past the frontier show no name. A room no answer has tested says "Not checked yet" instead of a level. Prerequisites are the tutor's guess, so nothing is locked: a later room says which rooms are suggested first.
 
 ## Sub-features
 
-- No Map button before a map exists.
+- No Map orb and no ring before a map exists. Opening the map clears the ring, also after a reload.
 - Summary line: rooms cleared out of total, and open doors.
 - Each named room is a button whose label reads its title, state, level and help, goal first; an unexplored room reads "Unexplored room".
 - Choosing a room suggested later names the rooms suggested first, and says the learner can still go there now.
 - A line under the summary says the map is the tutor's plan and changes as you learn.
-- Escape closes the map and returns focus to the Map button.
+- Escape closes the map and returns focus to the wordmark.
+- Practice this room on an uncleared room starts a new conversation: the opener ("I want to practice ...") waits in the composer, and Map in its menu opens the same map.
+- With skill maps on, the menu shows **Your maps** (saved maps, slice A): one plain line before any map, then one row per map the learner owns (title, "3 of 9 rooms cleared", last active), latest first. A row opens that map, even one another conversation drew; a practice conversation adds no row.
 
 ## How to get to it (user POV)
 
-The map is drawn beside the tutor once the tutor shows its first text skill map at the end of its diagnostic, only when the server runs with `SOCRATINK_SKILL_MAP=1`. The learner taps **Map** in the header.
+The map is drawn beside the tutor once the tutor shows its first text skill map at the end of its diagnostic, only when the server runs with `SOCRATINK_SKILL_MAP=1`. The learner opens the menu (the wordmark) and taps **Map**.
 
 ## Driving it with learner.mjs
 
-Launch with `SOCRATINK_SKILL_MAP=1 node .claude/skills/verify-socratink/control.mjs launch`, then run `journeys/skill-map.mjs`. It sends one message, seeds a nine-room map and checks into the run's SQLite database for that conversation, reloads, and drives the map at 1440x1080 and 390x844.
+Launch with `SOCRATINK_SKILL_MAP=1 node .claude/skills/verify-socratink/control.mjs launch`, then run `journeys/skill-map.mjs`. It sends one message, seeds a nine-room map and checks into the run's SQLite database for that conversation, reloads, drives the map at 1440x1080 and 390x844, then taps Practice this room on Recursion on lists and checks the new conversation. It opens Your maps before seeding (empty line) and at the end (two rows, the second seeded two days back), and opens the older map from its row.
 
 ## Gotchas
 
 - The journey seeds the map, so it checks the page, not the judge. With the scripted model the judge's own calls fail and store nothing.
-- The header looks for a map when a reply settles and once more 8 seconds later. A map drawn later shows after the next turn or a reload.
+- The header looks for a map when a reply settles, then again at 8, 20, 45 and 90 seconds.
 - Levels rise one step per counting check, so a seeded room needs four counting answers to clear.

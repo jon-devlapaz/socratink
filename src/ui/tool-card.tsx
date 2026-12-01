@@ -1,7 +1,8 @@
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { toolStateLabel, visibleToolOutput, type DisplayedToolCall } from './tool-state.ts';
+import { toolStateLabel, visibleCardTools, visibleToolOutput, type DisplayedToolCall } from './tool-state.ts';
 
-export function ToolList({ calls }: { calls: readonly DisplayedToolCall[] }) {
+export function ToolList({ calls: all }: { calls: readonly DisplayedToolCall[] }) {
+	const calls = visibleCardTools(all);
 	if (!calls.length) return null;
 	return <div className="tool-list">
 		{calls.map(call => {

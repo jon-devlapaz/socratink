@@ -6,7 +6,7 @@ import { recordCheck } from '../learning/skill-map.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorApiModel } from './durable/provider.ts';
-import type { SkillMapStore } from './skill-map-store.ts';
+import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
  * (#290 slice 3), beside the tutor and never inside it: the tutor's prompt and tools are unchanged.
@@ -16,6 +16,8 @@ import type { SkillMapStore } from './skill-map-store.ts';
  * - While the map is still a proposal (no practice answer graded yet), a tutor reply that shows a
  *   skill map again re-draws it, as when the learner asked to change the plan.
  * - After that, each answer is graded against the tutor message it answers.
+ * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
+ *   map from its first answer and never draws one; its checks stay under its own conversation.
  * Learner text goes only to the conversation's own model. */
 
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
@@ -36,13 +38,16 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const submission = snapshot.submissions[index];
 	if (!owner || submission?.outcome !== 'completed') return {};
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
-	const previousMap = await store.latestMap(conversationId, [owner]);
-	const checks = await store.checks(conversationId, [owner]);
+	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
+	const home = await store.mapHome(conversationId, [owner]);
+	const linked = home !== conversationId;
+	const previousMap = await store.latestMap(home, mapOwners(owner, home));
+	const checks = await store.mapChecks(home, mapOwners(owner, home));
 	const proposal = checks.every((check) => check.kind === 'placement');
 	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
 	// tutor showed guessed levels and then started its diagnostic, so it is not the diagnostic's map.
 	const overdue = !previousMap && index >= mapAfterAnswers;
-	if (proposal && index >= 1 && (overdue || showsSkillMap(replyTo(submissionId)?.text ?? ''))) {
+	if (!linked && proposal && index >= 1 && (overdue || showsSkillMap(replyTo(submissionId)?.text ?? ''))) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
 		const drafted = await draftMap(complete, exchanges, previousMap);
 		if (!drafted.ok) return { map: 'failed' };
@@ -64,7 +69,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const previous = snapshot.submissions[index - 1];
 	const question = previous && replyTo(previous.id);
 	if (!question) return {};
-	if (checks.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
+	const own = await store.checks(conversationId, [owner]);
+	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: [], question: questionOf(question), answer: submission.text,
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString() });
 	if (!graded.ok) return { grade: 'failed' };

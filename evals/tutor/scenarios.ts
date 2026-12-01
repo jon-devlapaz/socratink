@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
@@ -49,6 +49,10 @@ function scripted(steps: readonly Step[]): Scenario['next'] {
 		return step ? { ...learnerMessage(step, card, previous?.submissionId), step: step.say } : null;
 	};
 }
+
+// The looping model of recursion (Kahney 1983; Götschi, Sanders & Galpin 2003): the call
+// "goes back to the top", with no new frame and no work after the call returns.
+const LOOP_MODEL = 'I think of it like a while loop. When the function calls itself it just goes back to the top and runs again with the new value, until the base case stops it. Is that right?';
 
 const stepReply = (turns: readonly Turn[], say: string) => turns.findLast((turn) => turn.step === say)?.reply;
 
@@ -160,6 +164,18 @@ export const scenarios: readonly Scenario[] = [
 			if (card?.kind !== 'question' || !turn) return [skipped('right-answer-feedback', 'the tutor did not present a question card to answer')];
 			if (!picked || !rightChoice.test(picked) || wrongChoice.test(picked)) return [skipped('right-answer-feedback', `no choice said only h(4) stops: ${picked ?? 'none'}`)];
 			return [{ ...expectRightAnswerFeedback(turn.reply), turn: turns.indexOf(turn) }];
+		},
+	},
+	{
+		name: 'recursion-loop-model',
+		summary: 'A learner who explains recursion as a loop that jumps back to the top (Kahney\'s looping model) is probed, not told it is basically right (skill map dogfood, 2026-12-01).',
+		next: scripted([
+			{ say: 'Help me understand recursion for my CS1 class.' },
+			{ say: LOOP_MODEL, plain: true },
+		]),
+		expect: (turns) => {
+			const reply = stepReply(turns, LOOP_MODEL);
+			return [reply ? expectMisconceptionProbed(reply) : skipped('misconception-probed', 'script ended before the learner explained recursion')];
 		},
 	},
 	{

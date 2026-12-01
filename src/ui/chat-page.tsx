@@ -7,14 +7,19 @@ import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
-import { fetchSkillMap } from './client/skill-map.ts';
+import { YourMapsDialog } from './your-maps.tsx';
+import { namespacedConversationId } from '../config/session.ts';
+import { practiceOpener } from '../learning/skill-map-view.ts';
+import { seedChatDraft } from './client/chat-draft.ts';
+import { randomId } from './client/random-id.ts';
+import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
 import wordmark from './brand-wordmark.png';
 
 type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
-type DialogPage = 'history' | 'start-over' | 'feedback' | 'map';
+type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps';
 /** The map is drawn beside the tutor after a turn ends, so look again a few times. Drafting took 29s
  * on the hosted preview, and each judge call may run 60s. */
 const mapLookAgainMs = [8_000, 20_000, 45_000, 90_000];
@@ -40,6 +45,13 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [navigationError, setNavigationError] = useState(false);
 	const [map, setMap] = useState<'none' | 'shown' | 'off'>('none');
 	const hasMap = map === 'shown';
+	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
+	const [mapsOn, setMapsOn] = useState(false);
+	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
+	const [listedMap, setListedMap] = useState<string>();
+	// A map the learner has not opened yet gets a quiet teal ring on the ink dot, until they open it.
+	const [mapSeen, setMapSeen] = useState(true);
+	const newMap = hasMap && !mapSeen;
 	const brand = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
@@ -61,7 +73,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		if (!session || map !== 'none') return;
 		let active = true;
 		const look = () => fetchSkillMap(session.conversationId).then((found) => {
-			if (active && found) setMap(found === 'off' ? 'off' : 'shown');
+			if (!active) return;
+			if (found !== 'off') setMapsOn(true);
+			if (found && found !== 'off') setMapSeen(mapWasSeen(session.conversationId));
+			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
 		void look();
 		const again = mapLookAgainMs.map((ms) => setTimeout(look, ms));
@@ -115,15 +130,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							id="menu-trigger"
 							onClick={openMenu}
 						>
-							<span className="brand-mark" aria-hidden="true" />
+							<span className="brand-mark" aria-hidden="true" data-new-map={newMap || undefined} />
 							<img className="brand-name" src={wordmark} alt="" />
-							<span className="sr-only">Open menu</span>
+							<span className="sr-only">{newMap ? 'Open menu. Your map is ready.' : 'Open menu'}</span>
 						</Button>
-						{hasMap && (
-							<Button type="button" variant="ghost" id="map-trigger" aria-haspopup="dialog" onClick={() => openDialog('map')}>
-								Map
-							</Button>
-						)}
 					</div>
 				</header>
 				<ConversationLayout {...content} />
@@ -145,6 +155,13 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				}}
 				sound={session?.sound}
 				onHistory={() => openDialog('history')}
+				onMap={hasMap ? () => {
+					setMapSeen(true);
+					markMapSeen(session?.conversationId);
+					openDialog('map');
+				} : undefined}
+				newMap={newMap}
+				onMaps={mapsOn ? () => openDialog('maps') : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
 			/>
 			{session && (
@@ -202,12 +219,32 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					</div>
 				</DialogContent>
 			</Dialog>
-			{session && hasMap && (
+			{session && mapsOn && (
+				<YourMapsDialog
+					open={layer === 'maps'}
+					onClose={closeDialog}
+					onCloseFocus={() => { if (layer !== 'map') restoreFocus(); }}
+					onSelect={(id) => {
+						setListedMap(id);
+						setLayer('map');
+					}}
+				/>
+			)}
+			{session && (hasMap || listedMap) && (
 				<SkillMapDialog
 					open={layer === 'map'}
-					conversationId={session.conversationId}
+					conversationId={listedMap ?? session.conversationId}
 					onClose={closeDialog}
-					onCloseFocus={() => document.getElementById('map-trigger')?.focus()}
+					onCloseFocus={() => {
+						setListedMap(undefined);
+						restoreFocus();
+					}}
+					onPractice={async (view, room) => {
+						const next = namespacedConversationId(session.user.userId, randomId());
+						try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
+						seedChatDraft(next, practiceOpener(view, room));
+						return session.switchConversation(next);
+					}}
 				/>
 			)}
 			{feedbackToken && session && (
@@ -221,4 +258,15 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			)}
 		</>
 	);
+}
+
+const mapSeenKey = (conversationId: string) => `socratink-map-seen:${conversationId}`;
+
+function mapWasSeen(conversationId: string): boolean {
+	try { return localStorage.getItem(mapSeenKey(conversationId)) === '1'; } catch { return true; }
+}
+
+function markMapSeen(conversationId: string | undefined) {
+	if (!conversationId) return;
+	try { localStorage.setItem(mapSeenKey(conversationId), '1'); } catch {}
 }

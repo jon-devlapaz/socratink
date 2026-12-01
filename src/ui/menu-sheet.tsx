@@ -83,6 +83,12 @@ type MenuProps = {
 	startOverDisabled: boolean;
 	onStartOver: () => void;
 	onHistory: () => void;
+	/** Set only when this conversation has a skill map. */
+	onMap?: () => void;
+	/** The map has not been opened yet. */
+	newMap?: boolean;
+	/** Set only while skill maps are on. */
+	onMaps?: () => void;
 	sound?: ReturnType<typeof mountSoundCues>;
 	onFeedback?: () => void;
 };
@@ -129,6 +135,9 @@ function MenuActions({
 	startOverDisabled,
 	onStartOver,
 	onHistory,
+	onMap,
+	newMap,
+	onMaps,
 	sound,
 	onFeedback,
 	onClose,
@@ -228,6 +237,26 @@ function MenuActions({
 					</svg>
 					History
 				</Button>
+				{onMap && (
+					<Button id="map-trigger" type="button" variant="ghost" aria-haspopup="dialog" data-new-map={newMap || undefined}
+						aria-label={newMap ? 'Map, new' : undefined} onClick={onMap}>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<circle cx="12" cy="5.5" r="2" />
+							<circle cx="7" cy="18.5" r="2" />
+							<circle cx="17" cy="18.5" r="2" />
+							<path d="M11 7.3 8 16.7M13 7.3l3 9.4" />
+						</svg>
+						Map
+					</Button>
+				)}
+				{onMaps && (
+					<Button id="maps-trigger" type="button" variant="ghost" aria-haspopup="dialog" onClick={onMaps}>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M4 6.5 9 4.5l6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" />
+						</svg>
+						Your maps
+					</Button>
+				)}
 				<Button asChild variant="ghost">
 					<a id="auth-link" href={registered ? '/api/session/logout' : '/login.html'}
 						onClick={registered ? undefined : keepDraftsForSignIn}>

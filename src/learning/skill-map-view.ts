@@ -27,6 +27,9 @@ export type MapView = {
 	otherBranches: string[];
 };
 
+/** One row of the learner's "Your maps" list (saved maps, slice A). The id is the map's own conversation. */
+export type MapListing = { id: string; title: string; cleared: number; rooms: number; lastActiveAt: string };
+
 export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
 	const derived = deriveMap(map, checks, []);
 	const visited = new Set(derived.trail.map((visit) => visit.roomId));
@@ -57,4 +60,14 @@ export function mapSummary(view: MapView): string {
 	return [`${view.clearedCount} of ${view.rooms.length} rooms cleared.`,
 		checked === 0 ? '' : checked === 1 ? '1 more checked.' : `${checked} more checked.`,
 		open === 0 ? '' : open === 1 ? 'One door is open.' : `${open} doors are open.`].filter(Boolean).join(' ');
+}
+
+/** The learner's first message in a conversation started from a room: their own words, shown in the
+ * composer to edit or send, so the tutor learns the room the way it learns any topic. */
+export function practiceOpener(view: MapView, room: { title?: string; canDo?: string }): string {
+	return `I want to practice "${room.title}" from my map for ${mapTitle(view)}. By the end I want to ${lowerFirst(room.canDo ?? '')}.`;
+}
+
+function lowerFirst(text: string): string {
+	return text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 }

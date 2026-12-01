@@ -298,6 +298,15 @@
 	color: var(--tutor-help);
 }
 
+/* The one action sits apart from the facts above it. */
+.skill-map-practice {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.6rem;
+	padding-top: 1rem;
+}
+
 .skill-map-legend {
 	flex: none;
 	display: flex;
@@ -335,12 +344,28 @@
 	background: var(--ink);
 }
 
-#map-trigger {
-	margin-inline-start: auto;
+/* A map the learner has not opened: a fine teal ring around the ink dot, and the Map orb in the menu.
+ * Teal marks only what the learner must find; the ring settles in once and never pulses. */
+.brand-mark[data-new-map] {
+	box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px var(--accent);
+	animation: map-ring-in 400ms var(--ease-out) both;
+}
+
+#map-trigger[data-new-map] > svg {
+	color: var(--accent);
+	box-shadow: inset 0 0 0 1.5px var(--accent), var(--btn-secondary-inset);
+}
+
+@keyframes map-ring-in {
+	from { box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px transparent; scale: 0.8; }
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.skill-map-node {
 		transition: none;
+	}
+
+	.brand-mark[data-new-map] {
+		animation: none;
 	}
 }
