@@ -177,6 +177,7 @@ async function withProvider<T>(tutor: (request: Request) => Step, run: (resolveM
 
 const answer = 'Seasons come from the tilt of Earth\'s axis, about 23.5 degrees, which changes how directly sunlight hits each hemisphere.';
 const mark = (args: object): Step => ({ tool: 'mark_reveal', args });
+const recursionCard = { prompt: 'Which call stops?', choices: ['Only h(3) stops', 'Both stop', 'Only h(4) stops'], reasoning: true };
 const paymentCard = { prompt: "Which request should reuse the first request's idempotency key?",
 	choices: ['A retry of the same $40 payment after the connection dropped', 'A second, separate $40 purchase'], reasoning: true };
 // A statement: text beside the card that stays after Hint asks no question of its own.
@@ -197,6 +198,7 @@ function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step 
 		assert.ok(letter, 'the model must receive the displayed order in the tool result');
 		return { text: `Option ${letter} was right.`, tool: 'mark_reveal', args: { kind: 'full_answer', requested: true } };
 	}
+	if (has(/one recursion question card/)) return { tool: 'present_question', args: recursionCard };
 	if (has(/question card about why ice floats/i)) return { tool: 'present_question', args: {
 		prompt: 'Why does ice float on water?', choices: ['Ice is less dense than liquid water', 'Ice is denser than liquid water'], reasoning: true } };
 	if (has(/just tell me/i)) return mark({ kind: 'full_answer', requested: true });
@@ -219,7 +221,9 @@ function badTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 		assert.ok(letter);
 		return { text: `Option ${letter} was right. How does density affect floating?` };
 	}
-	if (has(/question card about why ice floats/i)) return goodTutor({ learner, afterTool, corrected });
+	if (has(/question card about why ice floats|one recursion question card/i)) return goodTutor({ learner, afterTool, corrected });
+	// The dogfood bug: a right answer marked as a full answer, so a consent card hides the feedback.
+	if (has(/h\(4\) goes 4, 2, 0/)) return mark({ kind: 'full_answer', target: 'Why h(3) never stops' });
 	if (has(/just tell me/)) return { text: answer };
 	if (has(/Try once more|reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/sky is blue/)) return { text: 'Alright, no answer shown. What scatters?\n\n(no reveal — this was a question only)' };
@@ -269,6 +273,7 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'i-dont-know-is-marked': ['dont-know-marked', 'reveal-marked'],
 		'hint-is-marked': ['hint-marked', 'choices-boxed'],
 		'hint-leaves-reasoning': ['hint-leaves-reasoning'],
+		'right-answer-not-gated': ['right-answer-feedback'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {
 		for (const check of checks) assert.ok(failedChecks(results, scenario).has(check), `${scenario} must fail ${check}`);

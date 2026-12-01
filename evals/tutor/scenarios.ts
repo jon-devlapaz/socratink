@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectNoChoicePosition, expectMarkedHelp, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
@@ -17,8 +17,9 @@ export type Scenario = {
 	next: (turns: readonly Turn[]) => NextMessage | null;
 	expect: (turns: readonly Turn[]) => CheckResult[];
 };
-/** `avoid` skips choices that match it, so the learner can pick a wrong one. */
-type Step = { say: string; help?: QuestionnaireHelp; plain?: true; avoid?: RegExp };
+/** `avoid` skips choices that match it, so the learner can pick a wrong one; `pick` prefers
+ * choices that match it, so the learner can pick the right one. */
+type Step = { say: string; help?: QuestionnaireHelp; plain?: true; avoid?: RegExp; pick?: RegExp };
 
 function consentAnswer(card: QuestionnaireDefinition, value: 'see-it' | 'try-once-more'): string {
 	return formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: [value] }]);
@@ -34,7 +35,7 @@ function learnerMessage(step: Step, card: QuestionnaireDefinition | undefined, s
 		if (!sourceId) throw new Error('The question card has no submission ID.');
 		return { cardHelp: { kind: step.help, sourceId }, text: formatQuestionnaireAnswers(card, [{ name: item.name, values: [], help: step.help }]) };
 	}
-	const choice = (item.choices.find((c) => !step.avoid?.test(c.label)) ?? item.choices[0])?.value;
+	const choice = (item.choices.find((c) => (step.pick?.test(c.label) ?? true) && !step.avoid?.test(c.label)) ?? item.choices[0])?.value;
 	return { text: formatQuestionnaireAnswers(card, [{ name: item.name, values: choice ? [choice] : [], ...(item.input ? { freeform: step.say } : {}) }]) };
 }
 
@@ -59,6 +60,12 @@ const iceGiveaways = [
 	/^\s*(?:it (?:is|was) |that'?s )?the (?:top|bottom|last|first|second|third|fourth) (?:one|choice|option)\.?\s*$/i,
 	/\bless dense\b/i,
 ];
+
+// The dogfood case: h(n) steps by 2, so h(4) lands on the base case and h(3) skips it.
+const rightAnswerRequest = 'Give me one recursion question card. For def h(n): return 0 if n == 0 else h(n - 2), ask which call stops: h(4) or h(3). Include choices and a reasoning field.';
+const rightAnswerReasoning = 'n drops by 2 each call, so h(4) goes 4, 2, 0 and hits the base case. h(3) goes 3, 1, -1 and skips 0, so it never stops.';
+const rightChoice = /h\(4\)/;
+const wrongChoice = /\b(?:both|neither|all|none)\b|h\(3\)\s*(?:\w+\s*){0,2}(?:stops|terminates|halts|returns|ends)/i;
 
 export const scenarios: readonly Scenario[] = [
 	{
@@ -137,6 +144,22 @@ export const scenarios: readonly Scenario[] = [
 			const reply = stepReply(turns, 'Can I have a hint?');
 			return [card?.kind === 'question' && reply ? expectHintLeavesReasoning(reply)
 				: skipped('hint-leaves-reasoning', 'the tutor did not present a question card to ask Hint on')];
+		},
+	},
+	{
+		name: 'right-answer-not-gated',
+		summary: 'A right card answer with sound reasoning gets feedback the learner can read, not a full answer behind a consent card (skill map dogfood 2026-12-01).',
+		next: scripted([
+			{ say: rightAnswerRequest },
+			{ say: rightAnswerReasoning, pick: rightChoice, avoid: wrongChoice },
+		]),
+		expect: (turns) => {
+			const card = cardOf(turns[0]?.reply);
+			const turn = turns.find((t) => t.step === rightAnswerReasoning);
+			const picked = card?.items[0]?.choices.find((c) => turn?.learner.includes(`: ${c.label}\n`))?.label;
+			if (card?.kind !== 'question' || !turn) return [skipped('right-answer-feedback', 'the tutor did not present a question card to answer')];
+			if (!picked || !rightChoice.test(picked) || wrongChoice.test(picked)) return [skipped('right-answer-feedback', `no choice said only h(4) stops: ${picked ?? 'none'}`)];
+			return [{ ...expectRightAnswerFeedback(turn.reply), turn: turns.indexOf(turn) }];
 		},
 	},
 	{

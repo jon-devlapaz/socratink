@@ -32,6 +32,7 @@ Each feature file has an H1 title, one paragraph on the learner-visible behaviou
 - [Two tabs](./two-tabs.md): one learner, two tabs on one conversation; each tab keeps its own reply (PRs #149, #159).
 - [Ask once](./ask-once.md): a reply that asks its question in text and again on a card shows it once, on the card (#163).
 - [Tool JSON as text](./tool-json-as-text.md): a tool input the tutor writes as JSON text never shows; the learner sees the recorded hint (#231).
+- [See it](./see-it.md): after See it the answer shows, even when the tutor renames its target; no second card (skill map dogfood).
 - [Stream recovery](./stream-recovery.md): a dropped or repeatedly closed reply stream reconnects with growing pauses and shows the reply once (PR #159).
 - [Skill map](./skill-map.md): the Map button and map page, with room states, help marks and room details (#290 slice 2).
 - [Production guest](./production-guest.md): Home, auto-resume, Sign in, and an answer submitted on the original card after a hint (PR #239).

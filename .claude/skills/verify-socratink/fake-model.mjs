@@ -13,6 +13,9 @@
 // a question and then a real card asking it again, in one message (#163).
 // A message containing LISTTWICE gets a question with its choices listed in
 // text; the app's unboxed correction for it gets the real card (#163).
+// A message containing FULLANSWER gets an unrequested full_answer reveal, so
+// the app shows a consent card. Pressing See it gets the same reveal with a
+// reworded target, as the live tutor did in the skill map dogfood.
 // Control it over HTTP on the same port:
 //   POST /control/hold     the next replies pause after their first words
 //   POST /control/release  finish every held reply
@@ -37,6 +40,7 @@ const listTwice = 'Each check halves the list. Which half do you search next?\n\
 const cardJson = `Each check halves the list.\n\n${JSON.stringify(card)}`;
 const mark = { kind: 'hint', target: 'Why ice floats on water' };
 const markHint = 'Compare how tightly the molecules pack in ice and in liquid water.\n\nWhat happens to the spacing when water freezes?';
+const fullAnswer = 'The base case is n == 0. Each call subtracts 2, so h(4) reaches 0 and h(3) skips past it to -1 and never stops.';
 
 let calls = 0;
 let holding = false;
@@ -73,7 +77,9 @@ const server = createServer(async (request, response) => {
 	const twice = /\bASKTWICE\b/.test(learner);
 	const markCorrection = learner.startsWith('Your reply wrote the mark_reveal input as JSON text');
 	const marked = markCorrection && body.messages?.at(-1)?.role === 'tool';
-	const text = marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
+	const seeIt = /: See it$/.test(learner.trim());
+	const reveal = (/\bFULLANSWER\b/.test(learner) || seeIt) && body.messages?.at(-1)?.role !== 'tool';
+	const text = (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
 		: /\bLONG\b/.test(learner) ? long : /\bCARDJSON\b/.test(learner) ? cardJson
 		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice : replies[(calls - 1) % replies.length];
 	const id = `scripted_${calls}`;
@@ -82,8 +88,9 @@ const server = createServer(async (request, response) => {
 	const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk',
 		created: 0, model: body.model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
 	if (learner.startsWith('Your reply wrote the question card as JSON text') || learner.startsWith('Those options must be boxed')
-		|| (markCorrection && !marked)) {
-		const [name, args] = markCorrection ? ['mark_reveal', mark] : ['present_question', card];
+		|| (markCorrection && !marked) || reveal) {
+		const [name, args] = reveal ? ['mark_reveal', { kind: 'full_answer', target: seeIt ? 'Name the base case' : 'Find the base case' }]
+			: markCorrection ? ['mark_reveal', mark] : ['present_question', card];
 		chunk({ role: 'assistant', tool_calls: [{ index: 0, id: `${id}_call`, type: 'function',
 			function: { name, arguments: JSON.stringify(args) } }] });
 		chunk({}, 'tool_calls');
