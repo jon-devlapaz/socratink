@@ -13,6 +13,8 @@
 // a question and then a real card asking it again, in one message (#163).
 // A message containing LISTTWICE gets a question with its choices listed in
 // text; the app's unboxed correction for it gets the real card (#163).
+// A message containing SKILLTOOL first calls a tool named `skill` that the app
+// does not offer, then writes the usual reply after the harness error.
 // Control it over HTTP on the same port:
 //   POST /control/hold     the next replies pause after their first words
 //   POST /control/release  finish every held reply
@@ -81,6 +83,13 @@ const server = createServer(async (request, response) => {
 		'x-routed-via': encodeURIComponent('scripted/verify-model') });
 	const chunk = (delta, finish = null) => response.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk',
 		created: 0, model: body.model, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
+	if (/\bSKILLTOOL\b/.test(learner) && body.messages?.at(-1)?.role !== 'tool') {
+		chunk({ role: 'assistant', tool_calls: [{ index: 0, id: `${id}_skill`, type: 'function',
+			function: { name: 'skill', arguments: '{"name":"socratic-tutor"}' } }] });
+		chunk({}, 'tool_calls');
+		response.end('data: [DONE]\n\n');
+		return;
+	}
 	if (learner.startsWith('Your reply wrote the question card as JSON text') || learner.startsWith('Those options must be boxed')
 		|| (markCorrection && !marked)) {
 		const [name, args] = markCorrection ? ['mark_reveal', mark] : ['present_question', card];

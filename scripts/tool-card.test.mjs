@@ -208,8 +208,18 @@ test('keeps mark_reveal off the card, and present_question once the form is up',
 		state: 'done',
 		output: 'ok',
 	};
-	assert.deepEqual(visibleCardTools([reveal, question, trace]), [question, trace]);
-	assert.deepEqual(visibleCardTools([reveal, question, trace], { questionnaire: { kind: 'question' } }), [
-		trace,
-	]);
+	// trace_code is not a tool Socratink offers, so it never shows either.
+	assert.deepEqual(visibleCardTools([reveal, question, trace]), [question]);
+	assert.deepEqual(visibleCardTools([reveal, question, trace], { questionnaire: { kind: 'question' } }), []);
+});
+
+test('a call to a tool Socratink does not offer stays off the card, with its harness error', () => {
+	const unavailable = {
+		id: 'call_skill',
+		name: 'skill',
+		state: 'failed',
+		output: '<harness>\n[error] Tool skill is not available\n</harness>',
+	};
+	const question = { id: 'call_q', name: 'present_question', state: 'failed', output: 'Missing choice.' };
+	assert.deepEqual(visibleCardTools([unavailable, question]), [question]);
 });
