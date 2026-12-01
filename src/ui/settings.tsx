@@ -108,7 +108,8 @@ function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 
 		if (appearance.current) initAppearance(appearance.current);
 	}, []);
 	return (
-		<ul className="settings-rows">
+		<div className="settings-groups">
+		<ul className="settings-rows" aria-label="Display">
 			<li>
 				<span className="settings-label" id="appearance-heading">Dark appearance</span>
 				<button
@@ -125,6 +126,8 @@ function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 
 				<span className="settings-label" id="type-size-heading">Text size</span>
 				<TypeSizeControl />
 			</li>
+		</ul>
+		<ul className="settings-rows" aria-label="Sound">
 			<li>
 				<span className="settings-label" aria-hidden="true">Sound</span>
 				<button
@@ -139,6 +142,8 @@ function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 
 					<span id="sound-label" className="sr-only">{soundOn ? 'Sound: on' : 'Sound: off'}</span>
 				</button>
 			</li>
+		</ul>
+		<ul className="settings-rows" aria-label="Account">
 			<li>
 				<span className="settings-label">{registered ? 'Signed in' : 'Guest'}</span>
 				<Button asChild variant="secondary">
@@ -149,6 +154,7 @@ function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 
 				</Button>
 			</li>
 		</ul>
+		</div>
 	);
 }
 

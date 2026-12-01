@@ -56,6 +56,8 @@
 #history-retry,
 #maps-close,
 #maps-retry,
+#settings-close,
+.settings-account,
 .feedback-actions button,
 .start-over-actions button,
 .login-oauth-btn,
@@ -163,6 +165,8 @@
 #history-retry,
 #maps-close,
 #maps-retry,
+#settings-close,
+.settings-account,
 .feedback-actions button:not(#feedback-send),
 .start-over-actions button,
 .login-oauth-btn,
@@ -273,15 +277,14 @@
 
 /* Menu orbs: the glyph is a Kinetik secondary circle above its label. */
 .menu-orbs > a > svg,
-.menu-orbs > button > svg,
-.menu-orbs .orb-glyph {
+.menu-orbs > button > svg {
 	border-radius: 999px;
 	background: var(--btn-secondary-fill);
 	box-shadow: inset 0 0 0 1px var(--btn-secondary-edge), var(--btn-secondary-inset);
 	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 
-:is(.menu-orbs a, .menu-orbs button):hover > :is(svg, .orb-glyph) {
+:is(.menu-orbs a, .menu-orbs button):hover > svg {
 	background: var(--btn-secondary-hover);
 	box-shadow: inset 0 0 0 1px var(--btn-secondary-edge), var(--btn-secondary-inset);
 }
