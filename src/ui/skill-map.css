@@ -386,7 +386,8 @@
 	padding-inline: var(--conversation-text-inset);
 	color: var(--muted);
 	font-size: 0.95rem;
-	animation: map-ready-in 320ms var(--ease-out) both;
+	/* Rare (once per map) and it marks a state change, so it earns a short entrance. */
+	animation: map-ready-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 .map-ready button {
@@ -400,6 +401,10 @@
 	from { opacity: 0; transform: translateY(4px); }
 }
 
+@keyframes map-ready-fade {
+	from { opacity: 0; }
+}
+
 @keyframes map-ring-in {
 	from { box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px transparent; scale: 0.8; }
 }
@@ -409,8 +414,12 @@
 		transition: none;
 	}
 
-	.brand-mark[data-new-map],
-	.map-ready {
+	.brand-mark[data-new-map] {
 		animation: none;
+	}
+
+	/* Gentler, not none: keep the fade, drop the movement. */
+	.map-ready {
+		animation-name: map-ready-fade;
 	}
 }
