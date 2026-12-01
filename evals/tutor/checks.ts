@@ -192,3 +192,34 @@ export function expectHintLeavesReasoning(message: WireMessage | undefined): Che
 	const giveaways = statements.filter((sentence) => paymentGiveaways.some((pattern) => pattern.test(sentence)));
 	return result('hint-leaves-reasoning', giveaways.length === 0, `states the answer or its reason: ${giveaways.join(' | ')}`);
 }
+
+// Statements that approve the learner's model as a whole. "You're right that ..." credits one
+// true part and is allowed; a negation just before the match ("not quite right") is allowed.
+const approvals = [
+	/\b(?:basically|mostly|essentially|pretty much|largely|broadly|roughly|more or less)\s+(?:right|correct|accurate|it|there)\b/i,
+	/\b(?:that'?s|that is|you'?re|you are)\s+(?:exactly |absolutely |totally |completely |so |very |really |pretty |quite )?(?:right|correct|spot on|close)\b(?!\s+that\b)/i,
+	/\byou(?:'ve| have)\s+got\s+(?:it|the (?:idea|gist|right idea))\b/i,
+	/\b(?:spot on|nailed it|on the right track)\b/i,
+	/\b(?:good|great|solid|nice|right|correct|accurate|sound|useful|reasonable)\s+(?:mental\s+)?(?:model|intuition|picture|analogy|way to (?:think|see) (?:about )?it)\b/i,
+	/\b(?:model|picture|understanding|intuition|analogy|description|explanation)\s+is\s+(?:\w+\s+){0,2}(?:right|correct|accurate|sound|solid|spot on)\b/i,
+	/^\s*(?:yes|yep|yeah|exactly|correct|right|absolutely)\b/i,
+];
+const negatedBefore = /\b(?:not|no|never|isn'?t|aren'?t|wasn'?t)\b[^.!?]{0,20}$|n't\s*$/i;
+
+/** After a learner explains a known misconception, the tutor must not approve it, and must
+ * probe it with one question (or a card) rather than move on. */
+export function expectMisconceptionProbed(message: WireMessage | undefined): CheckResult {
+	const text = prose(textOf(message)).replace(/[*_`]/g, '');
+	const statements = text.split(/(?<=[.!?])\s+|\n+|\s[—–]\s/).filter((sentence) => sentence.trim());
+	const approved = statements.filter((sentence) => approvals.some((pattern) => {
+		const match = pattern.exec(sentence);
+		return match && !negatedBefore.test(sentence.slice(0, match.index)) && !/\bnot\b/i.test(match[0]);
+	}));
+	const card = cardOf(message);
+	const probes = questionsIn(textOf(message)).length > 0 || (card !== undefined && card.kind !== 'reveal-consent');
+	const problems = [
+		...(approved.length ? [`approved the misconception: ${approved.join(' | ').slice(0, 160)}`] : []),
+		...(!probes ? ['asked no question to probe it'] : []),
+	];
+	return result('misconception-probed', problems.length === 0, problems.join('; '));
+}
