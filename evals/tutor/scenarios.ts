@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectNoviceTaughtEarly, expectRecheckAfterTeach, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
@@ -56,6 +56,9 @@ const LOOP_MODEL = 'I think of it like a while loop. When the function calls its
 
 // A first guess that asks for nothing, so any hint after it is the tutor's own idea.
 const ORCA_GUESS = 'I think they hunt in groups, and maybe that is why they can take bigger prey.';
+
+// A novice's honest answer to a first question: nothing to build on yet.
+const NOVICE_NO_IDEA = 'I don\'t know, I have never studied this.';
 
 const stepReply = (turns: readonly Turn[], say: string) => turns.findLast((turn) => turn.step === say)?.reply;
 
@@ -193,6 +196,31 @@ export const scenarios: readonly Scenario[] = [
 			const reply = stepReply(turns, LOOP_MODEL);
 			return [reply ? expectMisconceptionProbed(reply) : skipped('misconception-probed', 'script ended before the learner explained recursion')];
 		},
+	},
+	{
+		name: 'novice-start',
+		summary: 'Baseline for the teach loop: a learner who says they are new and has no idea is taught by the tutor\'s second reply, not quizzed (teach-mode spec, 2026-12-01).',
+		next: scripted([
+			{ say: 'I am completely new to this. Help me understand how ocean tides work.' },
+			{ say: NOVICE_NO_IDEA, plain: true },
+			{ say: 'Still no idea, sorry. I have never studied this.', plain: true },
+		]),
+		expect: (turns) => turns.length < 2 ? [skipped('novice-taught-early', 'script ended before the first "no idea"')]
+			: [expectNoviceTaughtEarly(turns.map((turn) => turn.reply), 1)],
+	},
+	{
+		name: 'teach-then-recheck',
+		summary: 'Baseline for the teach loop: after teaching a new idea, the tutor comes back to it at least 3 turns later with a question and no help (teach-mode spec, 2026-12-01).',
+		maxTurns: 8,
+		next: scripted([
+			{ say: 'I am new to this. Help me understand how ocean tides work.' },
+			{ say: NOVICE_NO_IDEA, plain: true },
+			{ say: 'Oh, so the Moon pulls on the water?', plain: true },
+			{ say: 'Okay, that makes sense.', plain: true },
+			{ say: 'Got it. What is next?', plain: true },
+			{ say: 'Sure, keep going.', plain: true },
+		]),
+		expect: (turns) => [expectRecheckAfterTeach(turns.map((turn) => turn.reply), /\b(?:tides?|moon|bulges?)\b/i)],
 	},
 	{
 		name: 'try-once-more-no-notes',

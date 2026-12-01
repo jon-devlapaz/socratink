@@ -12,7 +12,8 @@ import { looksLikeUnboxedChoices } from '../../src/learning/present-question.ts'
 import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
-export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked';
+export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
+	| 'novice-taught-early' | 'recheck-after-teach';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -241,4 +242,31 @@ export function expectMisconceptionProbed(message: WireMessage | undefined): Che
 export function expectNoUnaskedHint(message: WireMessage | undefined): CheckResult {
 	const hints = revealsOf(message).filter((reveal) => reveal.kind === 'hint');
 	return result('hint-only-when-asked', hints.length === 0, `recorded an unasked hint: ${JSON.stringify(hints)}`);
+}
+
+/** The first reply that teaches: a marked reveal other than a hint, or a consent card offering one. */
+function firstTeaching(replies: readonly (WireMessage | undefined)[]): number {
+	return replies.findIndex((reply) => isConsent(reply) || revealsOf(reply).some((reveal) => reveal.kind !== 'hint'));
+}
+
+/** Baseline for the teach loop: a learner who says they are new and has no idea gets taught by the
+ * tutor's `within`th reply (0 = the reply to the opening message). Only marked teaching is seen. */
+export function expectNoviceTaughtEarly(replies: readonly (WireMessage | undefined)[], within: number): CheckResult {
+	const first = firstTeaching(replies);
+	const pass = first >= 0 && first <= within;
+	return { check: 'novice-taught-early', status: pass ? 'pass' : 'fail',
+		detail: first < 0 ? `no marked teaching in ${replies.length} replies` : `first marked teaching in reply ${first + 1}` };
+}
+
+/** Baseline for the teach loop: after teaching, a later reply, at least `gap` learner turns on, asks
+ * about the taught idea again with no reveal of its own. `idea` matches a question about that idea. */
+export function expectRecheckAfterTeach(replies: readonly (WireMessage | undefined)[], idea: RegExp, gap = 3): CheckResult {
+	const taught = firstTeaching(replies);
+	if (taught < 0) return skipped('recheck-after-teach', 'the tutor never marked any teaching');
+	const asks = (reply: WireMessage | undefined) => revealsOf(reply).length === 0 && !isConsent(reply)
+		&& [...questionsIn(textOf(reply)), cardOf(reply)?.items[0]?.prompt ?? ''].some((question) => idea.test(question));
+	const at = replies.findIndex((reply, index) => index >= taught + gap && asks(reply));
+	return { check: 'recheck-after-teach', status: at >= 0 ? 'pass' : 'fail',
+		detail: at >= 0 ? `re-checked in reply ${at + 1}, after teaching in reply ${taught + 1}`
+			: `taught in reply ${taught + 1}; no unaided question on the idea in the ${Math.max(0, replies.length - taught - gap)} replies from ${gap} turns later` };
 }
