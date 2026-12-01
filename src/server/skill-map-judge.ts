@@ -60,7 +60,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		for (const placement of drafted.placements) {
 			const placed = snapshot.submissions[placement.turn - 1]!;
 			const check = recordCheck({ roomId: placement.roomId, kind: 'placement', unprompted: false, aided: false,
-				result: placement.result, response: 'free' }, { map, checks, reveals: [], submissionId: placed.id,
+				result: placement.result, response: 'free' }, { map, checks, reveals: revealsBefore(snapshot, placement.turn - 1, replyTo), submissionId: placed.id,
 				callId: `place-${map.version}-${placed.id}`, turn: placement.turn - 1, at: now.toISOString(),
 				...(model ? { by: { grader: drafterVersion, model } } : {}) });
 			if (check.ok) await store.recordCheck(conversationId, check.value);

@@ -72,6 +72,18 @@ test('the tutor\'s first skill map draws the map, from both sides of the diagnos
 	await store.close();
 });
 
+test('a diagnostic answer right after the tutor explained the idea is placed as aided', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const right = JSON.stringify({ ...JSON.parse(mapReply), placements: [{ turn: 2, roomId: 'base-case', result: 'correct' }] });
+	const state = snapshot(opener, ['When the input is small enough.', `Right.\n\n${skillMapText}`]);
+	// The tutor's reply to the opener explained the base case and marked it as a reveal.
+	state.messages[1] = { ...state.messages[1], data: { reveal: [{ kind: 'partial' }] } };
+	assert.deepEqual(await judge(store, fakeModel(right), state, '2'), { map: 'drawn' });
+	const [placement] = await store.checks(id, owners);
+	assert.deepEqual([placement.kind, placement.result, placement.aided], ['placement', 'correct', true]);
+	await store.close();
+});
+
 test('while the map is a proposal, a new tutor skill map re-draws it; after a graded answer it does not', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
