@@ -85,6 +85,31 @@ for (const [name, open] of backends) {
 		await store.close();
 	});
 
+	test(`${name}: a conversation linked to a map adds its checks to that map, after the map's own`, { skip }, async () => {
+		const store = open();
+		await store.saveMap(id('home'), drawMap(input).value);
+		await judge(store, id('home'), judged({ result: 'wrong' }), '1', 1);
+		assert.equal(await store.mapHome(id('practice'), [learner]), id('practice'), 'an unlinked conversation is its own home');
+		assert.equal(await store.linkMap(id('practice'), id('home'), 'base-case', new Date(Date.UTC(2026, 11, 1))), true);
+		assert.equal(await store.linkMap(id('practice'), id('home'), 'call-stack'), false, 'a conversation keeps its first link');
+		assert.equal(await store.linkMap(id('again'), id('practice'), 'call-stack', new Date(Date.UTC(2026, 11, 2))), true);
+		assert.equal(await store.mapHome(id('practice'), [learner]), id('home'));
+		assert.equal(await store.mapHome(id('again'), [learner]), id('home'), 'a link to a linked conversation goes to its map');
+		assert.equal(await store.mapHome(id('practice'), ['someone-else']), id('practice'), 'another learner sees no link');
+		// Each conversation numbers its own submissions from 1: the same id must not collide on the map.
+		await store.recordCheck(id('practice'), { ...(await store.checks(id('home'), [learner]))[0], result: 'correct', callId: 'p1' });
+		await store.recordCheck(id('again'), { ...(await store.checks(id('home'), [learner]))[0], result: 'partial', callId: 'a1' });
+		assert.equal((await store.checks(id('practice'), [learner])).length, 1, 'stored under its own conversation');
+		const joined = await store.mapChecks(id('home'), [learner]);
+		assert.deepEqual(joined.map((check) => [check.submissionId, check.result]),
+			[['1', 'wrong'], [`${id('practice')}/1`, 'correct'], [`${id('again')}/1`, 'partial']]);
+		assert.ok(joined[0].turn < joined[1].turn && joined[1].turn < joined[2].turn, 'one ordered run for deriveMap');
+		const state = deriveMap(await store.latestMap(id('home'), [learner]), joined, []);
+		assert.equal(state.rooms.find((room) => room.id === 'base-case').level, 2, 'all three answers count; with clashing ids only the last would, at level 1');
+		assert.deepEqual(await store.mapChecks(id('home'), ['someone-else']), []);
+		await store.close();
+	});
+
 	test(`${name}: reads only the owner and their guest aliases`, { skip }, async () => {
 		const store = open();
 		const guest = `guest-${name}`;

@@ -95,7 +95,26 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await dialog.waitFor({ state: 'detached' });
 		const focusBack = await tab.evaluate(() => document.activeElement?.id);
 
-		record(size, { beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack });
+		// Practice this room (saved maps, slice B): a new conversation on the same map, opener in the composer.
+		await tab.locator('#map-trigger').click();
+		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
+		await Promise.all([tab.waitForNavigation(), dialog.getByRole('button', { name: 'Practice this room' }).click()]);
+		await tab.locator('#map-trigger').waitFor();
+		const practiceId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
+		const opener = await tab.locator('#message').inputValue();
+		await shot(tab, `${size}-4-practice-chat`);
+		await tab.locator('#map-trigger').click();
+		await dialog.locator('.skill-map-graph').waitFor();
+		await tab.waitForTimeout(400);
+		const practiceSummary = await dialog.locator('#skill-map-summary').textContent();
+		await shot(tab, `${size}-5-practice-map`);
+		await tab.keyboard.press('Escape');
+
+		record(size, { beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
+			practiceId, opener, practiceSummary });
+		assert.notEqual(practiceId, conversationId, 'a new conversation');
+		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
+		assert.equal(practiceSummary, summary, 'the new conversation shows the same map');
 		assert.equal(beforeMap, 0, 'no Map button before a map exists');
 		assert.equal(summary, '3 of 9 rooms cleared. 1 more checked. 2 doors are open.', 'the room answered in counts');
 		assert.equal(title, 'Walk a tree recursively', 'the goal room\'s short name, not the goal sentence');
@@ -107,8 +126,8 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.match(pageText, /The tutor's plan, drawn from your first answers\. It changes as you learn\./);
 		assert.equal(unexplored, 1, 'one room is past the frontier');
 		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
-		assert.match(details, /^You are hereRecursive case.*Level today1 of 5, heard of it.*You had help in this room\.$/);
-		assert.match(laterDetails, /Suggested after Recursive case\. You can still go there now\.$/);
+		assert.match(details, /^You are hereRecursive case.*Level today1 of 5, heard of it.*You had help in this room\.Practice this room/);
+		assert.match(laterDetails, /Suggested after Recursive case\. You can still go there now\.Practice this room/);
 		assert.equal(focusBack, 'map-trigger', 'closing the map returns focus to the Map button');
 	}
 });

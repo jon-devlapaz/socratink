@@ -117,3 +117,24 @@ test('if the tutor never shows its map, the map is drawn after the fourth reply 
 	assert.deepEqual(await judge(store, model, snapshot(...turns, plain(4), plain(5)), '6'), { grade: 'recorded' }, 'drawn once, then graded');
 	await store.close();
 });
+
+test('a conversation started from a room grades against that map from its first answer and draws none', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed);
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const practice = 'learner-judge:practice';
+	assert.equal(await store.linkMap(practice, id, 'base-case'), true);
+	const run = (state, submissionId) => judgeSubmission({ store, complete: model.complete, conversationId: practice, snapshot: state, submissionId });
+	const start = ['I want to practice Base case.', `What does factorial(0) return?\n\n${skillMapText}`];
+	const prompts = model.prompts.length;
+	assert.deepEqual(await run(snapshot(start), '1'), {}, 'the opener answers no question');
+	assert.deepEqual(await run(snapshot(start, ['It returns 1.', `Right.\n\n${skillMapText}`]), '2'), { grade: 'recorded' },
+		'a tutor map in the new conversation is not a new map: the answer is graded');
+	assert.equal(model.prompts.length, prompts + 1, 'one grade call, no draft call');
+	assert.equal((await store.checks(practice, owners)).length, 1, 'the check is stored under the new conversation');
+	assert.equal((await store.checks(id, owners)).length, 1, 'the map\'s own conversation keeps only its placement');
+	assert.equal((await store.mapChecks(id, owners)).length, 2, 'the map reads both');
+	assert.deepEqual(await run(snapshot(start, ['It returns 1.', 'Right.']), '2'), { grade: 'already' });
+	assert.equal(await store.latestMap(practice, owners), undefined, 'no map of its own');
+	await store.close();
+});

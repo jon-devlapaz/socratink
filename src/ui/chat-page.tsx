@@ -7,7 +7,11 @@ import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
-import { fetchSkillMap } from './client/skill-map.ts';
+import { namespacedConversationId } from '../config/session.ts';
+import { practiceOpener } from '../learning/skill-map-view.ts';
+import { seedChatDraft } from './client/chat-draft.ts';
+import { randomId } from './client/random-id.ts';
+import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
@@ -208,6 +212,12 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					conversationId={session.conversationId}
 					onClose={closeDialog}
 					onCloseFocus={() => document.getElementById('map-trigger')?.focus()}
+					onPractice={async (view, room) => {
+						const next = namespacedConversationId(session.user.userId, randomId());
+						try { await linkSkillMap(next, session.conversationId, room.id); } catch { return false; }
+						seedChatDraft(next, practiceOpener(view, room));
+						return session.switchConversation(next);
+					}}
 				/>
 			)}
 			{feedbackToken && session && (

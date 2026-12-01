@@ -61,8 +61,9 @@ unconfigured: `/healthz` returns 503 and a send is refused with
 its first skill map after the diagnostic (or after the learner's fourth reply, if
 it never does), an extra model call drafts the map, and
 after that one extra call grades each answer. Once a map
-exists, the header shows a Map button that opens the learner's map. It is off when
-unset.
+exists, the header shows a Map button that opens the learner's map. A room's
+**Practice this room** starts a new conversation linked to the same map, and its
+answers count there (`socratink_map_links`). It is off when unset.
 
 Use private database connectivity. Local checks do not validate deployed
 identity settings, external providers, multi-instance hosting, or suitability
