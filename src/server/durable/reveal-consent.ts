@@ -3,6 +3,7 @@ import type { ContextEdit, Conversation, Cursor } from '@earendil-works/pi-durab
 import { formatQuestionnaireAnswers, parseQuestionnaireDefinition, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../../reveal.ts';
 import { asksForAnswer, revealCue } from '../../learning/mark-reveal.ts';
+import { teachingMark } from '../../learning/teaching-mark.ts';
 import { inputKind, type ProductMessage, type Snapshot } from './contract.ts';
 
 export const tryOnceMoreCorrection = 'The learner chose Try once more. Ask one short, open-ended question about the exact situation in their last substantive message. Ask them what their own idea predicts in that situation. Do not switch topics or examples. Use only the question, ending with a question mark. Give no new facts, hints, options, preface, or comment about the choice. Do not use tools.';
@@ -57,6 +58,14 @@ function protectedReveal(message: ProductMessage, permission: boolean): RevealDe
 	return reveals.find((reveal) => reveal && !reveal.requested && (reveal.kind === 'full_answer' || reveal.kind === 'worked_example'));
 }
 
+/** A completed reply that taught with no reveal recorded gets one from code (see teachingMark). */
+function withTeachingMark(message: ProductMessage, sawIt: RevealDefinition | undefined, learnerText: string): ProductMessage {
+	const marked = Boolean(message.data?.reveal?.length
+		|| message.tools?.some((tool) => tool.name === revealToolName && !tool.isError));
+	const reveal = teachingMark({ replyText: message.text, marked, sawIt, learnerText });
+	return reveal ? { ...message, data: { ...message.data, reveal: [reveal] } } : message;
+}
+
 function consentCard(reveal: RevealDefinition): QuestionnaireDefinition {
 	return {
 		...questionnaireFromPresentQuestion({
@@ -70,6 +79,8 @@ function consentCard(reveal: RevealDefinition): QuestionnaireDefinition {
 export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlySet<string>): Snapshot {
 	let pending: RevealDefinition | undefined;
 	let permission = false;
+	let sawIt: RevealDefinition | undefined;
+	let learnerText = '';
 	const completed = new Set(snapshot.submissions.filter((s) => s.outcome === 'completed').map((s) => s.id));
 	const attempts = new Set(snapshot.submissions.filter((s) => s.tryOnceMore).map((s) => s.id));
 	const failed = new Set<string>();
@@ -78,6 +89,8 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 			const card = pending ? consentCard(pending) : undefined;
 			permission = (card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]))
 				|| asksForAnswer(message.text);
+			sawIt = card !== undefined && permission && !asksForAnswer(message.text) ? pending : undefined;
+			learnerText = message.text;
 			pending = undefined;
 			return [message];
 		}
@@ -87,6 +100,7 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 			failed.add(message.submissionId);
 			return [];
 		}
+		if (completed.has(message.submissionId)) message = withTeachingMark(message, sawIt, learnerText);
 		if (!consentRequired.has(message.submissionId)) return [message];
 		const reveal = protectedReveal(message, permission);
 		if (reveal) {
