@@ -15,12 +15,14 @@ import { repeatedCardToolResult } from './card-hint.ts';
 import { createCardHelpContext } from './card-help-context.ts';
 import { hintCardSource, inputKind, type InputData, type ProductMessage, type Snapshot } from './contract.ts';
 import { isTryOnceMoreQuestion, tryOnceMoreCorrection } from './reveal-consent.ts';
+import type { Observe } from './teaching-observer.ts';
 
 const retryBodies: readonly string[] = Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies });
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
 const revealBodies: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked];
 
-export function productRegistry(readState: () => Promise<Snapshot>) {
+/** observe, when given, judges an unmarked reply the cheap checks let through. */
+export function productRegistry(readState: () => Promise<Snapshot>, observe?: () => Promise<Observe | undefined>) {
 	const registry = createRegistry();
 	const cardHelpContext = createCardHelpContext();
 	registry.install({
@@ -123,7 +125,12 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						revealed: revealed(entries), learnerText: learnerText(entries), assistantText: messageText(answer), alreadyRetried,
 						cardHelp: inputData(entries[0])?.cardHelp?.kind,
 					});
-					return reveal ? { continue: markRevealRetryBodies[reveal] } : undefined;
+					if (reveal) return { continue: markRevealRetryBodies[reveal] };
+					const assistantText = messageText(answer);
+					if (alreadyRetried || revealed(entries) || !assistantText.trim()) return undefined;
+					const observer = await observe?.();
+					return observer && await observer({ learnerText: learnerText(entries), assistantText })
+						? { continue: markRevealRetryBodies.unmarked } : undefined;
 				},
 			}),
 		],

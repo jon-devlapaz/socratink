@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
+import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type FailureDetail, type InputData, type ModelConfig, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
+import { teachingObserver } from './teaching-observer.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { readSnapshot } from './projection.ts';
 import { conversationModels, modelRef, providerHttpStatus } from './provider.ts';
@@ -13,6 +14,9 @@ import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
+
+const defaultObserver = (config: ModelConfig) => teachingObserver(config, fetch,
+	(reason) => console.warn(`Teaching observer call failed (${reason}).`));
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
@@ -230,7 +234,8 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 		} while (cursor);
 		return undefined;
 	}, (config) => { modelId = config.modelId; });
-	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }));
+	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }),
+		async () => (options.observeTeaching ?? defaultObserver)(await options.resolveModel(id)));
 	const feedback = await feedbackExtension(id);
 	if (feedback) registry.install(feedback);
 	const harness = await Harness.open(storage, { models, registry,
