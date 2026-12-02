@@ -5,7 +5,6 @@ import { assertAccessible } from './browser-accessibility.mjs';
 import { assertFocusCue, readFocusPaint } from './focus-cue-browser.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { conversationTitle } from '../src/config/conversations.ts';
-import { formatSteeringMessage } from '../src/ui/steering.ts';
 
 export async function verifyUiBrowser({ browser, origin, session, out }) {
 	await mkdir(out, { recursive: true });
@@ -291,7 +290,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 	}
 
 	for (const width of [390, 1280]) {
-		for (const source of ['composer', 'steering', 'question']) {
+		for (const source of ['composer', 'question']) {
 			await check(`guest-wall-${source}-${width}`, async (page, fixture) => {
 				fixture.mode = 'guest-limit';
 				fixture.showGuestQuestion = source !== 'composer';
@@ -305,17 +304,13 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 					window.guestButtons = [...document.querySelectorAll('#active-turn button')];
 				});
 				if (source === 'composer') await send(page, 'Keep my unsent question');
-				else if (source === 'steering') {
-					await page.getByRole('button', { name: 'More options', exact: true }).click();
-					await page.getByRole('menuitem', { name: 'Smaller step', exact: true }).click();
-				} else await page.getByRole('button', { name: 'Hint', exact: true }).click();
+				else await page.getByRole('button', { name: 'Hint', exact: true }).click();
 				await page.locator('.chat-gate-card').waitFor();
 				const expected = source === 'composer' ? 'Keep my unsent question'
-					: source === 'steering' ? formatSteeringMessage('smaller-step')
-						: 'Questionnaire answers:\n- Which step?: Asked for a hint.';
+					: 'Questionnaire answers:\n- Which step?: Asked for a hint.';
 				assert.deepEqual(fixture.sent, [expected]);
-				// Only the learner's own typed text goes back in the composer. A card or
-				// steering answer is internal wire text, so the gate says it was not sent (#269).
+				// Only the learner's own typed text goes back in the composer. A card
+				// answer is internal wire text, so the gate says it was not sent (#269).
 				await expect(page.locator('#message')).toHaveValue(source === 'composer' ? expected : '');
 				await expect(page.locator('#message')).toBeDisabled();
 				await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
@@ -325,7 +320,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await expect(page.locator('.chat-gate-card a')).toHaveCount(2);
 				if (width === 390 && source === 'question') await assertAccessible(page, 'Guest sign-in prompt');
 				await expect(page.locator('#active-turn .you, #messages .you')).toHaveCount(0);
-				await expect(page.locator('#active-turn .questionnaire, #active-turn .steering-bar')).toHaveCount(0);
+				await expect(page.locator('#active-turn .questionnaire')).toHaveCount(0);
 				await page.locator('#chat').evaluate(form => form.requestSubmit());
 				await page.evaluate(() => window.guestButtons.forEach(button => button.click()));
 				await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -338,33 +333,6 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await expect(page.locator('#message')).toHaveValue(source === 'composer' ? expected : '');
 			});
 		}
-	}
-
-	for (const width of [390, 1280]) {
-		// Past the limit a typed send is refused, but the open card can still be answered (#185).
-		await check(`guest-wall-card-still-open-${width}`, async (page, fixture) => {
-			fixture.mode = 'guest-limit';
-			fixture.guestCardGrace = true;
-			await page.setViewportSize({ width, height: 900 });
-			await page.goto(origin);
-			await expect(page.locator('#active-turn .questionnaire')).toBeVisible();
-			// The composer is hidden under an open card, so the reachable refused
-			// send is steering from the card's More menu.
-			await page.getByRole('button', { name: 'More options', exact: true }).click();
-			await page.getByRole('menuitem', { name: 'Smaller step', exact: true }).click();
-			await page.locator('.chat-gate-card').waitFor();
-			assert.equal(await page.locator('.chat-gate-message').innerText(),
-				'That wasn’t sent, but you can still answer this question. Sign in to save your conversation and keep learning.');
-			await expect(page.locator('#message')).toHaveValue('');
-			await expect(page.locator('#message')).toBeDisabled();
-			await expect(page.locator('#active-turn .questionnaire')).toBeVisible();
-			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-			if (width === 390) await assertAccessible(page, 'Guest sign-in prompt with an open card');
-			await page.getByRole('button', { name: 'Hint', exact: true }).click();
-			await expect(page.getByText('Fresh reply', { exact: true })).toBeVisible();
-			assert.deepEqual(fixture.sent, [formatSteeringMessage('smaller-step'), 'Questionnaire answers:\n- Which step?: Asked for a hint.']);
-			await expect(page.locator('.chat-gate-card')).toHaveCount(0);
-		});
 	}
 
 	for (const width of [390, 1280]) {
@@ -680,73 +648,26 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		assert.equal(await page.locator('#history-trigger').isEnabled(), true);
 	});
 
-	await check('card-more-options-375', async (page, fixture) => {
+	await check('card-actions-375', async (page, fixture) => {
 		fixture.mode = 'guest-limit';
-		await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
 		await page.setViewportSize({ width: 375, height: 667 });
 		await page.goto(origin);
-		const more = page.getByRole('button', { name: 'More options', exact: true });
-		const menu = page.getByRole('menu');
-		const choice = page.getByRole('radio', { name: 'Retry', exact: true });
-		await choice.click();
+		await page.getByRole('radio', { name: 'Retry', exact: true }).click();
 		const actionBoxes = await page.locator('.questionnaire-actions button').evaluateAll(buttons =>
 			buttons.map(button => ({ top: button.offsetTop, height: button.offsetHeight })));
 		assert.equal(new Set(actionBoxes.map(box => box.top)).size, 1, 'the standard actions fit on one row at 375px');
 		assert.ok(actionBoxes.every(box => box.height >= 44), 'the actions keep their touch height');
-		assert.equal(await page.getByRole('button', { name: 'Smaller step', exact: true }).count(), 0);
-		await more.press('Enter');
-		const unaided = menu.getByRole('menuitem', { name: 'Try on my own', exact: true });
-		await unaided.waitFor();
-		assert.equal(await menu.getByRole('menuitem', { name: 'Smaller step', exact: true }).isVisible(), true);
-		await page.keyboard.press('c');
-		await page.keyboard.press('Escape');
-		await menu.waitFor({ state: 'hidden' });
-		await page.waitForFunction(button => button === document.activeElement, await more.elementHandle());
-		assert.equal(await choice.isChecked(), true);
-		assert.deepEqual(fixture.sent, []);
-
-		for (const expected of ['What would you check?', 'would']) {
-			if (expected === 'would') await selectReplyWord(page);
-			await more.click();
-			await menu.getByRole('menuitem', { name: /Cop(y|ied) this turn/ }).click();
-			await menu.waitFor({ state: 'hidden' });
-			await page.waitForFunction(async text => await navigator.clipboard.readText() === text, expected);
-		}
-		assert.equal(await choice.isChecked(), true);
-		assert.deepEqual(fixture.sent, []);
-		await more.press('ArrowDown');
-		await unaided.click();
-		await page.locator('.chat-gate-card').waitFor();
-		assert.deepEqual(fixture.sent, [formatSteeringMessage('try-unaided')]);
+		// The pacing and copy controls are gone, beside a card or under a reply.
+		await expect(page.getByRole('button', { name: /More options|Smaller step|Try on my own|Cop(y|ied) this turn/ })).toHaveCount(0);
 	});
 
-	await check('copy-and-steer', async (page, fixture) => {
+	await check('reply-has-no-pacing-or-copy-buttons', async (page, fixture) => {
 		fixture.mode = 'guest-limit';
 		fixture.showGuestQuestion = false;
-		await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
 		await page.goto(origin);
-		const group = page.getByRole('group', { name: 'Steer this turn' });
-		const smaller = group.getByRole('button', { name: 'Smaller step', exact: true });
-		const unaided = group.getByRole('button', { name: 'Try on my own', exact: true });
-		const copy = group.getByRole('button', { name: 'Copy this turn', exact: true });
-		await copy.waitFor();
-		assert.equal(await copy.locator('svg').count(), 1);
-		await copy.click();
-		await group.getByRole('button', { name: 'Copied this turn', exact: true }).waitFor();
-		assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'What would you check?');
-		assert.deepEqual(fixture.sent, []);
-		await selectReplyWord(page);
-		await group.getByRole('button', { name: /Cop(y|ied) this turn/ }).click();
-		assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'would');
-		assert.equal(await unaided.isEnabled(), true);
-		const previousButtons = await group.getByRole('button').elementHandles();
-		await smaller.click();
-		await page.locator('.chat-gate-card').waitFor();
-		for (const button of previousButtons) {
-			assert.equal(await button.evaluate(node => !node.isConnected || node.disabled), true);
-			await button.evaluate(node => node.click());
-		}
-		assert.deepEqual(fixture.sent, [formatSteeringMessage('smaller-step')]);
+		await page.getByText('What would you check?', { exact: true }).waitFor();
+		await expect(page.getByRole('group', { name: 'Steer this turn' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /Smaller step|Try on my own|Cop(y|ied) this turn/ })).toHaveCount(0);
 	});
 
 	await check('retry-clears-streamed-attempt', async (page, fixture) => {
@@ -855,16 +776,6 @@ async function assertIntroLayout(page) {
 	assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Page fits the phone width');
 }
 
-async function selectReplyWord(page) {
-	await page.getByText('What would you check?', { exact: true }).evaluate(node => {
-		const range = document.createRange();
-		range.setStart(node.firstChild, 5);
-		range.setEnd(node.firstChild, 10);
-		getSelection().removeAllRanges();
-		getSelection().addRange(range);
-	});
-}
-
 async function skipToMain(page) {
 	const link = page.getByRole('link', { name: 'Skip to main content', exact: true });
 	assert.equal(await link.evaluate((node) => getComputedStyle(node).clipPath), 'inset(50%)');
@@ -896,7 +807,6 @@ function createServices(origin, session) {
 		mode: 'success',
 		showGuestQuestion: true,
 		// Admit card answers in guest-limit mode, as the server does past the limit (#185).
-		guestCardGrace: false,
 		sent: [],
 		// Stands in for the server's conversation index; the rules themselves
 		// are proven by conversation-index.test.mjs and the real-server smoke.
@@ -934,11 +844,8 @@ function createServices(origin, session) {
 			if (route.request().method() === 'POST') {
 				fixture.modelHeaders.push(route.request().headers()['x-socratink-chat-model']);
 				fixture.sent.push(route.request().postDataJSON().body);
-				const cardAnswer = route.request().postDataJSON().body.startsWith('Questionnaire answers:');
-				if (fixture.mode === 'guest-limit' && !(fixture.guestCardGrace && cardAnswer)) {
-					return json({ error: fixture.guestCardGrace
-						? { type: 'guest_card_only', message: 'Sign in to continue this conversation.' }
-						: { type: 'guest_turn_limit', message: 'Sign in to continue this conversation.' } }, 403);
+				if (fixture.mode === 'guest-limit') {
+					return json({ error: { type: 'guest_turn_limit', message: 'Sign in to continue this conversation.' } }, 403);
 				}
 				if (fixture.mode === 'admission-failure' && fixture.sent.length === 1) {
 					return json({ error: { type: 'rejected', message: 'Admission rejected.' } }, 400);

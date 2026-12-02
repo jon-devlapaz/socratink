@@ -2,18 +2,14 @@ import { steeringMessages } from '../config/chat-message.ts';
 
 export type SteeringKind = keyof typeof steeringMessages;
 
-export const steeringCopy: Record<SteeringKind, { label: string; said: string }> = {
-	'smaller-step': {
-		label: 'Smaller step',
-		said: 'Smaller step, please.',
-	},
-	'try-unaided': {
-		label: 'Try on my own',
-		said: 'Let me try this unaided.',
-	},
+/** The pacing buttons are gone, but older transcripts still hold their
+ * messages, so those still show as the short line the learner saw. */
+const steeringSaid: Record<SteeringKind, string> = {
+	'smaller-step': 'Smaller step, please.',
+	'try-unaided': 'Let me try this unaided.',
 };
 
-export const steeringKinds = ['smaller-step', 'try-unaided'] as const satisfies readonly SteeringKind[];
+const steeringKinds = ['smaller-step', 'try-unaided'] as const satisfies readonly SteeringKind[];
 
 export function formatSteeringMessage(kind: SteeringKind): string {
 	return steeringMessages[kind];
@@ -23,10 +19,6 @@ export function formatSteeringMessage(kind: SteeringKind): string {
  * text is not one of these controls' messages. */
 export function steeringSaidText(text: string): string | undefined {
 	const kind = steeringKinds.find((candidate) => formatSteeringMessage(candidate) === text);
-	return kind && steeringCopy[kind].said;
+	return kind && steeringSaid[kind];
 }
 
-export function turnSnippetToCopy(sourceText: string, selectedText = ''): string {
-	const selected = selectedText.trim();
-	return selected || sourceText;
-}

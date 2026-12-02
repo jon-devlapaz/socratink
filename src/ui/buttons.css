@@ -64,7 +64,6 @@
 .intro-starter,
 .jump-latest,
 .code-block-copy,
-.steering-action,
 .thinking-cancel,
 .dictation-toggle:not([hidden]),
 .composer-send button[type='submit'] {
@@ -104,7 +103,6 @@
 }
 
 /* Icon only: a circle. */
-.steering-action:not(.steering-action--text),
 .thinking-cancel,
 .dictation-toggle:not([hidden]),
 .composer-send button[type='submit'] {
@@ -202,7 +200,6 @@
 
 /* Ghost: quiet until the pointer or focus arrives. */
 .questionnaire .questionnaire-button-ghost,
-.steering-action,
 .thinking-cancel,
 .dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
 	color: var(--muted);
@@ -212,7 +209,6 @@
 
 :is(
 	.questionnaire .questionnaire-button-ghost,
-	.steering-action,
 	.thinking-cancel,
 	.dictation-toggle:not([data-state='listening']):not([data-state='stopping'])
 ):hover:not(:disabled) {
@@ -239,7 +235,6 @@
 	.intro-starter,
 	.jump-latest,
 	.code-block-copy,
-	.steering-action,
 	.thinking-cancel,
 	.dictation-toggle,
 	.composer-send button[type='submit']
@@ -266,7 +261,6 @@
 	.intro-starter,
 	.jump-latest,
 	.code-block-copy,
-	.steering-action,
 	.thinking-cancel,
 	.dictation-toggle,
 	.composer-send button[type='submit']
@@ -308,7 +302,6 @@
 		.intro-starter,
 		.jump-latest,
 		.code-block-copy,
-		.steering-action,
 		.thinking-cancel,
 		.dictation-toggle,
 		.composer-send button[type='submit']
@@ -334,7 +327,6 @@
 		.intro-starter,
 		.jump-latest,
 		.code-block-copy,
-		.steering-action,
 		.thinking-cancel,
 		.dictation-toggle,
 		.composer-send button[type='submit']
