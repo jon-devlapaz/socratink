@@ -77,6 +77,7 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 		...(data.cardHelp ? { cardHelp: data.cardHelp } : {}),
 		...(data.cardAnswer ? { cardAnswer: data.cardAnswer } : {}),
 		...(data.hintCardFrom ? { hintCardFrom: data.hintCardFrom } : {}),
+		...(data.step ? { step: data.step } : {}),
 		...(data.tryOnceMore ? { tryOnceMore: true } : {}) });
 	snapshot.messages.push({ role: 'user', submissionId, text,
 		...(data.cardHelp && { metadata: { cardHelp: { kind: data.cardHelp.kind, sourceId: data.cardHelp.sourceId } } }),

@@ -4,12 +4,13 @@ import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import type { Judged } from '../skill-map-judge.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
+import type { Step } from '../../learning/step.ts';
 
 export const inputKind = 'socratink.input';
 
 export type ModelSelection = { provider: string; modelId: string };
 export type CardHelp = CardHelpAction & { target: string };
-export type InputData = { requestId: string; selection?: ModelSelection; revealConsent?: true; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string };
+export type InputData = { requestId: string; selection?: ModelSelection; revealConsent?: true; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step };
 
 /** Older entries stored only the card to show again. That link cannot identify a button press. */
 export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom'>): string | undefined {
@@ -32,7 +33,7 @@ export type ProductMessage = {
 	role: 'user' | 'assistant'; submissionId: string; text: string; reasoning?: string;
 	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
 };
-type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string };
+type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step };
 export type Snapshot = { revision: number; messages: ProductMessage[]; submissions: Submission[] };
 export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;
