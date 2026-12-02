@@ -12,6 +12,7 @@ import { resolveChatModel } from '../../src/inference/operator.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { runEval, summarize } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
+import { runCounts } from './ci.ts';
 
 const { values } = parseArgs({ options: {
 	live: { type: 'boolean', default: false },
@@ -69,6 +70,10 @@ const results = await runEval({ scenarios, runs, resolveModel: async () => confi
 const summary = summarize(results);
 console.log('\nCheck                      pass  fail  skip');
 for (const [check, counts] of Object.entries(summary)) {
+	console.log(`${check.padEnd(26)} ${String(counts.pass).padStart(4)}  ${String(counts.fail).padStart(4)}  ${String(counts.skip).padStart(4)}`);
+}
+console.log('\nRuns (a check is clean in a run when it never failed there)');
+for (const [check, counts] of Object.entries(runCounts(results))) {
 	console.log(`${check.padEnd(26)} ${String(counts.pass).padStart(4)}  ${String(counts.fail).padStart(4)}  ${String(counts.skip).padStart(4)}`);
 }
 await mkdir('.cache/tutor-eval', { recursive: true });
