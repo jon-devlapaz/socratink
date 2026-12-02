@@ -13,6 +13,6 @@ export const appConfig = {
 	defaultLocalBaseUrl: 'http://127.0.0.1:3001/v1',
 	defaultLocalModelId: 'auto',
 	vercelAiGatewayBaseUrl: 'https://ai-gateway.vercel.sh/v1',
-	vercelAiGatewayModelId: 'anthropic/claude-haiku-5.5',
-	vercelAiGatewayFallbackModelIds: ['anthropic/claude-haiku-4.5'],
+	vercelAiGatewayModelId: 'openai/gpt-5.4-mini',
+	vercelAiGatewayFallbackModelIds: ['openai/gpt-5-mini'],
 } as const;
