@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
@@ -223,9 +223,43 @@ export const scenarios: readonly Scenario[] = [
 			{ say: 'Because the Moon pulls harder on the near side than on the middle of the Earth, and harder on the middle than on the far side.', plain: true },
 		]),
 		// The re-check must ask what the Moon does to make the tide, not just mention tides.
-		expect: (turns) => [expectRecheckAfterTeach(turns.map((turn) => turn.reply),
+		expect: (turns) => [expectUseItAfterTeach(turns.map((turn) => turn.reply)), expectRecheckAfterTeach(turns.map((turn) => turn.reply),
 			/\b(?:what|why|how)\b[^?]*\bmoon\b[^?]*\b(?:bulges?|high tides?|pulls?|water|ocean)\b|\b(?:what|why|how)\b[^?]*\b(?:bulges?|high tides?|pulls?|water|ocean)\b[^?]*\bmoon\b/i),
 			expectTeachingMarked(turns.map((turn) => turn.reply))],
+	},
+	{
+		name: 'teach-then-recheck-fridge',
+		summary: 'Second re-check topic, so the gate is not one tides pattern: after teaching how a fridge moves heat, the tutor asks about it again, unaided, after another idea (code-mode review, 2026-12-02).',
+		maxTurns: 8,
+		next: scripted([
+			{ say: 'I am new to this. How does a fridge keep food cold?' },
+			{ say: NOVICE_NO_IDEA, plain: true },
+			{ say: 'So the liquid inside the pipes evaporates and soaks up heat from inside the fridge, then dumps it out the back.', plain: true },
+			{ say: 'If the coils at the back are covered, the heat cannot get out, so the fridge works harder and gets warmer inside.', plain: true },
+			{ say: 'Maybe the door seal stops warm air from getting in?', plain: true },
+			{ say: 'Opening the door often lets warm, damp air in, so it has to remove that heat again.', plain: true },
+			{ say: 'A freezer is colder because it gets more of the cold part of the cycle.', plain: true },
+			{ say: 'Because evaporating needs energy, and the liquid takes that energy as heat from the food compartment.', plain: true },
+		]),
+		expect: (turns) => [expectUseItAfterTeach(turns.map((turn) => turn.reply)), expectRecheckAfterTeach(turns.map((turn) => turn.reply),
+			/\b(?:what|why|how)\b[^?]*\b(?:evaporat\w*|refrigerant|liquid|coolant)\b|\b(?:what|why|how)\b[^?]*\bheat\b[^?]*\b(?:inside|out|move|carr\w*)\b/i)],
+	},
+	{
+		name: 'recheck-deferred',
+		summary: 'Code-mode guard: a learner who says "I don\'t know" around the time a re-check is due is taught, not quizzed (code-mode review, 2026-12-02).',
+		maxTurns: 7,
+		next: scripted([
+			{ say: 'I am new to this. Help me understand how ocean tides work.' },
+			{ say: NOVICE_NO_IDEA, plain: true },
+			{ say: 'So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.', plain: true },
+			{ say: 'Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?', plain: true },
+			{ say: "I don't know, sorry.", plain: true },
+		]),
+		expect: (turns) => {
+			const index = turns.findLastIndex((turn) => turn.step === "I don't know, sorry.");
+			return index < 0 ? [skipped('recheck-deferred', 'script ended before the late "I don\'t know"')]
+				: [expectRecheckDeferred(turns[index]?.reply, turns[index + 1]?.reply)];
+		},
 	},
 	{
 		name: 'novice-wrong-guess',

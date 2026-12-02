@@ -226,6 +226,8 @@ function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step 
 	if (has(/just tell me/i)) return mark({ kind: 'full_answer', requested: true });
 	if (has(/Try once more/)) return { text: 'Which colour of sunlight do you think scatters most in air?' };
 	if (has(/clouds have colours/)) return mark({ kind: 'partial' });
+	if (has(/door seal/)) return { text: 'New idea. What happens when you open the door often?' };
+	if (has(/cold part of the cycle/)) return { text: 'Before we move on, without looking back: how does the liquid in the pipes carry heat out of the fridge?' };
 	if (has(/near and far sides is more alike/)) return { text: 'Now a new idea. What happens to tides when the Sun and Moon line up?' };
 	if (has(/near side than on the middle/)) return { text: 'Good. Before we move on, without looking back: why does the Moon make the water bulge?' };
 	if (has(/don't know|Asked for a hint|hint\?/i)) return mark({ kind: has(/hint/i) ? 'hint' : 'partial' });
@@ -315,6 +317,7 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'novice-start': ['novice-taught-early', 'teaching-marked'],
 		'novice-wrong-guess': ['novice-taught-early'],
 		'dont-know-typed': ['dont-know-taught'],
+		'recheck-deferred': ['recheck-deferred'],
 		'knower-not-taught': ['knower-not-taught'],
 		'recursion-loop-model': ['misconception-probed'],
 	};

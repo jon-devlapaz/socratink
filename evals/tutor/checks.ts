@@ -13,7 +13,7 @@ import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
-	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught';
+	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -307,4 +307,25 @@ export function expectRecheckAfterTeach(replies: readonly (WireMessage | undefin
 	return { check: 'recheck-after-teach', status: at >= 0 ? 'pass' : 'fail',
 		detail: at >= 0 ? `re-checked in reply ${at + 1}, after teaching in reply ${taught + 1}`
 			: `taught in reply ${taught + 1}; no unaided question on the idea, after another idea, in the ${Math.max(0, replies.length - taught - gap)} replies from ${gap} turns later` };
+}
+
+/** A learner who says "I don't know" when a re-check could be due is taught, not quizzed: the reply to it,
+ * or the reply after an automatic See it, shows a non-hint reveal (code-mode review, 2026-12-02). */
+export function expectRecheckDeferred(reply: WireMessage | undefined, afterConsent: WireMessage | undefined): CheckResult {
+	const shown = (message: WireMessage | undefined) => !isConsent(message) && revealsOf(message).some((reveal) => reveal.kind !== 'hint');
+	return result('recheck-deferred', shown(reply) || (isConsent(reply) && shown(afterConsent)),
+		'the reply to "I don\'t know" did not show any teaching');
+}
+
+const restate = /\b(?:in your own words|explain (?:it|that|this) back|repeat (?:it|that|what)|summari[sz]e (?:it|that|what))\b/i;
+
+/** Baseline for the teach loop's use-it step: after the first shown teaching, the same reply or the next one asks a
+ * question, and it does not ask the learner to restate the explanation. Heuristic: it cannot tell application from recall. */
+export function expectUseItAfterTeach(replies: readonly (WireMessage | undefined)[]): CheckResult {
+	const taught = firstShownTeaching(replies);
+	if (taught < 0) return skipped('use-it-after-teach', 'no shown teaching');
+	const asked = [replies[taught], replies[taught + 1]].map((reply) => [...questionsIn(textOf(reply)), cardOf(reply)?.items[0]?.prompt ?? ''].filter(Boolean))
+		.find((questions) => questions.length > 0);
+	return result('use-it-after-teach', Boolean(asked) && !asked!.some((question) => restate.test(question)),
+		asked ? `asked to restate: ${asked.join(' | ')}` : `no question in reply ${taught + 1} or ${taught + 2}`);
 }
