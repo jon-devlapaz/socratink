@@ -50,6 +50,10 @@ describe('looksLikeUnboxedChoices', () => {
 		['bold lettered choices, then a closing question', 'Where do you think that blue light is coming from?\n\n**A.** Sunlight bouncing off air molecules  \n**B.** The atmosphere re-emitting light  \n**C.** The atmosphere glowing on its own  \n**D.** Light reflected up from the oceans  \n\nWhich one do you think is right, and why?', true],
 		['lettered choices, then a closing question', 'Pick one:\nA. Recheck\nB. Resend\n\nWhich would you try first?', true],
 		['bold lettered choices', 'Pick one:\n**A)** Recheck\n**B)** Resend', true],
+		// Eval run 46754174449 (main, 2026-12-01): typed choices the check let through.
+		['bracketed lower-case choices after a question', 'Is the astronaut weightless?\n\n(a) Yes, no forces act  \n(b) No, the Moon still pulls a little', true],
+		['bold dash choices after a question', 'Do all coastlines get the same tides?\n\n- **Yes**: the Moon pulls on the whole Earth equally.\n- **No**: some places face the Moon.', true],
+		['dash list after a bold question', '**Does the water move toward the Moon?**\n\n- Yes, it piles up there\n- No, it stays level', true],
 		['lettered points, then a closing statement', 'Two cases:\nA. Recheck\nB. Resend\n\nBoth keep the request safe.', false],
 	]) {
 		it(name, () => assert.equal(looksLikeUnboxedChoices(text), expected));

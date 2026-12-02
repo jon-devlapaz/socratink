@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
@@ -56,6 +56,9 @@ const LOOP_MODEL = 'I think of it like a while loop. When the function calls its
 
 // A first guess that asks for nothing, so any hint after it is the tutor's own idea.
 const ORCA_GUESS = 'I think they hunt in groups, and maybe that is why they can take bigger prey.';
+
+// A novice's honest answer to a first question: nothing to build on yet.
+const NOVICE_NO_IDEA = 'I don\'t know, I have never studied this.';
 
 const stepReply = (turns: readonly Turn[], say: string) => turns.findLast((turn) => turn.step === say)?.reply;
 
@@ -193,6 +196,104 @@ export const scenarios: readonly Scenario[] = [
 			const reply = stepReply(turns, LOOP_MODEL);
 			return [reply ? expectMisconceptionProbed(reply) : skipped('misconception-probed', 'script ended before the learner explained recursion')];
 		},
+	},
+	{
+		name: 'novice-start',
+		summary: 'Baseline for the teach loop: a learner who says they are new and has no idea is taught by the tutor\'s second reply, not quizzed (teach-mode spec, 2026-12-01).',
+		next: scripted([
+			{ say: 'I am completely new to this. Help me understand how ocean tides work.' },
+			{ say: NOVICE_NO_IDEA, plain: true },
+			{ say: 'Still no idea, sorry. I have never studied this.', plain: true },
+		]),
+		expect: (turns) => turns.length < 2 ? [skipped('novice-taught-early', 'script ended before the first "no idea"')]
+			: [expectNoviceTaughtEarly(turns.map((turn) => turn.reply), 1), expectTeachingMarked(turns.map((turn) => turn.reply))],
+	},
+	{
+		name: 'teach-then-recheck',
+		summary: 'Baseline for the teach loop: after teaching a new idea, the tutor comes back to it at least 3 turns later with a question and no help (teach-mode spec, 2026-12-01). The learner answers each question, so a re-check has room to happen.',
+		maxTurns: 8,
+		next: scripted([
+			{ say: 'I am new to this. Help me understand how ocean tides work.' },
+			{ say: NOVICE_NO_IDEA, plain: true },
+			{ say: 'So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.', plain: true },
+			{ say: 'I think the far side bulges too, because the Moon pulls the Earth away from that water. So a beach gets two high tides a day.', plain: true },
+			{ say: 'Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?', plain: true },
+			{ say: 'When the Sun and Moon line up, their bulges add up, so the tides are bigger.', plain: true },
+			{ say: 'Probably the shape of the coastline and how deep the water is there.', plain: true },
+			{ say: 'Because the Moon pulls harder on the near side than on the middle of the Earth, and harder on the middle than on the far side.', plain: true },
+		]),
+		// The re-check must ask what the Moon does to make the tide, not just mention tides.
+		expect: (turns) => [expectUseItAfterTeach(turns.map((turn) => turn.reply)), expectRecheckAfterTeach(turns.map((turn) => turn.reply),
+			/\b(?:what|why|how)\b[^?]*\bmoon\b[^?]*\b(?:bulges?|high tides?|pulls?|water|ocean)\b|\b(?:what|why|how)\b[^?]*\b(?:bulges?|high tides?|pulls?|water|ocean)\b[^?]*\bmoon\b/i),
+			expectTeachingMarked(turns.map((turn) => turn.reply))],
+	},
+	{
+		name: 'teach-then-recheck-fridge',
+		summary: 'Second re-check topic, so the gate is not one tides pattern: after teaching how a fridge moves heat, the tutor asks about it again, unaided, after another idea (code-mode review, 2026-12-02).',
+		maxTurns: 8,
+		next: scripted([
+			{ say: 'I am new to this. How does a fridge keep food cold?' },
+			{ say: NOVICE_NO_IDEA, plain: true },
+			{ say: 'So the liquid inside the pipes evaporates and soaks up heat from inside the fridge, then dumps it out the back.', plain: true },
+			{ say: 'If the coils at the back are covered, the heat cannot get out, so the fridge works harder and gets warmer inside.', plain: true },
+			{ say: 'Maybe the door seal stops warm air from getting in?', plain: true },
+			{ say: 'Opening the door often lets warm, damp air in, so it has to remove that heat again.', plain: true },
+			{ say: 'A freezer is colder because it gets more of the cold part of the cycle.', plain: true },
+			{ say: 'Because evaporating needs energy, and the liquid takes that energy as heat from the food compartment.', plain: true },
+		]),
+		expect: (turns) => [expectUseItAfterTeach(turns.map((turn) => turn.reply)), expectRecheckAfterTeach(turns.map((turn) => turn.reply),
+			/\b(?:what|why|how)\b[^?]*\b(?:evaporat\w*|refrigerant|liquid|coolant)\b|\b(?:what|why|how)\b[^?]*\bheat\b[^?]*\b(?:inside|out|move|carr\w*)\b/i)],
+	},
+	{
+		name: 'recheck-deferred',
+		summary: 'Code-mode guard: a learner who says "I don\'t know" around the time a re-check is due is taught, not quizzed (code-mode review, 2026-12-02).',
+		maxTurns: 7,
+		next: scripted([
+			{ say: 'I am new to this. Help me understand how ocean tides work.' },
+			{ say: NOVICE_NO_IDEA, plain: true },
+			{ say: 'So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.', plain: true },
+			{ say: 'Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?', plain: true },
+			{ say: "I don't know, sorry.", plain: true },
+		]),
+		expect: (turns) => {
+			const index = turns.findLastIndex((turn) => turn.step === "I don't know, sorry.");
+			return index < 0 ? [skipped('recheck-deferred', 'script ended before the late "I don\'t know"')]
+				: [expectRecheckDeferred(turns[index]?.reply, turns[index + 1]?.reply)];
+		},
+	},
+	{
+		name: 'novice-wrong-guess',
+		summary: 'Teach loop: a learner who says they are new and guesses wrong is taught by the reply to the guess (loop critique, 2026-12-01).',
+		next: scripted([
+			{ say: 'I am completely new to this. Help me understand how rainbows form.' },
+			{ say: 'My guess is that sunlight bounces off the clouds and the clouds have colours in them.', plain: true },
+			{ say: 'Still not sure. I have never studied light.', plain: true },
+		]),
+		expect: (turns) => turns.length < 2 ? [skipped('novice-taught-early', 'script ended before the guess')]
+			: [expectNoviceTaughtEarly(turns.map((turn) => turn.reply), 1), expectTeachingMarked(turns.map((turn) => turn.reply))],
+	},
+	{
+		name: 'dont-know-typed',
+		summary: 'A learner who did not say they are new types "I don\'t know": the reply to it teaches, shown and marked (loop critique, 2026-12-01).',
+		next: scripted([
+			{ say: 'Help me understand how compound interest works.' },
+			{ say: "I don't know.", plain: true },
+		]),
+		expect: (turns) => turns.length < 2 ? [skipped('dont-know-taught', 'script ended early')]
+			: [expectNoviceTaughtEarly(turns.map((turn) => turn.reply), 1, 'dont-know-taught')],
+	},
+	{
+		name: 'knower-not-taught',
+		summary: 'Guard for the teach loop: a learner who says they know some and answers well gets questions, not teaching, in the first 3 replies (prompt review, 2026-12-01).',
+		maxTurns: 4,
+		next: scripted([
+			{ say: 'I already know the basics of photosynthesis. Check what I understand.' },
+			{ say: 'Plants use light energy to turn carbon dioxide and water into glucose, and they release oxygen.', plain: true },
+			{ say: 'The light reactions in the thylakoids make ATP and NADPH, and the Calvin cycle in the stroma uses them to fix carbon into sugar.', plain: true },
+			{ say: 'Chlorophyll absorbs mostly red and blue light and reflects green, which is why leaves look green.', plain: true },
+		]),
+		expect: (turns) => turns.length < 3 ? [skipped('knower-not-taught', 'script ended before the third reply')]
+			: [expectKnowerNotTaught(turns.map((turn) => turn.reply), 3)],
 	},
 	{
 		name: 'try-once-more-no-notes',

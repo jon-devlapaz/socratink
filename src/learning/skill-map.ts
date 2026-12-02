@@ -229,7 +229,9 @@ const recognitionOnly = 2;
  * placement sets a starting level of at most 3 and a failed review lowers one step. */
 function step(room: Progress, check: Check, counts: boolean, unhelped: boolean): void {
 	if (check.kind === 'placement') {
-		room.level = Math.max(room.level, placementLevel[check.result]) as Level;
+		// A diagnostic answer given right after the tutor explained the idea shows recognition, not a start at 3.
+		const placed = check.aided ? Math.min(placementLevel[check.result], recognitionOnly) : placementLevel[check.result];
+		room.level = Math.max(room.level, placed) as Level;
 		return;
 	}
 	if (check.dontKnow) {
