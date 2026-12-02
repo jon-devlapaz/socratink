@@ -2,7 +2,7 @@ import type { Context } from '@earendil-works/chord/context';
 import type { ContextEdit, Conversation, Cursor } from '@earendil-works/pi-durable';
 import { formatQuestionnaireAnswers, parseQuestionnaireDefinition, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../../reveal.ts';
-import { asksForAnswer, revealCue } from '../../learning/mark-reveal.ts';
+import { asksForAnswer, revealCue, saysNoIdea } from '../../learning/mark-reveal.ts';
 import { inputKind, type ProductMessage, type Snapshot } from './contract.ts';
 
 export const tryOnceMoreCorrection = 'The learner chose Try once more. Ask one short, open-ended question about the exact situation in their last substantive message. Ask them what their own idea predicts in that situation. Do not switch topics or examples. Use only the question, ending with a question mark. Give no new facts, hints, options, preface, or comment about the choice. Do not use tools.';
@@ -47,7 +47,7 @@ export async function rejectedTryOnceMoreEdits(root: Conversation, previous: Sna
 }
 
 function protectedReveal(message: ProductMessage, permission: boolean): RevealDefinition | undefined {
-	// The learner chose See it or asked for the answer in words, so no card stands between
+	// The learner chose See it, asked for the answer in words, or said they have no idea, so no card stands between
 	// them and the next reveal, even when the tutor renames its target.
 	if (permission) return undefined;
 	const reveals = [
@@ -77,7 +77,7 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 		if (message.role === 'user') {
 			const card = pending ? consentCard(pending) : undefined;
 			permission = (card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]))
-				|| asksForAnswer(message.text);
+				|| asksForAnswer(message.text) || saysNoIdea(message.text);
 			pending = undefined;
 			return [message];
 		}
