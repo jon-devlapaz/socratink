@@ -13,7 +13,7 @@ import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
-	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach';
+	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -307,6 +307,22 @@ export function expectRecheckAfterTeach(replies: readonly (WireMessage | undefin
 	return { check: 'recheck-after-teach', status: at >= 0 ? 'pass' : 'fail',
 		detail: at >= 0 ? `re-checked in reply ${at + 1}, after teaching in reply ${taught + 1}`
 			: `taught in reply ${taught + 1}; no unaided question on the idea, after another idea, in the ${Math.max(0, replies.length - taught - gap)} replies from ${gap} turns later` };
+}
+
+/** The code-owned re-check happened: on a turn where Socratink's code asked for it, at least `gap` turns after the
+ * first shown teaching, the reply asks a question and shows no teaching or consent card. It reads what code recorded,
+ * not the wording, so it cannot tell whether the question is on the taught idea: read those replies by hand. */
+export function expectRecheckAsked(turns: readonly { reply: WireMessage | undefined; codeStep?: 'recheck' }[], gap = 3): CheckResult {
+	const replies = turns.map((turn) => turn.reply);
+	const taught = firstShownTeaching(replies);
+	if (taught < 0) return skipped('recheck-asked', 'no shown teaching');
+	const issued = turns.flatMap((turn, index) => turn.codeStep === 'recheck' && index >= taught + gap ? [index] : []);
+	const asked = issued.find((index) => revealsOf(replies[index]).length === 0 && !isConsent(replies[index])
+		&& [...questionsIn(textOf(replies[index])), cardOf(replies[index])?.items[0]?.prompt ?? ''].some(Boolean));
+	return { check: 'recheck-asked', status: asked === undefined ? 'fail' : 'pass',
+		detail: asked !== undefined ? `re-check asked in reply ${asked + 1}, after teaching in reply ${taught + 1}`
+			: issued.length ? `Socratink asked for a re-check on turn(s) ${issued.map((index) => index + 1).join(', ')}, and each reply taught or asked nothing`
+				: `taught in reply ${taught + 1}; Socratink never asked for a re-check in ${turns.length} turns` };
 }
 
 /** A learner who says "I don't know" when a re-check could be due is taught, not quizzed: the reply to it,

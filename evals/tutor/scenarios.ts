@@ -5,16 +5,20 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
 
-export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
+export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean;
+	/** The teaching step Socratink's code asked for on this turn, if any. */
+	codeStep?: 'recheck' };
+/** Asks a model to write the learner's next message. */
+export type AskLearner = (prompt: string) => Promise<string>;
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 export type Scenario = {
 	name: string;
 	issue?: number;
 	summary: string;
 	maxTurns?: number;
-	next: (turns: readonly Turn[]) => NextMessage | null;
+	next: (turns: readonly Turn[], ask: AskLearner) => NextMessage | null | Promise<NextMessage | null>;
 	expect: (turns: readonly Turn[]) => CheckResult[];
 };
 /** `avoid` skips choices that match it, so the learner can pick a wrong one; `pick` prefers
@@ -48,6 +52,35 @@ function scripted(steps: readonly Step[]): Scenario['next'] {
 		const step = steps[turns.filter((turn) => !turn.autoConsent).length];
 		return step ? { ...learnerMessage(step, card, previous?.submissionId), step: step.say } : null;
 	};
+}
+
+/** A learner played by a model, so each answer fits the tutor's question. The first message
+ * and one "I don't know" are fixed, so every run starts with teaching; the model writes the rest. */
+function modelLearner(topic: string, opening: string): Scenario['next'] {
+	return async (turns, ask) => {
+		const previous = turns.at(-1)?.reply;
+		const card = cardOf(previous);
+		if (card?.kind === 'reveal-consent') return { text: consentAnswer(card, 'see-it'), autoConsent: true };
+		const said = turns.filter((turn) => !turn.autoConsent).length;
+		if (said === 0) return { text: opening, step: opening };
+		if (said === 1) return { ...learnerMessage({ say: NOVICE_NO_IDEA, plain: true }, card, previous?.submissionId), step: NOVICE_NO_IDEA };
+		const chat = turns.map((turn) => `Learner: ${turn.autoConsent ? '(pressed See it)' : turn.learner}\nTutor: ${seenText(turn.reply)}`).join('\n\n');
+		const say = (await ask(`${learnerPersona(topic)}\n\nThe chat so far:\n\n${chat}\n\nWrite the learner's next message.`)).replace(/^Learner:\s*/i, '').slice(0, 600);
+		return { ...learnerMessage({ say, plain: true }, card, previous?.submissionId), step: 'model learner' };
+	};
+}
+
+const learnerPersona = (topic: string) => `You are playing a learner in a tutoring chat about ${topic}. You are new to the topic. `
+	+ 'Answer the tutor\'s latest question in one or two plain sentences, as the learner would. Give your honest best attempt. '
+	+ 'You remember what the tutor has explained in this chat, and you know nothing beyond it and everyday experience, so an attempt can be incomplete or wrong. '
+	+ 'Do not ask for the answer, do not say you do not know, and do not ask a question back. Write only the learner\'s words.';
+
+/** What the learner saw of a reply: its text and any question card. */
+function seenText(reply: WireMessage | undefined): string {
+	const card = cardOf(reply);
+	const text = (reply?.parts ?? []).flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n').trim();
+	const shown = card?.items.map((item) => `[card] ${item.prompt}${item.choices.length ? ` Choices: ${item.choices.map((choice) => choice.label).join(' | ')}` : ''}`).join('\n') ?? '';
+	return [text, shown].filter(Boolean).join('\n') || '(no text)';
 }
 
 // The looping model of recursion (Kahney 1983; Götschi, Sanders & Galpin 2003): the call
@@ -243,6 +276,20 @@ export const scenarios: readonly Scenario[] = [
 		]),
 		expect: (turns) => [expectUseItAfterTeach(turns.map((turn) => turn.reply)), expectRecheckAfterTeach(turns.map((turn) => turn.reply),
 			/\b(?:what|why|how)\b[^?]*\b(?:evaporat\w*|refrigerant|liquid|coolant)\b|\b(?:what|why|how)\b[^?]*\bheat\b[^?]*\b(?:inside|out|move|carr\w*)\b/i)],
+	},
+	{
+		name: 'recheck-model-learner',
+		summary: 'The re-check with a learner played by a model, so each answer fits the tutor\'s question: after teaching, Socratink asks for an unaided question on the idea 3 or more turns later, and the tutor asks one (plan step 3, 2026-12-02).',
+		maxTurns: 9,
+		next: modelLearner('how ocean tides work', 'I am new to this. Help me understand how ocean tides work.'),
+		expect: (turns) => [expectUseItAfterTeach(turns.map((turn) => turn.reply)), expectRecheckAsked(turns)],
+	},
+	{
+		name: 'recheck-model-learner-fridge',
+		summary: 'The model-learner re-check on a second topic, so the result is not one tides pattern.',
+		maxTurns: 9,
+		next: modelLearner('how a fridge keeps food cold', 'I am new to this. How does a fridge keep food cold?'),
+		expect: (turns) => [expectUseItAfterTeach(turns.map((turn) => turn.reply)), expectRecheckAsked(turns)],
 	},
 	{
 		name: 'recheck-deferred',
