@@ -187,6 +187,12 @@ test('See it shows the next reveal even when the tutor renames its target', asyn
 	assert.match(seen.reply.parts.filter((p) => p.type === 'text').map((p) => p.text).join(''), /The answer is 42\./);
 }));
 
+test('a worked example after "I don\'t know" shows with no See it card (teach loop, paired run 46769907670)', async () => fixture(async (f) => {
+	const shown = await f.turn("I don't know, I have never studied this.", 'worked_example', protectedText);
+	assert.equal(questionnaireFromParts(shown.reply.parts), undefined, 'a learner with no idea is taught, not asked to consent');
+	assert.match(shown.reply.parts.filter((p) => p.type === 'text').map((p) => p.text).join(''), /The answer is 42\./);
+}));
+
 test('prose that answers a no-text correction never reaches the browser, live or settled', async () => fixture(async (f) => {
 	const question = 'What color would the sky look on the Moon?';
 	const note = 'Your last reply only asked a question and supplied no target content, so no reveal was marked.';
