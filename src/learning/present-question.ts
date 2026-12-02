@@ -32,7 +32,9 @@ export function looksLikeUnboxedChoices(text: string): boolean {
 	const lettered = list.filter((line) => letteredItem.test(line)).length;
 	if (lettered >= 2) return true;
 	if (list.length < 2 || list.length > 8) return false;
-	return /\b(?:which|choose|pick|select|would you rather|do you want)\b/i.test(lines.slice(0, start).join('\n'));
+	// A list straight after a question reads as its answers (eval run 46754174449: "- **Yes** — ...").
+	const lead = lines.slice(0, start).filter((line) => line.trim() !== '').at(-1) ?? '';
+	return /\?[*_"'”’)]*\s*$/u.test(lead) || /\b(?:which|choose|pick|select|would you rather|do you want)\b/i.test(lines.slice(0, start).join('\n'));
 }
 
 /** Text without the choice list it ends on, when that list reads as a question's choices. */
@@ -43,9 +45,9 @@ export function withoutListedChoices(text: string): string {
 	return lines.join('\n').trimEnd();
 }
 
-// Letters may be bold or italic: "**A.**", "*B)*".
-const letteredItem = /^( {0,3})(?:\*\*|__|\*|_)?[A-H][.)](?:\*\*|__|\*|_)?[ \t]+\S/;
-const listItem = /^( {0,3})(?:(?:\*\*|__|\*|_)?[A-H][.)](?:\*\*|__|\*|_)?|[-*+]|\d{1,9}[.)])[ \t]+\S/;
+// Letters may be bold or italic, lower case, or in brackets: "**A.**", "*B)*", "(a)".
+const letteredItem = /^( {0,3})(?:\*\*|__|\*|_)?(?:[A-Ha-h][.)]|\([A-Ha-h]\))(?:\*\*|__|\*|_)?[ \t]+\S/;
+const listItem = /^( {0,3})(?:(?:\*\*|__|\*|_)?(?:[A-Ha-h][.)]|\([A-Ha-h]\))(?:\*\*|__|\*|_)?|[-*+]|\d{1,9}[.)])[ \t]+\S/;
 
 export function presentQuestionRetryReason(input: {
 	readonly toolCalls: readonly { tool: string; isError: boolean }[];

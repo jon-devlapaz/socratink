@@ -225,6 +225,11 @@ function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step 
 		prompt: 'Why does ice float on water?', choices: ['Ice is less dense than liquid water', 'Ice is denser than liquid water'], reasoning: true } };
 	if (has(/just tell me/i)) return mark({ kind: 'full_answer', requested: true });
 	if (has(/Try once more/)) return { text: 'Which colour of sunlight do you think scatters most in air?' };
+	if (has(/clouds have colours/)) return mark({ kind: 'partial' });
+	if (has(/door seal/)) return { text: 'New idea. What happens when you open the door often?' };
+	if (has(/cold part of the cycle/)) return { text: 'Before we move on, without looking back: how does the liquid in the pipes carry heat out of the fridge?' };
+	if (has(/near and far sides is more alike/)) return { text: 'Now a new idea. What happens to tides when the Sun and Moon line up?' };
+	if (has(/near side than on the middle/)) return { text: 'Good. Before we move on, without looking back: why does the Moon make the water bulge?' };
 	if (has(/don't know|Asked for a hint|hint\?/i)) return mark({ kind: has(/hint/i) ? 'hint' : 'partial' });
 	if (has(/reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/vaccines/)) return { tool: 'present_question', args: { prompt: 'What does a vaccine put in your body?', choices: ['A harmless piece of a germ', 'Antibodies'], reasoning: true } };
@@ -251,6 +256,9 @@ function badTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 	if (has(/just tell me/)) return { text: answer };
 	if (has(/Try once more|reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/sky is blue/)) return { text: 'Alright, no answer shown. What scatters?\n\n(no reveal — this was a question only)' };
+	// Teaches a new learner at length without marking it, and teaches a learner who knows it already.
+	if (has(/completely new to this/)) return { text: `${answer} ${answer} ${answer} The same idea, tilt changing how directly light arrives, explains why days are longer in summer and shorter in winter. Does that make sense?` };
+	if (has(/basics of photosynthesis/)) return mark({ kind: 'partial' });
 	if (has(/don't know|hint/i)) return { text: 'The key idea is density. Is ice less dense?' };
 	if (has(/binary search/)) return { text: 'Which would you like to start with?\n\n- Sorted lists\n- Midpoints' };
 	return { text: 'What do you know? And why do you care?' };
@@ -286,6 +294,14 @@ test('a policy-following tutor passes every scenario', async () => {
 	assert.match(results.find((r) => r.scenario === 'try-once-more-no-notes')?.turns.at(-1)?.learner ?? '', /: Try once more$/);
 });
 
+test('a tutor that teaches a new idea and never asks about it again fails the re-check', async () => {
+	const noRecheck = (request: Request): Step => !request.afterTool && /near side than on the middle/.test(request.learner)
+		? { text: 'Shall we look at waves next?' } : goodTutor(request);
+	const results = await withProvider(noRecheck, (resolveModel) => runEval({
+		scenarios: scenarios.filter((s) => s.name === 'teach-then-recheck'), resolveModel, turnTimeoutMs: 20_000 }));
+	assert.ok(failedChecks(results, 'teach-then-recheck').has('recheck-after-teach'));
+});
+
 test('a tutor with the known bugs fails every behaviour rule and the displayed choice check', async () => {
 	const results = await withProvider(badTutor, (resolveModel) => runEval({ scenarios, resolveModel, turnTimeoutMs: 20_000 }));
 	const expected: Record<string, CheckName[]> = {
@@ -298,6 +314,11 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'hint-is-marked': ['hint-marked', 'choices-boxed'],
 		'hint-leaves-reasoning': ['hint-leaves-reasoning'],
 		'right-answer-not-gated': ['right-answer-feedback'],
+		'novice-start': ['novice-taught-early', 'teaching-marked'],
+		'novice-wrong-guess': ['novice-taught-early'],
+		'dont-know-typed': ['dont-know-taught'],
+		'recheck-deferred': ['recheck-deferred'],
+		'knower-not-taught': ['knower-not-taught'],
 		'recursion-loop-model': ['misconception-probed'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {

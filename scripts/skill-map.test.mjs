@@ -165,6 +165,11 @@ describe('deriveMap: level evidence', () => {
 		assert.equal(level([check('base-case', 1, { kind: 'placement' }), check('base-case', 2, { kind: 'placement' })]), 3);
 	});
 
+	it('an aided placement shows recognition, not a start at 3', () => {
+		assert.equal(level([check('base-case', 1, { kind: 'placement', aided: true })]), 2);
+		assert.equal(level([check('base-case', 1, { kind: 'placement', aided: true, result: 'wrong' })]), 1);
+	});
+
 	it('placement checks never count toward level 4', () => {
 		const placements = [1, 2, 3, 4].map((turn) => check('base-case', turn, { kind: 'placement' }));
 		assert.equal(level([...placements, check('base-case', 5)]), 3);
