@@ -147,8 +147,8 @@ function withRoute(source: AssistantMessageEventStream, route: (message: Assista
 		const result = await source.result();
 		const used = result.usage;
 		// A provider that reports no usage leaves the turn's log line without counts.
-		if (used.input + used.output + used.cacheRead > 0) {
-			try { onTokens?.({ input: used.input, output: used.output, cacheRead: used.cacheRead, reasoning: used.reasoning ?? 0 }); }
+		if (used.totalTokens > 0 || used.input + used.output + used.cacheRead + used.cacheWrite > 0) {
+			try { onTokens?.({ input: used.input, output: used.output, cacheRead: used.cacheRead, cacheWrite: used.cacheWrite, reasoning: used.reasoning ?? 0 }); }
 			catch { /* A log callback never fails the reply. */ }
 		}
 		output.end(annotate(result));

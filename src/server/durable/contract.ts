@@ -22,8 +22,8 @@ export type ModelConfig = ModelSelection & {
 	/** Set when the model is called through OpenAI's Responses API. */
 	api?: 'openai-responses'; reasoningEffort?: ReasoningEffort;
 };
-/** Tokens of every model call in one turn. `output` includes `reasoning`. */
-export type TurnTokens = { input: number; output: number; cacheRead: number; reasoning: number };
+/** Tokens of every model call in one turn. `input` excludes the cached counts; `output` includes `reasoning`. */
+export type TurnTokens = { input: number; output: number; cacheRead: number; cacheWrite: number; reasoning: number };
 type Outcome = 'completed' | 'failed' | 'aborted';
 export type ProductTool = {
 	id: string; name: string; input: Record<string, unknown>; output?: string; isError?: boolean; state: 'running' | 'done';

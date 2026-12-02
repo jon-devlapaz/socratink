@@ -249,7 +249,7 @@ test('a tutor model named by the setting goes through the Responses API with its
 		assert.equal((requests[0]?.body.reasoning as { effort?: string }).effort, 'low');
 		assert.equal(Array.isArray(requests[0]?.body.tools) && requests[0].body.tools.length > 0, true, 'the tutor keeps its tools');
 		assert.equal(turns[0]?.status, 'completed');
-		assert.deepEqual(turns[0]?.tokens, { input: 20, output: 30, cacheRead: 100, reasoning: 10 });
+		assert.deepEqual(turns[0]?.tokens, { input: 20, output: 30, cacheRead: 100, cacheWrite: 0, reasoning: 10 });
 	} finally {
 		await engine.close();
 		server.close();

@@ -235,7 +235,8 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 		return undefined;
 	}, (config) => { modelId = config.modelId; }, (used) => {
 		tokens = { input: (tokens?.input ?? 0) + used.input, output: (tokens?.output ?? 0) + used.output,
-			cacheRead: (tokens?.cacheRead ?? 0) + used.cacheRead, reasoning: (tokens?.reasoning ?? 0) + used.reasoning };
+			cacheRead: (tokens?.cacheRead ?? 0) + used.cacheRead, cacheWrite: (tokens?.cacheWrite ?? 0) + used.cacheWrite,
+			reasoning: (tokens?.reasoning ?? 0) + used.reasoning };
 	});
 	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }));
 	const feedback = await feedbackExtension(id);
