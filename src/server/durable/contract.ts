@@ -1,3 +1,4 @@
+import type { ReasoningEffort } from '../../config/chat-model.ts';
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
@@ -18,7 +19,11 @@ export type ModelConfig = ModelSelection & {
 	apiKey?: string; baseUrl?: string; reasoning?: boolean; contextWindow?: number; maxTokens?: number;
 	/** Models the gateway tries in order when the primary model fails. */
 	fallbackModelIds?: readonly string[];
+	/** Set when the model is called through OpenAI's Responses API. */
+	api?: 'openai-responses'; reasoningEffort?: ReasoningEffort;
 };
+/** Tokens of every model call in one turn. `input` excludes the cached counts; `output` includes `reasoning`. */
+export type TurnTokens = { input: number; output: number; cacheRead: number; cacheWrite: number; reasoning: number };
 type Outcome = 'completed' | 'failed' | 'aborted';
 export type ProductTool = {
 	id: string; name: string; input: Record<string, unknown>; output?: string; isError?: boolean; state: 'running' | 'done';
@@ -33,6 +38,7 @@ export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;
 	status: Outcome | 'interrupted' | 'error' | 'unsettled';
 	providerStatus?: number;
+	tokens?: TurnTokens;
 };
 /** What a failure log may name: never learner text or the raw conversation id. */
 export type FailureDetail = { conversationId: string; submissionId?: string; model?: string; providerStatus?: number };

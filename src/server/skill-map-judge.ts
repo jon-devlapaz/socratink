@@ -1,4 +1,3 @@
-import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
@@ -6,7 +5,7 @@ import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
-import { operatorApiModel } from './durable/provider.ts';
+import { operatorComplete } from './durable/provider.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -101,11 +100,10 @@ function questionOf(message: ProductMessage): string {
 
 /** One plain completion on the conversation's model, for the map and grade calls. */
 export function completeWith(config: ModelConfig): Complete {
-	const model = operatorApiModel(config);
 	return async (prompt) => {
-		const reply = await openAICompletionsApi().streamSimple(model,
+		const reply = await operatorComplete(config,
 			normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
-			{ apiKey: config.apiKey, maxTokens: model.maxTokens, signal: AbortSignal.timeout(60_000) }).result();
+			{ signal: AbortSignal.timeout(60_000) });
 		// The provider's reason, never the prompt: the app logs only that a judge call failed.
 		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
 			throw new Error(`The skill map call did not complete (${reply.stopReason}: ${reply.errorMessage ?? 'no reason given'}).`);

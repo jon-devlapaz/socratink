@@ -38,5 +38,6 @@ export function logTurn(turn: TurnRecord): void {
 	console.log(JSON.stringify({ event: 'socratink_turn', route: appConfig.chatAgentPath,
 		session: sessionHash(turn.conversationId),
 		submission: turn.submissionId, model: turn.model ?? null, latencyMs: turn.latencyMs, status: turn.status,
-		...(error ? { error } : {}), ...(turn.providerStatus ? { providerStatus: turn.providerStatus } : {}) }));
+		...(error ? { error } : {}), ...(turn.providerStatus ? { providerStatus: turn.providerStatus } : {}),
+		...(turn.tokens ? { tokens: turn.tokens } : {}) }));
 }

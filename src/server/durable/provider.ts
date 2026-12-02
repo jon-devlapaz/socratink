@@ -4,21 +4,23 @@ import {
 	type Model, type SimpleStreamOptions, type StreamOptions,
 } from '@earendil-works/pi-ai';
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
+import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
 import { appConfig } from '../../config/app.config.ts';
 import { modelRouteFromMetadata, routingFromHeaders, type ModelRouteRecord } from '../../config/model-route.ts';
-import type { EngineOptions, ModelConfig, ModelSelection } from './contract.ts';
+import type { EngineOptions, ModelConfig, ModelSelection, TurnTokens } from './contract.ts';
 
 export const modelRef = { provider: 'socratink', modelId: 'selected' };
 type RoutedMessage = AssistantMessage & { socratinkRoute?: ModelRouteRecord };
 
 /** Each conversation owns its resolver; keys never enter model history.
- * onResolved sees each resolved config, for logs; it must not keep the key. */
+ * onResolved sees each resolved config, for logs; it must not keep the key.
+ * onTokens sees the token counts of each finished model call. */
 export function conversationModels(options: EngineOptions, conversationId: string,
-	selection: () => Promise<ModelSelection | undefined>, onResolved?: (config: ModelConfig) => void) {
+	selection: () => Promise<ModelSelection | undefined>, onResolved?: (config: ModelConfig) => void,
+	onTokens?: (tokens: TurnTokens) => void) {
 	const models = createModels();
-	const compatible = openAICompletionsApi();
-	let current: { config: ModelConfig; model: Model<'openai-completions'> } | undefined;
+	let current: { config: ModelConfig; model: OperatorModel } | undefined;
 	const catalogModel = openaiProvider().getModels().find((model) => model.id === 'gpt-5-nano');
 	if (!catalogModel) throw new Error('The installed Pi catalog lacks the bootstrap model.');
 	function select(config: ModelConfig): NonNullable<typeof current> {
@@ -29,7 +31,10 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 		const selected = current;
 		let route: ModelRouteRecord | undefined;
 		let fallbackAttempts = 0;
+		const effort = selected.config.api === 'openai-responses' ? selected.config.reasoningEffort : undefined;
 		const options = { ...request, apiKey: selected.config.apiKey,
+			// The Responses API reads `reasoningEffort` in stream and `reasoning` in streamSimple.
+			...(effort ? { reasoningEffort: effort, reasoning: effort } : {}),
 			maxTokens: Math.min(request?.maxTokens ?? selected.model.maxTokens, selected.model.maxTokens),
 			onPayload: async (params: unknown, model: Model<Api>) => {
 				const next = (await request?.onPayload?.(params, model)) ?? params;
@@ -69,37 +74,56 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 		api: {
 			stream: (_model, context, request) => {
 				const resolved = requestOptions(request);
-				return withRoute(compatible.stream(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey);
+				return withRoute(operatorApi(resolved.selected.model).stream(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens);
 			},
 			streamSimple: (_model, context, request) => {
 				const resolved = requestOptions(request);
-				return withRoute(compatible.streamSimple(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey);
+				return withRoute(operatorApi(resolved.selected.model).streamSimple(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens);
 			},
 		},
 	}));
 	return models;
 }
 
-/** The OpenAI-compatible model Pi calls for a resolved operator config. Refuses a
+type OperatorModel = Model<'openai-completions'> | Model<'openai-responses'>;
+
+/** The model Pi calls for a resolved operator config: OpenAI-compatible chat
+ * completions, or OpenAI's Responses API when the config names it. Refuses a
  * config without the operator provider, endpoint and limits. */
-export function operatorApiModel(config: ModelConfig): Model<'openai-completions'> {
+function operatorApiModel(config: ModelConfig): OperatorModel {
 	if (config.provider !== 'jon-local' || !config.baseUrl || !config.contextWindow || !config.maxTokens) {
 		throw new Error('The operator model requires its configured endpoint and limits.');
 	}
-	return {
-		id: config.modelId, name: config.modelId, api: 'openai-completions',
+	const model = {
+		id: config.modelId, name: config.modelId,
 		provider: config.provider, baseUrl: config.baseUrl, reasoning: config.reasoning ?? false,
-		compat: { supportsReasoningEffort: config.baseUrl === appConfig.vercelAiGatewayBaseUrl },
-		input: ['text'], contextWindow: config.contextWindow, maxTokens: config.maxTokens,
+		input: ['text' as const], contextWindow: config.contextWindow, maxTokens: config.maxTokens,
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 	};
+	if (config.api === 'openai-responses') return { ...model, api: 'openai-responses' };
+	return { ...model, api: 'openai-completions',
+		compat: { supportsReasoningEffort: config.baseUrl === appConfig.vercelAiGatewayBaseUrl } };
+}
+
+/** The Pi transport that matches an operator model. */
+function operatorApi(model: OperatorModel) {
+	return model.api === 'openai-responses' ? openAIResponsesApi() : openAICompletionsApi();
+}
+
+/** One plain call on an operator config, with its key and reasoning effort. */
+export function operatorComplete(config: ModelConfig, context: Parameters<ReturnType<typeof operatorApi>['streamSimple']>[1],
+	request: Pick<SimpleStreamOptions, 'signal' | 'onResponse'>) {
+	const model = operatorApiModel(config);
+	return operatorApi(model).streamSimple(model, context, { ...request, apiKey: config.apiKey, maxTokens: model.maxTokens,
+		...(config.api === 'openai-responses' && config.reasoningEffort ? { reasoning: config.reasoningEffort } : {}) }).result();
 }
 
 export function messageRoute(message: Message): ModelRouteRecord | undefined {
 	return message.role === 'assistant' ? modelRouteFromMetadata((message as RoutedMessage).socratinkRoute) : undefined;
 }
 
-function withRoute(source: AssistantMessageEventStream, route: (message: AssistantMessage) => ModelRouteRecord | undefined, apiKey: string | undefined) {
+function withRoute(source: AssistantMessageEventStream, route: (message: AssistantMessage) => ModelRouteRecord | undefined, apiKey: string | undefined,
+	onTokens?: (tokens: TurnTokens) => void) {
 	const output = createAssistantMessageEventStream();
 	const redact = credentialRedactor(apiKey);
 	const annotate = (message: AssistantMessage): RoutedMessage => {
@@ -120,7 +144,14 @@ function withRoute(source: AssistantMessageEventStream, route: (message: Assista
 			else if (event.type === 'done') output.push({ ...event, message: annotate(event.message) });
 			else if (event.type === 'error') output.push({ ...event, error: annotate(event.error) });
 		}
-		output.end(annotate(await source.result()));
+		const result = await source.result();
+		const used = result.usage;
+		// A provider that reports no usage leaves the turn's log line without counts.
+		if (used.totalTokens > 0 || used.input + used.output + used.cacheRead + used.cacheWrite > 0) {
+			try { onTokens?.({ input: used.input, output: used.output, cacheRead: used.cacheRead, cacheWrite: used.cacheWrite, reasoning: used.reasoning ?? 0 }); }
+			catch { /* A log callback never fails the reply. */ }
+		}
+		output.end(annotate(result));
 	})();
 	return output;
 }

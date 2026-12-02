@@ -3,7 +3,7 @@ import { appConfig } from '../config/app.config.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import type { ModelConfig, ModelSelection } from '../server/durable/contract.ts';
 
-type InferenceRoute = 'gateway' | 'local';
+type InferenceRoute = 'gateway' | 'openai' | 'local';
 export type InferenceStatus = { state: 'ready'; route: InferenceRoute } | { state: 'unconfigured' };
 
 export class InferenceUnavailableError extends Error {
@@ -21,6 +21,7 @@ export function createInference(options: { operator: () => ChatModel | undefined
 		operatorStatus(): InferenceStatus {
 			const operator = options.operator();
 			if (!operator) return { state: 'unconfigured' };
+			if (operator.api === 'openai-responses') return { state: 'ready', route: 'openai' };
 			return { state: 'ready', route: operator.baseUrl === appConfig.vercelAiGatewayBaseUrl ? 'gateway' : 'local' };
 		},
 		async selection(): Promise<ModelSelection> {
@@ -38,7 +39,8 @@ export function modelConfig(operator: ChatModel): ModelConfig {
 	return { provider: operator.providerId, modelId: operator.modelId,
 		apiKey: operator.apiKey, baseUrl: operator.baseUrl, reasoning: operator.reasoning,
 		contextWindow: operator.contextWindow, maxTokens: operator.maxTokens,
-		...(operator.fallbackModelIds?.length ? { fallbackModelIds: operator.fallbackModelIds } : {}) };
+		...(operator.fallbackModelIds?.length ? { fallbackModelIds: operator.fallbackModelIds } : {}),
+		...(operator.api ? { api: operator.api, reasoningEffort: operator.reasoningEffort } : {}) };
 }
 
 export type Inference = ReturnType<typeof createInference>;

@@ -1,5 +1,5 @@
 import { appConfig } from '../config/app.config.ts';
-import { chatProviderId, type ChatModel } from '../config/chat-model.ts';
+import { chatProviderId, reasoningEfforts, type ChatModel, type ReasoningEffort } from '../config/chat-model.ts';
 
 export type ChatModelEnvironment = {
 	readonly VERCEL?: string;
@@ -8,6 +8,8 @@ export type ChatModelEnvironment = {
 	readonly JON_LOCAL_MODEL_ID?: string;
 	readonly AI_GATEWAY_API_KEY?: string;
 	readonly VERCEL_OIDC_TOKEN?: string;
+	readonly SOCRATINK_TUTOR_MODEL?: string;
+	readonly SOCRATINK_TUTOR_EFFORT?: string;
 };
 
 const localChatModelLimits = {
@@ -22,8 +24,32 @@ const hostedGatewayLimits = {
 	maxTokens: 32_768,
 } as const;
 
-/** The operator's model, or undefined when a hosted deploy has no credential. */
+const openAiTutorLimits = {
+	reasoning: true,
+	contextWindow: 204_800,
+	maxTokens: 16_000,
+} as const;
+
+/** The operator's model, or undefined when a hosted deploy has no credential.
+ * SOCRATINK_TUTOR_MODEL names an OpenAI model that is called directly through the
+ * Responses API with JON_LOCAL_API_KEY. It never falls back to another model:
+ * without the key there is no model. Unset, the routes below apply. */
 export function resolveChatModel(environment: ChatModelEnvironment): ChatModel | undefined {
+	const tutorModel = environment.SOCRATINK_TUTOR_MODEL?.trim();
+	if (tutorModel) {
+		const apiKey = environment.JON_LOCAL_API_KEY?.trim();
+		if (!apiKey) return undefined;
+		const effort = environment.SOCRATINK_TUTOR_EFFORT?.trim();
+		return {
+			providerId: chatProviderId,
+			baseUrl: appConfig.openAiBaseUrl,
+			modelId: tutorModel,
+			apiKey,
+			api: 'openai-responses',
+			reasoningEffort: reasoningEfforts.includes(effort as ReasoningEffort) ? effort as ReasoningEffort : 'low',
+			...openAiTutorLimits,
+		};
+	}
 	if (environment.VERCEL === '1') {
 		const apiKey = environment.AI_GATEWAY_API_KEY ?? environment.VERCEL_OIDC_TOKEN;
 		if (!apiKey) return undefined;

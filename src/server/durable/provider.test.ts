@@ -16,7 +16,7 @@ import { modelConfig } from '../../inference/index.ts';
 import { resolveChatModel } from '../../inference/operator.ts';
 import { conversationModels, messageRoute, modelRef } from './provider.ts';
 import { openEngine } from './engine.ts';
-import type { EngineOptions, ModelConfig } from './contract.ts';
+import type { EngineOptions, ModelConfig, TurnRecord } from './contract.ts';
 
 test('the hosted tutor sends explicit disabled reasoning and keeps its fallback models', async (t) => {
 	const requests: { url: string; body: Record<string, unknown> }[] = [];
@@ -196,6 +196,62 @@ test('reflected credentials are removed from live failures, route headers and re
 			assertNoKey(records);
 		} finally { database.close(); }
 	} finally {
+		server.close();
+		server.closeAllConnections();
+		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test('a tutor model named by the setting goes through the Responses API with its effort, unstored, and the turn logs its tokens', async () => {
+	const requests: { path: string; authorization: string | undefined; body: Record<string, unknown> }[] = [];
+	const server = createServer(async (request, response) => {
+		let input = '';
+		for await (const chunk of request) input += chunk;
+		requests.push({ path: request.url!, authorization: request.headers.authorization, body: JSON.parse(input) as Record<string, unknown> });
+		response.writeHead(200, { 'content-type': 'text/event-stream' });
+		const emit = (event: { type: string }) => response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+		const message = { type: 'message', id: 'msg_1', role: 'assistant' };
+		emit({ type: 'response.output_item.added', output_index: 0, item: { ...message, status: 'in_progress', content: [] } } as never);
+		emit({ type: 'response.content_part.added', item_id: 'msg_1', output_index: 0, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } } as never);
+		emit({ type: 'response.output_text.delta', item_id: 'msg_1', output_index: 0, content_index: 0, delta: 'What do you predict?' } as never);
+		emit({ type: 'response.output_item.done', output_index: 0, item: { ...message, status: 'completed',
+			content: [{ type: 'output_text', text: 'What do you predict?', annotations: [] }] } } as never);
+		emit({ type: 'response.completed', response: { id: 'resp_1', status: 'completed', model: 'tutor-synthetic',
+			usage: { input_tokens: 120, output_tokens: 30, total_tokens: 150,
+				input_tokens_details: { cached_tokens: 100 }, output_tokens_details: { reasoning_tokens: 10 } } } } as never);
+		response.end();
+	});
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const address = server.address();
+	assert(address && typeof address !== 'string');
+	const operator = resolveChatModel({ VERCEL: '1', AI_GATEWAY_API_KEY: 'gateway-synthetic',
+		SOCRATINK_TUTOR_MODEL: 'tutor-synthetic', JON_LOCAL_API_KEY: 'openai-synthetic' });
+	assert(operator);
+	assert.equal(operator.baseUrl, appConfig.openAiBaseUrl);
+	const config = { ...modelConfig(operator), baseUrl: `http://127.0.0.1:${address.port}/v1` };
+	const turns: TurnRecord[] = [];
+	const background: Promise<void>[] = [];
+	const directory = await mkdtemp(join(tmpdir(), 'socratink-responses-route-'));
+	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'tutor.sqlite') }, resolveModel: async () => config,
+		keepAlive: (work) => background.push(work), logTurn: (turn) => turns.push(turn) });
+	try {
+		await engine.submit('learner:one', 'Why do rainbows form?');
+		await Promise.all(background);
+		const snapshot = await engine.snapshot('learner:one');
+		assert.equal(snapshot.submissions[0]?.outcome, 'completed');
+		assert.equal(snapshot.messages[1]?.text, 'What do you predict?');
+		assert.equal(requests.length, 1);
+		assert.equal(requests[0]?.path, '/v1/responses');
+		assert.equal(requests[0]?.authorization, 'Bearer openai-synthetic');
+		assert.equal(requests[0]?.body.model, 'tutor-synthetic');
+		assert.equal(requests[0]?.body.store, false, 'OpenAI does not keep the conversation');
+		assert.equal((requests[0]?.body.reasoning as { effort?: string }).effort, 'low');
+		assert.equal(Array.isArray(requests[0]?.body.tools) && requests[0].body.tools.length > 0, true, 'the tutor keeps its tools');
+		assert.equal(turns[0]?.status, 'completed');
+		assert.deepEqual(turns[0]?.tokens, { input: 20, output: 30, cacheRead: 100, cacheWrite: 0, reasoning: 10 });
+	} finally {
+		await engine.close();
 		server.close();
 		server.closeAllConnections();
 		await rm(directory, { recursive: true, force: true });

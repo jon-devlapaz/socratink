@@ -1,9 +1,8 @@
-import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { modelConfig } from '../inference/index.ts';
 import { resolveChatModel } from '../inference/operator.ts';
-import { operatorApiModel, providerHttpStatus } from './durable/provider.ts';
+import { operatorComplete, providerHttpStatus } from './durable/provider.ts';
 import { reportFailure } from './logging.ts';
 
 /** One tiny real call through the model, key and limits a learner's turn uses, with one
@@ -15,13 +14,11 @@ export async function probeOnce(): Promise<{ ok: boolean; status: number | null 
 	const operator = resolveChatModel(process.env);
 	if (!operator) return { ok: false, status: undefined, latencyMs: 0 };
 	const config = modelConfig(operator);
-	const model = operatorApiModel(config);
 	const call = async () => {
 		let status: number | null = null;
-		const reply = await openAICompletionsApi().streamSimple(model,
+		const reply = await operatorComplete(config,
 			normalizeContext({ messages: [{ role: 'user', content: 'Reply with the single word: ok', timestamp: Date.now() }] }),
-			{ apiKey: config.apiKey, maxTokens: model.maxTokens, signal: AbortSignal.timeout(60_000),
-				onResponse: (response) => { status = response.status; } }).result();
+			{ signal: AbortSignal.timeout(60_000), onResponse: (response) => { status = response.status; } });
 		status ??= providerHttpStatus(reply.errorMessage) ?? null;
 		const text = reply.content.some((block) => block.type === 'text' && block.text.trim() !== '');
 		return { status, ok: status === 200 && reply.stopReason !== 'error' && reply.stopReason !== 'aborted' && text };
