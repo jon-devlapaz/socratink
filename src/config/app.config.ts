@@ -13,6 +13,6 @@ export const appConfig = {
 	defaultLocalBaseUrl: 'http://127.0.0.1:3001/v1',
 	defaultLocalModelId: 'auto',
 	vercelAiGatewayBaseUrl: 'https://ai-gateway.vercel.sh/v1',
-	vercelAiGatewayModelId: 'xiaomi/mimo-v2.6-flash',
-	vercelAiGatewayFallbackModelIds: ['minimax/minimax-m3.1-flash'],
+	vercelAiGatewayModelId: 'anthropic/claude-sonnet-5.5',
+	vercelAiGatewayFallbackModelIds: ['anthropic/claude-sonnet-5'],
 } as const;
