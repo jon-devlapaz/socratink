@@ -2,6 +2,7 @@ import type { Context } from '@earendil-works/chord/context';
 import { contentText, type Message, type UserMessage } from '@earendil-works/pi-ai';
 import type { Cursor, EntryId, EntryRecord, HookApi } from '@earendil-works/pi-durable';
 import { questionnaireAnswerPrefix, type QuestionnaireHelp } from '../../questionnaire.ts';
+import { stepNote } from '../../learning/step.ts';
 import { inputKind, type InputData } from './contract.ts';
 
 const buttons: Record<QuestionnaireHelp, string> = { hint: 'Hint', unknown: "I don't know" };
@@ -61,6 +62,10 @@ export function createCardHelpContext() {
 		}
 		const help = (input.data as InputData).cardHelp;
 		if (help) notes.push(`For the current learner submission, use this recorded control action. Socratink card action: the learner pressed ${buttons[help.kind]}.`);
+		// The provider folds later system messages into the leading one, so the step note
+		// goes with the other notes instead of beside the learner's message.
+		const step = (input.data as InputData).step;
+		if (step) notes.push(stepNote(step));
 		if (!notes.length) return;
 		const position = messages[0]?.role === 'system' ? 1 : 0;
 		const note: Message = { role: 'system', content: notes.join('\n'), timestamp: current?.timestamp ?? Date.now() };

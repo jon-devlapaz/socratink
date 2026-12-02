@@ -41,6 +41,16 @@ export function markRevealRetryReason(input: {
 // line, so "just tell me if I'm right" does not.
 const answerRequest = /\b(?:(?:just )?(?:tell|give|show) me the (?:full )?answer\b|just tell me(?: it)?(?=[\s.!]*$))/im;
 
+const noIdea = /\b(?:i (?:don'?t|do not) know|idk|no idea|not a clue|(?:i'?ve|i have) never (?:studied|learned|learnt|heard of|seen))\b/i;
+
+/** True when a short message of the learner's own says they have nothing to attempt
+ * ("I don't know, I have never studied this"). Teaching then is what they need, so it
+ * shows without a See it card. Long messages are attempts with a hedge, not a pass. */
+export function saysNoIdea(learnerText: string): boolean {
+	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return false;
+	return learnerText.trim().split(/\s+/).length <= 15 && noIdea.test(learnerText);
+}
+
 /** True when the learner's own words ask for the answer, anywhere in the
  * message, including a first message that also asks the question. Card answers,
  * steering, quoted lines and fenced code are not the learner's request. */

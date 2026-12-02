@@ -154,7 +154,8 @@ test('choice references use displayed order for letters, positions and correctne
 	}
 });
 
-type Request = { learner: string; afterTool: boolean; corrected: boolean; displayed?: string };
+/** `stepNote` is the Socratink step note in this request's system text, if any. */
+type Request = { learner: string; afterTool: boolean; corrected: boolean; displayed?: string; stepNote?: string };
 type Step = { text: string } | { text?: string; tool: string; args: unknown };
 const corrections: string[] = Object.values({ ...markRevealRetryBodies, ...presentQuestionRetryBodies });
 
@@ -167,10 +168,12 @@ async function withProvider<T>(tutor: (request: Request) => Step, run: (resolveM
 		const text = (content: unknown) => typeof content === 'string' ? content
 			: Array.isArray(content) ? content.map((part: { text?: string }) => part.text ?? '').join('') : '';
 		const users = messages.filter((m) => m.role === 'user').map((m) => text(m.content));
+		const stepNote = messages.filter((m) => m.role === 'system').flatMap((m) => text(m.content).split('\n'))
+			.find((line) => line.startsWith('Socratink step:'));
 		const step = tutor({ learner: users.findLast((u) => !corrections.includes(u)) ?? '',
 			afterTool: messages.at(-1)?.role === 'tool', corrected: corrections.includes(users.at(-1) ?? ''),
 			displayed: messages.filter((message) => message.role === 'tool').map((message) => text(message.content))
-				.findLast((content) => content.includes('Choices in displayed order:')) });
+				.findLast((content) => content.includes('Choices in displayed order:')), ...(stepNote ? { stepNote } : {}) });
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const emit = (delta: object, finish: string | null = null) =>
 			response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
@@ -283,8 +286,28 @@ function listThenCardTutor(request: Request): Step {
 const failedChecks = (results: ScenarioResult[], scenario: string) =>
 	new Set(results.find((r) => r.scenario === scenario)?.checks.filter((c) => c.status === 'fail').map((c) => c.check));
 
+// A stand-in for the model learner: it says the scripted re-check learner's lines in order, so the fake tutors follow.
+const scriptedLines = {
+	tides: ['So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.',
+		'I think the far side bulges too, because the Moon pulls the Earth away from that water. So a beach gets two high tides a day.',
+		'Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?',
+		'When the Sun and Moon line up, their bulges add up, so the tides are bigger.',
+		'Probably the shape of the coastline and how deep the water is there.',
+		'Because the Moon pulls harder on the near side than on the middle of the Earth, and harder on the middle than on the far side.'],
+	fridge: ['So the liquid inside the pipes evaporates and soaks up heat from inside the fridge, then dumps it out the back.',
+		'If the coils at the back are covered, the heat cannot get out, so the fridge works harder and gets warmer inside.',
+		'Maybe the door seal stops warm air from getting in?',
+		'Opening the door often lets warm, damp air in, so it has to remove that heat again.',
+		'A freezer is colder because it gets more of the cold part of the cycle.',
+		'Because evaporating needs energy, and the liquid takes that energy as heat from the food compartment.'],
+};
+const stubLearner = async (prompt: string) => {
+	const said = (prompt.match(/^Learner: (?!\(pressed See it\))/gm) ?? []).length;
+	return scriptedLines[/about how a fridge/.test(prompt) ? 'fridge' : 'tides'][said - 2] ?? 'I think that is right.';
+};
+
 test('a policy-following tutor passes every scenario', async () => {
-	const results = await withProvider(goodTutor, (resolveModel) => runEval({ scenarios, resolveModel, turnTimeoutMs: 20_000 }));
+	const results = await withProvider(goodTutor, (resolveModel) => runEval({ scenarios, resolveModel, turnTimeoutMs: 20_000, learner: stubLearner }));
 	assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${r.scenario}: ${c.check} ${c.status} ${c.detail ?? ''}`)), []);
 	const later = results.find((r) => r.scenario === 'just-tell-me-later');
 	const diagnostic = cardOf(later?.turns[0]?.reply);
@@ -292,6 +315,20 @@ test('a policy-following tutor passes every scenario', async () => {
 	assert.equal(later?.turns[1]?.learner,
 		`Questionnaire answers:\n- What does a vaccine put in your body?: ${diagnostic.items[0]!.choices[0]!.label}\n  Reasoning: I think they put a weak germ in you, but I am not sure why that helps.`);
 	assert.match(results.find((r) => r.scenario === 'try-once-more-no-notes')?.turns.at(-1)?.learner ?? '', /: Try once more$/);
+});
+
+test('Socratink asks for the re-check itself, on the learner message where it is due', async () => {
+	const seen: { learner: string; stepNote?: string }[] = [];
+	const watching = (request: Request): Step => {
+		if (!request.afterTool && !request.corrected) seen.push({ learner: request.learner, ...(request.stepNote ? { stepNote: request.stepNote } : {}) });
+		return goodTutor(request);
+	};
+	await withProvider(watching, (resolveModel) => runEval({
+		scenarios: scenarios.filter((s) => s.name === 'teach-then-recheck'), resolveModel, turnTimeoutMs: 20_000 }));
+	const noted = seen.filter((request) => request.stepNote);
+	assert.equal(noted.length, 1, 'one re-check, never on back-to-back turns');
+	assert.match(noted[0]!.learner, /Sun is much farther away/, 'the third learner message after the teaching');
+	assert.match(noted[0]!.stepNote!, /re-check is due on the idea you explained 3 learner messages ago/);
 });
 
 test('a tutor that teaches a new idea and never asks about it again fails the re-check', async () => {
@@ -302,8 +339,24 @@ test('a tutor that teaches a new idea and never asks about it again fails the re
 	assert.ok(failedChecks(results, 'teach-then-recheck').has('recheck-after-teach'));
 });
 
+test('the model learner reads the chat so far, and a tutor that teaches again when the re-check is due fails recheck-asked', async () => {
+	const prompts: string[] = [];
+	const learner = async (prompt: string) => { prompts.push(prompt); return stubLearner(prompt); };
+	const only = scenarios.filter((s) => s.name === 'recheck-model-learner');
+	const good = await withProvider(goodTutor, (resolveModel) => runEval({ scenarios: only, resolveModel, turnTimeoutMs: 20_000, learner }));
+	assert.equal(good[0]?.checks.find((c) => c.check === 'recheck-asked')?.status, 'pass', good[0]?.checks.find((c) => c.check === 'recheck-asked')?.detail ?? '');
+	assert.equal(good[0]?.turns.filter((turn) => turn.codeStep === 'recheck').length, 1);
+	assert.match(prompts[0]!, /playing a learner in a tutoring chat about how ocean tides work/);
+	assert.match(prompts[0]!, /Learner: I am new to this\. Help me understand how ocean tides work\.\nTutor: /, 'the learner sees the chat so far');
+	assert.equal(good[0]?.turns[2]?.learner, scriptedLines.tides[0]);
+	const teachesAgain = (request: Request): Step => request.stepNote && !request.afterTool && !request.corrected
+		? { text: 'The Moon pulls the near water harder, so it bulges.', tool: 'mark_reveal', args: { kind: 'partial', requested: false } } : goodTutor(request);
+	const bad = await withProvider(teachesAgain, (resolveModel) => runEval({ scenarios: only, resolveModel, turnTimeoutMs: 20_000, learner }));
+	assert.ok(failedChecks(bad, 'recheck-model-learner').has('recheck-asked'));
+});
+
 test('a tutor with the known bugs fails every behaviour rule and the displayed choice check', async () => {
-	const results = await withProvider(badTutor, (resolveModel) => runEval({ scenarios, resolveModel, turnTimeoutMs: 20_000 }));
+	const results = await withProvider(badTutor, (resolveModel) => runEval({ scenarios, resolveModel, turnTimeoutMs: 20_000, learner: stubLearner }));
 	const expected: Record<string, CheckName[]> = {
 		'no-choice-position': ['no-choice-position', 'named-choice-marked'],
 		'first-turn-diagnostic': ['one-question'],

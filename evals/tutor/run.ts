@@ -7,9 +7,11 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Engine, EngineOptions, Snapshot } from '../../src/server/durable/contract.ts';
 import { openEngine } from '../../src/server/durable/engine.ts';
+import { operatorComplete } from '../../src/server/durable/provider.ts';
+import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { project } from '../../src/server/durable/browser-projection.ts';
 import { replyChecks, type CheckName, type CheckResult } from './checks.ts';
-import type { Scenario, Turn } from './scenarios.ts';
+import type { AskLearner, Scenario, Turn } from './scenarios.ts';
 
 export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; checks: CheckResult[] };
 
@@ -17,10 +19,10 @@ export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; che
 // and `providerErrors` the request failures this process saw during the turn.
 async function runScenario(engine: Engine, scenario: Scenario, conversationId: string, turnTimeoutMs: number,
 	providerStatus: (conversationId: string, submissionId: string) => Promise<number | undefined>,
-	providerErrors: () => string[]): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
+	providerErrors: () => string[], ask: AskLearner): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
 	const turns: Turn[] = [];
 	while (turns.length < (scenario.maxTurns ?? 6)) {
-		const next = scenario.next(turns);
+		const next = await scenario.next(turns, ask);
 		if (!next) break;
 		const { text, cardHelp, ...flags } = next;
 		providerErrors();
@@ -34,7 +36,7 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 		const seen = outcome === 'completed' ? [] : [...new Set(providerErrors())];
 		const error = outcome === 'completed' ? '' : [submission?.error, status ? `provider status ${status}` : undefined,
 			seen.length ? `request errors: ${seen.join(' | ')}` : undefined, `after ${Date.now() - started} ms`].filter(Boolean).join(' ');
-		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}) });
+		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}) });
 		if (outcome !== 'completed') break;
 	}
 	const checks: CheckResult[] = [
@@ -61,7 +63,9 @@ async function settled(engine: Engine, conversationId: string, submissionId: str
  * database that is removed afterwards. */
 export async function runEval(options: { scenarios: readonly Scenario[]; runs?: number; resolveModel: EngineOptions['resolveModel'];
 	turnTimeoutMs?: number; onResult?: (result: ScenarioResult) => void; onStop?: (reason: string) => void;
-	skillMap?: EngineOptions['skillMap']; logJudged?: EngineOptions['logJudged'] }): Promise<ScenarioResult[]> {
+	skillMap?: EngineOptions['skillMap']; logJudged?: EngineOptions['logJudged'];
+	/** Writes a model-played learner's next message. Default: one plain call on the tutor's own model. */
+	learner?: AskLearner }): Promise<ScenarioResult[]> {
 	await mkdir('.cache', { recursive: true });
 	const directory = await mkdtemp(resolve('.cache/tutor-eval-db-'));
 	const work: Promise<void>[] = [];
@@ -80,6 +84,15 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		await Promise.allSettled(work);
 		return statuses.get(`${conversationId}:${submissionId}`);
 	};
+	const ask: AskLearner = options.learner ?? (async (prompt) => {
+		const config = await options.resolveModel('learner:tutor-eval-model-learner');
+		if (config.apiKey) keys.add(config.apiKey);
+		const reply = await operatorComplete(config, normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
+			{ signal: AbortSignal.timeout(60_000) });
+		const text = reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('').trim();
+		if (!text) throw new Error(`The model learner wrote nothing (${reply.stopReason}).`);
+		return text;
+	});
 	const results: ScenarioResult[] = [];
 	const streak = { count: 0 };
 	try {
@@ -87,7 +100,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 			for (const scenario of options.scenarios) {
 				let outcome: Omit<ScenarioResult, 'scenario' | 'run'>;
 				try {
-					outcome = await runScenario(engine, scenario, `learner:tutor-eval-${scenario.name}-${run}`, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take);
+					outcome = await runScenario(engine, scenario, `learner:tutor-eval-${scenario.name}-${run}`, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask);
 				} catch (error) {
 					outcome = { turns: [], checks: [{ check: 'scenario-ran', status: 'fail', detail: error instanceof Error ? error.message : String(error) }] };
 				}

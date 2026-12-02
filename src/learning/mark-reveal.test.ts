@@ -93,3 +93,16 @@ test('a request for the answer counts anywhere in the learner\'s own words, incl
 		'Explain this code:\n```\nprint("just tell me the answer")\n```',
 	]) assert.equal(asksForAnswer(text), false, text);
 });
+
+test('a short "I don\'t know" or "never studied this" is a pass, not an attempt with a hedge', async () => {
+	const { saysNoIdea } = await import('./mark-reveal.ts');
+	for (const text of ["I don't know, I have never studied this.", 'Still no idea, sorry. I have never studied this.', 'idk', "I don't know."]) {
+		assert.equal(saysNoIdea(text), true, text);
+	}
+	for (const text of [
+		"I don't know if this is right, but I think the Moon pulls the water toward it and that makes the bulge.",
+		'I know this one: the Moon pulls the water.',
+		'Questionnaire answers:\n- Why does ice float?: I don\'t know',
+		'Steering: smaller step',
+	]) assert.equal(saysNoIdea(text), false, text);
+});
