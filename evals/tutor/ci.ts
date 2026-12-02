@@ -36,13 +36,46 @@ export function parseRuns(runs: string): number {
 }
 
 type Counts = { pass: number; fail: number; skip: number };
+type RunResult = { scenario: string; run: number; checks: readonly { check: string; status: 'pass' | 'fail' | 'skip' }[] };
 type ResultFile = {
 	model?: string;
 	summary?: Record<string, Counts>;
+	results?: readonly RunResult[];
 };
 export type LabelledResult = { label: string; file: ResultFile };
 
 const cell = (counts: Counts | undefined) => counts ? `${counts.pass} / ${counts.fail}` : '–';
+
+/** Every check counted once per run: clean when it never failed in that run, failed when it
+ * failed on any reply, skipped when it only skipped. Replies in one conversation are not
+ * independent, so keep rules read these counts, not the per-reply ones. `all checks` is a run
+ * with no failure at all. Computed from `results`, so it works on any ref's result file. */
+export function runCounts(results: readonly RunResult[]): Record<string, Counts> {
+	const counts: Record<string, Counts> = {};
+	const add = (check: string, status: keyof Counts) => { (counts[check] ??= { pass: 0, fail: 0, skip: 0 })[status] += 1; };
+	for (const { checks } of results) {
+		const byCheck = new Map<string, Set<string>>();
+		for (const { check, status } of checks) (byCheck.get(check) ?? byCheck.set(check, new Set()).get(check)!).add(status);
+		for (const [check, statuses] of byCheck) add(check, statuses.has('fail') ? 'fail' : statuses.has('pass') ? 'pass' : 'skip');
+		add('all checks', checks.some((c) => c.status === 'fail') ? 'fail' : 'pass');
+	}
+	return counts;
+}
+
+/** Each check's clean / failed runs per ref, or nothing when no file carries its results. */
+function runTable(entries: readonly LabelledResult[]): string[] {
+	const runs = entries.map(({ file }) => file.results ? runCounts(file.results) : undefined);
+	if (!runs.some(Boolean)) return [];
+	const checks = [...new Set(runs.flatMap((counts) => Object.keys(counts ?? {})))].sort((a, b) => Number(b === 'all checks') - Number(a === 'all checks'));
+	return [
+		`| Runs (clean / failed) | ${entries.map(({ label }) => label).join(' | ')} |`,
+		`|---|${entries.map(() => '---').join('|')}|`,
+		...checks.map((check) => `| ${check} | ${runs.map((counts) => cell(counts?.[check])).join(' | ')} |`),
+		'',
+		'Per-run counts: a check is clean in a run when it never failed there. Read keep rules against these, not the per-reply table.',
+		'',
+	];
+}
 
 /** A markdown table of each check's pass / fail per ref, with the counts a reader needs to trust it. */
 export function markdownSummary(input: readonly LabelledResult[]): string {
@@ -61,6 +94,7 @@ export function markdownSummary(input: readonly LabelledResult[]): string {
 		`|---|${entries.map(() => '---').join('|')}|`,
 		...checks.map((check) => `| ${check} | ${entries.map(({ file }) => cell(file.summary?.[check])).join(' | ')} |`),
 		'',
+		...runTable(entries),
 		'Synthetic learners on a real model. A pass shows the rule held in these runs only; it does not establish learning effectiveness. Model output varies, so compare refs from the same run.',
 	];
 	if (entries.some(({ file }) => replies(file) === 0)) lines.push('', '**No reply was checked on at least one ref: the route failed, so this run measured nothing there.**');
