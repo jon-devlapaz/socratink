@@ -73,6 +73,11 @@ exists, the header shows a Map button that opens the learner's map. A room's
 **Practice this room** starts a new conversation linked to the same map, and its
 answers count there (`socratink_map_links`). It is off when unset.
 
+`pnpm north-star` counts, from the stored checks, the rooms where a learner got help and
+how many of those they later got right with no help (`--since <date>`, `--later-hours <n>`,
+default 12). It only reads, and prints counts with a short hash per learner. The counts
+trust the map grader.
+
 Use private database connectivity. Local checks do not validate deployed
 identity settings, external providers, multi-instance hosting, or suitability
 for a particular learner population.
