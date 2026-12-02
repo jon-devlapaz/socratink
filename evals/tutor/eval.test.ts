@@ -154,7 +154,8 @@ test('choice references use displayed order for letters, positions and correctne
 	}
 });
 
-type Request = { learner: string; afterTool: boolean; corrected: boolean; displayed?: string };
+/** `stepNote` is the Socratink step note in this request's system text, if any. */
+type Request = { learner: string; afterTool: boolean; corrected: boolean; displayed?: string; stepNote?: string };
 type Step = { text: string } | { text?: string; tool: string; args: unknown };
 const corrections: string[] = Object.values({ ...markRevealRetryBodies, ...presentQuestionRetryBodies });
 
@@ -167,10 +168,12 @@ async function withProvider<T>(tutor: (request: Request) => Step, run: (resolveM
 		const text = (content: unknown) => typeof content === 'string' ? content
 			: Array.isArray(content) ? content.map((part: { text?: string }) => part.text ?? '').join('') : '';
 		const users = messages.filter((m) => m.role === 'user').map((m) => text(m.content));
+		const stepNote = messages.filter((m) => m.role === 'system').flatMap((m) => text(m.content).split('\n'))
+			.find((line) => line.startsWith('Socratink step:'));
 		const step = tutor({ learner: users.findLast((u) => !corrections.includes(u)) ?? '',
 			afterTool: messages.at(-1)?.role === 'tool', corrected: corrections.includes(users.at(-1) ?? ''),
 			displayed: messages.filter((message) => message.role === 'tool').map((message) => text(message.content))
-				.findLast((content) => content.includes('Choices in displayed order:')) });
+				.findLast((content) => content.includes('Choices in displayed order:')), ...(stepNote ? { stepNote } : {}) });
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const emit = (delta: object, finish: string | null = null) =>
 			response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
@@ -292,6 +295,20 @@ test('a policy-following tutor passes every scenario', async () => {
 	assert.equal(later?.turns[1]?.learner,
 		`Questionnaire answers:\n- What does a vaccine put in your body?: ${diagnostic.items[0]!.choices[0]!.label}\n  Reasoning: I think they put a weak germ in you, but I am not sure why that helps.`);
 	assert.match(results.find((r) => r.scenario === 'try-once-more-no-notes')?.turns.at(-1)?.learner ?? '', /: Try once more$/);
+});
+
+test('Socratink asks for the re-check itself, on the learner message where it is due', async () => {
+	const seen: { learner: string; stepNote?: string }[] = [];
+	const watching = (request: Request): Step => {
+		if (!request.afterTool && !request.corrected) seen.push({ learner: request.learner, ...(request.stepNote ? { stepNote: request.stepNote } : {}) });
+		return goodTutor(request);
+	};
+	await withProvider(watching, (resolveModel) => runEval({
+		scenarios: scenarios.filter((s) => s.name === 'teach-then-recheck'), resolveModel, turnTimeoutMs: 20_000 }));
+	const noted = seen.filter((request) => request.stepNote);
+	assert.equal(noted.length, 1, 'one re-check, never on back-to-back turns');
+	assert.match(noted[0]!.learner, /Sun is much farther away/, 'the third learner message after the teaching');
+	assert.match(noted[0]!.stepNote!, /re-check is due on the idea you explained 3 learner messages ago/);
 });
 
 test('a tutor that teaches a new idea and never asks about it again fails the re-check', async () => {

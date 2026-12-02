@@ -10,6 +10,7 @@ import { conversationModels, modelRef, providerHttpStatus } from './provider.ts'
 import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
+import { nextStep } from '../../learning/step.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
@@ -168,9 +169,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
+				const step = nextStep(state, { text, cardHelp, tryOnceMore });
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
 					entry: { kind: inputKind, data: { requestId, revealConsent: true,
-						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}),
+						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';

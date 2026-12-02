@@ -1,0 +1,74 @@
+import { steeringPrefix } from '../config/chat-message.ts';
+import { parseQuestionnaireDefinition } from '../questionnaire.ts';
+import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
+import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
+
+/** A teaching move code owns: the tutor writes the words, code says when (code-mode slice 1). */
+export type Step = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
+
+type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
+	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
+type Sent = { id: string; outcome?: string; step?: Step };
+export type StepState = { messages: readonly Reply[]; submissions: readonly Sent[] };
+/** What the learner did with the message being submitted now. */
+export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean };
+
+const dueAfter = 3;
+const sameIdeaWithin = 2;
+const maxIssues = 3;
+const expiresAfter = 10;
+
+function reveals(reply: Reply): RevealDefinition[] {
+	return [
+		...(reply.data?.reveal ?? []),
+		...(reply.tools ?? []).filter((tool) => tool.name === revealToolName && !tool.isError).map((tool) => tool.input),
+	].map(parseRevealDefinition).filter((reveal) => reveal !== undefined);
+}
+
+/** The learner saw new material. The snapshot already swaps a reveal hidden behind a See it
+ * card for the card itself, so a hidden reveal does not count until it is shown. */
+function taught(reply: Reply | undefined): RevealDefinition | undefined {
+	return reply && reveals(reply).find((reveal) => reveal.kind !== 'hint');
+}
+
+function showsConsentCard(reply: Reply | undefined): boolean {
+	return parseQuestionnaireDefinition(reply?.data?.questionnaire?.at(-1))?.kind === 'reveal-consent';
+}
+
+/** The re-check due on this turn, or none. The learner's own move always comes first. */
+export function nextStep(state: StepState, input: StepInput): Step | undefined {
+	if (input.cardHelp || input.tryOnceMore || input.text.startsWith(steeringPrefix)
+		|| saysNoIdea(input.text) || asksForAnswer(input.text)) return undefined;
+	const replies = new Map(state.messages.filter((m) => m.role === 'assistant').map((m) => [m.submissionId, m]));
+	const last = state.submissions.at(-1);
+	if (!last || last.step || showsConsentCard(replies.get(last.id))) return undefined;
+	const now = state.submissions.length;
+	let items: { at: number; id: string; target?: string }[] = [];
+	for (const [at, submission] of state.submissions.entries()) {
+		const reveal = submission.outcome === 'completed' ? taught(replies.get(submission.id)) : undefined;
+		if (!reveal) continue;
+		// Teaching again soon after is the same idea taught again: the count restarts.
+		const previous = items.at(-1);
+		if (previous && at - previous.at <= sameIdeaWithin) items = items.slice(0, -1);
+		items.push({ at, id: submission.id, ...(reveal.target ? { target: reveal.target } : {}) });
+	}
+	const item = items.find(({ at, id }) => {
+		if (now - at < dueAfter || now - at > expiresAfter) return false;
+		const issued = state.submissions.filter((submission) => submission.step?.teachSubmissionId === id);
+		const delivered = issued.some((submission) => submission.outcome === 'completed'
+			&& reveals(replies.get(submission.id) ?? { role: 'assistant', submissionId: '', text: '' }).length === 0);
+		return !delivered && issued.length < maxIssues;
+	});
+	return item && { kind: 'recheck', teachSubmissionId: item.id, turnsAgo: now - item.at,
+		...(item.target ? { target: item.target } : {}) };
+}
+
+/** The per-turn note for the tutor. It is added to the request only, never to the chat history. */
+export function stepNote(step: Step): string {
+	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
+	return `Socratink step: a re-check is due on the idea you explained ${step.turnsAgo} learner messages ago${idea}. `
+		+ 'Make this reply\'s one question an unaided question on that idea: no reminder of the explanation and no clue. '
+		+ 'Give your feedback on their last answer first, in a sentence. '
+		+ 'If you must teach or correct a wrong idea in this reply, do that and skip the re-check; it will come up again. '
+		+ 'Never mention this note.';
+}
