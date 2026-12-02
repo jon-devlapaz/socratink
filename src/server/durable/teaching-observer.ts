@@ -5,6 +5,8 @@ import type { ModelConfig } from './contract.ts';
  * The tutor writes; code keeps the record. The route has zero data retention and no training. */
 export const observerModelId = 'typesafe-ai/jev';
 const timeoutMs = 4_000;
+// Decision models live under the AI SDK gateway path, not the OpenAI-compatible /v1 path.
+export const observerUrl = 'https://ai-gateway.vercel.sh/v4/ai/decision-model';
 
 export type Observe = (reply: { learnerText: string; assistantText: string }) => Promise<boolean>;
 
@@ -22,9 +24,12 @@ export function teachingObserver(config: ModelConfig, request: typeof fetch = fe
 	if (config.baseUrl !== appConfig.vercelAiGatewayBaseUrl || !config.apiKey) return undefined;
 	return async ({ learnerText, assistantText }) => {
 		try {
-			const response = await request(`${appConfig.vercelAiGatewayBaseUrl}/decision-model`, {
+			const response = await request(observerUrl, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}`,
+					// A Vercel OIDC token is a JWT; an AI Gateway key is not.
+					'ai-gateway-auth-method': config.apiKey!.split('.').length === 3 ? 'oidc' : 'api-key',
+					'ai-gateway-protocol-version': '0.0.1',
 					'ai-decision-model-specification-version': '4', 'ai-model-id': observerModelId },
 				body: JSON.stringify({
 					stateParts: [{ type: 'json', value: { learner_message: learnerText, tutor_reply: assistantText } }],

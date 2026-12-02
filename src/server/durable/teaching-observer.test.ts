@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { appConfig } from '../../config/app.config.ts';
-import { observerModelId, teachingObserver } from './teaching-observer.ts';
+import { observerModelId, observerUrl, teachingObserver } from './teaching-observer.ts';
 
 const gateway = { provider: 'jon-local', modelId: appConfig.vercelAiGatewayModelId, apiKey: 'key', baseUrl: appConfig.vercelAiGatewayBaseUrl };
 const reply = { learnerText: 'Why are there two tides?', assistantText: 'The Moon pulls the near side harder. Why might the far side bulge?' };
@@ -20,10 +20,12 @@ describe('teachingObserver', () => {
 	it('asks Jev on the gateway one typed question about the reply', async () => {
 		const { calls, request } = answering({ question_or_feedback_only: 0.1, hint: 0.2, new_explanation: 0.7 });
 		assert.equal(await teachingObserver(gateway, request)!(reply), true);
-		assert.equal(calls[0]?.url, `${appConfig.vercelAiGatewayBaseUrl}/decision-model`);
+		assert.equal(calls[0]?.url, observerUrl);
+		assert.equal(observerUrl, 'https://ai-gateway.vercel.sh/v4/ai/decision-model', 'the AI SDK gateway path; /v1/decision-model is a 404');
 		const headers = calls[0]?.init.headers as Record<string, string>;
 		assert.equal(headers['ai-model-id'], observerModelId);
 		assert.equal(headers.authorization, 'Bearer key');
+		assert.equal(headers['ai-gateway-auth-method'], 'api-key');
 		const body = JSON.parse(String(calls[0]?.init.body));
 		assert.deepEqual(body.stateParts, [{ type: 'json', value: { learner_message: reply.learnerText, tutor_reply: reply.assistantText } }]);
 		assert.deepEqual(Object.keys(body.questions.taught.criteria), ['question_or_feedback_only', 'hint', 'new_explanation']);
