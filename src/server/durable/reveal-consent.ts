@@ -58,7 +58,7 @@ function protectedReveal(message: ProductMessage, permission: boolean): RevealDe
 	return reveals.find((reveal) => reveal && !reveal.requested && (reveal.kind === 'full_answer' || reveal.kind === 'worked_example'));
 }
 
-/** A completed reply that taught with no reveal recorded gets one from code (see teachingMark). */
+/** A completed reply that taught without a recorded reveal gets one from code (see teachingMark). */
 function withTeachingMark(message: ProductMessage, sawIt: RevealDefinition | undefined, learnerText: string): ProductMessage {
 	const marked = Boolean(message.data?.reveal?.length
 		|| message.tools?.some((tool) => tool.name === revealToolName && !tool.isError));
