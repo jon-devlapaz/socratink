@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord } from './contract.ts';
+import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
@@ -20,6 +20,8 @@ export class DurableBusyError extends Error {
 	constructor() { super('This conversation is busy.'); this.name = 'DurableBusyError'; }
 }
 type Owner = { storage: OwnedStorage; harness: Harness; root: Conversation; modelId: () => string | undefined;
+	/** Returns the tokens counted since the last call, and starts the next count. */
+	takeTokens: () => TurnTokens | undefined;
 	stop: () => Promise<void>; done?: Promise<void>; interrupted: boolean };
 
 export async function openEngine(options: EngineOptions): Promise<Engine> {
@@ -69,6 +71,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		let cancelled = false;
 		let failed = false;
 		const started = Date.now();
+		owner.takeTokens();
 		let ended: Pick<TurnRecord, 'status' | 'model' | 'providerStatus'> = { status: 'unsettled' };
 		const reportFailed = () => {
 			if (failed || owner.interrupted) return;
@@ -111,7 +114,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			finally {
 				clearInterval(poll); clearTimeout(timer);
 				bestEffort(() => options.logTurn?.({ conversationId: id, submissionId: String(submissionId), latencyMs: Date.now() - started,
-					...ended, ...(owner.interrupted ? { status: 'interrupted' } : {}) }));
+					...ended, ...(owner.interrupted ? { status: 'interrupted' } : {}), ...tokensOf(owner) }));
 				await cancellation?.catch(() => {});
 				await owner.stop().catch(reportFailed);
 				if (active.get(id) === owner) active.delete(id);
@@ -220,6 +223,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 async function openOwner(id: string, storage: OwnedStorage, options: EngineOptions, reportRetry: () => void): Promise<Owner> {
 	let root: Conversation;
 	let modelId: string | undefined;
+	let tokens: TurnTokens | undefined;
 	const models = conversationModels(options, id, async (): Promise<ModelSelection | undefined> => {
 		let cursor: Cursor | undefined;
 		do {
@@ -229,7 +233,10 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 			cursor = page.next;
 		} while (cursor);
 		return undefined;
-	}, (config) => { modelId = config.modelId; });
+	}, (config) => { modelId = config.modelId; }, (used) => {
+		tokens = { input: (tokens?.input ?? 0) + used.input, output: (tokens?.output ?? 0) + used.output,
+			cacheRead: (tokens?.cacheRead ?? 0) + used.cacheRead, reasoning: (tokens?.reasoning ?? 0) + used.reasoning };
+	});
 	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }));
 	const feedback = await feedbackExtension(id);
 	if (feedback) registry.install(feedback);
@@ -265,7 +272,13 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 	catch (error) { await harness.close(context); throw error; }
 	let closing: Promise<void> | undefined;
 	return { storage, harness, root, interrupted: false, modelId: () => modelId,
+		takeTokens: () => { const taken = tokens; tokens = undefined; return taken; },
 		stop: () => closing ??= harness.close(context) };
+}
+
+function tokensOf(owner: Owner): Pick<TurnRecord, 'tokens'> {
+	const tokens = owner.takeTokens();
+	return tokens ? { tokens } : {};
 }
 
 function bestEffort(hook: () => void) {

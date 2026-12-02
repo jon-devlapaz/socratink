@@ -52,10 +52,18 @@ Merges to `main` deploy to production. A preview deploy alone does not.
 Keep the database and `SESSION_SECRET` to preserve users, cookies, and history.
 
 Production and Vercel deployments require `DATABASE_URL` and `SESSION_SECRET`.
-Vercel always uses AI Gateway. Gateway credentials come from
+Vercel uses AI Gateway unless `SOCRATINK_TUTOR_MODEL` is set. Gateway credentials come from
 `AI_GATEWAY_API_KEY` or `VERCEL_OIDC_TOKEN`. Without either, inference is
 unconfigured: `/healthz` returns 503 and a send is refused with
 `inference_unconfigured`. Non-Vercel runs keep the `JON_LOCAL_*` settings.
+
+`SOCRATINK_TUTOR_MODEL` names an OpenAI model, for example a dated snapshot id.
+When it is set, every tutor, probe and skill map call goes to OpenAI's Responses
+API with `JON_LOCAL_API_KEY`, on Vercel and locally. `SOCRATINK_TUTOR_EFFORT`
+sets the reasoning effort (`minimal`, `low`, `medium` or `high`; default `low`).
+Requests are sent with `store: false`. There is no fallback model: without the
+key, inference is unconfigured. Unset the variable to return to the routes above.
+Each `socratink_turn` log line carries the turn's token counts.
 
 `SOCRATINK_SKILL_MAP=1` turns on skill map judging (#290): once the tutor shows
 its first skill map after the diagnostic (or after the learner's fourth reply, if
