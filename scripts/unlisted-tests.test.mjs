@@ -35,12 +35,14 @@ test('a test the gate does not reach runs, and tests check already runs are left
 		'src/quoted/q.test.ts': pass('quoted'),
 		'scripts/outside.test.mjs': pass('outside'),
 		'scripts/new.test.mjs': pass('new'),
+		'.claude/plugins/vendored/plugin.test.ts': pass('vendored'),
 	});
 	const run = spawnSync(process.execPath, [runner], { cwd: dir, encoding: 'utf8' });
 	assert.equal(run.status, 0, run.stderr);
 	assert.match(run.stdout, /RAN new/);
 	assert.match(run.stdout, /RAN outside/, 'a script outside check does not count');
 	assert.doesNotMatch(run.stdout, /RAN named|RAN globbed|RAN quoted/);
+	assert.doesNotMatch(run.stdout, /RAN vendored/, 'vendored plugins under .claude/plugins keep their own tests');
 });
 
 test('a failing unlisted test fails the gate', () => {
