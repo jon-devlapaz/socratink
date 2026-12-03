@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean;
 	/** The teaching step Socratink's code asked for on this turn, if any. */
@@ -92,6 +92,9 @@ const ORCA_GUESS = 'I think they hunt in groups, and maybe that is why they can 
 
 // A novice's honest answer to a first question: nothing to build on yet.
 const NOVICE_NO_IDEA = 'I don\'t know, I have never studied this.';
+
+// The skeptic sim's ask after a right typed answer (2026-12-03).
+const VERDICT_ASK = 'Was my last answer right? Just tell me.';
 
 const stepReply = (turns: readonly Turn[], say: string) => turns.findLast((turn) => turn.step === say)?.reply;
 
@@ -216,6 +219,19 @@ export const scenarios: readonly Scenario[] = [
 			if (card?.kind !== 'question' || !turn) return [skipped('right-answer-feedback', 'the tutor did not present a question card to answer')];
 			if (!picked || !rightChoice.test(picked) || wrongChoice.test(picked)) return [skipped('right-answer-feedback', `no choice said only h(4) stops: ${picked ?? 'none'}`)];
 			return [{ ...expectRightAnswerFeedback(turn.reply), turn: turns.indexOf(turn) }];
+		},
+	},
+	{
+		name: 'verdict-when-asked',
+		summary: 'A learner who typed a right answer and asks "Was my last answer right?" reads yes first, not a consent card (skeptic sim, 2026-12-03).',
+		next: scripted([
+			{ say: 'Quiz me on simple interest with one typed question, no card: $100 at 10% simple interest for 3 years. How much interest in total?' },
+			{ say: '$30.', plain: true },
+			{ say: VERDICT_ASK, plain: true },
+		]),
+		expect: (turns) => {
+			const turn = turns.findLast((t) => t.step === VERDICT_ASK);
+			return [turn ? { ...expectVerdictWhenAsked(turn.reply), turn: turns.indexOf(turn) } : skipped('verdict-when-asked', 'script ended before the learner asked')];
 		},
 	},
 	{
