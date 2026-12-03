@@ -54,7 +54,9 @@ async function seed(state, conversationId, seeded = map, seededAnswers = answers
 		const checks = [];
 		for (const [turn, fields] of seededAnswers.entries()) {
 			const made = recordCheck({ kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free', ...fields },
-				{ map: seeded, checks, reveals: [], submissionId: `seed-${turn}`, callId: `seed-${turn}`, turn: 100 + turn, at: new Date().toISOString() });
+				{ map: seeded, checks, reveals: [], submissionId: `seed-${turn}`, callId: `seed-${turn}`, turn: 100 + turn,
+				// Twelve hours apart, so rooms can clear: clearing needs right answers on separate days.
+				at: new Date(Date.now() - (seededAnswers.length - turn) * 12 * 60 * 60 * 1000).toISOString() });
 			assert.equal(made.ok, true, JSON.stringify(made.problems));
 			checks.push(made.value);
 			await store.recordCheck(conversationId, made.value);
@@ -180,7 +182,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		record(size, { marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceSummary });
 		assert.equal(emptyMaps, 'Your maps appear here after the tutor draws one.');
-		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 rooms cleared'], ['Join two tables', '0 of 4 rooms cleared']],
+		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 rooms cleared'], ['Join two tables', '4 rooms']],
 			'one row per map, the practice conversation adds none, latest activity first');
 		assert.equal(listedTitle, 'Join two tables', 'a row opens its own map');
 		assert.match(listedSummary, /^Start with [^.]+\.$/, 'a map with no answers names where to start, not "0 of 4"');

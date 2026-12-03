@@ -13,7 +13,7 @@ export function MapRail({ map, news, onOpen }: MapRailProps) {
 	const here = map.rooms.find((room) => room.here);
 	const newsRoom = news ? byId.get(news.roomId) : undefined;
 	const stripRoom = newsRoom ?? here;
-	const spoken = `Open your full map. ${map.clearedCount} of ${map.rooms.length} rooms cleared.`
+	const spoken = `Open your full map.${map.clearedCount === 0 ? '' : ` ${map.clearedCount} of ${map.rooms.length} rooms cleared.`}`
 		+ `${here?.title ? ` You are in ${here.title}.` : ''}${newsRoom?.title ? ` ${newsRoom.title}: ${news!.text}.` : ''}`;
 	return (
 		<>

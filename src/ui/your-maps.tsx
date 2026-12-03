@@ -62,7 +62,8 @@ function MapList({ onClose, onSelect }: Pick<YourMapsProps, 'onClose' | 'onSelec
 							<Button variant="ghost" onClick={() => onSelect(map.id)}>
 								<span className="maps-text">
 									<span className="maps-title">{map.title}</span>
-									<span className="maps-progress">{map.cleared} of {map.rooms} rooms cleared</span>
+									{/* No "0 of 5 rooms cleared" after a first session: rooms clear only across days, so lead with the size. */}
+									<span className="maps-progress">{map.cleared === 0 ? `${map.rooms} rooms` : `${map.cleared} of ${map.rooms} rooms cleared`}</span>
 								</span>
 								<time className="history-when" dateTime={map.lastActiveAt}>{usedLabel(map.lastActiveAt)}</time>
 							</Button>

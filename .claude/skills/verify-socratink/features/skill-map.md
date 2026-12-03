@@ -11,7 +11,7 @@ A conversation with a skill map puts a fine teal ring on the header's ink dot un
 - A line under the summary says the map is the tutor's plan and changes as you learn.
 - Escape closes the map and returns focus to the wordmark.
 - Practice this room on an uncleared room starts a new conversation: the opener ("I want to practice ...") waits in the composer, and Map in its menu opens the same map.
-- With skill maps on, the menu shows **Your maps** (saved maps, slice A): one plain line before any map, then one row per map the learner owns (title, "3 of 9 rooms cleared", last active), latest first. A row opens that map, even one another conversation drew; a practice conversation adds no row.
+- With skill maps on, the menu shows **Your maps** (saved maps, slice A): one plain line before any map, then one row per map the learner owns (title, "3 of 9 rooms cleared", or "4 rooms" while none is cleared, last active), latest first. A row opens that map, even one another conversation drew; a practice conversation adds no row.
 
 ## How to get to it (user POV)
 
@@ -25,4 +25,4 @@ Launch with `SOCRATINK_SKILL_MAP=1 node .claude/skills/verify-socratink/control.
 
 - The journey seeds the map, so it checks the page, not the judge. With the scripted model the judge's own calls fail and store nothing.
 - The header looks for a map when a reply settles, then again at 8, 20, 45 and 90 seconds.
-- Levels rise one step per counting check, so a seeded room needs four counting answers to clear.
+- Levels rise one step per counting check, so a seeded room needs four counting answers to clear, and its right answers must span at least 12 hours (clearing needs separate days). Seeds space checks 12 hours apart.

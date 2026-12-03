@@ -168,6 +168,8 @@ type Progress = {
 	/** Counting correct checks since the last failed review. */
 	counted: Check[];
 	levelBeforeMiss?: Level;
+	/** The failed review that set levelBeforeMiss: a restore past 3 needs a recall at least spacedClearMs after it. */
+	missedAt?: Check;
 	/** Cleared by checks made while the room was open, so a re-draw that adds a door keeps it cleared. */
 	earnedClear?: boolean;
 	/** The latest counting result of each final question, by the room it covers. */
@@ -241,6 +243,7 @@ function step(room: Progress, check: Check, counts: boolean, unhelped: boolean):
 	}
 	if (check.result === 'wrong' && unhelped && room.level >= 2) {
 		room.levelBeforeMiss = room.level;
+		room.missedAt = check;
 		room.level = room.level - 1 as Level;
 		room.counted = [];
 		return;
@@ -248,22 +251,36 @@ function step(room: Progress, check: Check, counts: boolean, unhelped: boolean):
 	if (check.result === 'correct' && counts) room.counted.push(check);
 	const freshRecall = check.result === 'correct' && counts && check.unprompted && check.response === 'free';
 	if (freshRecall && room.levelBeforeMiss !== undefined && room.levelBeforeMiss > room.level) {
-		room.level = room.levelBeforeMiss;
-		room.levelBeforeMiss = undefined;
-		return;
+		// A recall right after a miss restores up to 3 at once; 4 and up come back only on a later answer, as they were earned.
+		const restored = spaced([room.missedAt!, ...room.counted]) ? room.levelBeforeMiss : Math.min(room.levelBeforeMiss, 3) as Level;
+		if (restored > room.level) {
+			room.level = restored;
+			if (restored === room.levelBeforeMiss) room.levelBeforeMiss = undefined;
+			return;
+		}
 	}
 	const supported = check.result === 'wrong' ? 1 : check.result === 'partial' ? 2
 		: counts ? supportedByCorrect(room) : check.response === 'card' && check.reasoned !== true ? recognitionOnly : 3;
 	if (supported > room.level) room.level = room.level + 1 as Level;
 }
 
+/** Right answers in one sitting show performance, not learning (Soderstrom & Bjork 2015), and mastery
+ * criteria hold up when met across sessions (Rawson & Dunlosky 2011). So a room reaches level 4, and
+ * clears, only on counting right answers at least this far apart: the same gap the north star counts as later. */
+const spacedClearMs = 12 * 60 * 60 * 1000;
+
 function supportedByCorrect(room: Progress): Level {
 	const independent = room.counted.length >= 2
 		&& room.counted.some((check) => check.unprompted && check.response === 'free');
-	if (!independent) return 3;
+	if (!independent || !spaced(room.counted)) return 3;
 	const teaches = room.counted.some((check) => check.kind === 'defend')
 		&& room.counted.some((check) => check.kind === 'teach_back');
 	return teaches && room.level >= 4 ? 5 : 4;
+}
+
+function spaced(checks: readonly Check[]): boolean {
+	const times = checks.map((check) => Date.parse(check.at));
+	return Math.max(...times) - Math.min(...times) >= spacedClearMs;
 }
 
 /** The goal room clears on the final mixed assessment: one question per other room plus

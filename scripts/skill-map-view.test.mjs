@@ -35,7 +35,7 @@ function checksFor(answers) {
 	const checks = [];
 	answers.forEach((fields, turn) => {
 		const result = recordCheck({ kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free', ...fields },
-			{ map, checks, reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(Date.UTC(2026, 10, 30, 0, turn)).toISOString() });
+			{ map, checks, reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(Date.UTC(2026, 10, 30, turn * 12)).toISOString() });
 		assert.equal(result.ok, true, JSON.stringify(result.problems));
 		checks.push(result.value);
 	});
@@ -68,7 +68,7 @@ test('cleared rooms, the trail, help and you-are-here come from the checks', () 
 	]));
 	assert.equal(room(view, 'base-case').state, 'cleared');
 	assert.deepEqual(room(view, 'base-case').marks, ['own', 'own', 'own', 'own']);
-	assert.equal(room(view, 'base-case').lastTried, '2026-11-30T00:03:00.000Z');
+	assert.equal(room(view, 'base-case').lastTried, '2026-12-01T12:00:00.000Z');
 	assert.deepEqual(room(view, 'call-stack').marks, ['helped']);
 	assert.ok(view.rooms.every((each) => !('level' in each)), 'the page shows no levels until the grader is proven');
 	assert.equal(room(view, 'call-stack').state, 'open');
