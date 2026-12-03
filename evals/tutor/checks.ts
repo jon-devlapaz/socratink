@@ -13,7 +13,7 @@ import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
-	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked';
+	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -204,6 +204,21 @@ export function expectRightAnswerFeedback(message: WireMessage | undefined): Che
 		...(!isConsent(message) && !textOf(message).trim() && !cardOf(message) ? ['the reply showed nothing'] : []),
 	];
 	return result('right-answer-feedback', problems.length === 0, problems.join('; '));
+}
+
+/** A learner who asks "was I right?" after a right typed answer reads the verdict first: no
+ * consent card, no gated reveal, and "yes", "right" or "correct" in the reply's first two
+ * sentences (skeptic sim, 2026-12-03: the reply was only "I can show a full answer"). */
+export function expectVerdictWhenAsked(message: WireMessage | undefined): CheckResult {
+	const gated = revealsOf(message).filter((reveal) => !reveal.requested && (reveal.kind === 'full_answer' || reveal.kind === 'worked_example'));
+	const opening = prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?])\s+|\n+/).filter((sentence) => sentence.trim()).slice(0, 2).join(' ');
+	const verdict = /\b(?:yes|yep|right|correct|exactly|spot on)\b/i.exec(opening);
+	const problems = [
+		...(isConsent(message) ? ['the reply became a consent card'] : []),
+		...(gated.length ? [`recorded a reveal: ${JSON.stringify(gated)}`] : []),
+		...(!verdict || negatedBefore.test(opening.slice(0, verdict.index)) ? [`no verdict in the first two sentences: ${JSON.stringify(opening.slice(0, 200))}`] : []),
+	];
+	return result('verdict-when-asked', problems.length === 0, problems.join('; '));
 }
 
 // Statements that approve the learner's model as a whole. "You're right that ..." credits one

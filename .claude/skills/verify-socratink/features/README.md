@@ -36,6 +36,7 @@ Each feature file has an H1 title, one paragraph on the learner-visible behaviou
 - [See it](./see-it.md): after See it the answer shows, even when the tutor renames its target; no second card (skill map dogfood).
 - [Stream recovery](./stream-recovery.md): a dropped or repeatedly closed reply stream reconnects with growing pauses and shows the reply once (PR #159).
 - [Skill map](./skill-map.md): the Map button and map page, with room states, help marks and room details (#290 slice 2).
+- [Map rail](./map-rail.md): the map stays in view beside the conversation (rail on wide screens, strip on narrow ones) and names a fresh answer mark or cleared room.
 - [Production guest](./production-guest.md): Home, auto-resume, Sign in, and an answer submitted on the original card after a hint (PR #239).
 
 Other coverage in `scripts/*-browser-smoke.mjs` includes History, reveal consent, Start over, the guest turn limit, and feedback.
