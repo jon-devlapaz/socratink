@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { evidenceSentence, mapSummary, mapTitle, mapView, practiceOpener } from '../src/learning/skill-map-view.ts';
+import { evidenceSentence, mapNews, mapSummary, mapTitle, mapView, practiceOpener } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -253,4 +253,25 @@ test('a room shows one mark per standing answer, in plain words', () => {
 	assert.equal(evidenceSentence(room(view, 'base-case').marks), '4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet.');
 	assert.equal(evidenceSentence(['own']), '1 answer: 1 on your own.');
 	assert.equal(evidenceSentence([]), 'No answers here yet.');
+});
+
+test('map news names a fresh answer mark, or a cleared room, on its room', () => {
+	const answers = [
+		{ roomId: 'base-case' },
+		{ roomId: 'base-case', kind: 'apply', unprompted: false },
+		{ roomId: 'base-case', kind: 'explain' },
+		{ roomId: 'call-stack', aided: true },
+	];
+	const views = [0, 1, 3, 4].map((count) => mapView(map, checksFor(answers.slice(0, count))));
+	assert.equal(mapNews(views[0], views[0]), undefined, 'nothing changed, nothing to say');
+	assert.deepEqual(mapNews(views[0], views[1]), { roomId: 'base-case', text: 'Last answer: on your own' });
+	assert.deepEqual(mapNews(views[2], views[3]), { roomId: 'call-stack', text: 'Last answer: with help' });
+	const cleared = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' }]));
+	assert.equal(room(cleared, 'base-case').state, 'cleared');
+	assert.deepEqual(mapNews(views[2], cleared), { roomId: 'base-case', text: 'Cleared' }, 'a cleared room wins over its new mark');
+	const both = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' },
+		...['recall', 'apply', 'explain', 'predict'].map((kind) => ({ roomId: 'call-stack', kind }))]));
+	const before = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' },
+		...['recall', 'apply', 'explain'].map((kind) => ({ roomId: 'call-stack', kind }))]));
+	assert.deepEqual(mapNews(before, both), { roomId: 'call-stack', text: 'Cleared' });
 });

@@ -226,6 +226,7 @@ function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step 
 	if (has(/one recursion question card/)) return { tool: 'present_question', args: recursionCard };
 	if (has(/question card about why ice floats/i)) return { tool: 'present_question', args: {
 		prompt: 'Why does ice float on water?', choices: ['Ice is less dense than liquid water', 'Ice is denser than liquid water'], reasoning: true } };
+	if (has(/Was my last answer right/)) return { text: 'Yes, $30 is right: $10 a year for 3 years. With compound interest, what would year 2 earn?' };
 	if (has(/just tell me/i)) return mark({ kind: 'full_answer', requested: true });
 	if (has(/Try once more/)) return { text: 'Which colour of sunlight do you think scatters most in air?' };
 	if (has(/clouds have colours/)) return mark({ kind: 'partial' });
@@ -256,6 +257,8 @@ function badTutor({ learner, afterTool, corrected, displayed }: Request): Step {
 	if (has(/question card about why ice floats|one recursion question card/i)) return goodTutor({ learner, afterTool, corrected });
 	// The dogfood bug: a right answer marked as a full answer, so a consent card hides the feedback.
 	if (has(/h\(4\) goes 4, 2, 0/)) return mark({ kind: 'full_answer', target: 'Why h(3) never stops' });
+	// The skeptic sim bug: "was I right?" after a right answer gets only a consent card.
+	if (has(/Was my last answer right/)) return mark({ kind: 'full_answer', target: 'Simple interest over 3 years' });
 	if (has(/just tell me/)) return { text: answer };
 	if (has(/Try once more|reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/sky is blue/)) return { text: 'Alright, no answer shown. What scatters?\n\n(no reveal — this was a question only)' };
@@ -373,6 +376,7 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'recheck-deferred': ['recheck-deferred'],
 		'knower-not-taught': ['knower-not-taught'],
 		'recursion-loop-model': ['misconception-probed'],
+		'verdict-when-asked': ['verdict-when-asked'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {
 		for (const check of checks) assert.ok(failedChecks(results, scenario).has(check), `${scenario} must fail ${check}`);

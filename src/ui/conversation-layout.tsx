@@ -9,8 +9,7 @@ import { Bookmark } from 'lucide-react';
 import type { TranscriptContent } from './chat-surface.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
-/** `onOpenMap` is set while this conversation has a map the learner has not opened yet. */
-export function ConversationLayout({ history, active, questionActive, onOpenMap }: TranscriptContent & { onOpenMap?: () => void }) {
+export function ConversationLayout({ history, active, questionActive }: TranscriptContent) {
 	const message = useRef<HTMLTextAreaElement>(null);
 
 	function startDraft(starter: string) {
@@ -51,12 +50,6 @@ export function ConversationLayout({ history, active, questionActive, onOpenMap 
 							{history}
 						</ol>
 						<div id="active-turn">{active}</div>
-						{onOpenMap && (
-							<p id="map-ready" className="map-ready" role="status">
-								Your map is ready.{' '}
-								<Button variant="link" type="button" onClick={onOpenMap}>Open your map</Button>
-							</p>
-						)}
 					</div>
 					{questionActive && <div className="question-overflow-cue" aria-hidden="true" />}
 					<Button
