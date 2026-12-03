@@ -5,7 +5,7 @@ A conversation with a skill map puts a fine teal ring on the header's ink dot un
 ## Sub-features
 
 - No Map orb or ring before a map exists. A new map shows the ring and the map rail or strip (see map-rail.md); no ready line under the reply. The phone run opens the map from the strip. Opening the map clears the ring, also after a reload.
-- Summary line: rooms cleared out of total, and open doors.
+- Summary line: the room the learner is working on ("Working on X.", or "Start with X." before any answer), then rooms cleared out of total once one is cleared.
 - Each named room is a button whose label reads its title, state, answers and help, goal first; an unexplored room reads "Unexplored room".
 - Choosing a room suggested later names the rooms suggested first, and says the learner can still go there now.
 - A line under the summary says the map is the tutor's plan and changes as you learn.
