@@ -47,3 +47,12 @@ test('every action is pinned to a commit, the job waits for the tutor-eval envir
 	assert.match(workflow, /^ {2}group: tutor-eval$/mu);
 	assert.match(workflow, /^permissions:\n {2}contents: read$/mu);
 });
+
+test('checkout gets full commit ids, because actions/checkout cannot fetch a short one', () => {
+	const checkouts = steps.filter((step) => step.name.startsWith('Check out the ref under test') || step.name.startsWith('Check out the comparison ref'));
+	assert.equal(checkouts.length, 2);
+	for (const step of checkouts) assert.match(step.body, /ref: \$\{\{ steps\.refs\.outputs\.(ref|compare) \}\}/u, `step "${step.name}" checks out the raw input`);
+	const expand = steps.find((step) => step.name.startsWith('Expand short commit ids'));
+	assert.ok(expand, 'no step expands short commit ids');
+	assert.match(expand.body, /\{7,39\}/u);
+});
