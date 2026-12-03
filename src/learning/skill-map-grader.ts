@@ -14,6 +14,8 @@ export type GradeContext = {
 	dontKnow?: boolean;
 	/** The model the grader asks; stamped on the check with the grader version. */
 	model?: string;
+	/** Code's own view of help before the answer, stored on the check unchanged. */
+	seenHelp?: boolean;
 };
 
 /** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
@@ -90,7 +92,8 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 		}
 		const judged = recordCheck(input, { map: context.map, checks: context.checks, reveals: context.reveals,
 			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at,
-			...(context.model ? { by: { grader: graderVersion, model: context.model } satisfies CheckSource } : {}) });
+			...(context.model ? { by: { grader: graderVersion, model: context.model } satisfies CheckSource } : {}),
+			...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp }) });
 		if (judged.ok) return { ok: true, check: judged.value, attempts: attempt };
 		problems = judged.problems;
 	}

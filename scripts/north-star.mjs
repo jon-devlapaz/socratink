@@ -4,6 +4,9 @@
 //
 //   node scripts/north-star.mjs [--since 2026-12-03] [--later-hours 12]
 //
+// Counts twice: once with help as graded (the grader plus the tutor's marks), once with help as code
+// saw it (seen-help.ts), and prints how often the two views of help agree.
+//
 // Reads DATABASE_URL when set, else the local SQLite file.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -11,6 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { resolveDatabaseTarget } from '../src/config/database.ts';
+import { latestJudgments } from '../src/learning/skill-map.ts';
 import { taughtThenRight } from '../src/learning/taught-then-right.ts';
 
 const sql = {
@@ -39,7 +43,7 @@ async function readRows(target) {
 }
 
 /** One row per learner who got help in at least one room, most helped rooms first. */
-export function northStar(rows, { since, laterHours = 12 } = {}) {
+export function northStar(rows, { since, laterHours = 12, view = 'graded' } = {}) {
 	const home = new Map(rows.links.map((link) => [link.conversation_id, link.map_conversation_id]));
 	const maps = new Map();
 	for (const row of rows.checks) {
@@ -53,7 +57,7 @@ export function northStar(rows, { since, laterHours = 12 } = {}) {
 	}
 	const learners = new Map();
 	for (const map of maps.values()) {
-		const count = taughtThenRight(map.checks, laterHours * 60 * 60 * 1000);
+		const count = taughtThenRight(map.checks, laterHours * 60 * 60 * 1000, view);
 		const learner = createHash('sha256').update(map.owner).digest('hex').slice(0, 8);
 		const total = learners.get(learner) ?? { learner, maps: 0, helped: 0, rightSameSitting: 0, triedLater: 0, rightLater: 0 };
 		total.maps += 1;
@@ -63,6 +67,20 @@ export function northStar(rows, { since, laterHours = 12 } = {}) {
 	return [...learners.values()].filter((row) => row.helped > 0).sort((a, b) => b.helped - a.helped);
 }
 
+/** How the two views of help line up on every standing answer that has both. Answers stored before code's view existed are only counted. */
+export function helpAgreement(rows, { since } = {}) {
+	const tally = { both: 0, gradedOnly: 0, seenOnly: 0, neither: 0, notSeen: 0 };
+	// The standing judgment of each answer, as on the map; diagnostics never carry code's view.
+	const checks = latestJudgments(rows.checks.map((row) => ({ ...JSON.parse(row.check_json), submissionId: `${row.conversation_id}/${JSON.parse(row.check_json).submissionId}` })));
+	for (const check of checks) {
+		if (check.kind === 'placement' || (since && check.at < since)) continue;
+		if (check.seenHelp === undefined) tally.notSeen += 1;
+		else if (check.aided) tally[check.seenHelp ? 'both' : 'gradedOnly'] += 1;
+		else tally[check.seenHelp ? 'seenOnly' : 'neither'] += 1;
+	}
+	return tally;
+}
+
 function argument(name) {
 	const at = process.argv.indexOf(name);
 	return at > 0 ? process.argv[at + 1] : undefined;
@@ -70,10 +88,17 @@ function argument(name) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 	const laterHours = Number(argument('--later-hours') ?? 12);
-	const rows = northStar(await readRows(resolveDatabaseTarget(process.env)), { since: argument('--since'), laterHours });
-	console.table(rows);
-	const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
-	console.log(`Rooms with help: ${sum('helped')}. Right unhelped in the same sitting: ${sum('rightSameSitting')}.`);
-	console.log(`Tried again ${laterHours}+ hours later: ${sum('triedLater')}. Right on that first later try: ${sum('rightLater')}.`);
-	console.log('These counts trust the map grader. Its accuracy is not yet measured on the current tutor model.');
+	const since = argument('--since');
+	const stored = await readRows(resolveDatabaseTarget(process.env));
+	for (const [view, title] of [['graded', 'Help as graded (grader and tutor marks)'], ['seen', 'Help as code saw it (marks or a long explanation; older checks fall back to graded)']]) {
+		const rows = northStar(stored, { since, laterHours, view });
+		console.log(`\n${title}`);
+		console.table(rows);
+		const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+		console.log(`Rooms with help: ${sum('helped')}. Right unhelped in the same sitting: ${sum('rightSameSitting')}.`);
+		console.log(`Tried again ${laterHours}+ hours later: ${sum('triedLater')}. Right on that first later try: ${sum('rightLater')}.`);
+	}
+	const agree = helpAgreement(stored, { since });
+	console.log(`\nThe two views of help: both ${agree.both}, graded only ${agree.gradedOnly}, code only ${agree.seenOnly}, neither ${agree.neither}; ${agree.notSeen} older checks have no code view.`);
+	console.log('Right or wrong still comes from the map grader. Its accuracy is not yet measured on the current tutor model.');
 }

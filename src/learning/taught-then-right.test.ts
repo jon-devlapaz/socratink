@@ -50,4 +50,12 @@ describe('taughtThenRight', () => {
 		const checks = [check('moon', 0, { aided: true }), first, { ...first, callId: 'fix', result: 'wrong' as const }];
 		assert.deepEqual(taughtThenRight(checks), { helped: 1, rightSameSitting: 0, triedLater: 1, rightLater: 0 });
 	});
+	it('in the seen view, code\'s own help counts, and a check without it falls back to aided', () => {
+		const taught = check('tide', 0, { seenHelp: true });
+		const later = check('tide', 20, { seenHelp: false });
+		assert.deepEqual(taughtThenRight([taught, later]), { helped: 0, rightSameSitting: 0, triedLater: 0, rightLater: 0 });
+		assert.deepEqual(taughtThenRight([taught, later], undefined, 'seen'), { helped: 1, rightSameSitting: 0, triedLater: 1, rightLater: 1 });
+		assert.deepEqual(taughtThenRight([check('moon', 0, { aided: true }), check('moon', 20)], undefined, 'seen'),
+			{ helped: 1, rightSameSitting: 0, triedLater: 1, rightLater: 1 });
+	});
 });

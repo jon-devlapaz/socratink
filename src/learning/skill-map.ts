@@ -63,6 +63,8 @@ export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
 	early: boolean;
 	/** What made this judgment, so checks from a grader later found wrong can be set aside and levels derived again. */
 	by?: CheckSource;
+	/** Code's own view of help (seen-help.ts): the tutor's reveal marks or a long explanation, with no grader judgment. Absent on placements and on checks stored before it. */
+	seenHelp?: boolean;
 };
 
 /** The grader prompt version and the model asked. Stamped by the server, never by the model. */
@@ -119,7 +121,7 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
  * never unprompted. */
 export function recordCheck(input: unknown, context: {
 	map: SkillMap; checks: readonly Check[]; reveals: readonly RoomReveal[];
-	submissionId: string; callId: string; turn: number; at: string; by?: CheckSource;
+	submissionId: string; callId: string; turn: number; at: string; by?: CheckSource; seenHelp?: boolean;
 }): Result<Check> {
 	const parsed = v.safeParse(RecordCheckInputSchema, input);
 	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
@@ -144,7 +146,7 @@ export function recordCheck(input: unknown, context: {
 	const early = !deriveMap(context.map, context.checks, context.reveals).rooms.find((room) => room.id === check.roomId)!.open;
 	return { ok: true, value: { ...check, aided, unprompted,
 		submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at, early,
-		...(context.by ? { by: context.by } : {}) } };
+		...(context.by ? { by: context.by } : {}), ...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp }) } };
 }
 
 type Level = 0 | 1 | 2 | 3 | 4 | 5;
