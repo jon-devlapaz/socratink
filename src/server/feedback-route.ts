@@ -23,7 +23,8 @@ export function mountFeedbackRoute(app: Hono, options: { secret: string; authDb:
 
 		const form = new FormData();
 		const url = new URL(context.req.url).origin;
-		form.set('payload', JSON.stringify({ submission_id: submissionId, message, url }));
+		// Tagged so Modem can tell the menu form from the in-chat feedback tool.
+		form.set('payload', JSON.stringify({ submission_id: submissionId, message, url, tags: { via: 'feedback_form' } }));
 		form.set('author', JSON.stringify({ user_id: user.id, ...(name ? { name } : {}), email: user.email }));
 		try {
 			const response = await fetch(feedback.ingest, {

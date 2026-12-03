@@ -68,7 +68,7 @@ describe('POST /api/feedback', () => {
 		assert.deepEqual(await response.json(), { id: 'named-receipt' });
 		assert.deepEqual(received, [{
 			method: 'POST', authorization: 'Bearer ' + token,
-			payload: { submission_id: id, message: 'Add a diagram.', url: app.origin },
+			payload: { submission_id: id, message: 'Add a diagram.', url: app.origin, tags: { via: 'feedback_form' } },
 			author: { user_id: session.userId, name: 'Learner', email: session.email },
 		}]);
 	});

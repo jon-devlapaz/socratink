@@ -1,0 +1,16 @@
+{
+  "name": "socratink",
+  "owner": {
+    "name": "jon-devlapaz"
+  },
+  "metadata": {
+    "description": "Plugins vendored into the socratink repo for Claude Code threads."
+  },
+  "plugins": [
+    {
+      "name": "pstack",
+      "source": "./pstack",
+      "description": "Vendored copy of pstack 0.15.50 (cursor/plugins ee0b0d8, harness/pstack/claude-code). See .claude/plugins/README.md."
+    }
+  ]
+}
