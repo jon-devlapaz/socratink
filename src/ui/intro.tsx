@@ -1,6 +1,8 @@
 import { Button } from '@/components/ui/button';
 
 const starters = ['I want to understand', 'I’m stuck on', 'I’m teaching'];
+/** Short pill text, so Home stays a few words; the pill still inserts the full phrase (fable critique 2026-12-03). */
+const starterLabels: Record<string, string> = { 'I want to understand': 'Understand', 'I’m stuck on': 'Stuck on', 'I’m teaching': 'Teaching' };
 
 /** The draft opened with `starter`: it replaces an opener the draft already has,
  * or comes before the learner's own words, and ends with one space (#248). */
@@ -14,9 +16,9 @@ export function withStarter(draft: string, starter: string): string {
 export function Intro() {
 	return (
 		<section className="intro" aria-labelledby="intro-title">
-			<h1 id="intro-title">Make the thinking your own.</h1>
+			<h1 id="intro-title">What do you want to learn?</h1>
 			<p>
-				Bring something you want to understand. Your tutor asks questions and offers hints as you work through it.
+				Guess first, learn, then show it on your own.
 			</p>
 		</section>
 	);
@@ -27,8 +29,8 @@ export function IntroStarters({ onSelect }: { onSelect: (starter: string) => voi
 		<ul className="intro-starters" aria-label="Ways to start">
 			{starters.map((starter) => (
 				<li key={starter}>
-					<Button variant="outline" className="intro-starter" type="button" onClick={() => onSelect(starter)}>
-						{starter}…
+					<Button variant="outline" className="intro-starter" type="button" aria-label={`${starter}…`} onClick={() => onSelect(starter)}>
+						{starterLabels[starter]}…
 					</Button>
 				</li>
 			))}

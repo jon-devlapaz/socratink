@@ -94,6 +94,7 @@
 	height: auto;
 	min-height: max(44px, var(--btn-height));
 	padding-block: 0.55em;
+	padding-inline: 0.875rem;
 	font-size: calc(var(--btn-font) * var(--type-scale));
 	line-height: 1.35;
 	white-space: normal;

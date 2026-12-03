@@ -23,7 +23,7 @@ async function openSignInMenu(page) {
 
 await journey('production-guest', async ({ learner, record, shot }) => {
 	const page = await learner.newTab();
-	await page.getByRole('heading', { name: 'Make the thinking your own.', exact: true }).waitFor();
+	await page.getByRole('heading', { name: 'What do you want to learn?', exact: true }).waitFor();
 	await openSignInMenu(page);
 	await shot(page, 'fresh-guest-menu');
 	await page.keyboard.press('Escape');

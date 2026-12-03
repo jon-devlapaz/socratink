@@ -69,7 +69,10 @@ test('Send uses the accent fill', async (t) => {
 test('the starters are the three stems, and Feedback has a serif heading', async (t) => {
 	const page = await openApp(t, { width: 390, height: 800 });
 	const starters = await page.getByRole('list', { name: 'Ways to start' }).getByRole('button').allInnerTexts();
-	assert.deepEqual(starters, ['I want to understand…', 'I’m stuck on…', 'I’m teaching…']);
+	assert.deepEqual(starters, ['Understand…', 'Stuck on…', 'Teaching…']);
+	const names = await page.getByRole('list', { name: 'Ways to start' }).getByRole('button')
+		.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+	assert.deepEqual(names, ['I want to understand…', 'I’m stuck on…', 'I’m teaching…']);
 	await page.locator('#menu-trigger').click();
 	await page.getByRole('button', { name: 'Feedback' }).click();
 	const heading = await page.locator('#feedback-form h2').evaluate((node) => {

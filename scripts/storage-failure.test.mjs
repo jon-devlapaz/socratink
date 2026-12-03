@@ -104,7 +104,7 @@ for (const [mode, description] of [
 		await notice.waitFor({ timeout: 5_000 });
 		await page.waitForFunction(() => document.querySelector('#message')?.disabled === false, null, { timeout: 5_000 });
 		assert.equal(await notice.count(), 1);
-		await page.getByRole('heading', { level: 1, name: 'Make the thinking your own.', exact: true }).waitFor();
+		await page.getByRole('heading', { level: 1, name: 'What do you want to learn?', exact: true }).waitFor();
 		await assertNoticeLayout(page, null);
 		if (mode === 'blocked') {
 			await page.locator('#settings-trigger').click();

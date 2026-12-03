@@ -36,7 +36,8 @@ under a question on the question’s left edge. The header shares the landing pa
 ## Reading and writing
 
 On the opening page, place a heading and a short invitation above the writing
-field, in the upper part of a tall screen. The three starters sit below it. Keep the
+field, in the upper part of a tall screen. Ask a question, not a slogan. The three
+starters sit below it, one or two words each; the full phrase goes in the draft. Keep the
 words close together and the writing field close to its starters, with a wider
 gap between the two groups. Choosing one puts words in the draft
 and returns focus to the field. The learner decides when to send.
