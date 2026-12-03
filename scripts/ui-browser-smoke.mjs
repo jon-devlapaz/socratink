@@ -205,12 +205,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await assertIntroLayout(page);
 		const enlargedText = await page.addStyleTag({ content: 'html { font-size: 200% }' });
 		await assertIntroLayout(page);
-		const starterWraps = await starters.getByRole('button').evaluateAll((buttons) => buttons.some((button) => {
-			const text = document.createRange();
-			text.selectNodeContents(button);
-			return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size > 1;
-		}));
-		assert.ok(starterWraps, 'A starter wraps when the browser text size is doubled');
+		// Starters are one or two words, so at double size the row wraps between them, not inside one.
+		const starterRows = await starters.getByRole('button').evaluateAll((buttons) =>
+			new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size);
+		assert.ok(starterRows > 1, 'The starters move onto more rows when the browser text size is doubled');
 		await enlargedText.evaluate((style) => style.remove());
 		await page.setViewportSize({ width: 375, height: 320 });
 		for (const button of await starters.getByRole('button').all()) {
