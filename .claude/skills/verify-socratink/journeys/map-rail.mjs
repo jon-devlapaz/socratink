@@ -50,6 +50,7 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 		const shown = tab.locator(wide ? '.map-rail' : '.map-strip');
 		const hidden = tab.locator(wide ? '.map-strip' : '.map-rail');
 		const news = tab.locator(wide ? '.map-rail-news' : '.map-strip-news');
+		const newsRoom = tab.locator(wide ? '.map-rail-room:has(.map-rail-news) .map-rail-name' : '.map-strip-room');
 		try {
 			await store.saveMap(conversationId, map);
 			for (const kind of ['recall', 'apply', 'explain']) await answer({ roomId: 'base-case', kind });
@@ -59,7 +60,7 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			const hiddenVisible = await hidden.isVisible();
 			const newsOnLoad = await news.count();
 			const firstText = await shown.textContent();
-			const label = wide ? undefined : await shown.getAttribute('aria-label');
+			const label = await shown.getAttribute('aria-label');
 			// The strip sits under the header; the conversation starts below it, not under it.
 			const overlap = await tab.evaluate(() => {
 				const bar = document.querySelector('.app-header')?.getBoundingClientRect();
@@ -74,31 +75,37 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			await waitForReply(tab, { after: 'It stops when the list is empty' });
 			await news.waitFor({ timeout: 15_000 });
 			const clearedNews = await news.textContent();
+			const clearedRoom = await newsRoom.textContent();
 			await tab.waitForTimeout(600);
 			await shot(tab, `${size}-2-cleared`);
 
 			await answer({ roomId: 'call-stack', aided: true });
 			await send(tab, 'The calls wait on a stack');
 			await waitForReply(tab, { after: 'The calls wait on a stack' });
-			await tab.waitForFunction((selector) => /Last answer/.test(document.querySelector(selector)?.textContent ?? ''),
+			await tab.waitForFunction((selector) => /help/.test(document.querySelector(selector)?.textContent ?? ''),
 				wide ? '.map-rail-news' : '.map-strip-news', { timeout: 15_000 });
 			const markNews = await news.textContent();
+			const markRoom = await newsRoom.textContent();
 			await tab.waitForTimeout(600);
 			await shot(tab, `${size}-3-mark`);
 
-			await (wide ? shown.getByRole('button', { name: 'Open full map' }) : shown).click();
+			await shown.click();
 			await tab.locator('#skill-map-dialog .skill-map-graph').waitFor();
 			const opened = await tab.locator('#skill-map-dialog h2').first().textContent();
 
-			record(size, { beforeMap, hiddenVisible, newsOnLoad, firstText, label, overlap, clearedNews, markNews, opened });
+			const readyLine = await tab.locator('#map-ready').count();
+			record(size, { beforeMap, hiddenVisible, newsOnLoad, firstText, label, overlap, clearedNews, clearedRoom, markNews, markRoom, readyLine, opened });
 			assert.equal(beforeMap, 0, 'no rail or strip before a map exists');
 			assert.equal(hiddenVisible, false, wide ? 'wide screens show the rail, not the strip' : 'narrow screens show the strip, not the rail');
 			assert.equal(newsOnLoad, 0, 'a fresh load has nothing new to say');
-			if (wide) assert.match(firstText, /^Walk a tree recursively0 of 5 rooms clearedWalk a tree recursively.*Base case/);
-			else assert.equal(label, 'Your map. You are in Base case. 0 of 5 rooms cleared.');
+			assert.equal(label, 'Open your full map. 0 of 5 rooms cleared. You are in Base case.');
+			if (wide) assert.equal(firstText, 'Walk a tree recursivelyRecursive caseBase caseThe call stack', 'goal and unexplored rooms are marks only; no count, no link text');
+			assert.equal(readyLine, 0, 'no ready line under the reply: the rail or strip is the cue');
 			assert.ok(overlap !== null && overlap <= 0, `the conversation starts below the header (overlap ${overlap}px)`);
-			assert.equal(clearedNews, 'Base case cleared.');
-			assert.equal(markNews, 'Last answer in The call stack: with help.');
+			assert.equal(clearedNews, 'Cleared');
+			assert.match(clearedRoom, /^Base case/);
+			assert.equal(markNews, wide ? 'Last answer: with help' : 'with help');
+			assert.match(markRoom, /^The call stack/);
 			assert.equal(opened, 'Walk a tree recursively', 'the rail and strip open the full map');
 		} finally {
 			await store.close();

@@ -98,23 +98,18 @@ function lowerFirst(text: string): string {
 	return text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 }
 
-/** One line for what just changed on the map between two reads, shown beside the conversation so
- * an answer's mark and a cleared room land as they happen (2026-12-03 tester: "know immediately if
- * your answers are right"). A cleared room wins over a new mark. Nothing changed gives undefined. */
-export function mapNews(before: MapView, after: MapView): string | undefined {
+/** What just changed on the map between two reads, shown on that room beside the conversation so an
+ * answer's mark and a cleared room land as they happen (2026-12-03 tester: "know immediately if your
+ * answers are right"). It uses the map page's own words, never right or wrong: the grader is unproven,
+ * so a wrong mark costs a label, not a false verdict. A cleared room wins over a new mark. */
+export type MapNews = { roomId: string; text: string };
+
+export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 	const was = new Map(before.rooms.map((room) => [room.id, room]));
-	const cleared = after.rooms.filter((room) => room.state === 'cleared' && was.get(room.id)?.state !== 'cleared');
-	if (cleared.length) {
-		const opened = after.rooms.filter((room) => room.state === 'open' && was.get(room.id)?.state !== 'open' && room.title);
-		const doors = opened.length === 0 ? '' : ` New ${opened.length === 1 ? 'door' : 'doors'}: ${joinNames(opened.map((room) => room.title!))}.`;
-		return `${joinNames(cleared.map((room) => room.title ?? 'A room'))} cleared.${doors}`;
-	}
+	const cleared = after.rooms.find((room) => room.state === 'cleared' && was.get(room.id)?.state !== 'cleared');
+	if (cleared) return { roomId: cleared.id, text: 'Cleared' };
 	const answered = after.rooms.filter((room) => (room.marks?.length ?? 0) > (was.get(room.id)?.marks?.length ?? 0));
 	const latest = answered.find((room) => room.here) ?? answered[0];
 	const mark = latest?.marks?.at(-1);
-	return latest?.title && mark ? `Last answer in ${latest.title}: ${markWords[mark]}.` : undefined;
-}
-
-function joinNames(names: string[]): string {
-	return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+	return latest?.title && mark ? { roomId: latest.id, text: `Last answer: ${markWords[mark]}` } : undefined;
 }
