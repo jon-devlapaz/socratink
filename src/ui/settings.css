@@ -213,6 +213,11 @@
 	transition: color 200ms var(--ease-out), scale 150ms var(--press);
 }
 
+/* One-letter captions still get a full touch target. */
+#tutor-choice button {
+	min-width: 3.5rem;
+}
+
 .segmented button:hover {
 	color: var(--ink);
 }

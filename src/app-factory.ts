@@ -32,7 +32,7 @@ const chatRateLimiter = createRateLimiter({
 });
 
 /** `skillMap` is set only when SOCRATINK_SKILL_MAP=1; without it `/api/maps` answers 404. */
-export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'>, skillMap?: SkillMapStore) {
+export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'> & Partial<Pick<Inference, 'hasBaseline'>>, skillMap?: SkillMapStore) {
 	const app = new Hono();
 	app.onError((_error, context) => {
 		reportFailure('request_failed');
@@ -45,7 +45,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 			? context.json({ status: 'ok', inference: status.route })
 			: context.json({ status: 'unconfigured', inference: 'unconfigured' }, 503);
 	});
-	mountSessionRoutes(app, { secret: sessionSecret, authDb });
+	mountSessionRoutes(app, { secret: sessionSecret, authDb, tutorChoice: () => inference.hasBaseline?.() === true });
 	mountFeedbackRoute(app, { secret: sessionSecret, authDb });
 	if (authConfig) {
 		mountOAuthRoutes(app, {

@@ -1,4 +1,4 @@
-import type { ChatModel } from '../config/chat-model.ts';
+import type { ChatModel, Tutor } from '../config/chat-model.ts';
 import { appConfig } from '../config/app.config.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import type { ModelConfig, ModelSelection } from '../server/durable/contract.ts';
@@ -10,7 +10,7 @@ export class InferenceUnavailableError extends Error {
 	constructor() { super('No model provider is configured.'); this.name = 'InferenceUnavailableError'; }
 }
 
-export function createInference(options: { operator: () => ChatModel | undefined }) {
+export function createInference(options: { operator: () => ChatModel | undefined; baseline?: () => ChatModel | undefined }) {
 	function operatorModel(): ChatModel {
 		const operator = options.operator();
 		if (!operator) throw new InferenceUnavailableError();
@@ -24,13 +24,25 @@ export function createInference(options: { operator: () => ChatModel | undefined
 			if (operator.api === 'openai-responses') return { state: 'ready', route: 'openai' };
 			return { state: 'ready', route: operator.baseUrl === appConfig.vercelAiGatewayBaseUrl ? 'gateway' : 'local' };
 		},
-		async selection(): Promise<ModelSelection> {
-			const operator = operatorModel();
-			return { provider: operator.providerId, modelId: operator.modelId };
+		/** True when a baseline is configured, so a learner message may ask for tutor "b". */
+		hasBaseline(): boolean {
+			return options.baseline?.() !== undefined;
 		},
-		async resolveModel(conversationId: string): Promise<ModelConfig> {
+		/** The selection stored with a learner message. Tutor "b" names the baseline when there is one. */
+		async selection(tutor?: Tutor): Promise<ModelSelection> {
+			const operator = operatorModel();
+			const model = tutor === 'b' ? options.baseline?.() ?? operator : operator;
+			return { provider: model.providerId, modelId: model.modelId };
+		},
+		/** A stored selection changes the route only when it names the baseline. Any other
+		 * saved selection, old ones included, gets the operator's model. */
+		async resolveModel(conversationId: string, selection?: ModelSelection): Promise<ModelConfig> {
 			if (!userIdFromConversationId(conversationId)) throw new Error('Conversation must belong to a learner.');
-			return modelConfig(operatorModel());
+			const operator = operatorModel();
+			const baseline = options.baseline?.();
+			const wantsBaseline = baseline && selection && selection.modelId !== operator.modelId
+				&& selection.provider === baseline.providerId && selection.modelId === baseline.modelId;
+			return modelConfig(wantsBaseline ? baseline : operator);
 		},
 	};
 }

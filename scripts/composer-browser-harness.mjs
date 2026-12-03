@@ -25,7 +25,7 @@ export async function composerHarness(engine) {
 	}
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	return {
-		async page(t, phone, { speech = true } = {}) {
+		async page(t, phone, { speech = true, session = {} } = {}) {
 			const { colorScheme, ...viewport } = phone;
 			const context = await browser.newContext({ viewport, colorScheme, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
 			t.after(() => context.close());
@@ -61,7 +61,7 @@ export async function composerHarness(engine) {
 				const url = new URL(request.url());
 				if (url.origin !== origin) return route.abort();
 				if (url.pathname === '/api/session') return route.fulfill({ json: {
-					userId: 'guest-composer-test', aliases: [], kind: 'guest',
+					userId: 'guest-composer-test', aliases: [], kind: 'guest', ...session,
 				} });
 				if (request.method() === 'POST') {
 					submissions.push({ path: url.pathname, body: request.postDataJSON() });

@@ -87,3 +87,24 @@ test('Cancel stops only the submission it names', async () => {
 	assert.deepEqual(await (await cancel({ submissionId: '2' })).json(), { aborted: true });
 	assert.deepEqual(aborts, [['learner:two-tabs', '1'], ['learner:two-tabs', '2']]);
 });
+
+test('a send names its tutor to the selection it is stored with, and an unknown tutor is refused', async () => {
+	const stored: unknown[] = [];
+	const engine: Engine = {
+		snapshot: async () => ({ revision: 0, messages: [], submissions: [] }),
+		submit: async (_id, _text, selection) => { stored.push(selection); return 'submission-1'; },
+		abort: async () => false,
+		follow: () => { throw new Error('Plain requests must not follow'); },
+		close: async () => {},
+	};
+	const app = new Hono();
+	mountBrowserBridge(app, engine, async (tutor) => ({ provider: 'synthetic', modelId: tutor === 'b' ? 'baseline' : 'operator' }));
+	const send = (tutor?: unknown) => app.request('/learner:synthetic', { method: 'POST',
+		headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'user', body: 'Hello', tutor }) });
+	assert.equal((await send('b')).status, 202);
+	assert.equal((await send()).status, 202);
+	assert.deepEqual(stored, [{ provider: 'synthetic', modelId: 'baseline' }, { provider: 'synthetic', modelId: 'operator' }]);
+	const refused = await send('some-other-model');
+	assert.equal(refused.status, 400);
+	assert.equal(stored.length, 2, 'a refused send stores nothing');
+});

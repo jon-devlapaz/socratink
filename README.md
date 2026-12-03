@@ -63,6 +63,10 @@ API with `JON_LOCAL_API_KEY`, on Vercel and locally. `SOCRATINK_TUTOR_EFFORT`
 sets the reasoning effort (`minimal`, `low`, `medium` or `high`; default `low`).
 Requests are sent with `store: false`. There is no fallback model: without the
 key, inference is unconfigured. Unset the variable to return to the routes above.
+While it is set, Settings shows a **Tutor** pick, A or B. A is the named OpenAI model and B is
+the model the setting replaced, so the two can be compared side by side without the
+learner knowing which is which. The pick is kept in the browser and sent with each
+message; the server accepts only those two. Each `socratink_turn` line names the model used.
 Each `socratink_turn` log line carries the turn's token counts.
 
 `SOCRATINK_SKILL_MAP=1` turns on skill map judging (#290): once the tutor shows

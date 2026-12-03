@@ -4,7 +4,7 @@ import { createApp } from './app-factory.ts';
 import { getAuthDb } from './server/auth-runtime.ts';
 import { resolveDatabaseTarget } from './config/database.ts';
 import { createInference } from './inference/index.ts';
-import { resolveChatModel } from './inference/operator.ts';
+import { resolveBaselineModel, resolveChatModel } from './inference/operator.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
@@ -12,7 +12,7 @@ import { mountSkillMapRoute } from './server/skill-map-route.ts';
 import { createSkillMapStore } from './server/skill-map-store.ts';
 
 const target = resolveDatabaseTarget(process.env);
-const inference = createInference({ operator: () => resolveChatModel(process.env) });
+const inference = createInference({ operator: () => resolveChatModel(process.env), baseline: () => resolveBaselineModel(process.env) });
 // Off unless SOCRATINK_SKILL_MAP=1: each judged turn costs extra model calls (#290 slice 2).
 const skillMap = process.env.SOCRATINK_SKILL_MAP === '1' ? createSkillMapStore(target) : undefined;
 const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged });

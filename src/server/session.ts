@@ -20,14 +20,16 @@ export const unauthorizedSessionError = {
 
 type SessionEnv = { Variables: { socratinkSession?: SessionCookie | null } };
 
-export function mountSessionRoutes(app: Hono, options: { secret: string; authDb: AuthDb }): void {
+/** `tutorChoice` is true when two tutors are set up side by side, so Settings offers the pick. */
+export function mountSessionRoutes(app: Hono, options: { secret: string; authDb: AuthDb; tutorChoice?: () => boolean }): void {
+	const choice = () => options.tutorChoice?.() ? { tutorChoice: true } : {};
 	app.get(appConfig.sessionPath, async (context) => {
 		const session = await readSession(context, options.secret, options.authDb);
 		if (!session) {
 			return context.json({ error: unauthorizedSessionError }, 401);
 		}
 		const aliases = await options.authDb.findAliases(session.userId);
-		return context.json({ userId: session.userId, aliases, kind: session.kind });
+		return context.json({ userId: session.userId, aliases, kind: session.kind, ...choice() });
 	});
 	app.post(appConfig.sessionPath, async (context) => {
 		const userId = await mintSessionUserId(context, options.secret, process.env, options.authDb);
@@ -36,7 +38,7 @@ export function mountSessionRoutes(app: Hono, options: { secret: string; authDb:
 		if (!session) {
 			return context.json({ error: unauthorizedSessionError }, 401);
 		}
-		return context.json({ userId, aliases, kind: session.kind });
+		return context.json({ userId, aliases, kind: session.kind, ...choice() });
 	});
 	app.get(`${appConfig.sessionPath}/logout`, (context) => {
 		clearSessionCookie(context, process.env);
