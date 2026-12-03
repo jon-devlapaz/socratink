@@ -15,7 +15,7 @@ for (const queue = ['check']; queue.length;) {
 const named = [...reached].flatMap((name) => scripts[name].split(/\s+/)).map((word) => word.replace(/^['"]|['"]$/g, ''))
 	.filter((word) => /\.test\.tsx?$|\.test\.mjs$/.test(word))
 	.map((word) => new RegExp(`^${word.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`));
-const unlisted = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.test.mjs', '*.test.ts', '*.test.tsx'],
+const unlisted = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.test.mjs', '*.test.ts', '*.test.tsx', ':(exclude).claude/plugins'],
 	{ encoding: 'utf8' }).split('\n').filter((file) => file && existsSync(file) && !named.some((pattern) => pattern.test(file)));
 if (!unlisted.length) {
 	console.log('Unlisted tests: none.');
