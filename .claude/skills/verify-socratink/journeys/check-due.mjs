@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+// Feature: skill-map (features/skill-map.md), come-back checks. Rooms answered on past days are seeded
+// straight into the run's database: a room whose next check has come leads the summary, its details say
+// "Ready to check" and offer "Check this room"; other answered rooms name their next check date.
+// Needs a run launched with SOCRATINK_SKILL_MAP=1.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
+import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
+import { journey, send, waitForReply } from '../learner.mjs';
+
+const r = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
+const drawn = drawMap({ goal: 'Explain the seasons', rooms: [
+	r('distance', 'Distance is not the cause', 'Say why distance cannot cause the seasons'),
+	r('opposite', 'Opposite seasons in each half', 'Say which half has summer in December'),
+	r('tilt', 'The tilted axis', 'Describe how the axis leans all year'),
+	r('angle', 'Angle of sunlight', 'Explain why slanted light warms less'),
+	r('seasons', 'Explain the seasons', 'Explain the seasons from tilt', true)],
+	doors: [{ from: 'distance', to: 'tilt' }, { from: 'opposite', to: 'tilt' }, { from: 'tilt', to: 'angle' }, { from: 'angle', to: 'seasons' }] });
+assert.equal(drawn.ok, true);
+const hours = (h) => new Date(Date.now() - h * 3600_000).toISOString();
+// distance: right on own 3 days ago and 2 days ago -> next check in about a week. opposite: once, 2 days ago -> due.
+// tilt: taught (aided) 30 hours ago -> due. angle: wrong 2 hours ago -> tomorrow.
+const answers = [
+	{ roomId: 'distance', at: hours(72) }, { roomId: 'opposite', at: hours(50) }, { roomId: 'distance', at: hours(48) },
+	{ roomId: 'tilt', aided: true, at: hours(30) }, { roomId: 'angle', result: 'wrong', at: hours(2) }];
+
+await journey('check-due', async ({ state, newLearner, record, shot }) => {
+	for (const viewport of [{ width: 1440, height: 1080 }, { width: 390, height: 844 }]) {
+		const size = `${viewport.width}x${viewport.height}`;
+		const tab = await (await newLearner({ viewport })).newTab();
+		await send(tab, 'Teach me the seasons');
+		await waitForReply(tab);
+		const id = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
+		const store = createSqliteSkillMapStore(join(state.appDir, '.cache/socratink/local.db'));
+		await store.saveMap(id, drawn.value, new Date());
+		const checks = [];
+		for (const [turn, { at, ...fields }] of answers.entries()) {
+			const made = recordCheck({ kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free', ...fields },
+				{ map: drawn.value, checks, reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn: 100 + turn, at });
+			assert.equal(made.ok, true, JSON.stringify(made.problems));
+			checks.push(made.value);
+			await store.recordCheck(id, made.value);
+		}
+		await store.close();
+		await tab.reload();
+		await tab.locator('#menu-trigger').click();
+		await tab.locator('#map-trigger').click();
+		const dialog = tab.locator('#skill-map-dialog');
+		await dialog.locator('.skill-map-graph').waitFor();
+		await tab.waitForTimeout(500);
+		const summary = await dialog.locator('#skill-map-summary').textContent();
+		const pick = async (name, label) => {
+			await dialog.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+			await tab.waitForTimeout(300);
+			await dialog.locator('.skill-map-details').scrollIntoViewIfNeeded();
+			await shot(tab, `${size}-${label}`);
+			return { kicker: await dialog.locator('.skill-map-kicker').textContent(), next: await dialog.locator('#skill-map-next-check').textContent(),
+				button: await dialog.locator('#skill-map-practice').textContent().catch(() => null) };
+		};
+		const opposite = await pick('Opposite seasons', 'due');
+		const distance = await pick('Distance is not', 'held');
+		const angle = await pick('Angle of sunlight', 'missed');
+		record({ size, summary, opposite, distance, angle });
+		assert.equal(summary, 'Ready to check: Opposite seasons in each half and The tilted axis. Try them without help.');
+		assert.equal(opposite.kicker, 'Ready to check');
+		assert.equal(opposite.button, 'Check this room');
+		assert.match(distance.next, /^Next check /);
+		assert.match(angle.next, /^Next check /);
+	}
+});

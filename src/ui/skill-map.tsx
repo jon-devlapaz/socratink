@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { evidenceSentence, mapSummary, mapTitle, type MapView } from '../learning/skill-map-view.ts';
+import { dueRooms, evidenceSentence, mapSummary, mapTitle, names, type MapView } from '../learning/skill-map-view.ts';
 import { fetchSkillMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
 import { layoutMap } from './skill-map-layout.ts';
@@ -47,7 +47,7 @@ function SkillMapPage({ conversationId, onClose, onPractice }: Pick<SkillMapProp
 				<Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
 			</div>
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
-				{map ? mapSummary(map) : state.kind === 'none'
+				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
 					? 'Your map appears after the tutor learns where you stand.'
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
@@ -131,12 +131,13 @@ function roomLabel(room: Room): string {
 
 function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
+	const due = dueRooms(map, Date.now()).includes(room);
 	const needs = map.doors.filter((door) => door.to === room.id)
 		.map((door) => map.rooms.find((each) => each.id === door.from)!)
 		.filter((each) => each.state !== 'cleared');
 	return (
 		<section className="skill-map-details" aria-live="polite" data-room={room.state}>
-			<p className="skill-map-kicker">{room.here ? 'You are here' : stateLabel[room.state]}</p>
+			<p className="skill-map-kicker" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</p>
 			<h3>{room.title}</h3>
 			<p>{room.canDo}</p>
 			<div className="skill-map-evidence">
@@ -149,19 +150,24 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 					</span>
 				)}
 			</div>
+			{room.nextCheckAt && (
+				<p className="skill-map-quiet" id="skill-map-next-check">{due
+					? 'Try it without help before you look anything up. Recalling it is what makes it last.'
+					: `Next check ${nextLabel(room.nextCheckAt)}, without help.`}</p>
+			)}
 			{room.helped && <p className="skill-map-helped">You had help in this room.</p>}
 			{(room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0) && (
 				<p className="skill-map-quiet">
-					{room.goal ? 'Suggested last, after every other room.' : `Suggested after ${names(needs)}. You can still go there now.`}
+					{room.goal ? 'Suggested last, after every other room.' : `Suggested after ${roomNames(needs)}. You can still go there now.`}
 				</p>
 			)}
-			{onPractice && room.state !== 'cleared' && (
+			{onPractice && (room.state !== 'cleared' || due) && (
 				<div className="skill-map-practice">
 					<Button id="skill-map-practice" type="button" disabled={practice === 'opening'} onClick={() => {
 						setPractice('opening');
 						void onPractice(map, room).then((started) => { if (!started) setPractice('failed'); });
 					}}>
-						{practice === 'opening' ? 'Opening…' : 'Practice this room'}
+						{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
 					</Button>
 					<p className="skill-map-quiet">{practice === 'failed'
 						? 'The room could not open. Check your connection and try again.'
@@ -172,9 +178,16 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 	);
 }
 
-function names(rooms: Room[]): string {
-	const titles = rooms.map((room) => room.title ?? 'an unexplored room');
-	return titles.length < 2 ? titles.join('') : `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`;
+function roomNames(rooms: Room[]): string {
+	return names(rooms.map((room) => room.title ?? 'an unexplored room'));
+}
+
+/** "today at 4:00 PM" or "Thu, Dec 4". */
+function nextLabel(at: string, now = new Date()): string {
+	const next = new Date(at);
+	return next.toDateString() === now.toDateString()
+		? `today at ${next.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+		: next.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 function Legend() {
