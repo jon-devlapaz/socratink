@@ -1,0 +1,234 @@
+/* The map beside the conversation: a rail in the left margin on wide screens, a strip under the
+ * header below that. Each is one button. Rooms reuse the map page's node marks at rail size. */
+.map-rail,
+.map-strip {
+	display: none;
+}
+
+.map-rail {
+	position: absolute;
+	top: calc(100% + 2rem);
+	left: max(2rem, calc((100% - 72rem) / 2 + 2rem));
+	width: 13.5rem;
+	max-height: calc(100dvh - var(--stage-top) - var(--dock-closed) - 2rem);
+	overflow-y: auto;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 0.875rem;
+	text-align: left;
+	cursor: pointer;
+}
+
+@media (min-width: 70rem) {
+	.map-rail { display: block; }
+}
+
+.map-rail-title {
+	display: block;
+	margin-bottom: 1.25rem;
+	color: var(--ink);
+	font-family: var(--font-serif);
+	font-size: 1.25rem;
+	line-height: 1.2;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+
+.map-rail:is(:hover, :focus-visible) .map-rail-title {
+	text-decoration-line: underline;
+}
+
+.map-rail:focus-visible {
+	outline: none;
+}
+
+.map-rail-rooms {
+	display: block;
+}
+
+.map-rail-room {
+	position: relative;
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	min-height: 15px;
+	padding-bottom: 0.9rem;
+	line-height: 1.3;
+}
+
+/* The way between rooms: faint, and ink once the learner has walked it. A cleared room draws its
+ * line in over 400ms, so progress lands as a moment, not a number. */
+.map-rail-room:not(:last-child)::before {
+	content: '';
+	position: absolute;
+	left: 6.5px;
+	top: 16px;
+	bottom: 2px;
+	border-left: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
+	transition: border-color 400ms var(--ease-out);
+}
+
+.map-rail-room:is([data-room='cleared'], [data-checked]):not(:last-child)::before {
+	border-left-color: var(--ink);
+}
+
+.map-rail .skill-map-node {
+	width: 14px;
+	height: 14px;
+	margin-top: 1px;
+	transition: background-color 400ms var(--ease-out), border-color 400ms var(--ease-out);
+}
+
+.map-rail [data-room='cleared'] .skill-map-node::after {
+	content: none;
+}
+
+.map-rail [data-here] .skill-map-node::after {
+	inset: 3px;
+}
+
+.map-rail .skill-map-node .skill-map-help {
+	top: -4px;
+	right: -4px;
+	width: 7px;
+	height: 7px;
+}
+
+.map-rail [data-room='open'] .map-rail-name {
+	color: var(--accent);
+}
+
+.map-rail :is([data-here], [data-room='cleared'], [data-checked]) .map-rail-name {
+	color: var(--ink);
+}
+
+.map-rail [data-here] .map-rail-name {
+	font-weight: 500;
+}
+
+/* The latest change sits on its own room until the next one: the map page's words, never right or wrong. */
+.map-rail-news,
+.map-strip-news {
+	color: var(--muted);
+	font-weight: 400;
+	animation: map-news-in 300ms var(--ease-out);
+}
+
+.map-rail-news {
+	display: block;
+	font-size: 0.75rem;
+}
+
+/* Below the rail's width, a strip under the header: where you are, the latest change, a pip per room. */
+@media (max-width: 69.99rem) {
+	.app-canvas:has(.map-strip) {
+		--stage-top: calc(env(safe-area-inset-top, 0px) + var(--header-row-height) + 2.75rem + 0.6rem);
+	}
+
+	.map-strip {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		width: 100%;
+		max-width: 72rem;
+		min-height: 2.75rem;
+		margin-inline: auto;
+		padding: 0 1rem;
+		border: 0;
+		border-top: 1px solid var(--rule);
+		background: transparent;
+		color: var(--muted);
+		font: inherit;
+		font-size: 0.875rem;
+		text-align: left;
+		cursor: pointer;
+	}
+}
+
+@media (min-width: 640px) and (max-width: 69.99rem) {
+	.map-strip { padding-inline: 2rem; }
+}
+
+.map-strip:focus-visible {
+	outline: none;
+}
+
+.map-strip:focus-visible .map-strip-room {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
+.map-strip-text {
+	display: flex;
+	flex: 1 1 auto;
+	gap: 0.6rem;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
+.map-strip-room {
+	overflow: hidden;
+	color: var(--ink);
+	font-weight: 500;
+	text-overflow: ellipsis;
+}
+
+.map-strip-news {
+	flex: none;
+}
+
+.map-strip-pips {
+	display: flex;
+	flex: none;
+	gap: 4px;
+}
+
+.map-strip-pips > span {
+	box-sizing: border-box;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+	transition: background-color 400ms var(--ease-out), border-color 400ms var(--ease-out);
+}
+
+.map-strip-pips > [data-room='cleared'] {
+	border-color: var(--ink);
+	background: var(--ink);
+}
+
+.map-strip-pips > [data-room='open'] {
+	border: 1.5px solid var(--accent);
+}
+
+.map-strip-pips > [data-checked] {
+	border: 1.5px solid var(--ink);
+}
+
+.map-strip-pips > [data-here] {
+	border: 1.5px solid var(--ink);
+	background: radial-gradient(circle, var(--ink) 0 1.5px, transparent 2px);
+}
+
+.map-strip-more {
+	flex: none;
+	color: var(--muted);
+	font-size: 1.1rem;
+	line-height: 1;
+}
+
+@keyframes map-news-in {
+	from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.map-rail-news,
+	.map-strip-news { animation: none; }
+	.map-rail-room::before,
+	.map-rail .skill-map-node,
+	.map-strip-pips > span { transition: none; }
+}
