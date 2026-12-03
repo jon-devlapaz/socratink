@@ -53,6 +53,16 @@ For **git golden**, run `scripts/git-golden.sh`. Stop on failure and report ever
 whose upstream is gone and whose files match `main`, and a clean worktree on it.
 Keep branches, worktrees, stashes, and dirty files that hold unique work.
 
+## pstack
+
+pstack is vendored in `.claude/plugins/pstack/` ([notes](.claude/plugins/README.md)).
+Claude Code loads it as `/pstack:<skill>`, and the `pstack` skill in
+`.claude/skills/` reaches it from any thread. Other agents read
+`.claude/plugins/pstack/skills/<skill>/SKILL.md` and map Cursor names with
+`.claude/plugins/pstack/docs/harness/claude-code.md`. This file and the user win
+over pstack: playbooks such as shipping, babysit, and autopilot-full still need
+Jon's go before a merge, an issue close, or a paid eval.
+
 ## Response style
 
 Only respond to the user using ASD-STE100 Simplified Technical English and the Bottom Line Up Front (BLUF) approach. Use SBAR for handovers and status updates. These do not apply to code or when the user asks otherwise
