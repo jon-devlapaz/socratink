@@ -25,8 +25,9 @@ import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
 const goldDirectory = fileURLToPath(new URL('../skill-map/gold/', import.meta.url));
 /** Each item is graded this many times; scores use the majority judgment. */
 const repeats = 3;
-/** Gold checks are not timed; levels do not read the time. */
-const goldAt = '2026-01-01T00:00:00.000Z';
+/** Gold conversations are not timed, but a room clears only on right answers 12 hours apart. The level
+ * replay dates every check, gold and judged alike, half a day per learner turn, so it compares levels, not clocks. */
+const replayAt = (turn: number) => new Date(Date.UTC(2026, 0, 1) + turn * 12 * 60 * 60 * 1000).toISOString();
 
 const label = (maxLength: number) => v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(maxLength));
 const said = v.pipe(v.string(), v.minLength(1), v.maxLength(4000));
@@ -123,7 +124,7 @@ export function parseGold(name: string, json: unknown): Parsed {
 		if (gold.dontKnow && gold.result !== 'wrong') problems.push(`${at}: "I don't know" is labeled wrong.`);
 		if (problems.length || gold.dontKnow) continue;
 		const checked = recordCheck(goldInput(gold), { map, checks: goldChecks, reveals: [], submissionId: String(index / 2 + 1),
-			callId: 'gold', turn: index / 2, at: goldAt });
+			callId: 'gold', turn: index / 2, at: replayAt(index / 2) });
 		if (checked.ok) goldChecks.push(checked.value);
 		else problems.push(...checked.problems.map((problem) => `${at}: ${problem}`));
 	}
@@ -298,7 +299,8 @@ export async function gradeGold(complete: Complete, conversations: readonly Gold
 			judgments, majority, flipped: new Set(judgments.map(keyOf)).size > 1, ...(bucket ? { bucket } : {}) };
 	}));
 	const levels = conversations.map((conversation): LevelReplay => {
-		const judged = items.flatMap((item) => item.conversation === conversation.id && item.majority.check ? [item.majority.check] : []);
+		const judged = items.flatMap((item) => item.conversation === conversation.id && item.majority.check
+			? [{ ...item.majority.check, at: replayAt(item.majority.check.turn) }] : []);
 		const gold = deriveMap(conversation.map, conversation.goldChecks, []).rooms;
 		const judge = deriveMap(conversation.map, judged, []).rooms;
 		return { conversation: conversation.id, rooms: gold.map((room, index) => ({ roomId: room.id, gold: room.level, judge: judge[index]!.level })) };

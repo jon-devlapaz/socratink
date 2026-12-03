@@ -9,7 +9,7 @@ Once a conversation has a skill map, the map stays in view beside the conversati
 - A fresh load shows no news; news comes from the difference between two reads of the map in the same tab.
 - A cleared room wins over a new mark.
 - The strip pushes the conversation down (`--stage-top`), so no turn starts under the header.
-- Both buttons are named "Open your full map. N of M rooms cleared. You are in X." plus the news.
+- Both buttons are named "Open your full map. N of M rooms cleared. You are in X." plus the news; the count is left out while no room is cleared.
 - No "Your map is ready" line under the reply: the rail or strip is the cue.
 
 ## How to get to it (user POV)

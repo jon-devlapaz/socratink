@@ -263,7 +263,8 @@
 	font-size: 0.85rem;
 }
 
-.skill-map-details[data-room='open'] .skill-map-kicker {
+.skill-map-details[data-room='open'] .skill-map-kicker,
+.skill-map-kicker[data-due] {
 	color: var(--accent);
 }
 

@@ -35,7 +35,7 @@ function checksFor(answers) {
 	const checks = [];
 	answers.forEach((fields, turn) => {
 		const result = recordCheck({ kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free', ...fields },
-			{ map, checks, reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(Date.UTC(2026, 10, 30, 0, turn)).toISOString() });
+			{ map, checks, reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(Date.UTC(2026, 10, 30, turn * 12)).toISOString() });
 		assert.equal(result.ok, true, JSON.stringify(result.problems));
 		checks.push(result.value);
 	});
@@ -68,7 +68,7 @@ test('cleared rooms, the trail, help and you-are-here come from the checks', () 
 	]));
 	assert.equal(room(view, 'base-case').state, 'cleared');
 	assert.deepEqual(room(view, 'base-case').marks, ['own', 'own', 'own', 'own']);
-	assert.equal(room(view, 'base-case').lastTried, '2026-11-30T00:03:00.000Z');
+	assert.equal(room(view, 'base-case').lastTried, '2026-12-01T12:00:00.000Z');
 	assert.deepEqual(room(view, 'call-stack').marks, ['helped']);
 	assert.ok(view.rooms.every((each) => !('level' in each)), 'the page shows no levels until the grader is proven');
 	assert.equal(room(view, 'call-stack').state, 'open');
@@ -122,12 +122,23 @@ test('GET :id/map returns null with judging off or before a map, and the view af
 test('the title is the goal room\'s name, and the summary names the room in play, then the count once a room clears', () => {
 	const fresh = mapView(map, []);
 	assert.equal(mapTitle(fresh), 'Write a recursion', 'the short room name, not the goal sentence');
-	assert.equal(mapSummary(fresh), 'Start with Base case.');
+	const sameDay = Date.UTC(2026, 10, 30, 1);
+	assert.equal(mapSummary(fresh, sameDay), 'Start with Base case.');
 	const once = mapView(map, checksFor([{ roomId: 'base-case' }]));
-	assert.equal(mapSummary(once), 'Working on Base case.', 'no "0 of 5" before anything clears');
+	assert.equal(mapSummary(once, sameDay), 'Working on Base case.', 'no "0 of 5" before anything clears');
 	const cleared = mapView(map, checksFor(['recall', 'apply', 'explain', 'predict'].map((kind) => ({ roomId: 'base-case', kind }))));
 	assert.equal(room(cleared, 'base-case').state, 'cleared');
-	assert.match(mapSummary(cleared), /1 of 5 rooms cleared\.$/);
+	assert.match(mapSummary(cleared, sameDay), /1 of 5 rooms cleared\.$/);
+});
+
+test('each answered room carries its next check, and a room that is due leads the summary', () => {
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', result: 'wrong' }]));
+	assert.equal(room(view, 'base-case').nextCheckAt, '2026-12-01T00:00:00.000Z', 'a day after the answer');
+	assert.equal(room(view, 'call-stack').nextCheckAt, '2026-12-01T12:00:00.000Z');
+	assert.equal(room(view, 'recursive-step').nextCheckAt, undefined, 'no answers, no date');
+	assert.equal(mapSummary(view, Date.UTC(2026, 10, 30, 13)), 'Working on Call stack.', 'nothing due yet');
+	assert.equal(mapSummary(view, Date.UTC(2026, 11, 1, 1)), 'Ready to check: Base case. Try it without help.');
+	assert.equal(mapSummary(view, Date.UTC(2026, 11, 2)), 'Ready to check: Base case and Call stack. Try them without help.');
 });
 
 test('POST :id/map/link starts a new conversation on a room of the learner\'s map, and GET shows that map', async () => {

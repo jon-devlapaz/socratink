@@ -44,7 +44,7 @@ async function judge(store, conversationId, args, submissionId, turn, callId = `
 	const map = await store.latestMap(conversationId, [conversationId.split(':')[0]]);
 	const checks = await store.checks(conversationId, [conversationId.split(':')[0]]);
 	const result = recordCheck(args, { map, checks, reveals, submissionId, callId, turn,
-		at: new Date(Date.UTC(2026, 10, 29, 0, turn)).toISOString() });
+		at: new Date(Date.UTC(2026, 10, 29, turn * 12)).toISOString() });
 	assert.equal(result.ok, true, JSON.stringify(result.problems));
 	return store.recordCheck(conversationId, result.value);
 }

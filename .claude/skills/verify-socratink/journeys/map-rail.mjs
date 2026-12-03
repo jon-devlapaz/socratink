@@ -40,9 +40,12 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 		const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 		const store = createSqliteSkillMapStore(join(state.appDir, '.cache/socratink/local.db'));
 		const checks = [];
+		const halfDay = 12 * 60 * 60 * 1000;
 		const answer = async (fields) => {
 			const made = recordCheck({ kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free', ...fields },
-				{ map, checks, reveals: [], submissionId: `seed-${checks.length}`, callId: `seed-${checks.length}`, turn: 100 + checks.length, at: new Date().toISOString() });
+				{ map, checks, reveals: [], submissionId: `seed-${checks.length}`, callId: `seed-${checks.length}`, turn: 100 + checks.length,
+					// Twelve hours apart, so a room can clear: clearing needs right answers on separate days.
+					at: new Date(Date.now() - (60 - checks.length) * halfDay).toISOString() });
 			assert.equal(made.ok, true, JSON.stringify(made.problems));
 			checks.push(made.value);
 			await store.recordCheck(conversationId, made.value);
@@ -98,7 +101,7 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			assert.equal(beforeMap, 0, 'no rail or strip before a map exists');
 			assert.equal(hiddenVisible, false, wide ? 'wide screens show the rail, not the strip' : 'narrow screens show the strip, not the rail');
 			assert.equal(newsOnLoad, 0, 'a fresh load has nothing new to say');
-			assert.equal(label, 'Open your full map. 0 of 5 rooms cleared. You are in Base case.');
+			assert.equal(label, 'Open your full map. You are in Base case.');
 			if (wide) assert.equal(firstText, 'Walk a tree recursivelyRecursive caseBase caseThe call stack', 'goal and unexplored rooms are marks only; no count, no link text');
 			assert.equal(readyLine, 0, 'no ready line under the reply: the rail or strip is the cue');
 			assert.ok(overlap !== null && overlap <= 0, `the conversation starts below the header (overlap ${overlap}px)`);

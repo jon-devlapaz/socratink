@@ -1,3 +1,4 @@
+import { nextCheckAt } from './check-schedule.ts';
 import { deriveMap, latestJudgments, type Check, type SkillMap } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
@@ -21,6 +22,8 @@ type RoomView = {
 	marks?: Mark[];
 	/** When the learner last answered here, as an ISO time. */
 	lastTried?: string;
+	/** When to try this room again without help, as an ISO time (check-schedule.ts). */
+	nextCheckAt?: string;
 };
 
 export type MapView = {
@@ -50,7 +53,7 @@ export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
 		if (state === 'fogged' && !room.goal) return shared;
 		const answers = standing.filter((check) => check.roomId === room.id);
 		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map(markOf),
-			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)! } : {}) };
+			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers) } : {}) };
 	});
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
@@ -79,12 +82,20 @@ export function mapTitle(view: MapView): string {
 	return view.rooms.find((room) => room.goal)?.title ?? view.goal;
 }
 
-/** One line under the title: the room the learner is working on, so a new map reads as a step,
- * not "0 of 5 rooms cleared" (skeptic sim, 2026-12-03). The count shows once a room is cleared. */
-export function mapSummary(view: MapView): string {
+/** Rooms whose next check has come, so the learner tries them before rereading anything. */
+export function dueRooms(view: MapView, now: number): MapView['rooms'] {
+	return view.rooms.filter((room) => room.title && room.nextCheckAt && Date.parse(room.nextCheckAt) <= now);
+}
+
+/** One line under the title. A room due for a check leads, because trying to recall beats rereading.
+ * Otherwise the room the learner is working on, so a new map reads as a step, not "0 of 5 rooms
+ * cleared" (skeptic sim, 2026-12-03). The count shows once a room is cleared. */
+export function mapSummary(view: MapView, now: number): string {
+	const due = dueRooms(view, now);
 	const here = view.rooms.find((room) => room.here && room.title);
 	const next = view.rooms.find((room) => room.state === 'open' && room.title);
-	return [here ? `Working on ${here.title}.` : next ? `Start with ${next.title}.` : '',
+	return [due.length ? `Ready to check: ${names(due.map((room) => room.title!))}. Try ${due.length === 1 ? 'it' : 'them'} without help.`
+		: here ? `Working on ${here.title}.` : next ? `Start with ${next.title}.` : '',
 		view.clearedCount === 0 ? '' : `${view.clearedCount} of ${view.rooms.length} rooms cleared.`].filter(Boolean).join(' ');
 }
 
@@ -112,4 +123,8 @@ export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 	const latest = answered.find((room) => room.here) ?? answered[0];
 	const mark = latest?.marks?.at(-1);
 	return latest?.title && mark ? { roomId: latest.id, text: `Last answer: ${markWords[mark]}` } : undefined;
+}
+
+export function names(titles: string[]): string {
+	return titles.length < 2 ? titles.join('') : `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`;
 }

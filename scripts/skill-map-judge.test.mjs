@@ -198,3 +198,19 @@ test('the card\'s I don\'t know is graded wrong and never lowers a level', async
 	assert.deepEqual([check.result, check.dontKnow], ['wrong', true]);
 	await store.close();
 });
+
+test('code stamps its own view of help: a long unmarked explanation is help even when the grader says unaided', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const lecture = `${'The base case is the input where the function answers without calling itself again. '.repeat(5)}What does factorial(1) return?`;
+	await judge(store, model, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice), '4');
+	await judge(store, model, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice, ['factorial(3) calls factorial(2) and factorial(1).', 'Good. Next?']), '5');
+	const checks = await store.checks(id, owners);
+	const [taught] = checks.filter((each) => each.submissionId === '4');
+	const [asked] = checks.filter((each) => each.submissionId === '5');
+	assert.deepEqual([taught.aided, taught.seenHelp], [false, true]);
+	assert.deepEqual([asked.aided, asked.seenHelp], [false, false]);
+	assert.equal(checks.find((each) => each.kind === 'placement').seenHelp, undefined, 'a diagnostic answer is never counted as help taken');
+	await store.close();
+});
