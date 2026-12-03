@@ -89,3 +89,29 @@ test('hover-on-pointer-only passes gated hover, the media query itself, and non-
 		{ file: 'docs/x.css', text: 'a:hover { color: red; }' },
 	]), []);
 });
+
+test('env-behind-config fails on env read in the UI, the teaching policy or model routing, and names the fix', () => {
+	for (const [file, text] of [
+		['src/ui/chat-surface.tsx', 'const debug = import.meta.env.VITE_DEBUG;'],
+		['src/learning/policy.ts', "const model = process.env.SOCRATINK_TUTOR_MODEL ?? 'x';"],
+		['src/inference/operator.ts', 'const key = process.env.JON_LOCAL_API_KEY;'],
+	]) {
+		const problems = findProblems([{ file, text }]);
+		assert.equal(problems.length, 1, file);
+		assert.match(problems[0], /\[env-behind-config\].*src\/config\//, file);
+	}
+});
+
+test('env-behind-config passes config, the server boundary, tests and code outside src', () => {
+	const text = 'const port = process.env.PORT;';
+	assert.deepEqual(findProblems(['src/config/database.ts', 'src/server/oauth.ts', 'src/app.ts', 'src/server.ts',
+		'src/inference/operator.test.ts', 'api/runtime-monitor.ts', 'evals/tutor/live.ts'].map((file) => ({ file, text }))), []);
+	assert.deepEqual(findProblems([{ file: 'src/ui/x.ts', text: 'const environment = processEnvironment();' }]), []);
+});
+
+test('knip-ignore-has-reason fails on an ignore with no reason and passes the explained ones', () => {
+	const problems = findProblems([{ file: 'knip.json', text: JSON.stringify({ entry: ['src/x.ts'], ignore: ['.claude/plugins/**', 'src/dead.ts'] }) }]);
+	assert.equal(problems.length, 1);
+	assert.match(problems[0], /\[knip-ignore-has-reason\].*knipIgnoreReasons/);
+	assert.deepEqual(findProblems([{ file: 'knip.json', text: JSON.stringify({ ignore: ['.claude/plugins/**'], ignoreBinaries: ['java'] }) }]), []);
+});

@@ -5,35 +5,8 @@ This file describes the current application, not the full ambition.
 
 ## Implemented boundary
 
-The app provides a single-learner conversation with an AI learning partner:
-
-- Streamed explanations, questions, and feedback in a persistent conversation.
-- Socratic tutoring by Jane Street's MIT-licensed socratic-tutor skill: a
-  diagnostic, a skill map with levels 0-5, one question at a time, in-session
-  spaced review, and a final assessment.
-- Structured `present_question` cards with choices, optional reasoning, and
-  Hint and "I don't know" buttons, so a card never forces a guess. A button
-  press is saved with its question. The tutor and History can distinguish it
-  from the same words typed by the learner. Older turns show their saved words.
-- Records of hints, worked examples, partial explanations, and full answers
-  through `mark_reveal`, keeping assistance distinguishable from learner work.
-  A card help request always counts as assistance. A reply that answers a
-  request for help, or looks like it supplies content, without `mark_reveal`
-  gets one correction where the tutor decides whether to mark it.
-- Learner controls for pacing, an unaided attempt, cancellation, and recovery.
-- A History page in the menu that lists a learner's conversations, titled by
-  their first admitted message, newest first, and reopens one. The server keeps
-  the list (`socratink_conversations`), so a signed-in learner sees it on every
-  device; a guest's list follows their guest session. Conversations from before
-  2026-11-22 are not listed, and learners cannot delete conversations yet.
-- Voice dictation as an input option, plus theme and text-size controls.
-- An opt-in sound cue: with sound on in the menu, a soft tick when a tutor
-  reply finishes. It stays silent for a reply that supplies help and with
-  reduced motion.
-- In-app feedback through Modem from the menu, and a tutor-drafted report the
-  learner approves before it is sent.
-- Signed guest sessions, configured Google/GitHub sign-in, conversation
-  ownership checks, and rate limits. Every learner uses the operator model route.
+The app is a single-learner conversation with an AI learning partner. The code
+and its checks say what is built; this file does not list features.
 
 Conversations run through `src/server/durable/` with the teaching policy
 (the tutor text, adapted from Jane Street's skill and now owned here, plus Socratink bindings) in `src/learning/` and model routing in `src/inference/`.
@@ -46,7 +19,6 @@ in [README.md](README.md).
 
 The app serves individual learners. Speaking to an audience and arguing a
 case with other people are later directions, not built capabilities.
-A later-day retention re-check is also not built.
 
 The tutor rates subskill levels and mastery inside a conversation by the
 skill's strict evaluation rules. That rating is the tutor's judgment, not an
