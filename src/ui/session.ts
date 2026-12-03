@@ -5,8 +5,8 @@ export type SessionUser = {
 	userId: string;
 	aliases: string[];
 	kind: 'guest' | 'registered';
-	/** Two tutors are set up side by side, so Settings offers the pick. */
-	tutorChoice: boolean;
+	/** Present when two tutors are set up side by side, so Settings offers the pick. */
+	tutorChoice?: true;
 };
 
 async function readSession(): Promise<SessionUser | undefined> {
@@ -86,6 +86,6 @@ function sessionUserFromUnknown(value: unknown): SessionUser | undefined {
 		userId: record.userId,
 		aliases: record.aliases.filter(isSessionUserId),
 		kind: record.kind,
-		tutorChoice: record.tutorChoice === true,
+		...(record.tutorChoice === true && { tutorChoice: true as const }),
 	};
 }
