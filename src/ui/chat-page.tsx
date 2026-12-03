@@ -11,7 +11,7 @@ import { MapRail } from './map-rail.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { namespacedConversationId } from '../config/session.ts';
-import { mapNews, practiceOpener, type MapView } from '../learning/skill-map-view.ts';
+import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { seedChatDraft } from './client/chat-draft.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
@@ -48,7 +48,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [map, setMap] = useState<'none' | 'shown' | 'off'>('none');
 	const hasMap = map === 'shown';
 	// The latest read of this conversation's map, for the rail beside the conversation, and what changed since the read before.
-	const [railMap, setRailMap] = useState<{ view: MapView; news?: string }>();
+	const [railMap, setRailMap] = useState<{ view: MapView; news?: MapNews }>();
 	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
@@ -170,7 +170,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					</div>
 					{railMap && <MapRail map={railMap.view} news={railMap.news} onOpen={openMap} />}
 				</header>
-				<ConversationLayout {...content} onOpenMap={newMap && !content.questionActive ? openMap : undefined} />
+				<ConversationLayout {...content} />
 			</div>
 			<MenuSheet
 				open={layer === 'menu'}

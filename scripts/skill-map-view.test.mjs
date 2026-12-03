@@ -255,7 +255,7 @@ test('a room shows one mark per standing answer, in plain words', () => {
 	assert.equal(evidenceSentence([]), 'No answers here yet.');
 });
 
-test('map news names a fresh answer mark, and a cleared room with the doors it opened', () => {
+test('map news names a fresh answer mark, or a cleared room, on its room', () => {
 	const answers = [
 		{ roomId: 'base-case' },
 		{ roomId: 'base-case', kind: 'apply', unprompted: false },
@@ -264,14 +264,14 @@ test('map news names a fresh answer mark, and a cleared room with the doors it o
 	];
 	const views = [0, 1, 3, 4].map((count) => mapView(map, checksFor(answers.slice(0, count))));
 	assert.equal(mapNews(views[0], views[0]), undefined, 'nothing changed, nothing to say');
-	assert.equal(mapNews(views[0], views[1]), 'Last answer in Base case: on your own.');
-	assert.equal(mapNews(views[2], views[3]), 'Last answer in Call stack: with help.');
+	assert.deepEqual(mapNews(views[0], views[1]), { roomId: 'base-case', text: 'Last answer: on your own' });
+	assert.deepEqual(mapNews(views[2], views[3]), { roomId: 'call-stack', text: 'Last answer: with help' });
 	const cleared = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' }]));
 	assert.equal(room(cleared, 'base-case').state, 'cleared');
-	assert.equal(mapNews(views[2], cleared), 'Base case cleared.', 'recursive-step still needs call-stack, so no door opens');
+	assert.deepEqual(mapNews(views[2], cleared), { roomId: 'base-case', text: 'Cleared' }, 'a cleared room wins over its new mark');
 	const both = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' },
 		...['recall', 'apply', 'explain', 'predict'].map((kind) => ({ roomId: 'call-stack', kind }))]));
 	const before = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' },
 		...['recall', 'apply', 'explain'].map((kind) => ({ roomId: 'call-stack', kind }))]));
-	assert.equal(mapNews(before, both), 'Call stack cleared. New door: Recursive step.');
+	assert.deepEqual(mapNews(before, both), { roomId: 'call-stack', text: 'Cleared' });
 });

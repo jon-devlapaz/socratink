@@ -46,7 +46,7 @@ a divider between them. Mark help with a label such as “Hint from Socratink”
 and a 2px rule in the margin. Use ochre for both. Set the explanation in
 ordinary text ink and align it with the label and the question below.
 
-Once a conversation has a map, keep it in view. From 70rem wide, set it as a quiet rail in the left margin, aligned with the wordmark: the goal in Newsreader, the count, each room with the map page's marks, and the latest change under a fine ink rule. Below that width, give it one strip under the header: the room, the count and a pip per room. Both open the full map.
+Once a conversation has a map, keep it in view. From 70rem wide, set it as a quiet rail in the left margin, aligned with the wordmark: the goal in Newsreader, then each room with the map page's marks. Marks carry state; only named rooms and the latest change ("Cleared", "Last answer: with help") are words, set under their own room. No count. Below that width, give it one strip under the header: the room, a pip per room and a chevron. Each is one button that opens the full map.
 
 Use the bookmark beside “Earlier steps” to reopen earlier work. In History,
 give each conversation a row with a fine divider. On sign-in, place the
