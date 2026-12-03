@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "socratink": {
+      "source": { "source": "directory", "path": "./.claude/plugins" }
+    }
+  },
+  "enabledPlugins": {
+    "pstack@socratink": true
+  }
+}
