@@ -100,3 +100,36 @@
 	overflow-wrap: anywhere;
 	text-align: start;
 }
+
+/* How a lesson goes: four short steps under a fine rule, quiet beside the writing field. */
+.intro-loop {
+	display: none;
+}
+
+.conversation-empty .intro-loop {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+	gap: 1rem 1.25rem;
+	margin: 2.5rem 0 0;
+	padding: 0;
+	list-style: none;
+	color: var(--muted);
+	font-size: calc(0.875rem * var(--type-scale));
+	line-height: 1.45;
+}
+
+.intro-loop li {
+	padding-top: 0.6rem;
+	border-top: 1px solid var(--rule);
+}
+
+.intro-loop strong {
+	display: block;
+	margin-bottom: 0.15rem;
+	color: var(--ink);
+	font: 400 calc(1.125rem * var(--type-scale)) / 1.2 var(--font-serif);
+}
+
+.composer-shell:has(#message:disabled) .intro-loop {
+	visibility: hidden;
+}

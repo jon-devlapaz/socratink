@@ -40,6 +40,9 @@ field, in the upper part of a tall screen. The three starters sit below it. Keep
 words close together and the writing field close to its starters, with a wider
 gap between the two groups. Choosing one puts words in the draft
 and returns focus to the field. The learner decides when to send.
+Under the starters, show how a lesson goes in four short steps, each under a
+fine rule: Guess, Learn, Check, and Map (only when skill maps are on). The
+step names are in Newsreader and their lines in graphite.
 
 Give a question a fine rule above and below it. Set the choices in rows with
 a divider between them. Mark help with a label such as “Hint from Socratink”
