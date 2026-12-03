@@ -7,10 +7,11 @@ import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
 import { SettingsDialog } from './settings.tsx';
+import { MapRail } from './map-rail.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { namespacedConversationId } from '../config/session.ts';
-import { practiceOpener } from '../learning/skill-map-view.ts';
+import { mapNews, practiceOpener, type MapView } from '../learning/skill-map-view.ts';
 import { seedChatDraft } from './client/chat-draft.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
@@ -46,6 +47,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [navigationError, setNavigationError] = useState(false);
 	const [map, setMap] = useState<'none' | 'shown' | 'off'>('none');
 	const hasMap = map === 'shown';
+	// The latest read of this conversation's map, for the rail beside the conversation, and what changed since the read before.
+	const [railMap, setRailMap] = useState<{ view: MapView; news?: string }>();
 	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
@@ -71,13 +74,18 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		};
 	}, [startChat]);
 	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
+	// The map keeps changing after it is drawn (each answer is judged beside the tutor), so keep looking.
 	useEffect(() => {
-		if (!session || map !== 'none') return;
+		if (!session || map === 'off') return;
 		let active = true;
 		const look = () => fetchSkillMap(session.conversationId).then((found) => {
 			if (!active) return;
 			if (found !== 'off') setMapsOn(true);
-			if (found && found !== 'off') setMapSeen(mapWasSeen(session.conversationId));
+			if (found && found !== 'off' && map === 'none') setMapSeen(mapWasSeen(session.conversationId));
+			if (found && found !== 'off') setRailMap((before) => {
+				if (before && JSON.stringify(before.view) === JSON.stringify(found)) return before;
+				return { view: found, news: before ? mapNews(before.view, found) ?? before.news : undefined };
+			});
 			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
 		void look();
@@ -160,6 +168,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							</svg>
 						</Button>
 					</div>
+					{railMap && <MapRail map={railMap.view} news={railMap.news} onOpen={openMap} />}
 				</header>
 				<ConversationLayout {...content} onOpenMap={newMap && !content.questionActive ? openMap : undefined} />
 			</div>
