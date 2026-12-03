@@ -5,7 +5,7 @@ This directory is the maintained source for verifying what a learner sees and do
 ## Baseline preconditions
 
 - A run is launched with `control.mjs launch` and `control.mjs doctor` reports `"ok": true` and `"stale": false`.
-- Each learner is a fresh browser context: a new guest session with no conversation. The first page shows an enabled `#message` with the placeholder `What are you working on?`.
+- Each learner is a fresh browser context: a new guest session with no conversation. The first page shows an enabled `#message` with the placeholder `Recursion, or why tides happen`.
 - Drive the instance this run launched. For a post-deploy guest check, use the separate [production guest journey](./production-guest.md).
 
 ## Driving conventions

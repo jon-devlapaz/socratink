@@ -94,7 +94,7 @@ function currentStart(page) {
 for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900 }, { width: 390, height: 844 }]) {
 	test(`${viewport.width}x${viewport.height}: Home sits in the upper part of the screen`, async (t) => {
 		const page = await openApp(t, viewport, []);
-		const heading = await page.getByRole('heading', { name: 'Make the thinking your own.' }).boundingBox();
+		const heading = await page.getByRole('heading', { name: 'What do you want to learn?' }).boundingBox();
 		const composer = await page.locator('#chat').boundingBox();
 		const starters = await page.getByRole('list', { name: 'Ways to start' }).boundingBox();
 		assert.ok(heading.y / viewport.height <= 0.4, `heading starts ${Math.round(heading.y)}px down a ${viewport.height}px screen`);

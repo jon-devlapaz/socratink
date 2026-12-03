@@ -161,7 +161,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						</Button>
 					</div>
 				</header>
-				<ConversationLayout {...content} onOpenMap={newMap && !content.questionActive ? openMap : undefined} />
+				<ConversationLayout {...content} maps={mapsOn} onOpenMap={newMap && !content.questionActive ? openMap : undefined} />
 			</div>
 			<MenuSheet
 				open={layer === 'menu'}

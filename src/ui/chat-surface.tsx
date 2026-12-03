@@ -261,7 +261,7 @@ export function mountChatSurface(options: Readonly<{
 			document.body.classList.toggle('encounter-active', turns.length > 1);
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
 			document.body.classList.toggle('conversation-empty', nothingSaidYet);
-			input.placeholder = nothingSaidYet ? 'What are you working on?' : 'Your reply';
+			input.placeholder = nothingSaidYet ? 'Recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();
 		};

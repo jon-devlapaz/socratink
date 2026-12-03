@@ -14,15 +14,37 @@ export function withStarter(draft: string, starter: string): string {
 export function Intro() {
 	return (
 		<section className="intro" aria-labelledby="intro-title">
-			<h1 id="intro-title">Make the thinking your own.</h1>
+			<h1 id="intro-title">What do you want to learn?</h1>
 			<p>
-				Bring something you want to understand. Your tutor asks questions and offers hints as you work through it.
+				Name a topic, a problem you’re stuck on, or something you have to teach.
 			</p>
 		</section>
 	);
 }
 
-export function IntroStarters({ onSelect }: { onSelect: (starter: string) => void }) {
+/** How a lesson goes, shown on Home so the page reads as a place to be taught and checked, not a
+ * prompt box (2026-12-03 "looks like ChatGPT" review). Map shows only when the server keeps maps. */
+const loop = [
+	['Guess', 'Say what you think first.'],
+	['Learn', 'Your tutor fills the gap.'],
+	['Check', 'Later, show it on your own.'],
+	['Map', 'Every room you clear stays on your map.'],
+] as const;
+
+export function IntroStarters({ onSelect, maps = false }: { onSelect: (starter: string) => void; maps?: boolean }) {
+	return (
+		<>
+			<IntroStarterList onSelect={onSelect} />
+			<ol className="intro-loop" aria-label="How a lesson goes">
+				{loop.filter(([step]) => maps || step !== 'Map').map(([step, text]) => (
+					<li key={step}><strong>{step}</strong> {text}</li>
+				))}
+			</ol>
+		</>
+	);
+}
+
+function IntroStarterList({ onSelect }: { onSelect: (starter: string) => void }) {
 	return (
 		<ul className="intro-starters" aria-label="Ways to start">
 			{starters.map((starter) => (

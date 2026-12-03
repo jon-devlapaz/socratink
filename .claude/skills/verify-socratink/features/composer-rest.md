@@ -6,7 +6,7 @@ A short conversation rests just above the composer, with the empty space above i
 
 - `rest-gap`: the last turn ends at most 64 px above `.composer-shell`, at 1440x1080 and at 390x844.
 - `rest-no-jump`: the last turn's bottom edge moves at most 4 px between the last streaming frame and the first settled frame.
-- `rest-placeholder`: `What are you working on?` before the first message, `Your reply` after.
+- `rest-placeholder`: `Recursion, or why tides happen` before the first message, `Your reply` after.
 
 ## How to get to it (user POV)
 
@@ -19,7 +19,7 @@ Preconditions:
 
 - Any provider. Each viewport uses a fresh learner, so the conversation is short.
 
-- **Empty state.** Open a tab. Run `newLearner({ viewport })` then `learner.newTab()`. `#message` has the placeholder `What are you working on?`.
+- **Empty state.** Open a tab. Run `newLearner({ viewport })` then `learner.newTab()`. `#message` has the placeholder `Recursion, or why tides happen`.
 - **Send.** Type and press Send while recording the last turn's position. Run `trackLastTurn(tab)` then `send(tab, 'Why do tides happen?')`. Live text appears in `.turn.pending .turn-markdown`.
 - **Settle.** Wait for the reply. Run `waitForReply(tab)` and stop the recorder. The frames show no jump at the pending-to-settled change.
 - **Measure.** Run `composerGap(tab)`. It is between 0 and 64.

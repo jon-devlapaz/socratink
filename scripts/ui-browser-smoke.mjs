@@ -47,7 +47,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(origin);
 			const input = page.locator('#message');
-			await page.locator('#message[placeholder="What are you working on?"]:enabled').waitFor();
+			await page.locator('#message[placeholder="Recursion, or why tides happen"]:enabled').waitFor();
 			await skipToMain(page);
 			await page.keyboard.press('Tab');
 			assert.equal(await input.evaluate((node) => document.activeElement === node), true);
