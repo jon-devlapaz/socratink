@@ -9,8 +9,8 @@ import { Bookmark } from 'lucide-react';
 import type { TranscriptContent } from './chat-surface.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
-/** `onOpenMap` is set while this conversation has a map the learner has not opened yet. `maps` is set when the server keeps skill maps. */
-export function ConversationLayout({ history, active, questionActive, onOpenMap, maps }: TranscriptContent & { onOpenMap?: () => void; maps?: boolean }) {
+/** `onOpenMap` is set while this conversation has a map the learner has not opened yet. */
+export function ConversationLayout({ history, active, questionActive, onOpenMap }: TranscriptContent & { onOpenMap?: () => void }) {
 	const message = useRef<HTMLTextAreaElement>(null);
 
 	function startDraft(starter: string) {
@@ -181,7 +181,7 @@ export function ConversationLayout({ history, active, questionActive, onOpenMap,
 							the recognized text. Say “Send message” at the end to send it.
 						</p>
 					</form>
-					<IntroStarters onSelect={startDraft} maps={maps} />
+					<IntroStarters onSelect={startDraft} />
 				</div>
 			</footer>
 		</div>
