@@ -63,4 +63,7 @@ if [ "$fail" -eq 0 ]; then
 	exit 0
 fi
 echo 'not git golden'
+echo 'Report every FAIL line. Remove only finished work: a merged branch whose upstream is gone and whose'
+echo 'files match main, and a clean worktree on it. Keep branches, worktrees, stashes and dirty files'
+echo 'that hold unique work.'
 exit 1

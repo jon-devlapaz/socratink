@@ -45,8 +45,7 @@ the matching `*_CLIENT_ID` and `*_CLIENT_SECRET` settings plus
 for account linking and the limits of the guest allowance.
 
 Conversations are scoped to the session user and permitted aliases.
-Model routing is owned by `src/inference/`. Every learner uses the operator
-route. Saved model selections do not change that route.
+Model routing is owned by `src/inference/`.
 
 Merges to `main` deploy to production. A preview deploy alone does not.
 Keep the database and `SESSION_SECRET` to preserve users, cookies, and history.

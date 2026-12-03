@@ -25,6 +25,21 @@ function ungatedHover(css) {
 	return false;
 }
 
+/** Why each knip.json ignore exists. A new ignore needs a line here, so the reason is reviewed with it. */
+const knipIgnoreReasons = {
+	'_system/scripts/pi-durable/**': 'Tinkery scaffold; Tinkery pins these files by hash.',
+	'.claude/plugins/**': 'Vendored pstack, replaced whole on update.',
+	java: 'scripts/verify-formal.mjs runs TLC; CI has Java.',
+	pmset: 'evals/tutor/live.ts reads the battery state on macOS only.',
+	'/sound-cues.ts': 'scripts/sound-cues.test.mjs imports it inside the browser page.',
+};
+
+function unexplainedKnipIgnore(text) {
+	const config = JSON.parse(text);
+	return Object.entries(config).filter(([key]) => key.startsWith('ignore')).flatMap(([, value]) => [value].flat())
+		.some((entry) => !Object.hasOwn(knipIgnoreReasons, entry));
+}
+
 export const rules = [
 	{
 		name: 'postgres-setup-retries',
@@ -48,6 +63,21 @@ export const rules = [
 		fix: 'styles :hover outside @media (hover: hover) and (pointer: fine). On a phone a tap sets :hover and it sticks '
 			+ 'after the finger lifts, so the fill stays on. Move the :hover selector into that media block; keep '
 			+ ':focus-visible and :active selectors outside it (Emil Kowalski, mobile-native).',
+	},
+	{
+		name: 'env-behind-config',
+		applies: (file) => /^src\/.*\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file)
+			&& !/^src\/(?:config|server)\/|^src\/(?:app|app-factory|server)\.ts$/.test(file),
+		check: (text) => /\bprocess\.env\b|\bimport\.meta\.env\b/.test(text),
+		fix: 'reads the environment outside src/config/ and the server boundary. Read the value in src/config/ (or src/server/) '
+			+ 'and pass it in, so a setting has one owner and the UI, the teaching policy and model routing stay testable without env.',
+	},
+	{
+		name: 'knip-ignore-has-reason',
+		applies: (file) => file === 'knip.json',
+		check: unexplainedKnipIgnore,
+		fix: 'ignores something with no reason. Delete the unused code or drop its `export` first. If the ignore must stay, '
+			+ 'add its entry and reason to knipIgnoreReasons in scripts/check-structure.mjs.',
 	},
 ];
 

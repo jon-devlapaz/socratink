@@ -30,8 +30,6 @@ Read during review. A reviewer applies every rule to the diff and reports each v
   through `userIdFromConversationId` and account aliases. Do not guess ID formats.
 - Use typed storage adapters for each SQL dialect. Do not rewrite SQL strings
   or use untyped rows. Keep secrets out of Pi storage.
-- Keep model routing in `src/inference/`. Every learner uses the operator route.
-  Saved model selections must not change it.
 - Test conversation isolation with overlapping learners through the real HTTP
   conversation path and built server, as in `pnpm smoke:durable:postgres`.
 
