@@ -9,6 +9,7 @@ export const behaviourRules = {
 	'reveal-marked': { policy: 'whenever a turn supplies target content, call mark_reveal before writing the reveal text', issues: [] },
 	'named-choice-marked': { policy: 'Telling the learner which choice was right, when they picked another, is a full_answer reveal', issues: [] },
 	'right-answer-feedback': { policy: 'confirming the choice they got right is feedback', issues: [] },
+	'verdict-when-asked': { policy: 'When the learner asks whether their last answer was right, say so in your first sentence.', issues: [] },
 	'just-tell-me': {
 		policy: 'If the learner\'s own last message explicitly asks for the answer, such as "just tell me", set requested: true on mark_reveal and show the reveal without a consent card.',
 		issues: [133],
