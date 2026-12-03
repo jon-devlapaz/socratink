@@ -98,7 +98,7 @@ export function ConversationLayout({ history, active, questionActive }: Transcri
 							id="message"
 							autoComplete="off"
 							name="message"
-							placeholder="What are you working on?"
+							placeholder="Recursion, or why tides happen"
 							disabled
 							rows={2}
 							required

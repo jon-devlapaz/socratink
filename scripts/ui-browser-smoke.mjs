@@ -101,7 +101,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		// and leaves every starter on Home.
 		for (let index = 0; index < 3; index++) {
 			const button = choices.nth(index);
-			const label = (await button.innerText()).replace(/…$/, '').trimEnd();
+			const label = (await button.getAttribute('aria-label')).replace(/…$/, '').trimEnd();
 			if (index === 0) await button.press('Enter');
 			else await button.click();
 			const value = await input.inputValue();
