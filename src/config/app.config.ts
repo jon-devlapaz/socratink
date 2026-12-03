@@ -10,6 +10,7 @@ export const appConfig = {
 	chatTurnSettledKey: 'socratink-chat-turn-settled',
 	themeStorageKey: 'socratink-theme',
 	typeSizeStorageKey: 'socratink-type-size',
+	tutorStorageKey: 'socratink-tutor',
 	defaultLocalBaseUrl: 'http://127.0.0.1:3001/v1',
 	defaultLocalModelId: 'auto',
 	vercelAiGatewayBaseUrl: 'https://ai-gateway.vercel.sh/v1',

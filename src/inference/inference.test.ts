@@ -4,7 +4,7 @@ import { appConfig } from '../config/app.config.ts';
 import type { ChatModel } from '../config/chat-model.ts';
 import type { EngineOptions } from '../server/durable/contract.ts';
 import { createInference, InferenceUnavailableError, modelConfig } from './index.ts';
-import { resolveChatModel } from './operator.ts';
+import { resolveBaselineModel, resolveChatModel } from './operator.ts';
 
 const local: ChatModel = {
 	providerId: 'jon-local', modelId: 'auto', baseUrl: 'http://127.0.0.1:1/v1', apiKey: 'operator-key',
@@ -96,5 +96,40 @@ describe('the tutor model setting', () => {
 	});
 	it('set without the key, there is no model and no fall back to the gateway', () => {
 		assert.equal(resolveChatModel({ ...hosted, SOCRATINK_TUTOR_MODEL: 'tutor-model' }), undefined);
+	});
+});
+
+describe('two tutors side by side', () => {
+	const hosted = { VERCEL: '1', AI_GATEWAY_API_KEY: 'gateway-key', JON_LOCAL_API_KEY: 'openai-key' };
+	const environment = { ...hosted, SOCRATINK_TUTOR_MODEL: 'tutor-model' };
+	const routes = createInference({ operator: () => resolveChatModel(environment), baseline: () => resolveBaselineModel(environment) });
+
+	it('the baseline is the model the setting replaced, and there is none while the setting is unset', () => {
+		assert.equal(resolveBaselineModel(environment)?.modelId, appConfig.vercelAiGatewayModelId);
+		assert.equal(resolveBaselineModel(hosted), undefined);
+		assert.equal(routes.hasBaseline(), true);
+		assert.equal(createInference({ operator: () => resolveChatModel(hosted), baseline: () => resolveBaselineModel(hosted) }).hasBaseline(), false);
+	});
+	it('tutor "a" or no choice selects the setting\'s model, and tutor "b" the baseline', async () => {
+		assert.equal((await routes.selection()).modelId, 'tutor-model');
+		assert.equal((await routes.selection('a')).modelId, 'tutor-model');
+		assert.equal((await routes.selection('b')).modelId, appConfig.vercelAiGatewayModelId);
+	});
+	it('a stored "b" selection is sent to the baseline route with its own key, and "a" to OpenAI', async () => {
+		const b = await routes.resolveModel('learner:conversation', await routes.selection('b'));
+		assert.equal(b.baseUrl, appConfig.vercelAiGatewayBaseUrl);
+		assert.equal(b.apiKey, 'gateway-key');
+		assert.equal(b.api, undefined);
+		const a = await routes.resolveModel('learner:conversation', await routes.selection('a'));
+		assert.equal(a.baseUrl, appConfig.openAiBaseUrl);
+		assert.equal(a.api, 'openai-responses');
+	});
+	it('a selection that names neither tutor gets the setting\'s model, never a model of the sender\'s choosing', async () => {
+		const other = await routes.resolveModel('learner:conversation', { provider: 'jon-local', modelId: 'some-other-model' });
+		assert.equal(other.modelId, 'tutor-model');
+	});
+	it('with no baseline, tutor "b" is the one tutor there is', async () => {
+		const single = createInference({ operator: () => resolveChatModel(hosted), baseline: () => resolveBaselineModel(hosted) });
+		assert.equal((await single.selection('b')).modelId, appConfig.vercelAiGatewayModelId);
 	});
 });

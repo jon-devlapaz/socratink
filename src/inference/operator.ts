@@ -71,3 +71,10 @@ export function resolveChatModel(environment: ChatModelEnvironment): ChatModel |
 		...localChatModelLimits,
 	};
 }
+
+/** The model the tutor model setting replaced, for comparing the two side by side.
+ * Undefined when the setting is unset: there is then only one tutor. */
+export function resolveBaselineModel(environment: ChatModelEnvironment): ChatModel | undefined {
+	if (!environment.SOCRATINK_TUTOR_MODEL?.trim()) return undefined;
+	return resolveChatModel({ ...environment, SOCRATINK_TUTOR_MODEL: undefined });
+}

@@ -31,6 +31,7 @@ import {
 } from '../src/server/session.ts';
 import { withAuthDb } from './auth-db-fixture.mjs';
 import { cookiePairFromResponse } from './session-fixture.mjs';
+import { mountSessionRoutes } from '../src/server/session.ts';
 
 const testSecret = 'test-session-secret-for-hmac-sha256';
 
@@ -304,4 +305,16 @@ test('secure cookies follow only the hosted security environment', () => {
 	for (const environment of [{}, { NODE_ENV: 'test' }, { VERCEL: '0' }]) {
 		assert.equal(sessionUsesSecureCookie(environment), false);
 	}
+});
+
+test('the session says a tutor pick is on offer only when two tutors are set up', async () => {
+	const session = async (tutorChoice) => {
+		const app = new Hono();
+		mountSessionRoutes(app, { secret: testSecret, authDb: createSqliteAuthDb(':memory:'), ...(tutorChoice && { tutorChoice }) });
+		const minted = await app.request(appConfig.sessionPath, { method: 'POST' });
+		const read = await app.request(appConfig.sessionPath, { headers: { cookie: cookiePairFromResponse(minted) } });
+		return [await minted.json(), await read.json()];
+	};
+	for (const body of await session(() => true)) assert.equal(body.tutorChoice, true);
+	for (const body of [...await session(() => false), ...await session()]) assert.equal('tutorChoice' in body, false);
 });

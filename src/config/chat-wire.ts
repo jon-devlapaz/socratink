@@ -1,6 +1,7 @@
 import type { CardAnswer, CardHelpAction } from '../questionnaire.ts';
+import type { Tutor } from './chat-model.ts';
 
-export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
+export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; tutor?: Tutor };
 
 export type WirePart =
 	| { type: 'text'; text: string; state: 'streaming' | 'done' }

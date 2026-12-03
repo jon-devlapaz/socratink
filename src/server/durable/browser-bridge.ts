@@ -6,9 +6,10 @@ import type { Engine, ModelSelection } from './contract.ts';
 import { DurableBusyError } from './engine.ts';
 import { conversationEvents } from './browser-sse.ts';
 import { project } from './browser-projection.ts';
+import { isTutor, type Tutor } from '../../config/chat-model.ts';
 import { InferenceUnavailableError } from '../../inference/index.ts';
 
-export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Promise<ModelSelection>) {
+export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: Tutor) => Promise<ModelSelection>) {
 	const path = '/:id';
 	app.post(path, async (c) => {
 		const message = await c.req.json().catch(() => null);
@@ -22,6 +23,9 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Prom
 		if (message.cardAnswer !== undefined && (!isCardAnswer(message.cardAnswer) || message.cardHelp !== undefined)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown question card answer.' } }, 400);
 		}
+		if (message.tutor !== undefined && !isTutor(message.tutor)) {
+			return c.json({ error: { type: 'invalid_message', message: 'Unknown tutor.' } }, 400);
+		}
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
 		const id = c.req.param('id');
@@ -29,7 +33,7 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: () => Prom
 		if (before.submissions.some((s) => !s.outcome)) return c.json({ error: { type: 'busy', message: 'This conversation has pending work.' } }, 409);
 		let submissionId: string;
 		try {
-			const selected = await select();
+			const selected = await select(message.tutor);
 			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer);
 		} catch (error) {
 			if (error instanceof InferenceUnavailableError) {

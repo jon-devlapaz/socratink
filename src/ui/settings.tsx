@@ -5,17 +5,21 @@ import type { mountSoundCues } from './sound-cues.ts';
 import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
 import { initAppearance, toggleAppearance } from './theme.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
+import { chooseTutor, chosenTutor } from './client/tutor-choice.ts';
+import type { Tutor } from '../config/chat-model.ts';
 
 type SettingsProps = {
 	open: boolean;
 	registered: boolean;
+	/** Two tutors are set up side by side: show the pick. */
+	tutorChoice?: boolean;
 	sound?: ReturnType<typeof mountSoundCues>;
 	onClose: () => void;
 	onCloseFocus: () => void;
 };
 
 /** Every setting in one place: a sheet from the bottom on a phone, a card in the middle on a wide screen. */
-export function SettingsDialog({ open, registered, sound, onClose, onCloseFocus }: SettingsProps) {
+export function SettingsDialog({ open, registered, tutorChoice, sound, onClose, onCloseFocus }: SettingsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent
@@ -38,7 +42,7 @@ export function SettingsDialog({ open, registered, sound, onClose, onCloseFocus 
 					</Button>
 				</div>
 				<DialogDescription className="sr-only">Appearance, text size, sound and your account.</DialogDescription>
-				<SettingsRows registered={registered} sound={sound} />
+				<SettingsRows registered={registered} tutorChoice={tutorChoice} sound={sound} />
 			</DialogContent>
 		</Dialog>
 	);
@@ -101,7 +105,7 @@ function DrawerGrab({ onClose }: { onClose: () => void }) {
 	);
 }
 
-function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 'sound'>) {
+function SettingsRows({ registered, tutorChoice, sound }: Pick<SettingsProps, 'registered' | 'tutorChoice' | 'sound'>) {
 	const appearance = useRef<HTMLButtonElement>(null);
 	const [soundOn, setSoundOn] = useState(sound?.enabled ?? false);
 	useEffect(() => {
@@ -143,6 +147,14 @@ function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 
 				</button>
 			</li>
 		</ul>
+		{tutorChoice && (
+			<ul className="settings-rows" aria-label="Tutor">
+				<li>
+					<span className="settings-label" id="tutor-heading">Tutor</span>
+					<TutorControl />
+				</li>
+			</ul>
+		)}
 		<ul className="settings-rows" aria-label="Account">
 			<li>
 				<span className="settings-label">{registered ? 'Signed in' : 'Guest'}</span>
@@ -159,10 +171,28 @@ function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 
 }
 
 const typeSizeCaption = { small: 'Small', medium: 'Medium', big: 'Big' } satisfies Record<TypeSize, string>;
+const tutorCaption = { a: 'A', b: 'B' } satisfies Record<Tutor, string>;
 
-/** After the Segmented control on designs.here (free licence): a well with a raised thumb that slides to the pick. */
 function TypeSizeControl() {
 	const [size, setSize] = useState<TypeSize>(initTypeSize);
+	return <Segmented id="type-size" labelledBy="type-size-heading" options={typeSizes} captions={typeSizeCaption}
+		value={size} onPick={(option) => { setTypeSize(option); setSize(option); }} />;
+}
+
+/** Two tutors side by side: the letters say nothing about which is which, so an opinion stays blind. */
+function TutorControl() {
+	const [tutor, setTutor] = useState<Tutor>(chosenTutor);
+	return <Segmented id="tutor-choice" labelledBy="tutor-heading" options={tutors} captions={tutorCaption}
+		value={tutor} onPick={(option) => { chooseTutor(option); setTutor(option); }} />;
+}
+
+const tutors = ['a', 'b'] as const satisfies readonly Tutor[];
+
+/** After the Segmented control on designs.here (free licence): a well with a raised thumb that slides to the pick. */
+function Segmented<Option extends string>({ id, labelledBy, options, captions, value, onPick }: {
+	id: string; labelledBy: string; options: readonly Option[]; captions: Record<Option, string>;
+	value: Option; onPick: (option: Option) => void;
+}) {
 	const group = useRef<HTMLDivElement>(null);
 	const moved = useRef(false);
 	useLayoutEffect(() => {
@@ -180,13 +210,13 @@ function TypeSizeControl() {
 		const watcher = new ResizeObserver(() => place(false));
 		watcher.observe(element);
 		return () => watcher.disconnect();
-	}, [size]);
+	}, [value]);
 	return (
-		<div ref={group} className="segmented" id="type-size" role="radiogroup" aria-labelledby="type-size-heading">
-			{typeSizes.map((option) => (
-				<button key={option} type="button" role="radio" aria-checked={option === size}
-					onClick={() => { moved.current = true; setTypeSize(option); setSize(option); }}>
-					{typeSizeCaption[option]}
+		<div ref={group} className="segmented" id={id} role="radiogroup" aria-labelledby={labelledBy}>
+			{options.map((option) => (
+				<button key={option} type="button" role="radio" aria-checked={option === value}
+					onClick={() => { moved.current = true; onPick(option); }}>
+					{captions[option]}
 				</button>
 			))}
 		</div>
