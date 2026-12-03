@@ -183,7 +183,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 rooms cleared'], ['Join two tables', '0 of 4 rooms cleared']],
 			'one row per map, the practice conversation adds none, latest activity first');
 		assert.equal(listedTitle, 'Join two tables', 'a row opens its own map');
-		assert.equal(listedSummary, '0 of 4 rooms cleared. One door is open.');
+		assert.match(listedSummary, /^Start with [^.]+\.$/, 'a map with no answers names where to start, not "0 of 4"');
 		assert.equal(ownTitle, 'Walk a tree recursively', 'afterwards Map shows this conversation\'s map again');
 		assert.notEqual(practiceId, conversationId, 'a new conversation');
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
@@ -193,7 +193,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(readyLine, 0, 'the map beside the conversation replaced the ready line');
 		assert.equal(ringAfterOpen, 0, 'opening the map clears the ring');
 		assert.equal(ringAfterReload, 0, 'and they stay cleared after a reload');
-		assert.equal(summary, '3 of 9 rooms cleared. 1 more checked. 2 doors are open.', 'the room answered in counts');
+		assert.equal(summary, 'Working on Recursive case. 3 of 9 rooms cleared.', 'the room in play first, then the count');
 		assert.equal(title, 'Walk a tree recursively', 'the goal room\'s short name, not the goal sentence');
 		assert.equal(checkedRooms, 1, 'only the answered, uncleared room is drawn as checked');
 		assert.equal(named[0], 'Walk a tree recursively, goal, unexplored, no answers here yet', 'the goal is first and named');

@@ -79,13 +79,13 @@ export function mapTitle(view: MapView): string {
 	return view.rooms.find((room) => room.goal)?.title ?? view.goal;
 }
 
-/** One line under the title. Checked rooms count too, so four answers never read as "nothing yet". */
+/** One line under the title: the room the learner is working on, so a new map reads as a step,
+ * not "0 of 5 rooms cleared" (skeptic sim, 2026-12-03). The count shows once a room is cleared. */
 export function mapSummary(view: MapView): string {
-	const checked = view.rooms.filter((room) => room.visited && room.state !== 'cleared').length;
-	const open = view.rooms.filter((room) => room.state === 'open').length;
-	return [`${view.clearedCount} of ${view.rooms.length} rooms cleared.`,
-		checked === 0 ? '' : checked === 1 ? '1 more checked.' : `${checked} more checked.`,
-		open === 0 ? '' : open === 1 ? 'One door is open.' : `${open} doors are open.`].filter(Boolean).join(' ');
+	const here = view.rooms.find((room) => room.here && room.title);
+	const next = view.rooms.find((room) => room.state === 'open' && room.title);
+	return [here ? `Working on ${here.title}.` : next ? `Start with ${next.title}.` : '',
+		view.clearedCount === 0 ? '' : `${view.clearedCount} of ${view.rooms.length} rooms cleared.`].filter(Boolean).join(' ');
 }
 
 /** The learner's first message in a conversation started from a room: their own words, shown in the

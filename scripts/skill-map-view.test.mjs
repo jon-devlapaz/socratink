@@ -119,14 +119,15 @@ test('GET :id/map returns null with judging off or before a map, and the view af
 	}
 });
 
-test('the title is the goal room\'s name, and the summary counts checked rooms, not only cleared ones', () => {
+test('the title is the goal room\'s name, and the summary names the room in play, then the count once a room clears', () => {
 	const fresh = mapView(map, []);
 	assert.equal(mapTitle(fresh), 'Write a recursion', 'the short room name, not the goal sentence');
-	assert.equal(mapSummary(fresh), '0 of 5 rooms cleared. 2 doors are open.');
+	assert.equal(mapSummary(fresh), 'Start with Base case.');
 	const once = mapView(map, checksFor([{ roomId: 'base-case' }]));
-	assert.equal(mapSummary(once), '0 of 5 rooms cleared. 1 more checked. 2 doors are open.', 'one answer shows on the page');
-	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack' }]));
-	assert.match(mapSummary(view), /^0 of 5 rooms cleared\. 2 more checked\./);
+	assert.equal(mapSummary(once), 'Working on Base case.', 'no "0 of 5" before anything clears');
+	const cleared = mapView(map, checksFor(['recall', 'apply', 'explain', 'predict'].map((kind) => ({ roomId: 'base-case', kind }))));
+	assert.equal(room(cleared, 'base-case').state, 'cleared');
+	assert.match(mapSummary(cleared), /1 of 5 rooms cleared\.$/);
 });
 
 test('POST :id/map/link starts a new conversation on a room of the learner\'s map, and GET shows that map', async () => {
