@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ChatApiError, ChatTurnError } from '../src/config/chat-wire.ts';
 import { learnerMessageLengthError } from '../src/config/chat-message.ts';
+import { guestTurnLimit } from '../src/config/guest-turns.ts';
 import { chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
 
 describe('learnerMessageLengthError', () => {
@@ -40,13 +41,13 @@ describe('guestTurnsNotice', () => {
 	const usedUp = 'You’ve used your guest turns. Sign in to keep learning.';
 	for (const [name, used, state, expected] of [
 		['not a guest, or no turn yet', undefined, idle, ''],
-		['many turns left', 6, idle, ''],
-		['three left', 7, idle, '3 guest turns left.'],
-		['two left', 8, idle, '2 guest turns left.'],
-		['one left', 9, idle, '1 guest turn left.'],
-		['none left', 10, idle, usedUp],
-		['a card answered in grace', 13, idle, usedUp],
-		['the sign-in prompt already shows', 10, { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit.' }, ''],
+		['many turns left', guestTurnLimit - 4, idle, ''],
+		['three left', guestTurnLimit - 3, idle, '3 guest turns left.'],
+		['two left', guestTurnLimit - 2, idle, '2 guest turns left.'],
+		['one left', guestTurnLimit - 1, idle, '1 guest turn left.'],
+		['none left', guestTurnLimit, idle, usedUp],
+		['a card answered in grace', guestTurnLimit + 3, idle, usedUp],
+		['the sign-in prompt already shows', guestTurnLimit, { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit.' }, ''],
 	]) {
 		it(name, () => assert.equal(guestTurnsNotice(used, state), expected));
 	}

@@ -5,6 +5,7 @@ import { assertAccessible } from './browser-accessibility.mjs';
 import { assertFocusCue, readFocusPaint } from './focus-cue-browser.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { conversationTitle } from '../src/config/conversations.ts';
+import { guestTurnLimit } from '../src/config/guest-turns.ts';
 
 export async function verifyUiBrowser({ browser, origin, session, out }) {
 	await mkdir(out, { recursive: true });
@@ -339,7 +340,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		// A guest sees how many turns are left before the sign-in wall (#185).
 		await check(`guest-turns-left-${width}`, async (page, fixture) => {
 			fixture.userKind = 'guest';
-			fixture.guestTurns = width === 390 ? 9 : 10;
+			fixture.guestTurns = width === 390 ? guestTurnLimit - 1 : guestTurnLimit;
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(origin);
 			const notice = page.locator('#guest-turns-notice');
