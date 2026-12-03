@@ -104,9 +104,11 @@
 	cursor: pointer;
 }
 
-#history-list button:hover,
-#maps-list button:hover {
-	background: color-mix(in srgb, var(--ink) 4%, transparent);
+@media (hover: hover) and (pointer: fine) {
+	#history-list button:hover,
+	#maps-list button:hover {
+		background: color-mix(in srgb, var(--ink) 4%, transparent);
+	}
 }
 
 #history-list button[aria-current='true'] {

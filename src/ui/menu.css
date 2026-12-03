@@ -39,12 +39,18 @@
 	transform: translateX(-50%);
 }
 
-.peek-handle:hover::after,
 .peek-handle:active::after,
-.menu-handle:hover::after,
 .menu-handle:active::after {
 	background: var(--ink);
 	opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.peek-handle:hover::after,
+	.menu-handle:hover::after {
+		background: var(--ink);
+		opacity: 1;
+	}
 }
 
 html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
@@ -202,9 +208,11 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	transition-timing-function: var(--ease-out);
 }
 
-.menu-orbs a:hover,
-.menu-orbs button:hover {
-	color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+	.menu-orbs a:hover,
+	.menu-orbs button:hover {
+		color: var(--ink);
+	}
 }
 
 .menu-orbs a:active,

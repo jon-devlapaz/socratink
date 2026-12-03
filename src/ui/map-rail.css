@@ -37,8 +37,14 @@
 	text-underline-offset: 0.2em;
 }
 
-.map-rail:is(:hover, :focus-visible) .map-rail-title {
+.map-rail:focus-visible .map-rail-title {
 	text-decoration-line: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.map-rail:hover .map-rail-title {
+		text-decoration-line: underline;
+	}
 }
 
 .map-rail:focus-visible {

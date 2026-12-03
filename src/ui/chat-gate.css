@@ -41,9 +41,11 @@
 	border: 1px solid var(--rule);
 }
 
-.chat-gate-google:hover,
-.chat-gate-github:hover {
-	background: var(--path-hover);
+@media (hover: hover) and (pointer: fine) {
+	.chat-gate-google:hover,
+	.chat-gate-github:hover {
+		background: var(--path-hover);
+	}
 }
 
 @media (min-width: 28rem) {

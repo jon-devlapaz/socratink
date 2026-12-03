@@ -74,3 +74,18 @@ test('learner-text-owner passes the owner, prompts that say "no text", and tests
 		{ file: 'src/ui/markdown.ts', text: "const quote = text.replace(/[«»]/g, '\"');" },
 	]), []);
 });
+
+test('hover-on-pointer-only fails on a bare :hover rule and names the fix', () => {
+	const problems = findProblems([{ file: 'src/ui/history.css', text: '#history-list button:hover {\n\tbackground: red;\n}' }]);
+	assert.equal(problems.length, 1);
+	assert.match(problems[0], /\[hover-on-pointer-only\].*@media \(hover: hover\)/);
+	assert.equal(findProblems([{ file: 'src/ui/x.css', text: '.a:is(:hover, :focus-visible) .b { color: red; }' }]).length, 1);
+});
+
+test('hover-on-pointer-only passes gated hover, the media query itself, and non-UI CSS', () => {
+	assert.deepEqual(findProblems([
+		{ file: 'src/ui/history.css', text: '@media (hover: hover) and (pointer: fine) {\n\t#history-list button:hover { background: red; }\n}' },
+		{ file: 'src/ui/x.css', text: '/* :hover lives below */\n.a:focus-visible { color: red; }\n.b:active { scale: 0.97; }' },
+		{ file: 'docs/x.css', text: 'a:hover { color: red; }' },
+	]), []);
+});

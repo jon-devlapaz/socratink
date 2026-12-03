@@ -19,8 +19,10 @@
 	transition: color 150ms var(--ease-out), scale 150ms var(--press);
 }
 
-.settings-trigger:hover {
-	color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+	.settings-trigger:hover {
+		color: var(--ink);
+	}
 }
 
 .settings-trigger:active:not(:disabled) {
@@ -218,8 +220,10 @@
 	min-width: 3.5rem;
 }
 
-.segmented button:hover {
-	color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+	.segmented button:hover {
+		color: var(--ink);
+	}
 }
 
 .segmented button[aria-checked='true'] {

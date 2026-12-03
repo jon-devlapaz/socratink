@@ -251,7 +251,7 @@ p {
 	opacity: 0;
 	transform: translateY(12px);
 	filter: blur(4px);
-	animation: fade-in-up 400ms var(--ease-out) forwards;
+	animation: fade-in-up 260ms var(--ease-out) forwards;
 }
 
 .stagger-item:nth-child(1) {
@@ -259,11 +259,11 @@ p {
 }
 
 .stagger-item:nth-child(2) {
-	animation-delay: 100ms;
+	animation-delay: 50ms;
 }
 
 .stagger-item:nth-child(3) {
-	animation-delay: 200ms;
+	animation-delay: 90ms;
 }
 
 @keyframes fade-in-up {

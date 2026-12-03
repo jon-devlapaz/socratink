@@ -59,6 +59,8 @@ body.not-found-page {
 	text-underline-offset: 0.3em;
 }
 
-.not-found a:hover {
-	color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+	.not-found a:hover {
+		color: var(--accent);
+	}
 }
