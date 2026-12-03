@@ -7,6 +7,24 @@ const POSTGRES = /from 'pg'|\bAuthPgClient\b|\$1\b/;
 const HIDDEN_TEXT = /«(?:\[A-Z|\(\?:\[A-Z|[A-Z]{2})|think>|\(no text\\?\)|\bno reveal\b|\bmark_reveal\|present_question\b/;
 const TEXT_RULE = /\/(?:\\.|[^/\n])+\/[dgimsuy]*|\.(?:indexOf|lastIndexOf|startsWith|endsWith|includes|replaceAll|replace|split)\(\s*['"`][^'"`\n]*['"`]/g;
 
+/** Top-level selectors with :hover in CSS that no @media (hover: hover) block wraps. */
+function ungatedHover(css) {
+	const stack = [];
+	let selector = '';
+	for (const char of css.replace(/\/\*[\s\S]*?\*\//g, '')) {
+		if (char === '{') {
+			stack.push(selector.trim());
+			selector = '';
+		} else if (char === '}') {
+			stack.pop();
+			selector = '';
+		} else if (char === ';') selector = '';
+		else selector += char;
+		if (char === '{' && /:hover\b/.test(stack.at(-1)) && !stack.some((each) => /hover:\s*hover/.test(each))) return true;
+	}
+	return false;
+}
+
 export const rules = [
 	{
 		name: 'postgres-setup-retries',
@@ -22,6 +40,14 @@ export const rules = [
 		fix: 'filters tutor text the learner must not see outside src/learning/learner-text.ts. Add the rule to '
 			+ 'learnerVisibleText() or splitReasoning() there instead, so live and settled replies both drop it '
 			+ '(#25, #117, #116, #131, #136 each fixed one path and missed the other).',
+	},
+	{
+		name: 'hover-on-pointer-only',
+		applies: (file) => /^src\/ui\/.*\.css$/.test(file),
+		check: ungatedHover,
+		fix: 'styles :hover outside @media (hover: hover) and (pointer: fine). On a phone a tap sets :hover and it sticks '
+			+ 'after the finger lifts, so the fill stays on. Move the :hover selector into that media block; keep '
+			+ ':focus-visible and :active selectors outside it (Emil Kowalski, mobile-native).',
 	},
 ];
 

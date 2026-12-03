@@ -155,15 +155,26 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	white-space: normal;
 }
 
-.trail-toggle:hover,
 .trail-toggle[aria-expanded='true'] {
 	color: var(--ink);
 }
 
-.trail-toggle:hover span,
+@media (hover: hover) and (pointer: fine) {
+	.trail-toggle:hover {
+		color: var(--ink);
+	}
+}
+
 .trail-toggle:focus-visible span {
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.trail-toggle:hover span {
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
 }
 
 .trail-mark {
@@ -210,19 +221,19 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	opacity: 0;
 	filter: blur(4px);
 	transform: translateY(8px);
-	animation: fade-in-up 400ms var(--ease-out) both;
+	animation: fade-in-up 260ms var(--ease-out) both;
 }
 
 .history-step:nth-child(2) {
-	animation-delay: 100ms;
+	animation-delay: 50ms;
 }
 
 .history-step:nth-child(3) {
-	animation-delay: 200ms;
+	animation-delay: 90ms;
 }
 
 .history-step:nth-child(n + 4) {
-	animation-delay: 300ms;
+	animation-delay: 120ms;
 }
 
 .history-step-mark {
@@ -422,8 +433,10 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-.thinking-toggle:hover {
-	opacity: 0.8;
+@media (hover: hover) and (pointer: fine) {
+	.thinking-toggle:hover {
+		opacity: 0.8;
+	}
 }
 
 .thinking-shimmer {

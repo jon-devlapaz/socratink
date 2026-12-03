@@ -141,17 +141,19 @@
 	box-shadow: var(--btn-primary-inset);
 }
 
-:is(
-	.questionnaire-actions .questionnaire-button-primary,
-	.questionnaire-choices > button:last-child,
-	#history-start,
-	#skill-map-practice,
-	#feedback-send,
-	.composer-send button[type='submit'],
-	.dictation-toggle[data-state='listening'],
-	.dictation-toggle[data-state='stopping']
-):hover:not(:disabled) {
-	background-color: var(--btn-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+	:is(
+		.questionnaire-actions .questionnaire-button-primary,
+		.questionnaire-choices > button:last-child,
+		#history-start,
+		#skill-map-practice,
+		#feedback-send,
+		.composer-send button[type='submit'],
+		.dictation-toggle[data-state='listening'],
+		.dictation-toggle[data-state='stopping']
+	):hover:not(:disabled) {
+		background-color: var(--btn-primary-hover);
+	}
 }
 
 /* Secondary: a paper pill. */
@@ -178,24 +180,26 @@
 	box-shadow: var(--btn-secondary-inset);
 }
 
-:is(
-	.questionnaire-choices > button:not(:last-child),
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	#maps-retry,
-	.feedback-actions button:not(#feedback-send),
-	.start-over-actions button,
-	.login-oauth-btn,
-	.intro-starter,
-	.jump-latest,
-	.code-block-copy
-):hover:not(:disabled) {
-	color: var(--ink);
-	background-color: var(--btn-secondary-hover);
+@media (hover: hover) and (pointer: fine) {
+	:is(
+		.questionnaire-choices > button:not(:last-child),
+		.request-action,
+		#history-close,
+		#skill-map-close,
+		.skill-map-retry,
+		#history-retry,
+		#maps-close,
+		#maps-retry,
+		.feedback-actions button:not(#feedback-send),
+		.start-over-actions button,
+		.login-oauth-btn,
+		.intro-starter,
+		.jump-latest,
+		.code-block-copy
+	):hover:not(:disabled) {
+		color: var(--ink);
+		background-color: var(--btn-secondary-hover);
+	}
 }
 
 /* Ghost: quiet until the pointer or focus arrives. */
@@ -207,13 +211,15 @@
 	box-shadow: none;
 }
 
-:is(
-	.questionnaire .questionnaire-button-ghost,
-	.thinking-cancel,
-	.dictation-toggle:not([data-state='listening']):not([data-state='stopping'])
-):hover:not(:disabled) {
-	color: var(--ink);
-	background: var(--btn-secondary-fill);
+@media (hover: hover) and (pointer: fine) {
+	:is(
+		.questionnaire .questionnaire-button-ghost,
+		.thinking-cancel,
+		.dictation-toggle:not([data-state='listening']):not([data-state='stopping'])
+	):hover:not(:disabled) {
+		color: var(--ink);
+		background: var(--btn-secondary-fill);
+	}
 }
 
 /* Press, settle on the spring, and disabled. */
@@ -278,9 +284,11 @@
 	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 
-:is(.menu-orbs a, .menu-orbs button):hover > svg {
-	background: var(--btn-secondary-hover);
-	box-shadow: inset 0 0 0 1px var(--btn-secondary-edge), var(--btn-secondary-inset);
+@media (hover: hover) and (pointer: fine) {
+	:is(.menu-orbs a, .menu-orbs button):hover > svg {
+		background: var(--btn-secondary-hover);
+		box-shadow: inset 0 0 0 1px var(--btn-secondary-edge), var(--btn-secondary-inset);
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
