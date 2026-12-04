@@ -20,6 +20,7 @@
 		"check:unused": "knip --no-progress",
 		"check:types": "tsc --noEmit",
 		"smoke": "node scripts/smoke.mjs",
+		"journeys": "node scripts/journeys.mjs",
 		"smoke:request-path": "node scripts/request-path-smoke.mjs",
 		"smoke:postgres": "node scripts/postgres-smoke.mjs",
 		"test:chat-model": "node scripts/chat-model.test.mjs",
