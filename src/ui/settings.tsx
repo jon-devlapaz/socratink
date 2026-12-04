@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { mountSoundCues } from './sound-cues.ts';
 import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
-import { initAppearance, toggleAppearance } from './theme.ts';
+import { appearancePicks, chosenAppearance, setAppearance, type AppearancePick } from './theme.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
 import { chooseTutor, chosenTutor } from './client/tutor-choice.ts';
 import type { Tutor } from '../config/chat-model.ts';
@@ -106,25 +106,13 @@ function DrawerGrab({ onClose }: { onClose: () => void }) {
 }
 
 function SettingsRows({ registered, tutorChoice, sound }: Pick<SettingsProps, 'registered' | 'tutorChoice' | 'sound'>) {
-	const appearance = useRef<HTMLButtonElement>(null);
 	const [soundOn, setSoundOn] = useState(sound?.enabled ?? false);
-	useEffect(() => {
-		if (appearance.current) initAppearance(appearance.current);
-	}, []);
 	return (
 		<div className="settings-groups">
 		<ul className="settings-rows" aria-label="Display">
 			<li>
-				<span className="settings-label" id="appearance-heading">Dark appearance</span>
-				<button
-					ref={appearance}
-					id="appearance-toggle"
-					className="settings-switch"
-					type="button"
-					aria-label="Switch to dark appearance"
-					aria-pressed={false}
-					onClick={(event) => void toggleAppearance(event.currentTarget)}
-				/>
+				<span className="settings-label" id="appearance-heading">Appearance</span>
+				<AppearanceControl />
 			</li>
 			<li>
 				<span className="settings-label" id="type-size-heading">Text size</span>
@@ -153,6 +141,7 @@ function SettingsRows({ registered, tutorChoice, sound }: Pick<SettingsProps, 'r
 					<span className="settings-label" id="tutor-heading">Tutor</span>
 					<TutorControl />
 				</li>
+				<li className="settings-note" id="tutor-note">Two tutors on trial. Try each, then say which helped more in Feedback.</li>
 			</ul>
 		)}
 		<ul className="settings-rows" aria-label="Account">
@@ -172,6 +161,13 @@ function SettingsRows({ registered, tutorChoice, sound }: Pick<SettingsProps, 'r
 
 const typeSizeCaption = { small: 'Small', medium: 'Medium', big: 'Big' } satisfies Record<TypeSize, string>;
 const tutorCaption = { a: 'A', b: 'B' } satisfies Record<Tutor, string>;
+const appearanceCaption = { light: 'Light', dark: 'Dark', system: 'System' } satisfies Record<AppearancePick, string>;
+
+function AppearanceControl() {
+	const [pick, setPick] = useState<AppearancePick>(chosenAppearance);
+	return <Segmented id="appearance" labelledBy="appearance-heading" options={appearancePicks} captions={appearanceCaption}
+		value={pick} onPick={(option, from) => { setPick(option); void setAppearance(option, from); }} />;
+}
 
 function TypeSizeControl() {
 	const [size, setSize] = useState<TypeSize>(initTypeSize);
@@ -182,16 +178,16 @@ function TypeSizeControl() {
 /** Two tutors side by side: the letters say nothing about which is which, so an opinion stays blind. */
 function TutorControl() {
 	const [tutor, setTutor] = useState<Tutor>(chosenTutor);
-	return <Segmented id="tutor-choice" labelledBy="tutor-heading" options={tutors} captions={tutorCaption}
+	return <Segmented id="tutor-choice" labelledBy="tutor-heading" describedBy="tutor-note" options={tutors} captions={tutorCaption}
 		value={tutor} onPick={(option) => { chooseTutor(option); setTutor(option); }} />;
 }
 
 const tutors = ['a', 'b'] as const satisfies readonly Tutor[];
 
 /** After the Segmented control on designs.here (free licence): a well with a raised thumb that slides to the pick. */
-function Segmented<Option extends string>({ id, labelledBy, options, captions, value, onPick }: {
-	id: string; labelledBy: string; options: readonly Option[]; captions: Record<Option, string>;
-	value: Option; onPick: (option: Option) => void;
+function Segmented<Option extends string>({ id, labelledBy, describedBy, options, captions, value, onPick }: {
+	id: string; labelledBy: string; describedBy?: string; options: readonly Option[]; captions: Record<Option, string>;
+	value: Option; onPick: (option: Option, from: HTMLElement) => void;
 }) {
 	const group = useRef<HTMLDivElement>(null);
 	const moved = useRef(false);
@@ -212,10 +208,10 @@ function Segmented<Option extends string>({ id, labelledBy, options, captions, v
 		return () => watcher.disconnect();
 	}, [value]);
 	return (
-		<div ref={group} className="segmented" id={id} role="radiogroup" aria-labelledby={labelledBy}>
+		<div ref={group} className="segmented" id={id} role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy}>
 			{options.map((option) => (
 				<button key={option} type="button" role="radio" aria-checked={option === value}
-					onClick={() => { moved.current = true; onPick(option); }}>
+					onClick={(event) => { moved.current = true; onPick(option, event.currentTarget); }}>
 					{captions[option]}
 				</button>
 			))}
