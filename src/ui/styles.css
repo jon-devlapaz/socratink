@@ -143,7 +143,7 @@ a:not(.turn-markdown a) {
 	outline: none;
 }
 
-/* Keyboard focus underlines (DESIGN.md, #263). A control with words underlines them.
+/* Keyboard focus underlines (#263). A control with words underlines them.
  * A control shown only as an icon or the wordmark gets the same mark: a 2px rule under it.
  * Fill, border and shadow stay as they are, and pointer focus shows nothing. */
 :is(
