@@ -101,10 +101,10 @@ export async function tapBlank(page, region = 'footer') {
 	return page.evaluate(() => window.composerPointers.at(-1));
 }
 
-export async function expectTypedX(page) {
-	await expect(page.locator('#message')).toBeFocused();
+export async function expectTypedX(page, options) {
+	await expect(page.locator('#message')).toBeFocused(options);
 	await page.keyboard.type('x');
-	await expect(page.locator('#message')).toHaveValue('x');
+	await expect(page.locator('#message')).toHaveValue('x', options);
 }
 
 export async function expectActions(page, expected) {
