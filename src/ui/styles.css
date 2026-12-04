@@ -1,4 +1,5 @@
 @import "./components.css";
+@import "./stage-tint.css";
 
 @font-face {
 	font-family: "Inter";
@@ -25,7 +26,8 @@
 }
 
 :root {
-	--paper: #fffcf0;
+	--paper-base: #fffcf0;
+	--paper: color-mix(in oklab, var(--paper-base), var(--stage-hue) var(--stage-amount));
 	--paper-2: #f2f0e9;
 	--ui: #e6e4d9;
 	--ui-2: #dad8ce;
@@ -494,7 +496,7 @@ body.questionnaire-active .stage {
 }
 
 :root[data-theme="dark"] {
-	--paper: #100f0f;
+	--paper-base: #100f0f;
 	--grain-opacity: 0.5;
 	--grain-blend: overlay;
 	--paper-2: #1c1b1a;
@@ -511,7 +513,7 @@ body.questionnaire-active .stage {
 
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme="light"]) {
-		--paper: #100f0f;
+		--paper-base: #100f0f;
 	--grain-opacity: 0.5;
 	--grain-blend: overlay;
 		--paper-2: #1c1b1a;

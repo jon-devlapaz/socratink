@@ -78,6 +78,7 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			await waitForReply(tab, { after: 'It stops when the list is empty' });
 			await news.waitFor({ timeout: 15_000 });
 			const clearedNews = await news.textContent();
+			const clearedTint = await tab.evaluate(() => 'roomCleared' in document.documentElement.dataset);
 			const clearedRoom = await newsRoom.textContent();
 			await tab.waitForTimeout(600);
 			await shot(tab, `${size}-2-cleared`);
@@ -97,7 +98,7 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			const opened = await tab.locator('#skill-map-dialog h2').first().textContent();
 
 			const readyLine = await tab.locator('#map-ready').count();
-			record(size, { beforeMap, hiddenVisible, newsOnLoad, firstText, label, overlap, clearedNews, clearedRoom, markNews, markRoom, readyLine, opened });
+			record(size, { clearedTint, beforeMap, hiddenVisible, newsOnLoad, firstText, label, overlap, clearedNews, clearedRoom, markNews, markRoom, readyLine, opened });
 			assert.equal(beforeMap, 0, 'no rail or strip before a map exists');
 			assert.equal(hiddenVisible, false, wide ? 'wide screens show the rail, not the strip' : 'narrow screens show the strip, not the rail');
 			assert.equal(newsOnLoad, 0, 'a fresh load has nothing new to say');
@@ -106,6 +107,7 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			assert.equal(readyLine, 0, 'no ready line under the reply: the rail or strip is the cue');
 			assert.ok(overlap !== null && overlap <= 0, `the conversation starts below the header (overlap ${overlap}px)`);
 			assert.equal(clearedNews, 'Cleared');
+			assert.equal(clearedTint, true, 'a cleared room tints the paper for a moment');
 			assert.match(clearedRoom, /^Base case/);
 			assert.equal(markNews, wide ? 'Last answer: with help' : 'with help');
 			assert.match(markRoom, /^The call stack/);
