@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
 import { SettingsDialog } from './settings.tsx';
 import { MapRail } from './map-rail.tsx';
+import { showRoomCleared } from './learning-stage.ts';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { namespacedConversationId } from '../config/session.ts';
@@ -95,6 +96,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			again.forEach(clearTimeout);
 		};
 	}, [session, content.history, map]);
+	const news = railMap?.news;
+	useEffect(() => news?.text === 'Cleared' ? showRoomCleared(document.documentElement) : undefined, [news]);
 	const openMenu = () => {
 		if (!session) return;
 		skipMenuFocus.current = false;

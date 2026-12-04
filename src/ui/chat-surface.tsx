@@ -51,6 +51,7 @@ import { mountDictation } from './dictation.ts';
 import { createLiveReply } from './live-reply.ts';
 import { ActiveTurn, HistoryStep, PendingTurn } from './turn-view.tsx';
 import { requireElement } from './dom.ts';
+import { learningStage, showLearningStage } from './learning-stage.ts';
 import {
 	applyRequestControlState,
 	RequestStateTurn,
@@ -263,6 +264,7 @@ export function mountChatSurface(options: Readonly<{
 			document.body.classList.toggle('conversation-empty', nothingSaidYet);
 			input.placeholder = nothingSaidYet ? 'Recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
+			showLearningStage(document.documentElement, learningStage(turns));
 			unsentWork.sync();
 		};
 
