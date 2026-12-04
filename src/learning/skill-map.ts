@@ -72,7 +72,8 @@ export type CheckSource = { grader: string; model: string };
 
 /** A reveal the tutor marked, at the learner turn it answered. A reveal with no room is one the
  * tutor marked without naming a room (every reveal today): it makes the very next answer aided,
- * whatever room that answer is about. The longer help window needs the room, so it skips these. */
+ * whatever room that answer is about. That aided answer then names the room: the longer help
+ * window counts it as help on that room (`helpOnRooms`), so the window needs no stored reveals. */
 export type RoomReveal = { roomId?: string; turn: number };
 
 /** A reveal in the turn that asked the question or the turn that answers it makes the answer aided. */
@@ -141,7 +142,7 @@ export function recordCheck(input: unknown, context: {
 	// A reveal with no room counts on the answer right after it, whatever room that answer is about.
 	const aided = check.aided || helpedRooms.some((id) => revealedWithin(context.reveals, id, context.turn, aidedTurns));
 	const unprompted = check.unprompted && check.response === 'free'
-		&& !revealedWithin(context.reveals.filter((reveal) => reveal.roomId !== undefined), check.roomId, context.turn, recentRevealTurns)
+		&& !revealedWithin(helpOnRooms(context.reveals, latestJudgments(context.checks)), check.roomId, context.turn, recentRevealTurns)
 		&& !revealedWithin(context.reveals, check.roomId, context.turn, aidedTurns);
 	const early = !deriveMap(context.map, context.checks, context.reveals).rooms.find((room) => room.id === check.roomId)!.open;
 	return { ok: true, value: { ...check, aided, unprompted,
@@ -203,6 +204,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 	let here: string | undefined;
 	const effective = latestJudgments([...checks].sort((a, b) => a.turn - b.turn))
 		.filter((check) => progress.has(check.roomId));
+	const help = helpOnRooms(reveals, effective);
 	for (const check of effective) {
 		const room = progress.get(check.roomId)!;
 		const prematureFinal = check.early && check.kind === 'final';
@@ -211,7 +213,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		here = check.roomId;
 		if (check.aided) room.helped = true;
 		noteMisconception(room, check);
-		const unhelped = !check.aided && check.kind !== 'placement' && !stillHelped(reveals, effective, check);
+		const unhelped = !check.aided && check.kind !== 'placement' && !stillHelped(help, effective, check);
 		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
 		if (counts) room.lastChecked = check.at;
 		if (check.kind === 'final') room.finals.set(check.covers!, counts && check.result === 'correct');
@@ -322,10 +324,19 @@ export function latestJudgments(checks: readonly Check[]): Check[] {
 	return checks.filter((check) => kept.has(check));
 }
 
+/** Help tied to a room: each reveal that names one, and each aided answer as help on its room in the
+ * turn before it, which is where the hint it took was given. */
+function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[]): RoomReveal[] {
+	return [...reveals.filter((reveal) => reveal.roomId !== undefined),
+		...checks.filter((check) => check.aided).flatMap((check) => [check.roomId, ...(check.covers ? [check.covers] : [])]
+			.map((roomId) => ({ roomId, turn: check.turn - 1 })))];
+}
+
 function stillHelped(reveals: readonly RoomReveal[], checks: readonly Check[], check: Check): boolean {
 	const anotherRoomBetween = (reveal: RoomReveal) => checks.some((other) => other.roomId !== check.roomId
 		&& other.turn > reveal.turn && other.turn < check.turn);
-	return reveals.some((reveal) => reveal.roomId === check.roomId && reveal.turn <= check.turn
+	// A reveal at turn t is in the reply to answer t, so it can only help later answers.
+	return reveals.some((reveal) => reveal.roomId === check.roomId && reveal.turn < check.turn
 		&& (reveal.turn >= check.turn - recentRevealTurns || !anotherRoomBetween(reveal)));
 }
 

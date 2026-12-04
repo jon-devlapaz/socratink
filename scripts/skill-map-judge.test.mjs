@@ -187,6 +187,22 @@ test('help the tutor marked in the question counts as help on the answer, and th
 	await store.close();
 });
 
+test('a hint stays help on the room of the answer that took it, so the answer two turns later is not unprompted', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const turns = [opener, diagnostic, goOn, practice, ['factorial(3) calls factorial(2), then factorial(1).', 'Good. And factorial(0)?']];
+	const hinted = snapshot(...turns);
+	hinted.messages.find((message) => message.role === 'assistant' && message.submissionId === '3').data = { reveal: [{ kind: 'hint' }] };
+	await judge(store, model, hinted, '4');
+	await judge(store, model, hinted, '5');
+	const checks = await store.checks(id, owners);
+	const flags = (submissionId) => { const check = checks.find((each) => each.submissionId === submissionId); return [check.aided, check.unprompted]; };
+	assert.deepEqual(flags('4'), [true, false], 'the answer right after the hint');
+	assert.deepEqual(flags('5'), [false, false], 'the grader saw no help, but the hint on base-case was two turns back');
+	await store.close();
+});
+
 test('the card\'s I don\'t know is graded wrong and never lowers a level', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'partial' }));
