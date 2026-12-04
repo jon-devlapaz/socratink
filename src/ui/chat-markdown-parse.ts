@@ -102,6 +102,13 @@ export function safeHref(href: string): string | undefined {
 	return trimmed;
 }
 
+/** True for a fenced block that is the tutor's own text skill map: two or more lines with a level bar
+ * and a level out of 5, such as "base case  [####......]  2/5". A fraction alone is not enough, so
+ * an answer such as "3/5" in a code block stays code. */
+export function isTutorSkillMap(code: string): boolean {
+	return code.split('\n').filter((line) => /(?:\[[#.=\-█░▓▒ ]{3,}\]|[█░▓▒]{3,})\s*[0-5]\s*\/\s*5\b/u.test(line)).length >= 2;
+}
+
 export function compactMarkdownText(source: string): string {
 	return parseMarkdownBlocks(source)
 		.map((block) => {

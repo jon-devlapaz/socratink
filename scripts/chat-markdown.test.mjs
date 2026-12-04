@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { compactMarkdownText, parseInline, parseMarkdownBlocks, safeHref } from '../src/ui/chat-markdown-parse.ts';
+import { compactMarkdownText, isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref } from '../src/ui/chat-markdown-parse.ts';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
-import { Markdown } from '../src/ui/chat-markdown.tsx';
+import { Markdown, OpenSkillMap } from '../src/ui/chat-markdown.tsx';
 
 // Failures: malformed block detection makes no progress; copy buttons cancel
 // each other's reset; an unresolved clipboard write outlives its rendered turn.
@@ -89,7 +89,7 @@ async function withRenderer(run, writeText = async () => {}) {
 	let mounted = true;
 	const renderer = {
 		element,
-		update(text) { act(() => root.render(createElement(Markdown, { text }))); },
+		update(text, openMap) { act(() => root.render(createElement(OpenSkillMap.Provider, { value: openMap }, createElement(Markdown, { text })))); },
 		destroy() {
 			if (mounted) act(() => root.unmount());
 			mounted = false;
@@ -226,4 +226,35 @@ test('copy writes the text of the selected code block', async () => {
 		await act(async () => copyButtons(renderer)[0].click());
 		assert.deepEqual(writes, ['printf "%s" sample']);
 	}, async (value) => { writes.push(value); });
+});
+
+const tutorMap = '```text\nTopic: tides                 overall: ####...... 40%\n'
+	+ 'Moon\'s pull        [######....]  3/5  <- current focus\nTwo bulges         [##........]  1/5\n```';
+
+describe('isTutorSkillMap', () => {
+	for (const [name, code, expected] of [
+		['the tutor\'s map with ASCII bars', 'a  [####......]  2/5\nb  [##........]  1/5', true],
+		['the tutor\'s map with block bars', 'a  ████░░░░  2/5\nb  ██░░░░░░  1/5', true],
+		['one bar line is not a map', 'a  [####......]  2/5', false],
+		['fractions without bars stay code', 'x = 3/5\ny = 2/5', false],
+	]) {
+		it(name, () => assert.equal(isTutorSkillMap(code), expected));
+	}
+});
+
+// Two maps that disagree confuse the learner (UX dogfood, Dec 4): once the app has drawn the map,
+// the tutor's text map gives way to a link that opens it. Before that, the text map stays.
+test('the tutor\'s text map becomes an Open your map link once the app has a map', async () => {
+	await withRenderer(async ({ renderer }) => {
+		renderer.update(`Here is where you stand.\n\n${tutorMap}`);
+		assert.equal(copyButtons(renderer).length, 1, 'no map yet: the text map shows');
+		let opened = 0;
+		renderer.update(`Here is where you stand.\n\n${tutorMap}\n\n\`\`\`\nx = 3/5\n\`\`\``, () => { opened += 1; });
+		const link = [...renderer.element.querySelectorAll('button')].find((button) => button.textContent === 'Open your map');
+		assert.ok(link, 'the map block is replaced by a link');
+		assert.doesNotMatch(renderer.element.textContent, /current focus/);
+		assert.equal(copyButtons(renderer).length, 1, 'other code blocks stay code');
+		await act(async () => link.click());
+		assert.equal(opened, 1);
+	});
 });
