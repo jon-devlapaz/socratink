@@ -10,10 +10,12 @@ import { MapRail } from '../src/ui/map-rail.tsx';
 const drawn = drawMap({
 	goal: 'Explain why tides happen',
 	rooms: [
+		{ id: 'gravity', title: 'Gravity', canDo: 'Say what gravity does between two bodies' },
 		{ id: 'moon', title: "The Moon's pull", canDo: 'Say what pulls on the ocean' },
+		{ id: 'bulge', title: 'Two bulges', canDo: 'Explain why the ocean bulges on both sides' },
 		{ id: 'tides', title: 'Explain tides', canDo: 'Explain two high tides a day', goal: true },
 	],
-	doors: [{ from: 'moon', to: 'tides' }],
+	doors: [{ from: 'gravity', to: 'moon' }, { from: 'moon', to: 'bulge' }, { from: 'bulge', to: 'tides' }],
 });
 assert.equal(drawn.ok, true);
 const view = mapView(drawn.value, []);
@@ -28,7 +30,7 @@ test('a map the learner has not opened says it is ready, on the rail, the strip 
 	const doc = render({ ready: true });
 	assert.equal(doc.querySelector('.map-rail-ready')?.textContent, 'Your map is ready');
 	assert.equal(doc.querySelector('.map-strip-ready')?.textContent, 'Your map is ready');
-	assert.equal(doc.querySelector('.map-strip-room'), null, 'the strip gives the news its whole line');
+	assert.equal(doc.querySelector('.map-strip-room'), null, 'the strip gives the ready note its whole line');
 	for (const button of doc.querySelectorAll('button')) {
 		assert.match(button.getAttribute('aria-label'), /^Your map is ready\. Open your full map\./u);
 	}
@@ -42,4 +44,12 @@ test('once opened, the rail and strip go back to the room', () => {
 	for (const button of doc.querySelectorAll('button')) {
 		assert.match(button.getAttribute('aria-label'), /^Open your full map\./u);
 	}
+});
+
+test('room news takes the strip back from the ready note, and the rail keeps both', () => {
+	const doc = render({ ready: true, news: { roomId: 'moon', text: 'Last answer: with help' } });
+	assert.equal(doc.querySelector('.map-strip-ready'), null);
+	assert.equal(doc.querySelector('.map-strip-room')?.textContent, "The Moon's pull");
+	assert.equal(doc.querySelector('.map-strip-news')?.textContent, 'with help');
+	assert.equal(doc.querySelector('.map-rail-ready')?.textContent, 'Your map is ready');
 });

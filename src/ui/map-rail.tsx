@@ -1,7 +1,7 @@
 import { mapTitle, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { layoutMap } from './skill-map-layout.ts';
 
-/** `ready` marks a map the learner has not opened yet. */
+/** `ready` marks a map the learner has not opened yet. On the strip, room news takes the line back. */
 type MapRailProps = { map: MapView; news?: MapNews; ready?: boolean; onOpen: () => void };
 
 const readyWords = 'Your map is ready';
@@ -41,9 +41,9 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 			</button>
 			<button type="button" className="map-strip" onClick={onOpen} aria-label={spoken}>
 				<span className="map-strip-text" aria-hidden="true">
-					{ready ? <span className="map-strip-ready">{readyWords}</span>
+					{ready && !newsRoom ? <span className="map-strip-ready">{readyWords}</span>
 						: <span className="map-strip-room">{stripRoom?.title ?? mapTitle(map)}</span>}
-					{!ready && newsRoom && <span key={news!.text} className="map-strip-news">{news!.text.replace(/^Last answer: /u, '')}</span>}
+					{newsRoom && <span key={news!.text} className="map-strip-news">{news!.text.replace(/^Last answer: /u, '')}</span>}
 				</span>
 				<span className="map-strip-pips" aria-hidden="true">
 					{[...rooms].reverse().map((room) => (
