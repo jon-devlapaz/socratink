@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 /** AGENTS.md is loaded into every agent session, so each byte is paid on every task. */
 export const ROOT_BUDGET = 1600;
 const ROOT = 'AGENTS.md';
-/** Vendored or generated text: pstack is replaced whole on update, and Tinkery pins its files by hash. */
-const SKIPPED = /^(?:\.claude\/plugins\/|runs\/|_system\/|_shared\/|stages\/)/;
+/** Generated text: Tinkery pins its files by hash. */
+const SKIPPED = /^(?:runs\/|_system\/|_shared\/|stages\/)/;
 const REPO_PATH = /^(?:src|scripts|api|evals|formal|\.claude|\.github|_system|_shared|stages)\/[\w./@[\]-]*$/;
 const PNPM_BUILTIN = new Set(['install', 'exec', 'audit', 'add', 'dlx', 'run', 'i', 'remove', 'update']);
 

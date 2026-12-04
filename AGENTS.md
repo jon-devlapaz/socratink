@@ -7,13 +7,6 @@ Ask before adding dependencies or changing schemas, authentication, deployment, 
 Stage, commit, or push only when asked.
 Reply in ASD-STE100 Simplified Technical English, bottom line first. Use SBAR for handovers and status updates.
 
-## pstack
-
-pstack is vendored in `.claude/plugins/pstack/` ([notes](.claude/plugins/README.md)).
-Claude Code loads it as `/pstack:<skill>`; other agents read
-`.claude/plugins/pstack/skills/<skill>/SKILL.md`. This file and the user win over
-pstack: its playbooks still need Jon's go before a merge, an issue close, or a paid eval.
-
 <!-- AI-Native SDLC Router -->
 ## SDLC Workspace
 - Read `_system/SDLC.md` for setup, evidence boundaries, and recovery.
