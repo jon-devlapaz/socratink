@@ -104,11 +104,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Chromium and system dependencies
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Run the scripted learner journeys
-        run: pnpm journeys
+      # The runner image ships Chrome with its system libraries. A Playwright download with
+      # --with-deps took over 9 minutes here on a slow package mirror.
+      - name: Run the scripted learner journeys in the runner's Chrome
+        run: CHROME_PATH="$(command -v google-chrome)" pnpm journeys
 
       - name: Upload journey screenshots and results
         if: always()
