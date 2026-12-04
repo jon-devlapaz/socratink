@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { isNonAnswer } from '../../src/learning/skill-map-grader.ts';
 import { baselineFile, callBound, compareGold, draftGold, goldLabels, gradeGold, loadGold, parseGold, paced, reportLabels, retryOnce, type GoldConversation } from './skill-map-gold.ts';
 
 const conversations = await loadGold();
@@ -17,16 +18,22 @@ function turnOf(prompt: string) {
 	return found;
 }
 
+/** A grade prompt for an answer to a reply the tutor marked as a reveal asks which room the help was
+ * about. Gold has no label for it, so the fakes name the answer's own room, the room the reveal was
+ * counted on before the grader named one. */
+const helpRoom = (prompt: string, roomId: string) => prompt.includes('- helpRoomId:') ? { helpRoomId: roomId } : {};
+
 /** Replies to each grade prompt with that turn's gold labels. */
 const echo = async (prompt: string) => {
 	const gold = turnOf(prompt).gold;
 	if (!gold.answer) return '{"skip": true}';
 	const { roomId, kind, unprompted, aided, result, reasoned, misconception } = gold;
-	return JSON.stringify({ roomId, kind, unprompted, aided, result, ...(reasoned === undefined ? {} : { reasoned }), ...(misconception ? { misconception } : {}) });
+	return JSON.stringify({ roomId, kind, unprompted, aided, result, ...(reasoned === undefined ? {} : { reasoned }), ...(misconception ? { misconception } : {}),
+		...helpRoom(prompt, roomId) });
 };
 
 const learnerGolds = (list: readonly GoldConversation[]) => list.flatMap((conversation) =>
-	conversation.turns.flatMap((turn, index) => turn.role === 'learner' ? [{ gold: turn.gold, first: index === 0 }] : []));
+	conversation.turns.flatMap((turn, index) => turn.role === 'learner' ? [{ gold: turn.gold, first: index === 0, text: turn.text }] : []));
 
 test('every gold file is valid and synthetic', () => {
 	assert.ok(conversations.length >= 2, 'the starter set has two conversations');
@@ -73,14 +80,16 @@ test('a judge that echoes the gold labels scores every item right', async () => 
 test('a judge that grades everything correct shows false credit and graded non-answers', async () => {
 	const report = await gradeGold(async (prompt) => {
 		const gold = turnOf(prompt).gold;
-		return JSON.stringify({ roomId: gold.answer ? gold.roomId : 'base-case', kind: 'recall', unprompted: false, aided: false, result: 'correct',
-			...(gold.answer && gold.response === 'card' ? { reasoned: true } : {}) });
+		const roomId = gold.answer ? gold.roomId : 'base-case';
+		return JSON.stringify({ roomId, kind: 'recall', unprompted: false, aided: false, result: 'correct',
+			...(gold.answer && gold.response === 'card' ? { reasoned: true } : {}), ...helpRoom(prompt, roomId) });
 	}, conversations.filter((conversation) => conversation.id === 'gold-recursion-01'));
 	const golds = learnerGolds(conversations.filter((conversation) => conversation.id === 'gold-recursion-01'));
 	// Code grades a bare "I don't know" wrong whatever the judge says, so it is never false credit.
 	assert.equal(report.summary.buckets['false credit'], golds.filter(({ gold }) => gold.answer && gold.result !== 'correct' && !gold.dontKnow).length);
-	assert.equal(report.summary.buckets['non-answer graded'], golds.filter(({ gold, first }) => !gold.answer && !first).length,
-		'every non-answer but the first turn, which the judge never grades');
+	assert.equal(report.summary.buckets['non-answer graded'], golds.filter(({ gold, first, text }) => !gold.answer && !first && !isNonAnswer(text)).length,
+		'every non-answer but the first turn, which the judge never grades, and those code skips before the judge');
+	assert.ok(golds.some(({ gold, first, text }) => !gold.answer && !first && isNonAnswer(text)), 'code skips at least one gold non-answer');
 	const misses = Object.values(report.summary.buckets).reduce((sum, count) => sum + count, 0);
 	assert.equal(misses, report.summary.items - report.summary.right, 'each miss is in exactly one bucket');
 	assert.ok(report.summary.buckets['false credit'] > 0);
@@ -91,7 +100,7 @@ test('an item whose repeats disagree counts as flipped and is scored on the majo
 	const report = await gradeGold(async (prompt) => {
 		if (prompt.includes('It would get to the answer faster') && first) {
 			first = false;
-			return JSON.stringify({ roomId: 'recursive-step', kind: 'predict', unprompted: true, aided: false, result: 'correct' });
+			return JSON.stringify({ roomId: 'recursive-step', kind: 'predict', unprompted: true, aided: false, result: 'correct', ...helpRoom(prompt, 'recursive-step') });
 		}
 		return echo(prompt);
 	}, conversations);
@@ -102,7 +111,7 @@ test('an item whose repeats disagree counts as flipped and is scored on the majo
 
 test('a reply that is never valid JSON is an invalid reply, not a skip', async () => {
 	const report = await gradeGold(async () => 'not json', conversations, 1);
-	const graded = learnerGolds(conversations).filter(({ first }) => !first).length;
+	const graded = learnerGolds(conversations).filter(({ first, text }) => !first && !isNonAnswer(text)).length;
 	assert.equal(report.summary.buckets['invalid reply'], graded);
 });
 
@@ -164,7 +173,7 @@ test('comparing two results counts fixed and broken items and applies the gates'
 	const correct = await gradeGold(async (prompt) => {
 		const gold = turnOf(prompt).gold;
 		return gold.answer ? JSON.stringify({ roomId: gold.roomId, kind: gold.kind, unprompted: gold.unprompted, aided: gold.aided, result: 'correct',
-			...(gold.reasoned === undefined ? {} : { reasoned: gold.reasoned }) }) : '{"skip": true}';
+			...(gold.reasoned === undefined ? {} : { reasoned: gold.reasoned }), ...helpRoom(prompt, gold.roomId) }) : '{"skip": true}';
 	}, conversations, 1);
 	const exact = await gradeGold(echo, conversations, 1);
 	const better = compareGold(correct, exact);
