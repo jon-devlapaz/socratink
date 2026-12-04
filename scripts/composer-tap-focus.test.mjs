@@ -66,7 +66,8 @@ for (const [name, engine] of Object.entries(engines)) {
 			await page.keyboard.type('x');
 			await expect(page.locator('#message')).not.toBeFocused();
 			await expect(page.locator('#message')).toHaveValue('');
-			await assert.rejects(expectTypedX(page));
+			// The two checks above already saw the box unfocused and empty, so a short wait is enough to reject.
+			await assert.rejects(expectTypedX(page, { timeout: 250 }));
 			await page.locator('#message').tap({ position: { x: 25, y: 15 } });
 			await expectTypedX(page);
 		});
