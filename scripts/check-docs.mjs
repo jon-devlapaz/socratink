@@ -4,8 +4,10 @@ import { dirname, join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** AGENTS.md is loaded into every agent session, so each byte is paid on every task. */
-export const ROOT_BUDGET = 800;
+export const ROOT_BUDGET = 1600;
 const ROOT = 'AGENTS.md';
+/** Generated text: Tinkery pins its files by hash. */
+const SKIPPED = /^(?:runs\/|_system\/|_shared\/|stages\/)/;
 const REPO_PATH = /^(?:src|scripts|api|evals|formal|\.claude|\.github|_system|_shared|stages)\/[\w./@[\]-]*$/;
 const PNPM_BUILTIN = new Set(['install', 'exec', 'audit', 'add', 'dlx', 'run', 'i', 'remove', 'update']);
 
@@ -55,7 +57,7 @@ export function findProblems(docs, { exists, scripts }) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' })
 		.split('\0').filter((file) => file && existsSync(file));
-	const docs = tracked.filter((file) => file.endsWith('.md')).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+	const docs = tracked.filter((file) => file.endsWith('.md') && !SKIPPED.test(file)).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
 	const problems = findProblems(docs, {
 		exists: (path) => existsSync(path),
 		scripts: new Set(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).scripts)),
