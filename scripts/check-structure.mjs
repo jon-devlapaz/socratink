@@ -28,7 +28,6 @@ function ungatedHover(css) {
 /** Why each knip.json ignore exists. A new ignore needs a line here, so the reason is reviewed with it. */
 const knipIgnoreReasons = {
 	'_system/scripts/pi-durable/**': 'Tinkery scaffold; Tinkery pins these files by hash.',
-	'.claude/plugins/**': 'Vendored pstack, replaced whole on update.',
 	java: 'scripts/verify-formal.mjs runs TLC; CI has Java.',
 	pmset: 'evals/tutor/live.ts reads the battery state on macOS only.',
 	'/sound-cues.ts': 'scripts/sound-cues.test.mjs imports it inside the browser page.',

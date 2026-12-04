@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Feature: stream-recovery (features/stream-recovery.md). Origin: PR #159 and the durable reconnect work before it.
+// Feature: stream-recovery. Origin: PR #159 and the durable reconnect work before it.
 // While a reply streams: (1) the learner's network drops for 6 s, (2) something keeps closing
 // the reply stream every 300 ms. Either way the tab pauses longer between reconnects, then
 // shows the same reply once, without sending the message to the model again.

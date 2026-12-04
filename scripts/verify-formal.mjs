@@ -51,4 +51,15 @@ for (const entry of cases) {
 	console.log(`${ok ? 'ok' : 'FAIL'}  ${entry.config}: ${entry.says} (expected ${entry.expect}, got ${result})`);
 	if (!ok) { failed = true; console.log(output); }
 }
-if (failed) process.exit(1);
+if (failed) {
+	console.log([
+		'How to read this:',
+		'- CancelTarget.cfg failed: the trace above is a short list of steps (Send, Cancel, DeliverAbort, Settle). Retell it in code',
+		'  terms. If the code can do each step, it is a real bug: report it and keep the invariant. If the code cannot do a step,',
+		'  fix formal/CancelTarget.tla to match the code and name the code line that proves it.',
+		'- A before-119 or cancel-works case passed: the model can no longer fail. Fix the model before you trust a pass.',
+		'- The model covers two tabs and three submissions: the POST and /abort routes in src/server/durable/browser-bridge.ts,',
+		'  abort() and checkCancellation in src/server/durable/engine.ts, and cancel(), recheck(), run() in src/ui/client/conversation.ts.',
+	].join('\n'));
+	process.exit(1);
+}

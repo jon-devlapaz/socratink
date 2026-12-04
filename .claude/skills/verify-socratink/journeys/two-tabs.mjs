@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Feature: two-tabs (features/two-tabs.md). Origin: PRs #149 and #159.
+// Feature: two-tabs. Origin: PRs #149 and #159.
 // One learner, two tabs on the same conversation.
 // Part 1: tab 1's reply is mid-stream when tab 2 sends. Tab 2 sees "Not sent" and Retry works;
 //         tab 1 keeps only its own reply.

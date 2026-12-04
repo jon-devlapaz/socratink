@@ -3,9 +3,8 @@
 Socratink is a single-learner AI conversation that runs on
 [Pi Durable](https://github.com/earendil-works/pi/tree/main/packages/durable).
 It supports open dialogue, structured
-question cards, and records of assistance. See [PRODUCT.md](PRODUCT.md) for
-the current boundary and the [North Star](NORTH-STAR.md) for the intended
-direction.
+question cards, and records of assistance. See the [North Star](NORTH-STAR.md)
+for the intended direction.
 
 ## Run locally
 
@@ -41,8 +40,7 @@ The app creates a signed guest session. Its allowance is set by
 `guestTurnLimit` in `src/config/guest-turns.ts` and leads to sign-in when OAuth
 providers are configured. Google and GitHub sign-in use
 the matching `*_CLIENT_ID` and `*_CLIENT_SECRET` settings plus
-`AUTH_REDIRECT_BASE_URL`; see [the authentication flow](src/ui/auth/README.md)
-for account linking and the limits of the guest allowance.
+`AUTH_REDIRECT_BASE_URL`.
 
 Conversations are scoped to the session user and permitted aliases.
 Model routing is owned by `src/inference/`.
@@ -110,11 +108,11 @@ checks. They use the `playwright` dev dependency; `CHROME_PATH` and
 are saved under `.cache/reveal/`.
 
 `pnpm verify:formal` model-checks Cancel targeting with TLA+ (Java 11+; it
-downloads a checksum-pinned `tla2tools.jar`). See `.claude/skills/verify-cancel/SKILL.md`.
+downloads a checksum-pinned `tla2tools.jar`). A failure prints how to read it.
 
 To drive the real app as a learner in a browser (streamed replies, two tabs,
-dropped streams) and save screenshot proof, see
-`.claude/skills/verify-socratink/SKILL.md`. It uses a scripted model by default.
+dropped streams) and save screenshot proof, run
+`node .claude/skills/verify-socratink/control.mjs help`. It uses a scripted model by default.
 
 To verify PostgreSQL restart and rollback, build the candidate and previous
 revision in separate directories, then run:
