@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval
@@ -12,8 +12,9 @@ import { parseArgs } from 'node:util';
 import { parseRuns } from './ci.ts';
 
 export const workflowFile = 'tutor-eval.yml';
-/** The workflow's `suite` choices: the tutor behaviour eval, or the skill map gold set (which ignores --only and --runs). */
-const suites = ['tutor', 'skill-map-gold'];
+/** The workflow's `suite` choices: the tutor behaviour eval, the skill map gold set, or the early map test
+ * (the last two ignore --only and --runs). */
+const suites = ['tutor', 'skill-map-gold', 'skill-map-early'];
 export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string };
 
 /** The `gh workflow run` arguments. Every input is passed as its own argument, never as shell text. */
@@ -90,7 +91,8 @@ async function main() {
 	if (!run) throw new Error('The run did not appear. Open the Actions tab and look for "Tutor eval".');
 	console.log(`Started: ${run.url}`);
 	console.log(`Evaluating ${options.ref}${options.compare ? ` against ${options.compare}` : ''}, `
-		+ (options.suite === 'tutor' ? `scenarios: ${options.only}, runs: ${options.runs}.` : 'the skill map gold set, 3 repeats.'));
+		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': 'the skill map gold set, 3 repeats.' }[options.suite]
+			?? 'the early map test, about 64 calls.'));
 	console.log('It waits for approval in the tutor-eval environment: open the link and choose "Review deployments", then "Approve and deploy".');
 	if (values['no-wait']) return;
 	const watched = spawnSync('gh', ['run', 'watch', String(run.databaseId), '--interval', '30', '--exit-status'], { stdio: 'inherit' });
@@ -98,6 +100,7 @@ async function main() {
 	spawnSync('gh', ['run', 'download', String(run.databaseId), '--name', 'tutor-eval-results', '--dir', directory], { stdio: 'inherit' });
 	const summary = join(directory, 'summary.md');
 	if (existsSync(summary)) console.log(`\n${readFileSync(summary, 'utf8')}\nTranscripts: ${directory}`);
+	else if (existsSync(join(directory, 'skill-map-early.json'))) console.log(`\nResults: ${join(directory, 'skill-map-early.json')}`);
 	else console.log(`\nNo summary was produced. See ${run.url}`);
 	process.exit(watched.status ?? 1);
 }
