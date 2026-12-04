@@ -24,7 +24,7 @@ export function focusAfterRequestStatePaint(
 	elements: Pick<RequestControlElements, 'input' | 'activeTurn'>,
 ): void {
 	if (document.querySelector('[role="dialog"][data-state="open"]')) return;
-	if (chatRequestControls(state).composerLocked) {
+	if (chatRequestControls(state).composerLocked || elements.input.disabled) {
 		const action = elements.activeTurn.querySelector<HTMLElement>(
 			'.request-actions .request-action, .chat-gate-btn',
 		);
