@@ -13,20 +13,22 @@ const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested la
 const rowHeight = 112;
 
 type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void;
+	/** Opens the list of every map; set only while skill maps are on. */
+	onMaps?: () => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
 	onPractice?: (map: MapView, room: Room) => Promise<boolean> };
 
-export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onPractice }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onPractice }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
-				<SkillMapPage conversationId={conversationId} onClose={onClose} onPractice={onPractice} />
+				<SkillMapPage conversationId={conversationId} onClose={onClose} onMaps={onMaps} onPractice={onPractice} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, onClose, onPractice }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onPractice'>) {
+function SkillMapPage({ conversationId, onClose, onMaps, onPractice }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onPractice'>) {
 	const [state, setState] = useState<MapState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const [selected, setSelected] = useState<string>();
@@ -52,6 +54,7 @@ function SkillMapPage({ conversationId, onClose, onPractice }: Pick<SkillMapProp
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
 			{map && <p className="skill-map-note">The tutor's plan, drawn from your first answers. It changes as you learn.</p>}
+			{onMaps && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
