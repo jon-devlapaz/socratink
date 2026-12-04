@@ -79,6 +79,16 @@ test('cleared rooms, the trail, help and you-are-here come from the checks', () 
 	assert.equal(view.clearedCount, 1);
 });
 
+test('answers that lean on a hint do not clear the room, though the page has no reveals to read', () => {
+	const practice = [{ roomId: 'base-case' }, { roomId: 'base-case', kind: 'apply', unprompted: false },
+		{ roomId: 'base-case', kind: 'explain' }, { roomId: 'base-case', kind: 'predict' }];
+	assert.equal(room(mapView(map, checksFor(practice)), 'base-case').state, 'cleared');
+	// The tutor's hint names no room, so the answer right after it is stored aided, and the help stays on base-case.
+	const hinted = mapView(map, checksFor([{ roomId: 'base-case', aided: true }, ...practice]));
+	assert.equal(room(hinted, 'base-case').state, 'open');
+	assert.equal(hinted.clearedCount, 0);
+});
+
 test('a fogged room the learner already answered in is named, and still opens nothing', () => {
 	const view = mapView(map, checksFor([{ roomId: 'trace-tree' }]));
 	assert.equal(room(view, 'trace-tree').state, 'later');
