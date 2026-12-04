@@ -4,7 +4,7 @@
 // cleared, open, suggested-later and unexplored rooms, help marks and room details. Needs a run
 // launched with SOCRATINK_SKILL_MAP=1. The map and checks are seeded straight into the
 // run's database, so the page is checked apart from the judge's accuracy.
-// Saved maps, slice A: the menu's "Your maps" lists every map the learner owns and opens any of them.
+// Saved maps, slice A: the menu's Map orb, or the map page's "All your maps", lists every map the learner owns and opens any of them.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
@@ -82,14 +82,17 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		};
 		await tab.locator('#menu-trigger').click();
 		await tab.locator('#menu-dialog').waitFor();
-		const beforeMap = await tab.locator('#map-trigger').count() + await ring.count() + await tab.locator('.map-rail, .map-strip').count();
+		const beforeMap = await ring.count() + await tab.locator('.map-rail, .map-strip').count();
 		await tab.keyboard.press('Escape');
 		await tab.locator('#menu-dialog').waitFor({ state: 'detached' });
 		const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 		const maps = tab.locator('#maps-dialog');
+		// One Map orb: with no map here it opens every map; with one, the map page links to every map.
 		const openYourMaps = async () => {
 			await tab.locator('#menu-trigger').click();
-			await tab.locator('#maps-trigger').click();
+			await tab.locator('#map-trigger').click();
+			await tab.locator('#maps-dialog, #skill-map-dialog').first().waitFor();
+			if (await tab.locator('#skill-map-dialog').count()) await tab.locator('#skill-map-all').click();
 			await maps.locator('#maps-list, #maps-empty').first().waitFor();
 			await tab.waitForTimeout(400);
 		};
@@ -102,7 +105,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// A map drawn two days ago in another conversation of the same learner.
 		await seed(state, `${conversationId.split(':')[0]}:earlier`, other.value, [], new Date(Date.now() - 2 * 86_400_000));
 		await tab.reload();
-		// No header button: a new map puts a teal ring on the ink dot, and the menu gains a Map orb.
+		// No header button: a new map puts a teal ring on the ink dot and on the menu's Map orb.
 		await ring.waitFor();
 		// The map is also in view beside the conversation (map-rail journey); no ready line under the reply.
 		const readyLine = await tab.locator('#map-ready').count();
@@ -192,7 +195,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.notEqual(practiceId, conversationId, 'a new conversation');
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
 		assert.equal(practiceSummary, summary, 'the new conversation shows the same map');
-		assert.equal(beforeMap, 0, 'no Map orb, ring, rail or strip before a map exists');
+		assert.equal(beforeMap, 0, 'no ring, rail or strip before a map exists');
 		assert.equal(headerButtons, 1, 'besides Settings (#344), the header holds only the wordmark: no Map button');
 		assert.equal(readyLine, 0, 'the map beside the conversation replaced the ready line');
 		assert.equal(ringAfterOpen, 0, 'opening the map clears the ring');
