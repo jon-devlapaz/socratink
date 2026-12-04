@@ -186,6 +186,7 @@ if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 			'Providers: scripted (default, free, can hold a reply mid-stream), local (your JON_LOCAL_* model),',
 			'gateway (the real hosted tutor: PAID, ask Jon before every run; --paid records that you asked).',
 			'In a cloud container set CHROME_PATH=/opt/pw-browsers/chromium for the journeys.',
+			'`pnpm journeys` launches an app, runs every journey below except production-guest, and stops it. CI runs it on every pull request.',
 			'',
 			'Journeys (each file starts with what it proves) print PASS or FAIL and save screenshots and result.json under .cache/verify-socratink/evidence/:',
 			...journeys,
