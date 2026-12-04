@@ -2,7 +2,9 @@ name: Tutor eval
 
 # A paid run of the tutor behaviour eval (evals/tutor/) on the production model route.
 # With suite skill-map-gold it runs the skill map gold set (evals/tutor/skill-map-gold.ts)
-# instead: 3 repeats of every gold item, and `only` and `runs` are not used. With suite
+# instead: 3 repeats of every gold item, and `only` and `runs` are not used. With no `compare`,
+# a gold run is compared against the baseline committed at evals/skill-map/baseline/gold.json
+# in this workflow's own checkout, when that file exists. With suite
 # skill-map-early it runs evals/tutor/skill-map-early.ts on Sol through the gateway (about
 # 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used.
 # Start it with `pnpm eval:tutor:ci` or the Run workflow button. It waits for approval
@@ -209,10 +211,15 @@ jobs:
           latest() { ls -t "$1"/.cache/tutor-eval/skill-map-gold-*.json 2>/dev/null | head -1; }
           if ! file=$(latest candidate) || [ -z "$file" ]; then echo "No gold set results were written." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           cp "$file" results/candidate.json
+          baseline=harness/evals/skill-map/baseline/gold.json
           if [ -d base ] && file=$(latest base) && [ -n "$file" ]; then
             cp "$file" results/base.json
             # Exit 1 means a gate failed, which is a result to read, not a broken run.
             { echo '## Skill map gold set'; echo '```'; node harness/evals/tutor/skill-map-gold.ts --compare results/base.json results/candidate.json || true; echo '```'; } | tee results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f "$baseline" ]; then
+            cp "$baseline" results/base.json
+            # Reported, not enforced: the gates ask a change to fix 2 or more items, which a plain rerun of main does not.
+            { echo '## Skill map gold set against the committed baseline'; echo '```'; node harness/evals/tutor/skill-map-gold.ts --compare results/base.json results/candidate.json || true; echo '```'; } | tee results/summary.md >> "$GITHUB_STEP_SUMMARY"
           else
             echo 'Gold set results are in the tutor-eval-results artifact, and the run log shows the report.' | tee results/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
