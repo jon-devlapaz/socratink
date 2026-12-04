@@ -280,6 +280,17 @@
 	opacity: 0.5;
 }
 
+/* An empty composer rests: Send is a quiet paper circle, not a dimmed teal one.
+   The teal arrives with the first word, so color alone says "ready to send". */
+.composer-send button[type='submit'][data-empty]:disabled {
+	border-color: var(--btn-secondary-edge);
+	color: var(--quiet);
+	background-color: var(--btn-secondary-fill);
+	background-image: none;
+	box-shadow: none;
+	opacity: 1;
+}
+
 /* Menu orbs: the glyph is a Kinetik secondary circle above its label. */
 .menu-orbs > a > svg,
 .menu-orbs > button > svg {

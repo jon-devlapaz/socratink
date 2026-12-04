@@ -278,7 +278,7 @@ export function mountChatSurface(options: Readonly<{
 			document.body.classList.toggle('encounter-active', turns.length > 1);
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
 			document.body.classList.toggle('conversation-empty', nothingSaidYet);
-			input.placeholder = nothingSaidYet ? 'Recursion, or why tides happen' : 'Your reply';
+			input.placeholder = nothingSaidYet ? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();
 		};
@@ -306,6 +306,7 @@ export function mountChatSurface(options: Readonly<{
 		applyRequestControlState(state, elements);
 		const spent = guestTurnsSpent(requests.guestTurnsUsed, state);
 		if (spent) elements.input.disabled = elements.button.disabled = true;
+		syncSendButton();
 		options.onStartOverDisabledChange(chatRequestControls(state).startOverDisabled);
 		dictation.setEnabled(!chatRequestControls(state).composerLocked && !spent);
 	}
@@ -344,10 +345,19 @@ export function mountChatSurface(options: Readonly<{
 	input.addEventListener('input', keepEndInView);
 	input.addEventListener('keyup', keepEndInView);
 
+	// Send waits for words, so an empty press never reaches the browser's own
+	// "fill out this field" bubble. The composer's lock still wins.
+	function syncSendButton() {
+		const empty = !input.value.trim();
+		elements.button.disabled = input.disabled || empty;
+		elements.button.toggleAttribute('data-empty', empty && !input.disabled);
+	}
+	input.addEventListener('input', syncSendButton);
+
 	input.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
-			form.requestSubmit();
+			if (input.value.trim()) form.requestSubmit();
 		}
 	});
 
