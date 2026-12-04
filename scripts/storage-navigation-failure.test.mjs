@@ -90,8 +90,9 @@ async function run(t, baseline, mode, action) {
 		page.setDefaultTimeout(3000);
 		const errors = [];
 		page.on('pageerror', (error) => errors.push(error.message));
-		await page.goto(origin);
-		await page.waitForFunction(() => document.querySelector('#message')?.disabled === false);
+		// A fresh dev server compiles the page on this first load. With other test stages running it passed 3 seconds.
+		await page.goto(origin, { timeout: 20_000 });
+		await page.waitForFunction(() => document.querySelector('#message')?.disabled === false, undefined, { timeout: 20_000 });
 		await page.locator('#message').fill('Why do tides happen?');
 		await page.getByRole('button', { name: 'Send message', exact: true }).click();
 		await page.getByText('Ocean reply to Why do tides happen?', { exact: true }).waitFor();
