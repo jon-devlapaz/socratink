@@ -1,9 +1,13 @@
-import { createElement, Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, createElement, Fragment, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { RevealDefinition } from '../reveal.ts';
 import { RevealMark } from './reveal-mark.tsx';
-import { parseInline, parseMarkdownBlocks, safeHref, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
+import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
+
+/** Opens this conversation's skill map. Set once the app has drawn one: the tutor's own text map then
+ * gives way to a link to it, so the learner sees one map, not two that disagree (#290 decision 3). */
+export const OpenSkillMap = createContext<(() => void) | undefined>(undefined);
 
 export function Markdown({ text, reveal, streaming }: { text: string; reveal?: RevealDefinition; streaming?: boolean }) {
 	return <div className={text && reveal ? 'turn-markdown reveal-copy' : 'turn-markdown'}
@@ -14,10 +18,13 @@ export function Markdown({ text, reveal, streaming }: { text: string; reveal?: R
 }
 
 function Block({ block }: { block: MarkdownBlock }) {
+	const openMap = useContext(OpenSkillMap);
 	switch (block.type) {
 		case 'paragraph': return <p>{inline(block.text)}</p>;
 		case 'heading': return createElement(`h${block.level}`, null, inline(block.text));
-		case 'code': return <CodeBlock key={block.text} text={block.text} language={block.language} />;
+		case 'code': return openMap && isTutorSkillMap(block.text)
+			? <p className="turn-map-link"><Button type="button" variant="link" onClick={openMap}>Open your map</Button></p>
+			: <CodeBlock key={block.text} text={block.text} language={block.language} />;
 		case 'blockquote': return <blockquote><p>{inline(block.text)}</p></blockquote>;
 		case 'list': {
 			const List = block.ordered ? 'ol' : 'ul';

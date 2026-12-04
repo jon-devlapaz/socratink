@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { feedbackToken } from '../config/feedback-client.ts';
+import { OpenSkillMap } from './chat-markdown.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
 import { FeedbackDialog } from './feedback.tsx';
 import { HistoryDialog } from './history.tsx';
@@ -170,7 +171,9 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					</div>
 					{railMap && <MapRail map={railMap.view} news={railMap.news} onOpen={openMap} />}
 				</header>
-				<ConversationLayout {...content} />
+				<OpenSkillMap.Provider value={hasMap ? openMap : undefined}>
+					<ConversationLayout {...content} />
+				</OpenSkillMap.Provider>
 			</div>
 			<MenuSheet
 				open={layer === 'menu'}
