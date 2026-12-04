@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
 // #204 and #219 matched the app to the landing page with copy and CSS only, so no test
-// failed without them. These checks hold the rules for that match.
+// failed without them. These checks hold the rules DESIGN.md states for that match.
 
 async function openApp(t, viewport) {
 	const server = await createServer({
