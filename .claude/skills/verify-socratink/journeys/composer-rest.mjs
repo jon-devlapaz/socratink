@@ -14,7 +14,7 @@ await journey('composer-rest', async ({ newLearner, record, shot }) => {
 		const learner = await newLearner({ viewport });
 		const tab = await learner.newTab();
 		await shot(tab, `${size}-empty`);
-		assert.equal(await tab.locator('#message').getAttribute('placeholder'), 'Recursion, or why tides happen');
+		assert.equal(await tab.locator('#message').getAttribute('placeholder'), 'e.g. recursion, or why tides happen');
 
 		const frames = await trackLastTurn(tab);
 		await send(tab, 'Why do tides happen?');

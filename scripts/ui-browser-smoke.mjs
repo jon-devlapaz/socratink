@@ -47,7 +47,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(origin);
 			const input = page.locator('#message');
-			await page.locator('#message[placeholder="Recursion, or why tides happen"]:enabled').waitFor();
+			await page.locator('#message[placeholder="e.g. recursion, or why tides happen"]:enabled').waitFor();
 			await skipToMain(page);
 			await page.keyboard.press('Tab');
 			assert.equal(await input.evaluate((node) => document.activeElement === node), true);
@@ -157,8 +157,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		assert.equal(await input.inputValue(), 'Spoken question');
 		await expect(starters).toBeVisible();
 
+		// A blank draft rests Send, and a blank keyboard submit still sends nothing.
 		await input.fill('   ');
-		await page.getByRole('button', { name: 'Send message', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
+		await input.press('ControlOrMeta+Enter');
 		await expect(starters).toBeVisible();
 		await page.getByRole('button', { name: 'I’m stuck on…', exact: true }).click();
 		assert.equal(await input.inputValue(), 'I’m stuck on ');
