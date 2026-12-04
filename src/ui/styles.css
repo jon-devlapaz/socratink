@@ -391,8 +391,10 @@ body.questionnaire-active .stage {
 	transition: opacity 120ms var(--ease-out), filter 120ms var(--ease-out), scale 120ms var(--ease-out);
 }
 
-/* The hint blurs in only while the learner is writing, after Kinetik's Prompt Input. */
-#chat:focus-within .composer-hint {
+/* The hint blurs in while the learner is writing or a draft waits, after Kinetik's
+   Prompt Input. An empty, idle composer keeps its margin clear. */
+#chat:focus-within .composer-hint,
+#chat:has(#message:not(:placeholder-shown)) .composer-hint {
 	opacity: 1;
 	filter: blur(0);
 	scale: 1;
@@ -413,6 +415,12 @@ body.questionnaire-active .stage {
 	filter: blur(1.5px);
 	scale: 0.7;
 	transition: filter 160ms var(--ease-out), scale 160ms var(--ease-out);
+}
+
+/* Empty is not the tutor's turn: the arrow stays sharp and only its circle rests. */
+.composer-send button[type='submit'][data-empty]:disabled span {
+	filter: none;
+	scale: 1;
 }
 
 
@@ -439,6 +447,13 @@ body.questionnaire-active .stage {
 	overflow: hidden;
 	clip: rect(0, 0, 0, 0);
 	white-space: nowrap;
+}
+
+/* A touch keyboard has no Ctrl or Command key, so the shortcut means nothing there. */
+@media (hover: none) and (pointer: coarse) {
+	.composer-hint {
+		display: none;
+	}
 }
 
 @media (max-width: 560px) {
@@ -481,7 +496,8 @@ body.questionnaire-active .stage {
 	#chat,
 	.composer-send button[type='submit'] span,
 	.composer-hint,
-	#chat:focus-within .composer-hint {
+	#chat:focus-within .composer-hint,
+	#chat:has(#message:not(:placeholder-shown)) .composer-hint {
 		transition: none;
 	}
 

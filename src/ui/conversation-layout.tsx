@@ -98,10 +98,9 @@ export function ConversationLayout({ history, active, questionActive }: Transcri
 							id="message"
 							autoComplete="off"
 							name="message"
-							placeholder="Recursion, or why tides happen"
+							placeholder="e.g. recursion, or why tides happen"
 							disabled
 							rows={2}
-							required
 						/>
 						<div className="composer-footer">
 							<div
@@ -125,7 +124,7 @@ export function ConversationLayout({ history, active, questionActive }: Transcri
 								<span className="dictation-announcement sr-only"></span>
 							</div>
 							<div className="composer-send">
-								<span className="composer-hint">⌘ / Ctrl + Enter</span>
+								<span className="composer-hint">⌘ / Ctrl + Enter to send</span>
 								<Button
 									id="dictation-toggle"
 									size="icon"

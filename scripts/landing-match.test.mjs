@@ -51,18 +51,50 @@ for (const [width, left] of [[390, 16], [1000, 32], [1440, (1440 - 72 * 16) / 2 
 	});
 }
 
-// #219: Send carries the landing page's verdigris accent, not the ink fill of other primary buttons.
-test('Send uses the accent fill', async (t) => {
-	const page = await openApp(t, { width: 390, height: 800 });
-	const fills = await page.evaluate(() => {
+function sendFills(page) {
+	return page.evaluate(() => {
 		const probe = document.createElement('span');
-		probe.style.background = 'var(--accent)';
 		document.body.append(probe);
-		const accent = getComputedStyle(probe).backgroundColor;
+		const fill = (value) => { probe.style.background = value; return getComputedStyle(probe).backgroundColor; };
+		const fills = { accent: fill('var(--accent)'), paper: fill('var(--paper-2)') };
 		probe.remove();
-		return { accent, send: getComputedStyle(document.querySelector('.composer-send button[type="submit"]')).backgroundColor };
+		return { ...fills, send: getComputedStyle(document.querySelector('.composer-send button[type="submit"]')).backgroundColor };
 	});
+}
+
+// #219: Send carries the landing page's verdigris accent, not the ink fill of other primary buttons.
+test('Send uses the accent fill once there is something to send', async (t) => {
+	const page = await openApp(t, { width: 390, height: 800 });
+	await page.locator('#message').fill('why tides happen');
+	await page.waitForFunction(() => !document.querySelector('.composer-send button[type="submit"]').disabled);
+	await page.waitForTimeout(200);
+	const fills = await sendFills(page);
 	assert.equal(fills.send, fills.accent);
+});
+
+// Dogfood item 10: an empty Send looked live and a press showed the browser's
+// "Please fill out this field". Empty, it rests on paper and nothing is sent.
+test('an empty composer keeps Send at rest and sends nothing', async (t) => {
+	const page = await openApp(t, { width: 1280, height: 800 });
+	const send = page.locator('.composer-send button[type="submit"]');
+	const posts = [];
+	page.on('request', (request) => { if (request.method() === 'POST') posts.push(request.url()); });
+	assert.equal(await send.isDisabled(), true);
+	assert.equal(await send.getAttribute('data-empty'), '');
+	await page.waitForTimeout(200);
+	const resting = await sendFills(page);
+	assert.equal(resting.send, resting.paper);
+	await page.locator('#message').focus();
+	await page.keyboard.press('ControlOrMeta+Enter');
+	assert.equal(await page.locator('#message').evaluate((node) => node.validationMessage), '');
+	await page.locator('#message').fill('   ');
+	assert.equal(await send.isDisabled(), true);
+	await page.locator('#message').fill('tides');
+	assert.equal(await send.isDisabled(), false);
+	assert.equal(await send.getAttribute('data-empty'), null);
+	await page.locator('#message').fill('');
+	assert.equal(await send.isDisabled(), true);
+	assert.deepEqual(posts, []);
 });
 
 // #204: the starters are open stems the learner finishes, and the Feedback heading is a Newsreader heading.
