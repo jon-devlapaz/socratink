@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Feature: skill-map (features/skill-map.md). Origin: #290 slice 2.
+// Feature: skill-map. Origin: #290 slice 2.
 // A conversation with a stored map shows a Map button; the map page shows the goal on top,
 // cleared, open, suggested-later and unexplored rooms, help marks and room details. Needs a run
 // launched with SOCRATINK_SKILL_MAP=1. The map and checks are seeded straight into the

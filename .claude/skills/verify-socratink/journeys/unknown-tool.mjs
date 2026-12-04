@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Feature: unknown-tool (features/unknown-tool.md). A tutor call to a tool the app
+// Feature: unknown-tool. A tutor call to a tool the app
 // does not offer never shows its tool row or the raw harness error, while the
 // reply streams, after it settles, or after a reload. Needs the scripted provider (SKILLTOOL).
 import assert from 'node:assert/strict';

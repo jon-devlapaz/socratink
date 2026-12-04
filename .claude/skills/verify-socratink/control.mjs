@@ -174,8 +174,30 @@ if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 		if (!result.ok) process.exitCode = 1;
 	}, stop };
 	if (!commands[command]) {
-		console.error('Usage: control.mjs launch [--provider scripted|local|gateway] [--paid] | doctor [--run id] | stop [--run id]');
-		process.exit(2);
+		const journeys = readdirSync(join(here, 'journeys')).filter((file) => file.endsWith('.mjs'))
+			.map((file) => `  node .claude/skills/verify-socratink/journeys/${file}`);
+		console.error([
+			'Drive Socratink as a learner in a real browser. Run from the repository root.',
+			'',
+			'  control.mjs launch [--provider scripted|local|gateway] [--paid]   build, start a disposable app, print doctor',
+			'  control.mjs doctor [--run id]                                      is the run alive, and is it stale (HEAD moved)?',
+			'  control.mjs stop   [--run id]                                      stop the run; evidence is kept',
+			'',
+			'Providers: scripted (default, free, can hold a reply mid-stream), local (your JON_LOCAL_* model),',
+			'gateway (the real hosted tutor: PAID, ask Jon before every run; --paid records that you asked).',
+			'In a cloud container set CHROME_PATH=/opt/pw-browsers/chromium for the journeys.',
+			'',
+			'Journeys (each file starts with what it proves) print PASS or FAIL and save screenshots and result.json under .cache/verify-socratink/evidence/:',
+			...journeys,
+			'',
+			'production-guest.mjs sends up to three turns to the live tutor on app.socratink.ai: run it only when Jon asks,',
+			'after the intended commit has a successful production deployment.',
+			'For a check no journey covers, copy a journey and drive the page with learner.mjs.',
+			'Proof: act as the learner (type, press, reload, second tab), never through setters or API routes.',
+			'Screenshot the pending and the settled state. Confirm the result in a second view. Say which provider ran:',
+			'a scripted pass proves the app, stream and browser, not the tutor\'s wording. A changed check must go red before the fix.',
+		].join('\n'));
+		process.exit(command === 'help' ? 0 : 2);
 	}
 	await commands[command]().catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

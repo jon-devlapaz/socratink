@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Feature: map-rail (features/map-rail.md). Origin: 2026-12-03 "looks like ChatGPT" review.
+// Feature: map-rail. Origin: 2026-12-03 "looks like ChatGPT" review.
 // Once a conversation has a map, it stays in view: a rail in the left margin on wide screens, a
 // strip under the header on narrow ones. A fresh answer mark and a cleared room show there after
 // the reply that follows them. Needs a run launched with SOCRATINK_SKILL_MAP=1. The map and checks

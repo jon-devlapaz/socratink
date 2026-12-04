@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Feature: composer-rest (features/composer-rest.md). Origin: PR #158.
+// Feature: composer-rest. Origin: PR #158.
 // A short conversation rests just above the composer while the reply streams and
 // after it settles, and nothing jumps when the reply finishes. Desktop and phone sizes.
 import assert from 'node:assert/strict';
