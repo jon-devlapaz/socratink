@@ -50,6 +50,9 @@ export function findProblems(docs, { exists, scripts }) {
 				+ 'Turn a rule a machine can check into a rule in scripts/check-structure.mjs or a test, and delete a line that restates code. '
 				+ 'Raise the limit only with a measured gain (see the agent-text ablation in the PR that added this check).');
 		}
+		if (file === 'CLAUDE.md' && text.trim() !== `@${ROOT}`) {
+			problems.push(`${file}: [claude-import] must hold only the line @${ROOT}. Claude Code loads this file and not ${ROOT}; put rules in ${ROOT} so every agent reads one source.`);
+		}
 		return problems;
 	});
 }

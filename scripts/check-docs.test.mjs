@@ -36,3 +36,10 @@ test('root-budget fails when AGENTS.md outgrows its limit, and only AGENTS.md', 
 	assert.match(problems[0], /AGENTS\.md: \[root-budget\].*check-structure\.mjs/);
 	assert.deepEqual(findProblems([{ file: 'AGENTS.md', text: 'x'.repeat(ROOT_BUDGET) }], repo), []);
 });
+
+test('claude-import fails when CLAUDE.md holds anything but the AGENTS.md import', () => {
+	assert.deepEqual(findProblems([{ file: 'CLAUDE.md', text: '@AGENTS.md\n' }], repo), []);
+	const problems = findProblems([{ file: 'CLAUDE.md', text: '@AGENTS.md\nAlways use tabs.\n' }], repo);
+	assert.equal(problems.length, 1);
+	assert.match(problems[0], /\[claude-import\].*put rules in AGENTS\.md/);
+});
