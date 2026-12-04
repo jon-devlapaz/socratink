@@ -9,6 +9,7 @@ import {
 	conversationSwitchGuidance,
 	chatRequestControls,
 	guestTurnsNotice,
+	guestTurnsSpent,
 	isGuestCardOnlyError,
 	isGuestTurnLimitError,
 	type ChatRequestState,
@@ -139,6 +140,10 @@ export function mountChatSurface(options: Readonly<{
 		return isGuestCardOnlyError(state) && Boolean(turns.at(-1)?.questionnaire);
 	}
 
+	function composerClosed(): boolean {
+		return chatRequestControls(requests.state).composerLocked || guestTurnsSpent(requests.guestTurnsUsed, requests.state);
+	}
+
 	function cardLocked(state: ChatRequestState): boolean {
 		return chatRequestControls(state).composerLocked && !cardOpenAtLimit(state);
 	}
@@ -168,6 +173,11 @@ export function mountChatSurface(options: Readonly<{
 	async function gateProviders(): Promise<AuthProviders> {
 		cachedProviders ??= await loadAuthProviders();
 		return cachedProviders;
+	}
+
+	async function guestGate(): Promise<ReactNode> {
+		const providers = await gateProviders();
+		return providers.google || providers.github ? <AuthGateCard providers={providers} /> : null;
 	}
 
 	async function requestStateElement(
@@ -225,11 +235,12 @@ export function mountChatSurface(options: Readonly<{
 				await new Promise<void>((resolve) => window.setTimeout(resolve, 150));
 				activeTurn.classList.remove('is-exiting');
 			}
+			const spent = guestTurnsSpent(requests.guestTurnsUsed, requestState) && !current.at(-1)?.questionnaire;
 			const nextStatus = requestState.kind === 'recovery' || requestState.kind === 'terminal'
-				? await requestStateElement(requestState) : null;
+				? await requestStateElement(requestState) : spent ? await guestGate() : null;
 			if (version !== paintVersion) return;
 			status = nextStatus;
-			guestNotice.textContent = guestTurnsNotice(requests.guestTurnsUsed, requestState);
+			guestNotice.textContent = spent && nextStatus ? '' : guestTurnsNotice(requests.guestTurnsUsed, requestState);
 			questionActive = Boolean(current.at(-1)?.questionnaire) && !cardLocked(requestState);
 			const draftIds = questionsWithDrafts(turns);
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;
@@ -287,8 +298,10 @@ export function mountChatSurface(options: Readonly<{
 
 	function applyRequestControls(state: ChatRequestState) {
 		applyRequestControlState(state, elements);
+		const spent = guestTurnsSpent(requests.guestTurnsUsed, state);
+		if (spent) elements.input.disabled = elements.button.disabled = true;
 		options.onStartOverDisabledChange(chatRequestControls(state).startOverDisabled);
-		dictation.setEnabled(!chatRequestControls(state).composerLocked);
+		dictation.setEnabled(!chatRequestControls(state).composerLocked && !spent);
 	}
 
 	const sound = mountSoundCues();
@@ -334,7 +347,7 @@ export function mountChatSurface(options: Readonly<{
 
 	async function sendMessage(text: string, source: SendSource) {
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
-		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : chatRequestControls(requests.state).composerLocked)) return;
+		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
 		quietToolIds.clear();
@@ -427,7 +440,7 @@ export function mountChatSurface(options: Readonly<{
 		event.preventDefault();
 		if (dictation.stopForReview()) return;
 		const text = input.value.trim();
-		if (!text || chatRequestControls(requests.state).composerLocked) return;
+		if (!text || composerClosed()) return;
 		await sendMessage(text, { kind: 'composer' });
 	});
 
