@@ -2,7 +2,9 @@ name: Tutor eval
 
 # A paid run of the tutor behaviour eval (evals/tutor/) on the production model route.
 # With suite skill-map-gold it runs the skill map gold set (evals/tutor/skill-map-gold.ts)
-# instead: 3 repeats of every gold item, and `only` and `runs` are not used.
+# instead: 3 repeats of every gold item, and `only` and `runs` are not used. With suite
+# skill-map-early it runs evals/tutor/skill-map-early.ts on Sol through the gateway (about
+# 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used.
 # Start it with `pnpm eval:tutor:ci` or the Run workflow button. It waits for approval
 # in the `tutor-eval` environment, which holds AI_GATEWAY_API_KEY, before any paid call.
 #
@@ -17,7 +19,7 @@ on:
       suite:
         description: Which eval to run
         type: choice
-        options: [tutor, skill-map-gold]
+        options: [tutor, skill-map-gold, skill-map-early]
         default: tutor
       ref:
         description: Branch, tag or commit to evaluate
@@ -164,6 +166,21 @@ jobs:
           VERCEL: '1'
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
         run: node evals/tutor/skill-map-gold.ts --live
+
+      - name: Run the early map test on the ref under test
+        if: inputs.suite == 'skill-map-early'
+        shell: bash
+        working-directory: candidate
+        env:
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+        run: |
+          set -euo pipefail
+          node evals/tutor/skill-map-early.ts --gateway
+          mkdir -p ../results
+          file=$(ls -t .cache/tutor-eval/skill-map-early-*.json | head -1)
+          cp "$file" ../results/skill-map-early.json
+          # Printed in full, so an agent can read it from the job log without the artifact.
+          cat "$file"
 
       - name: Summarize the gold set
         if: always() && inputs.suite == 'skill-map-gold'

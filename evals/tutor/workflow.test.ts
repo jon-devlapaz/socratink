@@ -35,7 +35,7 @@ test('no workflow expression is pasted into shell text; inputs arrive as environ
 test('the model key reaches only the doctor and the eval steps, never an install', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.AI_GATEWAY_API_KEY')).map((step) => step.name);
 	assert.deepEqual(holders, ['Check the model route (doctor)', 'Run the eval on the ref under test', 'Run the eval on the comparison ref',
-		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref']);
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test']);
 });
 
 test('every action is pinned to a commit, the job waits for the tutor-eval environment, and runs are one at a time', () => {

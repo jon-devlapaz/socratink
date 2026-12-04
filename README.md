@@ -160,6 +160,11 @@ that is not on GitHub or differs from your local copy.
 `--suite skill-map-gold` runs the skill map gold set (`evals/tutor/skill-map-gold.ts`,
 3 repeats; the log starts with its most model calls) instead of the tutor scenarios, and
 with `--compare` the summary shows the two results' fixed and broken items and gates.
+`--suite skill-map-early` runs the early map test (`evals/tutor/skill-map-early.ts`, Sol
+through the gateway, about 64 calls) and prints its results JSON in the run log.
+Run paid tests this way, not on a laptop: the key stays in GitHub, so no stale
+copy in `.env`, `.env.local` or the shell can win. Locally, never `source .env`;
+the eval scripts read it themselves.
 
 One-time setup, done once by Jon: create an AI Gateway API key in Vercel (team
 settings, AI Gateway, API keys; a 1-year expiry and a monthly budget), then
