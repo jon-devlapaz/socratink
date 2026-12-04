@@ -40,9 +40,11 @@ const other = drawMap({ goal: 'SQL joins', rooms: [room('rows', 'Rows and column
 	doors: [{ from: 'rows', to: 'keys' }, { from: 'keys', to: 'match' }, { from: 'match', to: 'join' }] });
 assert.equal(other.ok, true, JSON.stringify(other.problems));
 // Four counting answers clear a room (one level per check); an aided answer marks help and counts toward 3 only.
+// A hint stays help on its room until a question on another room comes between, so call-stack's hint comes first.
 const answers = [
+	{ roomId: 'call-stack', aided: true },
 	...['functions-return', 'base-case'].flatMap((roomId) => [0, 1, 2, 3].map(() => ({ roomId }))),
-	{ roomId: 'call-stack', aided: true }, ...[0, 1, 2, 3].map(() => ({ roomId: 'call-stack' })),
+	...[0, 1, 2, 3].map(() => ({ roomId: 'call-stack' })),
 	{ roomId: 'recursive-case', aided: true }, { roomId: 'recursive-case', result: 'partial', unprompted: false },
 	{ roomId: 'recursive-case', result: 'wrong', dontKnow: true, unprompted: false }, { roomId: 'recursive-case' },
 ];

@@ -125,6 +125,13 @@ describe('recordCheck', () => {
 		assert.equal(recordCheck(judged, { ...context, reveals: [{ roomId: 'call-stack', turn: 5 }] }).value.aided, false);
 	});
 
+	it('an answer within a few turns of an aided answer on the same room is never unprompted', () => {
+		const hinted = check('base-case', 3, { aided: true, unprompted: false });
+		assert.equal(recordCheck(judged, { ...context, checks: [hinted] }).value.unprompted, false);
+		assert.equal(recordCheck(judged, { ...context, checks: [{ ...hinted, roomId: 'call-stack' }] }).value.unprompted, true);
+		assert.equal(recordCheck(judged, { ...context, checks: [{ ...hinted, turn: 1 }] }).value.unprompted, true);
+	});
+
 	it('makes the very next answer aided when the tutor marked a reveal without naming a room', () => {
 		for (const turn of [4, 5]) {
 			const result = recordCheck(judged, { ...context, reveals: [{ turn }] });
@@ -239,6 +246,17 @@ describe('deriveMap: level evidence', () => {
 		assert.equal(level([placed, check('call-stack', 4), check('base-case', 5, { unprompted: false }), check('base-case', 6)],
 			reveals), 3, 'another room came between, but within three turns');
 		assert.equal(level([placed, check('gone-room', 4), ...later], reveals), 3, 'a room no longer on the map is not another question');
+	});
+
+	it('a hint with no room is help on the room of the answer that took it, for the turns after too', () => {
+		// The tutor marks reveals without a room, so the answer right after one is stored aided; the map page passes no reveals.
+		const placed = check('base-case', 1, { kind: 'placement' });
+		const hinted = check('base-case', 3, { aided: true, unprompted: false });
+		const after = [check('base-case', 4, { unprompted: false }), check('base-case', 5)];
+		assert.equal(level([placed, hinted, ...after]), 3, 'answers one and two turns after the hint still lean on it');
+		assert.equal(level([placed, check('call-stack', 3, { aided: true, unprompted: false }), ...after]), 4, 'a hint on another room');
+		assert.equal(level([placed, hinted, check('call-stack', 6), check('base-case', 7, { unprompted: false }), check('base-case', 8)]), 4,
+			'a question on another room came between, past the window');
 	});
 
 	it('a failed review lowers the level one step', () => {
