@@ -4,7 +4,7 @@ import { dirname, join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** AGENTS.md is loaded into every agent session, so each byte is paid on every task. */
-export const ROOT_BUDGET = 3200;
+export const ROOT_BUDGET = 1600;
 const ROOT = 'AGENTS.md';
 /** Vendored or generated text: pstack is replaced whole on update, and Tinkery pins its files by hash. */
 const SKIPPED = /^(?:\.claude\/plugins\/|runs\/|_system\/|_shared\/|stages\/)/;
