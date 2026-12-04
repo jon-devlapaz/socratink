@@ -33,8 +33,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # This step takes about 40 seconds. The system package mirror sometimes slows to a crawl and
+      # the step then ran past the job's 15-minute limit, so a stalled attempt is stopped and retried.
       - name: Install Chromium, WebKit, and system dependencies
-        run: pnpm exec playwright install --with-deps chromium webkit
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10 180 pnpm exec playwright install --with-deps chromium webkit; then exit 0; fi
+            echo "::warning::Browser install attempt $attempt failed or passed 3 minutes. Trying again."
+            sudo pkill -f apt-get || true
+            sudo dpkg --configure -a || true
+          done
+          echo "::error::The browser install failed 3 times. Read the package download lines above: a slow mirror shows as kB/s."
+          exit 1
 
       - name: Run full quality gate
         shell: bash
