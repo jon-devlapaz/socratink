@@ -26,6 +26,39 @@
 	.map-rail { display: block; }
 }
 
+/* The map arrives mid-conversation, often while the learner looks elsewhere (UX dogfood item 7).
+ * It settles in once, with one teal line, instead of appearing in silence. */
+.map-rail,
+.map-strip {
+	transition: opacity 300ms var(--ease-out), translate 300ms var(--ease-out);
+}
+
+@starting-style {
+	.map-rail,
+	.map-strip {
+		opacity: 0;
+		translate: 0 -0.25rem;
+	}
+}
+
+.map-rail-ready,
+.map-strip-ready {
+	color: var(--accent);
+	font-weight: 500;
+	animation: map-news-in 300ms var(--ease-out);
+}
+
+.map-rail-ready {
+	display: block;
+	margin: -0.75rem 0 1.25rem;
+	font-size: 0.75rem;
+}
+
+.map-strip-ready {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
 .map-rail-title {
 	display: block;
 	margin-bottom: 1.25rem;
@@ -232,8 +265,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.map-rail,
+	.map-strip { transition: none; }
 	.map-rail-news,
-	.map-strip-news { animation: none; }
+	.map-strip-news,
+	.map-rail-ready,
+	.map-strip-ready { animation: none; }
 	.map-rail-room::before,
 	.map-rail .skill-map-node,
 	.map-strip-pips > span { transition: none; }

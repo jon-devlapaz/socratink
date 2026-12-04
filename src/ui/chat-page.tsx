@@ -172,7 +172,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							</svg>
 						</Button>
 					</div>
-					{railMap && <MapRail map={railMap.view} news={railMap.news} onOpen={openMap} />}
+					{railMap && <MapRail map={railMap.view} news={railMap.news} ready={newMap} onOpen={openMap} />}
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : undefined}>
 					<ConversationLayout {...content} />

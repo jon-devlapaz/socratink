@@ -395,6 +395,15 @@
 	border: 2px solid var(--ink);
 }
 
+/* The legend's "Here" is the map's bullseye at legend size, not a bare ring. */
+.skill-map-legend [data-here] .skill-map-node::after {
+	content: '';
+	position: absolute;
+	inset: 3px;
+	border-radius: 50%;
+	background: var(--ink);
+}
+
 .skill-map-trail {
 	width: 18px;
 	height: 2px;

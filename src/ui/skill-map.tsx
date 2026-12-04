@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { dueRooms, evidenceSentence, mapSummary, mapTitle, names, type MapView } from '../learning/skill-map-view.ts';
@@ -78,8 +78,16 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
 	const y = (row: number) => row * rowHeight + 28;
 	const height = layout.rows * rowHeight;
+	const graph = useRef<HTMLDivElement>(null);
+	// The map opens at its goal, so on a short screen "You are here" sat below the fold (UX dogfood item 8).
+	// Bring it into view once, without motion: opening the map is the learner's own action.
+	useEffect(() => {
+		const here = graph.current?.querySelector<HTMLElement>('[data-here]');
+		const box = here?.getBoundingClientRect();
+		if (here && box && (box.top < 0 || box.bottom > window.innerHeight)) here.scrollIntoView?.({ block: 'center' });
+	}, []);
 	return (
-		<div className="skill-map-graph" style={{ height }}>
+		<div className="skill-map-graph" ref={graph} style={{ height }}>
 			<svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
 				{map.doors.map((door) => {
 					const from = at.get(door.from)!;
@@ -126,13 +134,15 @@ function doorKind(from: Room, to: Room): string {
 	return '';
 }
 
-function roomLabel(room: Room): string {
-	return [room.title, room.goal ? 'goal' : undefined, room.here ? 'you are here' : undefined, stateLabel[room.state].toLowerCase(),
+/** The room the learner is in is never also "suggested later": the tutor is already there. */
+export function roomLabel(room: Room): string {
+	const state = room.here && room.state === 'later' ? undefined : stateLabel[room.state].toLowerCase();
+	return [room.title, room.goal ? 'goal' : undefined, room.here ? 'you are here' : undefined, state,
 		room.marks === undefined ? undefined : evidenceSentence(room.marks).toLowerCase().replace(/\.$/u, ''), room.helped ? 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }
 
-function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'] }) {
+export function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const due = dueRooms(map, Date.now()).includes(room);
 	const needs = map.doors.filter((door) => door.to === room.id)
@@ -159,7 +169,7 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 					: `Next check ${nextLabel(room.nextCheckAt)}, without help.`}</p>
 			)}
 			{room.helped && <p className="skill-map-helped">You had help in this room.</p>}
-			{(room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0) && (
+			{!room.here && (room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0) && (
 				<p className="skill-map-quiet">
 					{room.goal ? 'Suggested last, after every other room.' : `Suggested after ${roomNames(needs)}. You can still go there now.`}
 				</p>
@@ -170,11 +180,11 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 						setPractice('opening');
 						void onPractice(map, room).then((started) => { if (!started) setPractice('failed'); });
 					}}>
-						{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
+						{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice in a new conversation'}
 					</Button>
 					<p className="skill-map-quiet">{practice === 'failed'
 						? 'The room could not open. Check your connection and try again.'
-						: 'Opens a new conversation. Your answers there count on this map.'}</p>
+						: due ? 'Opens a new conversation. Your answers there count on this map.' : 'Your answers there count on this map.'}</p>
 				</div>
 			)}
 		</section>

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { callBound, compareGold, draftGold, gradeGold, loadGold, parseGold, paced, retryOnce, type GoldConversation } from './skill-map-gold.ts';
+import { baselineFile, callBound, compareGold, draftGold, goldLabels, gradeGold, loadGold, parseGold, paced, reportLabels, retryOnce, type GoldConversation } from './skill-map-gold.ts';
 
 const conversations = await loadGold();
 const goldFile = fileURLToPath(new URL('../skill-map/gold/gold-recursion-01.json', import.meta.url));
@@ -195,4 +196,16 @@ test('the runner refuses to call a model without --live and prints the call coun
 	assert.equal(code, 2);
 	assert.match(stdout, new RegExp(`at most ${callBound(conversations, 'grade')} model calls plus one route check[\\s\\S]*Add --live to run it`, 'u'));
 	assert.equal(callBound(conversations, 'grade'), learnerGolds(conversations).filter(({ first }) => !first).length * 2 * 2 * 3);
+});
+
+test('the committed baseline was graded against the gold files as they are now', { skip: !existsSync(baselineFile) && 'no baseline is committed yet' }, async () => {
+	const baseline = JSON.parse(await readFile(baselineFile, 'utf8'));
+	assert.equal(baseline.mode, 'grade', 'the baseline is a grade result, not a map draft result');
+	assert.equal(reportLabels(baseline), goldLabels(conversations),
+		'a gold file changed after the baseline was graded: run the gold set on main and commit that result as the new baseline');
+});
+
+test('gold labels from the files match the labels a graded report carries', async () => {
+	const report = await gradeGold(echo, conversations, 1);
+	assert.equal(reportLabels(report), goldLabels(conversations));
 });

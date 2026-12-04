@@ -56,3 +56,11 @@ test('checkout gets full commit ids, because actions/checkout cannot fetch a sho
 	assert.ok(expand, 'no step expands short commit ids');
 	assert.match(expand.body, /\{7,39\}/u);
 });
+
+test('a gold run with no comparison ref is compared against the committed baseline from the harness checkout', () => {
+	const summary = steps.find((step) => step.name.startsWith('Summarize the gold set'));
+	assert.ok(summary, 'no step summarizes the gold set');
+	assert.match(summary.body, /baseline=harness\/evals\/skill-map\/baseline\/gold\.json/u, 'the baseline comes from the workflow\'s own checkout');
+	assert.match(summary.body, /elif \[ -f "\$baseline" \]; then\n\s+cp "\$baseline" results\/base\.json/u);
+	assert.equal([...summary.body.matchAll(/--compare results\/base\.json results\/candidate\.json \|\| true/gu)].length, 2, 'both comparisons report and do not fail the job');
+});

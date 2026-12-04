@@ -31,6 +31,8 @@ import {
 	displayedAssistantTurn,
 	displayedLearnerTurn,
 	groupEarlierSteps,
+	hintRequestText,
+	offersHint,
 	splitCurrentTurns,
 	submittedCardAnswer,
 	visibleTurnsFromHistory,
@@ -61,6 +63,8 @@ import {
 type PaintKind = 'restore' | 'new-turn' | 'hold';
 type SendSource =
 	| { kind: 'composer' }
+	// Hint sends words the learner did not type, so like a card they never go back in the composer.
+	| { kind: 'hint' }
 	| { kind: 'card'; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer }
 	| { kind: 'retry'; attempt: Extract<ChatRequestState, { kind: 'terminal' }> };
 
@@ -249,6 +253,7 @@ export function mountChatSurface(options: Readonly<{
 			history = groupEarlierSteps(earlier).map((step, index, steps) =>
 				<HistoryStep key={index} step={step} index={index} previousReply={steps[index - 1]?.at(-1)}
 					drafts={earlierDrafts} />);
+			const hint = offersHint(turns) && !composerClosed();
 			visibleTurns = current.map((item, index) => {
 				const last = index === current.length - 1;
 				return <ActiveTurn key={`${earlier.length + index}-${item.role}`}
@@ -257,6 +262,7 @@ export function mountChatSurface(options: Readonly<{
 					announce={kind === 'hold' && last}
 					stagger={kind === 'hold' && hasEntered && !reduceMotion && last && item.role !== 'Assistant'}
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
+					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;
@@ -272,7 +278,7 @@ export function mountChatSurface(options: Readonly<{
 			document.body.classList.toggle('encounter-active', turns.length > 1);
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
 			document.body.classList.toggle('conversation-empty', nothingSaidYet);
-			input.placeholder = nothingSaidYet ? 'Recursion, or why tides happen' : 'Your reply';
+			input.placeholder = nothingSaidYet ? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();
 		};
@@ -300,6 +306,7 @@ export function mountChatSurface(options: Readonly<{
 		applyRequestControlState(state, elements);
 		const spent = guestTurnsSpent(requests.guestTurnsUsed, state);
 		if (spent) elements.input.disabled = elements.button.disabled = true;
+		syncSendButton();
 		options.onStartOverDisabledChange(chatRequestControls(state).startOverDisabled);
 		dictation.setEnabled(!chatRequestControls(state).composerLocked && !spent);
 	}
@@ -338,10 +345,19 @@ export function mountChatSurface(options: Readonly<{
 	input.addEventListener('input', keepEndInView);
 	input.addEventListener('keyup', keepEndInView);
 
+	// Send waits for words, so an empty press never reaches the browser's own
+	// "fill out this field" bubble. The composer's lock still wins.
+	function syncSendButton() {
+		const empty = !input.value.trim();
+		elements.button.disabled = input.disabled || empty;
+		elements.button.toggleAttribute('data-empty', empty && !input.disabled);
+	}
+	input.addEventListener('input', syncSendButton);
+
 	input.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
-			form.requestSubmit();
+			if (input.value.trim()) form.requestSubmit();
 		}
 	});
 
