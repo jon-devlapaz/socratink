@@ -63,10 +63,28 @@ jobs:
           path: harness
           persist-credentials: false
 
+      # actions/checkout fetches only branches, tags and full commit ids, so a short id
+      # such as c91a1ea failed every fetch. Expand short ids; pass other refs through.
+      - name: Expand short commit ids
+        id: refs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+          COMPARE: ${{ inputs.compare }}
+        run: |
+          set -euo pipefail
+          expand() {
+            if [[ "$1" =~ ^[0-9a-fA-F]{7,39}$ ]]; then gh api "repos/$GITHUB_REPOSITORY/commits/$1" --jq .sha; else printf '%s\n' "$1"; fi
+          }
+          ref=$(expand "$REF")
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          if [ -n "$COMPARE" ]; then compare=$(expand "$COMPARE"); echo "compare=$compare" >> "$GITHUB_OUTPUT"; fi
+
       - name: Check out the ref under test
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ steps.refs.outputs.ref }}
           path: candidate
           persist-credentials: false
 
@@ -74,7 +92,7 @@ jobs:
         if: inputs.compare != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.compare }}
+          ref: ${{ steps.refs.outputs.compare }}
           path: base
           persist-credentials: false
 
