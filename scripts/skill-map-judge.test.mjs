@@ -29,6 +29,7 @@ const snapshot = (...turns) => ({
 		...(reply ? [{ role: 'assistant', submissionId: String(index + 1), text: reply }] : [])]),
 });
 const skillMapText = '```text\nTopic: recursion\nbase case       [####......]  2/5\ncall stack      [##........]  1/5\n```';
+const newPlanText = '```text\nTopic: recursion\nbase case       [####......]  2/5\nrecursive step  [#.........]  1/5\n```';
 const opener = ['I want to learn recursion.', 'What makes a recursion stop?'];
 const diagnostic = ['It just stops after enough runs.', `Thanks. Here is where you stand.\n\n${skillMapText}\n\nStart with the base case?`];
 const goOn = ['Yes, the base case.', 'What does factorial(1) return?'];
@@ -84,14 +85,12 @@ test('a diagnostic answer right after the tutor explained the idea is placed as 
 	await store.close();
 });
 
-test('while the map is a proposal, a new tutor skill map re-draws it; after a graded answer it does not', async () => {
+test('while the map is a proposal, a tutor map with new subskills re-draws it; after a graded answer it does not', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
 	await judge(store, model, snapshot(opener, diagnostic), '2');
-	const unchanged = ['Looks good.', `Great.\n\n${skillMapText}`];
-	assert.deepEqual(await judge(store, model, snapshot(opener, diagnostic, unchanged), '3'), { map: 'skipped' }, 'the same map again is no re-draw');
 	model.map = JSON.stringify({ ...JSON.parse(placed), goal: 'Write recursion without the call stack' });
-	const changed = ['Can we skip the call stack?', `Sure, here is the new plan.\n\n${skillMapText}`];
+	const changed = ['Can we skip the call stack?', `Sure, here is the new plan.\n\n${newPlanText}`];
 	assert.deepEqual(await judge(store, model, snapshot(opener, diagnostic, changed), '3'), { map: 'redrawn' });
 	assert.equal((await store.latestMap(id, owners)).version, 2);
 	assert.match(model.prompts.at(-1), /Keep these ids/);
@@ -101,6 +100,21 @@ test('while the map is a proposal, a new tutor skill map re-draws it; after a gr
 	assert.deepEqual(await judge(store, model, again, '5'), { grade: 'recorded' }, 'a level-change map after practice is not a re-draw');
 	assert.equal((await store.latestMap(id, owners)).version, 2);
 	assert.deepEqual(await judge(store, model, again, '5'), { grade: 'already' }, 'a second run of the same turn stores nothing');
+	await store.close();
+});
+
+// UX dogfood, Dec 4: the tutor shows its map after every level change, and each one re-drew the map
+// while it was a proposal, so rooms were renamed and moved between turns and the answer went ungraded.
+test('while the map is a proposal, the same subskills at new levels are graded, not re-drawn', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed);
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const drafts = model.prompts.length;
+	const levelUp = skillMapText.replace('[####......]  2/5', '[######....]  3/5  <- current focus');
+	const state = snapshot(opener, diagnostic, [practice[0], `Right.\n\n${levelUp}\n\nWhat calls does factorial(3) make?`]);
+	assert.deepEqual(await judge(store, model, state, '3'), { grade: 'recorded' });
+	assert.equal(model.prompts.length, drafts + 1, 'one grade call and no new draft');
+	assert.equal((await store.latestMap(id, owners)).version, 1);
 	await store.close();
 });
 

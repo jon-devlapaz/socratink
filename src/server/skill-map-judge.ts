@@ -15,7 +15,9 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
  *   diagnostic, or, if it never does, after the learner's `mapAfterAnswers`th reply. The diagnostic
  *   answers become placement checks, only for the rooms they tested.
  * - While the map is still a proposal (no practice answer graded yet), a tutor reply that shows a
- *   skill map again re-draws it, as when the learner asked to change the plan.
+ *   skill map with other subskills than its last one re-draws it, as when the learner asked to change
+ *   the plan. The same subskills at new levels are a level change: the answer is graded and the map
+ *   stays, so rooms do not move or get renamed under the learner.
  * - After that, each answer is graded against the tutor message it answers.
  * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
  *   map from its first answer and never draws one; its checks stay under its own conversation.
@@ -48,7 +50,10 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
 	// tutor showed guessed levels and then started its diagnostic, so it is not the diagnostic's map.
 	const overdue = !previousMap && index >= mapAfterAnswers;
-	if (!linked && proposal && index >= 1 && (overdue || showsSkillMap(replyTo(submissionId)?.text ?? ''))) {
+	const shown = replyTo(submissionId)?.text ?? '';
+	const replanned = previousMap ? showsSkillMap(shown) && subskillsOf(shown) !== subskillsOf(lastShownMap(snapshot, index, replyTo))
+		: showsSkillMap(shown);
+	if (!linked && proposal && index >= 1 && (overdue || replanned)) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
 		const drafted = await draftMap(complete, exchanges, previousMap);
 		if (!drafted.ok) return { map: 'failed' };
@@ -81,6 +86,20 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	if ('skipped' in graded) return { grade: 'skipped' };
 	await store.recordCheck(conversationId, graded.check);
 	return { grade: 'recorded' };
+}
+
+/** The text of the latest tutor reply before learner turn `index` that showed a skill map. */
+function lastShownMap(snapshot: Snapshot, index: number, replyTo: (id: string) => ProductMessage | undefined): string {
+	return snapshot.submissions.slice(0, index).map((entry) => replyTo(entry.id)?.text ?? '').findLast(showsSkillMap) ?? '';
+}
+
+/** The subskill names of the text maps in a tutor reply, one per line: each level line up to its bar.
+ * Levels, the bar and notes such as "<- current focus" are left out, so a re-shown map with new levels
+ * has the same subskills. */
+function subskillsOf(text: string): string {
+	return [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/gu)].flatMap(([, block]) => block!.split('\n'))
+		.filter((line) => /\b[0-5]\s*\/\s*5\b/u.test(line))
+		.map((line) => line.replace(/\s*(?:\[|[█░▓▒#]{2,}|\b[0-5]\s*\/\s*5\b).*$/u, '').trim().toLowerCase()).join('\n');
 }
 
 /** Every tutor reply before learner turn `index` that marked a reveal, at the turn it answered. The tutor
