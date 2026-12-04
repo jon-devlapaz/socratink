@@ -50,7 +50,8 @@ html[data-type-size='small'] {
 }
 
 .active-node:has(#jump-latest:not([hidden])) {
-	--jump-reserve: calc(0.65rem + 0.8rem + 0.864rem + 12px);
+	/* Latest's own height and its offset below and above, so it never covers the reply's last line. */
+	--jump-reserve: calc(var(--btn-height) + 1.3rem);
 }
 
 .active-scroll {
