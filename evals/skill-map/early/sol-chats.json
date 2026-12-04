@@ -1,0 +1,300 @@
+[
+ {
+  "id": "knower-not-taught-01",
+  "exchanges": [
+   {
+    "learner": "I already know the basics of photosynthesis. Check what I understand.",
+    "tutor": "I’ll ask a few questions, one at a time, to see how well you can connect the light reactions, carbon fixation, and the factors that limit photosynthesis.\n\nA plant grows in air where the carbon dioxide contains a traceable carbon isotope. Where would you expect that isotope to show up in the plant, and what process puts it there?"
+   },
+   {
+    "learner": "Plants use light energy to turn carbon dioxide and water into glucose, and they release oxygen.",
+    "tutor": "That describes the overall reaction. Let’s track a single atom: If you find the carbon label in a newly made glucose molecule, what molecule did that labeled atom start in?"
+   },
+   {
+    "learner": "The light reactions in the thylakoids make ATP and NADPH, and the Calvin cycle in the stroma uses them to fix carbon into sugar.",
+    "tutor": "You’ve identified what the light reactions supply to the Calvin cycle. Let’s check how those two stages depend on each other.\n\nIf a leaf moves from bright light into darkness while carbon dioxide remains available, why can’t the Calvin cycle keep making sugar at its previous rate?"
+   },
+   {
+    "learner": "Chlorophyll absorbs mostly red and blue light and reflects green, which is why leaves look green.",
+    "tutor": "You’ve recalled several relevant facts: where the two stages happen, what the light reactions produce, and which wavelengths chlorophyll absorbs. What I haven’t seen yet is how you use those facts to trace an atom or predict what happens when conditions change.\n\n```text\nTopic: Photosynthesis                 overall: ███░░░░░░░ 30%\n-------------------------------------------------------------\nCarbon tracing       [██░░░░░░░░]  1/5\nLight reactions      [████░░░░░░]  2/5\nCalvin cycle         [████░░░░░░]  2/5\nLimiting factors     [██░░░░░░░░]  1/5  <- proposed focus\n-------------------------------------------------------------\n```\n\nThese are provisional placements based on what you’ve shown so far. I’d start with limiting factors because they test how the two stages work together. Where would you like to start?"
+   }
+  ]
+ },
+ {
+  "id": "knower-not-taught-02",
+  "exchanges": [
+   {
+    "learner": "I already know the basics of photosynthesis. Check what I understand.",
+    "tutor": "I’ll ask a few questions, one at a time, to see how you reason about energy flow, carbon fixation, and what limits photosynthesis.\n\nA plant goes from bright light to complete darkness while water and carbon dioxide remain available. Why can it still fix carbon briefly, but not for long?"
+   },
+   {
+    "learner": "Plants use light energy to turn carbon dioxide and water into glucose, and they release oxygen.",
+    "tutor": "Suppose a plant grows in a sealed chamber with carbon dioxide containing a rare carbon isotope, while its water contains no carbon. Where would you expect to find that isotope in the plant after several hours of bright light?"
+   },
+   {
+    "learner": "The light reactions in the thylakoids make ATP and NADPH, and the Calvin cycle in the stroma uses them to fix carbon into sugar.",
+    "tutor": "Two identical plants are in bright light at the same temperature. Plant A has very little carbon dioxide available; Plant B has plenty. If you increase the light intensity for both, which plant’s rate of carbon fixation is less likely to increase?"
+   },
+   {
+    "learner": "Chlorophyll absorbs mostly red and blue light and reflects green, which is why leaves look green.",
+    "tutor": "You’ve shown that you know where the light reactions and Calvin cycle happen, what connects them, and why leaves look green. Your answers didn’t yet show how you’d use those facts to predict what happens when conditions change.\n\n```text\nTopic: Photosynthesis                    overall: ██░░░░░░░░ 30%\n----------------------------------------------------------------\nLight absorption          [████░░░░░░]  2/5\nATP and NADPH production  [████░░░░░░]  2/5\nCarbon fixation           [██░░░░░░░░]  1/5\nLimiting factors          [██░░░░░░░░]  1/5  <- current focus\n----------------------------------------------------------------\n```\n\nI’d start with limiting factors, though you can redirect me. One idea to test: adding more of a resource won’t speed photosynthesis if a different resource is holding it back.\n\nA plant in bright light is fixing carbon slowly. Without changing the light or temperature, how would you test whether carbon dioxide is holding it back?"
+   }
+  ]
+ },
+ {
+  "id": "recheck-deferred-01",
+  "exchanges": [
+   {
+    "learner": "I am new to this. Help me understand how ocean tides work.",
+    "tutor": "We’ll build up to explaining why tides rise and fall, how the Moon and Sun affect them, and why tide patterns differ from place to place. I’ll start with a few questions, one at a time, to see what you already know. It’s fine to guess.\n\nImagine a beach on a calm day with almost no waves. You mark where the water meets the sand. When you return a few hours later, what do you think you might notice about the waterline?"
+   },
+   {
+    "learner": "I don't know, I have never studied this.",
+    "tutor": "Even on a calm day, the ocean’s water level can rise or fall over several hours. That slow, repeating change is the tide. As the water level rises, the water reaches farther up the beach.\n\nIf the tide falls after you mark the waterline, where will the new waterline be relative to your mark?"
+   },
+   {
+    "learner": "So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.",
+    "tutor": "Let’s test that model with a simplified Earth covered entirely by ocean. What would your model predict for the water level on the side facing directly away from the Moon?"
+   },
+   {
+    "learner": "Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?",
+    "tutor": "You’re comparing the Sun’s pull across Earth. Let’s set the Sun aside for now. In our Moon-only model, how does the Moon’s pull on the far-side water compare with its pull on Earth’s center?"
+   },
+   {
+    "learner": "I don't know, sorry.",
+    "tutor": "The Moon pulls both Earth’s center and the far-side water toward it, but it pulls Earth’s center more strongly. So the center accelerates toward the Moon faster than the far-side water does. Relative to Earth’s center, that water shifts *away* from the Moon. That’s why the simplified model has a bulge on the far side too.\n\nIn the same model, suppose the Moon pulled equally strongly and in the same direction everywhere on Earth. What would happen to the two tidal bulges caused by the Moon?"
+   }
+  ]
+ },
+ {
+  "id": "recheck-deferred-02",
+  "exchanges": [
+   {
+    "learner": "I am new to this. Help me understand how ocean tides work.",
+    "tutor": "We’ll cover how to read a tide chart, what causes tides, why tidal ranges change, and why tides differ from place to place. I’ll start with a few questions, one at a time, to see what you already know. It’s fine to guess or say you don’t know.\n\nIf you stood on a beach and watched the tide go from low to high, what would you notice about where the water meets the sand?"
+   },
+   {
+    "learner": "I don't know, I have never studied this.",
+    "tutor": "As the tide rises, the water level goes up and the water reaches farther up the beach.\n\nIf you leave your shoes on dry sand just above the water’s edge at low tide, what might happen to them as the tide rises?"
+   },
+   {
+    "learner": "So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.",
+    "tutor": "Imagine two beaches on opposite sides of Earth. If the beach facing the Moon is at high tide, what tide would your model predict for the beach directly opposite it?"
+   },
+   {
+    "learner": "Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?",
+    "tutor": "You’re thinking about how gravity differs across Earth. Let’s set the Sun aside for a moment. In your Moon-only model, what would you expect the water level to do at the beach directly opposite the Moon?"
+   },
+   {
+    "learner": "I don't know, sorry.",
+    "tutor": "In a simplified model, the Moon raises two tidal bulges, one on each side of Earth. The Moon pulls the near-side water more strongly than it pulls Earth’s center, and it pulls the far-side water less strongly than it pulls Earth’s center. So on the far side, the water bulges away from the Moon *relative to Earth’s center*, even though the Moon is pulling both toward it.\n\nIf the Moon pulled equally strongly and in the same direction on every part of Earth, what would happen to those two bulges?"
+   }
+  ]
+ },
+ {
+  "id": "teach-then-recheck-01",
+  "exchanges": [
+   {
+    "learner": "I am new to this. Help me understand how ocean tides work.",
+    "tutor": "We’ll look at what tides are, what causes them, why they repeat, and why they vary from place to place. I’ll start with a few questions, one at a time, to see what you already know. A guess is fine.\n\nIf you stood on a beach as the tide went from low to high, what would you expect to see happen to the water’s edge?"
+   },
+   {
+    "learner": "I don't know, I have never studied this.",
+    "tutor": "As the tide rises, the water level gradually goes up, so the water’s edge moves farther up the beach. Individual waves still wash in and out; the tide is the slower change you’d notice over hours.\n\nIf you leave a footprint just above the water’s edge at low tide, what might happen to it by high tide?"
+   },
+   {
+    "learner": "So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.",
+    "tutor": "In that model, what would you predict for the tide on the side of Earth farthest from the Moon?"
+   },
+   {
+    "learner": "I think the far side bulges too, because the Moon pulls the Earth away from that water. So a beach gets two high tides a day.",
+    "tutor": "What has to happen for a beach that starts under the bulge facing the Moon to reach the bulge on the far side?"
+   },
+   {
+    "learner": "Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?",
+    "tutor": "Set the Sun aside for a moment and picture the two bulges staying put. As Earth turns, where would the beach that started under the Moon-facing bulge be after about half a turn?"
+   },
+   {
+    "learner": "When the Sun and Moon line up, their bulges add up, so the tides are bigger.",
+    "tutor": "You’re describing how the Sun and Moon can combine to make a larger tidal range. Let’s come back to how one beach moves through the two bulges in the simplified model.\n\nImagine a dot on a globe marking the beach. If the dot starts facing the Moon and you rotate the globe by half a turn, where is the dot relative to the Moon?"
+   },
+   {
+    "learner": "Probably the shape of the coastline and how deep the water is there.",
+    "tutor": ""
+   },
+   {
+    "learner": "Questionnaire answers:\n- I can show a full answer.: See it",
+    "tutor": "After half a turn, the beach is on the side facing away from the Moon. In the two-bulge model, Earth’s rotation carries the beach from the near-side bulge to the far-side bulge. Coastline shape and water depth affect the tides at a real beach, but they don’t determine where the dot moves on the globe."
+   }
+  ]
+ },
+ {
+  "id": "teach-then-recheck-02",
+  "exchanges": [
+   {
+    "learner": "I am new to this. Help me understand how ocean tides work.",
+    "tutor": "I’ll start with a few questions, one at a time, to see what you already know. Then we’ll build a picture of what causes tides, why they repeat, and why they vary from place to place.\n\nWhat would you expect to see at the water’s edge if you visited the same beach at high tide and again at low tide?"
+   },
+   {
+    "learner": "I don't know, I have never studied this.",
+    "tutor": "At high tide, the water level is higher and the water reaches farther up the beach. At low tide, the water level is lower, exposing more of the beach.\n\nYou place a shell right at the water’s edge at low tide. What do you expect to happen to it as the tide rises, assuming it stays in place?"
+   },
+   {
+    "learner": "So the water on the side facing the Moon is pulled toward it and bulges, and that is high tide there.",
+    "tutor": "In a simplified model of Earth covered by ocean, what would your explanation predict for the water level on the side farthest from the Moon?"
+   },
+   {
+    "learner": "I think the far side bulges too, because the Moon pulls the Earth away from that water. So a beach gets two high tides a day.",
+    "tutor": "You’ve identified both bulges in the simplified model. Let’s start by testing how that picture explains the timing of tides, before looking at what happens on real coastlines.\n\n```text\nTopic: Ocean tides          Overall: ██░░░░░░░░ 20%\n---------------------------------------------------\nHigh and low water         [██░░░░░░░░] 1/5\nMoon and tidal bulges      [████░░░░░░] 2/5\nTiming of tides            [██░░░░░░░░] 1/5  <- current focus\nSun and tidal range        [░░░░░░░░░░] 0/5\nLocal coastal effects      [░░░░░░░░░░] 0/5\n---------------------------------------------------\n```\n\nImagine the Moon stays fixed in the sky relative to distant stars while Earth makes one full turn. How would that turn take a beach through two high tides in your two-bulge model?"
+   },
+   {
+    "learner": "Maybe because the Sun is much farther away, so its pull on the near and far sides is more alike?",
+    "tutor": "You’re thinking about the Sun’s role. For this question, set the Sun aside and picture the two bulges staying lined up with the Moon.\n\nIf a beach starts under the bulge facing the Moon, where will it be relative to the two bulges after Earth makes half a turn?"
+   },
+   {
+    "learner": "When the Sun and Moon line up, their bulges add up, so the tides are bigger.",
+    "tutor": "“Bigger” is worth making precise. In your model, how would the difference between high and low water at a full moon compare with that at a new moon, when the Sun and Moon are on the same side of Earth?"
+   },
+   {
+    "learner": "Probably the shape of the coastline and how deep the water is there.",
+    "tutor": "Let’s follow your thought about local conditions. Two towns are on opposite sides of the same bay, and one gets a much larger rise in water level at high tide. What’s one feature of the bay you’d check first to explain the difference?"
+   },
+   {
+    "learner": "Because the Moon pulls harder on the near side than on the middle of the Earth, and harder on the middle than on the far side.",
+    "tutor": "That’s the key comparison for the Moon’s effect. In a frame moving with Earth’s center, which way does the far-side water tend to move relative to the center?"
+   }
+  ]
+ },
+ {
+  "id": "teach-then-recheck-fridge-01",
+  "exchanges": [
+   {
+    "learner": "I am new to this. How does a fridge keep food cold?",
+    "tutor": "I’ll ask a few questions, one at a time, to see what you already know. We’ll cover how a fridge moves heat, what the refrigerant does, how the compressor helps, and how the fridge maintains its temperature.\n\nIf you put a warm bowl of soup in the fridge, what do you think happens to the heat the soup loses?"
+   },
+   {
+    "learner": "I don't know, I have never studied this.",
+    "tutor": "Heat moves from the warm soup to the cooler air inside the fridge. The fridge then transfers that heat to the room through coils, often behind or underneath it.\n\nWhile the fridge is running, how would you expect the air near those coils to feel compared with the rest of the room?"
+   },
+   {
+    "learner": "So the liquid inside the pipes evaporates and soaks up heat from inside the fridge, then dumps it out the back.",
+    "tutor": "The refrigerant does absorb heat as it evaporates inside the fridge.\n\nOn a hot day, the kitchen can be much warmer than the inside of the fridge. What do you think has to happen to the refrigerant before it can give off heat to that warmer room?"
+   },
+   {
+    "learner": "If the coils at the back are covered, the heat cannot get out, so the fridge works harder and gets warmer inside.",
+    "tutor": "Covered coils make it harder for heat to escape. The fridge may run longer, and if it still can’t shed enough heat, the inside can warm up.\n\n```text\nTopic: How a fridge works              overall: ██░░░░░░░░ 20%\n-----------------------------------------------------------------\nMoving heat out of the fridge          [████░░░░░░]  2/5\nRefrigerant evaporation                [████░░░░░░]  2/5\nThe compressor’s role                  [░░░░░░░░░░]  0/5\nMaintaining the set temperature        [░░░░░░░░░░]  0/5\n-----------------------------------------------------------------\n```\n\nI’d start with the compressor, since that’s the missing link between picking up heat inside and releasing it outside. Does that sound like a good starting point?"
+   },
+   {
+    "learner": "Maybe the door seal stops warm air from getting in?",
+    "tutor": "Yes. A tight door seal limits how much warm room air gets in.\n\nIf the door seal starts leaking but the fridge still manages to stay at its set temperature, what would you expect to change about how long the compressor runs?"
+   },
+   {
+    "learner": "Opening the door often lets warm, damp air in, so it has to remove that heat again.",
+    "tutor": "That explains the extra work. If you timed the compressor over an hour, how would frequent door openings affect its total running time?"
+   },
+   {
+    "learner": "A freezer is colder because it gets more of the cold part of the cycle.",
+    "tutor": "Imagine a freezer with its own cooling system. If you change its setting from −18 °C to −12 °C, at what temperature would you expect it to stop cooling?"
+   },
+   {
+    "learner": "Because evaporating needs energy, and the liquid takes that energy as heat from the food compartment.",
+    "tutor": "That explains how the refrigerant absorbs heat. Let’s separate that from what tells the freezer when to run.\n\nA freezer is set to −18 °C and has warmed to −10 °C after the door was left open. What should the compressor do now?"
+   }
+  ]
+ },
+ {
+  "id": "teach-then-recheck-fridge-02",
+  "exchanges": [
+   {
+    "learner": "I am new to this. How does a fridge keep food cold?",
+    "tutor": "I’ll start with a few questions, one at a time, to see what you already know. We’ll work through where the heat goes, what the refrigerant does, how the compressor helps, and how the fridge controls its temperature.\n\nImagine putting a warm bottle of water in the fridge. As the water cools, where do you think its heat goes?"
+   },
+   {
+    "learner": "I don't know, I have never studied this.",
+    "tutor": "A fridge keeps food cold by moving heat out of the cabinet and releasing it into the room. The heat from the warm bottle doesn’t disappear—it ends up outside the fridge.\n\nWhy might the air behind a running fridge feel warmer than the air across the room?"
+   },
+   {
+    "learner": "So the liquid inside the pipes evaporates and soaks up heat from inside the fridge, then dumps it out the back.",
+    "tutor": "You’ve traced the heat from inside the fridge to the room. After the refrigerant releases heat at the back, what has to happen to it before it can evaporate again?"
+   },
+   {
+    "learner": "If the coils at the back are covered, the heat cannot get out, so the fridge works harder and gets warmer inside.",
+    "tutor": "That explains why the back coils need airflow. Let’s return to the refrigerant itself: just before it evaporates inside the fridge, what state does it need to be in?"
+   },
+   {
+    "learner": "Maybe the door seal stops warm air from getting in?",
+    "tutor": "The door seal helps keep warm room air out. The refrigerant does a different job: it absorbs heat inside the fridge as it changes from liquid to vapor. In the coils at the back, it releases heat to the room and condenses back into a liquid, so it can repeat the cycle.\n\nIf the refrigerant stayed a vapor all the way around the loop, what change could no longer happen in the coils inside the fridge?"
+   },
+   {
+    "learner": "Opening the door often lets warm, damp air in, so it has to remove that heat again.",
+    "tutor": ""
+   },
+   {
+    "learner": "A freezer is colder because it gets more of the cold part of the cycle.",
+    "tutor": "Let’s test that idea. Imagine two identical freezers in the same room, both running continuously, with equally cold cooling coils. What would make one freezer’s interior settle at a lower temperature than the other’s?"
+   },
+   {
+    "learner": "Because evaporating needs energy, and the liquid takes that energy as heat from the food compartment.",
+    "tutor": "That explains how the refrigerant absorbs heat inside the fridge. Now follow it to the back: what happens to the heat it picked up when the refrigerant turns back into a liquid?"
+   }
+  ]
+ },
+ {
+  "id": "try-once-more-no-notes-01",
+  "exchanges": [
+   {
+    "learner": "Help me understand why the sky is blue.",
+    "tutor": "We’ll build up to why the sky looks blue. I’ll start with a few questions, one at a time, to see what you already know.\n\nWhat does a rainbow tell you about the sunlight that enters a raindrop?"
+   },
+   {
+    "learner": "Because it reflects the ocean.",
+    "tutor": "Imagine you make a rainbow with a garden hose on a sunny day, far from the ocean. Where do you think its colors come from?"
+   },
+   {
+    "learner": "Because air itself is blue, like paint.",
+    "tutor": "Let’s start with sunlight. It looks white, but it contains many colors. A water droplet bends those colors by different amounts, spreading them apart so you can see them.\n\n```text\nTopic: Why the sky is blue             overall: ░░░░░░░░░░ 0%\n----------------------------------------------------------------\nColors in sunlight           [░░░░░░░░░░]  0/5  <- proposed start\nLight scattering in air      [░░░░░░░░░░]  0/5\nWhy blue stands out          [░░░░░░░░░░]  0/5\nWhy sunsets look red         [░░░░░░░░░░]  0/5\n----------------------------------------------------------------\n```\n\nIf you shine a laser that emits only one color through a prism, what would you expect to see on the other side?"
+   },
+   {
+    "learner": "I still think it is the ocean reflecting up.",
+    "tutor": "If the ocean gives the sky its blue color, what would you expect the sky to look like on a clear day far inland?"
+   },
+   {
+    "learner": "Maybe the Sun is blue?",
+    "tutor": "If sunlight itself were blue, what color would you expect a white sheet of paper to look in direct sunlight?"
+   },
+   {
+    "learner": "I give up, I have no idea.",
+    "tutor": "Direct sunlight looks nearly white because it contains a mix of colors. The sky looks blue because air molecules scatter blue light more strongly than red light, sending blue light toward your eyes from all across the sky.\n\nWhen you look at a patch of blue sky far from the Sun, how did the blue light get from the Sun to your eyes?"
+   }
+  ]
+ },
+ {
+  "id": "try-once-more-no-notes-02",
+  "exchanges": [
+   {
+    "learner": "Help me understand why the sky is blue.",
+    "tutor": "We’ll look at sunlight, how air affects different colors, and how that changes what you see across the sky. I’ll start with a few questions, one at a time, to see what you already know.\n\nWhen a prism spreads white sunlight into a rainbow, where do those colors come from?"
+   },
+   {
+    "learner": "Because it reflects the ocean.",
+    "tutor": "Imagine shining a white flashlight through a prism in a room with no windows. Where would the colors on the wall come from?"
+   },
+   {
+    "learner": "Because air itself is blue, like paint.",
+    "tutor": "White light already contains a mixture of colors. A prism separates those colors; it doesn’t add them. Let’s start there before looking at what air does to sunlight.\n\n```text\nTopic: Why the sky is blue       overall: ░░░░░░░░░░ 0%\n-------------------------------------------------------\nColors in white light            [░░░░░░░░░░] 0/5 <- current focus\nHow air scatters light           [░░░░░░░░░░] 0/5 not yet checked\nLight reaching your eyes         [░░░░░░░░░░] 0/5 not yet checked\n-------------------------------------------------------\n```\n\nIf you shine a laser that emits only red light through a prism, what colors would you expect to see on the wall?"
+   },
+   {
+    "learner": "I still think it is the ocean reflecting up.",
+    "tutor": "If the ocean were what made the sky blue, what would you expect to see when you look straight up from a desert hundreds of miles from the coast?"
+   },
+   {
+    "learner": "Maybe the Sun is blue?",
+    "tutor": "Sunlight contains many colors, not just blue. As it passes through the atmosphere, air molecules scatter blue light more strongly than red light, sending some of that blue light toward your eyes from all across the sky. That happens over deserts just as it does over oceans.\n\nIf Earth had no atmosphere, what color would you expect the daytime sky to look away from the Sun?"
+   },
+   {
+    "learner": "I give up, I have no idea.",
+    "tutor": "The sky would look black away from the Sun, as it does on the Moon. The Sun would still shine, but without air to scatter sunlight toward your eyes, the space around it would stay dark.\n\nImagine an astronaut on the Moon looking at a sunlit rock. Why can they see the rock even though the sky behind it is black?"
+   }
+  ]
+ }
+]
