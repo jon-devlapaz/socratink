@@ -101,8 +101,8 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			assert.equal(beforeMap, 0, 'no rail or strip before a map exists');
 			assert.equal(hiddenVisible, false, wide ? 'wide screens show the rail, not the strip' : 'narrow screens show the strip, not the rail');
 			assert.equal(newsOnLoad, 0, 'a fresh load has nothing new to say');
-			assert.equal(label, 'Open your full map. You are in Base case.');
-			if (wide) assert.equal(firstText, 'Walk a tree recursivelyRecursive caseBase caseThe call stack', 'goal and unexplored rooms are marks only; no count, no link text');
+			assert.equal(label, 'Your map is ready. Open your full map. You are in Base case.', 'an unopened map says it is ready');
+			if (wide) assert.equal(firstText, 'Walk a tree recursivelyYour map is readyRecursive caseBase caseThe call stack', 'goal and unexplored rooms are marks only; no count, no link text');
 			assert.equal(readyLine, 0, 'no ready line under the reply: the rail or strip is the cue');
 			assert.ok(overlap !== null && overlap <= 0, `the conversation starts below the header (overlap ${overlap}px)`);
 			assert.equal(clearedNews, 'Cleared');
