@@ -92,6 +92,22 @@ export function displayedLearnerTurn(text: string, answered?: QuestionnaireDefin
 	return { role: 'You', text };
 }
 
+/** A Hint press sends the request a learner can already type, so the tutor's prompt is unchanged. */
+export const hintRequestText = 'Can I get a hint?';
+
+/**
+ * Offers Hint on a free-text question only after the learner has tried (UX dogfood item 4).
+ * Retrieval comes first: no hint on the opening question, none while a card has its own
+ * Hint, and none straight after a reply that already helped.
+ */
+export function offersHint(turns: readonly DisplayedTurn[]): boolean {
+	const last = turns.at(-1);
+	if (last?.role !== 'Assistant' || last.questionnaire || last.reveal) return false;
+	if (!/\?[\s*_)\]"”’]*$/.test(last.text.trim())) return false;
+	const answers = turns.filter((turn) => turn.role === 'You' && turn.learnerKind !== 'steering');
+	return answers.length >= 2;
+}
+
 type SentAnswer = { answer: string; item?: QuestionnaireItem };
 
 /** Each card answer, read against the card's full prompts so a prompt with line breaks stays whole. */
