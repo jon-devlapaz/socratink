@@ -124,6 +124,15 @@
 	font-size: 0.9375rem;
 }
 
+/* One quiet line under a control, close to it: says what the control is for, never which is which. */
+.settings-rows li.settings-note {
+	min-height: 0;
+	padding-block: 0 0.25rem;
+	color: var(--muted);
+	font-size: 0.8125rem;
+	line-height: 1.4;
+}
+
 /* A switch, after the designs.here Toggle. Off is an outlined track with a
  * graphite knob; on fills with ink and the knob turns to paper. Ink, not teal,
  * so the one accent stays on Send. Both states clear 3:1 against the sheet. */

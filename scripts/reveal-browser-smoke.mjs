@@ -78,7 +78,8 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 		}
 		await page.emulateMedia({ colorScheme: 'light' });
 		await page.locator('#settings-trigger').click();
-		await page.locator('#appearance-toggle').click();
+		const appearance = page.getByRole('radiogroup', { name: 'Appearance' });
+		await appearance.getByRole('radio', { name: 'Dark' }).click();
 		await page.getByRole('radio', { name: 'Big' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 		await expect(page.getByRole('radio', { name: 'Big' })).toHaveAttribute('aria-checked', 'true');
@@ -95,9 +96,11 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 		}
 		await page.reload();
 		await page.locator('#settings-trigger').click();
-		await expect(page.locator('#appearance-toggle')).toHaveAttribute('aria-pressed', 'true');
+		await expect(appearance.getByRole('radio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
 		await expect(page.getByRole('radio', { name: 'Big' })).toHaveAttribute('aria-checked', 'true');
-		await page.locator('#appearance-toggle').click();
+		// System is a real choice: it drops the pinned theme and follows the device again.
+		await appearance.getByRole('radio', { name: 'System' }).click();
+		await expect(page.locator('html')).not.toHaveAttribute('data-theme', /./);
 		await page.getByRole('radio', { name: 'Medium' }).click();
 		await page.keyboard.press('Escape');
 		await assertAccessible(page, 'Empty conversation, light theme');
