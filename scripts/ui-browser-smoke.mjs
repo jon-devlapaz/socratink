@@ -157,8 +157,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		assert.equal(await input.inputValue(), 'Spoken question');
 		await expect(starters).toBeVisible();
 
+		// A blank draft rests Send, and a blank keyboard submit still sends nothing.
 		await input.fill('   ');
-		await page.getByRole('button', { name: 'Send message', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
+		await input.press('ControlOrMeta+Enter');
 		await expect(starters).toBeVisible();
 		await page.getByRole('button', { name: 'I’m stuck on…', exact: true }).click();
 		assert.equal(await input.inputValue(), 'I’m stuck on ');
