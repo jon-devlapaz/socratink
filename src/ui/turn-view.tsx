@@ -66,9 +66,11 @@ type ActiveTurnProps = {
 	stagger?: boolean;
 	interactive?: boolean;
 	onQuestionnaireSubmit: (answers: QuestionnaireAnswer[]) => void;
+	/** Set once the learner has tried this question. */
+	onHint?: () => void;
 };
 
-export function ActiveTurn({ item, announce, stagger, interactive, questionDraft, onQuestionnaireSubmit }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, interactive, questionDraft, onQuestionnaireSubmit, onHint }: ActiveTurnProps) {
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
@@ -84,6 +86,7 @@ export function ActiveTurn({ item, announce, stagger, interactive, questionDraft
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} />
 			: <p hidden={!shown} className={item.cardHelp ? 'turn-action' : undefined}>{shown}</p>}
 		{item.tools && <ToolList calls={item.tools} />}
+		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>;
