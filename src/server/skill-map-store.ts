@@ -33,6 +33,8 @@ export interface SkillMapStore {
 	 * Ids and turns of linked conversations are made distinct so `deriveMap` reads one ordered run.
 	 * For deriving a map only: store checks with `recordCheck` under their own conversation. */
 	mapChecks(mapConversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
+	/** The map's own conversation, then each linked one in the order they were linked: the order `mapChecks` reads. */
+	mapConversations(mapConversationId: string, ownerIds: readonly string[]): Promise<string[]>;
 	/** One row per map (a conversation that drew one, never a linked one) of the learner and their
 	 * guest aliases, latest activity first: the newest map version or answer, practice answers included. */
 	listMaps(ownerIds: readonly string[]): Promise<MapListing[]>;
@@ -147,10 +149,13 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 		},
 		async mapChecks(mapConversationId, ownerIds) {
 			if (ownerIds.length === 0) return [];
+			return joinChecks(await this.mapConversations(mapConversationId, ownerIds), (id) => this.checks(id, ownerIds));
+		},
+		async mapConversations(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return [mapConversationId];
 			await ensure();
-			const linked = (await client.query(POSTGRES.linked, [mapConversationId, ownerIds])).rows
-				.map((row) => (row as { conversation_id: string }).conversation_id);
-			return joinChecks(mapConversationId, linked, (id) => this.checks(id, ownerIds));
+			return [mapConversationId, ...(await client.query(POSTGRES.linked, [mapConversationId, ownerIds])).rows
+				.map((row) => (row as { conversation_id: string }).conversation_id)];
 		},
 		async listMaps(ownerIds) {
 			if (ownerIds.length === 0) return [];
@@ -210,10 +215,13 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 		},
 		async mapChecks(mapConversationId, ownerIds) {
 			if (ownerIds.length === 0) return [];
-			const linked = database.prepare(`SELECT conversation_id FROM socratink_map_links
+			return joinChecks(await this.mapConversations(mapConversationId, ownerIds), (id) => this.checks(id, ownerIds));
+		},
+		async mapConversations(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return [mapConversationId];
+			return [mapConversationId, ...database.prepare(`SELECT conversation_id FROM socratink_map_links
 				WHERE map_conversation_id = ? AND owner_user_id IN (${owners(ownerIds)}) ORDER BY created_at, conversation_id`)
-				.all(mapConversationId, ...ownerIds).map((row) => (row as { conversation_id: string }).conversation_id);
-			return joinChecks(mapConversationId, linked, (id) => this.checks(id, ownerIds));
+				.all(mapConversationId, ...ownerIds).map((row) => (row as { conversation_id: string }).conversation_id)];
 		},
 		async listMaps(ownerIds) {
 			if (ownerIds.length === 0) return [];
@@ -241,10 +249,16 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 		.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt) || a.id.localeCompare(b.id)).slice(0, mapListLimit);
 }
 
-async function joinChecks(home: string, linked: readonly string[], read: (id: string) => Promise<Check[]>): Promise<Check[]> {
-	const runs = await Promise.all([home, ...linked].map(read));
+async function joinChecks(conversations: readonly string[], read: (id: string) => Promise<Check[]>): Promise<Check[]> {
+	const runs = await Promise.all(conversations.map(read));
 	return runs.flatMap((checks, index) => index === 0 ? checks : checks.map((check) => ({ ...check,
-		submissionId: `${linked[index - 1]}/${check.submissionId}`, turn: index * linkedTurnSpan + check.turn })));
+		submissionId: mapSubmissionId(conversations, index, check.submissionId), turn: index * linkedTurnSpan + check.turn })));
+}
+
+/** A submission's id on the map: as stored in the map's own conversation (index 0), and prefixed with
+ * the conversation id in a linked one, so ids from different conversations never meet. */
+export function mapSubmissionId(conversations: readonly string[], index: number, submissionId: string): string {
+	return index === 0 ? submissionId : `${conversations[index]}/${submissionId}`;
 }
 
 /** Who may read the map at `home` from a conversation of `owner`: the owner, and also the home's own owner

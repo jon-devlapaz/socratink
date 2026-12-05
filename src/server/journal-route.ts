@@ -1,0 +1,34 @@
+import type { Hono } from 'hono';
+import { userIdFromConversationId } from '../config/session.ts';
+import { journalView } from '../learning/journal-view.ts';
+import { mapView } from '../learning/skill-map-view.ts';
+import { learnerWordsFromHistory } from '../ui/chat-turns.ts';
+import { project } from './durable/browser-projection.ts';
+import type { Engine } from './durable/contract.ts';
+import { mapOwners, mapSubmissionId, type SkillMapStore } from './skill-map-store.ts';
+
+/** `GET <chat path>/:id/journal`: the learner's journal (#395 stage 1) for the map conversation `:id`
+ * works on, or `null` before a map is drawn. Read-only: the words come from the conversation log of the
+ * map's own conversation and its linked practice conversations, the notes from stored checks, and no
+ * model is called. The chat router's session check has already confirmed `:id` is this learner's, and a
+ * link is only ever made to a map the learner owns, so following one grants nothing new. Learner data:
+ * never log what this returns. */
+export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, engine: Pick<Engine, 'snapshot'>,
+	now: () => number = Date.now) {
+	app.get('/:id/journal', async (c) => {
+		c.header('Cache-Control', 'no-store');
+		if (!store) return c.json({ journal: null, off: true });
+		const id = c.req.param('id');
+		const owner = userIdFromConversationId(id);
+		if (!owner) return c.json({ journal: null });
+		const home = await store.mapHome(id, [owner]);
+		const owners = mapOwners(owner, home);
+		const map = await store.latestMap(home, owners);
+		if (!map) return c.json({ journal: null });
+		const [checks, conversations] = await Promise.all([store.mapChecks(home, owners), store.mapConversations(home, owners)]);
+		const words = (await Promise.all(conversations.map(async (conversation, index) =>
+			learnerWordsFromHistory(project(conversation, await engine.snapshot(conversation)))
+				.map((each) => ({ ...each, submissionId: mapSubmissionId(conversations, index, each.submissionId) }))))).flat();
+		return c.json({ journal: journalView(mapView(map, checks), checks, words, now()) });
+	});
+}

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Hono } from 'hono';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { journalView } from '../src/learning/journal-view.ts';
 import { learnerWordsFromHistory } from '../src/ui/chat-turns.ts';
+import { mountJournalRoute } from '../src/server/journal-route.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { formatSteeringMessage } from '../src/ui/steering.ts';
 
 const drawn = drawMap({
@@ -127,4 +130,43 @@ test('learner words keep what the learner saw and leave out help presses and ste
 		{ submissionId: '3', words: 'n equals 0', question: 'Think about the smallest input.\nWhich call stops?' },
 		{ submissionId: '5', words: 'Because nothing smaller is left', question: 'Smaller step.' },
 	]);
+});
+
+test('GET :id/journal reads the words of the map\'s own and linked conversations, and returns null before a map', async () => {
+	const owner = 'guest_11111111-1111-4111-8111-111111111111';
+	const home = `${owner}:home`;
+	const practice = `${owner}:practice`;
+	const words = (id, said) => ({ revision: 1, submissions: said.map((_, index) => ({ id: String(index + 1), text: said[index], outcome: 'completed' })),
+		messages: said.flatMap((text, index) => [{ role: 'user', submissionId: String(index + 1), text }, { role: 'assistant', submissionId: String(index + 1), text: `${id} asks ${index + 1}` }]) });
+	const logs = { [home]: words('home', ['Teach me recursion', 'It stops at zero']), [practice]: words('practice', ['I want to practice', 'The stack unwinds']) };
+	const engine = { snapshot: async (id) => logs[id] ?? { revision: 0, submissions: [], messages: [] } };
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountJournalRoute(app, store, engine, () => start);
+	const get = async (id) => {
+		const response = await app.request(`/${encodeURIComponent(id)}/journal`);
+		assert.equal(response.headers.get('Cache-Control'), 'no-store');
+		return (await response.json()).journal;
+	};
+	try {
+		assert.equal(await get(home), null, 'no map yet');
+		await store.saveMap(home, map);
+		const [stops] = checksFor([{ submission: '2', result: 'correct' }]);
+		await store.recordCheck(home, stops);
+		await store.linkMap(practice, home, 'call-stack');
+		const [unwinds] = checksFor([{ submission: '2', roomId: 'call-stack', result: 'partial', misconception: 'Forgets the return path' }]);
+		await store.recordCheck(practice, unwinds);
+		const journal = await get(practice);
+		assert.deepEqual(journal.rooms.map((each) => [each.id, each.entries.map((entry) => [entry.words, entry.question, entry.note])]), [
+			['base-case', [['It stops at zero', 'home asks 1', { mark: 'own' }]]],
+			['call-stack', [['The stack unwinds', 'practice asks 1', { mark: 'partly', missing: 'Forgets the return path' }]]],
+		]);
+		assert.deepEqual(journal.other.map((entry) => entry.words), ['Teach me recursion', 'I want to practice']);
+		assert.deepEqual(await get(home), journal, 'both conversations show one journal');
+	} finally {
+		await store.close();
+	}
+	const off = new Hono();
+	mountJournalRoute(off, undefined, engine);
+	assert.deepEqual(await (await off.request(`/${encodeURIComponent(home)}/journal`)).json(), { journal: null, off: true });
 });

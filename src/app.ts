@@ -6,6 +6,7 @@ import { resolveDatabaseTarget } from './config/database.ts';
 import { createInference } from './inference/index.ts';
 import { resolveBaselineModel, resolveChatModel } from './inference/operator.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
+import { mountJournalRoute } from './server/journal-route.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
 import { mountSkillMapRoute } from './server/skill-map-route.ts';
@@ -19,6 +20,7 @@ const engine = await openEngine({ target, resolveModel: inference.resolveModel, 
 const chat = new Hono();
 
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId));
+mountJournalRoute(chat, skillMap, engine);
 mountBrowserBridge(chat, engine, inference.selection);
 
 export default createApp(chat, inference, skillMap);
