@@ -71,7 +71,7 @@ its first skill map after the diagnostic (or after the learner's fourth reply, i
 it never does), an extra model call drafts the map, and
 after that one extra call grades each answer. Once a map
 exists, the header shows a Map button that opens the learner's map. A room's
-**Practice this room** starts a new conversation linked to the same map, and its
+**Practice in a new conversation** starts a new conversation linked to the same map, and its
 answers count there (`socratink_map_links`). It is off when unset.
 
 `pnpm north-star` counts, from the stored checks, the rooms where a learner got help and

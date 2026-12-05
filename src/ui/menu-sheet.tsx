@@ -82,7 +82,7 @@ type MenuProps = {
 	onMap?: () => void;
 	/** The map has not been opened yet. */
 	newMap?: boolean;
-	/** Set only while skill maps are on. */
+	/** Set only while skill maps are on: opens every map when this conversation has none yet. */
 	onMaps?: () => void;
 	onFeedback?: () => void;
 };
@@ -124,7 +124,7 @@ export function MenuSheet(props: MenuProps) {
 	);
 }
 
-function MenuActions({
+export function MenuActions({
 	startOverDisabled,
 	onStartOver,
 	onHistory,
@@ -163,9 +163,11 @@ function MenuActions({
 					</svg>
 					History
 				</Button>
-				{onMap && (
+				{/* One Map entry (UX dogfood item 5): this conversation's map when there is one, else every map.
+				 * The map page links to the others, so the menu keeps the same orbs in the same places. */}
+				{(onMap || onMaps) && (
 					<Button id="map-trigger" type="button" variant="ghost" aria-haspopup="dialog" data-new-map={newMap || undefined}
-						aria-label={newMap ? 'Map, new' : undefined} onClick={onMap}>
+						aria-label={newMap ? 'Map, new' : undefined} onClick={onMap ?? onMaps}>
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<circle cx="12" cy="5.5" r="2" />
 							<circle cx="7" cy="18.5" r="2" />
@@ -173,14 +175,6 @@ function MenuActions({
 							<path d="M11 7.3 8 16.7M13 7.3l3 9.4" />
 						</svg>
 						Map
-					</Button>
-				)}
-				{onMaps && (
-					<Button id="maps-trigger" type="button" variant="ghost" aria-haspopup="dialog" onClick={onMaps}>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<path d="M4 6.5 9 4.5l6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" />
-						</svg>
-						Your maps
 					</Button>
 				)}
 				{onFeedback && (

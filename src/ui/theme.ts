@@ -2,6 +2,10 @@ import { appConfig } from '../config/app.config.ts';
 import { readBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 
 export type Appearance = 'light' | 'dark';
+/** What the learner picks in Settings. System follows the device, and stays a real choice once made
+ * (UX dogfood item 9: a dark on/off switch had no way back to following the system). */
+export type AppearancePick = Appearance | 'system';
+export const appearancePicks = ['light', 'dark', 'system'] as const satisfies readonly AppearancePick[];
 
 const paperLight = '#fffcf0';
 const paperDark = '#100f0f';
@@ -13,11 +17,18 @@ function storedAppearance(): Appearance | null {
 	return null;
 }
 
+/** Light or dark when the learner pinned one; the page keeps it even when storage is blocked. */
+function pinnedAppearance(): Appearance | null {
+	const theme = document.documentElement.dataset.theme;
+	return storedAppearance() ?? (theme === 'light' || theme === 'dark' ? theme : null);
+}
+
 function resolvedAppearance(): Appearance {
-	return (
-		storedAppearance() ?? (document.documentElement.dataset.theme === 'light' || document.documentElement.dataset.theme === 'dark' ? document.documentElement.dataset.theme : null) ??
-		(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-	);
+	return pinnedAppearance() ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+}
+
+export function chosenAppearance(): AppearancePick {
+	return pinnedAppearance() ?? 'system';
 }
 
 function withoutColorTransitions(apply: () => void) {
@@ -38,24 +49,14 @@ function setThemeColor(appearance: Appearance) {
 		?.setAttribute('content', appearance === 'dark' ? paperDark : paperLight);
 }
 
-function paintAppearance(button: HTMLButtonElement, appearance: Appearance) {
-	const night = appearance === 'dark';
-	button.classList.toggle('is-night', night);
-	button.setAttribute('aria-pressed', String(night));
-	button.setAttribute(
-		'aria-label',
-		night ? 'Switch to light appearance' : 'Switch to dark appearance',
-	);
-	setThemeColor(appearance);
-}
-
-function applyAppearance(button: HTMLButtonElement, appearance: Appearance) {
-	document.documentElement.dataset.theme = appearance;
+function applyAppearance(appearance: AppearancePick) {
+	if (appearance === 'system') delete document.documentElement.dataset.theme;
+	else document.documentElement.dataset.theme = appearance;
 	writeBrowserStorage(appConfig.themeStorageKey, appearance);
-	paintAppearance(button, appearance);
+	setThemeColor(resolvedAppearance());
 }
 
-function revealFrom(button: HTMLButtonElement) {
+function revealFrom(button: HTMLElement) {
 	const { top, left, width, height } = button.getBoundingClientRect();
 	const x = left + width / 2;
 	const y = top + height / 2;
@@ -75,38 +76,28 @@ function revealFrom(button: HTMLButtonElement) {
 	);
 }
 
-export function initAppearance(button: HTMLButtonElement) {
-	paintAppearance(button, resolvedAppearance());
-}
-
 export function watchSystemAppearance() {
 	const preference = window.matchMedia('(prefers-color-scheme: dark)');
 	const sync = () => {
-		if (storedAppearance() || document.documentElement.dataset.theme) return;
-		const appearance = resolvedAppearance();
-		withoutColorTransitions(() => {
-			setThemeColor(appearance);
-			const button = document.querySelector<HTMLButtonElement>('#appearance-toggle');
-			if (button) paintAppearance(button, appearance);
-		});
+		if (pinnedAppearance()) return;
+		withoutColorTransitions(() => setThemeColor(resolvedAppearance()));
 	};
 	preference.addEventListener('change', sync);
 	return () => preference.removeEventListener('change', sync);
 }
 
-export async function toggleAppearance(button: HTMLButtonElement) {
-	const next: Appearance = resolvedAppearance() === 'dark' ? 'light' : 'dark';
+/** Applies a pick. When the page's colours change, they reveal outward from the control that was pressed. */
+export async function setAppearance(appearance: AppearancePick, from: HTMLElement) {
+	const before = resolvedAppearance();
 	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const startViewTransition = document.startViewTransition?.bind(document);
+	const apply = () => withoutColorTransitions(() => applyAppearance(appearance));
 
 	if (reduceMotion || !startViewTransition) {
-		withoutColorTransitions(() => applyAppearance(button, next));
+		apply();
 		return;
 	}
-
-	const transition = startViewTransition(() => {
-		withoutColorTransitions(() => applyAppearance(button, next));
-	});
+	const transition = startViewTransition(apply);
 	await transition.ready;
-	revealFrom(button);
+	if (resolvedAppearance() !== before) revealFrom(from);
 }

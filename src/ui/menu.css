@@ -127,6 +127,26 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	opacity: 0;
 }
 
+/* The wordmark opens the menu; a small chevron says so without a label (UX dogfood item 5). */
+.brand-more {
+	width: 0.75rem;
+	height: 0.75rem;
+	flex: none;
+	margin-inline-start: -0.25rem;
+	fill: none;
+	stroke: var(--muted);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transition: stroke 150ms var(--ease-out);
+}
+
+@media (hover: hover) {
+	.brand-lockup:hover .brand-more {
+		stroke: var(--ink);
+	}
+}
+
 .encounter-active .brand-lockup:focus-visible .brand-name {
 	opacity: 1;
 	transition: none;
@@ -143,7 +163,8 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 }
 
 .menu-panel {
-	min-height: min(52dvh, 28rem);
+	/* Sized to its orbs: the empty half-screen below them read as a page still loading (UX dogfood item 5). */
+	min-height: 0;
 	max-height: 100dvh;
 	overflow: auto;
 	padding: env(safe-area-inset-top, 0px) 0 0;
@@ -266,9 +287,6 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 }
 
 @media (max-width: 560px) {
-	.menu-panel {
-		min-height: 0;
-	}
 	.menu-handle {
 		margin: 0.5rem auto 0.15rem;
 	}
@@ -290,7 +308,8 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	.menu-orbs button,
 	.peek-handle::after,
 	.menu-handle::after,
-	.brand-mark {
+	.brand-mark,
+	.brand-more {
 		transition: none;
 	}
 
