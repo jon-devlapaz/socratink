@@ -279,7 +279,7 @@ function step(room: Progress, check: Check, counts: boolean, unhelped: boolean):
 /** Right answers in one sitting show performance, not learning (Soderstrom & Bjork 2015), and mastery
  * criteria hold up when met across sessions (Rawson & Dunlosky 2011). So a room reaches level 4, and
  * clears, only on counting right answers at least this far apart: the same gap the north star counts as later. */
-const spacedClearMs = 12 * 60 * 60 * 1000;
+export const spacedClearMs = 12 * 60 * 60 * 1000;
 
 function supportedByCorrect(room: Progress): Level {
 	const independent = room.counted.length >= 2
