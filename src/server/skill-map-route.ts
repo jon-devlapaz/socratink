@@ -1,3 +1,4 @@
+import { isCurated } from '../learning/curated-maps.ts';
 import type { Hono } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
@@ -36,9 +37,9 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const home = owner ? await store.mapHome(id, [owner]) : id;
 		const map = owner ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
 		if (!owner || !map) return c.json({ map: null });
-		// A conversation started at a room is in that room until the learner answers in it: the map's latest
+		// A conversation started at a room of a curated map (discovery start) is in that room until the learner answers in it: the map's latest
 		// answer can be from another conversation, such as the placement that came before "Begin with".
-		const here = home === id ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
+		const here = home === id || !isCurated(map) ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
 		return c.json({ map: mapView(map, await store.mapChecks(home, mapOwners(owner, home)), here) });
 	});
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
