@@ -274,8 +274,10 @@ function plainQuestion(text: string, prompt?: string): string {
 }
 
 function plainLine(markdown: string): string {
-	return markdown.replace(/`([^`\n]*)`/gu, '$1').replace(/(\*\*|__)(.+?)\1/gu, '$2')
-		.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*]\s+)/gmu, '').replace(/\s+/gu, ' ').trim();
+	// Emphasis marks come off outside code spans only, so `n * f(n - 1)` keeps its stars.
+	return markdown.split(/(`[^`\n]*`)/u).map((part) => part.startsWith('`') && part.endsWith('`') && part.length > 1 ? part.slice(1, -1)
+		: part.replace(/(\*\*|__)(.+?)\1/gu, '$2').replace(/\*(\S(?:.*?\S)?)\*/gu, '$1'))
+		.join('').replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*]\s+)/gmu, '').replace(/\s+/gu, ' ').trim();
 }
 
 function supersededFailedSubmissionIds(
