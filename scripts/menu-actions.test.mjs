@@ -22,3 +22,7 @@ test('maps on: one Map orb, in the same place with or without a map here', () =>
 test('maps off: no Map orb', () => {
 	assert.deepEqual(orbs({ onFeedback() {} }), ['Start over', 'History', 'Feedback']);
 });
+
+test('a map here adds Journal last, so the other orbs keep their places', () => {
+	assert.deepEqual(orbs({ onMap() {}, onMaps() {}, onJournal() {}, onFeedback() {} }), ['Start over', 'History', 'Map', 'Feedback', 'Journal']);
+});

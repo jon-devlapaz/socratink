@@ -97,6 +97,7 @@ test('the growth pair needs two answers without help at least 12 hours apart', (
 	assert.deepEqual([growth.first.words, growth.latest.words], ['answer 0', 'answer 2'], 'a helped answer is never one of the pair');
 	const placed = checksFor([{ kind: 'placement', unprompted: false, result: 'partial' }, { result: 'correct', hours: 26 }]);
 	assert.equal(room(journal(placed, said(2)), 'base-case').growth, undefined, 'a placement from the opener is not an answer');
+	assert.equal(room(journal(placed, said(2)), 'base-case').entries[0].at, undefined, 'a placement is stamped when the map is drawn, so it shows no time');
 });
 
 test('a room is due once its next check has come', () => {
@@ -112,7 +113,7 @@ test('practice turns from a linked conversation join on their prefixed ids', () 
 	assert.deepEqual(view.other.map((entry) => entry.words), ['home turn']);
 });
 
-test('learner words keep what the learner saw and leave out help presses and steering', () => {
+test('learner words keep what the learner saw, leave out help presses and steering, and keep only the asking part of the question, as plain text', () => {
 	const card = { kind: 'question', submitLabel: 'Continue', items: [{ name: 'pick', prompt: 'Which call stops?', required: true, multiple: false,
 		choices: [{ value: 'zero', label: 'n equals 0' }, { value: 'one', label: 'n equals 1' }] }] };
 	const user = (submissionId, text, metadata) => ({ display: 'visible', role: 'user', submissionId, parts: [{ type: 'text', text }], ...(metadata ? { metadata } : {}) });
@@ -123,12 +124,18 @@ test('learner words keep what the learner saw and leave out help presses and ste
 		user('2', 'Can I get a hint?', { cardHelp: { kind: 'hint', sourceId: '1' } }), tutor('2', 'Think about the smallest input.', card),
 		user('3', 'Questionnaire answers:\nWhich call stops?: n equals 0', { cardAnswer: { sourceId: '2', values: ['zero'] } }), tutor('3', 'Why?'),
 		user('4', formatSteeringMessage('smaller-step')), tutor('4', 'Smaller step.'),
-		user('5', 'Because nothing smaller is left'),
+		user('5', 'Because nothing smaller is left'), tutor('5', 'Right.\n\n```\nBase case  3/5\nCall stack 1/5\n```\n\n```python\ndef f(n):\n    return f(n - 1)\n```\n\nIf I call `f(3)`, **which** call *waits* on\n`n * f(n - 1)`?'),
+		user('6', 'The recursive one'), tutor('6', 'The recursive call is right, and that part alone explains why the stack grows with every call you make. But now apply it to the return: when the base case finally answers, which call gets its value first?'),
+		user('7', 'The last one that was called'), tutor('7', 'Good. Before we move on, check the other half: **which call returns last, once every value is known?**'),
+		user('8', 'The first one'),
 	] });
 	assert.deepEqual(words, [
 		{ submissionId: '1', words: 'Teach me recursion' },
-		{ submissionId: '3', words: 'n equals 0', question: 'Think about the smallest input.\nWhich call stops?' },
+		{ submissionId: '3', words: 'n equals 0', question: 'Which call stops?' },
 		{ submissionId: '5', words: 'Because nothing smaller is left', question: 'Smaller step.' },
+		{ submissionId: '6', words: 'The recursive one', question: 'If I call f(3), which call waits on n * f(n - 1)?' },
+		{ submissionId: '7', words: 'The last one that was called', question: 'But now apply it to the return: when the base case finally answers, which call gets its value first?' },
+		{ submissionId: '8', words: 'The first one', question: 'Which call returns last, once every value is known?' },
 	]);
 });
 

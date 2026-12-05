@@ -13,7 +13,7 @@ export type LearnerWords = { submissionId: string; words: string; question?: str
 
 type JournalNote = {
 	mark: Mark;
-	/** The idea still to clear, in the tutor's words (at most 140 characters, never a quote of the learner). */
+	/** The wrong idea that showed in this answer, in the grader's words (at most 140 characters, never a quote of the learner). */
 	missing?: string;
 	/** The learner was sure of a wrong answer here and later answered this room on their own, at this time. */
 	fixedAt?: string;
@@ -63,13 +63,15 @@ export function journalView(view: MapView, checks: readonly Check[], words: read
 
 function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[]): JournalEntry {
 	// "I don't know" is honest, and it never lowers a level (#290 decision 3): it gets no mark against it.
-	if (check.dontKnow) return { ...words, at: check.at };
+	// A placement is stamped when the map is drawn, not when the learner wrote: it carries no time.
+	const at = check.kind === 'placement' ? {} : { at: check.at };
+	if (check.dontKnow) return { ...words, ...at };
 	const fixed = check.confidence === 'sure' && check.result === 'wrong'
 		? inRoom.find((later) => later.turn > check.turn && later.result === 'correct' && unhelped(later)) : undefined;
 	const note: JournalNote = { mark: markOf(check),
 		...(check.result !== 'correct' && check.misconception ? { missing: check.misconception } : {}),
 		...(fixed ? { fixedAt: fixed.at } : {}) };
-	return { ...words, at: check.at, note };
+	return { ...words, ...at, note };
 }
 
 /** An answer with no help the grader or code saw. Placements are the drafter's guess from an opener, not an answer. */

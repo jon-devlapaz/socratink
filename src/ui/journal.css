@@ -1,0 +1,214 @@
+/* The learner's journal (#395 stage 1): an open book with room to write. The learner's words are the
+ * main text. Each entry reads top to bottom: the question as a quiet quote, their answer, then a short
+ * note under it, ink for their own work and ochre after help. Entries sit further apart than their parts,
+ * so each reads as one unit. Teal is kept for the one action a learner needs: trying a due room again. */
+
+#journal-dialog {
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+	border-radius: 0;
+	box-shadow: none;
+	margin: 0;
+	padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+	border: 0;
+	background: var(--paper);
+	color: var(--ink);
+	display: flex;
+	justify-content: center;
+	overflow-y: auto;
+}
+
+.journal-page {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	width: min(100%, 580px);
+	min-width: 0;
+}
+
+.journal-room {
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+	margin-top: 2.25rem;
+	padding-top: 1.5rem;
+	border-top: 1px solid var(--rule);
+}
+
+.journal-room h3 {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.5rem;
+	font-weight: 400;
+	line-height: 1.2;
+}
+
+.journal-entries {
+	display: flex;
+	flex-direction: column;
+	gap: 2.5rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.journal-entry {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+	animation: journal-in 200ms var(--ease-out) both;
+}
+
+.journal-asked {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	margin: 0;
+	color: var(--quiet);
+	font-size: 0.85rem;
+}
+
+/* The question is context, not the text: a quiet quote, whole, so the learner can reread what they answered. */
+.journal-question {
+	padding-left: 0.75rem;
+	border-left: 2px solid var(--rule);
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+.journal-words {
+	margin: 0;
+	font-family: var(--font-sans);
+	font-size: 1.0625rem;
+	line-height: 1.55;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.journal-note {
+	--mark: var(--ink);
+	position: relative;
+	padding-left: 0.9rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+/* A small dot carries the mark's colour, so the note never reads as another quote. */
+.journal-note::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 0.5em;
+	width: 0.4rem;
+	height: 0.4rem;
+	border-radius: 50%;
+	background: var(--mark);
+}
+
+.journal-entry[data-mark='helped'] .journal-note {
+	--mark: var(--tutor-help);
+	color: var(--tutor-help);
+}
+
+.journal-entry[data-mark='notYet'] .journal-note {
+	--mark: var(--quiet);
+}
+
+/* Other things you wrote: folded by default, since the rooms are what the learner came to reread. */
+.journal-other summary {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	list-style: none;
+	cursor: pointer;
+}
+
+.journal-other summary::-webkit-details-marker {
+	display: none;
+}
+
+.journal-other summary::after {
+	content: '';
+	width: 0.45rem;
+	height: 0.45rem;
+	border-right: 1.5px solid var(--quiet);
+	border-bottom: 1.5px solid var(--quiet);
+	transform: translateY(-0.2rem) rotate(45deg);
+	transition: transform 160ms var(--ease-out);
+}
+
+.journal-other[open] summary::after {
+	transform: translateY(0.05rem) rotate(-135deg);
+}
+
+.journal-other summary:focus-visible {
+	outline: none;
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
+.journal-other-count {
+	color: var(--quiet);
+	font-family: var(--font-sans);
+	font-size: 0.9rem;
+}
+
+.journal-other[open] > .journal-entries {
+	margin-top: 1.25rem;
+}
+
+/* First and latest answers side by side: no commentary, seeing both is the point. */
+.journal-growth {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	gap: 1rem;
+}
+
+.journal-growth figure {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	margin: 0;
+	padding: 0.85rem 1rem;
+	background: var(--paper-2);
+	border-radius: 6px;
+}
+
+.journal-growth figcaption {
+	color: var(--quiet);
+	font-size: 0.8rem;
+}
+
+.journal-growth blockquote {
+	margin: 0;
+	font-size: 0.95rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.journal-due {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.6rem;
+	padding-top: 0.25rem;
+}
+
+@keyframes journal-in {
+	from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.journal-entry {
+		animation: none;
+	}
+
+	.journal-other summary::after {
+		transition: none;
+	}
+}

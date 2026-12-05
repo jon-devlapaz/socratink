@@ -250,7 +250,7 @@ export function learnerWordsFromHistory(
 		if (message.role === 'user') {
 			if (!text) continue;
 			const turn = displayedLearnerTurn(text, last?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer);
-			const question = last?.role === 'Assistant' ? [last.text, last.questionnaire?.items[0]?.prompt].filter(Boolean).join('\n') : '';
+			const question = last?.role === 'Assistant' ? plainQuestion(last.text, last.questionnaire?.items[0]?.prompt) : '';
 			if (message.submissionId && !turn.cardHelp && turn.learnerKind !== 'steering') {
 				words.push({ submissionId: message.submissionId, words: turn.shownText ?? turn.text, ...(question ? { question } : {}) });
 			}
@@ -261,6 +261,35 @@ export function learnerWordsFromHistory(
 			reveal: revealFromParts(message.parts), tools: toolsFromParts(message.parts) }) ?? last;
 	}
 	return words;
+}
+
+/** The question a journal entry answered, in one plain line. The journal shows it whole, so it
+ * keeps only the asking part: the card's own prompt when there is one, else the last bold span that asks
+ * something, else the tutor's last paragraph that asks something (or its last paragraph). Feedback before it, code and the ASCII skill map stay out. */
+function plainQuestion(text: string, prompt?: string): string {
+	if (prompt) return plainLine(prompt);
+	const prose = text.split(/```[\s\S]*?(?:```|$)/u);
+	// The tutor bolds the question it is asking; that span is the question, without any lead-in.
+	const bold = prose.flatMap((part) => [...part.matchAll(/(\*\*|__)([^\n]+?)\1/gu)].map((match) => match[2]!))
+		.findLast((span) => span.includes('?'));
+	if (bold) { const line = plainLine(bold); return line.charAt(0).toUpperCase() + line.slice(1); }
+	const paragraphs = prose.flatMap((part) => part.split(/\n\s*\n/u)).map(plainLine).filter(Boolean);
+	return askingPart(paragraphs.findLast((paragraph) => paragraph.includes('?')) ?? paragraphs.at(-1) ?? '');
+}
+
+/** A long paragraph often opens with feedback ("That's right. Now, …?"), which would fill the two lines
+ * the journal shows. Drop leading sentences that ask nothing until the rest is short enough to show. */
+function askingPart(paragraph: string): string {
+	const sentences = paragraph.split(/(?<=[.!?])\s+(?=[A-Z"'(])/u);
+	while (sentences.length > 1 && !sentences[0]!.includes('?') && sentences.join(' ').length > 160) sentences.shift();
+	return sentences.join(' ');
+}
+
+function plainLine(markdown: string): string {
+	// Emphasis marks come off outside code spans only, so `n * f(n - 1)` keeps its stars.
+	return markdown.split(/(`[^`\n]*`)/u).map((part) => part.startsWith('`') && part.endsWith('`') && part.length > 1 ? part.slice(1, -1)
+		: part.replace(/(\*\*|__)(.+?)\1/gu, '$2').replace(/\*(\S(?:.*?\S)?)\*/gu, '$1'))
+		.join('').replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*]\s+)/gmu, '').replace(/\s+/gu, ' ').trim();
 }
 
 function supersededFailedSubmissionIds(
