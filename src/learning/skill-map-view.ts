@@ -64,7 +64,7 @@ export function markOf(check: Check): Mark {
 	return check.result === 'correct' ? 'own' : check.result === 'partial' ? 'partly' : 'notYet';
 }
 
-const markWords: Record<Mark, string> = { own: 'on your own', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
+export const markWords: Record<Mark, string> = { own: 'on your own', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
 
 /** One plain sentence for a room's answers, such as "3 answers: 2 on your own, 1 with help." */
 export function evidenceSentence(marks: readonly Mark[] | undefined): string {

@@ -84,6 +84,8 @@ type MenuProps = {
 	newMap?: boolean;
 	/** Set only while skill maps are on: opens every map when this conversation has none yet. */
 	onMaps?: () => void;
+	/** Set only when this conversation has a skill map: the learner's own words on it (#395). */
+	onJournal?: () => void;
 	onFeedback?: () => void;
 };
 
@@ -131,6 +133,7 @@ export function MenuActions({
 	onMap,
 	newMap,
 	onMaps,
+	onJournal,
 	onFeedback,
 	onClose,
 }: MenuProps) {
@@ -189,6 +192,15 @@ export function MenuActions({
 							<path d="M20 5H4v12h4v3l4-3h8zM8 9h8m-8 4h5" />
 						</svg>
 						Feedback
+					</Button>
+				)}
+				{/* Last, so the orbs before it keep their places when a conversation has no map (UX dogfood item 5). */}
+				{onJournal && (
+					<Button id="journal-trigger" type="button" variant="ghost" aria-haspopup="dialog" onClick={onJournal}>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M6 4.5h10.5a1.5 1.5 0 0 1 1.5 1.5v13.5H7.5A1.5 1.5 0 0 1 6 18zM6 18a1.5 1.5 0 0 1 1.5-1.5H18M9.5 8.5h5M9.5 11.5h3" />
+						</svg>
+						Journal
 					</Button>
 				)}
 			</nav>

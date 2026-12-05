@@ -1,0 +1,164 @@
+/* The learner's journal (#395 stage 1): an open book with room to write. The learner's words are the
+ * main text; Socratink's notes sit in the margin on a fine rule, ink for their own work and ochre after
+ * help. Teal is kept for the one action a learner needs: trying a due room again. */
+
+#journal-dialog {
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+	border-radius: 0;
+	box-shadow: none;
+	margin: 0;
+	padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+	border: 0;
+	background: var(--paper);
+	color: var(--ink);
+	display: flex;
+	justify-content: center;
+	overflow-y: auto;
+}
+
+.journal-page {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	width: min(100%, 580px);
+	min-width: 0;
+}
+
+.journal-room {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	margin-top: 1.5rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--rule);
+}
+
+.journal-room h3 {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.5rem;
+	font-weight: 400;
+	line-height: 1.2;
+}
+
+.journal-entries {
+	display: flex;
+	flex-direction: column;
+	gap: 1.75rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.journal-entry {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	animation: journal-in 200ms var(--ease-out) both;
+}
+
+.journal-asked {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	margin: 0;
+	color: var(--quiet);
+	font-size: 0.85rem;
+}
+
+/* The question is context, not the text: two lines at most. */
+.journal-question {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	overflow: hidden;
+}
+
+.journal-words {
+	margin: 0;
+	font-family: var(--font-sans);
+	font-size: 1.0625rem;
+	line-height: 1.55;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.journal-note {
+	padding-left: 0.75rem;
+	border-left: 1px solid var(--ink);
+	color: var(--muted);
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+.journal-entry[data-mark='helped'] .journal-note {
+	border-left-color: var(--tutor-help);
+	color: var(--tutor-help);
+}
+
+.journal-entry[data-mark='notYet'] .journal-note {
+	border-left-color: var(--quiet);
+}
+
+/* From 70rem the page has a real margin, so the note moves into it, beside the words it is about. */
+@media (min-width: 70rem) {
+	.journal-note {
+		position: absolute;
+		top: 0;
+		left: calc(100% + 2rem);
+		width: 13rem;
+	}
+}
+
+/* First and latest answers side by side: no commentary, seeing both is the point. */
+.journal-growth {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	gap: 1rem;
+}
+
+.journal-growth figure {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	margin: 0;
+	padding: 0.85rem 1rem;
+	background: var(--paper-2);
+	border-radius: 6px;
+}
+
+.journal-growth figcaption {
+	color: var(--quiet);
+	font-size: 0.8rem;
+}
+
+.journal-growth blockquote {
+	margin: 0;
+	font-size: 0.95rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.journal-due {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.6rem;
+	padding-top: 0.25rem;
+}
+
+@keyframes journal-in {
+	from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.journal-entry {
+		animation: none;
+	}
+}

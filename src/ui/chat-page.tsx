@@ -11,6 +11,7 @@ import { SettingsDialog } from './settings.tsx';
 import { MapRail } from './map-rail.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
+import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
 import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { seedChatDraft } from './client/chat-draft.ts';
@@ -22,7 +23,7 @@ import { conversationSwitchGuidance } from './client/conversation.ts';
 import wordmark from './brand-wordmark.png';
 
 type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
-type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps' | 'settings';
+type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps' | 'journal' | 'settings';
 /** The map is drawn beside the tutor after a turn ends, so look again a few times. Drafting took 29s
  * on the hosted preview, and each judge call may run 60s. */
 const mapLookAgainMs = [8_000, 20_000, 45_000, 90_000];
@@ -54,6 +55,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
 	const [listedMap, setListedMap] = useState<string>();
+	/** The journal shows one room when opened from that room on the map. */
+	const [journalRoom, setJournalRoom] = useState<string>();
 	// A map the learner has not opened yet gets a quiet teal ring on the ink dot, until they open it.
 	const [mapSeen, setMapSeen] = useState(true);
 	const newMap = hasMap && !mapSeen;
@@ -112,6 +115,14 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		openDialog('map');
 	};
 	const closeDialog = () => setLayer(undefined);
+	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. */
+	const practice = async (view: MapView, room: MapView['rooms'][number]) => {
+		if (!session) return false;
+		const next = namespacedConversationId(session.user.userId, randomId());
+		try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
+		seedChatDraft(next, practiceOpener(view, room));
+		return session.switchConversation(next);
+	};
 	const restoreFocus = () => brand.current?.focus();
 	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
 	const menuButton = {
@@ -193,6 +204,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				onMap={hasMap ? openMap : undefined}
 				newMap={newMap}
 				onMaps={mapsOn ? () => openDialog('maps') : undefined}
+				onJournal={hasMap ? () => { setJournalRoom(undefined); openDialog('journal'); } : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
 			/>
 			<SettingsDialog
@@ -275,15 +287,33 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					conversationId={listedMap ?? session.conversationId}
 					onClose={closeDialog}
 					onCloseFocus={() => {
-						setListedMap(undefined);
-						if (layer !== 'maps') restoreFocus();
+						if (layer !== 'journal') setListedMap(undefined);
+						if (layer !== 'maps' && layer !== 'journal') restoreFocus();
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
-					onPractice={async (view, room) => {
-						const next = namespacedConversationId(session.user.userId, randomId());
-						try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
-						seedChatDraft(next, practiceOpener(view, room));
-						return session.switchConversation(next);
+					onPractice={practice}
+					onWords={(roomId) => {
+						setJournalRoom(roomId);
+						setLayer('journal');
+					}}
+				/>
+			)}
+			{session && (hasMap || listedMap) && (
+				<JournalDialog
+					open={layer === 'journal'}
+					conversationId={listedMap ?? session.conversationId}
+					roomId={journalRoom}
+					onAllRooms={() => setJournalRoom(undefined)}
+					onClose={closeDialog}
+					onCloseFocus={() => {
+						setListedMap(undefined);
+						setJournalRoom(undefined);
+						restoreFocus();
+					}}
+					onPractice={async (roomId) => {
+						const view = await fetchSkillMap(listedMap ?? session.conversationId).catch(() => undefined);
+						const room = view && view !== 'off' ? view.rooms.find((each) => each.id === roomId) : undefined;
+						return view && view !== 'off' && room ? practice(view, room) : false;
 					}}
 				/>
 			)}

@@ -1,0 +1,145 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import type { JournalView } from '../learning/journal-view.ts';
+import { markWords } from '../learning/skill-map-view.ts';
+import { fetchJournal } from './client/skill-map.ts';
+import { usedLabel } from './history.tsx';
+
+type Room = JournalView['rooms'][number];
+type Entry = Room['entries'][number];
+type JournalState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; journal: JournalView };
+
+type JournalProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void;
+	/** Show one room only; the page offers the way back to every room. */
+	roomId?: string;
+	onAllRooms: () => void;
+	/** Starts a new conversation at this room. Resolves false when it could not. */
+	onPractice?: (roomId: string) => Promise<boolean> };
+
+/** The learner's journal (#395 stage 1): their own words, room by room, with a quiet note beside each
+ * from the stored checks. Their writing is the main text; Socratink's notes stay in the margin. */
+export function JournalDialog({ open, onClose, onCloseFocus, ...page }: JournalProps) {
+	return (
+		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
+			<DialogContent id="journal-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
+				<JournalPage onClose={onClose} {...page} />
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }: Omit<JournalProps, 'open' | 'onCloseFocus'>) {
+	const [state, setState] = useState<JournalState>({ kind: 'loading' });
+	const [attempt, setAttempt] = useState(0);
+	const retry = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		let current = true;
+		void fetchJournal(conversationId).then(
+			(journal) => { if (current) setState(journal && journal !== 'off' ? { kind: 'loaded', journal } : { kind: 'none' }); },
+			() => { if (current) setState({ kind: 'error' }); },
+		);
+		return () => { current = false; };
+	}, [conversationId, attempt]);
+	useEffect(() => {
+		if (state.kind === 'error') retry.current?.focus();
+	}, [state]);
+	const journal = state.kind === 'loaded' ? state.journal : undefined;
+	const rooms = journal?.rooms.filter((room) => !roomId || room.id === roomId) ?? [];
+	const one = roomId ? journal?.rooms.find((room) => room.id === roomId) : undefined;
+	const empty = journal && rooms.length === 0 && (roomId || journal.other.length === 0);
+	return (
+		<div className="journal-page">
+			<div className="skill-map-head">
+				<DialogTitle>{one ? one.title : 'Your words'}</DialogTitle>
+				<Button id="journal-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
+			</div>
+			<DialogDescription className="skill-map-note" id="journal-summary">
+				{state.kind === 'loading' ? 'Loading…'
+					: state.kind === 'error' ? 'Your journal could not load. Check your connection and try again.'
+						: state.kind === 'none' || empty ? 'What you write appears here, room by room, once the tutor has drawn your map.'
+							: one ? `Your words in this room, on your map for ${journal!.title}.` : `Everything you wrote on your map for ${journal!.title}, room by room.`}
+			</DialogDescription>
+			{roomId && <button type="button" className="skill-map-all" id="journal-all" onClick={onAllRooms}>All your words</button>}
+			{state.kind === 'error' && (
+				<Button ref={retry} type="button" variant="secondary" className="skill-map-retry" id="journal-retry"
+					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
+					Try again
+				</Button>
+			)}
+			{rooms.map((room) => <JournalRoom key={room.id} room={room} titled={!roomId} onPractice={onPractice} />)}
+			{journal && !roomId && journal.other.length > 0 && (
+				<section className="journal-room" aria-labelledby="journal-other">
+					<h3 id="journal-other">Other things you wrote</h3>
+					<ol className="journal-entries">{journal.other.map((entry) => <JournalEntry key={entry.submissionId} entry={entry} />)}</ol>
+				</section>
+			)}
+		</div>
+	);
+}
+
+function JournalRoom({ room, titled, onPractice }: { room: Room; titled: boolean; onPractice?: JournalProps['onPractice'] }) {
+	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
+	return (
+		<section className="journal-room" aria-label={room.title}>
+			{titled && <h3>{room.title}</h3>}
+			{room.growth && (
+				<div className="journal-growth" aria-label="Your first and latest answers here">
+					{([['Then', room.growth.first], ['Now', room.growth.latest]] as const).map(([label, entry]) => (
+						<figure key={label}>
+							<figcaption>{label}{entry.at && <> · <time dateTime={entry.at}>{usedLabel(entry.at)}</time></>}</figcaption>
+							<blockquote>{entry.words}</blockquote>
+						</figure>
+					))}
+				</div>
+			)}
+			<ol className="journal-entries">{room.entries.map((entry) => <JournalEntry key={entry.submissionId} entry={entry} />)}</ol>
+			{room.due && (
+				<div className="journal-due">
+					<p className="skill-map-quiet">Worth trying again from memory, before you reread anything here.</p>
+					{onPractice && (
+						<Button type="button" className="journal-try" disabled={practice === 'opening'} onClick={() => {
+							setPractice('opening');
+							void onPractice(room.id).then((started) => { if (!started) setPractice('failed'); });
+						}}>
+							{practice === 'opening' ? 'Opening…' : 'Try this room again'}
+						</Button>
+					)}
+					{practice === 'failed' && <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>}
+				</div>
+			)}
+		</section>
+	);
+}
+
+function JournalEntry({ entry }: { entry: Entry }) {
+	const { note } = entry;
+	return (
+		<li className="journal-entry" data-mark={note?.mark}>
+			{(entry.at || entry.question) && (
+				<p className="journal-asked">
+					{entry.at && <time dateTime={entry.at}>{usedLabel(entry.at)}</time>}
+					{entry.question && <span className="journal-question">{entry.question}</span>}
+				</p>
+			)}
+			<p className="journal-words">{entry.words}</p>
+			{note && (
+				<aside className="journal-note">
+					<span>{sentence(markWords[note.mark])}</span>
+					{note.missing && <span> Missing: {note.missing}</span>}
+					{note.fixedAt && <span> You were sure here. You fixed it {fixedLabel(note.fixedAt)}.</span>}
+				</aside>
+			)}
+		</li>
+	);
+}
+
+function sentence(words: string): string {
+	return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+}
+
+/** "on Dec 3", or "today" when it was today. */
+function fixedLabel(at: string, now = new Date()): string {
+	const when = new Date(at);
+	return when.toDateString() === now.toDateString() ? 'today' : `on ${usedLabel(at, now)}`;
+}
