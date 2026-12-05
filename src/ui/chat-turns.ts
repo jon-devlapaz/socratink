@@ -272,7 +272,7 @@ function plainQuestion(text: string, prompt?: string): string {
 	// The tutor bolds the question it is asking; that span is the question, without any lead-in.
 	const bold = prose.flatMap((part) => [...part.matchAll(/(\*\*|__)([^\n]+?)\1/gu)].map((match) => match[2]!))
 		.findLast((span) => span.includes('?'));
-	if (bold) return plainLine(bold);
+	if (bold) { const line = plainLine(bold); return line.charAt(0).toUpperCase() + line.slice(1); }
 	const paragraphs = prose.flatMap((part) => part.split(/\n\s*\n/u)).map(plainLine).filter(Boolean);
 	return askingPart(paragraphs.findLast((paragraph) => paragraph.includes('?')) ?? paragraphs.at(-1) ?? '');
 }

@@ -134,7 +134,7 @@ test('learner words keep what the learner saw, leave out help presses and steeri
 		{ submissionId: '5', words: 'Because nothing smaller is left', question: 'Smaller step.' },
 		{ submissionId: '6', words: 'The recursive one', question: 'If I call f(3), which call waits on n * f(n - 1)?' },
 		{ submissionId: '7', words: 'The last one that was called', question: 'But now apply it to the return: when the base case finally answers, which call gets its value first?' },
-		{ submissionId: '8', words: 'The first one', question: 'which call returns last, once every value is known?' },
+		{ submissionId: '8', words: 'The first one', question: 'Which call returns last, once every value is known?' },
 	]);
 });
 
