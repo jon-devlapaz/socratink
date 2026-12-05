@@ -224,3 +224,26 @@ test('postgres auth store retries its table setup after a failed first attempt',
 	assert.equal(setups, 2);
 	await db.close();
 });
+
+test('opening the sqlite auth store waits for another process that holds the write lock', async () => {
+	const { spawn } = await import('node:child_process');
+	const { once } = await import('node:events');
+	const directory = await mkdtemp(join(tmpdir(), 'socratink-auth-lock-'));
+	const filename = join(directory, 'auth.sqlite');
+	try {
+		// Another process takes the write lock on a new file, says so, and holds it for 400 ms.
+		const holder = spawn(process.execPath, ['-e', `
+			const { DatabaseSync } = require('node:sqlite');
+			const db = new DatabaseSync(${JSON.stringify(filename)});
+			db.exec('BEGIN IMMEDIATE');
+			process.stdout.write('locked\\n');
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+			db.exec('COMMIT');
+		`], { stdio: ['ignore', 'pipe', 'inherit'] });
+		await once(holder.stdout, 'data');
+		assert.doesNotThrow(() => createSqliteAuthDb(filename), 'waits for the lock instead of failing with "database is locked"');
+		await once(holder, 'exit');
+	} finally {
+		await rm(directory, { recursive: true, force: true });
+	}
+});

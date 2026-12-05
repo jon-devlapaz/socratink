@@ -191,6 +191,8 @@ export function createPostgresAuthDb(client: AuthPgClient): AuthDb {
 export function createSqliteAuthDb(filename: string): AuthDb {
 	if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
 	const database = new DatabaseSync(filename);
+	// Several processes (tests run in parallel, dev servers) open the same local file: wait for a lock, as storage-sqlite.ts does.
+	database.exec('PRAGMA busy_timeout=5000');
 	database.exec(CREATE_TABLES_SQL);
 
 	return {
