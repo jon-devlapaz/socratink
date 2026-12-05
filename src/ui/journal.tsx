@@ -17,8 +17,8 @@ type JournalProps = { open: boolean; conversationId: string; onClose: () => void
 	/** Starts a new conversation at this room. Resolves false when it could not. */
 	onPractice?: (roomId: string) => Promise<boolean> };
 
-/** The learner's journal (#395 stage 1): their own words, room by room, with a quiet note beside each
- * from the stored checks. Their writing is the main text; Socratink's notes stay in the margin. */
+/** The learner's journal (#395 stage 1): their own words, room by room, with a quiet note under each
+ * from the stored checks. Their writing is the main text; Socratink's notes stay small. */
 export function JournalDialog({ open, onClose, onCloseFocus, ...page }: JournalProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
@@ -70,9 +70,12 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 			{rooms.map((room) => <JournalRoom key={room.id} room={room} titled={!roomId} onPractice={onPractice} />)}
 			{journal && !roomId && journal.other.length > 0 && (
 				<section className="journal-room" aria-labelledby="journal-other">
-					<h3 id="journal-other">Other things you wrote</h3>
-					<ol className="journal-entries">{journal.other.map((entry, index) =>
-						<JournalEntry key={entry.submissionId} entry={entry} repeatsTime={sameTime(entry, journal.other[index - 1])} />)}</ol>
+					{/* Folded by default: the rooms are what the learner came to reread. */}
+					<details className="journal-other">
+						<summary><h3 id="journal-other">Other things you wrote</h3><span className="journal-other-count">{journal.other.length}</span></summary>
+						<ol className="journal-entries">{journal.other.map((entry, index) =>
+							<JournalEntry key={entry.submissionId} entry={entry} repeatsTime={sameTime(entry, journal.other[index - 1])} />)}</ol>
+					</details>
 				</section>
 			)}
 		</div>
