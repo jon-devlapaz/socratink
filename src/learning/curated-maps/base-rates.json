@@ -1,0 +1,216 @@
+{
+  "topic": "Base rates and test results",
+  "field": "psychology",
+  "source": {
+    "course": "Yale PSYC 110, Introduction to Psychology (Paul Bloom), decision-making lecture; Tversky and Kahneman on judgment under uncertainty",
+    "url": "https://oyc.yale.edu/psychology/psyc-110",
+    "license": "structure aligned only; no course text copied (licence not confirmed)"
+  },
+  "map": {
+    "goal": "Judge what a test result means without falling for the base-rate trap",
+    "rooms": [
+      {
+        "id": "base-rate",
+        "title": "Base rate",
+        "canDo": "Say what a base rate is and find it in a word problem"
+      },
+      {
+        "id": "test-accuracy",
+        "title": "Test accuracy",
+        "canDo": "Tell the hit rate from the false-alarm rate"
+      },
+      {
+        "id": "counting-cases",
+        "title": "Counting cases",
+        "canDo": "Turn percentages into counts out of 1,000 people"
+      },
+      {
+        "id": "updating",
+        "title": "Updating on evidence",
+        "canDo": "Work out the chance someone has the condition given a positive test"
+      },
+      {
+        "id": "base-rate-neglect",
+        "title": "Base-rate neglect",
+        "canDo": "Spot base-rate neglect in a judgment and explain why people make it"
+      },
+      {
+        "id": "rare-vs-common",
+        "title": "Rare versus common",
+        "canDo": "Predict how the answer changes as the base rate changes"
+      },
+      {
+        "id": "judge-evidence",
+        "title": "Judge new evidence",
+        "canDo": "Reason through a new real case and defend the answer",
+        "goal": true
+      }
+    ],
+    "doors": [
+      {
+        "from": "base-rate",
+        "to": "counting-cases"
+      },
+      {
+        "from": "test-accuracy",
+        "to": "counting-cases"
+      },
+      {
+        "from": "counting-cases",
+        "to": "updating"
+      },
+      {
+        "from": "updating",
+        "to": "base-rate-neglect"
+      },
+      {
+        "from": "updating",
+        "to": "rare-vs-common"
+      },
+      {
+        "from": "base-rate-neglect",
+        "to": "judge-evidence"
+      },
+      {
+        "from": "rare-vs-common",
+        "to": "judge-evidence"
+      }
+    ]
+  },
+  "rooms": [
+    {
+      "room": "base-rate",
+      "checks": [
+        {
+          "prompt": "1 in 100 people in a town has a disease. A test is 90% accurate. Which number is the base rate, and what does it describe?",
+          "keyIdeas": [
+            "1 in 100, or 1%",
+            "how common the condition is before any test"
+          ]
+        },
+        {
+          "prompt": "Why do you need to know how common something is before you judge a single case?",
+          "keyIdeas": [
+            "a rare thing stays fairly unlikely even after some evidence",
+            "evidence shifts the starting odds rather than replacing them"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "test-accuracy",
+      "checks": [
+        {
+          "prompt": "A test catches 90% of people who have the disease and wrongly flags 9% of people who don't. Which number is the false-alarm rate, and what does it mean?",
+          "keyIdeas": [
+            "9%",
+            "healthy people who test positive"
+          ]
+        },
+        {
+          "prompt": "Why can a test with a 90% hit rate still give mostly false positives?",
+          "keyIdeas": [
+            "when the condition is rare, healthy people far outnumber sick ones",
+            "a small false-alarm rate on a big group is many people"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "counting-cases",
+      "checks": [
+        {
+          "prompt": "Out of 1,000 people, 1% have the disease, the test catches 90% of them and flags 9% of the rest. How many people test positive in total?",
+          "keyIdeas": [
+            "9 true positives",
+            "about 89 false positives",
+            "about 98 positives"
+          ]
+        },
+        {
+          "prompt": "Why do counts out of 1,000 make these problems easier than percentages?",
+          "keyIdeas": [
+            "you can see each group as people",
+            "no need to multiply probabilities in your head"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "updating",
+      "checks": [
+        {
+          "prompt": "Using the town above, if your test comes back positive, roughly what is the chance you have the disease?",
+          "keyIdeas": [
+            "about 9 out of 98",
+            "roughly 9%, far below 90%"
+          ]
+        },
+        {
+          "prompt": "What two things does the chance of having it, given a positive test, depend on?",
+          "keyIdeas": [
+            "the base rate",
+            "how often the test is right and how often it raises false alarms"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "base-rate-neglect",
+      "checks": [
+        {
+          "prompt": "A doctor tells a patient: the test is 90% accurate, so you almost surely have it. What mistake is this, and what was ignored?",
+          "keyIdeas": [
+            "base-rate neglect",
+            "how rare the disease is"
+          ]
+        },
+        {
+          "prompt": "Why do people ignore base rates? Name the shortcut the research blames.",
+          "keyIdeas": [
+            "the case looks like the category (representativeness)",
+            "the specific evidence feels more relevant than a statistic"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "rare-vs-common",
+      "checks": [
+        {
+          "prompt": "Same test, but now 30% of the people tested have the disease. Does a positive result mean more or less than before, and why?",
+          "keyIdeas": [
+            "more",
+            "true positives now outnumber false alarms"
+          ]
+        },
+        {
+          "prompt": "Why do doctors confirm a positive screening test before treating someone with no symptoms?",
+          "keyIdeas": [
+            "in a low-risk group most positives are false",
+            "a second test raises the base rate for the people being retested"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "judge-evidence",
+      "checks": [
+        {
+          "prompt": "In a city, 15% of cabs are blue and 85% green. A witness who is right 80% of the time says the cab in an accident was blue. Is it more likely blue or green? Show your reasoning.",
+          "keyIdeas": [
+            "of 100 cabs: 12 blue cabs called blue, 17 green cabs called blue",
+            "more likely green, about 41% blue"
+          ]
+        },
+        {
+          "prompt": "A friend says a new airport scanner flags 99% of weapons, so anyone it flags is probably armed. What would you ask first, and why?",
+          "keyIdeas": [
+            "how rare weapons are among passengers",
+            "how often it flags people who are not armed"
+          ]
+        }
+      ]
+    }
+  ]
+}

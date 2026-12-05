@@ -1,0 +1,222 @@
+{
+  "topic": "Utilitarianism",
+  "field": "humanities (moral philosophy)",
+  "source": {
+    "course": "Harvard, Justice: What's the Right Thing to Do? (Michael Sandel), lectures on Bentham and Mill",
+    "url": "https://www.justiceharvard.org/",
+    "license": "structure aligned only; no course text copied"
+  },
+  "map": {
+    "goal": "Apply utilitarianism to a hard case and defend or attack the verdict",
+    "rooms": [
+      {
+        "id": "consequences",
+        "title": "Judging by consequences",
+        "canDo": "Tell a reason based on consequences from one based on duties or rights"
+      },
+      {
+        "id": "principle-of-utility",
+        "title": "Principle of utility",
+        "canDo": "State Bentham's principle of utility and apply it to a case"
+      },
+      {
+        "id": "measuring-pleasure",
+        "title": "Measuring pleasure",
+        "canDo": "Explain Bentham's common scale for pleasure and pain, and one problem with it"
+      },
+      {
+        "id": "rights-objection",
+        "title": "Rights objection",
+        "canDo": "Use a case to press the objection that utility can override individual rights"
+      },
+      {
+        "id": "higher-pleasures",
+        "title": "Higher pleasures",
+        "canDo": "Explain Mill's higher and lower pleasures and the competent-judge test"
+      },
+      {
+        "id": "mill-on-justice",
+        "title": "Mill on justice",
+        "canDo": "Explain how Mill argues that justice and rights rest on utility in the long run"
+      },
+      {
+        "id": "defend-a-verdict",
+        "title": "Defend a verdict",
+        "canDo": "Apply and defend or attack utilitarianism on a new dilemma",
+        "goal": true
+      }
+    ],
+    "doors": [
+      {
+        "from": "consequences",
+        "to": "principle-of-utility"
+      },
+      {
+        "from": "principle-of-utility",
+        "to": "measuring-pleasure"
+      },
+      {
+        "from": "principle-of-utility",
+        "to": "rights-objection"
+      },
+      {
+        "from": "measuring-pleasure",
+        "to": "higher-pleasures"
+      },
+      {
+        "from": "rights-objection",
+        "to": "mill-on-justice"
+      },
+      {
+        "from": "higher-pleasures",
+        "to": "mill-on-justice"
+      },
+      {
+        "from": "mill-on-justice",
+        "to": "defend-a-verdict"
+      }
+    ]
+  },
+  "rooms": [
+    {
+      "room": "consequences",
+      "source": "Lecture 1",
+      "checks": [
+        {
+          "prompt": "Someone says: lying is wrong, even to save a friend's feelings. Another says: lying is fine if it makes everyone better off. Which reason is about consequences, and why?",
+          "keyIdeas": [
+            "the second judges by results",
+            "the first treats the act itself as wrong"
+          ]
+        },
+        {
+          "prompt": "In the runaway trolley case, why does pulling the lever to save five appeal to someone who judges by consequences?",
+          "keyIdeas": [
+            "five lives outweigh one",
+            "only the outcome counts, not who acts"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "principle-of-utility",
+      "source": "Lecture 2",
+      "checks": [
+        {
+          "prompt": "In your own words, what does Bentham say makes an action right?",
+          "keyIdeas": [
+            "it produces the greatest balance of pleasure over pain",
+            "everyone's pleasure counts equally"
+          ]
+        },
+        {
+          "prompt": "A city must choose between a park many people enjoy a little and a clinic a few people need badly. How would Bentham decide?",
+          "keyIdeas": [
+            "add up the pleasure and pain for everyone affected",
+            "choose whichever gives the larger total"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "measuring-pleasure",
+      "source": "Lectures 2 and 3",
+      "checks": [
+        {
+          "prompt": "Why does Bentham need every pleasure and pain to be on one scale?",
+          "keyIdeas": [
+            "to add them up and compare options",
+            "otherwise the totals can't be weighed"
+          ]
+        },
+        {
+          "prompt": "Give one reason it is hard to put a price on a human life, as cost-benefit studies try to.",
+          "keyIdeas": [
+            "some values may not be comparable on one scale",
+            "it treats people as numbers to be traded off"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "rights-objection",
+      "source": "Lecture 2, Queen v Dudley and Stephens",
+      "checks": [
+        {
+          "prompt": "Shipwrecked sailors kill and eat the weakest crew member to survive. How could a utilitarian defend this, and what is the rights objection?",
+          "keyIdeas": [
+            "more survive, so the total is greater",
+            "killing an innocent person violates his rights whatever the total"
+          ]
+        },
+        {
+          "prompt": "Why does the objection get stronger if the victim had no say in it?",
+          "keyIdeas": [
+            "consent is missing",
+            "using someone merely as a means to others' ends"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "higher-pleasures",
+      "source": "Lecture 4",
+      "checks": [
+        {
+          "prompt": "How does Mill decide which of two pleasures is higher?",
+          "keyIdeas": [
+            "ask people who have experienced both",
+            "the one they prefer, even with less of it, is higher"
+          ]
+        },
+        {
+          "prompt": "Why does this move Mill away from Bentham's simple addition?",
+          "keyIdeas": [
+            "quality counts, not only quantity",
+            "some pleasures are worth more per unit"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "mill-on-justice",
+      "source": "Lecture 4",
+      "checks": [
+        {
+          "prompt": "Why does Mill think respecting rights usually produces the most happiness over time?",
+          "keyIdeas": [
+            "security and trust are basic to everyone's wellbeing",
+            "breaking rights for short-term gain causes wider harm later"
+          ]
+        },
+        {
+          "prompt": "Does Mill's answer fully meet the rights objection? Give one reason it might not.",
+          "keyIdeas": [
+            "rights still depend on the totals",
+            "a case could arise where violating a right really maximises utility"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "defend-a-verdict",
+      "checks": [
+        {
+          "prompt": "A hospital could save five patients by taking organs from one healthy visitor. What does a simple utilitarian say, how would Mill reply, and what do you think?",
+          "keyIdeas": [
+            "simple totals favour taking the organs",
+            "Mill: the long-run harm to trust and security outweighs it",
+            "a defended personal verdict"
+          ]
+        },
+        {
+          "prompt": "Name one strength and one weakness of judging actions only by their consequences.",
+          "keyIdeas": [
+            "strength: impartial and counts everyone's welfare",
+            "weakness: can override rights or ignore how outcomes come about"
+          ]
+        }
+      ]
+    }
+  ]
+}

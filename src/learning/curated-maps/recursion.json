@@ -1,0 +1,225 @@
+{
+  "topic": "Recursion",
+  "field": "computer science",
+  "source": {
+    "course": "Harvard CS50x, Week 3: Algorithms",
+    "url": "https://cs50.harvard.edu/x/",
+    "license": "CC BY-NC-SA 4.0 (structure aligned only; no course text copied)"
+  },
+  "map": {
+    "goal": "Write and trace recursive functions",
+    "rooms": [
+      {
+        "id": "base-case",
+        "title": "Base case",
+        "canDo": "Name the case where a recursion stops, and say why it must exist"
+      },
+      {
+        "id": "recursive-step",
+        "title": "Recursive step",
+        "canDo": "Shrink a problem into a smaller case of the same problem"
+      },
+      {
+        "id": "call-stack",
+        "title": "Call stack",
+        "canDo": "Trace the calls a recursion makes and the order they return in"
+      },
+      {
+        "id": "infinite-recursion",
+        "title": "Infinite recursion",
+        "canDo": "Explain why a missing or unreachable base case crashes the program"
+      },
+      {
+        "id": "recursion-vs-loop",
+        "title": "Recursion and loops",
+        "canDo": "Rewrite a simple recursion as a loop, and say when each fits better"
+      },
+      {
+        "id": "merge-sort",
+        "title": "Merge sort",
+        "canDo": "Explain how merge sort splits and merges, and why it takes about n log n steps"
+      },
+      {
+        "id": "write-recursion",
+        "title": "Write a recursion",
+        "canDo": "Write and defend a recursive function for a new problem",
+        "goal": true
+      }
+    ],
+    "doors": [
+      {
+        "from": "base-case",
+        "to": "recursive-step"
+      },
+      {
+        "from": "recursive-step",
+        "to": "call-stack"
+      },
+      {
+        "from": "call-stack",
+        "to": "infinite-recursion"
+      },
+      {
+        "from": "recursive-step",
+        "to": "recursion-vs-loop"
+      },
+      {
+        "from": "call-stack",
+        "to": "merge-sort"
+      },
+      {
+        "from": "infinite-recursion",
+        "to": "write-recursion"
+      },
+      {
+        "from": "recursion-vs-loop",
+        "to": "write-recursion"
+      },
+      {
+        "from": "merge-sort",
+        "to": "write-recursion"
+      }
+    ]
+  },
+  "rooms": [
+    {
+      "room": "base-case",
+      "source": "Week 3, recursion",
+      "checks": [
+        {
+          "prompt": "A function counts down from n by calling itself with n - 1. What must it check first, and what happens if it doesn't?",
+          "keyIdeas": [
+            "stops at a smallest case such as n == 0",
+            "without it the calls never end"
+          ]
+        },
+        {
+          "prompt": "For a recursive function that sums a list, what is the simplest list it can answer without calling itself, and what does it return?",
+          "keyIdeas": [
+            "the empty list",
+            "returns 0"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "recursive-step",
+      "source": "Week 3, recursion",
+      "checks": [
+        {
+          "prompt": "How can you describe the factorial of 5 using the factorial of a smaller number?",
+          "keyIdeas": [
+            "5! = 5 x 4!",
+            "each call works on a smaller input"
+          ]
+        },
+        {
+          "prompt": "To reverse a string recursively, what smaller problem would you solve first, and how do you use its answer?",
+          "keyIdeas": [
+            "reverse the rest of the string",
+            "put the first character at the end"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "call-stack",
+      "source": "Week 3, recursion; Week 4, memory",
+      "checks": [
+        {
+          "prompt": "A function f(n) prints n, then calls f(n - 1), and stops at 0. What does f(3) print, in order?",
+          "keyIdeas": [
+            "3 2 1",
+            "each call runs before the one after it returns"
+          ]
+        },
+        {
+          "prompt": "If f(n) calls f(n - 1) first and prints n afterwards, what does f(3) print, and why is the order different?",
+          "keyIdeas": [
+            "1 2 3",
+            "printing happens as the calls return, last call first"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "infinite-recursion",
+      "source": "Week 3, recursion; Week 4, memory",
+      "checks": [
+        {
+          "prompt": "A function calls itself with n + 1 and stops at n == 0. What happens when you call it with 5, and why?",
+          "keyIdeas": [
+            "n never reaches 0",
+            "calls pile up until the stack runs out of memory"
+          ]
+        },
+        {
+          "prompt": "Why does each unfinished call use memory, and what is the crash called when there are too many?",
+          "keyIdeas": [
+            "each call keeps its own frame on the stack until it returns",
+            "stack overflow"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "recursion-vs-loop",
+      "source": "Week 3, recursion",
+      "checks": [
+        {
+          "prompt": "How would you compute the sum 1 + 2 + ... + n with a loop instead of recursion?",
+          "keyIdeas": [
+            "a running total",
+            "loop from 1 to n"
+          ]
+        },
+        {
+          "prompt": "Name one problem where recursion is more natural than a loop, and say why.",
+          "keyIdeas": [
+            "tree or nested structure, or divide and conquer",
+            "the problem contains smaller copies of itself"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "merge-sort",
+      "source": "Week 3, algorithms",
+      "checks": [
+        {
+          "prompt": "Describe what merge sort does to the list [5, 2, 4, 1] step by step.",
+          "keyIdeas": [
+            "split into halves until single items",
+            "merge sorted halves back in order"
+          ]
+        },
+        {
+          "prompt": "Why is merge sort faster than selection sort on a large list?",
+          "keyIdeas": [
+            "halving gives about log n levels",
+            "each level does about n work, so n log n versus n squared"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "write-recursion",
+      "checks": [
+        {
+          "prompt": "Write a recursive function that counts how many times a letter appears in a string, and explain why it stops.",
+          "keyIdeas": [
+            "base case: empty string returns 0",
+            "recursive step: check the first letter and recurse on the rest"
+          ]
+        },
+        {
+          "prompt": "Someone says recursion is always slower than a loop. When are they right, and when does it not matter?",
+          "keyIdeas": [
+            "call overhead and stack use make it slower or riskier for deep recursion",
+            "for divide and conquer the algorithm matters more than the calls"
+          ]
+        }
+      ]
+    }
+  ]
+}
