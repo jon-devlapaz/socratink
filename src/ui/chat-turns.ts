@@ -263,7 +263,7 @@ export function learnerWordsFromHistory(
 	return words;
 }
 
-/** The question a journal entry answered, in one plain line. The journal shows two lines of it, so it
+/** The question a journal entry answered, in one plain line. The journal shows it whole, so it
  * keeps only the asking part: the card's own prompt when there is one, else the last bold span that asks
  * something, else the tutor's last paragraph that asks something (or its last paragraph). Feedback before it, code and the ASCII skill map stay out. */
 function plainQuestion(text: string, prompt?: string): string {

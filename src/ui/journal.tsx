@@ -71,7 +71,8 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 			{journal && !roomId && journal.other.length > 0 && (
 				<section className="journal-room" aria-labelledby="journal-other">
 					<h3 id="journal-other">Other things you wrote</h3>
-					<ol className="journal-entries">{journal.other.map((entry) => <JournalEntry key={entry.submissionId} entry={entry} />)}</ol>
+					<ol className="journal-entries">{journal.other.map((entry, index) =>
+						<JournalEntry key={entry.submissionId} entry={entry} repeatsTime={sameTime(entry, journal.other[index - 1])} />)}</ol>
 				</section>
 			)}
 		</div>
@@ -93,7 +94,8 @@ function JournalRoom({ room, titled, onPractice }: { room: Room; titled: boolean
 					))}
 				</div>
 			)}
-			<ol className="journal-entries">{room.entries.map((entry) => <JournalEntry key={entry.submissionId} entry={entry} />)}</ol>
+			<ol className="journal-entries">{room.entries.map((entry, index) =>
+				<JournalEntry key={entry.submissionId} entry={entry} repeatsTime={sameTime(entry, room.entries[index - 1])} />)}</ol>
 			{room.due && (
 				<div className="journal-due">
 					<p className="skill-map-quiet">Worth trying again from memory, before you reread anything here.</p>
@@ -112,13 +114,15 @@ function JournalRoom({ room, titled, onPractice }: { room: Room; titled: boolean
 	);
 }
 
-function JournalEntry({ entry }: { entry: Entry }) {
+/** An entry shows its time only when it differs from the one before, so a sitting reads as one time. */
+function JournalEntry({ entry, repeatsTime }: { entry: Entry; repeatsTime: boolean }) {
 	const { note } = entry;
+	const at = repeatsTime ? undefined : entry.at;
 	return (
 		<li className="journal-entry" data-mark={note?.mark}>
-			{(entry.at || entry.question) && (
+			{(at || entry.question) && (
 				<p className="journal-asked">
-					{entry.at && <time dateTime={entry.at}>{usedLabel(entry.at)}</time>}
+					{at && <time dateTime={at}>{usedLabel(at)}</time>}
 					{entry.question && <span className="journal-question">{entry.question}</span>}
 				</p>
 			)}
@@ -126,12 +130,16 @@ function JournalEntry({ entry }: { entry: Entry }) {
 			{note && (
 				<aside className="journal-note">
 					<span>{sentence(markWords[note.mark])}</span>
-					{note.missing && <span> Missing: {note.missing}</span>}
+					{note.missing && <span> What tripped you up: {note.missing}</span>}
 					{note.fixedAt && <span> You were sure here. You fixed it {fixedLabel(note.fixedAt)}.</span>}
 				</aside>
 			)}
 		</li>
 	);
+}
+
+function sameTime(entry: Entry, before: Entry | undefined): boolean {
+	return Boolean(entry.at && before?.at && usedLabel(entry.at) === usedLabel(before.at));
 }
 
 function sentence(words: string): string {

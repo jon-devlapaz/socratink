@@ -97,6 +97,7 @@ test('the growth pair needs two answers without help at least 12 hours apart', (
 	assert.deepEqual([growth.first.words, growth.latest.words], ['answer 0', 'answer 2'], 'a helped answer is never one of the pair');
 	const placed = checksFor([{ kind: 'placement', unprompted: false, result: 'partial' }, { result: 'correct', hours: 26 }]);
 	assert.equal(room(journal(placed, said(2)), 'base-case').growth, undefined, 'a placement from the opener is not an answer');
+	assert.equal(room(journal(placed, said(2)), 'base-case').entries[0].at, undefined, 'a placement is stamped when the map is drawn, so it shows no time');
 });
 
 test('a room is due once its next check has come', () => {

@@ -155,7 +155,10 @@ a:not(.turn-markdown a) {
 	.feedback-actions button,
 	#history-start,
 	#history-close,
-	#history-retry
+	#history-retry,
+	#journal-close,
+	#journal-retry,
+	.journal-try
 ):focus-visible,
 .questionnaire-choice:has(:focus-visible) .questionnaire-choice-label {
 	text-decoration: underline;

@@ -70,13 +70,9 @@
 	font-size: 0.85rem;
 }
 
-/* The question is context, not the text: two lines at most. */
+/* The question is context, not the text: quiet, but whole, so the learner can reread what they answered. */
 .journal-question {
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-	overflow: hidden;
+	overflow-wrap: anywhere;
 }
 
 .journal-words {
