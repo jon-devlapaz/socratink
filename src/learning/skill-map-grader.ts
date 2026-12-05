@@ -1,3 +1,4 @@
+import { steeringPrefix } from '../config/chat-message.ts';
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
 import { drawMap, recordCheck, type Check, type CheckSource, type RoomReveal, type SkillMap } from './skill-map.ts';
 
@@ -12,6 +13,8 @@ export type GradeContext = {
 	question: string; answer: string; submissionId: string; callId: string; turn: number; at: string;
 	/** The learner pressed the card's I don't know. A typed "I don't know" is found from the answer itself. */
 	dontKnow?: boolean;
+	/** The learner pressed the card's Hint: a request for help, not an answer. */
+	askedHint?: boolean;
 	/** The model the grader asks; stamped on the check with the grader version. */
 	model?: string;
 	/** Code's own view of help before the answer, stored on the check unchanged. */
@@ -20,20 +23,43 @@ export type GradeContext = {
 
 /** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
  * gradeAnswer changes how answers are judged; a test pins the prompt to this version. */
-export const graderVersion = 'grade-2026-12-01';
+export const graderVersion = 'grade-2026-12-04';
 /** Names the map drafter's prompt on the placement checks it makes, as graderVersion does for grades. */
 export const drafterVersion = 'draft-2026-12-01';
 
 /** A whole message that only says the learner doesn't know or gives up. An attempt alongside it,
  * such as "I don't know, maybe it stops at zero?", is an answer and is graded as one. */
 export function saysDontKnow(answer: string): boolean {
-	const words = answer.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/gu, ' ');
+	const words = normalized(answer);
 	return /^(?:(?:honestly|sorry|um+|hmm+|uh+|no|ok|okay) )*(?:i (?:really |honestly )?(?:dont|do not) know|i (?:really )?(?:have )?no (?:idea|clue)|no (?:idea|clue)|idk|dunno|i give up|im stuck|i am stuck|not sure|im not sure|i am not sure|i cant remember|i dont remember)(?: (?:sorry|honestly|at all|tbh|anymore|what is it|whats the answer|can you tell me|this one|here|yet))*$/u.test(words);
+}
+
+const acknowledgement = /^(?:(?:ok|okay|k|kk|cool|great|nice|thanks|thank you|thx|ty|got it|gotcha|i see|ah|oh|makes sense|that makes sense|alright|all right|hi|hello|hey|lol|haha|wow|awesome|perfect|sounds good|go on|go ahead|continue|next|lets go|lets do it|ready|im ready|i am ready|please|pls) ?)+$/u;
+const helpRequest = /^(?:(?:can|could|would|will) you (?:please )?(?:give|explain|tell|show|repeat|rephrase|remind|help|walk|say)|(?:please )?(?:give|show) me (?:a |an |another )?(?:hint|clue|example)|(?:a |another )?(?:hint|clue)(?: please)?$|show (?:me )?(?:my )?(?:progress|map)|what do you mean|what does that mean|say that again|repeat that|(?:can we |lets )?(?:skip|move on|next question)|just tell me(?: the answer| it)?$|tell me the answer|whats the answer|what is the answer)\b/u;
+const attempt = /\b(?:because|since|i think|i guess|i believe|maybe|probably|so it|is it|does it|it is|its|would be|equals?)\b/u;
+
+/** A message that is plainly not an answer, found by code before any model call: steering, a press of
+ * the card's Hint, a bare acknowledgement or greeting, or a short request for help or to move on with
+ * no attempt in it. Anything else, a question of the learner's own included, still goes to the grader,
+ * whose own skip stays the second filter. "I don't know" is an answer here: it is graded wrong (#290 decision 3). */
+export function isNonAnswer(answer: string, options: { askedHint?: boolean } = {}): boolean {
+	if (options.askedHint) return true;
+	if (answer.startsWith(questionnaireAnswerPrefix)) return false;
+	if (answer.startsWith(steeringPrefix)) return true;
+	const words = normalized(answer);
+	if (!words) return true;
+	if (acknowledgement.test(words)) return true;
+	return words.split(' ').length <= 12 && helpRequest.test(words) && !attempt.test(words);
+}
+
+function normalized(text: string): string {
+	return text.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/gu, ' ');
 }
 export type Grade = { ok: true; check: Check; attempts: number } | { ok: true; skipped: true; attempts: number }
 	| { ok: false; problems: string[]; attempts: number };
 
-export function graderPrompt(map: SkillMap, question: string, answer: string): string {
+/** `revealed`: the tutor marked its message as a reveal, so the grader also names the room that help is about. */
+export function graderPrompt(map: SkillMap, question: string, answer: string, revealed = false): string {
 	const card = answer.startsWith(questionnaireAnswerPrefix);
 	return `You grade one learner answer for a tutoring app. Reply with one JSON object and nothing else.
 If the learner's message does not try to answer a question about the subject (a greeting, a request, a question of their own, a choice of topic), reply {"skip": true}.
@@ -57,7 +83,7 @@ Fields:
 - unprompted: true unless the tutor's message already named the idea the answer gives.
 - aided: true if the tutor's message gave a hint, an example of the answer or the answer itself.
 - result: correct, partial or wrong. Judge the content, not the confidence of the wording.
-${card ? '- reasoned: true if the learner wrote reasoning for the choice and it is sound.\n' : ''}- misconception: only when result is wrong or partial and a clear wrong idea shows, that idea in your own words, at most 140 characters.
+${card ? '- reasoned: true if the learner wrote reasoning for the choice and it is sound.\n' : ''}${revealed ? '- helpRoomId: the tutor marked its message as giving a hint, an example or an answer. The id of the one room that help is about, which can differ from the room of the answer.\n' : ''}- misconception: only when result is wrong or partial and a clear wrong idea shows, that idea in your own words, at most 140 characters.
 Add no other fields.`;
 }
 
@@ -69,9 +95,15 @@ export function parseGrade(reply: string): unknown {
 	try { return JSON.parse(reply.slice(start, end + 1)); } catch { return undefined; }
 }
 
-/** Grades an answer; on a reply that fails validation, asks once more with the problems named. */
+/** Grades an answer; on a reply that fails validation, asks once more with the problems named. A message
+ * that code finds is no answer is skipped with no model call (attempts 0). When the question carried a
+ * reveal with no room (`reveals` at the turn before the answer), the grader names the room of that help,
+ * and the reveal counts as help on that room only. */
 export async function gradeAnswer(complete: Complete, context: GradeContext): Promise<Grade> {
-	const prompt = graderPrompt(context.map, context.question, context.answer);
+	if (isNonAnswer(context.answer, { askedHint: context.askedHint })) return { ok: true, skipped: true, attempts: 0 };
+	const questionTurn = context.turn - 1;
+	const revealed = context.reveals.some((reveal) => reveal.turn === questionTurn && reveal.roomId === undefined);
+	const prompt = graderPrompt(context.map, context.question, context.answer, revealed);
 	const response = context.answer.startsWith(questionnaireAnswerPrefix) ? 'card' : 'free';
 	const dontKnow = context.dontKnow === true || saysDontKnow(context.answer);
 	let problems: string[] = [];
@@ -85,12 +117,19 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 		}
 		if ((parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
 		// Code knows "I don't know" better than the model: it is wrong, names no misconception, and never lowers a level.
-		const input: Record<string, unknown> = { ...parsed, response };
+		const { helpRoomId, ...input }: Record<string, unknown> = { ...parsed, response };
+		if (revealed && typeof helpRoomId !== 'string') {
+			problems = ['helpRoomId must name the room the tutor\'s help was about.'];
+			continue;
+		}
 		if (dontKnow) {
 			delete input.misconception;
 			Object.assign(input, { result: 'wrong', dontKnow: true });
 		}
-		const judged = recordCheck(input, { map: context.map, checks: context.checks, reveals: context.reveals,
+		const reveals = revealed ? context.reveals.map((reveal) => reveal.turn === questionTurn && reveal.roomId === undefined
+			? { roomId: helpRoomId as string, turn: questionTurn } : reveal) : context.reveals;
+		const judged = recordCheck(input, { map: context.map, checks: context.checks, reveals,
+			...(revealed ? { helpRoomId: helpRoomId as string } : {}),
 			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at,
 			...(context.model ? { by: { grader: graderVersion, model: context.model } satisfies CheckSource } : {}),
 			...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp }) });

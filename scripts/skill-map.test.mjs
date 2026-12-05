@@ -259,7 +259,17 @@ describe('deriveMap: level evidence', () => {
 			'a question on another room came between, past the window');
 	});
 
-	it('a failed review lowers the level one step', () => {
+	it('a check that names the room of a reveal keeps that room helped, with no reveals passed', () => {
+		// The map page derives from stored checks only; the grader stored the hint's room on the answer after it.
+		const placed = check('base-case', 1, { kind: 'placement' });
+		const elsewhere = check('call-stack', 3, { helpRoomId: 'base-case' });
+		const after = [check('base-case', 4, { unprompted: false }), check('base-case', 5)];
+		assert.equal(level([placed, elsewhere, ...after]), 3, 'answers just after a base-case hint lean on it');
+		assert.equal(level([placed, check('call-stack', 3), ...after]), 4, 'with no hint they count');
+		assert.equal(room(deriveMap(map(), [elsewhere], []), 'base-case').helped, true);
+	});
+
+		it('a failed review lowers the level one step', () => {
 		const placed = check('base-case', 1, { kind: 'placement' });
 		const reached = [placed, check('base-case', 2), check('base-case', 3)];
 		assert.equal(level(reached), 4);

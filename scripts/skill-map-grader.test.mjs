@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createHash } from 'node:crypto';
-import { draftMap, gradeAnswer, graderPrompt, graderVersion, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
+import { draftMap, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
+import { steeringPrefix } from '../src/config/chat-message.ts';
 
 const drawn = drawMap({
 	goal: 'Write recursive functions',
@@ -48,9 +49,10 @@ describe('skill map grader', () => {
 	});
 
 	it('pins the prompt to its version: change graderVersion with any change to the prompt', () => {
-		const prompt = graderPrompt(map, '{question}', '{answer}') + graderPrompt(map, '{question}', `${questionnaireAnswerPrefix}{answer}`);
+		const prompt = graderPrompt(map, '{question}', '{answer}') + graderPrompt(map, '{question}', `${questionnaireAnswerPrefix}{answer}`)
+			+ graderPrompt(map, '{question}', '{answer}', true);
 		const digest = createHash('sha256').update(prompt).digest('hex').slice(0, 12);
-		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-01', digest: '012f67b7d7c0' });
+		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-04', digest: '6ae7c4023e72' });
 	});
 
 	it('reads a JSON object inside a fenced reply', () => {
@@ -92,6 +94,46 @@ describe('skill map grader', () => {
 	it('skips a message that is not an answer', async () => {
 		const grade = await gradeAnswer(async () => '{"skip": true}', context('Can we do loops instead?'));
 		assert.deepEqual(grade, { ok: true, skipped: true, attempts: 1 });
+	});
+
+	it('code skips a plain non-answer before any model call', async () => {
+		for (const said of ['ok thanks!', 'Got it, thanks', 'Cool.', 'hi', 'Makes sense', "I'm ready", '   ',
+			'Can you explain that again?', 'Could you give me a hint?', 'hint please', 'Another hint', 'What do you mean?',
+			"Let's move on", 'next question', 'Just tell me the answer', `${steeringPrefix} smaller step.`]) {
+			assert.equal(isNonAnswer(said), true, said);
+		}
+		for (const said of ['It stops at the base case.', 'yes', 'no', 'Right', 'Sure, it returns 1', "I don't know.",
+			'Is it because the base case returns 1?', 'Can you tell me if it is the base case?', 'Could you explain why it is 1? I think it stops there.',
+			'just tell me if im right: it stops at zero', `${questionnaireAnswerPrefix} b`, 'What is a base case?']) {
+			assert.equal(isNonAnswer(said), false, said);
+		}
+		assert.equal(isNonAnswer('It stops at the base case.', { askedHint: true }), true, 'the card\'s Hint button');
+		let calls = 0;
+		assert.deepEqual(await gradeAnswer(async () => { calls += 1; return JSON.stringify(valid); }, context('ok thanks')),
+			{ ok: true, skipped: true, attempts: 0 });
+		assert.deepEqual(await gradeAnswer(async () => { calls += 1; return JSON.stringify(valid); }, { ...context('Asked for a hint.'), askedHint: true }),
+			{ ok: true, skipped: true, attempts: 0 });
+		assert.equal(calls, 0);
+	});
+
+	it('names the room of a marked reveal, and the reveal helps only that room', async () => {
+		const revealed = { ...context(), turn: 3, reveals: [{ turn: 2 }] };
+		assert.doesNotMatch(graderPrompt(map, 'Q', 'A'), /helpRoomId/);
+		const prompts = [];
+		const elsewhere = await gradeAnswer(async (prompt) => { prompts.push(prompt); return JSON.stringify({ ...valid, helpRoomId: 'call-stack' }); }, revealed);
+		assert.match(prompts[0], /helpRoomId: the tutor marked its message/);
+		assert.deepEqual([elsewhere.check.helpRoomId, elsewhere.check.aided, elsewhere.check.unprompted], ['call-stack', false, true],
+			'a hint on the call stack does not make a base-case answer aided');
+		const same = await gradeAnswer(async () => JSON.stringify({ ...valid, helpRoomId: 'base-case' }), revealed);
+		assert.deepEqual([same.check.helpRoomId, same.check.aided, same.check.unprompted], ['base-case', true, false]);
+		const older = await gradeAnswer(async () => JSON.stringify({ ...valid, helpRoomId: 'base-case' }), { ...revealed, reveals: [{ turn: 1 }] });
+		assert.equal(older.check.helpRoomId, undefined, 'a reveal before the question is not asked about');
+		const replies = [JSON.stringify(valid), JSON.stringify({ ...valid, helpRoomId: 'nowhere' }), JSON.stringify({ ...valid, helpRoomId: 'base-case' })];
+		const retried = [];
+		const missing = await gradeAnswer(async (prompt) => { retried.push(prompt); return replies.shift(); }, revealed);
+		assert.equal(missing.ok, false, 'no room, then a room not on the map');
+		assert.match(retried[1], /helpRoomId must name the room/);
+		assert.match(missing.problems.join(' '), /"nowhere" is not a room on the map/);
 	});
 
 	it('drafts a first map, retrying once on a map the rules reject', async () => {

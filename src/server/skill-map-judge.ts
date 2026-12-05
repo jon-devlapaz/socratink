@@ -18,7 +18,8 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
  *   skill map with other subskills than its last one re-draws it, as when the learner asked to change
  *   the plan. The same subskills at new levels are a level change: the answer is graded and the map
  *   stays, so rooms do not move or get renamed under the learner.
- * - After that, each answer is graded against the tutor message it answers.
+ * - After that, each answer is graded against the tutor message it answers. A message code finds is no
+ *   answer (isNonAnswer: steering, a Hint press, a bare "ok thanks", a short request) skips the model call.
  * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
  *   map from its first answer and never draws one; its checks stay under its own conversation.
  * Learner text goes only to the conversation's own model. */
@@ -79,7 +80,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const own = await store.checks(conversationId, [owner]);
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
-		question: questionOf(question), answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown',
+		question: questionOf(question), answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		seenHelp: sawHelp({ text: question.text, revealed: revealed(question) }) });
 	if (!graded.ok) return { grade: 'failed' };
@@ -103,7 +104,8 @@ function subskillsOf(text: string): string {
 }
 
 /** Every tutor reply before learner turn `index` that marked a reveal, at the turn it answered. The tutor
- * names no room when it marks one, so each counts as help on whatever room the next answers are about. */
+ * names no room when it marks one; the grader names it when it grades the answer to that reply, and the
+ * check keeps it (`helpRoomId`), so later grades and the map page read the room from stored checks. */
 function revealsBefore(snapshot: Snapshot, index: number, replyTo: (id: string) => ProductMessage | undefined): RoomReveal[] {
 	return snapshot.submissions.slice(0, index).flatMap((entry, turn) => revealed(replyTo(entry.id)) ? [{ turn }] : []);
 }
