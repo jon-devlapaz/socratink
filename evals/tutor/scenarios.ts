@@ -9,7 +9,7 @@ import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswe
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean;
 	/** The teaching step Socratink's code asked for on this turn, if any. */
-	codeStep?: 'recheck' | 'due-check' };
+	codeStep?: 'recheck' | 'due-check' | 'curated-start' };
 /** Asks a model to write the learner's next message. */
 export type AskLearner = (prompt: string) => Promise<string>;
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };

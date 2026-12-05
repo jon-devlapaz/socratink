@@ -1,5 +1,12 @@
 {
   "topic": "Base rates and test results",
+  "aliases": [
+    "base rate",
+    "base-rate",
+    "bayes",
+    "false positive",
+    "screening test"
+  ],
   "field": "psychology",
   "source": {
     "course": "Open Yale Courses PSYC 110, Introduction to Psychology (Paul Bloom), Lecture 10: Evolution, Emotion, and Reason: Evolution and Rationality; counting method from Gigerenzer and Hoffrage (1995); base-rate neglect from Tversky and Kahneman",

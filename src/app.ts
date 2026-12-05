@@ -16,7 +16,9 @@ const target = resolveDatabaseTarget(process.env);
 const inference = createInference({ operator: () => resolveChatModel(process.env), baseline: () => resolveBaselineModel(process.env) });
 // Off unless SOCRATINK_SKILL_MAP=1: each judged turn costs extra model calls (#290 slice 2).
 const skillMap = process.env.SOCRATINK_SKILL_MAP === '1' ? createSkillMapStore(target) : undefined;
-const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged });
+// Off unless SOCRATINK_CURATED_MAPS=1 (with skill maps on): a curated topic starts on its hand-made map.
+const curatedMaps = process.env.SOCRATINK_CURATED_MAPS === '1';
+const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps });
 const chat = new Hono();
 
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId));

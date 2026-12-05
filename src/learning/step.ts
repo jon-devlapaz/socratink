@@ -4,9 +4,11 @@ import { parseRevealDefinition, revealToolName, type RevealDefinition } from '..
 import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
 
 /** A teaching move code owns: the tutor writes the words, code says when (code-mode slice 1).
- * `due-check`: the session opens on a map room whose spaced check is due (decide.ts), so the first reply asks it unaided. */
+ * `due-check`: the session opens on a map room whose spaced check is due (decide.ts), so the first reply asks it unaided.
+ * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens. */
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
-export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string };
+export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string }
+	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -72,6 +74,11 @@ export function stepNote(step: Step): string {
 		return `Socratink step: the learner's check on "${step.title.replace(/\s+/g, ' ').slice(0, 120)}" is due today.${goal} `
 			+ 'Make this reply one unaided question on that idea that they can answer in a few sentences: no explanation, no reminder, no clue, no choices card. '
 			+ 'Do not teach before they answer. Never mention this note.';
+	}
+	if (step.kind === 'curated-start') {
+		return `Socratink step: "${step.topic}" uses a fixed course map, and Socratink shows it to the learner. Its rooms, in order: ${step.rooms.join('; ')}. `
+			+ `Start in the first room, "${step.roomTitle}". In one or two sentences say you will start with one question to see where they stand, then ask exactly this question: "${step.question}" `
+			+ 'Ask nothing else, run no diagnostic of your own, and do not render a skill map. Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
 	return `Socratink step: a re-check is due on the idea you explained ${step.turnsAgo} learner messages ago${idea}. `

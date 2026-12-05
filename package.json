@@ -32,7 +32,7 @@
 		"test:sign-in": "node --test scripts/sign-in-return.test.mjs scripts/login-provider-focus.test.mjs",
 		"test:auth-db": "node --test scripts/auth-db.test.mjs",
 		"test:conversation-index": "node --test scripts/conversation-index.test.mjs",
-		"test:skill-map": "node --test scripts/skill-map.test.mjs scripts/skill-map-store.test.mjs scripts/skill-map-grader.test.mjs scripts/skill-map-judge.test.mjs scripts/skill-map-engine.test.mjs scripts/skill-map-view.test.mjs scripts/journal-view.test.mjs scripts/north-star.test.mjs scripts/due-check.test.mjs scripts/curated-maps.test.mjs",
+		"test:skill-map": "node --test scripts/skill-map.test.mjs scripts/skill-map-store.test.mjs scripts/skill-map-grader.test.mjs scripts/skill-map-judge.test.mjs scripts/skill-map-engine.test.mjs scripts/skill-map-view.test.mjs scripts/journal-view.test.mjs scripts/north-star.test.mjs scripts/due-check.test.mjs scripts/curated-start.test.mjs scripts/curated-maps.test.mjs",
 		"test:guest-turns": "node --test scripts/guest-turns.test.mjs",
 		"test:oauth": "node --test scripts/oauth.test.mjs",
 		"test:questionnaire": "node --test scripts/questionnaire-ui.test.mjs",

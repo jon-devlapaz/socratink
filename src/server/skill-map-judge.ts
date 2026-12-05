@@ -1,5 +1,6 @@
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
+import { isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp } from '../learning/seen-help.ts';
@@ -54,7 +55,9 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const shown = replyTo(submissionId)?.text ?? '';
 	const replanned = previousMap ? showsSkillMap(shown) && subskillsOf(shown) !== subskillsOf(lastShownMap(snapshot, index, replyTo))
 		: showsSkillMap(shown);
-	if (!linked && proposal && index >= 1 && (overdue || replanned)) {
+	// A curated map (curated-start.ts) is fixed: a text map in the tutor's reply never re-draws it.
+	const fixed = previousMap !== undefined && isCurated(previousMap);
+	if (!linked && !fixed && proposal && index >= 1 && (overdue || replanned)) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
 		const drafted = await draftMap(complete, exchanges, previousMap);
 		if (!drafted.ok) return { map: 'failed' };

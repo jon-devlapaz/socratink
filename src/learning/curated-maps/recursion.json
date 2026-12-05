@@ -1,5 +1,9 @@
 {
   "topic": "Recursion",
+  "aliases": [
+    "recursion",
+    "recursive"
+  ],
   "field": "computer science",
   "source": {
     "course": "Harvard CS50x, Week 3: Algorithms",

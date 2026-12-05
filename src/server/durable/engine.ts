@@ -11,6 +11,7 @@ import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts'
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { nextStep, type Step } from '../../learning/step.ts';
+import { curatedStartStep } from '../curated-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
@@ -174,7 +175,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				const step = state.submissions.length === 0 && options.skillMap
-					? await openingStep(options.skillMap, id) : nextStep(state, { text, cardHelp, tryOnceMore });
+					? await openingStep(options.skillMap, id, text, options.curatedMaps === true) : nextStep(state, { text, cardHelp, tryOnceMore });
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
 					entry: { kind: inputKind, data: { requestId, revealConsent: true,
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}),
@@ -292,12 +293,13 @@ function bestEffort(hook: () => void) {
 
 const openingStepMs = 2_000;
 
-/** A due map check opens the conversation (due-check.ts). It runs while the conversation is claimed, so it is
+/** A due map check (due-check.ts) or, with curated maps on, a curated topic's first question (curated-start.ts) opens the conversation. It runs while the conversation is claimed, so it is
  * bounded, and a slow or failed map read starts the conversation as it would without one. */
-async function openingStep(store: SkillMapStore, id: string): Promise<Step | undefined> {
+async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean): Promise<Step | undefined> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, openingStepMs, undefined); });
-	try { return await Promise.race([dueCheckStep(store, id).catch(() => undefined), late]); } finally { clearTimeout(timer); }
+	const step = async () => await dueCheckStep(store, id) ?? (curated ? await curatedStartStep(store, id, text) : undefined);
+	try { return await Promise.race([step().catch(() => undefined), late]); } finally { clearTimeout(timer); }
 }
 
 /** The learner took a canceled turn back, so the tutor never reads its message
