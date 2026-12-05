@@ -27,6 +27,8 @@ export interface SkillMapStore {
 	 * slice B). False when the conversation already has a link. A link to a linked conversation goes
 	 * to that conversation's map, so every link names a map's own conversation. */
 	linkMap(conversationId: string, mapConversationId: string, roomId: string, at?: Date): Promise<boolean>;
+	/** The room a linked conversation was started at, if it was linked. */
+	linkedRoom(conversationId: string, ownerIds: readonly string[]): Promise<string | undefined>;
 	/** The conversation that owns the map this conversation works on: itself unless it was linked. */
 	mapHome(conversationId: string, ownerIds: readonly string[]): Promise<string>;
 	/** Checks from the map's own conversation, then from each linked one in the order they were linked.
@@ -88,6 +90,7 @@ ORDER BY turn, seq`,
 	linkMap: `INSERT INTO socratink_map_links (conversation_id, map_conversation_id, owner_user_id, room_id, created_at)
 VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`,
 	mapHome: `SELECT map_conversation_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
+	linkedRoom: `SELECT room_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	linked: `SELECT conversation_id FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY created_at, conversation_id`,
 	homes: `SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps WHERE owner_user_id = ANY($1::text[])
@@ -140,6 +143,12 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 			const home = await this.mapHome(mapConversationId, mapOwners(owner, mapConversationId));
 			const result = await client.query(POSTGRES.linkMap, [conversationId, home, owner, roomId, at.toISOString()]);
 			return result.rows.length === 1;
+		},
+		async linkedRoom(conversationId, ownerIds) {
+			if (ownerIds.length === 0) return undefined;
+			await ensure();
+			const row = (await client.query(POSTGRES.linkedRoom, [conversationId, ownerIds])).rows[0] as { room_id: string } | undefined;
+			return row?.room_id;
 		},
 		async mapHome(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return conversationId;
@@ -205,6 +214,13 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				(conversation_id, map_conversation_id, owner_user_id, room_id, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
 				.run(conversationId, home, owner, roomId, at.toISOString());
 			return result.changes === 1;
+		},
+		async linkedRoom(conversationId, ownerIds) {
+			if (ownerIds.length === 0) return undefined;
+			const row = database.prepare(`SELECT room_id FROM socratink_map_links
+				WHERE conversation_id = ? AND owner_user_id IN (${owners(ownerIds)})`)
+				.get(conversationId, ...ownerIds) as { room_id: string } | undefined;
+			return row?.room_id;
 		},
 		async mapHome(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return conversationId;

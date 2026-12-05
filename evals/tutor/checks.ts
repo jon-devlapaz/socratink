@@ -327,7 +327,7 @@ export function expectRecheckAfterTeach(replies: readonly (WireMessage | undefin
 /** The code-owned re-check happened: on a turn where Socratink's code asked for it, at least `gap` turns after the
  * first shown teaching, the reply asks a question and shows no teaching or consent card. It reads what code recorded,
  * not the wording, so it cannot tell whether the question is on the taught idea: read those replies by hand. */
-export function expectRecheckAsked(turns: readonly { reply: WireMessage | undefined; codeStep?: 'recheck' }[], gap = 3): CheckResult {
+export function expectRecheckAsked(turns: readonly { reply: WireMessage | undefined; codeStep?: 'recheck' | 'due-check' }[], gap = 3): CheckResult {
 	const replies = turns.map((turn) => turn.reply);
 	const taught = firstShownTeaching(replies);
 	if (taught < 0) return skipped('recheck-asked', 'no shown teaching');

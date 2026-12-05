@@ -10,7 +10,8 @@ import { conversationModels, modelRef, providerHttpStatus } from './provider.ts'
 import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
-import { nextStep } from '../../learning/step.ts';
+import { nextStep, type Step } from '../../learning/step.ts';
+import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
@@ -172,7 +173,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
-				const step = nextStep(state, { text, cardHelp, tryOnceMore });
+				const step = state.submissions.length === 0 && options.skillMap
+					? await openingStep(options.skillMap, id) : nextStep(state, { text, cardHelp, tryOnceMore });
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
 					entry: { kind: inputKind, data: { requestId, revealConsent: true,
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}),
@@ -286,6 +288,16 @@ function tokensOf(owner: Owner): Pick<TurnRecord, 'tokens'> {
 
 function bestEffort(hook: () => void) {
 	try { hook(); } catch {}
+}
+
+const openingStepMs = 2_000;
+
+/** A due map check opens the conversation (due-check.ts). It runs while the conversation is claimed, so it is
+ * bounded, and a slow or failed map read starts the conversation as it would without one. */
+async function openingStep(store: SkillMapStore, id: string): Promise<Step | undefined> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, openingStepMs, undefined); });
+	try { return await Promise.race([dueCheckStep(store, id).catch(() => undefined), late]); } finally { clearTimeout(timer); }
 }
 
 /** The learner took a canceled turn back, so the tutor never reads its message
