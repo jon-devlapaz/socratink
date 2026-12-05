@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { feedbackToken } from '../config/feedback-client.ts';
 import { OpenSkillMap } from './chat-markdown.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
+import { Discovery } from './discovery.tsx';
 import { FeedbackDialog } from './feedback.tsx';
 import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -13,8 +14,11 @@ import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
+import type { LibraryEntry } from '../learning/curated-maps.ts';
+import { beginOpener, curatedHomeId } from '../learning/placement-view.ts';
 import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
-import { seedChatDraft } from './client/chat-draft.ts';
+import { seedChatDraft, seedChatSend } from './client/chat-draft.ts';
+import { fetchLibrary, saveCuratedMap, showPlainHome } from './client/discovery.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
@@ -60,6 +64,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	// A map the learner has not opened yet gets a quiet teal ring on the ink dot, until they open it.
 	const [mapSeen, setMapSeen] = useState(true);
 	const newMap = hasMap && !mapSeen;
+	// The curated maps Home lists; empty while the library is off.
+	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	const brand = useRef<HTMLButtonElement>(null);
 	const settingsTrigger = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
@@ -77,6 +83,17 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			mounted?.dispose();
 		};
 	}, [startChat]);
+	useEffect(() => {
+		if (!session) return;
+		// A conversation that opens by sending the learner's "Begin with" message never shows Home.
+		if (session.sendsOnArrival) {
+			const shown = setTimeout(showPlainHome, 2_000);
+			return () => clearTimeout(shown);
+		}
+		let active = true;
+		void fetchLibrary().then((found) => { if (active) setLibrary(found); });
+		return () => { active = false; };
+	}, [session]);
 	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
 	// The map keeps changing after it is drawn (each answer is judged beside the tutor), so keep looking.
 	useEffect(() => {
@@ -121,6 +138,19 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		const next = namespacedConversationId(session.user.userId, randomId());
 		try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
 		seedChatDraft(next, practiceOpener(view, room));
+		return session.switchConversation(next);
+	};
+	/** "Begin with" a room: the learner's copy of the curated map, a new conversation at that room, and
+	 * their opener sent for them, so the tutor's first turn is about the room. */
+	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number]) => {
+		if (!session) return false;
+		const home = curatedHomeId(session.user.userId, entry.id);
+		const next = namespacedConversationId(session.user.userId, randomId());
+		try {
+			await saveCuratedMap(home);
+			await linkSkillMap(next, home, room.id);
+		} catch { return false; }
+		seedChatSend(next, beginOpener(entry.topic, room));
 		return session.switchConversation(next);
 	};
 	const restoreFocus = () => brand.current?.focus();
@@ -183,7 +213,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					{railMap && <MapRail map={railMap.view} news={railMap.news} ready={newMap} onOpen={openMap} />}
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : undefined}>
-					<ConversationLayout {...content} />
+					<ConversationLayout {...content}
+						discovery={session && library.length > 0 ? <Discovery library={library} userId={session.user.userId} onBegin={begin} /> : undefined} />
 				</OpenSkillMap.Provider>
 			</div>
 			<MenuSheet

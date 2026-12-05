@@ -21,7 +21,7 @@ import {
 	announceChatTurnSettled,
 	watchChatTurnSettled,
 } from './client/conversation.ts';
-import { mountChatDraft, openQuestionDraft } from './client/chat-draft.ts';
+import { mountChatDraft, openQuestionDraft, takeSeededSend } from './client/chat-draft.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
 import { mountSoundCues } from './sound-cues.ts';
 import { attachTranscriptScroll } from './transcript-scroll.ts';
@@ -278,7 +278,8 @@ export function mountChatSurface(options: Readonly<{
 			document.body.classList.toggle('encounter-active', turns.length > 1);
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
 			document.body.classList.toggle('conversation-empty', nothingSaidYet);
-			input.placeholder = nothingSaidYet ? 'e.g. recursion, or why tides happen' : 'Your reply';
+			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
+			input.placeholder = nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();
 		};
@@ -512,9 +513,13 @@ export function mountChatSurface(options: Readonly<{
 		if (unsettled) await applyRequestState(await requests.recheck(), false);
 	}
 
-	void restoreConversation();
+	// "Begin with" a room seeded the learner's opener and their choice to send it (discovery.tsx).
+	const sendsOnArrival = takeSeededSend(conversation.id) && Boolean(input.value.trim());
+	void restoreConversation().then(() => { if (sendsOnArrival && turns.length === 0) form.requestSubmit(); });
 	return {
 		conversationId: conversation.id,
+		/** This conversation opens by sending a seeded message, so Home is never shown for it. */
+		sendsOnArrival,
 		hasConversation() {
 			return turns.length > 0 || requestState.kind !== 'idle';
 		},

@@ -1,5 +1,6 @@
 {
   "topic": "Utilitarianism",
+  "hook": "Is the right act the one that makes the most people happy?",
   "aliases": [
     "utilitarian",
     "bentham",
@@ -9,6 +10,7 @@
   "field": "humanities (moral philosophy)",
   "source": {
     "course": "Harvard, Justice: What's the Right Thing to Do? (Michael Sandel), lectures on Bentham and Mill",
+    "short": "Harvard Justice",
     "url": "https://www.justiceharvard.org/",
     "license": "structure aligned only; no course text copied"
   },

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -9,7 +9,8 @@ import { Bookmark } from 'lucide-react';
 import type { TranscriptContent } from './chat-surface.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
-export function ConversationLayout({ history, active, questionActive }: TranscriptContent) {
+/** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
+export function ConversationLayout({ history, active, questionActive, discovery }: TranscriptContent & { discovery?: ReactNode }) {
 	const message = useRef<HTMLTextAreaElement>(null);
 
 	function startDraft(starter: string) {
@@ -24,6 +25,7 @@ export function ConversationLayout({ history, active, questionActive }: Transcri
 		<div className="conversation-layout">
 			<main id="main-content" className="stage" tabIndex={-1}>
 				<Intro />
+				{discovery}
 				<Card
 					role="region"
 					className="active-node gap-0 rounded-none border-0 bg-transparent py-0 shadow-none"
@@ -79,6 +81,7 @@ export function ConversationLayout({ history, active, questionActive }: Transcri
 				<div className="composer-shell">
 					<p id="storage-notice" role="status" />
 					<p id="guest-turns-notice" role="status" />
+					{discovery && <label className="discovery-own" htmlFor="message">Or name your own</label>}
 					<form
 						id="chat"
 						inert={questionActive}

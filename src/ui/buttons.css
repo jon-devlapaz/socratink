@@ -46,6 +46,8 @@
 
 /* Shape shared by every kind. */
 .turn-hint,
+.discovery-primary,
+.discovery-quiet,
 #history-start,
 #skill-map-practice,
 .journal-try,
@@ -132,6 +134,7 @@
 .questionnaire-actions .questionnaire-button-primary,
 .questionnaire-choices > button:last-child,
 #history-start,
+.discovery-primary,
 #skill-map-practice,
 .journal-try,
 #feedback-send,
@@ -150,6 +153,7 @@
 		.questionnaire-actions .questionnaire-button-primary,
 		.questionnaire-choices > button:last-child,
 		#history-start,
+		.discovery-primary,
 		#skill-map-practice,
 		.journal-try,
 		#feedback-send,
@@ -212,6 +216,7 @@
 /* Ghost: quiet until the pointer or focus arrives. */
 .questionnaire .questionnaire-button-ghost,
 .turn-hint,
+.discovery-quiet,
 .thinking-cancel,
 .dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
 	color: var(--muted);
@@ -223,6 +228,7 @@
 	:is(
 		.questionnaire .questionnaire-button-ghost,
 		.turn-hint,
+		.discovery-quiet,
 		.thinking-cancel,
 		.dictation-toggle:not([data-state='listening']):not([data-state='stopping'])
 	):hover:not(:disabled) {
@@ -234,6 +240,8 @@
 /* Press, settle on the spring, and disabled. */
 :is(
 	#history-start,
+	.discovery-primary,
+	.discovery-quiet,
 	#skill-map-practice,
 	.journal-try,
 	.questionnaire-button,
@@ -263,6 +271,8 @@
 
 :is(
 	#history-start,
+	.discovery-primary,
+	.discovery-quiet,
 	#skill-map-practice,
 	.journal-try,
 	.questionnaire-button,
@@ -320,6 +330,8 @@
 @media (prefers-reduced-motion: reduce) {
 	:is(
 		#history-start,
+		.discovery-primary,
+		.discovery-quiet,
 		#skill-map-practice,
 		.journal-try,
 		.questionnaire-button,
@@ -347,6 +359,8 @@
 
 	:is(
 		#history-start,
+		.discovery-primary,
+		.discovery-quiet,
 		#skill-map-practice,
 		.journal-try,
 		.questionnaire-button,

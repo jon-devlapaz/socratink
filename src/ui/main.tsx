@@ -12,6 +12,7 @@ import './history.css';
 import './skill-map.css';
 import './journal.css';
 import './map-rail.css';
+import './discovery.css';
 import './feedback.css';
 import './transcript.css';
 import './reveal-mark.css';

@@ -1,0 +1,260 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import type { LibraryEntry } from '../learning/curated-maps.ts';
+import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
+import { sendPlacement } from './client/discovery.ts';
+
+/** Home with the library on (SOCRATINK_CURATED_MAPS=1): pick a question, see its map, find where you
+ * stand, then begin. Code asks the placement questions and the server grades them (placement-route.ts);
+ * the tutor joins when the learner begins a room. The composer below the list stays the way to name
+ * any other topic. Shown only while the conversation is empty (discovery.css). */
+
+type Room = LibraryEntry['rooms'][number];
+type Screen = 'library' | 'preview' | 'place' | 'result';
+/** `said` is empty when the learner pressed "I don't know yet". */
+type Answer = { said: string; mark: PlacementMark | 'pending' };
+
+type DiscoveryProps = {
+	library: LibraryEntry[];
+	userId: string;
+	/** Opens a conversation on the room. False when it could not open, so the page can say so. */
+	onBegin: (entry: LibraryEntry, room: Room) => Promise<boolean>;
+};
+
+/** Long enough to watch the room clear and the words land (fog 420ms), short enough not to wait. */
+const holdMs = 800;
+const homePlaceholder = 'Photosynthesis, the French Revolution…';
+const counts = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
+
+export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
+	const [screen, setScreen] = useState<Screen>('library');
+	const [entry, setEntry] = useState(library[0]!);
+	const [answers, setAnswers] = useState<Answer[]>([]);
+	const [draft, setDraft] = useState('');
+	/** The answer just sent is landing on its room; the next question waits for it. */
+	const [lifting, setLifting] = useState(false);
+	const [picked, setPicked] = useState<number>();
+	const [begin, setBegin] = useState<'idle' | 'starting' | 'failed'>('idle');
+	const [news, setNews] = useState('');
+	const heading = useRef<HTMLHeadingElement>(null);
+	const field = useRef<HTMLTextAreaElement>(null);
+	/** Grades from a placement the learner left are dropped. */
+	const run = useRef(0);
+	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const moved = useRef(false);
+
+	useEffect(() => {
+		const input = document.querySelector<HTMLTextAreaElement>('#message');
+		const before = input?.placeholder;
+		if (input) {
+			input.dataset.homePlaceholder = homePlaceholder;
+			if (document.body.classList.contains('conversation-empty')) input.placeholder = homePlaceholder;
+		}
+		document.body.classList.add('discovery-on');
+		return () => {
+			clearTimeout(hold.current);
+			document.body.classList.remove('discovery-on', 'discovery-deep');
+			if (input) {
+				delete input.dataset.homePlaceholder;
+				if (input.placeholder === homePlaceholder && before) input.placeholder = before;
+			}
+		};
+	}, []);
+	// Each screen starts at its top with focus on its heading; placement puts the caret in the answer.
+	useEffect(() => {
+		document.body.classList.toggle('discovery-deep', screen !== 'library');
+		if (!moved.current) return;
+		heading.current?.closest('.conversation-layout')?.scrollTo({ top: 0 });
+		if (screen === 'library') document.getElementById(`discovery-topic-${entry.id}`)?.focus({ preventScroll: true });
+		else if (screen === 'place') field.current?.focus({ preventScroll: true });
+		else heading.current?.focus({ preventScroll: true });
+	}, [screen, entry]);
+
+	const go = (next: Screen, topic = entry) => {
+		clearTimeout(hold.current);
+		run.current += 1;
+		moved.current = true;
+		setEntry(topic);
+		setAnswers([]);
+		setDraft('');
+		setLifting(false);
+		setPicked(undefined);
+		setBegin('idle');
+		setNews('');
+		setScreen(next);
+	};
+
+	const record = (said?: string) => {
+		if (lifting || answers.length >= entry.questions.length) return;
+		const index = answers.length;
+		const token = run.current;
+		const room = entry.rooms[index]!;
+		setAnswers((all) => [...all, { said: said ?? '', mark: 'pending' }]);
+		setDraft('');
+		setLifting(true);
+		void sendPlacement(curatedHomeId(userId, entry.id), room.id, said).then((mark) => {
+			if (run.current !== token) return;
+			setAnswers((all) => all.map((answer, each) => each === index ? { ...answer, mark } : answer));
+			setNews(`${room.title}: ${placementMarkWords[mark]}.`);
+		});
+		hold.current = setTimeout(() => {
+			setLifting(false);
+			if (index + 1 >= entry.questions.length) setScreen('result');
+		}, holdMs);
+	};
+	const submit = (event: FormEvent) => {
+		event.preventDefault();
+		const said = draft.trim();
+		if (said) record(said);
+		field.current?.focus({ preventScroll: true });
+	};
+
+	const back = (
+		<Button variant="ghost" className="discovery-quiet discovery-back" type="button"
+			onClick={() => go(screen === 'preview' ? 'library' : 'preview')}>
+			<span aria-hidden="true">←</span> {screen === 'preview' ? 'All questions' : 'Back'}
+		</Button>
+	);
+
+	if (screen === 'library') {
+		return (
+			<section className="discovery discovery-library" aria-labelledby="discovery-title">
+				<h1 id="discovery-title" ref={heading} tabIndex={-1}>What would you like to understand?</h1>
+				<p className="discovery-lede">Pick a question. We find what you already know, then start there.</p>
+				<ul className="discovery-list">
+					{library.map((topic) => (
+						<li key={topic.id}>
+							<Button variant="ghost" className="discovery-topic" id={`discovery-topic-${topic.id}`} type="button" onClick={() => go('preview', topic)}>
+								<span className="discovery-hook">{topic.hook}</span>
+								<span className="discovery-caption">{topic.topic} · <span className="discovery-course">{topic.course}</span></span>
+							</Button>
+						</li>
+					))}
+				</ul>
+			</section>
+		);
+	}
+
+	if (screen === 'preview') {
+		return (
+			<section className="discovery discovery-preview" aria-labelledby="discovery-title">
+				{back}
+				<h1 id="discovery-title" ref={heading} tabIndex={-1}>{entry.hook}</h1>
+				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} ideas. By the end you can {lowerFirst(entry.goal)}.</p>
+				<Trail entry={entry} answers={[]} />
+				<div className="discovery-actions">
+					<Button className="discovery-primary" type="button" onClick={() => go('place')}>Find where I stand</Button>
+					<p className="discovery-note">{counts[entry.questions.length]} short questions. A guess is a fine answer.</p>
+					<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => go('result')}>Start at the beginning</Button>
+				</div>
+				<p className="discovery-source">From {entry.source}</p>
+			</section>
+		);
+	}
+
+	if (screen === 'place') {
+		const step = Math.min(lifting ? answers.length - 1 : answers.length, entry.questions.length - 1);
+		return (
+			<section className="discovery discovery-place" aria-labelledby="discovery-title">
+				{back}
+				<h1 id="discovery-title" ref={heading} tabIndex={-1} className="sr-only">Find where you stand: {entry.topic}</h1>
+				<Trail entry={entry} answers={answers} fogFrom={step} />
+				<p className="sr-only" role="status">{news}</p>
+				<form className="discovery-ask" onSubmit={submit}>
+					<p key={step} className="discovery-question" id="discovery-question">{entry.questions[step]!.prompt}</p>
+					<div className="discovery-answer">
+						<label className="sr-only" htmlFor="discovery-answer">Your answer</label>
+						<textarea ref={field} id="discovery-answer" name="answer" rows={2} autoComplete="off" placeholder="Your best guess"
+							aria-describedby="discovery-question" value={draft} onChange={(event) => setDraft(event.target.value)}
+							onKeyDown={(event) => {
+								if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) event.currentTarget.form?.requestSubmit();
+							}} />
+						<div className="discovery-answer-actions">
+							<Button variant="ghost" className="discovery-quiet" type="button" disabled={lifting}
+								onClick={() => { record(); field.current?.focus({ preventScroll: true }); }}>
+								I don’t know yet
+							</Button>
+							<div className="composer-send">
+								<Button size="icon" type="submit" aria-label="Send answer" disabled={lifting || !draft.trim()}
+									data-empty={draft.trim() ? undefined : ''}>
+									<span aria-hidden="true">↑</span>
+								</Button>
+							</div>
+						</div>
+					</div>
+				</form>
+			</section>
+		);
+	}
+
+	const reading = answers.some((answer) => answer.mark === 'pending');
+	const marks = answers.map((answer) => answer.mark as PlacementMark);
+	const start = picked ?? suggestedStart(reading ? [] : marks, entry.rooms.length);
+	const room = entry.rooms[start]!;
+	return (
+		<section className="discovery discovery-result" aria-labelledby="discovery-title">
+			{back}
+			<h1 key={String(reading)} id="discovery-title" ref={heading} tabIndex={-1} role={reading ? 'status' : undefined}>
+				{reading ? 'Reading your answers…' : placementHeadline(entry.rooms.map((each) => each.title.replaceAll(' ', '\u00a0')), marks)}
+			</h1>
+			{!reading && <p className="discovery-lede">We start at {room.title}. Pick another room to change it.</p>}
+			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : setPicked} />
+			{!reading && (
+				<div className="discovery-actions">
+					<Button className="discovery-primary" type="button" disabled={begin === 'starting'}
+						onClick={() => {
+							setBegin('starting');
+							void onBegin(entry, room).then((opened) => { if (!opened) setBegin('failed'); });
+						}}>
+						Begin with {room.title}
+					</Button>
+					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
+				</div>
+			)}
+		</section>
+	);
+}
+
+type TrailProps = {
+	entry: LibraryEntry; answers: readonly Answer[];
+	/** Placement: rooms from this one on are still in fog. */
+	fogFrom?: number;
+	/** Result: the room the learner will begin in, and how to pick another. */
+	start?: number; onPick?: (index: number) => void;
+};
+
+/** The map's rooms in order. One list for every screen, so the map the learner previewed is the map
+ * that clears as they answer and the map they pick a room on. */
+function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
+	return (
+		<ol className="discovery-trail" aria-label={`The ${entry.topic} map`}>
+			{entry.rooms.map((room, index) => {
+				const answer = answers[index];
+				const fog = fogFrom === undefined || answer ? undefined : index === fogFrom ? 'near' : 'far';
+				const content = (
+					<>
+						<span key={answer?.mark} className="discovery-mark" data-mark={answer?.mark} data-goal={room.goal || undefined} aria-hidden="true" />
+						<span className="discovery-room-text">
+							<span className="discovery-room-line">
+								<span className="discovery-room-title">{room.title}</span>
+								{start === index && <span className="discovery-here">Begin here</span>}
+							</span>
+							{answer && <span className="discovery-said">“{answer.said || 'I don’t know yet'}”</span>}
+							{answer?.mark === 'unchecked' && <span className="discovery-unchecked" aria-hidden="true">Not checked</span>}
+							{answer && <span className="sr-only">{answer.mark === 'pending' ? 'Checking.' : `${placementMarkWords[answer.mark]}.`}</span>}
+						</span>
+					</>
+				);
+				return (
+					<li key={room.id}>
+						{onPick && index === answers.length && <p className="discovery-divider">Not checked yet</p>}
+						{onPick
+							? <Button variant="ghost" className="discovery-room" type="button" aria-pressed={start === index} onClick={() => onPick(index)}>{content}</Button>
+							: <div className="discovery-room" data-fog={fog} data-quiet={fogFrom === undefined && !answer ? '' : undefined}>{content}</div>}
+					</li>
+				);
+			})}
+		</ol>
+	);
+}
