@@ -148,9 +148,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						>
 							<span className="brand-mark" aria-hidden="true" data-new-map={newMap || undefined} />
 							<img className="brand-name" src={wordmark} alt="" />
-							<svg className="brand-more" viewBox="0 0 12 12" aria-hidden="true">
-								<path d="M3 4.5 6 7.5l3-3" />
-							</svg>
 							<span className="sr-only">{newMap ? 'Open menu. Your map is ready.' : 'Open menu'}</span>
 						</Button>
 						<Button
