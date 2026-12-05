@@ -53,9 +53,15 @@ try {
 			await tab.getByRole('button', { name: /^Begin with/ }).waitFor();
 			assert.equal((await tab.getByRole('heading', { level: 1 }).innerText()).replaceAll('\u00a0', ' '), 'You have Base case. Recursive step is half there.');
 			await shot('result');
-			await tab.getByRole('button', { name: /^Call stack/ }).click();
+			const begin = await tab.getByRole('button', { name: /^Begin with/ }).boundingBox();
+			assert.ok(begin.y + begin.height <= viewport.height, `the Begin button is in view with no scrolling (${begin.y + begin.height}px of ${viewport.height}px)`);
+			await tab.getByRole('radio', { name: /^Call stack/ }).check();
 			await shot('result-other-room');
-			await tab.getByRole('button', { name: /^Recursive step/ }).click();
+			await tab.getByRole('button', { name: 'Back' }).click();
+			await tab.getByRole('button', { name: 'See where I stand' }).waitFor();
+			await shot('back-keeps-answers');
+			await tab.getByRole('button', { name: 'See where I stand' }).click();
+			await tab.getByRole('radio', { name: /^Recursive step/ }).check();
 			await tab.getByRole('button', { name: 'Begin with Recursive step' }).click();
 			const reply = await waitForReply(tab, { after: 'I want to start with "Recursive step" on my Recursion map.' });
 			assert.ok(reply, 'the tutor answers the opener');
@@ -63,6 +69,8 @@ try {
 			await tab.locator('#menu-trigger').click();
 			await tab.locator('#map-trigger').click();
 			await tab.locator('#skill-map-dialog .skill-map-graph').waitFor();
+			assert.deepEqual(await tab.locator('#skill-map-dialog .skill-map-room[data-here] .skill-map-label').allInnerTexts(), ['Recursive step\nYou are here'],
+				'the map says the learner is in the room they began, not the last placement room');
 			await shot('map-page');
 			assert.deepEqual(tab.errors, []);
 			await learner.context.close();

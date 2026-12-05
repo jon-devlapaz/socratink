@@ -176,7 +176,11 @@ test('POST :id/map/link starts a new conversation on a room of the learner\'s ma
 		const view = await get(practice);
 		assert.equal(view.goal, 'Write recursive functions');
 		assert.equal(room(view, 'base-case').visited, true, 'the earlier conversation\'s answer shows');
-		assert.deepEqual(await get(practice), await get(home), 'both conversations show one map');
+		// One map in both, but each conversation is in its own room: the practice one in the room it was started at.
+		const apartFromHere = (shown) => ({ ...shown, rooms: shown.rooms.filter((entry) => entry.id !== 'call-stack').map((entry) => ({ ...entry, here: false })) });
+		assert.deepEqual(apartFromHere(await get(practice)), apartFromHere(await get(home)), 'both conversations show one map');
+		assert.deepEqual(view.rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack']);
+		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['base-case']);
 	} finally {
 		await store.close();
 	}

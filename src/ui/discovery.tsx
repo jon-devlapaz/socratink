@@ -23,6 +23,8 @@ type DiscoveryProps = {
 
 /** Long enough to watch the room clear and the words land (fog 420ms), short enough not to wait. */
 const holdMs = 800;
+/** Room for any honest answer, and far below what the server takes (chat-message.ts). */
+const maxAnswer = 1_000;
 const homePlaceholder = 'Photosynthesis, the French Revolution…';
 const counts = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
@@ -39,7 +41,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const [news, setNews] = useState('');
 	const heading = useRef<HTMLHeadingElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
-	/** Grades from a placement the learner left are dropped. */
+	/** Grades for a map the learner left for another are dropped. */
 	const run = useRef(0);
 	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const moved = useRef(false);
@@ -71,15 +73,19 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		else heading.current?.focus({ preventScroll: true });
 	}, [screen, entry]);
 
-	const go = (next: Screen, topic = entry) => {
+	/** Moving between the screens of one map keeps the learner's answers: Back costs nothing. Another
+	 * map starts clean. */
+	const go = (next: Screen, topic = entry, room?: number) => {
 		clearTimeout(hold.current);
-		run.current += 1;
 		moved.current = true;
+		if (topic.id !== entry.id) {
+			run.current += 1;
+			setAnswers([]);
+			setDraft('');
+		}
 		setEntry(topic);
-		setAnswers([]);
-		setDraft('');
 		setLifting(false);
-		setPicked(undefined);
+		setPicked(room);
 		setBegin('idle');
 		setNews('');
 		setScreen(next);
@@ -137,16 +143,21 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	}
 
 	if (screen === 'preview') {
+		const placed = answers.length >= entry.questions.length;
 		return (
 			<section className="discovery discovery-preview" aria-labelledby="discovery-title">
 				{back}
 				<h1 id="discovery-title" ref={heading} tabIndex={-1}>{entry.hook}</h1>
 				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} ideas. By the end you can {lowerFirst(entry.goal)}.</p>
-				<Trail entry={entry} answers={[]} />
+				<Trail entry={entry} answers={answers} />
 				<div className="discovery-actions">
-					<Button className="discovery-primary" type="button" onClick={() => go('place')}>Find where I stand</Button>
-					<p className="discovery-note">{counts[entry.questions.length]} short questions. A guess is a fine answer.</p>
-					<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => go('result')}>Start at the beginning</Button>
+					<Button className="discovery-primary" type="button" onClick={() => go(placed ? 'result' : 'place')}>
+						{placed ? 'See where I stand' : answers.length ? 'Carry on' : 'Find where I stand'}
+					</Button>
+					<p className="discovery-note">
+						{answers.length ? `Your ${answers.length === 1 ? 'answer is' : 'answers are'} kept.` : `${counts[entry.questions.length]} short questions. A guess is a fine answer.`}
+					</p>
+					<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => go('result', entry, 0)}>Start at the beginning</Button>
 				</div>
 				<p className="discovery-source">From {entry.source}</p>
 			</section>
@@ -158,14 +169,15 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		return (
 			<section className="discovery discovery-place" aria-labelledby="discovery-title">
 				{back}
-				<h1 id="discovery-title" ref={heading} tabIndex={-1} className="sr-only">Find where you stand: {entry.topic}</h1>
+				<h1 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-context">{entry.hook}</h1>
 				<Trail entry={entry} answers={answers} fogFrom={step} />
 				<p className="sr-only" role="status">{news}</p>
 				<form className="discovery-ask" onSubmit={submit}>
-					<p key={step} className="discovery-question" id="discovery-question">{entry.questions[step]!.prompt}</p>
+					<p key={step} className="discovery-question" id="discovery-question" data-leaving={lifting || undefined}>{entry.questions[step]!.prompt}</p>
 					<div className="discovery-answer">
 						<label className="sr-only" htmlFor="discovery-answer">Your answer</label>
 						<textarea ref={field} id="discovery-answer" name="answer" rows={2} autoComplete="off" placeholder="Your best guess"
+							maxLength={maxAnswer} readOnly={lifting}
 							aria-describedby="discovery-question" value={draft} onChange={(event) => setDraft(event.target.value)}
 							onKeyDown={(event) => {
 								if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) event.currentTarget.form?.requestSubmit();
@@ -195,11 +207,14 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	return (
 		<section className="discovery discovery-result" aria-labelledby="discovery-title">
 			{back}
-			<h1 key={String(reading)} id="discovery-title" ref={heading} tabIndex={-1} role={reading ? 'status' : undefined}>
-				{reading ? 'Reading your answers…' : placementHeadline(entry.rooms.map((each) => each.title.replaceAll(' ', '\u00a0')), marks)}
+			{/* The heading stays one element as grades land, so keyboard focus stays on it; only its words change. */}
+			<h1 id="discovery-title" ref={heading} tabIndex={-1} aria-live="polite">
+				<span key={String(reading)}>
+					{reading ? 'Reading your answers…' : placementHeadline(entry.rooms.map((each) => each.title.replaceAll(' ', '\u00a0')), marks)}
+				</span>
 			</h1>
 			{!reading && <p className="discovery-lede">We start at {room.title}. Pick another room to change it.</p>}
-			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : setPicked} />
+			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
 					<Button className="discovery-primary" type="button" disabled={begin === 'starting'}
@@ -207,7 +222,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 							setBegin('starting');
 							void onBegin(entry, room).then((opened) => { if (!opened) setBegin('failed'); });
 						}}>
-						Begin with {room.title}
+						{begin === 'starting' ? 'Opening…' : `Begin with ${room.title}`}
 					</Button>
 					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
@@ -227,7 +242,7 @@ type TrailProps = {
 /** The map's rooms in order. One list for every screen, so the map the learner previewed is the map
  * that clears as they answer and the map they pick a room on. */
 function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
-	return (
+	const trail = (
 		<ol className="discovery-trail" aria-label={`The ${entry.topic} map`}>
 			{entry.rooms.map((room, index) => {
 				const answer = answers[index];
@@ -250,11 +265,18 @@ function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
 					<li key={room.id}>
 						{onPick && index === answers.length && <p className="discovery-divider">Not checked yet</p>}
 						{onPick
-							? <Button variant="ghost" className="discovery-room" type="button" aria-pressed={start === index} onClick={() => onPick(index)}>{content}</Button>
+							? (
+								<label className="discovery-room discovery-pick">
+									<input type="radio" name="discovery-start" className="discovery-radio" checked={start === index} onChange={() => onPick(index)} />
+									{content}
+								</label>
+							)
 							: <div className="discovery-room" data-fog={fog} data-quiet={fogFrom === undefined && !answer ? '' : undefined}>{content}</div>}
 					</li>
 				);
 			})}
 		</ol>
 	);
+	// One radio group: arrow keys move the choice, and a screen reader says how many rooms there are.
+	return onPick ? <fieldset className="discovery-choose"><legend className="sr-only">Where to begin</legend>{trail}</fieldset> : trail;
 }

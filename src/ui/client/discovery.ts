@@ -4,13 +4,17 @@ import type { PlacementMark } from '../../learning/placement-view.ts';
 import { writeBrowserStorage } from './browser-storage.ts';
 import { chosenTutor } from './tutor-choice.ts';
 
-/** The curated maps Home lists, or none when the library is off or cannot be read: Home then stays
+/** Home waits this long for the library, then shows as it is without one. */
+const libraryWithinMs = 3_000;
+
+/** The curated maps Home lists, or none when the library is off, slow or cannot be read: Home then stays
  * as it is without one. The answer is remembered, so the next visit does not flash the plain Home. */
 export async function fetchLibrary(): Promise<LibraryEntry[]> {
-	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin' }).catch(() => undefined);
+	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin', signal: AbortSignal.timeout(libraryWithinMs) }).catch(() => undefined);
 	const body = response?.ok ? await response.json().catch(() => undefined) as { library?: unknown } | undefined : undefined;
 	const library = Array.isArray(body?.library) ? body.library as LibraryEntry[] : [];
-	writeBrowserStorage(appConfig.libraryStorageKey, library.length ? '1' : '');
+	// No answer in time says nothing about the library: only a real answer changes what is remembered.
+	if (response) writeBrowserStorage(appConfig.libraryStorageKey, library.length ? '1' : '');
 	if (!library.length) showPlainHome();
 	return library;
 }

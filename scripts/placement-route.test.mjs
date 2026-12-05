@@ -14,7 +14,9 @@ import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 // Failure cases: placement is left to the tutor; an answer is graded by a model other than the
 // conversation's own; a failed or slow grade blocks the learner or is stored as wrong; a placement
 // answer lands on a map that is not the learner's curated copy; the map page does not show placement;
-// "Begin with" cannot open the chosen room; the library answers while curated maps are off.
+// "Begin with" cannot open the chosen room; the begun conversation's map says the learner is in the
+// last placement room; placement writes over a linked conversation or another map; the library
+// answers while curated maps are off.
 const owner = 'learner-placement';
 const home = curatedHomeId(owner, 'recursion');
 const recursion = curatedFor('recursion');
@@ -112,6 +114,39 @@ test('"Start at the beginning" saves the map with no check, and "Begin with" ope
 	const again = await store.latestMap(home, [owner]);
 	await post(home, {});
 	assert.deepEqual(await store.latestMap(home, [owner]), again, 'saving twice keeps one version');
+});
+
+test('the map of a begun conversation says the learner is in the room they chose, until they answer in it', async (t) => {
+	const { store, app, post } = await open(t, async () => '{"result":"correct"}');
+	for (const room of [first, second, third]) await post(home, { roomId: room.id, answer: 'An answer with every key idea.' });
+	const next = `${owner}:begin`;
+	await post(next, { from: home, roomId: second.id }, 'map/link');
+	const here = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map.rooms.filter((room) => room.here).map((room) => room.id);
+	assert.deepEqual(await here(next), [second.id], 'not the last placement check');
+	assert.deepEqual(await here(home), [third.id], 'the map\'s own conversation still follows its latest answer');
+	const [answer] = await store.checks(home, [owner]);
+	await store.recordCheck(next, { ...answer, roomId: first.id, submissionId: 'submission-1', callId: 'call-1', turn: 1 });
+	assert.deepEqual(await here(next), [first.id], 'then the room of this conversation\'s latest answer');
+	// A room far down the map that the learner chose by name is named on their map.
+	const far = recursion.map.rooms.at(-2);
+	await post(`${owner}:far`, { from: home, roomId: far.id }, 'map/link');
+	const shown = (await (await app.request(`/${encodeURIComponent(`${owner}:far`)}/map`)).json()).map.rooms.find((room) => room.id === far.id);
+	assert.deepEqual([shown.here, shown.title], [true, far.title]);
+});
+
+test('placement never writes over a conversation that was started from a map room or has another map', async (t) => {
+	const { store, post } = await open(t, async () => '{"result":"correct"}');
+	const other = curatedFor('utilitarian').map;
+	await store.saveMap(`${owner}:lesson`, other);
+	await store.linkMap(home, `${owner}:lesson`, other.rooms[0].id);
+	assert.equal((await post(home, { roomId: first.id, answer: 'It stops at zero.' })).status, 409);
+	assert.equal((await post(home, {})).status, 409);
+	assert.equal(await store.latestMap(home, [owner]), undefined);
+	const baseRates = curatedHomeId(owner, 'base-rates');
+	await store.saveMap(baseRates, other);
+	assert.equal((await post(baseRates, { roomId: 'base-rate', answer: 'One in a thousand.' })).status, 409);
+	assert.deepEqual(await store.latestMap(baseRates, [owner]), other);
+	assert.deepEqual(await store.checks(baseRates, [owner]), []);
 });
 
 test('the library answers only when it is mounted', async () => {

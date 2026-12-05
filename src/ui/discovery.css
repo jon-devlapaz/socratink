@@ -56,8 +56,17 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	outline: none;
 }
 
-.discovery-result h1 {
+.discovery-result h1 > span {
+	display: block;
 	animation: discovery-in 200ms var(--ease-out) both;
+}
+
+/* Placement keeps the map's question in view, quietly: the learner knows which topic this is. */
+.discovery h1.discovery-context {
+	color: var(--muted);
+	font-size: calc(1.125rem * var(--type-scale, 1));
+	line-height: 1.35;
+	letter-spacing: 0;
 }
 
 .discovery-lede {
@@ -125,18 +134,18 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-topic:active,
-button.discovery-room:active {
+.discovery-pick:active {
 	opacity: 0.55;
 }
 
 .discovery-topic:focus-visible .discovery-hook,
-.discovery-room:focus-visible .discovery-room-title {
+.discovery-pick:has(:focus-visible) .discovery-room-title {
 	text-decoration-line: underline;
 }
 
 @media (hover: hover) and (pointer: fine) {
 	.discovery-topic:hover,
-	button.discovery-room:hover {
+	.discovery-pick:hover {
 		background-color: color-mix(in srgb, var(--ink) 4%, transparent);
 	}
 }
@@ -155,7 +164,14 @@ button.discovery-room:active {
 }
 
 .discovery-place .discovery-trail {
-	margin-top: 0;
+	margin-top: 1rem;
+}
+
+.discovery-choose {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
 }
 
 .discovery-room {
@@ -165,14 +181,27 @@ button.discovery-room:active {
 	padding: 0.3125rem var(--conversation-text-inset);
 }
 
-button.discovery-room {
+.discovery-pick {
+	position: relative;
 	min-height: 44px;
 	padding-block: 0.5625rem;
+	cursor: pointer;
 	transition: opacity 120ms var(--ease-out), background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 
 /* The room to begin in: a light teal wash and a fine rule at its leading edge (DESIGN.md). */
-button.discovery-room[aria-pressed='true'] {
+/* The radio covers its row for the pointer, the keyboard and screen readers; the row is what the eye reads. */
+.discovery-radio {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.discovery-pick:has(:checked) {
 	background-color: color-mix(in srgb, var(--accent) 7%, var(--paper));
 	box-shadow: inset 2px 0 0 var(--accent);
 }
@@ -238,7 +267,7 @@ button.discovery-room[aria-pressed='true'] {
 /* Rooms with no answer are named in graphite; on the result they still pass AA, since each is a choice. */
 .discovery-preview .discovery-room-title,
 .discovery-room[data-quiet] .discovery-room-title,
-button.discovery-room:not(:has([data-mark])):not([aria-pressed='true']) .discovery-room-title {
+.discovery-pick:not(:has([data-mark])):not(:has(:checked)) .discovery-room-title {
 	color: var(--muted);
 }
 
@@ -320,7 +349,13 @@ li:first-child > .discovery-divider {
 	text-align: center;
 }
 
+/* A long course title stays a caption: two lines at most. */
 .discovery-source {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
 	margin: 2rem 0 0;
 	padding-inline: var(--conversation-text-inset);
 	color: var(--quiet);
@@ -355,7 +390,14 @@ li:first-child > .discovery-divider {
 	border-block: 1px solid var(--rule);
 	font: 400 calc(1.4375rem * var(--type-scale, 1)) / 1.35 var(--font-serif);
 	text-wrap: pretty;
-	animation: discovery-in 200ms var(--ease-out) both;
+	transition: opacity 120ms var(--ease-out), filter 120ms var(--ease-out);
+	animation: discovery-in 200ms var(--ease-out);
+}
+
+/* The answered question leaves while its room clears; the next one arrives after the hold. */
+.discovery-question[data-leaving] {
+	opacity: 0;
+	filter: blur(4px);
 }
 
 /* The same paper box as the composer. */
@@ -423,6 +465,31 @@ li:first-child > .discovery-divider {
 	}
 }
 
+/* A phone: the result's way on, and the placement field, stay in view with no scrolling. */
+@media (max-width: 639.98px) {
+	.discovery-back {
+		margin-bottom: 0.75rem;
+	}
+
+	.discovery-result .discovery-trail,
+	.discovery-result .discovery-actions {
+		margin-top: 1.25rem;
+	}
+
+	.discovery-pick {
+		padding-block: 0.375rem;
+	}
+
+	.discovery-divider {
+		margin: 0.5rem 0 0;
+		padding-top: 0.5rem;
+	}
+
+	.discovery-ask {
+		padding-top: 1rem;
+	}
+}
+
 @keyframes discovery-in {
 	from {
 		opacity: 0;
@@ -445,7 +512,7 @@ li:first-child > .discovery-divider {
 
 @media (prefers-reduced-motion: reduce) {
 	.conversation-empty.discovery-on .discovery,
-	.discovery-result h1,
+	.discovery-result h1 > span,
 	.discovery-question,
 	.discovery-said,
 	.discovery-here,
@@ -457,8 +524,12 @@ li:first-child > .discovery-divider {
 		transition: opacity 200ms linear;
 	}
 
+	.discovery-question[data-leaving] {
+		filter: none;
+	}
+
 	.discovery-topic,
-	button.discovery-room {
+	.discovery-pick {
 		transition: none;
 	}
 }

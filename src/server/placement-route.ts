@@ -6,6 +6,7 @@ import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedLibrary, placementRooms, type Curated } from '../learning/curated-maps.ts';
 import { gradePlacement, placementMark } from '../learning/placement.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
+import type { SkillMap } from '../learning/skill-map.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 
 /** The library and placement for curated maps (SOCRATINK_CURATED_MAPS=1). Code owns placement: the
@@ -42,6 +43,11 @@ export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 		const curated = curatedAtHome(id);
 		const body = await c.req.json().catch(() => undefined) as { roomId?: unknown; answer?: unknown; dontKnow?: unknown; tutor?: unknown } | undefined;
 		if (!owner || !curated || !body || typeof body !== 'object') return invalid(c, 'Name a map from the library.');
+		// A conversation started from a map room, or one with another map, keeps what it has.
+		const existing = await store.latestMap(id, [owner]);
+		if (await store.linkedRoom(id, [owner]) || (existing && !sameTopic(existing, curated.map))) {
+			return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
+		}
 		const map = await savedMap(store, id, owner, curated);
 		if (body.roomId === undefined) return c.json({ saved: true });
 		const room = curated.map.rooms.slice(0, placementRooms).find((entry) => entry.id === body.roomId);
@@ -74,6 +80,12 @@ async function savedMap(store: SkillMapStore, id: string, owner: string, curated
 	const map = { ...curated.map, version: saved ? saved.version + 1 : curated.map.version };
 	await store.saveMap(id, map);
 	return await store.latestMap(id, [owner]) ?? map;
+}
+
+/** An older edition of a curated map keeps its goal sentence or its goal room. */
+function sameTopic(saved: SkillMap, curated: SkillMap) {
+	const goalRoom = (map: SkillMap) => map.rooms.find((room) => room.goal)?.id;
+	return saved.goal === curated.goal || goalRoom(saved) === goalRoom(curated);
 }
 
 function invalid(c: { json: (body: unknown, status: 400) => Response }, message: string) {

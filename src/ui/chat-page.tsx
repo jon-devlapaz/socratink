@@ -39,6 +39,9 @@ type ChatPageProps = {
 	) => Promise<ChatSession | undefined>;
 };
 
+/** A session that takes longer than this shows the plain Home while it waits. */
+const sessionWithinMs = 5_000;
+
 export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [content, setContent] = useState<TranscriptContent>({
 		history: null,
@@ -73,12 +76,19 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	useEffect(() => {
 		let active = true;
 		let mounted: ChatSession | undefined;
+		// Home never stays hidden for the library (discovery.css) when the session fails or hangs.
+		const waited = setTimeout(showPlainHome, sessionWithinMs);
 		if (startChat) void startChat(setStartOverDisabled, setContent).then((next) => {
+			if (!next) showPlainHome();
 			if (!active) return next?.dispose();
 			mounted = next;
 			setSession(next);
+		}, (error: unknown) => {
+			showPlainHome();
+			throw error;
 		});
 		return () => {
+			clearTimeout(waited);
 			active = false;
 			mounted?.dispose();
 		};

@@ -39,15 +39,18 @@ export type MapView = {
 /** One row of the learner's "Your maps" list (saved maps, slice A). The id is the map's own conversation. */
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; lastActiveAt: string };
 
-export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
+/** `here` names the room a conversation started from this map is in (skill-map-route.ts). Without it,
+ * "here" is the room of the map's latest answer. */
+export function mapView(map: SkillMap, checks: readonly Check[], here?: string): MapView {
 	const derived = deriveMap(map, checks, []);
+	const hereId = here && map.rooms.some((room) => room.id === here) ? here : derived.here;
 	const standing = latestJudgments([...checks].sort((a, b) => a.turn - b.turn));
 	const visited = new Set(derived.trail.map((visit) => visit.roomId));
 	const rooms = derived.rooms.map((room): RoomView => {
-		// A room the learner already answered in is no longer fog to them, even if it opened nothing.
-		const fogged = room.fogged && !visited.has(room.id);
+		// A room the learner already answered in, or chose to begin in, is no longer fog to them, even if it opened nothing.
+		const fogged = room.fogged && !visited.has(room.id) && room.id !== hereId;
 		const state = room.cleared ? 'cleared' : room.open ? 'open' : fogged ? 'fogged' : 'later';
-		const shared = { id: room.id, goal: room.goal, state, here: derived.here === room.id,
+		const shared = { id: room.id, goal: room.goal, state, here: hereId === room.id,
 			visited: visited.has(room.id), helped: room.helped } as const;
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
