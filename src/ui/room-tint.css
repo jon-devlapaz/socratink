@@ -1,0 +1,33 @@
+/* The paper saturates toward one hue as Socratink grows sure of the learner in the room they are
+ * working on (--room-sure, 0 to 1, set from the skill map). No map or room: plain paper. The hue
+ * sits near the paper's own lightness, so text contrast holds, and changes crossfade slowly. */
+@property --room-sure {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+
+:root {
+	--tint-hue: oklch(0.88 0.1 185);
+	--tint-strength: 30%;
+	transition: --room-sure 2.4s cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+:root[data-theme="dark"] {
+	--tint-hue: oklch(0.32 0.07 185);
+	--tint-strength: 40%;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--tint-hue: oklch(0.32 0.07 185);
+		--tint-strength: 40%;
+	}
+}
+
+/* Reduced motion: the tint still changes, without the crossfade. */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		transition: none;
+	}
+}

@@ -1,5 +1,5 @@
 @import "./components.css";
-@import "./stage-tint.css";
+@import "./room-tint.css";
 
 @font-face {
 	font-family: "Inter";
@@ -27,7 +27,7 @@
 
 :root {
 	--paper-base: #fffcf0;
-	--paper: color-mix(in oklab, var(--paper-base), var(--stage-hue) var(--stage-amount));
+	--paper: color-mix(in oklab, var(--paper-base), var(--tint-hue) calc(var(--room-sure) * var(--tint-strength)));
 	--paper-2: #f2f0e9;
 	--ui: #e6e4d9;
 	--ui-2: #dad8ce;
