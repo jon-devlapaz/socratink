@@ -112,7 +112,7 @@ test('practice turns from a linked conversation join on their prefixed ids', () 
 	assert.deepEqual(view.other.map((entry) => entry.words), ['home turn']);
 });
 
-test('learner words keep what the learner saw and leave out help presses and steering', () => {
+test('learner words keep what the learner saw, leave out help presses and steering, and drop markdown from the question', () => {
 	const card = { kind: 'question', submitLabel: 'Continue', items: [{ name: 'pick', prompt: 'Which call stops?', required: true, multiple: false,
 		choices: [{ value: 'zero', label: 'n equals 0' }, { value: 'one', label: 'n equals 1' }] }] };
 	const user = (submissionId, text, metadata) => ({ display: 'visible', role: 'user', submissionId, parts: [{ type: 'text', text }], ...(metadata ? { metadata } : {}) });
@@ -123,12 +123,14 @@ test('learner words keep what the learner saw and leave out help presses and ste
 		user('2', 'Can I get a hint?', { cardHelp: { kind: 'hint', sourceId: '1' } }), tutor('2', 'Think about the smallest input.', card),
 		user('3', 'Questionnaire answers:\nWhich call stops?: n equals 0', { cardAnswer: { sourceId: '2', values: ['zero'] } }), tutor('3', 'Why?'),
 		user('4', formatSteeringMessage('smaller-step')), tutor('4', 'Smaller step.'),
-		user('5', 'Because nothing smaller is left'),
+		user('5', 'Because nothing smaller is left'), tutor('5', 'Here is your map:\n\n```\n[Base case] -> [Step]\n```\n\n**Which** call uses `n - 1`?'),
+		user('6', 'The recursive one'),
 	] });
 	assert.deepEqual(words, [
 		{ submissionId: '1', words: 'Teach me recursion' },
 		{ submissionId: '3', words: 'n equals 0', question: 'Think about the smallest input.\nWhich call stops?' },
 		{ submissionId: '5', words: 'Because nothing smaller is left', question: 'Smaller step.' },
+		{ submissionId: '6', words: 'The recursive one', question: 'Here is your map:\nWhich call uses n - 1?' },
 	]);
 });
 

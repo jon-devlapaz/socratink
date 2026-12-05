@@ -250,7 +250,7 @@ export function learnerWordsFromHistory(
 		if (message.role === 'user') {
 			if (!text) continue;
 			const turn = displayedLearnerTurn(text, last?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer);
-			const question = last?.role === 'Assistant' ? [last.text, last.questionnaire?.items[0]?.prompt].filter(Boolean).join('\n') : '';
+			const question = last?.role === 'Assistant' ? plainQuestion([last.text, last.questionnaire?.items[0]?.prompt]) : '';
 			if (message.submissionId && !turn.cardHelp && turn.learnerKind !== 'steering') {
 				words.push({ submissionId: message.submissionId, words: turn.shownText ?? turn.text, ...(question ? { question } : {}) });
 			}
@@ -261,6 +261,18 @@ export function learnerWordsFromHistory(
 			reveal: revealFromParts(message.parts), tools: toolsFromParts(message.parts) }) ?? last;
 	}
 	return words;
+}
+
+/** The question a journal entry answered, as plain lines: the tutor's markdown would show raw in the
+ * journal, and a fenced block (code, the ASCII skill map) is not a question, so it is left out. */
+function plainQuestion(parts: readonly (string | undefined)[]): string {
+	return parts.filter((part): part is string => Boolean(part))
+		.map((part) => part.replace(/```[\s\S]*?(?:```|$)/gu, '\n')
+			.replace(/`([^`\n]*)`/gu, '$1')
+			.replace(/(\*\*|__)(.+?)\1/gu, '$2')
+			.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?)/gmu, '')
+			.split('\n').map((line) => line.replace(/[ \t]+/gu, ' ').trim()).filter(Boolean).join('\n'))
+		.filter(Boolean).join('\n');
 }
 
 function supersededFailedSubmissionIds(
