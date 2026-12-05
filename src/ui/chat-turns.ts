@@ -250,7 +250,7 @@ export function learnerWordsFromHistory(
 		if (message.role === 'user') {
 			if (!text) continue;
 			const turn = displayedLearnerTurn(text, last?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer);
-			const question = last?.role === 'Assistant' ? plainQuestion([last.text, last.questionnaire?.items[0]?.prompt]) : '';
+			const question = last?.role === 'Assistant' ? plainQuestion(last.text, last.questionnaire?.items[0]?.prompt) : '';
 			if (message.submissionId && !turn.cardHelp && turn.learnerKind !== 'steering') {
 				words.push({ submissionId: message.submissionId, words: turn.shownText ?? turn.text, ...(question ? { question } : {}) });
 			}
@@ -263,16 +263,19 @@ export function learnerWordsFromHistory(
 	return words;
 }
 
-/** The question a journal entry answered, as plain lines: the tutor's markdown would show raw in the
- * journal, and a fenced block (code, the ASCII skill map) is not a question, so it is left out. */
-function plainQuestion(parts: readonly (string | undefined)[]): string {
-	return parts.filter((part): part is string => Boolean(part))
-		.map((part) => part.replace(/```[\s\S]*?(?:```|$)/gu, '\n')
-			.replace(/`([^`\n]*)`/gu, '$1')
-			.replace(/(\*\*|__)(.+?)\1/gu, '$2')
-			.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?)/gmu, '')
-			.split('\n').map((line) => line.replace(/[ \t]+/gu, ' ').trim()).filter(Boolean).join('\n'))
-		.filter(Boolean).join('\n');
+/** The question a journal entry answered, in one plain line. The journal shows two lines of it, so it
+ * keeps only the asking part: the card's own prompt when there is one, else the tutor's last paragraph
+ * that asks something (or its last paragraph). Feedback before it, code and the ASCII skill map stay out. */
+function plainQuestion(text: string, prompt?: string): string {
+	if (prompt) return plainLine(prompt);
+	const paragraphs = text.split(/```[\s\S]*?(?:```|$)/u).flatMap((prose) => prose.split(/\n\s*\n/u))
+		.map(plainLine).filter(Boolean);
+	return paragraphs.findLast((paragraph) => paragraph.includes('?')) ?? paragraphs.at(-1) ?? '';
+}
+
+function plainLine(markdown: string): string {
+	return markdown.replace(/`([^`\n]*)`/gu, '$1').replace(/(\*\*|__)(.+?)\1/gu, '$2')
+		.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*]\s+)/gmu, '').replace(/\s+/gu, ' ').trim();
 }
 
 function supersededFailedSubmissionIds(
