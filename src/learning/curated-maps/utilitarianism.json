@@ -69,7 +69,7 @@
       },
       {
         "from": "higher-pleasures",
-        "to": "mill-on-justice"
+        "to": "defend-a-verdict"
       },
       {
         "from": "mill-on-justice",
@@ -100,10 +100,10 @@
     },
     {
       "room": "principle-of-utility",
-      "source": "Lecture 2",
+      "source": "Lectures 2 and 3",
       "checks": [
         {
-          "prompt": "In your own words, what does Bentham say makes an action right?",
+          "prompt": "In your own words, what does Bentham say makes an action right? Whose happiness counts, and how much?",
           "keyIdeas": [
             "it produces the greatest balance of pleasure over pain",
             "everyone's pleasure counts equally"
@@ -120,7 +120,7 @@
     },
     {
       "room": "measuring-pleasure",
-      "source": "Lectures 2 and 3",
+      "source": "Lectures 3 and 4",
       "checks": [
         {
           "prompt": "Why does Bentham need every pleasure and pain to be on one scale?",
@@ -134,7 +134,8 @@
           "keyIdeas": [
             "some values may not be comparable on one scale",
             "it treats people as numbers to be traded off"
-          ]
+          ],
+          "keyIdeasMode": "any"
         }
       ]
     },
@@ -150,10 +151,10 @@
           ]
         },
         {
-          "prompt": "Why does the objection get stronger if the victim had no say in it?",
+          "prompt": "In the lifeboat case, would it be different if the cabin boy had agreed, or if they had drawn lots? What does that show?",
           "keyIdeas": [
-            "consent is missing",
-            "using someone merely as a means to others' ends"
+            "consent or a fair lottery changes many people's verdict, though the total is the same",
+            "so the wrong lies in what is done to the person, not in the sum"
           ]
         }
       ]
@@ -170,10 +171,10 @@
           ]
         },
         {
-          "prompt": "Why does this move Mill away from Bentham's simple addition?",
+          "prompt": "Bentham counts only the amount of pleasure. What does Mill add, and why does that break simple addition?",
           "keyIdeas": [
-            "quality counts, not only quantity",
-            "some pleasures are worth more per unit"
+            "Mill adds quality: some pleasures are higher than others",
+            "so a small amount of a higher pleasure can outweigh more of a lower one"
           ]
         }
       ]
@@ -210,10 +211,11 @@
           ]
         },
         {
-          "prompt": "Name one strength and one weakness of judging actions only by their consequences.",
+          "prompt": "A sheriff can stop a deadly riot by framing one innocent man. What does Bentham's sum say, what is the strongest objection, and does Mill's reply remove it?",
           "keyIdeas": [
-            "strength: impartial and counts everyone's welfare",
-            "weakness: can override rights or ignore how outcomes come about"
+            "the sum favours framing him",
+            "it violates his rights",
+            "Mill: trust in justice is worth more in the long run, with a judgment on whether that is enough"
           ]
         }
       ]

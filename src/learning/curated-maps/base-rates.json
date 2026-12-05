@@ -2,9 +2,9 @@
   "topic": "Base rates and test results",
   "field": "psychology",
   "source": {
-    "course": "Yale PSYC 110, Introduction to Psychology (Paul Bloom), decision-making lecture; Tversky and Kahneman on judgment under uncertainty",
+    "course": "Open Yale Courses PSYC 110, Introduction to Psychology (Paul Bloom), Lecture 10: Evolution, Emotion, and Reason: Evolution and Rationality; counting method from Gigerenzer and Hoffrage (1995); base-rate neglect from Tversky and Kahneman",
     "url": "https://oyc.yale.edu/psychology/psyc-110",
-    "license": "structure aligned only; no course text copied (licence not confirmed)"
+    "license": "reported as CC BY-NC-SA 3.0 (not confirmed); structure aligned only, no course text copied"
   },
   "map": {
     "goal": "Judge what a test result means without falling for the base-rate trap",
@@ -82,9 +82,9 @@
       "room": "base-rate",
       "checks": [
         {
-          "prompt": "1 in 100 people in a town has a disease. A test is 90% accurate. Which number is the base rate, and what does it describe?",
+          "prompt": "1 in 200 people in a city has a condition. A test for it is 95% accurate. Which number is the base rate, and what does it describe?",
           "keyIdeas": [
-            "1 in 100, or 1%",
+            "1 in 200, or 0.5%",
             "how common the condition is before any test"
           ]
         },
@@ -101,17 +101,17 @@
       "room": "test-accuracy",
       "checks": [
         {
-          "prompt": "A test catches 90% of people who have the disease and wrongly flags 9% of people who don't. Which number is the false-alarm rate, and what does it mean?",
+          "prompt": "A test catches 90% of people who have a disease and wrongly flags 7% of people who don't. Which number is the false-alarm rate, and what does it mean?",
           "keyIdeas": [
-            "9%",
+            "7%",
             "healthy people who test positive"
           ]
         },
         {
-          "prompt": "Why can a test with a 90% hit rate still give mostly false positives?",
+          "prompt": "A test has a 90% hit rate and a 10% false-alarm rate. Of 200 healthy people, about how many test positive? Of 50 sick people?",
           "keyIdeas": [
-            "when the condition is rare, healthy people far outnumber sick ones",
-            "a small false-alarm rate on a big group is many people"
+            "about 20 healthy people",
+            "about 45 sick people"
           ]
         }
       ]
@@ -120,18 +120,18 @@
       "room": "counting-cases",
       "checks": [
         {
-          "prompt": "Out of 1,000 people, 1% have the disease, the test catches 90% of them and flags 9% of the rest. How many people test positive in total?",
+          "prompt": "Out of 1,000 people, 2% have a disease. A test catches 90% of them and flags 10% of the rest. How many people test positive in total?",
           "keyIdeas": [
-            "9 true positives",
-            "about 89 false positives",
-            "about 98 positives"
+            "18 true positives",
+            "98 false positives",
+            "116 positives"
           ]
         },
         {
-          "prompt": "Why do counts out of 1,000 make these problems easier than percentages?",
+          "prompt": "Out of 1,000 people, 5% have a condition. A test catches 80% of them and flags 10% of the rest. How many true positives and how many false positives?",
           "keyIdeas": [
-            "you can see each group as people",
-            "no need to multiply probabilities in your head"
+            "40 true positives",
+            "95 false positives"
           ]
         }
       ]
@@ -140,10 +140,10 @@
       "room": "updating",
       "checks": [
         {
-          "prompt": "Using the town above, if your test comes back positive, roughly what is the chance you have the disease?",
+          "prompt": "1 in 100 people has a disease. A test is positive for 90% of people who have it and for 10% of people who do not. Your test is positive. Roughly what is the chance you have it?",
           "keyIdeas": [
-            "about 9 out of 98",
-            "roughly 9%, far below 90%"
+            "per 1,000: about 9 true positives and 99 false positives",
+            "about 8%, far below 90%"
           ]
         },
         {
@@ -161,7 +161,7 @@
         {
           "prompt": "A doctor tells a patient: the test is 90% accurate, so you almost surely have it. What mistake is this, and what was ignored?",
           "keyIdeas": [
-            "base-rate neglect",
+            "base-rate neglect, or mixing up the chance of a positive given the disease with the chance of the disease given a positive",
             "how rare the disease is"
           ]
         },
@@ -178,18 +178,19 @@
       "room": "rare-vs-common",
       "checks": [
         {
-          "prompt": "Same test, but now 30% of the people tested have the disease. Does a positive result mean more or less than before, and why?",
+          "prompt": "A test catches 90% of sick people and flags 10% of healthy ones. In group A, 1% are sick; in group B, 30% are sick. In which group does a positive result mean more, and why?",
           "keyIdeas": [
-            "more",
-            "true positives now outnumber false alarms"
+            "group B",
+            "true positives outnumber false alarms there (270 vs 70 per 1,000)"
           ]
         },
         {
           "prompt": "Why do doctors confirm a positive screening test before treating someone with no symptoms?",
           "keyIdeas": [
             "in a low-risk group most positives are false",
-            "a second test raises the base rate for the people being retested"
-          ]
+            "people with one positive are a higher-risk group, so a second positive means much more"
+          ],
+          "keyIdeasMode": "any"
         }
       ]
     },

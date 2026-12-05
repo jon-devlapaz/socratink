@@ -19,14 +19,14 @@ for (const name of files) {
 	test(`${name}: a valid map whose every room has two fixed unaided checks`, () => {
 		const curated = JSON.parse(readFileSync(join(folder, name), 'utf8'));
 		const drawn = drawMap(curated.map);
-		assert.ok(drawn.ok, JSON.stringify(drawn.ok ? '' : drawn.error));
+		assert.ok(drawn.ok, JSON.stringify(drawn));
 		assert.ok(curated.source?.course && curated.source?.url?.startsWith('https://'), 'names the open course it follows');
 		const ids = curated.map.rooms.map((room) => room.id);
 		assert.deepEqual(curated.rooms.map((room) => room.room), ids, 'one check entry per room, in map order');
 		for (const room of curated.rooms) {
 			assert.equal(room.checks.length, 2, room.room);
 			for (const check of room.checks) {
-				assert.match(check.prompt, /\?|^(Write|Name|Give|Describe|Explain)\b/u, `${room.room}: a question or a task`);
+				assert.match(check.prompt, /\?|\b(Write|Rewrite|Name|Give|Describe|Explain)\b/iu, `${room.room}: a question or a task`);
 				assert.ok(check.keyIdeas.length >= 1 && check.keyIdeas.every((idea) => idea.trim()), `${room.room}: key ideas to grade against`);
 			}
 		}

@@ -37,7 +37,7 @@
       {
         "id": "merge-sort",
         "title": "Merge sort",
-        "canDo": "Explain how merge sort splits and merges, and why it takes about n log n steps"
+        "canDo": "Trace how merge sort splits a list and merges the sorted halves"
       },
       {
         "id": "write-recursion",
@@ -107,17 +107,17 @@
       "source": "Week 3, recursion",
       "checks": [
         {
-          "prompt": "How can you describe the factorial of 5 using the factorial of a smaller number?",
+          "prompt": "How can you describe the factorial of 5 using the factorial of a smaller number? Why must the number get smaller each time?",
           "keyIdeas": [
             "5! = 5 x 4!",
-            "each call works on a smaller input"
+            "so the calls reach the base case and stop"
           ]
         },
         {
           "prompt": "To reverse a string recursively, what smaller problem would you solve first, and how do you use its answer?",
           "keyIdeas": [
-            "reverse the rest of the string",
-            "put the first character at the end"
+            "reverse the rest of the string after removing one character from either end",
+            "attach that character at the other end"
           ]
         }
       ]
@@ -127,17 +127,17 @@
       "source": "Week 3, recursion; Week 4, memory",
       "checks": [
         {
-          "prompt": "A function f(n) prints n, then calls f(n - 1), and stops at 0. What does f(3) print, in order?",
+          "prompt": "f(n) returns at once if n is 0. Otherwise it prints n, then calls f(n - 1). What does f(3) print, and which call finishes first?",
           "keyIdeas": [
             "3 2 1",
-            "each call runs before the one after it returns"
+            "f(0) finishes first, f(3) last"
           ]
         },
         {
-          "prompt": "If f(n) calls f(n - 1) first and prints n afterwards, what does f(3) print, and why is the order different?",
+          "prompt": "f(n) returns at once if n is 0. Otherwise it calls f(n - 1) first and prints n afterwards. What does f(3) print, and why in that order?",
           "keyIdeas": [
             "1 2 3",
-            "printing happens as the calls return, last call first"
+            "each n prints only after the deeper calls return, so the deepest prints first"
           ]
         }
       ]
@@ -157,7 +157,7 @@
           "prompt": "Why does each unfinished call use memory, and what is the crash called when there are too many?",
           "keyIdeas": [
             "each call keeps its own frame on the stack until it returns",
-            "stack overflow"
+            "stack overflow (or a segmentation fault)"
           ]
         }
       ]
@@ -167,10 +167,10 @@
       "source": "Week 3, recursion",
       "checks": [
         {
-          "prompt": "How would you compute the sum 1 + 2 + ... + n with a loop instead of recursion?",
+          "prompt": "sum(n) returns 0 when n is 0, else n + sum(n - 1). Rewrite it as a loop.",
           "keyIdeas": [
-            "a running total",
-            "loop from 1 to n"
+            "a running total starting at 0",
+            "add each number from 1 to n"
           ]
         },
         {
@@ -194,10 +194,10 @@
           ]
         },
         {
-          "prompt": "Why is merge sort faster than selection sort on a large list?",
+          "prompt": "You have two sorted piles, [2, 5] and [1, 4]. How do you merge them into one sorted list, and what do you compare at each step?",
           "keyIdeas": [
-            "halving gives about log n levels",
-            "each level does about n work, so n log n versus n squared"
+            "compare the front item of each pile and take the smaller",
+            "[1, 2, 4, 5]"
           ]
         }
       ]
@@ -206,17 +206,17 @@
       "room": "write-recursion",
       "checks": [
         {
-          "prompt": "Write a recursive function that counts how many times a letter appears in a string, and explain why it stops.",
+          "prompt": "In any language or pseudocode, write a recursive function that counts how many times a letter appears in a string, and explain why it stops.",
           "keyIdeas": [
             "base case: empty string returns 0",
             "recursive step: check the first letter and recurse on the rest"
           ]
         },
         {
-          "prompt": "Someone says recursion is always slower than a loop. When are they right, and when does it not matter?",
+          "prompt": "In any language or pseudocode, write a recursive function that returns the largest number in a non-empty list. Say what makes each call smaller.",
           "keyIdeas": [
-            "call overhead and stack use make it slower or riskier for deep recursion",
-            "for divide and conquer the algorithm matters more than the calls"
+            "base case: a one-item list returns that item",
+            "return the larger of the first item and the largest of the rest"
           ]
         }
       ]
