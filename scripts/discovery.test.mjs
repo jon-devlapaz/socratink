@@ -46,7 +46,7 @@ async function openApp(t, { library = true, remembered = false, session = true, 
 		if (url.origin !== origin) return route.abort();
 		if (url.pathname === appConfig.sessionPath) {
 			if (session === 'hangs') return;
-			return route.fulfill({ json: { userId, aliases: [], kind: 'registered' } });
+			return route.fulfill({ json: { userId, aliases: [], kind: 'registered', ...(library ? { library: true } : {}) } });
 		}
 		if (url.pathname === appConfig.libraryPath && library === 'hangs') return;
 		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });

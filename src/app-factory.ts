@@ -47,7 +47,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 			? context.json({ status: 'ok', inference: status.route })
 			: context.json({ status: 'unconfigured', inference: 'unconfigured' }, 503);
 	});
-	mountSessionRoutes(app, { secret: sessionSecret, authDb, tutorChoice: () => inference.hasBaseline?.() === true });
+	mountSessionRoutes(app, { secret: sessionSecret, authDb, tutorChoice: () => inference.hasBaseline?.() === true, library: mountLibrary !== undefined });
 	mountFeedbackRoute(app, { secret: sessionSecret, authDb });
 	if (authConfig) {
 		mountOAuthRoutes(app, {

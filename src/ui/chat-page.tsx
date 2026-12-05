@@ -100,6 +100,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			const shown = setTimeout(showPlainHome, 2_000);
 			return () => clearTimeout(shown);
 		}
+		// With the library off there is nothing to ask for: Home shows as it is.
+		if (!session.user.library) { showPlainHome(); return; }
 		let active = true;
 		void fetchLibrary().then((found) => { if (active) setLibrary(found); });
 		return () => { active = false; };

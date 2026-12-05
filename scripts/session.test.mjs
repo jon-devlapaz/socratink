@@ -318,3 +318,15 @@ test('the session says a tutor pick is on offer only when two tutors are set up'
 	for (const body of await session(() => true)) assert.equal(body.tutorChoice, true);
 	for (const body of [...await session(() => false), ...await session()]) assert.equal('tutorChoice' in body, false);
 });
+
+test('the session says the curated map library is on only when it is, so Home asks for it only then', async () => {
+	const session = async (library) => {
+		const app = new Hono();
+		mountSessionRoutes(app, { secret: testSecret, authDb: createSqliteAuthDb(':memory:'), ...(library !== undefined && { library }) });
+		const minted = await app.request(appConfig.sessionPath, { method: 'POST' });
+		const read = await app.request(appConfig.sessionPath, { headers: { cookie: cookiePairFromResponse(minted) } });
+		return [await minted.json(), await read.json()];
+	};
+	for (const body of await session(true)) assert.equal(body.library, true);
+	for (const body of [...await session(false), ...await session()]) assert.equal('library' in body, false);
+});
