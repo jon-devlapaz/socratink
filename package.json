@@ -73,6 +73,7 @@
 		"verify:formal": "node scripts/verify-formal.mjs",
 		"smoke:durable:postgres": "pnpm build && node scripts/durable-postgres-smoke.mjs",
 		"test:unlisted": "node scripts/unlisted-tests.mjs",
+		"eval:loop": "node --test evals/loop/stories.eval.ts",
 		"test:feedback": "node --test scripts/feedback-message.test.mjs scripts/feedback-route.test.mjs"
 	},
 	"dependencies": {
