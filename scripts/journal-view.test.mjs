@@ -125,7 +125,8 @@ test('learner words keep what the learner saw, leave out help presses and steeri
 		user('4', formatSteeringMessage('smaller-step')), tutor('4', 'Smaller step.'),
 		user('5', 'Because nothing smaller is left'), tutor('5', 'Right.\n\n```\nBase case  3/5\nCall stack 1/5\n```\n\n```python\ndef f(n):\n    return f(n - 1)\n```\n\nIf I call `f(3)`, **which** call *waits* on\n`n * f(n - 1)`?'),
 		user('6', 'The recursive one'), tutor('6', 'The recursive call is right, and that part alone explains why the stack grows with every call you make. But now apply it to the return: when the base case finally answers, which call gets its value first?'),
-		user('7', 'The last one that was called'),
+		user('7', 'The last one that was called'), tutor('7', 'Good. Before we move on, check the other half: **which call returns last, once every value is known?**'),
+		user('8', 'The first one'),
 	] });
 	assert.deepEqual(words, [
 		{ submissionId: '1', words: 'Teach me recursion' },
@@ -133,6 +134,7 @@ test('learner words keep what the learner saw, leave out help presses and steeri
 		{ submissionId: '5', words: 'Because nothing smaller is left', question: 'Smaller step.' },
 		{ submissionId: '6', words: 'The recursive one', question: 'If I call f(3), which call waits on n * f(n - 1)?' },
 		{ submissionId: '7', words: 'The last one that was called', question: 'But now apply it to the return: when the base case finally answers, which call gets its value first?' },
+		{ submissionId: '8', words: 'The first one', question: 'which call returns last, once every value is known?' },
 	]);
 });
 

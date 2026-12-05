@@ -264,12 +264,16 @@ export function learnerWordsFromHistory(
 }
 
 /** The question a journal entry answered, in one plain line. The journal shows two lines of it, so it
- * keeps only the asking part: the card's own prompt when there is one, else the tutor's last paragraph
- * that asks something (or its last paragraph). Feedback before it, code and the ASCII skill map stay out. */
+ * keeps only the asking part: the card's own prompt when there is one, else the last bold span that asks
+ * something, else the tutor's last paragraph that asks something (or its last paragraph). Feedback before it, code and the ASCII skill map stay out. */
 function plainQuestion(text: string, prompt?: string): string {
 	if (prompt) return plainLine(prompt);
-	const paragraphs = text.split(/```[\s\S]*?(?:```|$)/u).flatMap((prose) => prose.split(/\n\s*\n/u))
-		.map(plainLine).filter(Boolean);
+	const prose = text.split(/```[\s\S]*?(?:```|$)/u);
+	// The tutor bolds the question it is asking; that span is the question, without any lead-in.
+	const bold = prose.flatMap((part) => [...part.matchAll(/(\*\*|__)([^\n]+?)\1/gu)].map((match) => match[2]!))
+		.findLast((span) => span.includes('?'));
+	if (bold) return plainLine(bold);
+	const paragraphs = prose.flatMap((part) => part.split(/\n\s*\n/u)).map(plainLine).filter(Boolean);
 	return askingPart(paragraphs.findLast((paragraph) => paragraph.includes('?')) ?? paragraphs.at(-1) ?? '');
 }
 
