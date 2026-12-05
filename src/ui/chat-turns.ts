@@ -235,6 +235,34 @@ export function visibleTurnsFromHistory(
 	return visible;
 }
 
+/** Each learner turn in the words the learner saw, with the visible question it answered, for the
+ * journal (#395). Hint and "I don't know" presses and steering controls are not the learner's words, so
+ * they stay out; a failed send that was sent again counts once, as the transcript shows it. */
+export function learnerWordsFromHistory(
+	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
+): { submissionId: string; words: string; question?: string }[] {
+	const words: { submissionId: string; words: string; question?: string }[] = [];
+	const supersededSubmissionIds = supersededFailedSubmissionIds(history);
+	let last: DisplayedTurn | undefined;
+	for (const message of history.messages) {
+		if (message.submissionId && supersededSubmissionIds.has(message.submissionId)) continue;
+		const text = visibleText(message);
+		if (message.role === 'user') {
+			if (!text) continue;
+			const turn = displayedLearnerTurn(text, last?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer);
+			const question = last?.role === 'Assistant' ? [last.text, last.questionnaire?.items[0]?.prompt].filter(Boolean).join('\n') : '';
+			if (message.submissionId && !turn.cardHelp && turn.learnerKind !== 'steering') {
+				words.push({ submissionId: message.submissionId, words: turn.shownText ?? turn.text, ...(question ? { question } : {}) });
+			}
+			last = turn;
+			continue;
+		}
+		last = displayedAssistantTurn({ text, questionnaire: questionnaireFromParts(message.parts),
+			reveal: revealFromParts(message.parts), tools: toolsFromParts(message.parts) }) ?? last;
+	}
+	return words;
+}
+
 function supersededFailedSubmissionIds(
 	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
 ): Set<string> {

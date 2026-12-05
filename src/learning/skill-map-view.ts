@@ -59,7 +59,7 @@ export function mapView(map: SkillMap, checks: readonly Check[]): MapView {
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
 }
 
-function markOf(check: Check): Mark {
+export function markOf(check: Check): Mark {
 	if (check.aided) return 'helped';
 	return check.result === 'correct' ? 'own' : check.result === 'partial' ? 'partly' : 'notYet';
 }
