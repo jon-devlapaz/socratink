@@ -1,0 +1,143 @@
+# Socratink pedagogy
+
+How Socratink teaches, and the rules a change to the tutor must keep. The
+[North Star](NORTH-STAR.md) says why. This file says how. A rule here is
+settled: change it only with Jon's agreement and evidence.
+
+Each rule names its evidence and how strong it is:
+
+- **Strong**: replicated experiments or meta-analyses.
+- **Mixed**: good studies disagree, or the effect depends on conditions.
+- **Product rule**: our choice, built on nearby evidence but not tested as
+  stated. We test it in our own evals.
+
+## What we measure
+
+Of the ideas the tutor taught, the share the learner later gets right
+unaided. `pnpm north-star` counts it from stored checks. Success during a
+session is not learning. It can rise while durable learning falls, and
+learners misjudge one as the other (Soderstrom and Bjork 2015). A later,
+unaided answer is the measure. **Strong.**
+
+## Rules
+
+1. **Understanding is shown, not claimed.** A level rises only on answers
+   the learner gives, and at least one check is unprompted recall that does
+   not follow the tutor's own explanation. "Do you understand?" is not a
+   check. Learners' answers to it are very misleading (Person, Graesser,
+   Magliano and Kreuz 1994). **Strong.**
+2. **Ask more than tell.** Questions ask the learner to predict, explain,
+   find the flaw, or apply the idea to a new case. Tutors who only prompted,
+   with no explanations, got the same learning as tutors who explained (Chi
+   et al. 2001). Asking one question at a time is a **product rule**. It
+   keeps the learner's working memory on one task.
+3. **Teach when the learner has no footing.** "I don't know", or a miss
+   that shows no footing, gets a short explanation or a worked example. Then
+   the tutor asks again from a different angle. Worked examples help
+   novices most. The gain falls, and can reverse, as the learner gains
+   skill (Kalyuga, Ayres, Chandler and Sweller 2003). **Strong.**
+4. **Hints only when asked.** The tutor gives a hint only when the learner
+   presses Hint or asks in words ("give me a hint", "I'm stuck"). A hint
+   points at the situation. It never gives the answer. **Product rule.**
+   Nearby evidence: an AI that gave answers helped practice scores but
+   lowered exam scores by 17%. A version limited to hints avoided the harm,
+   but did not beat the group without AI (Bastani et al. 2025). Learners use
+   help on demand poorly, often too little (Aleven et al. 2003). Rule 3
+   catches the learner who is stuck and does not ask. Eval scenario
+   `hint-only-when-asked` checks this rule.
+5. **Help is marked.** Every hint, explanation, or answer is recorded as
+   help, so the learner's own work stays separate from the tutor's. Success
+   with help does not show learning (see "What we measure"). **Product
+   rule.**
+6. **Come back later.** Retrieval practice beats restudy (Roediger and
+   Karpicke 2006; Rowland 2014). Spaced practice beats massed practice, and
+   the best gap grows with how long the learner must remember (Cepeda et
+   al. 2006). Both have the highest rating in Dunlosky et al. 2013.
+   **Strong.** Code re-checks a taught idea on a later turn, without
+   warning. Checks on later days are the next step.
+7. **No learning styles.** Match the form of teaching to the content, never
+   to the learner's claimed style. Use a diagram where the idea is spatial,
+   a worked example where it is a procedure, a counter-example where it is
+   a rule. That form is for every learner. Words with pictures beat words
+   alone for learners in general (Mayer 2009). Never ask a learner how they
+   like to learn, and never adapt to "I'm a visual learner". An onboarding
+   question may ask about goal and background. Level is measured from
+   answers. **Strong.** Teaching in a learner's preferred style needs a
+   specific test: sort learners by style, assign methods at random, and look
+   for a crossover. Almost no studies passed that test, and the ones that did
+   found no gain (Pashler, McDaniel, Rohrer and Bjork 2008). Later tests with
+   that design also found no gain (Rogowsky, Calhoun and Tallal 2015).
+8. **Feedback is about the task, not the person.** Say what is right or
+   wrong and why. A wrong mental model is never "basically right", and
+   "Great try!" is not feedback. Feedback helps on average, but more than a
+   third of feedback interventions lowered performance. Feedback that moves
+   attention to the self helps least (Kluger and DeNisi 1996; Hattie and
+   Timperley 2007). **Strong.**
+
+## Who owns what
+
+- **Code** owns structure across turns: which idea is next, re-checks and
+  spacing, evidence, and the skill map (`src/learning/step.ts`,
+  `src/learning/skill-map.ts`).
+- **The tutor model** owns each turn: the words of one question, hint, or
+  explanation (`src/learning/chat-policy.ts`).
+- **Evals and real learners** judge offline. No live model grades the
+  tutor.
+
+## How a teaching change lands
+
+One change at a time. Each change needs an eval scenario and a paired run
+against main (`pnpm eval:tutor:live --only <scenario>`). Keep the change only
+if the score moves. Ask Jon before a paid run. Expect small gains: in
+experiments, human tutoring raises scores by about 0.3 standard deviations
+(Nickow, Oreopoulos and Quan 2020).
+
+## Open questions
+
+- **Teach first or ask first** (**Mixed**). Problem solving before
+  instruction beat the reverse, g = 0.36, across 53 studies (Sinha and
+  Kapur 2021). For ideas with many connected parts, teaching first won
+  (Ashman, Kalyuga and Sweller 2020).
+- How strictly code, not the model, chooses teach or ask on a turn.
+
+## References
+
+- Aleven, Stahl, Schworm, Fischer, Wallace (2003). Help seeking and help
+  design in interactive learning environments. *Review of Educational
+  Research* 73(3). [doi:10.3102/00346543073003277](https://doi.org/10.3102/00346543073003277)
+- Ashman, Kalyuga, Sweller (2020). Problem-solving or explicit
+  instruction: which should go first when element interactivity is high?
+  *Educational Psychology Review* 32(1). [doi:10.1007/s10648-019-09500-5](https://doi.org/10.1007/s10648-019-09500-5)
+- Bastani et al. (2025). Generative AI without guardrails can harm learning.
+  *PNAS* 122(26). [doi:10.1073/pnas.2422633122](https://doi.org/10.1073/pnas.2422633122)
+- Cepeda, Pashler, Vul, Wixted, Rohrer (2006). Distributed practice in
+  verbal recall tasks. *Psychological Bulletin* 132(3). [doi:10.1037/0033-2909.132.3.354](https://doi.org/10.1037/0033-2909.132.3.354)
+- Chi, Siler, Jeong, Yamauchi, Hausmann (2001). Learning from human
+  tutoring. *Cognitive Science* 25(4). [doi:10.1016/S0364-0213(01)00044-1](https://doi.org/10.1016/S0364-0213%2801%2900044-1)
+- Dunlosky, Rawson, Marsh, Nathan, Willingham (2013). Improving students'
+  learning with effective learning techniques. *Psychological Science in the
+  Public Interest* 14(1). [doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)
+- Hattie, Timperley (2007). The power of feedback. *Review of Educational
+  Research* 77(1). [doi:10.3102/003465430298487](https://doi.org/10.3102/003465430298487)
+- Kalyuga, Ayres, Chandler, Sweller (2003). The expertise reversal effect.
+  *Educational Psychologist* 38(1). [doi:10.1207/s15326985ep3801_4](https://doi.org/10.1207/s15326985ep3801_4)
+- Kluger, DeNisi (1996). The effects of feedback interventions on
+  performance. *Psychological Bulletin* 119(2). [doi:10.1037/0033-2909.119.2.254](https://doi.org/10.1037/0033-2909.119.2.254)
+- Mayer (2009). *Multimedia Learning*, 2nd ed. Cambridge University Press. [doi:10.1017/CBO9780511811678](https://doi.org/10.1017/CBO9780511811678)
+- Nickow, Oreopoulos, Quan (2020). The impressive effects of tutoring on
+  PreK-12 learning. NBER Working Paper 27476 (0.37 SD; a later revision
+  reports 0.29 SD). [nber.org/papers/w27476](https://www.nber.org/papers/w27476)
+- Pashler, McDaniel, Rohrer, Bjork (2008). Learning styles: concepts and
+  evidence. *Psychological Science in the Public Interest* 9(3). [doi:10.1111/j.1539-6053.2009.01038.x](https://doi.org/10.1111/j.1539-6053.2009.01038.x)
+- Person, Graesser, Magliano, Kreuz (1994). Inferring what the student knows
+  in one-to-one tutoring. *Learning and Individual Differences* 6(2). [doi:10.1016/1041-6080(94)90010-8](https://doi.org/10.1016/1041-6080%2894%2990010-8)
+- Roediger, Karpicke (2006). Test-enhanced learning. *Psychological Science*
+  17(3). [doi:10.1111/j.1467-9280.2006.01693.x](https://doi.org/10.1111/j.1467-9280.2006.01693.x)
+- Rogowsky, Calhoun, Tallal (2015). Matching learning style to instructional
+  method. *Journal of Educational Psychology*. [doi:10.1037/a0037478](https://doi.org/10.1037/a0037478)
+- Rowland (2014). The effect of testing versus restudy on retention.
+  *Psychological Bulletin* 140(6). [doi:10.1037/a0037559](https://doi.org/10.1037/a0037559)
+- Sinha, Kapur (2021). When problem solving followed by instruction works.
+  *Review of Educational Research* 91(5). [doi:10.3102/00346543211019105](https://doi.org/10.3102/00346543211019105)
+- Soderstrom, Bjork (2015). Learning versus performance. *Perspectives on
+  Psychological Science* 10(2). [doi:10.1177/1745691615569000](https://doi.org/10.1177/1745691615569000)

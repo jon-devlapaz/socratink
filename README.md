@@ -4,7 +4,7 @@ Socratink is a single-learner AI conversation that runs on
 [Pi Durable](https://github.com/earendil-works/pi/tree/main/packages/durable).
 It supports open dialogue, structured
 question cards, and records of assistance. See the [North Star](NORTH-STAR.md)
-for the intended direction.
+for the intended direction and [Pedagogy](PEDAGOGY.md) for how it teaches.
 
 ## Run locally
 
