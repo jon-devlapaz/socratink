@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { evidenceSentence, mapNews, mapSummary, mapTitle, mapView, practiceOpener } from '../src/learning/skill-map-view.ts';
+import { evidenceSentence, mapNews, mapSummary, mapTitle, mapView, practiceOpener, startRoom } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -150,6 +150,12 @@ test('each answered room carries its next check, and a room that is due leads th
 	assert.equal(mapSummary(view, Date.UTC(2026, 10, 30, 13)), 'Working on Call stack.', 'nothing due yet');
 	assert.equal(mapSummary(view, Date.UTC(2026, 11, 1, 1)), 'Ready to check: Base case. Try it without help.');
 	assert.equal(mapSummary(view, Date.UTC(2026, 11, 2)), 'Ready to check: Base case and Call stack. Try them without help.');
+});
+
+test('the map opens on a room that is due for a check, else on the room the learner is in', () => {
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', result: 'wrong' }]));
+	assert.equal(startRoom(view, Date.UTC(2026, 10, 30, 13)), 'call-stack', 'nothing due: here');
+	assert.equal(startRoom(view, Date.UTC(2026, 11, 1, 1)), 'base-case', 'base-case is due, though the learner is in call-stack');
 });
 
 test('POST :id/map/link starts a new conversation on a room of the learner\'s map, and GET shows that map', async () => {

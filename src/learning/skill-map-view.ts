@@ -72,11 +72,15 @@ export const markWords: Record<Mark, string> = { own: 'on your own', partly: 'pa
 /** One plain sentence for a room's answers, such as "3 answers: 2 on your own, 1 with help." */
 export function evidenceSentence(marks: readonly Mark[] | undefined): string {
 	if (!marks?.length) return 'No answers here yet.';
-	const parts = (['own', 'partly', 'helped', 'notYet'] as const).flatMap((mark) => {
+	return `${marks.length === 1 ? '1 answer' : `${marks.length} answers`}: ${evidenceCounts(marks)}.`;
+}
+
+/** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
+export function evidenceCounts(marks: readonly Mark[]): string {
+	return (['own', 'partly', 'helped', 'notYet'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
 		return count ? [`${count} ${markWords[mark]}`] : [];
-	});
-	return `${marks.length === 1 ? '1 answer' : `${marks.length} answers`}: ${parts.join(', ')}.`;
+	}).join(', ');
 }
 
 /** The page title: the goal room's short name, not the drafted goal sentence, which can run to 200
@@ -88,6 +92,12 @@ export function mapTitle(view: MapView): string {
 /** Rooms whose next check has come, so the learner tries them before rereading anything. */
 export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 	return view.rooms.filter((room) => room.title && room.nextCheckAt && Date.parse(room.nextCheckAt) <= now);
+}
+
+/** The room the map page opens on: a room due for a check before the room the learner is in, because
+ * the spaced check is what the map is for when a learner comes back (critique 2026-12-06). */
+export function startRoom(view: MapView, now: number): string | undefined {
+	return dueRooms(view, now)[0]?.id ?? view.rooms.find((room) => room.here)?.id;
 }
 
 /** One line under the title. A room due for a check leads, because trying to recall beats rereading.

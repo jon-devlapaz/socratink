@@ -166,8 +166,10 @@
 	transition: transform 160ms var(--press);
 }
 
-.skill-map-node-button[aria-pressed='true'] .skill-map-node {
-	box-shadow: 0 0 0 3px var(--paper), 0 0 0 4.5px var(--ink);
+/* The chosen room: a 2px ink rule under its name (DESIGN.md), so the second ring stays the due mark alone. */
+.skill-map-node-button[aria-pressed='true'] .skill-map-name {
+	text-decoration: underline 2px var(--ink);
+	text-underline-offset: 0.3em;
 }
 
 [data-room='cleared'] > .skill-map-node,
@@ -269,6 +271,21 @@
 	font-weight: 400;
 }
 
+/* A room due for a check: the map's one call to come back. A second ring (shape, not colour alone)
+ * and its words under the name. Teal marks only what the learner must find, as on the brand dot. */
+[data-due] .skill-map-node {
+	box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4px var(--accent);
+}
+
+.skill-map-due {
+	color: var(--accent);
+	font-weight: 500;
+}
+
+.skill-map-legend [data-due] .skill-map-node {
+	box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--accent);
+}
+
 .skill-map-details {
 	flex: none;
 	display: flex;
@@ -299,21 +316,48 @@
 	color: var(--accent);
 }
 
-.skill-map-evidence {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
-	padding-top: 0.6rem;
+/* Labelled rows, a hairline between them: each fact reads on one line, label left, value right of it. */
+.skill-map-facts {
+	margin: 0.4rem 0 0;
+}
+
+.skill-map-facts > div {
+	display: grid;
+	grid-template-columns: 6.5rem 1fr;
+	align-items: baseline;
+	gap: 0.75rem;
+	padding: 0.7rem 0;
 	border-top: 1px solid var(--rule);
 }
+
+.skill-map-facts > div:last-child {
+	border-bottom: 1px solid var(--rule);
+}
+
+.skill-map-facts dt {
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.skill-map-facts dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.6rem;
+	margin: 0;
+}
+
+.skill-map-facts dd[data-due] {
+	color: var(--accent);
+	font-weight: 500;
+}
+
 
 /* One ink mark per answer, in the order given: what the learner did, not a score. */
 .skill-map-marks {
 	flex: none;
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: flex-end;
 	gap: 5px;
 	max-width: 11rem;
 }
@@ -350,18 +394,20 @@
 }
 
 .skill-map-helped {
-	padding-left: 0.75rem;
-	border-left: 3px solid var(--tutor-help);
 	color: var(--tutor-help);
 }
 
 /* The one action sits apart from the facts above it. */
 .skill-map-practice {
 	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 0.6rem;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.6rem 1.25rem;
 	padding-top: 1rem;
+}
+
+.skill-map-practice > p {
+	flex-basis: 100%;
 }
 
 .skill-map-legend {
@@ -369,7 +415,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5rem 1.1rem;
-	margin: 1rem 0 0;
+	margin: 0 0 0.5rem;
+	font-size: 0.8rem;
 	padding: 0;
 	list-style: none;
 	color: var(--muted);

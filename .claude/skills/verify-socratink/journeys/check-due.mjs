@@ -50,6 +50,11 @@ await journey('check-due', async ({ state, newLearner, record, shot }) => {
 		await dialog.locator('.skill-map-graph').waitFor();
 		await tab.waitForTimeout(500);
 		const summary = await dialog.locator('#skill-map-summary').textContent();
+		// Before any tap, the map opens on the first due room, and due rooms carry their own mark (critique 2026-12-06).
+		await shot(tab, `${size}-opened`);
+		const opened = await dialog.locator('.skill-map-kicker').textContent();
+		const openedOn = await dialog.locator('.skill-map-details h3').textContent();
+		const dueNodes = await dialog.locator('.skill-map-room[data-due]').evaluateAll((rooms) => rooms.map((room) => room.textContent));
 		const pick = async (name, label) => {
 			await dialog.getByRole('button', { name: new RegExp(`^${name}`) }).click();
 			await tab.waitForTimeout(300);
@@ -61,11 +66,15 @@ await journey('check-due', async ({ state, newLearner, record, shot }) => {
 		const opposite = await pick('Opposite seasons', 'due');
 		const distance = await pick('Distance is not', 'held');
 		const angle = await pick('Angle of sunlight', 'missed');
-		record({ size, summary, opposite, distance, angle });
+		record({ size, summary, opened, openedOn, dueNodes, opposite, distance, angle });
+		assert.equal(opened, 'Ready to check', 'the map opens on a due room, not on "You are here"');
+		assert.equal(openedOn, 'Opposite seasons in each half');
+		assert.deepEqual(dueNodes.map((text) => text.replace('Ready to check', '').trim()).sort(), ['Opposite seasons in each half', 'The tilted axis']);
 		assert.equal(summary, 'Ready to check: Opposite seasons in each half and The tilted axis. Try them without help.');
 		assert.equal(opposite.kicker, 'Ready to check');
 		assert.equal(opposite.button, 'Check this room');
-		assert.match(distance.next, /^Next check /);
-		assert.match(angle.next, /^Next check /);
+		assert.match(distance.next, /, without help$/);
+		assert.match(angle.next, /, without help$/);
+		assert.equal(opposite.next, 'Now, without help');
 	}
 });
