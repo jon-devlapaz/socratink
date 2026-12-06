@@ -64,6 +64,13 @@ export const rules = [
 			+ ':focus-visible and :active selectors outside it (Emil Kowalski, mobile-native).',
 	},
 	{
+		name: 'no-side-stripe',
+		applies: (file) => /^src\/ui\/.*\.css$/.test(file),
+		check: (css) => /box-shadow:\s*inset\s+-?[\d.]+(?:px|rem)\s+0\s+0\b|border-(?:left|inline-start)(?:-color)?:[^;]*var\(--accent\)/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')),
+		fix: 'marks a row or box with a teal bar down one side. Jon called it "top tier AI slop" (2026-12-06) and Impeccable bans it. '
+			+ 'Show a selected or current row with the teal wash on 12px corners instead (DESIGN.md, Paper and ink).',
+	},
+	{
 		name: 'env-behind-config',
 		applies: (file) => /^src\/.*\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file)
 			&& !/^src\/(?:config|server)\/|^src\/(?:app|app-factory|server)\.ts$/.test(file),

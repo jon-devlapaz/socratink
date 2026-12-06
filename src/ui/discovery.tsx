@@ -27,6 +27,10 @@ const holdMs = 800;
 const maxAnswer = 1_000;
 const homePlaceholder = 'Photosynthesis, the French Revolution…';
 const counts = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+/** Authored icons in the composer's 1.5 stroke (conversation-layout.tsx), not text glyphs. */
+const backIcon = <svg className="discovery-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const rowIcon = <svg className="discovery-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9.5 6 6 6-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const sendIcon = <svg className="discovery-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5.5M6.5 11 12 5.5 17.5 11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
 export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
@@ -121,7 +125,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const back = (
 		<Button variant="ghost" className="discovery-quiet discovery-back" type="button"
 			onClick={() => go(screen === 'preview' ? 'library' : 'preview')}>
-			<span aria-hidden="true">←</span> {screen === 'preview' ? 'All questions' : 'Back'}
+			{backIcon}{screen === 'preview' ? 'All questions' : 'Back'}
 		</Button>
 	);
 
@@ -136,6 +140,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 							<Button variant="ghost" className="discovery-topic" id={`discovery-topic-${topic.id}`} type="button" onClick={() => go('preview', topic)}>
 								<span className="discovery-hook">{topic.hook}</span>
 								<span className="discovery-caption">{topic.topic} · <span className="discovery-course">{topic.course}</span></span>
+								{rowIcon}
 							</Button>
 						</li>
 					))}
@@ -152,6 +157,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 				<h1 id="discovery-title" ref={heading} tabIndex={-1}>{entry.hook}</h1>
 				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} ideas. By the end you can {lowerFirst(entry.goal)}.</p>
 				<Trail entry={entry} answers={answers} />
+				<p className="discovery-source">From {entry.source}</p>
 				<div className="discovery-actions">
 					<Button className="discovery-primary" type="button" onClick={() => go(placed ? 'result' : 'place')}>
 						{placed ? 'See where I stand' : answers.length ? 'Carry on' : 'Find where I stand'}
@@ -161,7 +167,6 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					</p>
 					<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => go('result', entry, 0)}>Start at the beginning</Button>
 				</div>
-				<p className="discovery-source">From {entry.source}</p>
 			</section>
 		);
 	}
@@ -192,7 +197,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 							<div className="composer-send">
 								<Button size="icon" type="submit" aria-label="Send answer" disabled={lifting || !draft.trim()}
 									data-empty={draft.trim() ? undefined : ''}>
-									<span aria-hidden="true">↑</span>
+									{sendIcon}
 								</Button>
 							</div>
 						</div>
