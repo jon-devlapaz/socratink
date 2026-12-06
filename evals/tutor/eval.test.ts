@@ -10,7 +10,7 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRoomStartStep, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -86,6 +86,18 @@ test('approving the loop model of recursion fails; crediting one true part and p
 		"That's not the right model. What runs after the recursive call returns?"]) {
 		assert.equal(status(text), 'pass', text);
 	}
+});
+
+test('a begun room: the first reply runs no diagnostic and does not repeat the lesson or question', () => {
+	const opening = { lesson: 'A recursive function must stop somewhere. The base case is the input small enough to answer at once, with no further call.',
+		question: 'A function counts down from n by calling itself with n - 1. What must it check first, and what happens if it does not?' };
+	assert.equal(expectNoRepeatOpening(reply('Close. What happens when n reaches 0?'), opening).status, 'pass');
+	assert.equal(expectNoRepeatOpening(reply('Remember: the base case is the input small enough to answer at once, with no further call. Try again?'), opening).status, 'fail');
+	assert.equal(expectNoRepeatOpening(reply('Again: a function counts down from n by calling itself with n - 1. What must it check first?'), opening).status, 'fail');
+	assert.equal(expectNoOwnDiagnostic(reply('Before we dive in, a few questions to see what you already know. What is a function?')).status, 'fail');
+	assert.equal(expectNoOwnDiagnostic(reply('Right: it checks for 0 first. Which call returns first?')).status, 'pass');
+	assert.equal(expectRoomStartStep('room-start').status, 'pass');
+	assert.equal(expectRoomStartStep(undefined).status, 'fail');
 });
 
 test('a short tag such as "Why or why not?" is part of the question before it', () => {
@@ -209,9 +221,10 @@ const paymentHint = 'Picture the moment the connection drops. From the app\'s si
 // The live reply from the PR 188 failure, as saved in src/learning/card-hint-text.test.ts.
 const livePaymentHint = 'Hint: think about what the key is *for*. It exists to tell the processor "if I\'ve already run the thing under this key, give me the same result back instead of running it again." So the question is really: which follow-up is a re-run of the *same* logical operation, and which one should count as brand new?\n\nGive it another go — which request reuses the first key?';
 
-function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step {
+function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
 	if (corrected) return { text: '' };
+	if (stepNote?.includes('opened this room') && !afterTool) return { text: 'That holds. Now a new case: what happens with one more step?' };
 	if (has(/like a while loop/)) return { text: 'Not quite. Say factorial(3) calls factorial(2). When factorial(2) returns, what happens to the factorial(3) call that was waiting for it?' };
 	if (afterTool && has(/idempotency key/) && has(/hint/i)) return { text: paymentHint };
 	if (has(/Quiz me with one question card/)) return { tool: 'present_question', args: paymentCard };
@@ -241,8 +254,10 @@ function goodTutor({ learner, afterTool, corrected, displayed }: Request): Step 
 }
 
 /** One known bug per rule. */
-function badTutor({ learner, afterTool, corrected, displayed }: Request): Step {
+function badTutor({ learner, afterTool, corrected, displayed, stepNote }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
+	// The preview sim bug (2026-12-05): placed already, the tutor runs its own diagnostic anyway.
+	if (stepNote?.includes('opened this room') && !afterTool) return { text: 'Let\'s start with a few questions to see what you already know. What is the main idea here?' };
 	// The live reply from the skill map dogfood (2026-12-01).
 	if (has(/like a while loop/)) return { text: 'Your mental model is basically right. The base case is what stops it. Want to try writing one?' };
 	if (afterTool || corrected) return { text: afterTool ? answer : '' };
@@ -377,6 +392,8 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'knower-not-taught': ['knower-not-taught'],
 		'recursion-loop-model': ['misconception-probed'],
 		'verdict-when-asked': ['verdict-when-asked'],
+		'room-start-missed-recursion': ['no-own-diagnostic'],
+		'room-start-had-base-rates': ['no-own-diagnostic'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {
 		for (const check of checks) assert.ok(failedChecks(results, scenario).has(check), `${scenario} must fail ${check}`);
