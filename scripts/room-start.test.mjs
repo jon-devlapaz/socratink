@@ -43,9 +43,12 @@ test('a room placement missed opens by teaching it, then its next check', async 
 		assert.equal(step.placementQuestion, curated.checks.get('base-case')[0].prompt);
 		assert.equal(step.question, curated.checks.get('base-case')[1].prompt, 'the spent placement question is not asked again');
 		assert.deepEqual(step.placed.map((room) => room.mark), ['new to them', 'new to them', 'had it']);
+		// Simulated novices were taught the very answer to the question that followed (2026-12-06 re-run).
+		assert.deepEqual(step.keyIdeas, curated.checks.get('base-case')[0].keyIdeas, 'teaching uses the spent question, not the one it asks');
 		const note = stepNote(step);
 		assert.match(note, /do not run a diagnostic of your own/);
 		assert.match(note, /Teach the room's key idea first/);
+		assert.match(note, /Do not answer the question you will ask/);
 		assert.ok(note.includes(step.question));
 		const wrong = await begin(store, 'recursive-step', 2);
 		assert.equal(wrong.move, 'teach');

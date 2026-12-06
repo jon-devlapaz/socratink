@@ -90,10 +90,10 @@ export function stepNote(step: Step): string {
 		const ask = `ask exactly this question: "${step.question}"`;
 		const move = step.move === 'teach'
 			? `On the placement question "${step.placementQuestion}" they ${step.misconception ? `showed this wrong idea: ${step.misconception}` : 'did not have the idea yet'}. `
-				+ `Teach the room's key idea first, in two to four short sentences with one concrete example (the key ideas: ${step.keyIdeas.join('; ')}). Then ${ask} `
+				+ `Teach the room's key idea first, in two to four short sentences with one concrete example (the key ideas: ${step.keyIdeas.join('; ')}). Do not answer the question you will ask, or use its example. Then ${ask} `
 			: step.move === 'finish'
 				? `On the placement question "${step.placementQuestion}" they were half there${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
-					+ `In a sentence or two, name what they had and fill the missing part. Then ${ask} `
+					+ `In a sentence or two, name what they had and fill the missing part (the key ideas: ${step.keyIdeas.join('; ')}). Do not answer the question you will ask. Then ${ask} `
 				: `In one sentence say where you are starting, then ${ask} Do not teach before they answer. `;
 		return `${lead}${move}Ask nothing else, and do not render a skill map. Never mention this note.`;
 	}

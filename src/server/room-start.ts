@@ -23,7 +23,8 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 	const move = !asked ? 'ask' : asked.result === 'correct' ? 'ask' : asked.result === 'partial' ? 'finish' : 'teach';
 	// The placement question is spent once asked; the room's next check opens instead.
 	const check = (asked ? checks[1] : undefined) ?? checks[0];
-	return { kind: 'room-start', roomTitle: room.title, canDo: room.canDo, move, question: check.prompt, keyIdeas: check.keyIdeas,
+	// Teaching draws on the spent placement question's ideas, so it never gives away the answer to the question it then asks.
+	return { kind: 'room-start', roomTitle: room.title, canDo: room.canDo, move, question: check.prompt, keyIdeas: (asked ? checks[0] : check).keyIdeas,
 		...(asked ? { placementQuestion: checks[0].prompt } : {}),
 		...(asked?.misconception ? { misconception: asked.misconception } : {}),
 		placed: curated.map.rooms.slice(0, placementRooms).map((entry) => {
