@@ -38,6 +38,12 @@ test('the model key reaches only the doctor and the eval steps, never an install
 		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test']);
 });
 
+test('the OpenAI key reaches only the two tutor eval steps, and only when the tutor is Sol', () => {
+	const holders = steps.filter((step) => step.body.includes('secrets.OPENAI_API_KEY'));
+	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref']);
+	for (const step of holders) assert.match(step.body, /JON_LOCAL_API_KEY: \$\{\{ inputs\.tutor == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
+});
+
 test('every action is pinned to a commit, the job waits for the tutor-eval environment, and runs are one at a time', () => {
 	const uses = [...workflow.matchAll(/^\s*uses: (\S+)/gmu)].map((match) => match[1] ?? '');
 	assert.ok(uses.length > 0);

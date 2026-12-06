@@ -7,6 +7,8 @@ name: Tutor eval
 # in this workflow's own checkout, when that file exists. With suite
 # skill-map-early it runs evals/tutor/skill-map-early.ts on Sol through the gateway (about
 # 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used.
+# The tutor suite runs the production tutor, Sol (gpt-6.2-sol, Responses API, low effort), with the
+# OPENAI_API_KEY secret, unless `tutor` is gateway. The AI Gateway free tier refuses Sol.
 # Start it with `pnpm eval:tutor:ci` or the Run workflow button. It waits for approval
 # in the `tutor-eval` environment, which holds AI_GATEWAY_API_KEY, before any paid call.
 #
@@ -38,6 +40,11 @@ on:
         type: string
         required: true
         default: all
+      tutor:
+        description: Tutor model for the tutor suite. sol is the production tutor (gpt-6.2-sol through the Responses API at low effort, with the OPENAI_API_KEY secret); gateway is the default AI Gateway model
+        type: choice
+        options: [sol, gateway]
+        default: sol
       runs:
         description: Runs per scenario, 1 to 5
         type: string
@@ -147,6 +154,8 @@ jobs:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           EVAL_ONLY: ${{ steps.plan.outputs.only }}
           EVAL_RUNS: ${{ steps.plan.outputs.runs }}
+          SOCRATINK_TUTOR_MODEL: ${{ inputs.tutor == 'sol' && 'gpt-6.2-sol' || '' }}
+          JON_LOCAL_API_KEY: ${{ inputs.tutor == 'sol' && secrets.OPENAI_API_KEY || '' }}
         run: |
           set +e
           node evals/tutor/cli.ts --live --only "$EVAL_ONLY" --runs "$EVAL_RUNS"
@@ -164,6 +173,8 @@ jobs:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           EVAL_ONLY: ${{ steps.plan.outputs.only }}
           EVAL_RUNS: ${{ steps.plan.outputs.runs }}
+          SOCRATINK_TUTOR_MODEL: ${{ inputs.tutor == 'sol' && 'gpt-6.2-sol' || '' }}
+          JON_LOCAL_API_KEY: ${{ inputs.tutor == 'sol' && secrets.OPENAI_API_KEY || '' }}
         run: |
           set +e
           node evals/tutor/cli.ts --live --only "$EVAL_ONLY" --runs "$EVAL_RUNS"

@@ -53,6 +53,13 @@ test('a tiny test request stops a run whose model route cannot answer, with the 
 	const refused = await modelRouteProblem(target, answer(503, '{"error":"No usable provider key for secret-key"}'));
 	assert.match(refused ?? '', /HTTP 503\) for m: .*No usable provider key/);
 	assert.equal(refused?.includes('secret-key'), false);
+	// Failure case (run 47688498229 plan): gpt-6 models refuse chat completions, so the Responses route is probed on /responses.
+	await modelRouteProblem({ ...target, baseUrl: 'https://api.openai.test/v1', api: 'openai-responses', reasoningEffort: 'low' }, answer(200, '{}'));
+	const probe = JSON.parse(sent.at(-1)?.body ?? '{}');
+	assert.equal(sent.at(-1)?.url, 'https://api.openai.test/v1/responses');
+	assert.equal(probe.tools?.[0]?.name, 'route_check');
+	assert.equal(probe.reasoning?.effort, 'low');
+	assert.equal(probe.messages, undefined);
 	const down = await modelRouteProblem(target, async () => { throw new Error('connect ECONNREFUSED'); });
 	assert.match(down ?? '', /did not answer: connect ECONNREFUSED/);
 });
