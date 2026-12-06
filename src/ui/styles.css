@@ -491,6 +491,23 @@ body.questionnaire-active .stage {
 	}
 }
 
+/* Full-page views (History, Your maps, the map, the journal) are pages, not modals: they fade on
+   paper, with no zoom and no dark overlay, so the cream never turns grey on the way in or out. */
+:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog) {
+	--tw-enter-scale: 1;
+	--tw-exit-scale: 1;
+	--tw-duration: 150ms;
+	--tw-ease: var(--ease-out);
+}
+
+:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog)[data-state='closed'] {
+	--tw-duration: 120ms;
+}
+
+[data-slot='dialog-overlay']:has(+ :is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog)) {
+	background: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.dock,
 	.stage,

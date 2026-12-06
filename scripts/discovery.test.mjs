@@ -16,7 +16,8 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // the room (founder, 2026-12-06: "it just puts a prompt in the box"); Home stays blank when the
 // library hangs or the session fails; words typed during the hold land on the next question; focus
 // leaves the result headline when grades land; Back drops the learner's answers; the Begin button
-// is below the fold on a phone; long answers push the third writing field off a phone screen.
+// is below the fold on a phone; long answers push the third writing field off a phone screen; a first
+// visit shows the plain Home and then swaps the whole page for the library.
 // The fast check runs three stages at once, and each step here loads a page from Vite.
 const expect = baseExpect.configure({ timeout: 15_000 });
 const userId = 'discovery-test';
@@ -24,7 +25,7 @@ const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
 /** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time. */
-async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0,
+async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
 	grade = () => ({ json: { mark: 'solid' } }) } = {}) {
 	const server = await createServer({
 		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
@@ -43,6 +44,7 @@ async function openApp(t, { motion = false, library = true, remembered = false, 
 	const messages = [];
 	const settlements = [];
 	const linked = new Map();
+	if (init) await context.addInitScript(init);
 	if (remembered) await context.addInitScript((key) => localStorage.setItem(key, '1'), appConfig.libraryStorageKey);
 	await context.route('**/*', async (route) => {
 		const request = route.request();
@@ -89,7 +91,7 @@ async function openApp(t, { motion = false, library = true, remembered = false, 
 	t.after(() => assert.deepEqual(errors, []));
 	await page.goto(origin);
 	if (session === true) await expect(page.locator('#message')).toBeEnabled();
-	return { page, posts };
+	return { page, posts, context, origin };
 }
 
 /** The library shows one question at a time: flip to the one asked for, then press Start. */
@@ -330,6 +332,63 @@ for (const [name, options] of [['the library does not answer', { library: 'hangs
 		assert.equal(await page.locator('.discovery').count(), 0);
 	});
 }
+
+test('the menu washes the page with ink, not black, so light paper stays warm; dark keeps black', async (t) => {
+	const { page } = await openApp(t, { library: false });
+	const overlay = page.locator('[data-slot="sheet-overlay"]');
+	await page.locator('#menu-trigger').click();
+	await expect(overlay).toBeVisible();
+	const light = await overlay.evaluate((node) => getComputedStyle(node).backgroundColor);
+	assert.notEqual(light, 'rgba(0, 0, 0, 0.5)', 'no black at 50% over the cream');
+	assert.match(light, /\/ 0\.2\)$/, `ink at 20%, got ${light}`);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	// The new scheme lands on a later frame; wait for it rather than read the first one.
+	await expect.poll(() => overlay.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0.5)');
+});
+
+test('a first visit waits on blank paper for the library, and never shows the plain Home before it', async (t) => {
+	const { page } = await openApp(t, { library: 'hangs' });
+	assert.equal(await page.evaluate(() => document.documentElement.dataset.library), 'on', 'a first visit waits too');
+	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
+	// The library never answers, so Home shows as it is once the wait ends.
+	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
+});
+
+test('with curated maps off, the browser remembers it, so the next visit shows Home at once', async (t) => {
+	const { page, context, origin } = await openApp(t, { library: false });
+	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
+	assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.libraryStorageKey), '');
+	const next = await context.newPage();
+	await next.goto(origin, { waitUntil: 'commit' });
+	await next.waitForFunction(() => document.body);
+	assert.equal(await next.evaluate(() => document.documentElement.dataset.library), undefined);
+	await next.close();
+});
+
+test('with curated maps off, Home shows before the composer mounts, so it never turns on hidden', async (t) => {
+	const { page } = await openApp(t, { library: false, init: () => {
+		const fetchFirst = window.fetch;
+		window.fetchLog = [];
+		window.fetch = (input, ...rest) => {
+			window.fetchLog.push(`${new URL(String(input instanceof Request ? input.url : input), location.href).pathname} ${document.documentElement.dataset.library}`);
+			return fetchFirst(input, ...rest);
+		};
+	} });
+	await expect(page.locator('#message')).toBeEnabled();
+	// The conversation load can turn the composer on before React's effects run, so Home must already show.
+	const load = (await page.evaluate(() => window.fetchLog)).find((line) => line.startsWith(`${appConfig.chatAgentPath}/`));
+	assert.match(load, / undefined$/);
+});
+
+test('History opens as a page on paper: a fade with no zoom and no dark overlay', async (t) => {
+	const { page } = await openApp(t, { library: false, motion: true, viewport: { width: 1440, height: 900 } });
+	await page.locator('#menu-trigger').click();
+	await page.locator('#history-trigger').click();
+	const dialog = page.locator('#history-dialog');
+	await expect(dialog).toBeVisible();
+	assert.equal(await dialog.evaluate((node) => getComputedStyle(node).getPropertyValue('--tw-enter-scale').trim()), '1');
+	assert.equal(await page.locator('[data-slot="dialog-overlay"]').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
+});
 
 test('on a phone, long answers never push the next writing field off the screen', async (t) => {
 	const { page } = await openApp(t);

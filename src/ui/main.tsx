@@ -1,6 +1,7 @@
 import { hydrateRoot } from 'react-dom/client';
 import { ChatPage } from './chat-page.tsx';
 import { readOrCreateSession } from './session.ts';
+import { showHomeWithoutLibrary } from './client/discovery.ts';
 import { mountChatSurface, type TranscriptContent } from './chat-surface.tsx';
 import { forgetLegacyHistory } from './history.tsx';
 import { watchSystemAppearance } from './theme.ts';
@@ -32,6 +33,8 @@ async function startChat(
 		return;
 	}
 	forgetLegacyHistory();
+	// Show Home before the composer turns on, so focus never lands on a hidden field.
+	if (user.library !== true) showHomeWithoutLibrary();
 	const controls = mountChatSurface({
 		userId: user.userId,
 		aliases: user.aliases,
