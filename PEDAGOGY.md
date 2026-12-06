@@ -92,6 +92,38 @@ if the score moves. Ask Jon before a paid run. Expect small gains: in
 experiments, human tutoring raises scores by about 0.3 standard deviations
 (Nickow, Oreopoulos and Quan 2020).
 
+## Candidate rules
+
+A candidate is not settled. It moves to Rules only if a paired run against
+main keeps it (see "How a teaching change lands").
+
+9. **Study the miss** (**Mixed**).
+
+   > When a wrong answer comes from a model the learner holds, not a guess or
+   > "I don't know", the tutor does not only correct it. First it asks the
+   > learner to run their own model on a case where it fails. When the right
+   > idea is clear, it asks the learner to say in their own words what was
+   > wrong with their first answer, before the next idea. Ask for the steps
+   > the learner took, never "why did you think that?". This is the one
+   > question for that turn, and it is the narrower question after a first
+   > miss. It adds at most one turn per idea. Skip it after a miss with no
+   > footing (rule 3 teaches) and after a Hint press.
+
+   Explaining why wrong answers are wrong, as well as why right ones are
+   right, beat explaining only right ones (Siegler 2002; Durkin and
+   Rittle-Johnson 2012). Prompts to self-explain help, g = 0.55 across 64
+   reports (Bisra et al. 2018). Texts that name a misconception and refute it
+   beat texts that do not, g = 0.41 (Schroeder and Kucera 2022). Training
+   that invites errors beat training that avoids them, d = 0.44, and
+   d = 0.80 on tasks unlike the training (Keith and Frese 2008). Errors held
+   with high confidence are corrected most readily, when feedback follows
+   (Metcalfe 2017). Limits: learners with low prior knowledge learned better
+   from correct examples only (Große and Renkl 2007), so this is for misses
+   with footing. Most studies use errors in worked examples, not the
+   learner's own errors in a chat. People report the causes of their own
+   choices poorly (Nisbett and Wilson 1977), so the tutor asks for steps, not
+   reasons. The exact move is a **product rule** until our eval tests it.
+
 ## Open questions
 
 - **Teach first or ask first** (**Mixed**). Problem solving before
@@ -108,6 +140,8 @@ experiments, human tutoring raises scores by about 0.3 standard deviations
 - Ashman, Kalyuga, Sweller (2020). Problem-solving or explicit
   instruction: which should go first when element interactivity is high?
   *Educational Psychology Review* 32(1). [doi:10.1007/s10648-019-09500-5](https://doi.org/10.1007/s10648-019-09500-5)
+- Bisra, Liu, Nesbit, Salimi, Winne (2018). Inducing self-explanation: a
+  meta-analysis. *Educational Psychology Review* 30(3). [doi:10.1007/s10648-018-9434-x](https://doi.org/10.1007/s10648-018-9434-x)
 - Bastani et al. (2025). Generative AI without guardrails can harm learning.
   *PNAS* 122(26). [doi:10.1073/pnas.2422633122](https://doi.org/10.1073/pnas.2422633122)
 - Cepeda, Pashler, Vul, Wixted, Rohrer (2006). Distributed practice in
@@ -117,16 +151,26 @@ experiments, human tutoring raises scores by about 0.3 standard deviations
 - Dunlosky, Rawson, Marsh, Nathan, Willingham (2013). Improving students'
   learning with effective learning techniques. *Psychological Science in the
   Public Interest* 14(1). [doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)
+- Durkin, Rittle-Johnson (2012). The effectiveness of using incorrect
+  examples to support learning about decimal magnitude. *Learning and
+  Instruction* 22(3), 206-214.
+- Große, Renkl (2007). Finding and fixing errors in worked examples: can
+  this foster learning outcomes? *Learning and Instruction* 17(6). [doi:10.1016/j.learninstruc.2007.09.008](https://doi.org/10.1016/j.learninstruc.2007.09.008)
 - Hattie, Timperley (2007). The power of feedback. *Review of Educational
   Research* 77(1). [doi:10.3102/003465430298487](https://doi.org/10.3102/003465430298487)
 - Kalyuga, Ayres, Chandler, Sweller (2003). The expertise reversal effect.
   *Educational Psychologist* 38(1). [doi:10.1207/s15326985ep3801_4](https://doi.org/10.1207/s15326985ep3801_4)
+- Keith, Frese (2008). Effectiveness of error management training: a
+  meta-analysis. *Journal of Applied Psychology* 93(1). [doi:10.1037/0021-9010.93.1.59](https://doi.org/10.1037/0021-9010.93.1.59)
 - Kluger, DeNisi (1996). The effects of feedback interventions on
   performance. *Psychological Bulletin* 119(2). [doi:10.1037/0033-2909.119.2.254](https://doi.org/10.1037/0033-2909.119.2.254)
 - Mayer (2009). *Multimedia Learning*, 2nd ed. Cambridge University Press. [doi:10.1017/CBO9780511811678](https://doi.org/10.1017/CBO9780511811678)
+- Metcalfe (2017). Learning from errors. *Annual Review of Psychology* 68. [doi:10.1146/annurev-psych-010416-044022](https://doi.org/10.1146/annurev-psych-010416-044022)
 - Nickow, Oreopoulos, Quan (2020). The impressive effects of tutoring on
   PreK-12 learning. NBER Working Paper 27476 (0.37 SD; a later revision
   reports 0.29 SD). [nber.org/papers/w27476](https://www.nber.org/papers/w27476)
+- Nisbett, Wilson (1977). Telling more than we can know: verbal reports on
+  mental processes. *Psychological Review* 84(3). [doi:10.1037/0033-295X.84.3.231](https://doi.org/10.1037/0033-295X.84.3.231)
 - Pashler, McDaniel, Rohrer, Bjork (2008). Learning styles: concepts and
   evidence. *Psychological Science in the Public Interest* 9(3). [doi:10.1111/j.1539-6053.2009.01038.x](https://doi.org/10.1111/j.1539-6053.2009.01038.x)
 - Person, Graesser, Magliano, Kreuz (1994). Inferring what the student knows
@@ -137,6 +181,11 @@ experiments, human tutoring raises scores by about 0.3 standard deviations
   method. *Journal of Educational Psychology*. [doi:10.1037/a0037478](https://doi.org/10.1037/a0037478)
 - Rowland (2014). The effect of testing versus restudy on retention.
   *Psychological Bulletin* 140(6). [doi:10.1037/a0037559](https://doi.org/10.1037/a0037559)
+- Schroeder, Kucera (2022). Refutation text facilitates learning: a
+  meta-analysis of between-subjects experiments. *Educational Psychology
+  Review* 34(2). [doi:10.1007/s10648-021-09656-z](https://doi.org/10.1007/s10648-021-09656-z)
+- Siegler (2002). Microgenetic studies of self-explanation. In Granott,
+  Parziale (eds.), *Microdevelopment*. Cambridge University Press. [kilthub.cmu.edu](https://kilthub.cmu.edu/articles/journal_contribution/Microgenetic_Studies_of_Self-Explanation/6617111)
 - Sinha, Kapur (2021). When problem solving followed by instruction works.
   *Review of Educational Research* 91(5). [doi:10.3102/00346543211019105](https://doi.org/10.3102/00346543211019105)
 - Soderstrom, Bjork (2015). Learning versus performance. *Perspectives on
