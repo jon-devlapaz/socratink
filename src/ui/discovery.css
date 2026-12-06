@@ -59,8 +59,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
-.discovery-icon,
-.discovery-chevron {
+.discovery-icon {
 	flex: none;
 	width: 1.25rem;
 	height: 1.25rem;
@@ -98,19 +97,120 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	line-height: 1.55;
 }
 
-/* Library: each question is a row between fine rules. */
-.discovery-list {
+/* Library: one question at a time, large, with its trail drawn under it. The question is the page;
+ * Start and "Show me another" sit under it, and the composer below names any other topic. */
+.discovery-card {
+	margin-top: 2.5rem;
+	padding-inline: var(--conversation-text-inset);
+	touch-action: pan-y;
+	will-change: transform;
+}
+
+.discovery-card[data-dragging] {
+	user-select: none;
+	cursor: grabbing;
+}
+
+/* The field names where the question lives before the learner reads it. */
+.discovery-field {
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.75rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.discovery-hook {
+	margin: 0.75rem 0 0;
+	font: 400 calc(1.875rem * var(--type-scale, 1)) / 1.18 var(--font-serif);
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+
+.discovery-caption {
+	margin: 0.625rem 0 0;
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	line-height: 1.4;
+}
+
+/* The map's rooms as a dotted path: open rings, the goal filled. */
+.discovery-dots {
+	display: flex;
+	align-items: center;
 	margin: 2rem 0 0;
 	padding: 0;
-	border-top: 1px solid var(--rule);
 	list-style: none;
 }
 
-.discovery-list li {
-	border-bottom: 1px solid var(--rule);
+.discovery-dots li {
+	display: flex;
+	flex: 1;
+	align-items: center;
 }
 
-.discovery-topic,
+.discovery-dots li::before {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	border: 1.25px solid var(--ink);
+	border-radius: 50%;
+	content: '';
+}
+
+.discovery-dots li[data-goal]::before {
+	width: 9px;
+	height: 9px;
+	background: var(--ink);
+}
+
+.discovery-dots li:not(:last-child)::after {
+	flex: 1;
+	min-width: 0.5rem;
+	border-top: 1.25px dotted var(--quiet);
+	content: '';
+}
+
+.discovery-dots li:last-child {
+	flex: none;
+}
+
+.discovery-deck-actions {
+	margin-top: 2.5rem;
+}
+
+.discovery-deck-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	/* The ghost pill's label (1.1rem padding and a 1px border in, buttons.css) lands on the text line,
+	 * and the pager ends on the trail's last room. */
+	padding-inline: calc(var(--conversation-text-inset) - 1.1rem - 1px) var(--conversation-text-inset);
+}
+
+.discovery-deck-row > .discovery-quiet {
+	margin-inline-start: 0;
+}
+
+.discovery-pager {
+	display: flex;
+	gap: 6px;
+}
+
+.discovery-pager i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--rule);
+	transition: background-color 200ms var(--ease-out);
+}
+
+.discovery-pager i[data-on] {
+	background: var(--ink);
+}
+
 .discovery-room {
 	display: flex;
 	width: 100%;
@@ -124,68 +224,19 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	text-align: start;
 }
 
-.discovery-topic {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: center;
-	column-gap: 1rem;
-	row-gap: 0.375rem;
-	padding: 1.25rem calc(var(--conversation-text-inset) - 0.25rem) 1.25rem var(--conversation-text-inset);
-	transition: background-color 150ms var(--ease-out);
-}
-
-.discovery-topic > :not(.discovery-chevron) {
-	grid-column: 1;
-}
-
-/* The row's way in: the platform's own list chevron, quiet until pressed. */
-.discovery-chevron {
-	grid-column: 2;
-	grid-row: 1 / span 2;
-	color: var(--quiet);
-	transition: translate 200ms var(--ease-out), color 150ms var(--ease-out);
-}
-
-.discovery-hook {
-	font: 400 calc(1.3125rem * var(--type-scale, 1)) / 1.28 var(--font-serif);
-	letter-spacing: -0.01em;
-	text-wrap: balance;
-	text-decoration-thickness: 1px;
-	text-underline-offset: 0.2em;
-}
-
-.discovery-caption {
-	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
-	line-height: 1.4;
-}
-
 /* Touch feedback is a held wash, as a native list cell gives, not a fade of the words. */
-.discovery-topic:active,
 .discovery-pick:active {
 	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
 	transition-duration: 0ms;
 }
 
-.discovery-topic:active .discovery-chevron {
-	color: var(--ink);
-	translate: 2px 0;
-}
-
-.discovery-topic:focus-visible .discovery-hook,
 .discovery-pick:has(:focus-visible) .discovery-room-title {
 	text-decoration-line: underline;
 }
 
 @media (hover: hover) and (pointer: fine) {
-	.discovery-topic:hover,
 	.discovery-pick:hover {
 		background-color: color-mix(in srgb, var(--ink) 4%, transparent);
-	}
-
-	.discovery-topic:hover .discovery-chevron {
-		color: var(--ink);
-		translate: 2px 0;
 	}
 }
 
@@ -562,6 +613,19 @@ li:first-child > .discovery-divider {
 		margin-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
 	}
 
+	/* The library sits over the composer: Start's box shares the composer's box line, not the text line. */
+	.discovery-deck-actions {
+		padding-inline-start: 0;
+	}
+
+	.discovery-deck-row {
+		align-self: stretch;
+	}
+
+	.discovery-deck-actions .discovery-primary {
+		margin-inline-start: 0;
+	}
+
 	.discovery-note {
 		padding-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
 	}
@@ -660,9 +724,7 @@ li:first-child > .discovery-divider {
 		filter: none;
 	}
 
-	.discovery-topic,
 	.discovery-pick,
-	.discovery-chevron,
 	.discovery-trail > li > .discovery-room::after {
 		transition: none;
 	}

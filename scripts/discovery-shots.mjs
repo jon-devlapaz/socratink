@@ -31,7 +31,10 @@ try {
 			};
 			await tab.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
 			await shot('library');
-			await tab.getByRole('button', { name: /How can a function solve a problem/ }).click();
+			await tab.getByRole('button', { name: 'Show me another' }).click();
+			await shot('library-another');
+			for (let n = 0; n < 2; n += 1) await tab.getByRole('button', { name: 'Show me another' }).click();
+			await tab.getByRole('button', { name: 'Start', exact: true }).click();
 			await shot('preview');
 			await tab.getByRole('button', { name: 'Find where I stand' }).click();
 			const send = tab.getByRole('button', { name: 'Send answer' });
@@ -51,7 +54,7 @@ try {
 			await shot('question-3');
 			await tab.getByRole('button', { name: 'I don’t know yet' }).click();
 			await tab.getByRole('button', { name: /^Begin with/ }).waitFor();
-			assert.equal((await tab.getByRole('heading', { level: 1 }).innerText()).replaceAll('\u00a0', ' '), 'You have Base case. Recursive step is half there.');
+			assert.equal((await tab.getByRole('heading', { level: 1 }).innerText()).replaceAll('\u00a0', ' '), 'Base case looks solid. Recursive step is half there.');
 			await shot('result');
 			const begin = await tab.getByRole('button', { name: /^Begin with/ }).boundingBox();
 			assert.ok(begin.y + begin.height <= viewport.height, `the Begin button is in view with no scrolling (${begin.y + begin.height}px of ${viewport.height}px)`);
