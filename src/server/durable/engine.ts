@@ -12,6 +12,7 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { nextStep, type Step } from '../../learning/step.ts';
 import { curatedStartStep } from '../curated-start.ts';
+import { roomStartStep } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
@@ -293,12 +294,12 @@ function bestEffort(hook: () => void) {
 
 const openingStepMs = 2_000;
 
-/** A due map check (due-check.ts) or, with curated maps on, a curated topic's first question (curated-start.ts) opens the conversation. It runs while the conversation is claimed, so it is
+/** A due map check (due-check.ts) or, with curated maps on, the begun room's placement result (room-start.ts) or a curated topic's first question (curated-start.ts) opens the conversation. It runs while the conversation is claimed, so it is
  * bounded, and a slow or failed map read starts the conversation as it would without one. */
 async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean): Promise<Step | undefined> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, openingStepMs, undefined); });
-	const step = async () => await dueCheckStep(store, id) ?? (curated ? await curatedStartStep(store, id, text) : undefined);
+	const step = async () => await dueCheckStep(store, id) ?? (curated ? await roomStartStep(store, id) ?? await curatedStartStep(store, id, text) : undefined);
 	try { return await Promise.race([step().catch(() => undefined), late]); } finally { clearTimeout(timer); }
 }
 
