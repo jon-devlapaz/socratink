@@ -378,7 +378,12 @@ export function splitCurrentTurns(items: readonly DisplayedTurn[]): {
 } {
 	const lastReply = items.findLastIndex((item) => closesBeat(item.role));
 	if (lastReply < 0) return { earlier: [], current: [...items] };
-	const start = lastReply > 0 && items[lastReply - 1]?.role === 'You' ? lastReply - 1 : lastReply;
+	let start = lastReply > 0 && items[lastReply - 1]?.role === 'You' ? lastReply - 1 : lastReply;
+	// A hint answers the open question, so that question stays on screen above it, not in the earlier steps.
+	while (items[start]?.role === 'You' && items[start]?.text === hintRequestText && items[start - 1] && closesBeat(items[start - 1]!.role)) {
+		start -= 1;
+		if (items[start - 1]?.role === 'You' && items[start - 1]?.text === hintRequestText) start -= 1;
+	}
 	return { earlier: items.slice(0, start), current: items.slice(start) };
 }
 

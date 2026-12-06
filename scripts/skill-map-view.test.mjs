@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
+import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { evidenceSentence, mapNews, mapSummary, mapTitle, mapView, practiceOpener } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
@@ -183,6 +184,33 @@ test('POST :id/map/link starts a new conversation on a room of the learner\'s ma
 	const off = new Hono();
 	mountSkillMapRoute(off, undefined);
 	assert.equal((await off.request(`/${encodeURIComponent(practice)}/map/link`, { method: 'POST', body: '{}' })).status, 404);
+});
+
+test('a conversation begun at a room of a curated map is in that room until it has its own answer', async () => {
+	const owner = 'guest_33333333-3333-4333-8333-333333333333';
+	const home = `${owner}:curated-recursion`;
+	const begun = `${owner}:begun`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountSkillMapRoute(app, store);
+	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map;
+	const curatedMap = curatedFor('recursion').map;
+	try {
+		await store.saveMap(home, curatedMap);
+		// Placement answered base-case then call-stack; the learner chose recursive-step.
+		for (const [turn, roomId] of ['base-case', 'call-stack'].entries()) {
+			const check = recordCheck({ roomId, kind: 'placement', unprompted: false, aided: false, result: 'correct', response: 'free' },
+				{ map: curatedMap, checks: await store.mapChecks(home, [owner]), reveals: [], submissionId: `p${turn}`, callId: `p${turn}`, turn,
+					at: new Date(Date.UTC(2026, 11, 5, turn)).toISOString() });
+			assert.equal(check.ok, true, JSON.stringify(check.problems));
+			await store.recordCheck(home, check.value);
+		}
+		await store.linkMap(begun, home, 'recursive-step');
+		assert.deepEqual((await get(begun)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['recursive-step']);
+		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack'], 'the map\'s own conversation is unchanged');
+	} finally {
+		await store.close();
+	}
 });
 
 test('the practice opener names the room, the map and what the learner wants to do, in their voice', () => {

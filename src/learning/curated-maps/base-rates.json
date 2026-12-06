@@ -1,0 +1,226 @@
+{
+  "topic": "Base rates and test results",
+  "hook": "Why can a positive test still mean you are probably fine?",
+  "aliases": [
+    "base rate",
+    "base-rate",
+    "bayes",
+    "false positive",
+    "screening test"
+  ],
+  "field": "psychology",
+  "source": {
+    "course": "Open Yale Courses PSYC 110, Introduction to Psychology (Paul Bloom), Lecture 10: Evolution, Emotion, and Reason: Evolution and Rationality; counting method from Gigerenzer and Hoffrage (1995); base-rate neglect from Tversky and Kahneman",
+    "short": "Yale PSYC 110",
+    "url": "https://oyc.yale.edu/psychology/psyc-110",
+    "license": "reported as CC BY-NC-SA 3.0 (not confirmed); structure aligned only, no course text copied"
+  },
+  "map": {
+    "goal": "Judge what a test result means without falling for the base-rate trap",
+    "rooms": [
+      {
+        "id": "base-rate",
+        "title": "Base rate",
+        "canDo": "Say what a base rate is and find it in a word problem"
+      },
+      {
+        "id": "test-accuracy",
+        "title": "Test accuracy",
+        "canDo": "Tell the hit rate from the false-alarm rate"
+      },
+      {
+        "id": "counting-cases",
+        "title": "Counting cases",
+        "canDo": "Turn percentages into counts out of 1,000 people"
+      },
+      {
+        "id": "updating",
+        "title": "Updating on evidence",
+        "canDo": "Work out the chance someone has the condition given a positive test"
+      },
+      {
+        "id": "base-rate-neglect",
+        "title": "Base-rate neglect",
+        "canDo": "Spot base-rate neglect in a judgment and explain why people make it"
+      },
+      {
+        "id": "rare-vs-common",
+        "title": "Rare versus common",
+        "canDo": "Predict how the answer changes as the base rate changes"
+      },
+      {
+        "id": "judge-evidence",
+        "title": "Judge new evidence",
+        "canDo": "Reason through a new real case and defend the answer",
+        "goal": true
+      }
+    ],
+    "doors": [
+      {
+        "from": "base-rate",
+        "to": "counting-cases"
+      },
+      {
+        "from": "test-accuracy",
+        "to": "counting-cases"
+      },
+      {
+        "from": "counting-cases",
+        "to": "updating"
+      },
+      {
+        "from": "updating",
+        "to": "base-rate-neglect"
+      },
+      {
+        "from": "updating",
+        "to": "rare-vs-common"
+      },
+      {
+        "from": "base-rate-neglect",
+        "to": "judge-evidence"
+      },
+      {
+        "from": "rare-vs-common",
+        "to": "judge-evidence"
+      }
+    ]
+  },
+  "rooms": [
+    {
+      "room": "base-rate",
+      "checks": [
+        {
+          "prompt": "1 in 200 people in a city has a condition. A test for it is 95% accurate. Which number is the base rate, and what does it describe?",
+          "keyIdeas": [
+            "1 in 200, or 0.5%",
+            "how common the condition is before any test"
+          ]
+        },
+        {
+          "prompt": "Why do you need to know how common something is before you judge a single case?",
+          "keyIdeas": [
+            "a rare thing stays fairly unlikely even after some evidence",
+            "evidence shifts the starting odds rather than replacing them"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "test-accuracy",
+      "checks": [
+        {
+          "prompt": "A test catches 90% of people who have a disease and wrongly flags 7% of people who don't. Which number is the false-alarm rate, and what does it mean?",
+          "keyIdeas": [
+            "7%",
+            "healthy people who test positive"
+          ]
+        },
+        {
+          "prompt": "A test has a 90% hit rate and a 10% false-alarm rate. Of 200 healthy people, about how many test positive? Of 50 sick people?",
+          "keyIdeas": [
+            "about 20 healthy people",
+            "about 45 sick people"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "counting-cases",
+      "checks": [
+        {
+          "prompt": "Out of 1,000 people, 2% have a disease. A test catches 90% of them and flags 10% of the rest. How many people test positive in total?",
+          "keyIdeas": [
+            "18 true positives",
+            "98 false positives",
+            "116 positives"
+          ]
+        },
+        {
+          "prompt": "Out of 1,000 people, 5% have a condition. A test catches 80% of them and flags 10% of the rest. How many true positives and how many false positives?",
+          "keyIdeas": [
+            "40 true positives",
+            "95 false positives"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "updating",
+      "checks": [
+        {
+          "prompt": "1 in 100 people has a disease. A test is positive for 90% of people who have it and for 10% of people who do not. Your test is positive. Roughly what is the chance you have it?",
+          "keyIdeas": [
+            "per 1,000: about 9 true positives and 99 false positives",
+            "about 8%, far below 90%"
+          ]
+        },
+        {
+          "prompt": "What two things does the chance of having it, given a positive test, depend on?",
+          "keyIdeas": [
+            "the base rate",
+            "how often the test is right and how often it raises false alarms"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "base-rate-neglect",
+      "checks": [
+        {
+          "prompt": "A doctor tells a patient: the test is 90% accurate, so you almost surely have it. What mistake is this, and what was ignored?",
+          "keyIdeas": [
+            "base-rate neglect, or mixing up the chance of a positive given the disease with the chance of the disease given a positive",
+            "how rare the disease is"
+          ]
+        },
+        {
+          "prompt": "Why do people ignore base rates? Name the shortcut the research blames.",
+          "keyIdeas": [
+            "the case looks like the category (representativeness)",
+            "the specific evidence feels more relevant than a statistic"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "rare-vs-common",
+      "checks": [
+        {
+          "prompt": "A test catches 90% of sick people and flags 10% of healthy ones. In group A, 1% are sick; in group B, 30% are sick. In which group does a positive result mean more, and why?",
+          "keyIdeas": [
+            "group B",
+            "true positives outnumber false alarms there (270 vs 70 per 1,000)"
+          ]
+        },
+        {
+          "prompt": "Why do doctors confirm a positive screening test before treating someone with no symptoms?",
+          "keyIdeas": [
+            "in a low-risk group most positives are false",
+            "people with one positive are a higher-risk group, so a second positive means much more"
+          ],
+          "keyIdeasMode": "any"
+        }
+      ]
+    },
+    {
+      "room": "judge-evidence",
+      "checks": [
+        {
+          "prompt": "In a city, 15% of cabs are blue and 85% green. A witness who is right 80% of the time says the cab in an accident was blue. Is it more likely blue or green? Show your reasoning.",
+          "keyIdeas": [
+            "of 100 cabs: 12 blue cabs called blue, 17 green cabs called blue",
+            "more likely green, about 41% blue"
+          ]
+        },
+        {
+          "prompt": "A friend says a new airport scanner flags 99% of weapons, so anyone it flags is probably armed. What would you ask first, and why?",
+          "keyIdeas": [
+            "how rare weapons are among passengers",
+            "how often it flags people who are not armed"
+          ]
+        }
+      ]
+    }
+  ]
+}

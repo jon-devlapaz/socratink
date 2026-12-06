@@ -148,6 +148,8 @@ a:not(.turn-markdown a) {
  * Fill, border and shadow stay as they are, and pointer focus shows nothing. */
 :is(
 	.intro-starter,
+	.discovery-primary,
+	.discovery-quiet,
 	.jump-latest,
 	.request-action,
 	.code-block-copy,

@@ -63,6 +63,29 @@ export function seedChatDraft(conversationId: string, text: string) {
 	}
 }
 
+const sendOnArrivalKey = (conversationId: string) => `socratink-chat-send:${conversationId}`;
+
+/** Seeds a conversation's composer with words the learner already chose to send, as "Begin with" a
+ * room does: the conversation sends them when this tab reloads into it. */
+export function seedChatSend(conversationId: string, text: string) {
+	seedChatDraft(conversationId, text);
+	try {
+		sessionStorage.setItem(sendOnArrivalKey(conversationId), '1');
+	} catch {
+	}
+}
+
+/** True once, when this conversation was opened by seedChatSend. */
+export function takeSeededSend(conversationId: string): boolean {
+	try {
+		const seeded = sessionStorage.getItem(sendOnArrivalKey(conversationId)) === '1';
+		sessionStorage.removeItem(sendOnArrivalKey(conversationId));
+		return seeded;
+	} catch {
+		return false;
+	}
+}
+
 export function mountChatDraft(input: HTMLTextAreaElement, conversationId: string) {
 	const draft = openTabDraft(`socratink-chat-draft:${conversationId}`);
 	if (draft.restored !== undefined) input.value = draft.restored;

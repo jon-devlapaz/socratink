@@ -53,3 +53,15 @@ test('room news takes the strip back from the ready note, and the rail keeps bot
 	assert.equal(doc.querySelector('.map-strip-news')?.textContent, 'with help');
 	assert.equal(doc.querySelector('.map-rail-ready')?.textContent, 'Your map is ready');
 });
+
+// Fable dogfood 2026-12-06: the strip read "Write a recursion with help" (the last room) while the learner
+// was in Recursive step, because the grader filed one answer there.
+test('the strip names the room in work, and news from another room stays on the rail', () => {
+	const inGravity = mapView(drawn.value, [], 'gravity');
+	const html = renderToStaticMarkup(createElement(MapRail, { map: inGravity, onOpen() {}, news: { roomId: 'bulge', text: 'Last answer: with help' } }));
+	const doc = new JSDOM(`<body>${html}</body>`).window.document;
+	assert.equal(doc.querySelector('.map-strip-room')?.textContent, 'Gravity');
+	assert.equal(doc.querySelector('.map-strip-news'), null);
+	const here = renderToStaticMarkup(createElement(MapRail, { map: inGravity, onOpen() {}, news: { roomId: 'gravity', text: 'Last answer: on your own' } }));
+	assert.equal(new JSDOM(`<body>${here}</body>`).window.document.querySelector('.map-strip-news')?.textContent, 'on your own');
+});
