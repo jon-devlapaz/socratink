@@ -89,7 +89,7 @@ async function openApp(t, { motion = false, library = true, remembered = false, 
 	t.after(() => assert.deepEqual(errors, []));
 	await page.goto(origin);
 	if (session === true) await expect(page.locator('#message')).toBeEnabled();
-	return { page, posts };
+	return { page, posts, context, origin };
 }
 
 /** The library shows one question at a time: flip to the one asked for, then press Start. */
@@ -330,6 +330,18 @@ for (const [name, options] of [['the library does not answer', { library: 'hangs
 		assert.equal(await page.locator('.discovery').count(), 0);
 	});
 }
+
+test('the menu washes the page with ink, not black, so light paper stays warm; dark keeps black', async (t) => {
+	const { page } = await openApp(t, { library: false });
+	const overlay = page.locator('[data-slot="sheet-overlay"]');
+	await page.locator('#menu-trigger').click();
+	await expect(overlay).toBeVisible();
+	const light = await overlay.evaluate((node) => getComputedStyle(node).backgroundColor);
+	assert.notEqual(light, 'rgba(0, 0, 0, 0.5)', 'no black at 50% over the cream');
+	assert.match(light, /\/ 0\.2\)$/, `ink at 20%, got ${light}`);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	assert.equal(await overlay.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0.5)');
+});
 
 test('on a phone, long answers never push the next writing field off the screen', async (t) => {
 	const { page } = await openApp(t);

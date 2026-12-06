@@ -360,3 +360,23 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	justify-content: flex-end;
 	gap: 0.5rem;
 }
+
+/* The page behind the menu, Settings and Start over is washed with ink, not blacked out: in light
+   the cream stays warm (ink at 20%, where shadcn's black at 50% turned it grey-brown). Dark keeps black. */
+:root {
+	--scrim: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+:root[data-theme='dark'] {
+	--scrim: rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		--scrim: rgb(0 0 0 / 0.5);
+	}
+}
+
+:is([data-slot='sheet-overlay'], [data-slot='dialog-overlay']) {
+	background: var(--scrim);
+}
