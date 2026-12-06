@@ -7,7 +7,8 @@ import { pathToFileURL } from 'node:url';
 export const ROOT_BUDGET = 1600;
 const ROOT = 'AGENTS.md';
 /** Generated text: Tinkery pins its files by hash. */
-const SKIPPED = /^(?:runs\/|_system\/|_shared\/|stages\/)/;
+// Impeccable's skill is vendored by `npx impeccable install`; its docs name paths in other projects.
+const SKIPPED = /^(?:runs\/|_system\/|_shared\/|stages\/|\.claude\/skills\/impeccable\/|\.agents\/skills\/impeccable\/)/;
 const REPO_PATH = /^(?:src|scripts|api|evals|formal|\.claude|\.github|_system|_shared|stages)\/[\w./@[\]-]*$/;
 const PNPM_BUILTIN = new Set(['install', 'exec', 'audit', 'add', 'dlx', 'run', 'i', 'remove', 'update']);
 

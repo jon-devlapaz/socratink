@@ -41,5 +41,12 @@ data/
 artifacts/
 
 # Local agent notes and scratch; shared project guidance lives in tracked docs
-.agents/
+# Impeccable's skill copy for Codex is shared.
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/impeccable/
+
+# Impeccable local hook consent
+.impeccable/config.local.json
 
