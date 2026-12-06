@@ -21,7 +21,10 @@ import {
 	announceChatTurnSettled,
 	watchChatTurnSettled,
 } from './client/conversation.ts';
-import { mountChatDraft, openQuestionDraft, takeSeededSend } from './client/chat-draft.ts';
+import { mountChatDraft, openQuestionDraft, roomStart } from './client/chat-draft.ts';
+import { fetchOpening } from './client/discovery.ts';
+import { RoomOpening } from './room-opening.tsx';
+import type { RoomOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
 import { mountSoundCues } from './sound-cues.ts';
 import { attachTranscriptScroll } from './transcript-scroll.ts';
@@ -73,6 +76,8 @@ export type TranscriptContent = { history: ReactNode; active: ReactNode; questio
 export function mountChatSurface(options: Readonly<{
 	userId: string;
 	aliases: readonly string[];
+	/** Curated maps are on, so a conversation can be a room begun from the library. */
+	library?: boolean;
 	onStartOverDisabledChange: (disabled: boolean) => void;
 	onTranscriptChange: (content: TranscriptContent) => void;
 }>) {
@@ -102,6 +107,18 @@ export function mountChatSurface(options: Readonly<{
 		storageNotice.textContent = 'Reloading this page could lose your place in this chat. You can keep chatting in this tab.';
 	}
 	const draft = mountChatDraft(input, conversation.id);
+	// A conversation begun at a room ("Begin with") opens on that room. Code wrote the opening, so the
+	// room shows at once and its question as soon as the server answers; nothing is sent for the learner.
+	// The server is the source: any conversation linked to a curated room has an opening, in any browser.
+	// The local mark only lets the room show before the server answers.
+	const mark = roomStart(conversation.id);
+	let opening: Opening | 'none' | 'failed' | undefined;
+	const roomShown = () => typeof opening === 'object' ? opening : opening === 'none' ? undefined : mark;
+	async function loadOpening() {
+		opening = undefined;
+		opening = await fetchOpening(conversation.id);
+		void paint('restore');
+	}
 	const cardDraft = openQuestionDraft(conversation.id);
 	function hasCardWork() {
 		if (cardDraft.hasWork()) return true;
@@ -250,9 +267,16 @@ export function mountChatSurface(options: Readonly<{
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;
 			if (turns.at(-1)?.role === 'Assistant') cardDraft.retain(draftIds);
 			const earlierDrafts = cardDraft.earlierDrafts(draftIds.earlier);
-			history = groupEarlierSteps(earlier).map((step, index, steps) =>
+			const steps = groupEarlierSteps(earlier).map((step, index, steps) =>
 				<HistoryStep key={index} step={step} index={index} previousReply={steps[index - 1]?.at(-1)}
 					drafts={earlierDrafts} />);
+			const room = roomShown();
+			const loaded = typeof opening === 'object' ? opening : undefined;
+			// The opening stays in view, with its question, until the tutor's first reply lands.
+			const opensRoom = room && !turns.some((turn) => turn.role === 'Assistant');
+			const openingView = room && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
+				earlier={!opensRoom} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
+			history = room && !opensRoom ? [openingView, ...steps] : steps;
 			const hint = offersHint(turns) && !composerClosed();
 			visibleTurns = current.map((item, index) => {
 				const last = index === current.length - 1;
@@ -272,14 +296,16 @@ export function mountChatSurface(options: Readonly<{
 					}}
 				/>;
 			});
+			if (opensRoom) visibleTurns = <>{openingView}{visibleTurns}</>;
 			renderTranscript();
 			syncTrail();
 			if (kind === 'new-turn' || kind === 'hold') hasEntered = true;
 			document.body.classList.toggle('encounter-active', turns.length > 1);
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
-			document.body.classList.toggle('conversation-empty', nothingSaidYet);
+			document.body.classList.toggle('conversation-empty', nothingSaidYet && !room);
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
-			input.placeholder = nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
+			input.placeholder = opensRoom && nothingSaidYet ? 'Your answer'
+				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();
 		};
@@ -458,6 +484,8 @@ export function mountChatSurface(options: Readonly<{
 		if (dictation.stopForReview()) return;
 		const text = input.value.trim();
 		if (!text || composerClosed()) return;
+		// The tutor is told the screen showed the room's question, so nothing is sent before it has.
+		if (mark && opening !== 'none' && typeof opening !== 'object' && turns.length === 0) return;
 		await sendMessage(text, { kind: 'composer' });
 	});
 
@@ -513,13 +541,18 @@ export function mountChatSurface(options: Readonly<{
 		if (unsettled) await applyRequestState(await requests.recheck(), false);
 	}
 
-	// "Begin with" a room seeded the learner's opener and their choice to send it (discovery.tsx).
-	const sendsOnArrival = takeSeededSend(conversation.id) && Boolean(input.value.trim());
-	void restoreConversation().then(() => { if (sendsOnArrival && turns.length === 0) form.requestSubmit(); });
+	void restoreConversation();
+	if (mark || options.library) void loadOpening();
+	else opening = 'none';
+	// Typing an answer keeps the question in view above the keyboard.
+	input.addEventListener('focus', () => {
+		const question = document.getElementById('room-opening-question');
+		if (question && !turns.length) requestAnimationFrame(() => question.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }));
+	});
 	return {
 		conversationId: conversation.id,
-		/** This conversation opens by sending a seeded message, so Home is never shown for it. */
-		sendsOnArrival,
+		/** This conversation was begun at a room, so it opens on the room and Home is never shown for it. */
+		opensOnRoom: Boolean(mark),
 		hasConversation() {
 			return turns.length > 0 || requestState.kind !== 'idle';
 		},

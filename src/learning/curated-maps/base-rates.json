@@ -89,6 +89,7 @@
   "rooms": [
     {
       "room": "base-rate",
+      "lesson": "The base rate is how common something is before you look at any evidence. If 1 in 200 people in a city has a condition, the base rate is 1 in 200, or 0.5%. A test's accuracy is a different number: it describes the test, not the people.",
       "checks": [
         {
           "prompt": "1 in 200 people in a city has a condition. A test for it is 95% accurate. Which number is the base rate, and what does it describe?",
@@ -108,6 +109,7 @@
     },
     {
       "room": "test-accuracy",
+      "lesson": "A test has two rates. The hit rate is the share of sick people it catches. The false-alarm rate is the share of healthy people it wrongly flags. If a test catches 90% of sick people and flags 7% of healthy ones, 7% is the false-alarm rate: 7 in every 100 healthy people test positive.",
       "checks": [
         {
           "prompt": "A test catches 90% of people who have a disease and wrongly flags 7% of people who don't. Which number is the false-alarm rate, and what does it mean?",
@@ -127,6 +129,7 @@
     },
     {
       "room": "counting-cases",
+      "lesson": "Percentages are easier as counts. Picture 1,000 people. If 2% have a disease, that is 20 people, and a test that catches 90% of them finds 18. If it flags 10% of the other 980, that is 98 false alarms, so 116 people test positive and only 18 of them are sick.",
       "checks": [
         {
           "prompt": "Out of 1,000 people, 2% have a disease. A test catches 90% of them and flags 10% of the rest. How many people test positive in total?",

@@ -89,6 +89,7 @@
     {
       "room": "consequences",
       "source": "Lecture 1",
+      "lesson": "Some reasons judge an act by its results: it is right if it makes things go better. Others judge the act itself: some acts are wrong whatever they lead to. “Lying is fine if everyone ends up better off” is a reason about consequences. “Lying is wrong, even to spare a friend” treats the act itself as wrong.",
       "checks": [
         {
           "prompt": "Someone says: lying is wrong, even to save a friend's feelings. Another says: lying is fine if it makes everyone better off. Which reason is about consequences, and why?",
@@ -109,6 +110,7 @@
     {
       "room": "principle-of-utility",
       "source": "Lectures 2 and 3",
+      "lesson": "Bentham says an act is right when it produces the greatest balance of pleasure over pain. Everyone affected counts, and each person's pleasure counts the same as anyone else's. A king's happiness weighs no more than a farmer's.",
       "checks": [
         {
           "prompt": "In your own words, what does Bentham say makes an action right? Whose happiness counts, and how much?",
@@ -129,6 +131,7 @@
     {
       "room": "measuring-pleasure",
       "source": "Lectures 3 and 4",
+      "lesson": "To pick the act with the most happiness, Bentham has to add pleasures and pains together and compare the totals. That works only if every pleasure and pain sits on one scale, like a common currency.",
       "checks": [
         {
           "prompt": "Why does Bentham need every pleasure and pain to be on one scale?",

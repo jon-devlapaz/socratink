@@ -667,3 +667,114 @@ li:first-child > .discovery-divider {
 		transition: none;
 	}
 }
+
+/* A room begun from the library (room-opening.tsx): the page placement was, carried on. The room and
+ * goal are quiet, the learner's own words sit where the trail quoted them, and one question waits. */
+.room-opening {
+	display: grid;
+	gap: 1rem;
+	padding-block: 0 1.5rem;
+	animation: discovery-in 200ms var(--ease-out) both;
+}
+
+.room-opening-head {
+	display: grid;
+	gap: 0.25rem;
+	padding-inline: var(--conversation-text-inset);
+}
+
+.room-opening-room {
+	margin: 0;
+	color: var(--ink);
+	font: 400 calc(1.125rem * var(--type-scale, 1)) / 1.4 var(--font-serif);
+}
+
+.room-opening-goal,
+.room-opening-said figcaption {
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.45;
+	text-wrap: pretty;
+}
+
+.room-opening-said {
+	display: grid;
+	gap: 0.125rem;
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+}
+
+.room-opening-said figcaption {
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+}
+
+.room-opening-said p {
+	/* Two lines, as the trail quoted it: the question below must stay in view. */
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+.room-opening-lesson {
+	max-width: 60ch;
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--ink);
+	font-size: calc(1rem * var(--type-scale, 1));
+	line-height: 1.55;
+	text-wrap: pretty;
+}
+
+p.room-opening-said {
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.45;
+}
+
+.room-opening-failed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.75rem;
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--error);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+}
+
+/* The one question, in the same place and type the placement questions used. */
+.room-opening-question {
+	margin: 0;
+	padding: 1.125rem var(--conversation-text-inset);
+	border-block: 1px solid var(--rule);
+	font: 400 calc(1.4375rem * var(--type-scale, 1)) / 1.35 var(--font-serif);
+	text-wrap: pretty;
+}
+
+/* Once answered, the opening is the first earlier step: the same words, smaller. */
+.room-opening-earlier {
+	gap: 0.75rem;
+	padding-block: 0 1rem;
+	animation: none;
+}
+
+.room-opening-earlier .room-opening-question {
+	padding-block: 0.5rem 0;
+	border: 0;
+	font-size: calc(1.125rem * var(--type-scale, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.room-opening {
+		animation: none;
+	}
+}

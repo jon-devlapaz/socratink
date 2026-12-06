@@ -18,7 +18,8 @@ type DiscoveryProps = {
 	library: LibraryEntry[];
 	userId: string;
 	/** Opens a conversation on the room. False when it could not open, so the page can say so. */
-	onBegin: (entry: LibraryEntry, room: Room) => Promise<boolean>;
+	/** `said` is the learner's own placement answer for that room: '' when they said they did not know yet. */
+	onBegin: (entry: LibraryEntry, room: Room, said?: string) => Promise<boolean>;
 };
 
 /** Long enough to watch the room clear and the words land (fog 420ms), short enough not to wait. */
@@ -227,7 +228,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					<Button className="discovery-primary" type="button" disabled={begin === 'starting'}
 						onClick={() => {
 							setBegin('starting');
-							void onBegin(entry, room).then((opened) => { if (!opened) setBegin('failed'); });
+							void onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said).then((opened) => { if (!opened) setBegin('failed'); });
 						}}>
 						{begin === 'starting' ? 'Opening…' : `Begin with ${room.title}`}
 					</Button>

@@ -1,6 +1,7 @@
 import { appConfig } from '../../config/app.config.ts';
 import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { PlacementMark } from '../../learning/placement-view.ts';
+import type { RoomOpening } from '../../server/room-start.ts';
 import { writeBrowserStorage } from './browser-storage.ts';
 import { chosenTutor } from './tutor-choice.ts';
 
@@ -51,4 +52,18 @@ export async function sendPlacement(homeId: string, roomId: string, answer?: str
 export async function saveCuratedMap(homeId: string): Promise<void> {
 	const response = await placement(homeId, {});
 	if (!response.ok) throw new Error(`The map could not be saved (${response.status}).`);
+}
+
+/** The opening of a conversation begun at a curated room; `none` when it has none (or the library is off);
+ * `failed` when the server did not answer. */
+export async function fetchOpening(conversationId: string): Promise<RoomOpening | 'none' | 'failed'> {
+	try {
+		const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/opening`,
+			{ cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) });
+		if (response.status === 404) return 'none';
+		const body = response.ok ? await response.json() as { opening?: RoomOpening } : undefined;
+		return body?.opening?.question ? body.opening : 'failed';
+	} catch {
+		return 'failed';
+	}
 }

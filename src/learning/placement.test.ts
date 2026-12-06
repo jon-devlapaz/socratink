@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { curatedAtHome, curatedFor, curatedLibrary, placementRooms } from './curated-maps.ts';
 import { gradePlacement, placementMark, placementPrompt, placementVersion } from './placement.ts';
-import { beginOpener, curatedHomeId, placementHeadline, suggestedStart } from './placement-view.ts';
+import { curatedHomeId, goalLine, placementHeadline, suggestedStart } from './placement-view.ts';
 import { mapView } from './skill-map-view.ts';
 
 // Failure cases: the model, not code, names the room or the kind of a placement answer; "I don't know yet"
@@ -109,7 +109,8 @@ test('the headline says the result in plain words, and names the start room and 
 	assert.equal(placementHeadline(titles, []), 'Start at the beginning.');
 });
 
-test('the opener names the room and what the learner will be able to do', () => {
-	assert.equal(beginOpener('Recursion', { title: 'Base case', canDo: 'Name the case where a recursion stops, and say why it must exist' }),
-		'I want to start with "Base case" on my Recursion map. By the end I want to name the case where a recursion stops, and say why it must exist.');
+test('a begun room states what the learner will be able to do, in their own sentence', () => {
+	assert.equal(goalLine('Name the case where a recursion stops, and say why it must exist.'),
+		'By the end you can name the case where a recursion stops, and say why it must exist.');
+	assert.equal(goalLine('PCA in two steps'), 'By the end you can PCA in two steps.', 'an acronym keeps its capitals');
 });
