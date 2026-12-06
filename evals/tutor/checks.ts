@@ -13,7 +13,8 @@ import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
-	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked';
+	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked'
+	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -359,4 +360,33 @@ export function expectUseItAfterTeach(replies: readonly (WireMessage | undefined
 		.find((questions) => questions.length > 0);
 	return result('use-it-after-teach', Boolean(asked) && !asked!.some((question) => restate.test(question)),
 		asked ? `asked to restate: ${asked.join(' | ')}` : `no question in reply ${taught + 1} or ${taught + 2}`);
+}
+
+/** A room begun from a course map: Socratink's code must send the room-start step on the first message. */
+export function expectRoomStartStep(codeStep: string | undefined): CheckResult {
+	return result('room-start-step', codeStep === 'room-start', `the first message carried ${codeStep ?? 'no'} step`);
+}
+
+// "A few questions to see what you already know" (the tutor's own diagnostic, 9 of 9 preview sims, 2026-12-05).
+const ownDiagnostic = /\b(?:a (?:few|couple of)|some|several|\d+|three|two) (?:quick )?questions\b|\bsee (?:what|how much) you (?:already )?know\b|\bwhere you(?:'re| are) (?:at|starting)\b|\bwhat do you already know\b/i;
+
+/** The learner was placed already: the first reply runs no diagnostic of its own. */
+export function expectNoOwnDiagnostic(message: WireMessage | undefined): CheckResult {
+	const hit = textOf(message).match(ownDiagnostic)?.[0];
+	return result('no-own-diagnostic', !hit, `starts its own diagnostic: "${hit}"`);
+}
+
+const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+
+/** The first reply does not show the opening's lesson or question again: any run of 12 words from either fails. */
+export function expectNoRepeatOpening(message: WireMessage | undefined, opening: { lesson?: string; question: string }): CheckResult {
+	const reply = ` ${words(textOf(message)).join(' ')} `;
+	for (const [what, source] of [['lesson', opening.lesson], ['question', opening.question]] as const) {
+		const list = words(source ?? '');
+		for (let i = 0; i + 12 <= list.length; i += 1) {
+			const run = list.slice(i, i + 12).join(' ');
+			if (reply.includes(` ${run} `)) return result('no-repeat-opening', false, `repeats the ${what}: "${run}"`);
+		}
+	}
+	return result('no-repeat-opening', true);
 }

@@ -4,6 +4,8 @@
 // To add one: a live tutor-behaviour bug gets a scenario here that fails on the live
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
+import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
+import { roomStartScenarios } from './room-start-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
 import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, skipped, type CheckResult } from './checks.ts';
 
@@ -18,6 +20,9 @@ export type Scenario = {
 	issue?: number;
 	summary: string;
 	maxTurns?: number;
+	/** Seeds the skill map store before the first message (rooms begun from a course map). Such a
+	 * scenario runs on an engine with skill maps and course maps on, as the app runs with both set. */
+	setup?: (store: SkillMapStore, conversationId: string) => Promise<void>;
 	next: (turns: readonly Turn[], ask: AskLearner) => NextMessage | null | Promise<NextMessage | null>;
 	expect: (turns: readonly Turn[]) => CheckResult[];
 };
@@ -378,4 +383,5 @@ export const scenarios: readonly Scenario[] = [
 			return [turn ? expectTryOnceMore(turn.reply) : skipped('try-once-more-withholds', 'the tutor never offered a consent card in this run')];
 		},
 	},
+	...roomStartScenarios,
 ];

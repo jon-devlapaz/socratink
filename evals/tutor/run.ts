@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Engine, EngineOptions, Snapshot } from '../../src/server/durable/contract.ts';
 import { openEngine } from '../../src/server/durable/engine.ts';
+import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
 import { operatorComplete } from '../../src/server/durable/provider.ts';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { project } from '../../src/server/durable/browser-projection.ts';
@@ -72,13 +73,17 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	const statuses = new Map<string, number>();
 	const keys = new Set<string>();
 	const watch = watchRequestFailures(keys);
-	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') },
+	const open = (file: string, maps?: Pick<EngineOptions, 'skillMap' | 'curatedMaps'>) => openEngine({ target: { kind: 'sqlite', filename: join(directory, file) },
 		resolveModel: async (...args) => {
 			const config = await options.resolveModel(...args);
 			if (config.apiKey) keys.add(config.apiKey);
 			return config;
-		}, keepAlive: (promise) => work.push(promise), skillMap: options.skillMap, logJudged: options.logJudged,
+		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, logJudged: options.logJudged,
 		logTurn: (turn) => { if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus); } });
+	const engine = await open('pi.sqlite');
+	// Scenarios with a setup run on their own engine with skill maps and course maps on.
+	const mapStore = options.scenarios.some((scenario) => scenario.setup) ? createSqliteSkillMapStore(join(directory, 'maps.sqlite')) : undefined;
+	const mapEngine = mapStore ? await open('pi-maps.sqlite', { skillMap: mapStore, curatedMaps: true }) : undefined;
 	// The engine logs a turn after it settles, so wait for its work before reading.
 	const providerStatus = async (conversationId: string, submissionId: string) => {
 		await Promise.allSettled(work);
@@ -100,7 +105,10 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 			for (const scenario of options.scenarios) {
 				let outcome: Omit<ScenarioResult, 'scenario' | 'run'>;
 				try {
-					outcome = await runScenario(engine, scenario, `learner:tutor-eval-${scenario.name}-${run}`, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask);
+					// A seeded scenario gets its own learner, so each run starts on a fresh copy of the course map.
+					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
+					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
+					outcome = await runScenario(scenario.setup && mapEngine ? mapEngine : engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask);
 				} catch (error) {
 					outcome = { turns: [], checks: [{ check: 'scenario-ran', status: 'fail', detail: error instanceof Error ? error.message : String(error) }] };
 				}
@@ -117,6 +125,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	} finally {
 		await Promise.allSettled(work);
 		await engine.close();
+		await mapEngine?.close();
+		await mapStore?.close();
 		watch.restore();
 		await rm(directory, { recursive: true, force: true });
 	}

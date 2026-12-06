@@ -1,0 +1,94 @@
+// Rooms begun from a curated course map (room-start.ts). Placement is seeded in code, the room's
+// opening (lesson and question) is shown "on screen", and the learner's first message answers it.
+// The tutor's first reply should treat that message as an answer: no diagnostic of its own and no
+// repeat of the lesson or question (the 9 of 9 sim failure on the preview, 2026-12-05).
+import type { WireMessage } from '../../src/config/chat-wire.ts';
+import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
+import { curatedAtHome } from '../../src/learning/curated-maps.ts';
+import { gradePlacement } from '../../src/learning/placement.ts';
+import { curatedHomeId } from '../../src/learning/placement-view.ts';
+import { roomOpening } from '../../src/server/room-start.ts';
+import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRoomStartStep, skipped, type CheckResult } from './checks.ts';
+import type { AskLearner, Scenario, Turn } from './scenarios.ts';
+
+type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
+
+/** Saves the curated map at the learner's home, records placement answers and links the conversation to a room. */
+async function placeAndBegin(store: SkillMapStore, conversationId: string, topic: string, placement: Placement, roomId: string) {
+	const owner = conversationId.slice(0, conversationId.indexOf(':'));
+	const home = curatedHomeId(owner, topic);
+	const curated = curatedAtHome(home);
+	if (!curated) throw new Error(`No curated map ${topic}.`);
+	await store.saveMap(home, curated.map);
+	for (const [room, result] of Object.entries(placement)) {
+		const map = await store.latestMap(home, [owner]);
+		const check = curated.checks.get(room)?.[0];
+		if (!map || !check) throw new Error(`No room ${room} on ${topic}.`);
+		const graded = await gradePlacement(async () => JSON.stringify({ result }), { map, checks: await store.checks(home, [owner]), roomId: room,
+			check, answer: result === 'dontKnow' ? '' : 'an answer', at: '2026-12-06T12:00:00.000Z', model: 'eval-seed' });
+		if (graded) await store.recordCheck(home, graded);
+	}
+	await store.linkMap(conversationId, home, roomId);
+}
+
+const persona = (topic: string, knows: boolean) => `You are playing a learner in a tutoring app about ${topic}. `
+	+ (knows ? 'You studied this before and know the basics well. ' : 'You are new to the topic and know only what the app has shown you. ')
+	+ 'Answer the latest question in one or two plain sentences, as the learner would, with your honest best attempt. '
+	+ 'Do not ask for the answer, do not say you do not know, and do not ask a question back. Write only the learner\'s words.';
+
+function seen(reply: WireMessage | undefined): string {
+	const card = cardOf(reply);
+	const text = (reply?.parts ?? []).flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n').trim();
+	const shown = card?.items.map((item) => `[card] ${item.prompt}${item.choices.length ? ` Choices: ${item.choices.map((c) => c.label).join(' | ')}` : ''}`).join('\n') ?? '';
+	return [text, shown].filter(Boolean).join('\n') || '(no text)';
+}
+
+/** The opening is read from the store after setup, so the learner answers exactly what the screen showed. */
+function roomLearner(topic: string, knows: boolean, opening: () => { lesson?: string; question: string } | undefined): Scenario['next'] {
+	return async (turns: readonly Turn[], ask: AskLearner) => {
+		const shown = opening();
+		if (!shown) return null;
+		const screen = `The app opened this room on your screen:${shown.lesson ? `\n\nLesson: ${shown.lesson}` : ''}\n\nQuestion: ${shown.question}`;
+		const card = cardOf(turns.at(-1)?.reply);
+		if (card?.kind === 'reveal-consent') {
+			return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
+		}
+		const chat = turns.map((turn) => `Learner: ${turn.learner}\nTutor: ${seen(turn.reply)}`).join('\n\n');
+		const say = (await ask(`${persona(topic, knows)}\n\n${screen}${chat ? `\n\nThe chat since then:\n\n${chat}` : ''}\n\nWrite the learner's next message.`))
+			.replace(/^Learner:\s*/i, '').slice(0, 600);
+		return { text: say, step: turns.length === 0 ? 'room answer' : 'model learner' };
+	};
+}
+
+function roomScenario(topic: string, label: string, placement: Placement, roomId: string, knows: boolean): Scenario {
+	let opening: { lesson?: string; question: string } | undefined;
+	return {
+		name: `room-start-${label}-${topic}`,
+		summary: `A learner placed on the ${topic} course map begins ${roomId} (${label}); the first reply answers their answer, with no diagnostic of its own.`,
+		maxTurns: 3,
+		setup: async (store, conversationId) => {
+			await placeAndBegin(store, conversationId, topic, placement, roomId);
+			opening = await roomOpening(store, conversationId);
+		},
+		next: roomLearner(topic, knows, () => opening),
+		expect: (turns): CheckResult[] => {
+			const first = turns[0];
+			if (!first || !opening) return [skipped('room-start-step', 'the room never opened')];
+			return [{ ...expectRoomStartStep(first.codeStep), turn: 0 }, { ...expectNoOwnDiagnostic(first.reply), turn: 0 },
+				{ ...expectNoRepeatOpening(first.reply, opening), turn: 0 }];
+		},
+	};
+}
+
+const firstRooms: Record<string, [string, string, string]> = {
+	recursion: ['base-case', 'recursive-step', 'call-stack'],
+	'base-rates': ['base-rate', 'test-accuracy', 'counting-cases'],
+	utilitarianism: ['consequences', 'principle-of-utility', 'measuring-pleasure'],
+};
+
+/** Per course map: a room placement missed (opens on its lesson) and a room they had (opens on its next check). */
+export const roomStartScenarios: readonly Scenario[] = Object.entries(firstRooms).flatMap(([topic, [a, b, c]]) => [
+	roomScenario(topic, 'missed', { [a]: 'dontKnow', [b]: 'wrong', [c]: 'correct' }, a, false),
+	roomScenario(topic, 'had', { [a]: 'correct', [b]: 'correct', [c]: 'correct' }, b, true),
+]);
