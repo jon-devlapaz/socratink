@@ -39,6 +39,10 @@ type Counts = { pass: number; fail: number; skip: number };
 type RunResult = { scenario: string; run: number; checks: readonly { check: string; status: 'pass' | 'fail' | 'skip' }[] };
 type ResultFile = {
 	model?: string;
+	/** The commit and system prompt hash the run used (evals/tutor/provenance.ts). Older files lack them. */
+	commit?: string;
+	dirty?: boolean;
+	promptSha256?: string;
 	summary?: Record<string, Counts>;
 	results?: readonly RunResult[];
 };
@@ -60,6 +64,48 @@ export function runCounts(results: readonly RunResult[]): Record<string, Counts>
 		add('all checks', checks.some((c) => c.status === 'fail') ? 'fail' : 'pass');
 	}
 	return counts;
+}
+
+export type ScenarioRuns = { clean: number; runs: number };
+
+/** Each scenario's clean runs out of its runs. A run is clean when no check failed in it. */
+export function scenarioRuns(results: readonly RunResult[]): Record<string, ScenarioRuns> {
+	const counts: Record<string, ScenarioRuns> = {};
+	for (const { scenario, checks } of results) {
+		const entry = counts[scenario] ??= { clean: 0, runs: 0 };
+		entry.runs += 1;
+		if (!checks.some((c) => c.status === 'fail')) entry.clean += 1;
+	}
+	return counts;
+}
+
+/** pass^k: how many scenarios were clean on every one of their runs. */
+export function passAllRuns(counts: Record<string, ScenarioRuns>): { scenarios: number; allClean: number } {
+	const entries = Object.values(counts);
+	return { scenarios: entries.length, allClean: entries.filter(({ clean, runs }) => clean === runs).length };
+}
+
+/** Each scenario's clean runs per ref, worst first, with pass^k on top. */
+function scenarioTable(entries: readonly LabelledResult[]): string[] {
+	const counts = entries.map(({ file }) => file.results ? scenarioRuns(file.results) : undefined);
+	if (!counts.some(Boolean)) return [];
+	const share = (entry: ScenarioRuns) => entry.clean / entry.runs;
+	const worst = (name: string) => Math.min(...counts.map((c) => c?.[name] ? share(c[name]) : 1));
+	const names = [...new Set(counts.flatMap((c) => Object.keys(c ?? {})))].sort((a, b) => worst(a) - worst(b) || a.localeCompare(b));
+	const passK = (c: Record<string, ScenarioRuns> | undefined) => {
+		if (!c) return '–';
+		const { scenarios, allClean } = passAllRuns(c);
+		return `${allClean} / ${scenarios}`;
+	};
+	return [
+		`| Scenario (clean runs / runs) | ${entries.map(({ label }) => label).join(' | ')} |`,
+		`|---|${entries.map(() => '---').join('|')}|`,
+		`| **pass^k: scenarios clean on every run** | ${counts.map(passK).join(' | ')} |`,
+		...names.map((name) => `| ${name} | ${counts.map((c) => c?.[name] ? `${c[name].clean} / ${c[name].runs}` : '–').join(' | ')} |`),
+		'',
+		'A run is clean when no check failed in it. pass^k counts the scenarios that were clean on all their runs.',
+		'',
+	];
 }
 
 /** Each check's clean / failed runs per ref, or nothing when no file carries its results. */
@@ -89,7 +135,10 @@ export function markdownSummary(input: readonly LabelledResult[]): string {
 		`|---|${entries.map(() => '---').join('|')}|`,
 		`| Model | ${entries.map(({ file }) => file.model ?? '–').join(' | ')} |`,
 		`| Replies checked | ${entries.map(({ file }) => replies(file)).join(' | ')} |`,
+		`| Commit | ${entries.map(({ file }) => file.commit ? `${file.commit.slice(0, 7)}${file.dirty ? ' (uncommitted changes)' : ''}` : '–').join(' | ')} |`,
+		`| System prompt sha256 | ${entries.map(({ file }) => file.promptSha256?.slice(0, 12) ?? '–').join(' | ')} |`,
 		'',
+		...scenarioTable(entries),
 		`| Check (pass / fail) | ${entries.map(({ label }) => label).join(' | ')} |`,
 		`|---|${entries.map(() => '---').join('|')}|`,
 		...checks.map((check) => `| ${check} | ${entries.map(({ file }) => cell(file.summary?.[check])).join(' | ')} |`),

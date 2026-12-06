@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as v from 'valibot';
-import { draftMap, type Complete } from '../../src/learning/skill-map-grader.ts';
+import { draftMap, drafterVersion, graderVersion, type Complete } from '../../src/learning/skill-map-grader.ts';
 import { deriveMap, drawMap, recordCheck, type Check, type SkillMap } from '../../src/learning/skill-map.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
 import { revealDataName, RevealSchema, type RevealDefinition } from '../../src/reveal.ts';
@@ -456,7 +456,7 @@ async function main() {
 	} else printReport(output);
 	await mkdir('.cache/tutor-eval', { recursive: true });
 	const file = `.cache/tutor-eval/skill-map-gold-${mode === 'draft' ? 'draft-' : ''}${startedAt.replace(/[:.]/g, '-')}.json`;
-	await writeFile(file, JSON.stringify({ mode, model: config.modelId, commit: headCommit(), startedAt, repeats, ...output }, null, 2));
+	await writeFile(file, JSON.stringify({ mode, model: config.modelId, commit: headCommit(), graderVersion, drafterVersion, startedAt, repeats, ...output }, null, 2));
 	console.log(`\nResults: ${file}`);
 	console.log('A score shows agreement with hand labels on synthetic turns only. It does not establish learning effectiveness.');
 }
