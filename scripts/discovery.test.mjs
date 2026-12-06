@@ -25,7 +25,7 @@ const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
 /** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time. */
-async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0,
+async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
 	grade = () => ({ json: { mark: 'solid' } }) } = {}) {
 	const server = await createServer({
 		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
@@ -44,6 +44,7 @@ async function openApp(t, { motion = false, library = true, remembered = false, 
 	const messages = [];
 	const settlements = [];
 	const linked = new Map();
+	if (init) await context.addInitScript(init);
 	if (remembered) await context.addInitScript((key) => localStorage.setItem(key, '1'), appConfig.libraryStorageKey);
 	await context.route('**/*', async (route) => {
 		const request = route.request();
@@ -362,6 +363,21 @@ test('with curated maps off, the browser remembers it, so the next visit shows H
 	await next.waitForFunction(() => document.body);
 	assert.equal(await next.evaluate(() => document.documentElement.dataset.library), undefined);
 	await next.close();
+});
+
+test('with curated maps off, Home shows before the composer mounts, so it never turns on hidden', async (t) => {
+	const { page } = await openApp(t, { library: false, init: () => {
+		const fetchFirst = window.fetch;
+		window.fetchLog = [];
+		window.fetch = (input, ...rest) => {
+			window.fetchLog.push(`${new URL(String(input instanceof Request ? input.url : input), location.href).pathname} ${document.documentElement.dataset.library}`);
+			return fetchFirst(input, ...rest);
+		};
+	} });
+	await expect(page.locator('#message')).toBeEnabled();
+	// The conversation load can turn the composer on before React's effects run, so Home must already show.
+	const load = (await page.evaluate(() => window.fetchLog)).find((line) => line.startsWith(`${appConfig.chatAgentPath}/`));
+	assert.match(load, / undefined$/);
 });
 
 test('History opens as a page on paper: a fade with no zoom and no dark overlay', async (t) => {
