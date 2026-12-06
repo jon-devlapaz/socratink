@@ -97,3 +97,34 @@ test('only a conversation begun at a room of a curated map gets this opening', a
 		assert.equal((await begin(store, 'base-case')).move, 'ask', 'no placement answer: ask the first check');
 	} finally { await store.close(); }
 });
+
+// Failure case 3 (PEDAGOGY.md rules 1 and 5, 2026-12-06 audit): the learner's first answer in a begun room
+// answered no tutor message, so the judge skipped it. The north star lost a real answer, and an answer
+// given right under the room's lesson was never marked as help. It is graded against the opening's
+// question, and counts as help when the screen showed the lesson.
+test('the first answer in a begun room is graded against its opening, as help when the lesson showed', async () => {
+	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
+	const store = await placed({ 'base-case': { result: 'dontKnow' }, 'recursive-step': { result: 'partial' }, 'call-stack': { result: 'correct' } });
+	try {
+		for (const [n, roomId, helped] of [[1, 'base-case', true], [2, 'call-stack', false]]) {
+			await begin(store, roomId, n);
+			const id = `${owner}:room-${n}`;
+			const prompts = [];
+			const complete = async (prompt) => { prompts.push(prompt); return JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }); };
+			const snapshot = { revision: 1, submissions: [{ id: 'first', text: 'It stops at the smallest case and returns there.', outcome: 'completed' }],
+				messages: [{ role: 'user', submissionId: 'first', text: 'It stops at the smallest case and returns there.' }] };
+			assert.deepEqual(await judgeSubmission({ store, complete, conversationId: id, snapshot, submissionId: 'first' }), { grade: 'recorded' });
+			const opening = await roomOpening(store, id);
+			assert.ok(prompts.length === 1 && prompts[0].includes(opening.question), 'graded against the question the screen showed');
+			const [check] = await store.checks(id, [owner]);
+			assert.equal(check.roomId, roomId);
+			assert.equal(check.seenHelp, helped, helped ? 'an answer under the lesson is help' : 'a bare question is the learner\'s own work');
+		}
+		// Any other conversation's first message still answers nothing.
+		const other = `${owner}:plain`;
+		const snapshot = { revision: 1, submissions: [{ id: 'x', text: 'Teach me recursion.', outcome: 'completed' }], messages: [] };
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => { throw new Error('no call'); }, conversationId: other, snapshot, submissionId: 'x' }), { map: 'waiting' });
+	} finally {
+		await store.close();
+	}
+});
