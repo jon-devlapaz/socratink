@@ -23,9 +23,9 @@ export type GradeContext = {
 
 /** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
  * gradeAnswer changes how answers are judged; a test pins the prompt to this version. */
-export const graderVersion = 'grade-2026-12-04';
+export const graderVersion = 'grade-2026-12-06';
 /** Names the map drafter's prompt on the placement checks it makes, as graderVersion does for grades. */
-export const drafterVersion = 'draft-2026-12-01';
+export const drafterVersion = 'draft-2026-12-06';
 
 /** A whole message that only says the learner doesn't know or gives up. An attempt alongside it,
  * such as "I don't know, maybe it stops at zero?", is an answer and is graded as one. */
@@ -58,6 +58,12 @@ function normalized(text: string): string {
 export type Grade = { ok: true; check: Check; attempts: number } | { ok: true; skipped: true; attempts: number }
 	| { ok: false; problems: string[]; attempts: number };
 
+/** Text for inside a """ fence: a run of three or more quotes becomes two, so the text cannot close
+ * the fence and put words of its own outside it. */
+export function fenced(text: string): string {
+	return text.replace(/"{3,}/gu, '""');
+}
+
 /** `revealed`: the tutor marked its message as a reveal, so the grader also names the room that help is about. */
 export function graderPrompt(map: SkillMap, question: string, answer: string, revealed = false): string {
 	const card = answer.startsWith(questionnaireAnswerPrefix);
@@ -69,12 +75,12 @@ ${map.rooms.map((room) => `- ${room.id}: ${room.title}. ${room.canDo}`).join('\n
 
 Tutor's message:
 """
-${question}
+${fenced(question)}
 """
 
 Learner's answer:
 """
-${answer}
+${fenced(answer)}
 """
 
 Fields:
@@ -152,7 +158,7 @@ export function showsSkillMap(text: string): boolean {
 
 function mapPrompt(exchanges: readonly Exchange[], previous?: SkillMap): string {
 	const turns = exchanges.map(({ learner, tutor }, index) =>
-		`Turn ${index + 1}\nLearner: ${learner}${tutor === undefined ? '' : `\nTutor: ${tutor}`}`).join('\n---\n');
+		`Turn ${index + 1}\nLearner: ${fenced(learner)}${tutor === undefined ? '' : `\nTutor: ${fenced(tutor)}`}`).join('\n---\n');
 	return `You plan a skill map for a tutoring app. Reply with one JSON object and nothing else.
 The conversation so far:
 """

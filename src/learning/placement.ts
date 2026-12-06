@@ -1,6 +1,6 @@
 import type { CuratedCheck } from './curated-maps.ts';
 import type { PlacementMark } from './placement-view.ts';
-import { parseGrade, saysDontKnow, type Complete } from './skill-map-grader.ts';
+import { fenced, parseGrade, saysDontKnow, type Complete } from './skill-map-grader.ts';
 import { recordCheck, type Check, type SkillMap } from './skill-map.ts';
 
 /** Placement on a curated map, owned by code: code asks a room's fixed question, and one model call
@@ -8,7 +8,7 @@ import { recordCheck, type Check, type SkillMap } from './skill-map.ts';
  * only says how much of the key ideas the answer has. "I don't know" needs no model at all. */
 
 /** Names this prompt on every check it makes. Change it whenever placementPrompt changes; a test pins it. */
-export const placementVersion = 'place-2026-12-05';
+export const placementVersion = 'place-2026-12-06';
 
 export function placementPrompt(room: { title: string; canDo: string }, check: CuratedCheck, answer: string): string {
 	return `You grade one learner answer for a tutoring app. Reply with one JSON object and nothing else.
@@ -26,7 +26,7 @@ ${check.keyIdeas.map((idea) => `- ${idea}`).join('\n')}
 
 Learner's answer:
 """
-${answer}
+${fenced(answer)}
 """
 
 Fields:
