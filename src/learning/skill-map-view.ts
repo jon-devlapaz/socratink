@@ -24,6 +24,9 @@ type RoomView = {
 	lastTried?: string;
 	/** When to try this room again without help, as an ISO time (check-schedule.ts). */
 	nextCheckAt?: string;
+	/** How sure Socratink is of the learner here, 0 to 1: the room's level toward the map's target,
+	 * 1 once cleared. Only the page's tint shows it, never as a number: the grader is unproven. */
+	sureness?: number;
 };
 
 export type MapView = {
@@ -55,7 +58,8 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
 		const answers = standing.filter((check) => check.roomId === room.id);
-		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map(markOf),
+		const sureness = room.cleared ? 1 : Math.min(1, Math.round(room.level / map.targetLevel * 100) / 100);
+		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map(markOf), sureness,
 			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers) } : {}) };
 	});
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,

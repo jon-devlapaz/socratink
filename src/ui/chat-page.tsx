@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
 import { SettingsDialog } from './settings.tsx';
 import { MapRail } from './map-rail.tsx';
+import { roomSureness, showRoomSureness } from './room-sureness.ts';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { JournalDialog } from './journal.tsx';
@@ -128,6 +129,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			again.forEach(clearTimeout);
 		};
 	}, [session, content.history, map]);
+	const sureness = roomSureness(railMap?.view);
+	useEffect(() => showRoomSureness(document.documentElement, sureness), [sureness]);
 	const openMenu = () => {
 		if (!session) return;
 		skipMenuFocus.current = false;

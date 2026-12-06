@@ -80,6 +80,16 @@ test('cleared rooms, the trail, help and you-are-here come from the checks', () 
 	assert.equal(view.clearedCount, 1);
 });
 
+test('sureness grows with each counting answer, reaches 1 when the room clears, and a fogged room has none', () => {
+	const answers = [{ roomId: 'base-case' }, { roomId: 'base-case', kind: 'apply' }, { roomId: 'base-case', kind: 'explain' },
+		{ roomId: 'base-case', kind: 'predict' }];
+	assert.deepEqual([0, 1, 2, 3, 4].map((count) => room(mapView(map, checksFor(answers.slice(0, count))), 'base-case').sureness),
+		[0, 0.25, 0.5, 0.75, 1]);
+	const helped = ['recall', 'apply', 'explain', 'predict', 'recall'].map((kind) => ({ roomId: 'call-stack', aided: true, kind }));
+	assert.equal(room(mapView(map, checksFor(helped)), 'call-stack').sureness, 0.75, 'with help it stops short of full colour');
+	assert.equal(room(mapView(map, []), 'trace-tree').sureness, undefined);
+});
+
 test('answers that lean on a hint do not clear the room, though the page has no reveals to read', () => {
 	const practice = [{ roomId: 'base-case' }, { roomId: 'base-case', kind: 'apply', unprompted: false },
 		{ roomId: 'base-case', kind: 'explain' }, { roomId: 'base-case', kind: 'predict' }];
