@@ -377,6 +377,8 @@ li:first-child > .discovery-divider {
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
+	/* The cap keeps the question near the trail on a tall screen; long answers still grow the page. */
+	min-height: min-content;
 	max-height: 40rem;
 }
 

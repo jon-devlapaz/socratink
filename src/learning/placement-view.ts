@@ -28,17 +28,21 @@ export function suggestedStart(marks: readonly PlacementMark[], rooms: number): 
 	return Math.min(gap < 0 ? marks.length : gap, rooms - 1);
 }
 
-/** The headline of the result, such as "You have Base case. Recursive step is half there." */
+/** The headline of the result: what they have, then the room they start in and why, such as "You have
+ * Base case. Recursive step is new to you." A miss is named, never left out for the good news. */
 export function placementHeadline(titles: readonly string[], marks: readonly PlacementMark[]): string {
 	if (marks.length === 0) return 'Start at the beginning.';
 	const of = (kind: PlacementMark) => titles.filter((_, index) => marks[index] === kind);
 	const solid = of('solid');
-	const partly = of('partly');
 	if (solid.length === marks.length) return `You have ${list(solid)}. On to what comes next.`;
-	if (solid.length) return `You have ${list(solid)}.${partly.length ? ` ${partly[0]} is half there.` : ''}`;
-	if (partly.length) return `${list(partly)} ${partly.length === 1 ? 'is' : 'are'} half there.`;
-	if (marks.includes('unchecked')) return 'We could not check your answers. Start at the beginning.';
-	return 'All of this is new to you. Good place to start.';
+	if (!solid.length && marks.every((mark) => mark === 'new')) return 'All of this is new to you. Good place to start.';
+	if (!solid.length && marks.every((mark) => mark !== 'partly')) return 'We could not check your answers. Start at the beginning.';
+	const start = suggestedStart(marks, marks.length);
+	const why = `${titles[start]} ${{ new: 'is new to you', partly: 'is half there', unchecked: 'is not checked yet', solid: '' }[marks[start]!]}.`;
+	if (solid.length) return `You have ${list(solid)}. ${why}`;
+	const partly = of('partly');
+	if (marks[start] === 'partly') return `${list(partly)} ${partly.length === 1 ? 'is' : 'are'} half there.`;
+	return `${why}${partly.length ? ` ${partly[0]} is half there.` : ''}`;
 }
 
 /** The learner's first message in the conversation "Begin with" opens: their own words, sent for them,

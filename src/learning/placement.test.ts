@@ -94,12 +94,15 @@ test('the start room is the first asked room that is not solid, or the room afte
 	assert.equal(suggestedStart([], 7), 0);
 });
 
-test('the headline says the result in plain words', () => {
+test('the headline says the result in plain words, and names the start room and why', () => {
 	const titles = ['Base case', 'Recursive step', 'Call stack'];
 	assert.equal(placementHeadline(titles, ['solid', 'partly', 'new']), 'You have Base case. Recursive step is half there.');
-	assert.equal(placementHeadline(titles, ['solid', 'solid', 'new']), 'You have Base case and Recursive step.');
+	assert.equal(placementHeadline(titles, ['solid', 'new', 'partly']), 'You have Base case. Recursive step is new to you.');
+	assert.equal(placementHeadline(titles, ['solid', 'solid', 'new']), 'You have Base case and Recursive step. Call stack is new to you.');
 	assert.equal(placementHeadline(titles, ['solid', 'solid', 'solid']), 'You have Base case, Recursive step and Call stack. On to what comes next.');
-	assert.equal(placementHeadline(titles, ['new', 'partly', 'partly']), 'Recursive step and Call stack are half there.');
+	assert.equal(placementHeadline(titles, ['new', 'partly', 'new']), 'Base case is new to you. Recursive step is half there.');
+	assert.equal(placementHeadline(titles, ['partly', 'partly', 'new']), 'Base case and Recursive step are half there.');
+	assert.equal(placementHeadline(titles, ['solid', 'unchecked', 'solid']), 'You have Base case and Call stack. Recursive step is not checked yet.');
 	assert.equal(placementHeadline(titles, ['new', 'new', 'new']), 'All of this is new to you. Good place to start.');
 	assert.equal(placementHeadline(titles, ['new', 'new', 'unchecked']), 'We could not check your answers. Start at the beginning.');
 	assert.equal(placementHeadline(titles, ['unchecked', 'unchecked', 'unchecked']), 'We could not check your answers. Start at the beginning.');

@@ -107,6 +107,8 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		hold.current = setTimeout(() => {
 			setLifting(false);
 			if (index + 1 >= entry.questions.length) setScreen('result');
+			// Answers stack up under the trail, so on a short screen the next writing field can fall below the fold.
+			else requestAnimationFrame(() => { const page = field.current?.closest('.conversation-layout'); page?.scrollTo({ top: page.scrollHeight }); });
 		}, holdMs);
 	};
 	const submit = (event: FormEvent) => {

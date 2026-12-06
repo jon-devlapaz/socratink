@@ -14,7 +14,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // reads as wrong; "Begin with" opens no room, or leaves the opener unsent; Home stays blank when the
 // library hangs or the session fails; words typed during the hold land on the next question; focus
 // leaves the result headline when grades land; Back drops the learner's answers; the Begin button
-// is below the fold on a phone.
+// is below the fold on a phone; long answers push the third writing field off a phone screen.
 // The fast check runs three stages at once, and each step here loads a page from Vite.
 const expect = baseExpect.configure({ timeout: 15_000 });
 const userId = 'discovery-test';
@@ -212,6 +212,22 @@ for (const [name, options] of [['the library does not answer', { library: 'hangs
 		assert.equal(await page.locator('.discovery').count(), 0);
 	});
 }
+
+test('on a phone, long answers never push the next writing field off the screen', async (t) => {
+	const { page } = await openApp(t);
+	await page.getByRole('button', { name: /Why can a positive test/ }).click();
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	const answer = page.getByRole('textbox', { name: 'Your answer' });
+	for (const said of ['The base rate is the 95%. It is the basic rate the test gets it right, I think.', '7% I think. It means 7% of the tests come out wrong for everyone.']) {
+		await answer.fill(said);
+		await page.getByRole('button', { name: 'Send answer' }).click();
+		await expect(answer).toHaveValue('');
+		await expect(answer).toBeEditable();
+	}
+	await expect(page.getByText(/How many people test positive/)).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Send answer' })).toBeInViewport({ ratio: 1 });
+	await expect(page.getByRole('button', { name: 'I don’t know yet' })).toBeInViewport({ ratio: 1 });
+});
 
 test('keyboard focus stays on the result headline when the grades land', async (t) => {
 	let release;

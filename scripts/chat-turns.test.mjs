@@ -445,6 +445,20 @@ test('splits the latest learner and closing reply into the current beat', () => 
 	});
 });
 
+test('a hint keeps the open question in the current beat', () => {
+	const turns = [
+		{ role: 'You', text: 'Earlier learner turn' },
+		{ role: 'Assistant', text: 'Out of 1,000 students, 3% have an allergy. What share of all students is flagged?' },
+		{ role: 'You', text: 'Can I get a hint?' },
+		{ role: 'Assistant', text: 'Hint: look for a number that is not about flagged students only.' },
+	];
+	assert.deepEqual(splitCurrentTurns(turns), { earlier: turns.slice(0, 1), current: turns.slice(1) });
+	const again = [...turns, { role: 'You', text: 'Can I get a hint?' }, { role: 'Assistant', text: 'Second hint.' }];
+	assert.deepEqual(splitCurrentTurns(again), { earlier: again.slice(0, 1), current: again.slice(1) });
+	const answered = [...turns, { role: 'You', text: '3%' }, { role: 'Assistant', text: 'Right. Next question?' }];
+	assert.deepEqual(splitCurrentTurns(answered), { earlier: answered.slice(0, 4), current: answered.slice(4) });
+});
+
 test('groups earlier turns into learner-started steps', () => {
 	const opening = { role: 'Assistant', text: 'Welcome' };
 	const asked = { role: 'You', text: 'Earlier learner turn' };

@@ -15,7 +15,10 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 	const rooms = layoutMap(map).rooms.map((place) => byId.get(place.id)!);
 	const here = map.rooms.find((room) => room.here);
 	const newsRoom = news ? byId.get(news.roomId) : undefined;
-	const stripRoom = newsRoom ?? here;
+	// The strip names the room in work. News from another room (the grader filed an answer there) stays
+	// on the rail and the map page, so the one line never reads as "you are in the last room".
+	const stripRoom = here ?? newsRoom;
+	const stripNews = newsRoom && newsRoom === stripRoom ? news : undefined;
 	const spoken = `${ready ? `${readyWords}. ` : ''}Open your full map.${map.clearedCount === 0 ? '' : ` ${map.clearedCount} of ${map.rooms.length} rooms cleared.`}`
 		+ `${here?.title ? ` You are in ${here.title}.` : ''}${newsRoom?.title ? ` ${newsRoom.title}: ${news!.text}.` : ''}`;
 	return (
@@ -41,9 +44,9 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 			</button>
 			<button type="button" className="map-strip" onClick={onOpen} aria-label={spoken}>
 				<span className="map-strip-text" aria-hidden="true">
-					{ready && !newsRoom ? <span className="map-strip-ready">{readyWords}</span>
+					{ready && !stripNews ? <span className="map-strip-ready">{readyWords}</span>
 						: <span className="map-strip-room">{stripRoom?.title ?? mapTitle(map)}</span>}
-					{newsRoom && <span key={news!.text} className="map-strip-news">{news!.text.replace(/^Last answer: /u, '')}</span>}
+					{stripNews && <span key={stripNews.text} className="map-strip-news">{stripNews.text.replace(/^Last answer: /u, '')}</span>}
 				</span>
 				<span className="map-strip-pips" aria-hidden="true">
 					{[...rooms].reverse().map((room) => (
