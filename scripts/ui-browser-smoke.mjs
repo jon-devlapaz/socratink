@@ -400,6 +400,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await page.goto(origin);
 		await page.locator('#message:enabled').focus();
+		const shown = await page.evaluate(() => `${document.activeElement.id}, layout ${getComputedStyle(document.querySelector('.conversation-layout')).visibility}, library ${document.documentElement.dataset.library}`);
+		assert.match(shown, /^message,/, `the composer takes focus on load (${shown})`);
 		const touch = await page.context().newCDPSession(page);
 		const drag = (type, y) => touch.send('Input.dispatchTouchEvent', {
 			type, touchPoints: y === undefined ? [] : [{ x: 187, y }],
@@ -411,10 +413,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		const box = await panel.boundingBox();
 		assert.ok(box.y < 0 && box.y + box.height > 0, 'a partial pull shows part of the actual menu');
 		assert.equal(await panel.evaluate(node => node.inert), true);
-		assert.equal(await page.evaluate(() => document.activeElement.id), 'message');
+		assert.equal(await page.evaluate(() => document.activeElement.id), 'message', 'a partial pull leaves focus in the composer');
 		await drag('touchCancel');
 		await panel.waitFor({ state: 'detached' });
-		assert.equal(await page.evaluate(() => document.activeElement.id), 'message');
+		assert.equal(await page.evaluate(() => document.activeElement.id), 'message', 'a cancelled pull leaves focus in the composer');
 		await drag('touchStart', 10);
 		await drag('touchMove', 90);
 		await drag('touchEnd');
