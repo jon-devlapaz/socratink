@@ -81,11 +81,11 @@
 	gap: 0.65rem;
 	padding: 0.72rem 0.8rem;
 	min-height: 44px;
-	border-bottom: 1px solid var(--rule);
-	border-radius: 0;
+	border: 1px solid var(--rule);
+	border-radius: 0.75rem;
 	background: transparent;
 	cursor: pointer;
-	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), scale 150ms var(--ease-out);
+	transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), scale 150ms var(--ease-out);
 }
 
 @media (hover: hover) {
@@ -96,8 +96,8 @@
 }
 
 .questionnaire-choice:has([aria-checked="true"]) {
-	background: color-mix(in srgb, var(--accent) 7%, var(--paper));
-	box-shadow: inset 2px 0 0 var(--accent);
+	border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+	background: color-mix(in srgb, var(--accent) 9%, var(--paper));
 }
 
 .questionnaire-choice:active {

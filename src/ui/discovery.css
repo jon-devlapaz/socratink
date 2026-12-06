@@ -128,11 +128,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	line-height: 1.4;
 }
 
-.discovery-course,
-.discovery-source {
-	font-family: var(--font-mono);
-}
-
 .discovery-topic:active,
 .discovery-pick:active {
 	opacity: 0.55;
@@ -185,11 +180,12 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	position: relative;
 	min-height: 44px;
 	padding-block: 0.5625rem;
+	border-radius: 0.75rem;
 	cursor: pointer;
-	transition: opacity 120ms var(--ease-out), background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+	transition: opacity 120ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
-/* The room to begin in: a light teal wash and a fine rule at its leading edge (DESIGN.md). */
+/* The room to begin in: a soft teal wash on a rounded row, no edge rule (DESIGN.md). */
 /* The radio covers its row for the pointer, the keyboard and screen readers; the row is what the eye reads. */
 .discovery-radio {
 	position: absolute;
@@ -202,8 +198,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-pick:has(:checked) {
-	background-color: color-mix(in srgb, var(--accent) 7%, var(--paper));
-	box-shadow: inset 2px 0 0 var(--accent);
+	background-color: color-mix(in srgb, var(--accent) 9%, var(--paper));
 }
 
 .discovery-mark {
