@@ -341,7 +341,8 @@ test('the menu washes the page with ink, not black, so light paper stays warm; d
 	assert.notEqual(light, 'rgba(0, 0, 0, 0.5)', 'no black at 50% over the cream');
 	assert.match(light, /\/ 0\.2\)$/, `ink at 20%, got ${light}`);
 	await page.emulateMedia({ colorScheme: 'dark' });
-	assert.equal(await overlay.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0.5)');
+	// The new scheme lands on a later frame; wait for it rather than read the first one.
+	await expect.poll(() => overlay.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0.5)');
 });
 
 test('a first visit waits on blank paper for the library, and never shows the plain Home before it', async (t) => {
