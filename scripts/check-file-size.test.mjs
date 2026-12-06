@@ -14,6 +14,8 @@ async function repository(t) {
 	await mkdir(join(directory, 'scripts'));
 	await mkdir(join(directory, '.cache'));
 	await mkdir(join(directory, '.claude/plugins/vendored'), { recursive: true });
+	await mkdir(join(directory, '.claude/skills/impeccable/scripts'), { recursive: true });
+	await mkdir(join(directory, '.agents/skills/impeccable/scripts'), { recursive: true });
 	const write = (name, value) => writeFile(join(directory, name), value);
 	await write('.gitignore', '.cache/\n');
 	await write('scripts/conversation-client.test.mjs', '');
@@ -22,12 +24,14 @@ async function repository(t) {
 }
 
 describe('check-file-size command', () => {
-	it('accepts source at or below the limit and ignores generated and vendored plugin output', async (t) => {
+	it('accepts source at or below the limit and ignores generated output, vendored plugins and the vendored Impeccable skill', async (t) => {
 		const { write, check } = await repository(t);
 		await write('.cache/generated.ts', '\n'.repeat(1_001));
 		await write('under.ts', '\n'.repeat(999));
 		await write('at-limit.ts', '\n'.repeat(1_000));
 		await write('.claude/plugins/vendored/big.test.ts', '\n'.repeat(1_001));
+		await write('.claude/skills/impeccable/scripts/live-browser.js', '\n'.repeat(1_001));
+		await write('.agents/skills/impeccable/scripts/live-browser.js', '\n'.repeat(1_001));
 		const run = check();
 		assert.ifError(run.error);
 		assert.equal(run.status, 0);

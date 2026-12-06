@@ -1,0 +1,59 @@
+import baseRates from './curated-maps/base-rates.json' with { type: 'json' };
+import recursion from './curated-maps/recursion.json' with { type: 'json' };
+import utilitarianism from './curated-maps/utilitarianism.json' with { type: 'json' };
+import { curatedHomeTopic } from './placement-view.ts';
+import { drawMap, type SkillMap } from './skill-map.ts';
+
+/** Hand-made maps aligned to open courses (src/learning/curated-maps/*.json). A conversation whose first
+ * message names one starts on it, so placement uses fixed questions instead of a model-drafted map.
+ * With the library on, Home lists them and code asks the placement questions (placement.ts). */
+export type CuratedCheck = { prompt: string; keyIdeas: string[] };
+export type Curated = { id: string; topic: string; hook: string; course: string; source: string; aliases: string[];
+	/** The broad field Home names over the question, such as "Computer science". */
+	field: string;
+	map: SkillMap; checks: Map<string, CuratedCheck[]>;
+	/** A short written lesson for each room placement asks about: a room the learner missed opens on it. */
+	lessons: Map<string, string> };
+
+/** Placement asks the first fixed check of this many rooms, from the start of the map. */
+export const placementRooms = 3;
+
+/** "humanities (moral philosophy)" reads "Humanities": the broad field only, in sentence case. */
+const fieldName = (field: string) => field.replace(/\s*\(.*$/u, '').replace(/^\p{Ll}/u, (first) => first.toUpperCase());
+
+const curated: Curated[] = Object.entries({ recursion, 'base-rates': baseRates, utilitarianism }).map(([id, entry]) => {
+	const drawn = drawMap(entry.map);
+	if (!drawn.ok) throw new Error(`Curated map ${entry.topic} does not draw.`);
+	return { id, topic: entry.topic, hook: entry.hook, course: entry.source.short, source: entry.source.course, field: fieldName(entry.field),
+		aliases: entry.aliases, map: drawn.value, checks: new Map(entry.rooms.map((room) => [room.room, room.checks])),
+		lessons: new Map(entry.rooms.flatMap((room) => 'lesson' in room && room.lesson ? [[room.room, room.lesson] as const] : [])) };
+});
+
+/** What Home shows of one curated map: its question, its rooms in order and the placement questions.
+ * Key ideas stay on the server: they are the answers. */
+export type LibraryEntry = { id: string; topic: string; hook: string; course: string; source: string; field: string; goal: string;
+	rooms: { id: string; title: string; canDo: string; goal: boolean }[];
+	questions: { roomId: string; prompt: string }[] };
+
+export function curatedLibrary(): LibraryEntry[] {
+	return curated.map(({ id, topic, hook, course, source, field, map, checks }) => ({ id, topic, hook, course, source, field, goal: map.goal,
+		rooms: map.rooms.map((room) => ({ id: room.id, title: room.title, canDo: room.canDo, goal: room.goal === true })),
+		questions: map.rooms.slice(0, placementRooms).map((room) => ({ roomId: room.id, prompt: checks.get(room.id)![0]!.prompt })) }));
+}
+
+/** The curated map a home conversation id names (placement-view.ts), if it is one. */
+export function curatedAtHome(conversationId: string): Curated | undefined {
+	const topic = curatedHomeTopic(conversationId);
+	return curated.find((entry) => entry.id === topic);
+}
+
+/** The curated map a learner's first message asks for, by a whole-word alias. */
+export function curatedFor(text: string): Curated | undefined {
+	const words = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}-]+/gu, ' ')} `;
+	return curated.find((entry) => entry.aliases.some((alias) => words.includes(` ${alias} `) || words.includes(` ${alias}s `)));
+}
+
+/** A stored map that came from a curated map: the tutor's own text maps never re-draw it. */
+export function isCurated(map: SkillMap): boolean {
+	return curated.some((entry) => entry.map.goal === map.goal && entry.map.rooms.every((room) => map.rooms.some((own) => own.id === room.id)));
+}

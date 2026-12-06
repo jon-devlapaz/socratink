@@ -6,8 +6,12 @@
 //   VERCEL=1 AI_GATEWAY_API_KEY=... node evals/tutor/skill-map-gold.ts --live --draft  map draft check
 //   node evals/tutor/skill-map-gold.ts --compare base.json head.json                    free
 //
+// The baseline is a graded result committed as evals/skill-map/baseline/gold.json. Each gold run in
+// tutor-eval.yml with no comparison ref is compared against it. Replace it only in a PR that names the run it came from.
+//
 // Ask Jon before a paid run. Writes .cache/tutor-eval/skill-map-gold-<time>.json.
 // Gold files hold synthetic text only: never a real learner's words, not even as a pattern.
+import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +27,8 @@ import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
 
 const goldDirectory = fileURLToPath(new URL('../skill-map/gold/', import.meta.url));
+/** The committed graded result that later gold runs are compared against. */
+export const baselineFile = fileURLToPath(new URL('../skill-map/baseline/gold.json', import.meta.url));
 /** Each item is graded this many times; scores use the majority judgment. */
 const repeats = 3;
 /** Gold conversations are not timed, but a room clears only on right answers 12 hours apart. The level
@@ -326,11 +332,17 @@ export async function gradeGold(complete: Complete, conversations: readonly Gold
 
 type Gate = { gate: string; detail: string; pass: boolean };
 
+/** The item ids and gold labels a result was graded against. Two results compare only when these match. */
+export const reportLabels = (report: Pick<GoldReport, 'items'>) => JSON.stringify(report.items.map((item) => [item.id, item.gold]));
+
+/** The same labels for the gold files as they are now, so a gold edit that leaves the baseline stale is found. */
+export const goldLabels = (conversations: readonly GoldConversation[]) => JSON.stringify(conversations.flatMap((conversation) =>
+	learnerTurns(conversation).map((turn, ordinal) => [`${conversation.id}#${ordinal + 1}`, turn.gold])));
+
 /** Items fixed and broken from `base` to `head`, and the plan's four gates. Both must grade the same
  * items with the same gold labels. */
 export function compareGold(base: GoldReport, head: GoldReport): { fixed: string[]; broken: string[]; gates: Gate[] } {
-	const labels = (report: GoldReport) => JSON.stringify(report.items.map((item) => [item.id, item.gold]));
-	if (labels(base) !== labels(head)) throw new Error('The two results graded different items or labels. Compare runs of the same gold set.');
+	if (reportLabels(base) !== reportLabels(head)) throw new Error('The two results graded different items or labels. Compare runs of the same gold set.');
 	const baseRight = new Set(base.items.filter((item) => !item.bucket).map((item) => item.id));
 	const fixed = head.items.filter((item) => !item.bucket && !baseRight.has(item.id)).map((item) => item.id);
 	const broken = head.items.filter((item) => item.bucket && baseRight.has(item.id)).map((item) => item.id);
@@ -395,7 +407,15 @@ async function main() {
 		}
 		const [base, head] = await Promise.all(positionals.map(async (path) => JSON.parse(await readFile(path, 'utf8')) as GoldReport & { mode: string }));
 		if (base!.mode !== 'grade' || head!.mode !== 'grade') throw new Error('Compare two grade results, not map draft results.');
-		const { fixed, broken, gates } = compareGold(base!, head!);
+		let compared: ReturnType<typeof compareGold>;
+		try {
+			compared = compareGold(base!, head!);
+		} catch (error) {
+			// Printed to stdout, so the CI summary shows why there is no comparison.
+			console.log(error instanceof Error ? error.message : String(error));
+			process.exit(2);
+		}
+		const { fixed, broken, gates } = compared;
 		console.log(`Fixed: ${fixed.join(', ') || 'none'}\nBroken: ${broken.join(', ') || 'none'}\n`);
 		for (const gate of gates) console.log(`${gate.pass ? 'PASS' : 'FAIL'} ${gate.gate}: ${gate.detail}`);
 		process.exit(gates.every((gate) => gate.pass) ? 0 : 1);
@@ -436,9 +456,18 @@ async function main() {
 	} else printReport(output);
 	await mkdir('.cache/tutor-eval', { recursive: true });
 	const file = `.cache/tutor-eval/skill-map-gold-${mode === 'draft' ? 'draft-' : ''}${startedAt.replace(/[:.]/g, '-')}.json`;
-	await writeFile(file, JSON.stringify({ mode, model: config.modelId, startedAt, repeats, ...output }, null, 2));
+	await writeFile(file, JSON.stringify({ mode, model: config.modelId, commit: headCommit(), startedAt, repeats, ...output }, null, 2));
 	console.log(`\nResults: ${file}`);
 	console.log('A score shows agreement with hand labels on synthetic turns only. It does not establish learning effectiveness.');
+}
+
+/** The commit under test, so a saved result says which code graded it. */
+function headCommit(): string | undefined {
+	try {
+		return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+	} catch {
+		return undefined;
+	}
 }
 
 function issueText(issue: v.BaseIssue<unknown>): string {

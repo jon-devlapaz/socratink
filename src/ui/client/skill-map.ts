@@ -1,4 +1,5 @@
 import { appConfig } from '../../config/app.config.ts';
+import type { JournalView } from '../../learning/journal-view.ts';
 import type { MapListing, MapView } from '../../learning/skill-map-view.ts';
 
 /** This conversation's skill map, null before one is drawn, or 'off' when the server does not
@@ -26,4 +27,14 @@ export async function fetchMapList(): Promise<MapListing[]> {
 	const body = response.ok ? await response.json().catch(() => undefined) as { maps?: unknown } | undefined : undefined;
 	if (!Array.isArray(body?.maps)) throw new Error(`Your maps could not load (${response.status}).`);
 	return body.maps as MapListing[];
+}
+
+/** The learner's journal for the map this conversation works on, null before a map is drawn, or 'off'
+ * when skill maps are off. Throws when it cannot be read. */
+export async function fetchJournal(conversationId: string): Promise<JournalView | null | 'off'> {
+	const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/journal`,
+		{ cache: 'no-store', credentials: 'same-origin' });
+	const body = response.ok ? await response.json().catch(() => undefined) as { journal?: JournalView | null; off?: boolean } | undefined : undefined;
+	if (!body || body.journal === undefined) throw new Error(`Your journal could not load (${response.status}).`);
+	return body.off === true ? 'off' : body.journal;
 }

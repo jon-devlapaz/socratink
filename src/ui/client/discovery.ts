@@ -1,0 +1,69 @@
+import { appConfig } from '../../config/app.config.ts';
+import type { LibraryEntry } from '../../learning/curated-maps.ts';
+import type { PlacementMark } from '../../learning/placement-view.ts';
+import type { RoomOpening } from '../../server/room-start.ts';
+import { writeBrowserStorage } from './browser-storage.ts';
+import { chosenTutor } from './tutor-choice.ts';
+
+/** Home waits this long for the library, then shows as it is without one. */
+const libraryWithinMs = 3_000;
+
+/** The curated maps Home lists, or none when the library is off, slow or cannot be read: Home then stays
+ * as it is without one. The answer is remembered, so the next visit does not flash the plain Home. */
+export async function fetchLibrary(): Promise<LibraryEntry[]> {
+	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin', signal: AbortSignal.timeout(libraryWithinMs) }).catch(() => undefined);
+	const body = response?.ok ? await response.json().catch(() => undefined) as { library?: unknown } | undefined : undefined;
+	const library = Array.isArray(body?.library) ? body.library as LibraryEntry[] : [];
+	// No answer in time says nothing about the library: only a real answer changes what is remembered.
+	if (response) writeBrowserStorage(appConfig.libraryStorageKey, library.length ? '1' : '');
+	if (!library.length) showPlainHome();
+	return library;
+}
+
+/** Ends the wait for the library that index.html starts for a learner who saw it last time. */
+export function showPlainHome() {
+	delete document.documentElement.dataset.library;
+}
+
+const placement = (homeId: string, body: object) => fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(homeId)}/placement`, {
+	method: 'POST', cache: 'no-store', credentials: 'same-origin',
+	headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+
+/** A grade the server takes 20 s to give up on is given up on here soon after. */
+const gradeWithinMs = 25_000;
+
+/** Sends one placement answer (none means "I don't know yet") and gives the room's mark. Any failure
+ * is `unchecked`: the learner goes on, and the room counts as not checked. */
+export async function sendPlacement(homeId: string, roomId: string, answer?: string): Promise<PlacementMark> {
+	try {
+		const response = await Promise.race([
+			placement(homeId, { roomId, ...(answer === undefined ? { dontKnow: true } : { answer }), ...(chosenTutor() === 'b' && { tutor: 'b' as const }) }),
+			new Promise<undefined>((resolve) => { setTimeout(resolve, gradeWithinMs, undefined); }),
+		]);
+		const mark = response?.ok ? (await response.json() as { mark?: unknown }).mark : undefined;
+		return mark === 'solid' || mark === 'partly' || mark === 'new' ? mark : 'unchecked';
+	} catch {
+		return 'unchecked';
+	}
+}
+
+/** Saves the learner's copy of a curated map, so a room on it can be opened. Throws on failure. */
+export async function saveCuratedMap(homeId: string): Promise<void> {
+	const response = await placement(homeId, {});
+	if (!response.ok) throw new Error(`The map could not be saved (${response.status}).`);
+}
+
+/** The opening of a conversation begun at a curated room; `none` when it has none (or the library is off);
+ * `failed` when the server did not answer. */
+export async function fetchOpening(conversationId: string): Promise<RoomOpening | 'none' | 'failed'> {
+	try {
+		const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/opening`,
+			{ cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) });
+		if (response.status === 404) return 'none';
+		const body = response.ok ? await response.json() as { opening?: RoomOpening } : undefined;
+		return body?.opening?.question ? body.opening : 'failed';
+	} catch {
+		return 'failed';
+	}
+}

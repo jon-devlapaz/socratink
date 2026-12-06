@@ -55,6 +55,37 @@
 	align-self: flex-start;
 }
 
+/* A text action on the column's left edge: the way to every map, quiet until it is wanted. */
+.skill-map-all {
+	align-self: flex-start;
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 0.875rem;
+	text-decoration-line: underline;
+	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.25em;
+	cursor: pointer;
+	transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out);
+}
+
+.skill-map-all:focus-visible {
+	outline: none;
+	color: var(--ink);
+	text-decoration-color: currentColor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.skill-map-all:hover {
+		color: var(--ink);
+		text-decoration-color: currentColor;
+	}
+}
+
 .skill-map-graph {
 	position: relative;
 	flex: none;
@@ -364,6 +395,15 @@
 	border: 2px solid var(--ink);
 }
 
+/* The legend's "Here" is the map's bullseye at legend size, not a bare ring. */
+.skill-map-legend [data-here] .skill-map-node::after {
+	content: '';
+	position: absolute;
+	inset: 3px;
+	border-radius: 50%;
+	background: var(--ink);
+}
+
 .skill-map-trail {
 	width: 18px;
 	height: 2px;
@@ -387,7 +427,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.skill-map-node {
+	.skill-map-node,
+	.skill-map-all {
 		transition: none;
 	}
 

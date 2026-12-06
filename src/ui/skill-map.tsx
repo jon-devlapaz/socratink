@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { dueRooms, evidenceSentence, mapSummary, mapTitle, names, type MapView } from '../learning/skill-map-view.ts';
@@ -13,20 +13,24 @@ const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested la
 const rowHeight = 112;
 
 type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void;
+	/** Opens the list of every map; set only while skill maps are on. */
+	onMaps?: () => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
-	onPractice?: (map: MapView, room: Room) => Promise<boolean> };
+	onPractice?: (map: MapView, room: Room) => Promise<boolean>;
+	/** Opens the learner's own words in this room (the journal, #395). */
+	onWords?: (roomId: string) => void };
 
-export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onPractice }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
-				<SkillMapPage conversationId={conversationId} onClose={onClose} onPractice={onPractice} />
+				<SkillMapPage conversationId={conversationId} onClose={onClose} onMaps={onMaps} onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, onClose, onPractice }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onPractice'>) {
+function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onPractice' | 'onWords'>) {
 	const [state, setState] = useState<MapState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const [selected, setSelected] = useState<string>();
@@ -52,6 +56,7 @@ function SkillMapPage({ conversationId, onClose, onPractice }: Pick<SkillMapProp
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
 			{map && <p className="skill-map-note">The tutor's plan, drawn from your first answers. It changes as you learn.</p>}
+			{onMaps && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
@@ -61,7 +66,7 @@ function SkillMapPage({ conversationId, onClose, onPractice }: Pick<SkillMapProp
 			{map && (
 				<>
 					<MapGraph map={map} selected={chosen?.id} onSelect={setSelected} />
-					{chosen && <RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} />}
+					{chosen && <RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} />}
 					<Legend />
 				</>
 			)}
@@ -75,8 +80,16 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
 	const y = (row: number) => row * rowHeight + 28;
 	const height = layout.rows * rowHeight;
+	const graph = useRef<HTMLDivElement>(null);
+	// The map opens at its goal, so on a short screen "You are here" sat below the fold (UX dogfood item 8).
+	// Bring it into view once, without motion: opening the map is the learner's own action.
+	useEffect(() => {
+		const here = graph.current?.querySelector<HTMLElement>('[data-here]');
+		const box = here?.getBoundingClientRect();
+		if (here && box && (box.top < 0 || box.bottom > window.innerHeight)) here.scrollIntoView?.({ block: 'center' });
+	}, []);
 	return (
-		<div className="skill-map-graph" style={{ height }}>
+		<div className="skill-map-graph" ref={graph} style={{ height }}>
 			<svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
 				{map.doors.map((door) => {
 					const from = at.get(door.from)!;
@@ -123,13 +136,16 @@ function doorKind(from: Room, to: Room): string {
 	return '';
 }
 
-function roomLabel(room: Room): string {
-	return [room.title, room.goal ? 'goal' : undefined, room.here ? 'you are here' : undefined, stateLabel[room.state].toLowerCase(),
+/** The room the learner is in is never also "suggested later": the tutor is already there. */
+export function roomLabel(room: Room): string {
+	const state = room.here && room.state === 'later' ? undefined : stateLabel[room.state].toLowerCase();
+	return [room.title, room.goal ? 'goal' : undefined, room.here ? 'you are here' : undefined, state,
 		room.marks === undefined ? undefined : evidenceSentence(room.marks).toLowerCase().replace(/\.$/u, ''), room.helped ? 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }
 
-function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'] }) {
+export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'];
+	onWords?: SkillMapProps['onWords'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const due = dueRooms(map, Date.now()).includes(room);
 	const needs = map.doors.filter((door) => door.to === room.id)
@@ -150,13 +166,16 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 					</span>
 				)}
 			</div>
+			{onWords && room.marks && room.marks.length > 0 && (
+				<button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords(room.id)}>Your words</button>
+			)}
 			{room.nextCheckAt && (
 				<p className="skill-map-quiet" id="skill-map-next-check">{due
 					? 'Try it without help before you look anything up. Recalling it is what makes it last.'
 					: `Next check ${nextLabel(room.nextCheckAt)}, without help.`}</p>
 			)}
 			{room.helped && <p className="skill-map-helped">You had help in this room.</p>}
-			{(room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0) && (
+			{!room.here && (room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0) && (
 				<p className="skill-map-quiet">
 					{room.goal ? 'Suggested last, after every other room.' : `Suggested after ${roomNames(needs)}. You can still go there now.`}
 				</p>
@@ -167,11 +186,11 @@ function RoomDetails({ map, room, onPractice }: { map: MapView; room: Room; onPr
 						setPractice('opening');
 						void onPractice(map, room).then((started) => { if (!started) setPractice('failed'); });
 					}}>
-						{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
+						{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice in a new conversation'}
 					</Button>
 					<p className="skill-map-quiet">{practice === 'failed'
 						? 'The room could not open. Check your connection and try again.'
-						: 'Opens a new conversation. Your answers there count on this map.'}</p>
+						: due ? 'Opens a new conversation. Your answers there count on this map.' : 'Your answers there count on this map.'}</p>
 				</div>
 			)}
 		</section>

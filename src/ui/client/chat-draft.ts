@@ -63,6 +63,31 @@ export function seedChatDraft(conversationId: string, text: string) {
 	}
 }
 
+const roomStartKey = (conversationId: string) => `socratink-room-start:${conversationId}`;
+
+/** A conversation begun at a curated room ("Begin with"): it opens on that room (room-opening.tsx), never
+ * on Home. The room shows before the server answers; `said` is the learner's own placement answer. */
+export type RoomStart = { roomTitle: string; canDo: string; said?: string; skipped?: boolean };
+
+export function markRoomStart(conversationId: string, start: RoomStart) {
+	try {
+		localStorage.setItem(roomStartKey(conversationId), JSON.stringify(start));
+	} catch {
+	}
+}
+
+/** The mark markRoomStart left, if this conversation was begun at a room in this browser. */
+export function roomStart(conversationId: string): RoomStart | undefined {
+	try {
+		const stored = JSON.parse(localStorage.getItem(roomStartKey(conversationId)) ?? 'null') as Partial<Record<keyof RoomStart, unknown>> | null;
+		if (!stored || typeof stored.roomTitle !== 'string' || typeof stored.canDo !== 'string') return undefined;
+		return { roomTitle: stored.roomTitle, canDo: stored.canDo, ...(typeof stored.said === 'string' && stored.said ? { said: stored.said } : {}),
+			...(stored.skipped === true ? { skipped: true } : {}) };
+	} catch {
+		return undefined;
+	}
+}
+
 export function mountChatDraft(input: HTMLTextAreaElement, conversationId: string) {
 	const draft = openTabDraft(`socratink-chat-draft:${conversationId}`);
 	if (draft.restored !== undefined) input.value = draft.restored;

@@ -93,13 +93,12 @@
 	min-height: 44px;
 	height: auto;
 	white-space: normal;
-	border-radius: 0;
+	border-radius: 0.75rem;
 	padding: 0.85rem 0.75rem;
 	font: inherit;
 	text-align: start;
 	color: var(--ink);
 	border: 0;
-	border-inline-start: 2px solid transparent;
 	background: transparent;
 	cursor: pointer;
 }
@@ -112,8 +111,7 @@
 }
 
 #history-list button[aria-current='true'] {
-	border-inline-start-color: var(--accent);
-	background: color-mix(in srgb, var(--accent) 8%, transparent);
+	background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 
 #history-list button[aria-current='true'] .history-when {

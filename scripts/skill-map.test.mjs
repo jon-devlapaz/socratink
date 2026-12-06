@@ -125,6 +125,13 @@ describe('recordCheck', () => {
 		assert.equal(recordCheck(judged, { ...context, reveals: [{ roomId: 'call-stack', turn: 5 }] }).value.aided, false);
 	});
 
+	it('an answer within a few turns of an aided answer on the same room is never unprompted', () => {
+		const hinted = check('base-case', 3, { aided: true, unprompted: false });
+		assert.equal(recordCheck(judged, { ...context, checks: [hinted] }).value.unprompted, false);
+		assert.equal(recordCheck(judged, { ...context, checks: [{ ...hinted, roomId: 'call-stack' }] }).value.unprompted, true);
+		assert.equal(recordCheck(judged, { ...context, checks: [{ ...hinted, turn: 1 }] }).value.unprompted, true);
+	});
+
 	it('makes the very next answer aided when the tutor marked a reveal without naming a room', () => {
 		for (const turn of [4, 5]) {
 			const result = recordCheck(judged, { ...context, reveals: [{ turn }] });
@@ -241,7 +248,28 @@ describe('deriveMap: level evidence', () => {
 		assert.equal(level([placed, check('gone-room', 4), ...later], reveals), 3, 'a room no longer on the map is not another question');
 	});
 
-	it('a failed review lowers the level one step', () => {
+	it('a hint with no room is help on the room of the answer that took it, for the turns after too', () => {
+		// The tutor marks reveals without a room, so the answer right after one is stored aided; the map page passes no reveals.
+		const placed = check('base-case', 1, { kind: 'placement' });
+		const hinted = check('base-case', 3, { aided: true, unprompted: false });
+		const after = [check('base-case', 4, { unprompted: false }), check('base-case', 5)];
+		assert.equal(level([placed, hinted, ...after]), 3, 'answers one and two turns after the hint still lean on it');
+		assert.equal(level([placed, check('call-stack', 3, { aided: true, unprompted: false }), ...after]), 4, 'a hint on another room');
+		assert.equal(level([placed, hinted, check('call-stack', 6), check('base-case', 7, { unprompted: false }), check('base-case', 8)]), 4,
+			'a question on another room came between, past the window');
+	});
+
+	it('a check that names the room of a reveal keeps that room helped, with no reveals passed', () => {
+		// The map page derives from stored checks only; the grader stored the hint's room on the answer after it.
+		const placed = check('base-case', 1, { kind: 'placement' });
+		const elsewhere = check('call-stack', 3, { helpRoomId: 'base-case' });
+		const after = [check('base-case', 4, { unprompted: false }), check('base-case', 5)];
+		assert.equal(level([placed, elsewhere, ...after]), 3, 'answers just after a base-case hint lean on it');
+		assert.equal(level([placed, check('call-stack', 3), ...after]), 4, 'with no hint they count');
+		assert.equal(room(deriveMap(map(), [elsewhere], []), 'base-case').helped, true);
+	});
+
+		it('a failed review lowers the level one step', () => {
 		const placed = check('base-case', 1, { kind: 'placement' });
 		const reached = [placed, check('base-case', 2), check('base-case', 3)];
 		assert.equal(level(reached), 4);

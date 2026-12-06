@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "story-evals",
+      "description": "All 11 learning-loop story beats pass",
+      "verify": "pnpm eval:loop (then renamed to evals/loop/stories.test.ts so pnpm check runs it)",
+      "check": {
+        "argv": [
+          "node",
+          "--test",
+          "evals/loop/stories.test.ts"
+        ],
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "id": "repo-checks",
+      "description": "Fast repository checks pass",
+      "verify": "pnpm check:fast",
+      "check": {
+        "argv": [
+          "pnpm",
+          "check:fast"
+        ],
+        "timeout_seconds": 600
+      }
+    },
+    {
+      "id": "decide-wired",
+      "description": "decide() is the only place a move is chosen, and its move reaches the tutor as the step note",
+      "verify": "Unit test on the turn engine shows the step note comes from decide(); reviewer reads the diff"
+    },
+    {
+      "id": "due-checks-browser",
+      "description": "Slice 1 checked in a real browser: a learner with a due room gets an unaided re-check first",
+      "verify": "verify-socratink run with screenshots saved in project files"
+    },
+    {
+      "id": "ladder-paired-eval",
+      "description": "Slice 2 miss ladder passes a paired paid eval vs main, 10 runs a side, keep rule written first",
+      "verify": "GitHub tutor-eval workflow run id and parsed result, approved by Jon"
+    }
+  ]
+}

@@ -1,0 +1,842 @@
+/* Home with the library on: questions to pick, a map preview, placement and its result (discovery.tsx).
+ * One 580px column on Home's paper. Text keeps the 1.25rem inset; rows and rules run to the column edge.
+ * Type: Inter 13, 15 and 16px, Newsreader 18, 21, 23 and 30px. Motion: opacity, blur and scale only;
+ * the one authored moment is the trail inking in behind the learner as fog lifts. The path ahead is
+ * dotted; the walked path is a fine ink line.
+ * On a phone each screen past the library keeps its decision in the thumb zone: content from the
+ * top, free paper in the middle, the action at the floor of the screen.
+ * Button looks live in buttons.css; this file keeps layout. */
+
+.discovery,
+.discovery-own {
+	display: none;
+}
+
+/* A learner who saw the library last time waits for it and never sees the plain Home first (index.html). */
+html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
+	visibility: hidden;
+}
+
+.conversation-empty.discovery-on :is(.intro, .intro-starters) {
+	display: none;
+}
+
+.conversation-empty.discovery-on .discovery {
+	display: block;
+	width: min(580px, 100%);
+	animation: discovery-in 240ms var(--ease-out) both;
+}
+
+.conversation-empty.discovery-on .discovery-own {
+	display: block;
+	margin: 0 0 0.5rem;
+	padding-inline-start: var(--conversation-text-inset);
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+}
+
+/* Past the library the page is the map: no composer, and the screen starts at the top so the trail
+ * holds still while answers land under its rooms. */
+.conversation-empty.discovery-deep .dock {
+	display: none;
+}
+
+.conversation-empty.discovery-deep .conversation-layout::before,
+.conversation-empty.discovery-deep .conversation-layout::after {
+	flex-grow: 0;
+}
+
+.conversation-empty.discovery-deep .stage {
+	flex: 1 0 auto;
+	padding-bottom: max(1.75rem, env(safe-area-inset-bottom));
+}
+
+.discovery {
+	-webkit-tap-highlight-color: transparent;
+}
+
+.discovery ::selection {
+	background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.discovery-icon {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.discovery h1 {
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+	font: 400 calc(1.875rem * var(--type-scale, 1)) / 1.16 var(--font-serif);
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+	outline: none;
+}
+
+.discovery-result h1 > span {
+	display: block;
+	animation: discovery-in 200ms var(--ease-out) both;
+}
+
+/* Placement keeps the map's question in view, quietly: the learner knows which topic this is. */
+.discovery h1.discovery-context {
+	color: var(--muted);
+	font-size: calc(1.125rem * var(--type-scale, 1));
+	line-height: 1.35;
+	letter-spacing: 0;
+}
+
+.discovery-lede {
+	box-sizing: content-box;
+	max-width: 46ch;
+	margin: 0.75rem 0 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.55;
+}
+
+/* Library: one question at a time, large, with its trail drawn under it. The question is the page;
+ * Start and "Show me another" sit under it, and the composer below names any other topic. */
+.discovery-card {
+	margin-top: 2.5rem;
+	padding-inline: var(--conversation-text-inset);
+	touch-action: pan-y;
+	will-change: transform;
+}
+
+.discovery-card[data-dragging] {
+	user-select: none;
+	cursor: grabbing;
+}
+
+/* The field names where the question lives before the learner reads it. */
+.discovery-field {
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.75rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.discovery-hook {
+	margin: 0.75rem 0 0;
+	font: 400 calc(1.875rem * var(--type-scale, 1)) / 1.18 var(--font-serif);
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+
+.discovery-caption {
+	margin: 0.625rem 0 0;
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	line-height: 1.4;
+}
+
+/* The map's rooms as a dotted path: open rings, the goal filled. */
+.discovery-dots {
+	display: flex;
+	align-items: center;
+	margin: 2rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.discovery-dots li {
+	display: flex;
+	flex: 1;
+	align-items: center;
+}
+
+.discovery-dots li::before {
+	flex: none;
+	width: 7px;
+	height: 7px;
+	border: 1.25px solid var(--ink);
+	border-radius: 50%;
+	content: '';
+}
+
+.discovery-dots li[data-goal]::before {
+	width: 9px;
+	height: 9px;
+	background: var(--ink);
+}
+
+.discovery-dots li:not(:last-child)::after {
+	flex: 1;
+	min-width: 0.5rem;
+	border-top: 1.25px dotted var(--quiet);
+	content: '';
+}
+
+.discovery-dots li:last-child {
+	flex: none;
+}
+
+.discovery-deck-actions {
+	margin-top: 2.5rem;
+}
+
+.discovery-deck-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	/* The ghost pill's label (1.1rem padding and a 1px border in, buttons.css) lands on the text line,
+	 * and the pager ends on the trail's last room. */
+	padding-inline: calc(var(--conversation-text-inset) - 1.1rem - 1px) var(--conversation-text-inset);
+}
+
+.discovery-deck-row > .discovery-quiet {
+	margin-inline-start: 0;
+}
+
+.discovery-pager {
+	display: flex;
+	gap: 6px;
+}
+
+.discovery-pager i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--rule);
+	transition: background-color 200ms var(--ease-out);
+}
+
+.discovery-pager i[data-on] {
+	background: var(--ink);
+}
+
+.discovery-room {
+	display: flex;
+	width: 100%;
+	height: auto;
+	border: 0;
+	border-radius: 0;
+	color: var(--ink);
+	background: transparent;
+	font: inherit;
+	white-space: normal;
+	text-align: start;
+}
+
+/* Touch feedback is a held wash, as a native list cell gives, not a fade of the words. */
+.discovery-pick:active {
+	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+	transition-duration: 0ms;
+}
+
+.discovery-pick:has(:focus-visible) .discovery-room-title {
+	text-decoration-line: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.discovery-pick:hover {
+		background-color: color-mix(in srgb, var(--ink) 4%, transparent);
+	}
+}
+
+/* Text actions start on the text edge: the ghost pill's own padding makes up the inset. */
+.discovery-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	align-self: flex-start;
+	min-height: 44px;
+	margin: 0 0 1.25rem 0.15rem;
+	padding-inline-start: 0.5rem;
+}
+
+.discovery-back .discovery-icon {
+	margin-inline-start: -0.25rem;
+}
+
+/* The trail: a mark and a name per room, in map order. */
+.discovery-trail {
+	margin: 1.75rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.discovery-place .discovery-trail {
+	margin-top: 1rem;
+}
+
+.discovery-choose {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.discovery-room {
+	--room-pad: 0.4375rem;
+	--mark-mid: calc(var(--room-pad) + 0.7875rem * var(--type-scale, 1));
+	position: relative;
+	align-items: flex-start;
+	justify-content: flex-start;
+	gap: 0.875rem;
+	padding: var(--room-pad) var(--conversation-text-inset);
+}
+
+/* The path between rooms: a hairline from one mark to the next, broken at each mark like a
+ * transit map. The rooms are a sequence, so the line carries the order, not decoration. */
+.discovery-trail > li:not(:last-child) > .discovery-room::before,
+.discovery-trail > li:not(:last-child) > .discovery-room::after {
+	content: '';
+	position: absolute;
+	top: calc(var(--mark-mid) + 9.5px);
+	bottom: calc(9.5px - var(--mark-mid));
+	left: calc(var(--conversation-text-inset) + 5px);
+	width: 1px;
+	pointer-events: none;
+}
+
+/* Ahead: dotted, the way a map draws a path not yet taken. */
+.discovery-trail > li:not(:last-child) > .discovery-room::before {
+	background: radial-gradient(circle, var(--quiet) 0.6px, transparent 1px) center top / 3px 5px repeat-y;
+}
+
+/* Walked: once a room has an answer, its stretch of path inks in toward the next room. */
+.discovery-trail > li:not(:last-child) > .discovery-room::after {
+	background: var(--ink);
+	transform-origin: top;
+	scale: 1 0;
+	transition: scale 420ms var(--ease-out);
+}
+
+.discovery-trail > li:not(:last-child) > .discovery-room:has([data-mark])::after {
+	scale: 1 1;
+}
+
+/* The answered stretch ends where "Not checked yet" begins; the path does not run through words. */
+.discovery-trail > li:has(+ li > .discovery-divider) > .discovery-room::before,
+.discovery-trail > li:has(+ li > .discovery-divider) > .discovery-room::after {
+	content: none;
+}
+
+.discovery-room[data-fog]::before {
+	opacity: 0.5;
+}
+
+.discovery-pick {
+	--room-pad: 0.5625rem;
+	min-height: 44px;
+	border-radius: 0.75rem;
+	cursor: pointer;
+	transition: opacity 120ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+/* The room to begin in: a soft teal wash on a rounded row, no edge rule (DESIGN.md). */
+/* The radio covers its row for the pointer, the keyboard and screen readers; the row is what the eye reads. */
+.discovery-radio {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.discovery-pick:has(:checked) {
+	background-color: color-mix(in srgb, var(--accent) 9%, var(--paper));
+}
+
+.discovery-mark {
+	flex: none;
+	width: 11px;
+	height: 11px;
+	margin-top: calc(0.7875rem * var(--type-scale, 1) - 5.5px);
+	border: 1.5px solid var(--muted);
+	border-radius: 50%;
+	box-sizing: border-box;
+}
+
+.discovery-mark[data-goal] {
+	border-radius: 1px;
+}
+
+/* A mark lands when its grade arrives: full for solid, half for partly, open for new, as on the map page. */
+.discovery-mark[data-mark] {
+	border-color: var(--ink);
+	animation: discovery-mark-in 500ms var(--spring-pop) both;
+}
+
+.discovery-mark[data-mark='solid'] {
+	background: var(--ink);
+}
+
+.discovery-mark[data-mark='partly'] {
+	background: linear-gradient(90deg, var(--ink) 50%, transparent 50%);
+}
+
+.discovery-mark[data-mark='unchecked'] {
+	border-color: var(--quiet);
+}
+
+.discovery-mark[data-mark='pending'] {
+	animation: discovery-pending 900ms ease-in-out infinite alternate;
+}
+
+.discovery-room-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+}
+
+.discovery-room-line {
+	display: flex;
+	align-items: baseline;
+	gap: 0.75rem;
+}
+
+.discovery-room-title {
+	color: var(--ink);
+	font: 400 calc(1.125rem * var(--type-scale, 1)) / 1.4 var(--font-serif);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+	transition: filter 420ms var(--ease-out), opacity 420ms var(--ease-out);
+}
+
+/* Rooms with no answer are named in graphite; on the result they still pass AA, since each is a choice. */
+.discovery-preview .discovery-room-title,
+.discovery-room[data-quiet] .discovery-room-title,
+.discovery-pick:not(:has([data-mark])):not(:has(:checked)) .discovery-room-title {
+	color: var(--muted);
+}
+
+/* Fog is blur. It lifts off a room when the learner's answer to it is recorded. */
+.discovery-room[data-fog] .discovery-room-title {
+	filter: blur(5px);
+	opacity: 0.35;
+	user-select: none;
+}
+
+.discovery-room[data-fog='near'] .discovery-room-title {
+	opacity: 0.6;
+}
+
+.discovery-here {
+	flex: none;
+	margin-inline-start: auto;
+	color: var(--accent);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	animation: discovery-in 200ms var(--ease-out) both;
+}
+
+.discovery-said {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.45;
+	text-wrap: pretty;
+	overflow-wrap: anywhere;
+	animation: discovery-in 200ms var(--ease-out) both;
+}
+
+.discovery-unchecked,
+.discovery-divider,
+.discovery-note {
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	line-height: 1.4;
+}
+
+.discovery-divider {
+	margin: 0.75rem 0 0.25rem;
+	padding: 0.75rem var(--conversation-text-inset) 0;
+	border-top: 1px solid var(--rule);
+}
+
+li:first-child > .discovery-divider {
+	margin-top: 0;
+}
+
+/* The forward action sits close under the trail, never pinned to the floor of the page. */
+.discovery-actions {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 0.25rem;
+	margin-top: 1.75rem;
+}
+
+.discovery-actions .discovery-primary {
+	height: auto;
+	min-height: 3.25rem;
+	padding-block: 0.5rem;
+	font-size: calc(1rem * var(--type-scale, 1));
+	white-space: normal;
+}
+
+.discovery-actions .discovery-quiet {
+	align-self: flex-start;
+	min-height: 44px;
+	margin-inline-start: 0.15rem;
+}
+
+/* What the forward action costs, right under it. */
+.discovery-note {
+	margin: 0.5rem 0 0.25rem;
+	padding-inline: var(--conversation-text-inset);
+}
+
+/* A long course title stays a caption: two lines at most. */
+.discovery-source {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	margin: 1.25rem 0 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	line-height: 1.5;
+}
+
+.discovery-error {
+	margin: 0.5rem 0 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--error);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.5;
+}
+
+/* Placement: the trail at the top, the question resting on its writing field, the free space between. */
+.conversation-empty.discovery-on .discovery-place {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	/* The cap keeps the question near the trail on a tall screen; long answers still grow the page. */
+	min-height: min-content;
+	max-height: 40rem;
+}
+
+.discovery-ask {
+	margin-top: auto;
+	padding-top: 1.5rem;
+}
+
+.discovery-question {
+	margin: 0;
+	padding: 1.125rem var(--conversation-text-inset);
+	border-block: 1px solid var(--rule);
+	font: 400 calc(1.4375rem * var(--type-scale, 1)) / 1.35 var(--font-serif);
+	text-wrap: pretty;
+	transition: opacity 120ms var(--ease-out), filter 120ms var(--ease-out);
+	animation: discovery-in 200ms var(--ease-out);
+}
+
+/* The answered question leaves while its room clears; the next one arrives after the hold. */
+.discovery-question[data-leaving] {
+	opacity: 0;
+	filter: blur(4px);
+}
+
+/* The same paper box as the composer. */
+.discovery-answer {
+	margin-top: 1rem;
+	border: 1px solid var(--rule);
+	border-radius: 0.6rem;
+	background: var(--paper);
+}
+
+.discovery-answer:focus-within {
+	border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.discovery-answer textarea {
+	display: block;
+	width: 100%;
+	min-height: 4.5rem;
+	max-height: 10rem;
+	field-sizing: content;
+	resize: none;
+	border: 0;
+	padding: 0.85rem calc(var(--conversation-text-inset) - 1px) 0.25rem;
+	color: var(--ink);
+	background: transparent;
+	font-size: 1rem;
+	line-height: 1.5;
+	caret-color: var(--accent);
+	outline: none;
+}
+
+.discovery-answer textarea::placeholder {
+	color: var(--muted);
+}
+
+.discovery-answer-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0 0.9rem 0.55rem 0.15rem;
+}
+
+.discovery-answer-actions .discovery-quiet {
+	min-height: 44px;
+}
+
+@media (min-width: 640px) {
+	.discovery h1 {
+		font-size: calc(2.25rem * var(--type-scale, 1));
+	}
+
+	.conversation-empty.discovery-deep .stage {
+		padding-top: 1.5rem;
+	}
+
+	.discovery-actions {
+		align-items: flex-start;
+		padding-inline-start: 0.15rem;
+	}
+
+	.discovery-actions .discovery-quiet {
+		margin-inline-start: 0;
+	}
+
+	.discovery-actions .discovery-primary {
+		min-width: 17rem;
+		margin-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
+	}
+
+	/* The library sits over the composer: Start's box shares the composer's box line, not the text line. */
+	.discovery-deck-actions {
+		padding-inline-start: 0;
+	}
+
+	.discovery-deck-row {
+		align-self: stretch;
+	}
+
+	.discovery-deck-actions .discovery-primary {
+		margin-inline-start: 0;
+	}
+
+	.discovery-note {
+		padding-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
+	}
+}
+
+/* A phone: the result's way on, and the placement field, stay in view with no scrolling. */
+@media (max-width: 639.98px) {
+	.discovery-back {
+		margin-bottom: 0.5rem;
+	}
+
+	/* Thumb zone: the map reads from the top, the decision waits at the floor, free paper between. */
+	.conversation-empty.discovery-on :is(.discovery-preview, .discovery-result) {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+	}
+
+	:is(.discovery-preview, .discovery-result) .discovery-actions {
+		margin-top: auto;
+		padding-top: 1.75rem;
+	}
+
+	.discovery-preview .discovery-actions {
+		align-items: stretch;
+	}
+
+	.discovery-actions .discovery-quiet {
+		align-self: center;
+		margin-inline-start: 0;
+	}
+
+	.discovery-note {
+		margin-top: 0.625rem;
+		text-align: center;
+	}
+
+	.discovery-result .discovery-trail {
+		margin-top: 1.25rem;
+	}
+
+	.discovery-pick {
+		--room-pad: 0.375rem;
+	}
+
+	/* While answering, the trail is context: it tightens so the question and its field lead. */
+	.discovery-place .discovery-room {
+		--room-pad: 0.25rem;
+	}
+
+	.discovery-divider {
+		margin: 0.5rem 0 0;
+		padding-top: 0.5rem;
+	}
+
+	.discovery-ask {
+		padding-top: 1rem;
+	}
+}
+
+@keyframes discovery-in {
+	from {
+		opacity: 0;
+		filter: blur(4px);
+	}
+}
+
+@keyframes discovery-mark-in {
+	from {
+		opacity: 0;
+		scale: 0.5;
+	}
+}
+
+@keyframes discovery-pending {
+	from {
+		opacity: 0.25;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.conversation-empty.discovery-on .discovery,
+	.discovery-result h1 > span,
+	.discovery-question,
+	.discovery-said,
+	.discovery-here,
+	.discovery-mark[data-mark] {
+		animation: none;
+	}
+
+	.discovery-room-title {
+		transition: opacity 200ms linear;
+	}
+
+	.discovery-question[data-leaving] {
+		filter: none;
+	}
+
+	.discovery-pick,
+	.discovery-trail > li > .discovery-room::after {
+		transition: none;
+	}
+}
+
+/* A room begun from the library (room-opening.tsx): the page placement was, carried on. The room and
+ * goal are quiet, the learner's own words sit where the trail quoted them, and one question waits. */
+.room-opening {
+	display: grid;
+	gap: 1rem;
+	padding-block: 0 1.5rem;
+	animation: discovery-in 200ms var(--ease-out) both;
+}
+
+.room-opening-head {
+	display: grid;
+	gap: 0.25rem;
+	padding-inline: var(--conversation-text-inset);
+}
+
+.room-opening-room {
+	margin: 0;
+	color: var(--ink);
+	font: 400 calc(1.125rem * var(--type-scale, 1)) / 1.4 var(--font-serif);
+}
+
+.room-opening-goal,
+.room-opening-said figcaption {
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.45;
+	text-wrap: pretty;
+}
+
+.room-opening-said {
+	display: grid;
+	gap: 0.125rem;
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+}
+
+.room-opening-said figcaption {
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+}
+
+.room-opening-said p {
+	/* Two lines, as the trail quoted it: the question below must stay in view. */
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+.room-opening-lesson {
+	max-width: 60ch;
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--ink);
+	font-size: calc(1rem * var(--type-scale, 1));
+	line-height: 1.55;
+	text-wrap: pretty;
+}
+
+p.room-opening-said {
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.45;
+}
+
+.room-opening-failed {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.75rem;
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--error);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+}
+
+/* The one question, in the same place and type the placement questions used. */
+.room-opening-question {
+	margin: 0;
+	padding: 1.125rem var(--conversation-text-inset);
+	border-block: 1px solid var(--rule);
+	font: 400 calc(1.4375rem * var(--type-scale, 1)) / 1.35 var(--font-serif);
+	text-wrap: pretty;
+}
+
+/* Once answered, the opening is the first earlier step: the same words, smaller. */
+.room-opening-earlier {
+	gap: 0.75rem;
+	padding-block: 0 1rem;
+	animation: none;
+}
+
+.room-opening-earlier .room-opening-question {
+	padding-block: 0.5rem 0;
+	border: 0;
+	font-size: calc(1.125rem * var(--type-scale, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.room-opening {
+		animation: none;
+	}
+}

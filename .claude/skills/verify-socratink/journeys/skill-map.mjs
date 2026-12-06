@@ -4,7 +4,7 @@
 // cleared, open, suggested-later and unexplored rooms, help marks and room details. Needs a run
 // launched with SOCRATINK_SKILL_MAP=1. The map and checks are seeded straight into the
 // run's database, so the page is checked apart from the judge's accuracy.
-// Saved maps, slice A: the menu's "Your maps" lists every map the learner owns and opens any of them.
+// Saved maps, slice A: the menu's Map orb, or the map page's "All your maps", lists every map the learner owns and opens any of them.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
@@ -40,9 +40,11 @@ const other = drawMap({ goal: 'SQL joins', rooms: [room('rows', 'Rows and column
 	doors: [{ from: 'rows', to: 'keys' }, { from: 'keys', to: 'match' }, { from: 'match', to: 'join' }] });
 assert.equal(other.ok, true, JSON.stringify(other.problems));
 // Four counting answers clear a room (one level per check); an aided answer marks help and counts toward 3 only.
+// A hint stays help on its room until a question on another room comes between, so call-stack's hint comes first.
 const answers = [
+	{ roomId: 'call-stack', aided: true },
 	...['functions-return', 'base-case'].flatMap((roomId) => [0, 1, 2, 3].map(() => ({ roomId }))),
-	{ roomId: 'call-stack', aided: true }, ...[0, 1, 2, 3].map(() => ({ roomId: 'call-stack' })),
+	...[0, 1, 2, 3].map(() => ({ roomId: 'call-stack' })),
 	{ roomId: 'recursive-case', aided: true }, { roomId: 'recursive-case', result: 'partial', unprompted: false },
 	{ roomId: 'recursive-case', result: 'wrong', dontKnow: true, unprompted: false }, { roomId: 'recursive-case' },
 ];
@@ -80,14 +82,17 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		};
 		await tab.locator('#menu-trigger').click();
 		await tab.locator('#menu-dialog').waitFor();
-		const beforeMap = await tab.locator('#map-trigger').count() + await ring.count() + await tab.locator('.map-rail, .map-strip').count();
+		const beforeMap = await ring.count() + await tab.locator('.map-rail, .map-strip').count();
 		await tab.keyboard.press('Escape');
 		await tab.locator('#menu-dialog').waitFor({ state: 'detached' });
 		const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 		const maps = tab.locator('#maps-dialog');
+		// One Map orb: with no map here it opens every map; with one, the map page links to every map.
 		const openYourMaps = async () => {
 			await tab.locator('#menu-trigger').click();
-			await tab.locator('#maps-trigger').click();
+			await tab.locator('#map-trigger').click();
+			await tab.locator('#maps-dialog, #skill-map-dialog').first().waitFor();
+			if (await tab.locator('#skill-map-dialog').count()) await tab.locator('#skill-map-all').click();
 			await maps.locator('#maps-list, #maps-empty').first().waitFor();
 			await tab.waitForTimeout(400);
 		};
@@ -100,7 +105,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// A map drawn two days ago in another conversation of the same learner.
 		await seed(state, `${conversationId.split(':')[0]}:earlier`, other.value, [], new Date(Date.now() - 2 * 86_400_000));
 		await tab.reload();
-		// No header button: a new map puts a teal ring on the ink dot, and the menu gains a Map orb.
+		// No header button: a new map puts a teal ring on the ink dot and on the menu's Map orb.
 		await ring.waitFor();
 		// The map is also in view beside the conversation (map-rail journey); no ready line under the reply.
 		const readyLine = await tab.locator('#map-ready').count();
@@ -145,10 +150,10 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await tab.waitForTimeout(1500);
 		const ringAfterReload = await ring.count();
 
-		// Practice this room (saved maps, slice B): a new conversation on the same map, opener in the composer.
+		// Practice in a new conversation (saved maps, slice B): a new conversation on the same map, opener in the composer.
 		await openMap();
 		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
-		await Promise.all([tab.waitForNavigation(), dialog.getByRole('button', { name: 'Practice this room' }).click()]);
+		await Promise.all([tab.waitForNavigation(), dialog.getByRole('button', { name: 'Practice in a new conversation' }).click()]);
 		await ring.waitFor();
 		const practiceId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 		const opener = await tab.locator('#message').inputValue();
@@ -190,7 +195,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.notEqual(practiceId, conversationId, 'a new conversation');
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
 		assert.equal(practiceSummary, summary, 'the new conversation shows the same map');
-		assert.equal(beforeMap, 0, 'no Map orb, ring, rail or strip before a map exists');
+		assert.equal(beforeMap, 0, 'no ring, rail or strip before a map exists');
 		assert.equal(headerButtons, 1, 'besides Settings (#344), the header holds only the wordmark: no Map button');
 		assert.equal(readyLine, 0, 'the map beside the conversation replaced the ready line');
 		assert.equal(ringAfterOpen, 0, 'opening the map clears the ring');
@@ -207,9 +212,9 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.match(pageText, /The tutor's plan, drawn from your first answers\. It changes as you learn\./);
 		assert.equal(unexplored, 1, 'one room is past the frontier');
 		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
-		assert.match(details, /^You are hereRecursive case.*Your answers here4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet\. Last tried .*You had help in this room\.Practice this room/);
+		assert.match(details, /^You are hereRecursive case.*Your answers here4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet\. Last tried .*You had help in this room\.Practice in a new conversation/);
 		assert.equal(marks, 'helped partly notYet own', 'one mark per answer, in order');
-		assert.match(laterDetails, /Suggested after Recursive case\. You can still go there now\.Practice this room/);
+		assert.match(laterDetails, /Suggested after Recursive case\. You can still go there now\.Practice in a new conversation/);
 		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the wordmark, where the menu opens');
 	}
 });

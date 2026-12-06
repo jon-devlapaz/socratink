@@ -20,9 +20,10 @@ export const unauthorizedSessionError = {
 
 type SessionEnv = { Variables: { socratinkSession?: SessionCookie | null } };
 
-/** `tutorChoice` is true when two tutors are set up side by side, so Settings offers the pick. */
-export function mountSessionRoutes(app: Hono, options: { secret: string; authDb: AuthDb; tutorChoice?: () => boolean }): void {
-	const choice = () => options.tutorChoice?.() ? { tutorChoice: true } : {};
+/** `tutorChoice` is true when two tutors are set up side by side, so Settings offers the pick.
+ * `library` is true when the curated map library is on, so Home asks for it (discovery start). */
+export function mountSessionRoutes(app: Hono, options: { secret: string; authDb: AuthDb; tutorChoice?: () => boolean; library?: boolean }): void {
+	const choice = () => ({ ...(options.tutorChoice?.() ? { tutorChoice: true } : {}), ...(options.library ? { library: true } : {}) });
 	app.get(appConfig.sessionPath, async (context) => {
 		const session = await readSession(context, options.secret, options.authDb);
 		if (!session) {

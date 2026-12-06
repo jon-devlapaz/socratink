@@ -17,14 +17,15 @@ line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
 
 Reserve verdigris teal for an action or state the learner needs to find.
 The Send arrow sits on a teal circle. A selected answer has a light teal wash
-and a fine rule at its leading edge. In History, the same rule and the words
-“Open now” identify the current conversation. Use red for an error.
+on a row with 12px corners. In History, the same wash and the words
+“Open now” identify the current conversation. Never mark a row or box with a
+bar down one side. Use red for an error.
 
 ## Type and margins
 
 Use Newsreader at regular weight for headings, structured tutor questions,
 and quotations. Use Inter for explanations, the learner’s writing, and
-controls. Set code, keyboard shortcuts, and attribution labels in monospace.
+controls. Set code and keyboard shortcuts in monospace.
 
 Keep the conversation in one column, up to 580px wide. Boxes such as the
 writing field and the starters sit on the column edge. Align text to the same

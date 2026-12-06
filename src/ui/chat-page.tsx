@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { feedbackToken } from '../config/feedback-client.ts';
+import { OpenSkillMap } from './chat-markdown.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
+import { Discovery } from './discovery.tsx';
 import { FeedbackDialog } from './feedback.tsx';
 import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -11,9 +13,13 @@ import { MapRail } from './map-rail.tsx';
 import { roomSureness, showRoomSureness } from './room-sureness.ts';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
+import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
+import type { LibraryEntry } from '../learning/curated-maps.ts';
+import { curatedHomeId } from '../learning/placement-view.ts';
 import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
-import { seedChatDraft } from './client/chat-draft.ts';
+import { markRoomStart, seedChatDraft } from './client/chat-draft.ts';
+import { fetchLibrary, saveCuratedMap, showPlainHome } from './client/discovery.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
@@ -22,7 +28,7 @@ import { conversationSwitchGuidance } from './client/conversation.ts';
 import wordmark from './brand-wordmark.png';
 
 type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
-type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps' | 'settings';
+type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps' | 'journal' | 'settings';
 /** The map is drawn beside the tutor after a turn ends, so look again a few times. Drafting took 29s
  * on the hosted preview, and each judge call may run 60s. */
 const mapLookAgainMs = [8_000, 20_000, 45_000, 90_000];
@@ -33,6 +39,9 @@ type ChatPageProps = {
 		onTranscriptChange: (content: TranscriptContent) => void,
 	) => Promise<ChatSession | undefined>;
 };
+
+/** A session that takes longer than this shows the plain Home while it waits. */
+const sessionWithinMs = 5_000;
 
 export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [content, setContent] = useState<TranscriptContent>({
@@ -54,9 +63,13 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
 	const [listedMap, setListedMap] = useState<string>();
+	/** The journal shows one room when opened from that room on the map. */
+	const [journalRoom, setJournalRoom] = useState<string>();
 	// A map the learner has not opened yet gets a quiet teal ring on the ink dot, until they open it.
 	const [mapSeen, setMapSeen] = useState(true);
 	const newMap = hasMap && !mapSeen;
+	// The curated maps Home lists; empty while the library is off.
+	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	const brand = useRef<HTMLButtonElement>(null);
 	const settingsTrigger = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
@@ -64,16 +77,36 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	useEffect(() => {
 		let active = true;
 		let mounted: ChatSession | undefined;
+		// Home never stays hidden for the library (discovery.css) when the session fails or hangs.
+		const waited = setTimeout(showPlainHome, sessionWithinMs);
 		if (startChat) void startChat(setStartOverDisabled, setContent).then((next) => {
+			if (!next) showPlainHome();
 			if (!active) return next?.dispose();
 			mounted = next;
 			setSession(next);
+		}, (error: unknown) => {
+			showPlainHome();
+			throw error;
 		});
 		return () => {
+			clearTimeout(waited);
 			active = false;
 			mounted?.dispose();
 		};
 	}, [startChat]);
+	useEffect(() => {
+		if (!session) return;
+		// A conversation begun at a room opens on the room, never on Home.
+		if (session.opensOnRoom) {
+			const shown = setTimeout(showPlainHome, 2_000);
+			return () => clearTimeout(shown);
+		}
+		// With the library off there is nothing to ask for: Home shows as it is.
+		if (!session.user.library) { showPlainHome(); return; }
+		let active = true;
+		void fetchLibrary().then((found) => { if (active) setLibrary(found); });
+		return () => { active = false; };
+	}, [session]);
 	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
 	// The map keeps changing after it is drawn (each answer is judged beside the tutor), so keep looking.
 	useEffect(() => {
@@ -114,6 +147,27 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		openDialog('map');
 	};
 	const closeDialog = () => setLayer(undefined);
+	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. */
+	const practice = async (view: MapView, room: MapView['rooms'][number]) => {
+		if (!session) return false;
+		const next = namespacedConversationId(session.user.userId, randomId());
+		try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
+		seedChatDraft(next, practiceOpener(view, room));
+		return session.switchConversation(next);
+	};
+	/** "Begin with" a room: the learner's copy of the curated map and a new conversation at that room,
+	 * which opens on the room's opening. Nothing is sent in the learner's name. */
+	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number], said?: string) => {
+		if (!session) return false;
+		const home = curatedHomeId(session.user.userId, entry.id);
+		const next = namespacedConversationId(session.user.userId, randomId());
+		try {
+			await saveCuratedMap(home);
+			await linkSkillMap(next, home, room.id);
+		} catch { return false; }
+		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
+		return session.switchConversation(next);
+	};
 	const restoreFocus = () => brand.current?.focus();
 	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
 	const menuButton = {
@@ -171,9 +225,12 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							</svg>
 						</Button>
 					</div>
-					{railMap && <MapRail map={railMap.view} news={railMap.news} onOpen={openMap} />}
+					{railMap && <MapRail map={railMap.view} news={railMap.news} ready={newMap} onOpen={openMap} />}
 				</header>
-				<ConversationLayout {...content} />
+				<OpenSkillMap.Provider value={hasMap ? openMap : undefined}>
+					<ConversationLayout {...content}
+						discovery={session && library.length > 0 ? <Discovery library={library} userId={session.user.userId} onBegin={begin} /> : undefined} />
+				</OpenSkillMap.Provider>
 			</div>
 			<MenuSheet
 				open={layer === 'menu'}
@@ -193,6 +250,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				onMap={hasMap ? openMap : undefined}
 				newMap={newMap}
 				onMaps={mapsOn ? () => openDialog('maps') : undefined}
+				onJournal={hasMap ? () => { setJournalRoom(undefined); openDialog('journal'); } : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
 			/>
 			<SettingsDialog
@@ -275,14 +333,33 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					conversationId={listedMap ?? session.conversationId}
 					onClose={closeDialog}
 					onCloseFocus={() => {
+						if (layer !== 'journal') setListedMap(undefined);
+						if (layer !== 'maps' && layer !== 'journal') restoreFocus();
+					}}
+					onMaps={mapsOn ? () => openDialog('maps') : undefined}
+					onPractice={practice}
+					onWords={(roomId) => {
+						setJournalRoom(roomId);
+						setLayer('journal');
+					}}
+				/>
+			)}
+			{session && (hasMap || listedMap) && (
+				<JournalDialog
+					open={layer === 'journal'}
+					conversationId={listedMap ?? session.conversationId}
+					roomId={journalRoom}
+					onAllRooms={() => setJournalRoom(undefined)}
+					onClose={closeDialog}
+					onCloseFocus={() => {
 						setListedMap(undefined);
+						setJournalRoom(undefined);
 						restoreFocus();
 					}}
-					onPractice={async (view, room) => {
-						const next = namespacedConversationId(session.user.userId, randomId());
-						try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
-						seedChatDraft(next, practiceOpener(view, room));
-						return session.switchConversation(next);
+					onPractice={async (roomId) => {
+						const view = await fetchSkillMap(listedMap ?? session.conversationId).catch(() => undefined);
+						const room = view && view !== 'off' ? view.rooms.find((each) => each.id === roomId) : undefined;
+						return view && view !== 'off' && room ? practice(view, room) : false;
 					}}
 				/>
 			)}

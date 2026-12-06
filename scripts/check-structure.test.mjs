@@ -90,6 +90,17 @@ test('hover-on-pointer-only passes gated hover, the media query itself, and non-
 	]), []);
 });
 
+test('no-side-stripe fails on a teal bar down one side of a row, and names the fix', () => {
+	for (const text of ['.pick:has(:checked) { box-shadow: inset 2px 0 0 var(--accent); }',
+		"#history-list button[aria-current='true'] { border-inline-start-color: var(--accent); }",
+		'.x { border-left: 3px solid var(--accent); }']) {
+		const problems = findProblems([{ file: 'src/ui/x.css', text }]);
+		assert.equal(problems.length, 1, text);
+		assert.match(problems[0], /\[no-side-stripe\].*12px corners/);
+	}
+	assert.deepEqual(findProblems([{ file: 'src/ui/x.css', text: '.pick { border-radius: 0.75rem; background: color-mix(in srgb, var(--accent) 9%, var(--paper)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }' }]), []);
+});
+
 test('env-behind-config fails on env read in the UI, the teaching policy or model routing, and names the fix', () => {
 	for (const [file, text] of [
 		['src/ui/chat-surface.tsx', 'const debug = import.meta.env.VITE_DEBUG;'],

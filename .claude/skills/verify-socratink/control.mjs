@@ -85,7 +85,9 @@ async function launch() {
 	const env = { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1',
 		NODE_ENV: 'development', SESSION_SECRET: randomBytes(32).toString('hex'),
 		// The skill-map journey needs the map store on (#290).
-		...(process.env.SOCRATINK_SKILL_MAP && { SOCRATINK_SKILL_MAP: process.env.SOCRATINK_SKILL_MAP }) };
+		...(process.env.SOCRATINK_SKILL_MAP && { SOCRATINK_SKILL_MAP: process.env.SOCRATINK_SKILL_MAP }),
+		// The discovery shots need the library on (scripts/discovery-shots.mjs).
+		...(process.env.SOCRATINK_CURATED_MAPS && { SOCRATINK_CURATED_MAPS: process.env.SOCRATINK_CURATED_MAPS }) };
 	const nodeArgs = [];
 	if (provider === 'scripted') {
 		const portFile = join(runDir, 'model.port');

@@ -92,6 +92,22 @@ export function displayedLearnerTurn(text: string, answered?: QuestionnaireDefin
 	return { role: 'You', text };
 }
 
+/** A Hint press sends the request a learner can already type, so the tutor's prompt is unchanged. */
+export const hintRequestText = 'Can I get a hint?';
+
+/**
+ * Offers Hint on a free-text question only after the learner has tried (UX dogfood item 4).
+ * Retrieval comes first: no hint on the opening question, none while a card has its own
+ * Hint, and none straight after a reply that already helped.
+ */
+export function offersHint(turns: readonly DisplayedTurn[]): boolean {
+	const last = turns.at(-1);
+	if (last?.role !== 'Assistant' || last.questionnaire || last.reveal) return false;
+	if (!/\?[\s*_)\]"”’]*$/.test(last.text.trim())) return false;
+	const answers = turns.filter((turn) => turn.role === 'You' && turn.learnerKind !== 'steering');
+	return answers.length >= 2;
+}
+
 type SentAnswer = { answer: string; item?: QuestionnaireItem };
 
 /** Each card answer, read against the card's full prompts so a prompt with line breaks stays whole. */
@@ -219,6 +235,63 @@ export function visibleTurnsFromHistory(
 	return visible;
 }
 
+/** Each learner turn in the words the learner saw, with the visible question it answered, for the
+ * journal (#395). Hint and "I don't know" presses and steering controls are not the learner's words, so
+ * they stay out; a failed send that was sent again counts once, as the transcript shows it. */
+export function learnerWordsFromHistory(
+	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
+): { submissionId: string; words: string; question?: string }[] {
+	const words: { submissionId: string; words: string; question?: string }[] = [];
+	const supersededSubmissionIds = supersededFailedSubmissionIds(history);
+	let last: DisplayedTurn | undefined;
+	for (const message of history.messages) {
+		if (message.submissionId && supersededSubmissionIds.has(message.submissionId)) continue;
+		const text = visibleText(message);
+		if (message.role === 'user') {
+			if (!text) continue;
+			const turn = displayedLearnerTurn(text, last?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer);
+			const question = last?.role === 'Assistant' ? plainQuestion(last.text, last.questionnaire?.items[0]?.prompt) : '';
+			if (message.submissionId && !turn.cardHelp && turn.learnerKind !== 'steering') {
+				words.push({ submissionId: message.submissionId, words: turn.shownText ?? turn.text, ...(question ? { question } : {}) });
+			}
+			last = turn;
+			continue;
+		}
+		last = displayedAssistantTurn({ text, questionnaire: questionnaireFromParts(message.parts),
+			reveal: revealFromParts(message.parts), tools: toolsFromParts(message.parts) }) ?? last;
+	}
+	return words;
+}
+
+/** The question a journal entry answered, in one plain line. The journal shows it whole, so it
+ * keeps only the asking part: the card's own prompt when there is one, else the last bold span that asks
+ * something, else the tutor's last paragraph that asks something (or its last paragraph). Feedback before it, code and the ASCII skill map stay out. */
+function plainQuestion(text: string, prompt?: string): string {
+	if (prompt) return plainLine(prompt);
+	const prose = text.split(/```[\s\S]*?(?:```|$)/u);
+	// The tutor bolds the question it is asking; that span is the question, without any lead-in.
+	const bold = prose.flatMap((part) => [...part.matchAll(/(\*\*|__)([^\n]+?)\1/gu)].map((match) => match[2]!))
+		.findLast((span) => span.includes('?'));
+	if (bold) { const line = plainLine(bold); return line.charAt(0).toUpperCase() + line.slice(1); }
+	const paragraphs = prose.flatMap((part) => part.split(/\n\s*\n/u)).map(plainLine).filter(Boolean);
+	return askingPart(paragraphs.findLast((paragraph) => paragraph.includes('?')) ?? paragraphs.at(-1) ?? '');
+}
+
+/** A long paragraph often opens with feedback ("That's right. Now, …?"), which would fill the two lines
+ * the journal shows. Drop leading sentences that ask nothing until the rest is short enough to show. */
+function askingPart(paragraph: string): string {
+	const sentences = paragraph.split(/(?<=[.!?])\s+(?=[A-Z"'(])/u);
+	while (sentences.length > 1 && !sentences[0]!.includes('?') && sentences.join(' ').length > 160) sentences.shift();
+	return sentences.join(' ');
+}
+
+function plainLine(markdown: string): string {
+	// Emphasis marks come off outside code spans only, so `n * f(n - 1)` keeps its stars.
+	return markdown.split(/(`[^`\n]*`)/u).map((part) => part.startsWith('`') && part.endsWith('`') && part.length > 1 ? part.slice(1, -1)
+		: part.replace(/(\*\*|__)(.+?)\1/gu, '$2').replace(/\*(\S(?:.*?\S)?)\*/gu, '$1'))
+		.join('').replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*]\s+)/gmu, '').replace(/\s+/gu, ' ').trim();
+}
+
 function supersededFailedSubmissionIds(
 	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
 ): Set<string> {
@@ -305,7 +378,12 @@ export function splitCurrentTurns(items: readonly DisplayedTurn[]): {
 } {
 	const lastReply = items.findLastIndex((item) => closesBeat(item.role));
 	if (lastReply < 0) return { earlier: [], current: [...items] };
-	const start = lastReply > 0 && items[lastReply - 1]?.role === 'You' ? lastReply - 1 : lastReply;
+	let start = lastReply > 0 && items[lastReply - 1]?.role === 'You' ? lastReply - 1 : lastReply;
+	// A hint answers the open question, so that question stays on screen above it, not in the earlier steps.
+	while (items[start]?.role === 'You' && items[start]?.text === hintRequestText && items[start - 1] && closesBeat(items[start - 1]!.role)) {
+		start -= 1;
+		if (items[start - 1]?.role === 'You' && items[start - 1]?.text === hintRequestText) start -= 1;
+	}
 	return { earlier: items.slice(0, start), current: items.slice(start) };
 }
 

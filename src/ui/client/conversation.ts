@@ -69,6 +69,13 @@ export function guestTurnsNotice(used: number | undefined, state: ChatRequestSta
 	return left === 1 ? '1 guest turn left.' : `${left} guest turns left.`;
 }
 
+// Once a guest has used every turn, the next typed send would be refused, so the page asks
+// for sign-in before the learner writes it, not after (UX dogfood, Dec 4). An open card can
+// still be answered while the server admits card answers (#185).
+export function guestTurnsSpent(used: number | undefined, state: ChatRequestState): boolean {
+	return used !== undefined && used >= guestTurnLimit && (state.kind === 'idle' || state.kind === 'completed');
+}
+
 export function chatRequestControls(state: ChatRequestState): {
 	busy: boolean;
 	composerLocked: boolean;

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { ChatApiError, ChatTurnError } from '../src/config/chat-wire.ts';
 import { learnerMessageLengthError } from '../src/config/chat-message.ts';
 import { guestTurnLimit } from '../src/config/guest-turns.ts';
-import { chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
+import { chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, guestTurnsSpent, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
 
 describe('learnerMessageLengthError', () => {
 	for (const length of [0, 15_999, 16_000, 16_001]) {
@@ -50,6 +50,22 @@ describe('guestTurnsNotice', () => {
 		['the sign-in prompt already shows', guestTurnLimit, { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit.' }, ''],
 	]) {
 		it(name, () => assert.equal(guestTurnsNotice(used, state), expected));
+	}
+});
+
+// The last guest turn ends on sign-in, before the learner writes an answer that would be refused (UX dogfood, Dec 4).
+describe('guestTurnsSpent', () => {
+	const idle = { kind: 'idle' };
+	for (const [name, used, state, expected] of [
+		['not a guest, or no turn yet', undefined, idle, false],
+		['one turn left', guestTurnLimit - 1, idle, false],
+		['every turn used', guestTurnLimit, idle, true],
+		['every turn used, reply just completed', guestTurnLimit, { kind: 'completed', text: 'Hello', reply: { text: 'Hi', data: {}, submissionId: 's1' } }, true],
+		['a card answered in grace', guestTurnLimit + 2, idle, true],
+		['the last reply is still coming', guestTurnLimit, { kind: 'waiting', text: 'Hello' }, false],
+		['the refused send already shows its own prompt', guestTurnLimit, { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit.' }, false],
+	]) {
+		it(name, () => assert.equal(guestTurnsSpent(used, state), expected));
 	}
 });
 

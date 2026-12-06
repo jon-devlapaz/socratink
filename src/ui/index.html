@@ -30,6 +30,12 @@
 				}
 			})();
 		</script>
+		<script>
+			// A learner who saw the library last time waits for it, and never sees the plain Home first.
+			try {
+				if (localStorage.getItem('%SOCRATINK_LIBRARY_STORAGE_KEY%') === '1') document.documentElement.dataset.library = 'on';
+			} catch {}
+		</script>
 	</head>
 	<body class="conversation-empty">
 		<div id="root"><!--page--></div>

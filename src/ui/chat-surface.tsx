@@ -9,6 +9,7 @@ import {
 	conversationSwitchGuidance,
 	chatRequestControls,
 	guestTurnsNotice,
+	guestTurnsSpent,
 	isGuestCardOnlyError,
 	isGuestTurnLimitError,
 	type ChatRequestState,
@@ -20,7 +21,10 @@ import {
 	announceChatTurnSettled,
 	watchChatTurnSettled,
 } from './client/conversation.ts';
-import { mountChatDraft, openQuestionDraft } from './client/chat-draft.ts';
+import { mountChatDraft, openQuestionDraft, roomStart } from './client/chat-draft.ts';
+import { fetchOpening } from './client/discovery.ts';
+import { RoomOpening } from './room-opening.tsx';
+import type { RoomOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
 import { mountSoundCues } from './sound-cues.ts';
 import { attachTranscriptScroll } from './transcript-scroll.ts';
@@ -30,6 +34,8 @@ import {
 	displayedAssistantTurn,
 	displayedLearnerTurn,
 	groupEarlierSteps,
+	hintRequestText,
+	offersHint,
 	splitCurrentTurns,
 	submittedCardAnswer,
 	visibleTurnsFromHistory,
@@ -60,6 +66,8 @@ import {
 type PaintKind = 'restore' | 'new-turn' | 'hold';
 type SendSource =
 	| { kind: 'composer' }
+	// Hint sends words the learner did not type, so like a card they never go back in the composer.
+	| { kind: 'hint' }
 	| { kind: 'card'; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer }
 	| { kind: 'retry'; attempt: Extract<ChatRequestState, { kind: 'terminal' }> };
 
@@ -68,6 +76,8 @@ export type TranscriptContent = { history: ReactNode; active: ReactNode; questio
 export function mountChatSurface(options: Readonly<{
 	userId: string;
 	aliases: readonly string[];
+	/** Curated maps are on, so a conversation can be a room begun from the library. */
+	library?: boolean;
 	onStartOverDisabledChange: (disabled: boolean) => void;
 	onTranscriptChange: (content: TranscriptContent) => void;
 }>) {
@@ -97,6 +107,18 @@ export function mountChatSurface(options: Readonly<{
 		storageNotice.textContent = 'Reloading this page could lose your place in this chat. You can keep chatting in this tab.';
 	}
 	const draft = mountChatDraft(input, conversation.id);
+	// A conversation begun at a room ("Begin with") opens on that room. Code wrote the opening, so the
+	// room shows at once and its question as soon as the server answers; nothing is sent for the learner.
+	// The server is the source: any conversation linked to a curated room has an opening, in any browser.
+	// The local mark only lets the room show before the server answers.
+	const mark = roomStart(conversation.id);
+	let opening: Opening | 'none' | 'failed' | undefined;
+	const roomShown = () => typeof opening === 'object' ? opening : opening === 'none' ? undefined : mark;
+	async function loadOpening() {
+		opening = undefined;
+		opening = await fetchOpening(conversation.id);
+		void paint('restore');
+	}
 	const cardDraft = openQuestionDraft(conversation.id);
 	function hasCardWork() {
 		if (cardDraft.hasWork()) return true;
@@ -139,6 +161,10 @@ export function mountChatSurface(options: Readonly<{
 		return isGuestCardOnlyError(state) && Boolean(turns.at(-1)?.questionnaire);
 	}
 
+	function composerClosed(): boolean {
+		return chatRequestControls(requests.state).composerLocked || guestTurnsSpent(requests.guestTurnsUsed, requests.state);
+	}
+
 	function cardLocked(state: ChatRequestState): boolean {
 		return chatRequestControls(state).composerLocked && !cardOpenAtLimit(state);
 	}
@@ -168,6 +194,11 @@ export function mountChatSurface(options: Readonly<{
 	async function gateProviders(): Promise<AuthProviders> {
 		cachedProviders ??= await loadAuthProviders();
 		return cachedProviders;
+	}
+
+	async function guestGate(): Promise<ReactNode> {
+		const providers = await gateProviders();
+		return providers.google || providers.github ? <AuthGateCard providers={providers} /> : null;
 	}
 
 	async function requestStateElement(
@@ -225,19 +256,28 @@ export function mountChatSurface(options: Readonly<{
 				await new Promise<void>((resolve) => window.setTimeout(resolve, 150));
 				activeTurn.classList.remove('is-exiting');
 			}
+			const spent = guestTurnsSpent(requests.guestTurnsUsed, requestState) && !current.at(-1)?.questionnaire;
 			const nextStatus = requestState.kind === 'recovery' || requestState.kind === 'terminal'
-				? await requestStateElement(requestState) : null;
+				? await requestStateElement(requestState) : spent ? await guestGate() : null;
 			if (version !== paintVersion) return;
 			status = nextStatus;
-			guestNotice.textContent = guestTurnsNotice(requests.guestTurnsUsed, requestState);
+			guestNotice.textContent = spent && nextStatus ? '' : guestTurnsNotice(requests.guestTurnsUsed, requestState);
 			questionActive = Boolean(current.at(-1)?.questionnaire) && !cardLocked(requestState);
 			const draftIds = questionsWithDrafts(turns);
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;
 			if (turns.at(-1)?.role === 'Assistant') cardDraft.retain(draftIds);
 			const earlierDrafts = cardDraft.earlierDrafts(draftIds.earlier);
-			history = groupEarlierSteps(earlier).map((step, index, steps) =>
+			const steps = groupEarlierSteps(earlier).map((step, index, steps) =>
 				<HistoryStep key={index} step={step} index={index} previousReply={steps[index - 1]?.at(-1)}
 					drafts={earlierDrafts} />);
+			const room = roomShown();
+			const loaded = typeof opening === 'object' ? opening : undefined;
+			// The opening stays in view, with its question, until the tutor's first reply lands.
+			const opensRoom = room && !turns.some((turn) => turn.role === 'Assistant');
+			const openingView = room && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
+				earlier={!opensRoom} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
+			history = room && !opensRoom ? [openingView, ...steps] : steps;
+			const hint = offersHint(turns) && !composerClosed();
 			visibleTurns = current.map((item, index) => {
 				const last = index === current.length - 1;
 				return <ActiveTurn key={`${earlier.length + index}-${item.role}`}
@@ -246,6 +286,7 @@ export function mountChatSurface(options: Readonly<{
 					announce={kind === 'hold' && last}
 					stagger={kind === 'hold' && hasEntered && !reduceMotion && last && item.role !== 'Assistant'}
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
+					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;
@@ -255,13 +296,16 @@ export function mountChatSurface(options: Readonly<{
 					}}
 				/>;
 			});
+			if (opensRoom) visibleTurns = <>{openingView}{visibleTurns}</>;
 			renderTranscript();
 			syncTrail();
 			if (kind === 'new-turn' || kind === 'hold') hasEntered = true;
 			document.body.classList.toggle('encounter-active', turns.length > 1);
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
-			document.body.classList.toggle('conversation-empty', nothingSaidYet);
-			input.placeholder = nothingSaidYet ? 'Recursion, or why tides happen' : 'Your reply';
+			document.body.classList.toggle('conversation-empty', nothingSaidYet && !room);
+			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
+			input.placeholder = opensRoom && nothingSaidYet ? 'Your answer'
+				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();
 		};
@@ -287,8 +331,11 @@ export function mountChatSurface(options: Readonly<{
 
 	function applyRequestControls(state: ChatRequestState) {
 		applyRequestControlState(state, elements);
+		const spent = guestTurnsSpent(requests.guestTurnsUsed, state);
+		if (spent) elements.input.disabled = elements.button.disabled = true;
+		syncSendButton();
 		options.onStartOverDisabledChange(chatRequestControls(state).startOverDisabled);
-		dictation.setEnabled(!chatRequestControls(state).composerLocked);
+		dictation.setEnabled(!chatRequestControls(state).composerLocked && !spent);
 	}
 
 	const sound = mountSoundCues();
@@ -325,16 +372,25 @@ export function mountChatSurface(options: Readonly<{
 	input.addEventListener('input', keepEndInView);
 	input.addEventListener('keyup', keepEndInView);
 
+	// Send waits for words, so an empty press never reaches the browser's own
+	// "fill out this field" bubble. The composer's lock still wins.
+	function syncSendButton() {
+		const empty = !input.value.trim();
+		elements.button.disabled = input.disabled || empty;
+		elements.button.toggleAttribute('data-empty', empty && !input.disabled);
+	}
+	input.addEventListener('input', syncSendButton);
+
 	input.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
-			form.requestSubmit();
+			if (input.value.trim()) form.requestSubmit();
 		}
 	});
 
 	async function sendMessage(text: string, source: SendSource) {
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
-		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : chatRequestControls(requests.state).composerLocked)) return;
+		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
 		quietToolIds.clear();
@@ -427,7 +483,9 @@ export function mountChatSurface(options: Readonly<{
 		event.preventDefault();
 		if (dictation.stopForReview()) return;
 		const text = input.value.trim();
-		if (!text || chatRequestControls(requests.state).composerLocked) return;
+		if (!text || composerClosed()) return;
+		// The tutor is told the screen showed the room's question, so nothing is sent before it has.
+		if (mark && opening !== 'none' && typeof opening !== 'object' && turns.length === 0) return;
 		await sendMessage(text, { kind: 'composer' });
 	});
 
@@ -484,8 +542,17 @@ export function mountChatSurface(options: Readonly<{
 	}
 
 	void restoreConversation();
+	if (mark || options.library) void loadOpening();
+	else opening = 'none';
+	// Typing an answer keeps the question in view above the keyboard.
+	input.addEventListener('focus', () => {
+		const question = document.getElementById('room-opening-question');
+		if (question && !turns.length) requestAnimationFrame(() => question.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }));
+	});
 	return {
 		conversationId: conversation.id,
+		/** This conversation was begun at a room, so it opens on the room and Home is never shown for it. */
+		opensOnRoom: Boolean(mark),
 		hasConversation() {
 			return turns.length > 0 || requestState.kind !== 'idle';
 		},

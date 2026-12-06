@@ -99,6 +99,9 @@ for (const [name, open] of backends) {
 		assert.equal(await store.mapHome(id('practice'), [learner]), id('home'));
 		assert.equal(await store.mapHome(id('again'), [learner]), id('home'), 'a link to a linked conversation goes to its map');
 		assert.equal(await store.mapHome(id('practice'), ['someone-else']), id('practice'), 'another learner sees no link');
+		assert.equal(await store.linkedRoom(id('practice'), [learner]), 'base-case', 'a link keeps the room it started at');
+		assert.equal(await store.linkedRoom(id('home'), [learner]), undefined);
+		assert.equal(await store.linkedRoom(id('practice'), ['someone-else']), undefined);
 		// Each conversation numbers its own submissions from 1: the same id must not collide on the map.
 		await store.recordCheck(id('practice'), { ...(await store.checks(id('home'), [learner]))[0], result: 'correct', callId: 'p1' });
 		await store.recordCheck(id('again'), { ...(await store.checks(id('home'), [learner]))[0], result: 'partial', callId: 'a1' });

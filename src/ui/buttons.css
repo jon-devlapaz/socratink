@@ -45,13 +45,18 @@
 }
 
 /* Shape shared by every kind. */
+.turn-hint,
+.discovery-primary,
+.discovery-quiet,
 #history-start,
 #skill-map-practice,
+.journal-try,
 .questionnaire-button,
 .questionnaire-choices > button,
 .request-action,
 #history-close,
 #skill-map-close,
+#journal-close,
 .skill-map-retry,
 #history-retry,
 #maps-close,
@@ -129,7 +134,9 @@
 .questionnaire-actions .questionnaire-button-primary,
 .questionnaire-choices > button:last-child,
 #history-start,
+.discovery-primary,
 #skill-map-practice,
+.journal-try,
 #feedback-send,
 .composer-send button[type='submit'],
 .dictation-toggle[data-state='listening'],
@@ -146,7 +153,9 @@
 		.questionnaire-actions .questionnaire-button-primary,
 		.questionnaire-choices > button:last-child,
 		#history-start,
+		.discovery-primary,
 		#skill-map-practice,
+		.journal-try,
 		#feedback-send,
 		.composer-send button[type='submit'],
 		.dictation-toggle[data-state='listening'],
@@ -161,6 +170,7 @@
 .request-action,
 #history-close,
 #skill-map-close,
+#journal-close,
 .skill-map-retry,
 #history-retry,
 #maps-close,
@@ -186,6 +196,7 @@
 		.request-action,
 		#history-close,
 		#skill-map-close,
+		#journal-close,
 		.skill-map-retry,
 		#history-retry,
 		#maps-close,
@@ -204,6 +215,8 @@
 
 /* Ghost: quiet until the pointer or focus arrives. */
 .questionnaire .questionnaire-button-ghost,
+.turn-hint,
+.discovery-quiet,
 .thinking-cancel,
 .dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
 	color: var(--muted);
@@ -214,6 +227,8 @@
 @media (hover: hover) and (pointer: fine) {
 	:is(
 		.questionnaire .questionnaire-button-ghost,
+		.turn-hint,
+		.discovery-quiet,
 		.thinking-cancel,
 		.dictation-toggle:not([data-state='listening']):not([data-state='stopping'])
 	):hover:not(:disabled) {
@@ -225,12 +240,16 @@
 /* Press, settle on the spring, and disabled. */
 :is(
 	#history-start,
+	.discovery-primary,
+	.discovery-quiet,
 	#skill-map-practice,
+	.journal-try,
 	.questionnaire-button,
 	.questionnaire-choices > button,
 	.request-action,
 	#history-close,
 	#skill-map-close,
+	#journal-close,
 	.skill-map-retry,
 	#history-retry,
 	#maps-close,
@@ -243,6 +262,7 @@
 	.code-block-copy,
 	.thinking-cancel,
 	.dictation-toggle,
+	.turn-hint,
 	.composer-send button[type='submit']
 ):active:not(:disabled) {
 	scale: 0.95;
@@ -251,12 +271,16 @@
 
 :is(
 	#history-start,
+	.discovery-primary,
+	.discovery-quiet,
 	#skill-map-practice,
+	.journal-try,
 	.questionnaire-button,
 	.questionnaire-choices > button,
 	.request-action,
 	#history-close,
 	#skill-map-close,
+	#journal-close,
 	.skill-map-retry,
 	#history-retry,
 	#maps-close,
@@ -269,10 +293,22 @@
 	.code-block-copy,
 	.thinking-cancel,
 	.dictation-toggle,
+	.turn-hint,
 	.composer-send button[type='submit']
 ):disabled {
 	cursor: default;
 	opacity: 0.5;
+}
+
+/* An empty composer rests: Send is a quiet paper circle, not a dimmed teal one.
+   The teal arrives with the first word, so color alone says "ready to send". */
+.composer-send button[type='submit'][data-empty]:disabled {
+	border-color: var(--btn-secondary-edge);
+	color: var(--quiet);
+	background-color: var(--btn-secondary-fill);
+	background-image: none;
+	box-shadow: none;
+	opacity: 1;
 }
 
 /* Menu orbs: the glyph is a Kinetik secondary circle above its label. */
@@ -294,12 +330,16 @@
 @media (prefers-reduced-motion: reduce) {
 	:is(
 		#history-start,
+		.discovery-primary,
+		.discovery-quiet,
 		#skill-map-practice,
+		.journal-try,
 		.questionnaire-button,
 		.questionnaire-choices > button,
 		.request-action,
 		#history-close,
 		#skill-map-close,
+		#journal-close,
 		.skill-map-retry,
 		#history-retry,
 		#maps-close,
@@ -319,12 +359,16 @@
 
 	:is(
 		#history-start,
+		.discovery-primary,
+		.discovery-quiet,
 		#skill-map-practice,
+		.journal-try,
 		.questionnaire-button,
 		.questionnaire-choices > button,
 		.request-action,
 		#history-close,
 		#skill-map-close,
+		#journal-close,
 		.skill-map-retry,
 		#history-retry,
 		#maps-close,

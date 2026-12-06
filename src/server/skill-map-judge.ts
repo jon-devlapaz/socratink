@@ -1,5 +1,6 @@
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
+import { isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp } from '../learning/seen-help.ts';
@@ -7,6 +8,7 @@ import { revealDataName, revealToolName } from '../reveal.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
+import { roomOpening } from './room-start.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -15,10 +17,14 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
  *   diagnostic, or, if it never does, after the learner's `mapAfterAnswers`th reply. The diagnostic
  *   answers become placement checks, only for the rooms they tested.
  * - While the map is still a proposal (no practice answer graded yet), a tutor reply that shows a
- *   skill map again re-draws it, as when the learner asked to change the plan.
- * - After that, each answer is graded against the tutor message it answers.
+ *   skill map with other subskills than its last one re-draws it, as when the learner asked to change
+ *   the plan. The same subskills at new levels are a level change: the answer is graded and the map
+ *   stays, so rooms do not move or get renamed under the learner.
+ * - After that, each answer is graded against the tutor message it answers. A message code finds is no
+ *   answer (isNonAnswer: steering, a Hint press, a bare "ok thanks", a short request) skips the model call.
  * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
- *   map from its first answer and never draws one; its checks stay under its own conversation.
+ *   map from its first answer and never draws one; its checks stay under its own conversation. A room
+ *   begun from a curated map grades even its first message, against the opening code showed.
  * Learner text goes only to the conversation's own model. */
 
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
@@ -48,7 +54,12 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
 	// tutor showed guessed levels and then started its diagnostic, so it is not the diagnostic's map.
 	const overdue = !previousMap && index >= mapAfterAnswers;
-	if (!linked && proposal && index >= 1 && (overdue || showsSkillMap(replyTo(submissionId)?.text ?? ''))) {
+	const shown = replyTo(submissionId)?.text ?? '';
+	const replanned = previousMap ? showsSkillMap(shown) && subskillsOf(shown) !== subskillsOf(lastShownMap(snapshot, index, replyTo))
+		: showsSkillMap(shown);
+	// A curated map (curated-start.ts) is fixed: a text map in the tutor's reply never re-draws it.
+	const fixed = previousMap !== undefined && isCurated(previousMap);
+	if (!linked && !fixed && proposal && index >= 1 && (overdue || replanned)) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
 		const drafted = await draftMap(complete, exchanges, previousMap);
 		if (!drafted.ok) return { map: 'failed' };
@@ -69,22 +80,42 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	}
 	if (!previousMap) return { map: 'waiting' };
 	const previous = snapshot.submissions[index - 1];
-	const question = previous && replyTo(previous.id);
+	const replied = previous && replyTo(previous.id);
+	// A room begun from a curated map opens on a question code showed (room-start.ts), so its first
+	// message is an answer too. The room's lesson above that question is help (PEDAGOGY.md rule 5).
+	const opening = !replied && index === 0 && linked ? await roomOpening(store, conversationId) : undefined;
+	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: revealed(replied) }) }
+		: opening && { text: opening.lesson ? `${opening.lesson}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' };
 	if (!question) return {};
 	const own = await store.checks(conversationId, [owner]);
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
-		question: questionOf(question), answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown',
+		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
-		seenHelp: sawHelp({ text: question.text, revealed: revealed(question) }) });
+		seenHelp: question.seenHelp });
 	if (!graded.ok) return { grade: 'failed' };
 	if ('skipped' in graded) return { grade: 'skipped' };
 	await store.recordCheck(conversationId, graded.check);
 	return { grade: 'recorded' };
 }
 
+/** The text of the latest tutor reply before learner turn `index` that showed a skill map. */
+function lastShownMap(snapshot: Snapshot, index: number, replyTo: (id: string) => ProductMessage | undefined): string {
+	return snapshot.submissions.slice(0, index).map((entry) => replyTo(entry.id)?.text ?? '').findLast(showsSkillMap) ?? '';
+}
+
+/** The subskill names of the text maps in a tutor reply, one per line: each level line up to its bar.
+ * Levels, the bar and notes such as "<- current focus" are left out, so a re-shown map with new levels
+ * has the same subskills. */
+function subskillsOf(text: string): string {
+	return [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/gu)].flatMap(([, block]) => block!.split('\n'))
+		.filter((line) => /\b[0-5]\s*\/\s*5\b/u.test(line))
+		.map((line) => line.replace(/\s*(?:\[|[█░▓▒#]{2,}|\b[0-5]\s*\/\s*5\b).*$/u, '').trim().toLowerCase()).join('\n');
+}
+
 /** Every tutor reply before learner turn `index` that marked a reveal, at the turn it answered. The tutor
- * names no room when it marks one, so each counts as help on whatever room the next answers are about. */
+ * names no room when it marks one; the grader names it when it grades the answer to that reply, and the
+ * check keeps it (`helpRoomId`), so later grades and the map page read the room from stored checks. */
 function revealsBefore(snapshot: Snapshot, index: number, replyTo: (id: string) => ProductMessage | undefined): RoomReveal[] {
 	return snapshot.submissions.slice(0, index).flatMap((entry, turn) => revealed(replyTo(entry.id)) ? [{ turn }] : []);
 }

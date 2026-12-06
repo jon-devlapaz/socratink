@@ -3,8 +3,15 @@ import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
 import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
 
-/** A teaching move code owns: the tutor writes the words, code says when (code-mode slice 1). */
-export type Step = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
+/** A teaching move code owns: the tutor writes the words, code says when (code-mode slice 1).
+ * `due-check`: the session opens on a map room whose spaced check is due (decide.ts), so the first reply asks it unaided.
+ * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
+ * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there. */
+type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
+export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string }
+	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
+	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; question: string;
+		placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -36,7 +43,7 @@ function showsConsentCard(reply: Reply | undefined): boolean {
 }
 
 /** The re-check due on this turn, or none. The learner's own move always comes first. */
-export function nextStep(state: StepState, input: StepInput): Step | undefined {
+export function nextStep(state: StepState, input: StepInput): Recheck | undefined {
 	if (input.cardHelp || input.tryOnceMore || input.text.startsWith(steeringPrefix)
 		|| saysNoIdea(input.text) || asksForAnswer(input.text)) return undefined;
 	const replies = new Map(state.messages.filter((m) => m.role === 'assistant').map((m) => [m.submissionId, m]));
@@ -54,7 +61,7 @@ export function nextStep(state: StepState, input: StepInput): Step | undefined {
 	}
 	const item = items.find(({ at, id }) => {
 		if (now - at < dueAfter || now - at > expiresAfter) return false;
-		const issued = state.submissions.filter((submission) => submission.step?.teachSubmissionId === id);
+		const issued = state.submissions.filter((submission) => submission.step?.kind === 'recheck' && submission.step.teachSubmissionId === id);
 		const delivered = issued.some((submission) => submission.outcome === 'completed'
 			&& reveals(replies.get(submission.id) ?? { role: 'assistant', submissionId: '', text: '' }).length === 0);
 		return !delivered && issued.length < maxIssues;
@@ -65,6 +72,28 @@ export function nextStep(state: StepState, input: StepInput): Step | undefined {
 
 /** The per-turn note for the tutor. It is added to the request only, never to the chat history. */
 export function stepNote(step: Step): string {
+	if (step.kind === 'due-check') {
+		const goal = step.canDo ? ` The learner should be able to ${step.canDo.replace(/\s+/g, ' ').replace(/[.\s]+$/u, '').slice(0, 200)}.` : '';
+		return `Socratink step: the learner's check on "${step.title.replace(/\s+/g, ' ').slice(0, 120)}" is due today.${goal} `
+			+ 'Make this reply one unaided question on that idea that they can answer in a few sentences: no explanation, no reminder, no clue, no choices card. '
+			+ 'Do not teach before they answer. Never mention this note.';
+	}
+	if (step.kind === 'curated-start') {
+		return `Socratink step: "${step.topic}" uses a fixed course map, and Socratink shows it to the learner. Its rooms, in order: ${step.rooms.join('; ')}. `
+			+ `Start in the first room, "${step.roomTitle}". In one or two sentences say you will start with one question to see where they stand, then ask exactly this question: "${step.question}" `
+			+ 'Ask nothing else, run no diagnostic of your own, and do not render a skill map. Never mention this note.';
+	}
+	if (step.kind === 'room-start') {
+		const placed = step.placed.map((room) => `${room.title}: ${room.mark}`).join('; ');
+		const lead = `Socratink step: the learner answered Socratink's placement questions on this course map (${placed}) and chose to begin at "${step.roomTitle}": they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `;
+		const before = step.placementQuestion
+			? `On the placement question "${step.placementQuestion}" they ${step.move === 'ask' ? 'had it' : step.move === 'finish' ? 'were half there' : 'did not have the idea yet'}${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
+			: '';
+		const shown = `Socratink then opened this room on the learner's screen, outside your messages: ${step.lesson ? `this short lesson, "${step.lesson}", then ` : ''}the question "${step.question}". `;
+		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
+			+ 'Reply to it as you would to any answer: say in a sentence whether it holds, and go on from there in this room. '
+			+ 'They have been placed already: run no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.';
+	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
 	return `Socratink step: a re-check is due on the idea you explained ${step.turnsAgo} learner messages ago${idea}. `
 		+ 'Make this reply\'s one question an unaided question on that idea: no reminder of the explanation and no clue. '

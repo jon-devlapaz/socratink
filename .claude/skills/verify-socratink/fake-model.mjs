@@ -18,6 +18,8 @@
 // reworded target, as the live tutor did in the skill map dogfood.
 // A message containing SKILLTOOL first calls a tool named `skill` that the app
 // does not offer, then writes the usual reply after the harness error.
+// A placement grade prompt (src/learning/placement.ts) gets a JSON grade set by the answer's length:
+// under 30 characters wrong, under 80 partial, else correct. It proves the path, not the grading.
 // Control it over HTTP on the same port:
 //   POST /control/hold     the next replies pause after their first words
 //   POST /control/release  finish every held reply
@@ -81,9 +83,12 @@ const server = createServer(async (request, response) => {
 	const marked = markCorrection && body.messages?.at(-1)?.role === 'tool';
 	const seeIt = /: See it$/.test(learner.trim());
 	const reveal = (/\bFULLANSWER\b/.test(learner) || seeIt) && body.messages?.at(-1)?.role !== 'tool';
+	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
 	const text = (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
 		: /\bLONG\b/.test(learner) ? long : /\bCARDJSON\b/.test(learner) ? cardJson
-		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice : replies[(calls - 1) % replies.length];
+		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice
+		: typeof placed === 'string' ? JSON.stringify({ result: placed.length < 30 ? 'wrong' : placed.length < 80 ? 'partial' : 'correct' })
+		: replies[(calls - 1) % replies.length];
 	const id = `scripted_${calls}`;
 	response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache',
 		'x-routed-via': encodeURIComponent('scripted/verify-model') });

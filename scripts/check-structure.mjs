@@ -28,6 +28,8 @@ function ungatedHover(css) {
 /** Why each knip.json ignore exists. A new ignore needs a line here, so the reason is reviewed with it. */
 const knipIgnoreReasons = {
 	'_system/scripts/pi-durable/**': 'Tinkery scaffold; Tinkery pins these files by hash.',
+	'.claude/skills/impeccable/**': 'Vendored by `npx impeccable install`; update with `npx impeccable update`.',
+	'.agents/skills/impeccable/**': 'Vendored by `npx impeccable install` for Codex; update with `npx impeccable update`.',
 	java: 'scripts/verify-formal.mjs runs TLC; CI has Java.',
 	pmset: 'evals/tutor/live.ts reads the battery state on macOS only.',
 	'/sound-cues.ts': 'scripts/sound-cues.test.mjs imports it inside the browser page.',
@@ -62,6 +64,13 @@ export const rules = [
 		fix: 'styles :hover outside @media (hover: hover) and (pointer: fine). On a phone a tap sets :hover and it sticks '
 			+ 'after the finger lifts, so the fill stays on. Move the :hover selector into that media block; keep '
 			+ ':focus-visible and :active selectors outside it (Emil Kowalski, mobile-native).',
+	},
+	{
+		name: 'no-side-stripe',
+		applies: (file) => /^src\/ui\/.*\.css$/.test(file),
+		check: (css) => /box-shadow:\s*inset\s+-?[\d.]+(?:px|rem)\s+0\s+0\b|border-(?:left|inline-start)(?:-color)?:[^;]*var\(--accent\)/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')),
+		fix: 'marks a row or box with a teal bar down one side. Jon called it "top tier AI slop" (2026-12-06) and Impeccable bans it. '
+			+ 'Show a selected or current row with the teal wash on 12px corners instead (DESIGN.md, Paper and ink).',
 	},
 	{
 		name: 'env-behind-config',

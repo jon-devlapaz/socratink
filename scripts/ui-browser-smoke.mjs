@@ -47,7 +47,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(origin);
 			const input = page.locator('#message');
-			await page.locator('#message[placeholder="Recursion, or why tides happen"]:enabled').waitFor();
+			await page.locator('#message[placeholder="e.g. recursion, or why tides happen"]:enabled').waitFor();
 			await skipToMain(page);
 			await page.keyboard.press('Tab');
 			assert.equal(await input.evaluate((node) => document.activeElement === node), true);
@@ -157,8 +157,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		assert.equal(await input.inputValue(), 'Spoken question');
 		await expect(starters).toBeVisible();
 
+		// A blank draft rests Send, and a blank keyboard submit still sends nothing.
 		await input.fill('   ');
-		await page.getByRole('button', { name: 'Send message', exact: true }).click();
+		await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
+		await input.press('ControlOrMeta+Enter');
 		await expect(starters).toBeVisible();
 		await page.getByRole('button', { name: 'I’m stuck on…', exact: true }).click();
 		assert.equal(await input.inputValue(), 'I’m stuck on ');
@@ -347,11 +349,33 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
 			await expect(notice).toHaveText(width === 390 ? '1 guest turn left.' : 'You’ve used your guest turns. Sign in to keep learning.');
 			await expect(notice).toBeVisible();
-			await expect(page.locator('#message')).toBeEnabled();
+			// With no turns left, typed text would be refused, so it cannot be written.
+			if (width === 390) await expect(page.locator('#message')).toBeEnabled();
+			else await expect(page.locator('#message')).toBeDisabled();
 			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 			if (width === 390) await assertAccessible(page, 'Guest turns left');
 		});
 	}
+
+	// The last guest turn ends on the sign-in card, before the learner writes an answer that would
+	// be refused (UX dogfood, Dec 4).
+	await check('guest-turns-spent-gate', async (page, fixture) => {
+		fixture.userKind = 'guest';
+		fixture.signIn = true;
+		fixture.guestTurns = guestTurnLimit;
+		await page.setViewportSize({ width: 390, height: 900 });
+		await page.goto(origin);
+		await send(page, 'A guest question');
+		await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
+		await page.locator('.chat-gate-card').waitFor();
+		assert.equal(await page.locator('.chat-gate-message').innerText(), 'You’ve used your guest turns. Sign in to save your conversation and keep learning.');
+		await expect(page.locator('#guest-turns-notice')).toBeEmpty();
+		await expect(page.locator('#message')).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
+		await page.locator('#chat').evaluate(form => form.requestSubmit());
+		assert.deepEqual(fixture.sent, ['A guest question']);
+		await assertAccessible(page, 'Guest turns spent');
+	});
 
 	await check('404-recovery-page', async (page) => {
 		await page.goto(`${origin}/404.html`);
@@ -832,7 +856,10 @@ function createServices(origin, session) {
 				await new Promise((resolve) => setTimeout(resolve, 250));
 				return json({ conversations: [...fixture.conversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
 			}
-			if (url.pathname === appConfig.authProvidersPath) return json({ google: fixture.mode === 'guest-limit', github: fixture.mode === 'guest-limit' });
+			if (url.pathname === appConfig.authProvidersPath) {
+				const signIn = fixture.mode === 'guest-limit' || fixture.signIn === true;
+				return json({ google: signIn, github: signIn });
+			}
 			if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) throw new Error(`Unexpected API request: ${url.pathname}`);
 			if (url.pathname.endsWith('/abort')) {
 				fixture.aborts += 1;

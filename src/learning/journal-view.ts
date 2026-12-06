@@ -1,0 +1,88 @@
+import { latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
+import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
+
+/** The learner's journal (#395 stage 1): everything they wrote on a map, room by room, with a margin
+ * note code writes from the stored checks. No model writes a note and nothing new is stored: the words
+ * come from the conversation log, the notes from `socratink_checks`. A note uses the map's own words
+ * (on your own, partly there, with help, not there yet), never right or wrong, because the grader is
+ * unproven and the journal must never disagree with the map. */
+
+/** One learner turn as the learner saw it on screen, with the question it answered. Turns from a
+ * linked practice conversation carry the same `${conversationId}/` prefix `mapChecks` gives their checks. */
+export type LearnerWords = { submissionId: string; words: string; question?: string };
+
+type JournalNote = {
+	mark: Mark;
+	/** The wrong idea that showed in this answer, in the grader's words (at most 140 characters, never a quote of the learner). */
+	missing?: string;
+	/** The learner was sure of a wrong answer here and later answered this room on their own, at this time. */
+	fixedAt?: string;
+};
+
+type JournalEntry = { submissionId: string; words: string; question?: string; at?: string; note?: JournalNote };
+
+type JournalRoom = {
+	id: string;
+	title: string;
+	goal: boolean;
+	entries: JournalEntry[];
+	/** The room's next check has come: worth trying again from memory, not rereading. */
+	due: boolean;
+	/** The first and latest answers given without help, at least 12 hours apart. Shown side by side, no words added. */
+	growth?: { first: JournalEntry; latest: JournalEntry };
+};
+
+export type JournalView = {
+	title: string;
+	rooms: JournalRoom[];
+	/** Turns no check judged: an opener, a question back to the tutor, a turn the grader skipped. Kept, never annotated. */
+	other: JournalEntry[];
+};
+
+export function journalView(view: MapView, checks: readonly Check[], words: readonly LearnerWords[], now: number): JournalView {
+	const standing = latestJudgments([...checks].sort((a, b) => a.turn - b.turn));
+	const rooms = view.rooms.filter((room): room is typeof room & { title: string } => room.title !== undefined);
+	const known = new Set(rooms.map((room) => room.id));
+	const judged = new Set(standing.filter((check) => known.has(check.roomId)).map((check) => check.submissionId));
+	const spoken = new Map(words.map((each) => [each.submissionId, each]));
+	return {
+		title: mapTitle(view),
+		rooms: rooms.flatMap((room): JournalRoom[] => {
+			const inRoom = standing.filter((check) => check.roomId === room.id && spoken.has(check.submissionId));
+			if (!inRoom.length) return [];
+			const byId = new Map(inRoom.map((check) => [check.submissionId, check]));
+			const entries = words.filter((each) => byId.has(each.submissionId))
+				.map((each) => entryOf(each, byId.get(each.submissionId)!, inRoom));
+			const growth = growthOf(inRoom, (check) => entries.find((entry) => entry.submissionId === check.submissionId)!);
+			return [{ id: room.id, title: room.title, goal: room.goal, entries,
+				due: room.nextCheckAt !== undefined && Date.parse(room.nextCheckAt) <= now, ...(growth ? { growth } : {}) }];
+		}),
+		other: words.filter((each) => !judged.has(each.submissionId)).map((each) => ({ ...each })),
+	};
+}
+
+function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[]): JournalEntry {
+	// "I don't know" is honest, and it never lowers a level (#290 decision 3): it gets no mark against it.
+	// A placement is stamped when the map is drawn, not when the learner wrote: it carries no time.
+	const at = check.kind === 'placement' ? {} : { at: check.at };
+	if (check.dontKnow) return { ...words, ...at };
+	const fixed = check.confidence === 'sure' && check.result === 'wrong'
+		? inRoom.find((later) => later.turn > check.turn && later.result === 'correct' && unhelped(later)) : undefined;
+	const note: JournalNote = { mark: markOf(check),
+		...(check.result !== 'correct' && check.misconception ? { missing: check.misconception } : {}),
+		...(fixed ? { fixedAt: fixed.at } : {}) };
+	return { ...words, ...at, note };
+}
+
+/** An answer with no help the grader or code saw. Placements are the drafter's guess from an opener, not an answer. */
+function unhelped(check: Check): boolean {
+	return !check.aided && !check.seenHelp && !check.dontKnow && check.kind !== 'placement';
+}
+
+function growthOf(checks: readonly Check[], entry: (check: Check) => JournalEntry): JournalRoom['growth'] {
+	const own = checks.filter(unhelped).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+	const first = own[0];
+	const latest = own.at(-1);
+	if (!first || !latest || Date.parse(latest.at) - Date.parse(first.at) < spacedClearMs) return undefined;
+	return { first: entry(first), latest: entry(latest) };
+}

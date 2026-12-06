@@ -1,0 +1,32 @@
+import { Button } from '@/components/ui/button';
+import { goalLine } from '../learning/placement-view.ts';
+import type { RoomOpening as Opening } from '../server/room-start.ts';
+
+/** What a room begun from the library shows before the learner says anything. Code wrote all of it
+ * (room-start.ts): the room, what they will be able to do, their own placement answer, a short lesson
+ * when they missed the room, and one question. Nothing here speaks in the learner's name.
+ * `opening` is undefined for the moment the question is still on its way: the room shows at once. */
+export function RoomOpening({ room, opening, said, skipped, earlier = false, failed = false, onRetry }: {
+	room: { roomTitle: string; canDo: string }; opening?: Opening; said?: string; skipped?: boolean; earlier?: boolean;
+	/** The server did not answer: the question cannot show, so say so and offer to ask again. */
+	failed?: boolean; onRetry?: () => void;
+}) {
+	const body = <>
+		<header className="room-opening-head">
+			<p className="room-opening-room">{room.roomTitle}</p>
+			<p className="room-opening-goal">{goalLine(room.canDo)}</p>
+		</header>
+		{said ? <figure className="room-opening-said">
+			<figcaption>You wrote</figcaption>
+			<p>“{said}”</p>
+		</figure> : skipped && <p className="room-opening-said">You said you did not know this yet.</p>}
+		{opening?.lesson && <p className="room-opening-lesson">{opening.lesson}</p>}
+		{opening && <p className="room-opening-question" id={earlier ? undefined : 'room-opening-question'}>{opening.question}</p>}
+		{!opening && failed && !earlier && <p className="room-opening-failed" role="alert">
+			The question did not load. <Button variant="ghost" className="discovery-quiet" type="button" onClick={onRetry}>Try again</Button>
+		</p>}
+	</>;
+	return earlier
+		? <li className="history-step room-opening room-opening-earlier">{body}</li>
+		: <section className="room-opening" aria-label={`Room: ${room.roomTitle}`} aria-busy={!opening}>{body}</section>;
+}

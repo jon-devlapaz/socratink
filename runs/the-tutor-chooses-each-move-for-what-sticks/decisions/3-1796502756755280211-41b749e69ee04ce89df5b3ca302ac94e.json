@@ -1,0 +1,12 @@
+{
+  "inputs": "2120b9f26f35bb91a703919d28f8d827bdc8af57472b075f4de036392504ee8e",
+  "decision": "approved",
+  "reviewer": "jondev",
+  "source": "Claude project thread decision card cmsg_01NbGD6GheNhyKf5FUi2f9v4J9zTWVuTMTrgbbt4GuYNPb",
+  "reason": "Approved story and 11 evals; start with slice 1 due checks",
+  "relay": {
+    "words": "Chose \"Approve, start with due checks\" on the decision card asking \"Approve this story and its 11 evals so I can start building?\"",
+    "where": "Claude project thread (decision card tap), 2026-12-05T20:32:25Z",
+    "sha256": "8e3e1eb3007af89b823b7a4162d9c84d40bb1a32ca7299f497304135f7b24a5e"
+  }
+}

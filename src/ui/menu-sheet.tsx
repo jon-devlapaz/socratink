@@ -82,8 +82,10 @@ type MenuProps = {
 	onMap?: () => void;
 	/** The map has not been opened yet. */
 	newMap?: boolean;
-	/** Set only while skill maps are on. */
+	/** Set only while skill maps are on: opens every map when this conversation has none yet. */
 	onMaps?: () => void;
+	/** Set only when this conversation has a skill map: the learner's own words on it (#395). */
+	onJournal?: () => void;
 	onFeedback?: () => void;
 };
 
@@ -124,13 +126,14 @@ export function MenuSheet(props: MenuProps) {
 	);
 }
 
-function MenuActions({
+export function MenuActions({
 	startOverDisabled,
 	onStartOver,
 	onHistory,
 	onMap,
 	newMap,
 	onMaps,
+	onJournal,
 	onFeedback,
 	onClose,
 }: MenuProps) {
@@ -163,9 +166,11 @@ function MenuActions({
 					</svg>
 					History
 				</Button>
-				{onMap && (
+				{/* One Map entry (UX dogfood item 5): this conversation's map when there is one, else every map.
+				 * The map page links to the others, so the menu keeps the same orbs in the same places. */}
+				{(onMap || onMaps) && (
 					<Button id="map-trigger" type="button" variant="ghost" aria-haspopup="dialog" data-new-map={newMap || undefined}
-						aria-label={newMap ? 'Map, new' : undefined} onClick={onMap}>
+						aria-label={newMap ? 'Map, new' : undefined} onClick={onMap ?? onMaps}>
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<circle cx="12" cy="5.5" r="2" />
 							<circle cx="7" cy="18.5" r="2" />
@@ -173,14 +178,6 @@ function MenuActions({
 							<path d="M11 7.3 8 16.7M13 7.3l3 9.4" />
 						</svg>
 						Map
-					</Button>
-				)}
-				{onMaps && (
-					<Button id="maps-trigger" type="button" variant="ghost" aria-haspopup="dialog" onClick={onMaps}>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<path d="M4 6.5 9 4.5l6 2 5-2v13l-5 2-6-2-5 2zM9 4.5v13M15 6.5v13" />
-						</svg>
-						Your maps
 					</Button>
 				)}
 				{onFeedback && (
@@ -195,6 +192,15 @@ function MenuActions({
 							<path d="M20 5H4v12h4v3l4-3h8zM8 9h8m-8 4h5" />
 						</svg>
 						Feedback
+					</Button>
+				)}
+				{/* Last, so the orbs before it keep their places when a conversation has no map (UX dogfood item 5). */}
+				{onJournal && (
+					<Button id="journal-trigger" type="button" variant="ghost" aria-haspopup="dialog" onClick={onJournal}>
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M6 4.5h10.5a1.5 1.5 0 0 1 1.5 1.5v13.5H7.5A1.5 1.5 0 0 1 6 18zM6 18a1.5 1.5 0 0 1 1.5-1.5H18M9.5 8.5h5M9.5 11.5h3" />
+						</svg>
+						Journal
 					</Button>
 				)}
 			</nav>

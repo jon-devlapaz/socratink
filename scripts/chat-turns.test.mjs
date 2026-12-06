@@ -5,6 +5,8 @@ import {
 	displayedAssistantTurn,
 	displayedLearnerTurn,
 	groupEarlierSteps,
+	hintRequestText,
+	offersHint,
 	questionsWithDrafts,
 	keepsQuestionDraft,
 	splitCurrentTurns,
@@ -443,6 +445,20 @@ test('splits the latest learner and closing reply into the current beat', () => 
 	});
 });
 
+test('a hint keeps the open question in the current beat', () => {
+	const turns = [
+		{ role: 'You', text: 'Earlier learner turn' },
+		{ role: 'Assistant', text: 'Out of 1,000 students, 3% have an allergy. What share of all students is flagged?' },
+		{ role: 'You', text: 'Can I get a hint?' },
+		{ role: 'Assistant', text: 'Hint: look for a number that is not about flagged students only.' },
+	];
+	assert.deepEqual(splitCurrentTurns(turns), { earlier: turns.slice(0, 1), current: turns.slice(1) });
+	const again = [...turns, { role: 'You', text: 'Can I get a hint?' }, { role: 'Assistant', text: 'Second hint.' }];
+	assert.deepEqual(splitCurrentTurns(again), { earlier: again.slice(0, 1), current: again.slice(1) });
+	const answered = [...turns, { role: 'You', text: '3%' }, { role: 'Assistant', text: 'Right. Next question?' }];
+	assert.deepEqual(splitCurrentTurns(answered), { earlier: answered.slice(0, 4), current: answered.slice(4) });
+});
+
 test('groups earlier turns into learner-started steps', () => {
 	const opening = { role: 'Assistant', text: 'Welcome' };
 	const asked = { role: 'You', text: 'Earlier learner turn' };
@@ -658,4 +674,26 @@ test('retries dedupe only when they used the same button on the same card', () =
 		messages: [help('one', 'card-1'), help('two', 'card-2'), help('three', 'card-2')],
 	});
 	assert.deepEqual(turns.map(turn => turn.cardHelp.sourceId), ['card-1', 'card-2']);
+});
+
+// UX dogfood item 4: free-text turns had no Hint. It waits for one attempt, so retrieval comes first.
+test('Hint waits for an attempt on a free-text question', () => {
+	const you = (text) => ({ role: 'You', text });
+	const tutor = (text, extra = {}) => ({ role: 'Assistant', text, ...extra });
+	const opened = [you('why tides happen'), tutor('What pulls on the ocean?')];
+	assert.equal(offersHint(opened), false, 'the opening question is the learner\'s to try');
+	const tried = [...opened, you('the wind'), tutor('Not quite. What is overhead at high tide?')];
+	assert.equal(offersHint(tried), true);
+	assert.equal(offersHint([...opened, you('the wind'), tutor('What is overhead at high tide?**')]), true);
+	assert.equal(offersHint([...tried.slice(0, -1), tutor('Right, the Moon. Next we look at the Sun.')]), false,
+		'no question waits');
+	assert.equal(offersHint([...tried.slice(0, -1), tutor('Think of the Moon. Which way does it pull?',
+		{ reveal: { kind: 'hint' } })]), false, 'help was just given');
+	assert.equal(offersHint([...tried.slice(0, -1), tutor('Pick one.', { questionnaire })]), false,
+		'a card has its own Hint');
+	assert.equal(offersHint([...tried, you('the Moon')]), false, 'the tutor has the turn');
+	const steered = [you('why tides happen'), you('[steering] slower'), tutor('What pulls on the ocean?')];
+	assert.equal(offersHint(steered.map((turn) => turn.text.startsWith('[') ? { ...turn, learnerKind: 'steering' } : turn)),
+		false, 'a steering control is not an attempt');
+	assert.equal(hintRequestText, 'Can I get a hint?');
 });

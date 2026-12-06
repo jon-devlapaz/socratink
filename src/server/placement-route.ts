@@ -1,0 +1,101 @@
+import type { Hono } from 'hono';
+import { appConfig } from '../config/app.config.ts';
+import { learnerMessageLengthError } from '../config/chat-message.ts';
+import { isTutor, type Tutor } from '../config/chat-model.ts';
+import { userIdFromConversationId } from '../config/session.ts';
+import { curatedAtHome, curatedLibrary, placementRooms, type Curated } from '../learning/curated-maps.ts';
+import { gradePlacement, placementMark } from '../learning/placement.ts';
+import type { Complete } from '../learning/skill-map-grader.ts';
+import type { SkillMap } from '../learning/skill-map.ts';
+import { roomOpening } from './room-start.ts';
+import type { SkillMapStore } from './skill-map-store.ts';
+
+/** The library and placement for curated maps (SOCRATINK_CURATED_MAPS=1). Code owns placement: the
+ * page asks each fixed question, and this route grades the answer and stores it as a placement check
+ * on the learner's own copy of the map. The tutor is not in the loop until the learner begins a room. */
+
+/** `GET /api/library`: the curated maps Home lists. The same for every learner, and it holds no answers. */
+export function mountLibraryRoute(app: Hono) {
+	app.get(appConfig.libraryPath, (c) => c.json({ library: curatedLibrary() }));
+}
+
+/** A learner waits on this, so a slow grade gives up well before the model call's own 60 s limit. */
+const gradeWithinMs = 20_000;
+
+type PlacementOptions = {
+	store: SkillMapStore;
+	/** The model that would answer in this conversation, for the tutor the learner picked: learner text goes nowhere else. */
+	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete; model: string }>;
+	gradeWithinMs?: number;
+	now?: () => Date;
+};
+
+/** `POST <chat path>/:id/placement`, where `:id` is the learner's home conversation for a curated map
+ * (curatedHomeId). It saves the map there if it is not saved yet. With a `roomId`, it also grades the
+ * `answer` to that room's first fixed check (`dontKnow: true` or no answer records "I don't know") and
+ * stores the placement check. The reply is the room's mark; `unchecked` means no grade came back, and
+ * the learner goes on all the same. The chat router's session check has confirmed `:id` is this learner's. */
+export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
+	const { store } = options;
+	/** `GET <chat path>/:id/opening`: what a conversation begun at a curated room shows before the learner
+	 * says anything (room-start.ts). 404 for any other conversation. */
+	app.get('/:id/opening', async (c) => {
+		c.header('Cache-Control', 'no-store');
+		const opening = await roomOpening(store, c.req.param('id'));
+		return opening ? c.json({ opening }) : c.json({ error: { type: 'not-found', message: 'This conversation has no room opening.' } }, 404);
+	});
+	app.post('/:id/placement', async (c) => {
+		c.header('Cache-Control', 'no-store');
+		const id = c.req.param('id');
+		const owner = userIdFromConversationId(id);
+		const curated = curatedAtHome(id);
+		const body = await c.req.json().catch(() => undefined) as { roomId?: unknown; answer?: unknown; dontKnow?: unknown; tutor?: unknown } | undefined;
+		if (!owner || !curated || !body || typeof body !== 'object') return invalid(c, 'Name a map from the library.');
+		// A conversation started from a map room, or one with another map, keeps what it has.
+		const existing = await store.latestMap(id, [owner]);
+		if (await store.linkedRoom(id, [owner]) || (existing && !sameTopic(existing, curated.map))) {
+			return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
+		}
+		const map = await savedMap(store, id, owner, curated);
+		if (body.roomId === undefined) return c.json({ saved: true });
+		const room = curated.map.rooms.slice(0, placementRooms).find((entry) => entry.id === body.roomId);
+		const answer = body.dontKnow === true ? '' : typeof body.answer === 'string' ? body.answer : undefined;
+		if (!room || answer === undefined) return invalid(c, 'Answer one of the placement questions.');
+		if (body.tutor !== undefined && !isTutor(body.tutor)) return invalid(c, 'Unknown tutor.');
+		const tooLong = learnerMessageLengthError(answer);
+		if (tooLong) return invalid(c, tooLong);
+		const at = (options.now?.() ?? new Date()).toISOString();
+		const graded = (async () => {
+			const { complete, model } = await options.modelFor(id, body.tutor as Tutor | undefined);
+			return gradePlacement(complete, { map, checks: await store.checks(id, [owner]), roomId: room.id,
+				check: curated.checks.get(room.id)![0]!, answer, at, model });
+		})();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, options.gradeWithinMs ?? gradeWithinMs, undefined); });
+		// A failed, rejected or slow grade leaves the room not checked. It never fails the request.
+		const check = await Promise.race([graded.catch(() => undefined), late]).finally(() => clearTimeout(timer));
+		if (check) await store.recordCheck(id, check);
+		return c.json({ mark: placementMark(check) });
+	});
+}
+
+/** The learner's copy of the curated map, saved on first use. A copy from an older edition of the
+ * curated file is replaced by a new version, so its checks stay. */
+async function savedMap(store: SkillMapStore, id: string, owner: string, curated: Curated) {
+	const saved = await store.latestMap(id, [owner]);
+	const same = saved && JSON.stringify({ ...saved, version: 0 }) === JSON.stringify({ ...curated.map, version: 0 });
+	if (same) return saved;
+	const map = { ...curated.map, version: saved ? saved.version + 1 : curated.map.version };
+	await store.saveMap(id, map);
+	return await store.latestMap(id, [owner]) ?? map;
+}
+
+/** An older edition of a curated map keeps its goal sentence or its goal room. */
+function sameTopic(saved: SkillMap, curated: SkillMap) {
+	const goalRoom = (map: SkillMap) => map.rooms.find((room) => room.goal)?.id;
+	return saved.goal === curated.goal || goalRoom(saved) === goalRoom(curated);
+}
+
+function invalid(c: { json: (body: unknown, status: 400) => Response }, message: string) {
+	return c.json({ error: { type: 'invalid', message } }, 400);
+}
