@@ -60,7 +60,7 @@ export function credentialRejected(detail: string | undefined): boolean {
 	return /provider status (?:401|403)\b/u.test(detail ?? '');
 }
 
-type ProbeTarget = { baseUrl?: string; modelId: string; apiKey?: string };
+type ProbeTarget = { baseUrl?: string; modelId: string; apiKey?: string; api?: string; reasoningEffort?: string };
 
 /** One tiny request to the chosen model before a paid run (32 tokens, so a reasoning model can still answer, with one tool). A route that cannot
  * answer (an expired or missing credential, a router with no usable provider key,
@@ -70,12 +70,18 @@ export async function modelRouteProblem(target: ProbeTarget, request: typeof fet
 	if (!target.baseUrl) return `The model route has no base URL for ${target.modelId}.`;
 	let response: Response;
 	try {
-		response = await request(`${target.baseUrl.replace(/\/$/u, '')}/chat/completions`, {
+		// The tutor calls tools, so a route that cannot must fail here too. The Responses route (gpt-6 models)
+		// refuses chat completions, so it is probed on /responses, the call the tutor makes.
+		const responses = target.api === 'openai-responses';
+		const tool = { name: 'route_check', description: 'Not used.', parameters: { type: 'object', properties: {} } };
+		const body = responses
+			? { model: target.modelId, input: 'Reply with OK.', max_output_tokens: 64, stream: false, tools: [{ type: 'function', ...tool }],
+				...(target.reasoningEffort ? { reasoning: { effort: target.reasoningEffort } } : {}) }
+			: { model: target.modelId, messages: [{ role: 'user', content: 'Reply with OK.' }], max_tokens: 32, stream: false, tools: [{ type: 'function', function: tool }] };
+		response = await request(`${target.baseUrl.replace(/\/$/u, '')}/${responses ? 'responses' : 'chat/completions'}`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json', ...(target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {}) },
-			body: JSON.stringify({ model: target.modelId, messages: [{ role: 'user', content: 'Reply with OK.' }], max_tokens: 32, stream: false,
-				// The tutor calls tools, so a route that cannot must fail here too.
-				tools: [{ type: 'function', function: { name: 'route_check', description: 'Not used.', parameters: { type: 'object', properties: {} } } }] }),
+			body: JSON.stringify(body),
 			signal: AbortSignal.timeout(60_000),
 		});
 	} catch (error) {

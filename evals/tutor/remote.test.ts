@@ -11,10 +11,12 @@ import { dispatchArgs, gitIn, refProblem } from './remote.ts';
 // run compares a ref with itself.
 test('the workflow inputs are separate arguments, bounded and checked before anything starts', () => {
 	assert.deepEqual(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: 'main', only: 'a,b', runs: '3' }),
-		['workflow', 'run', 'tutor-eval.yml', '--ref', 'main', '-f', 'suite=tutor', '-f', 'ref=fix', '-f', 'compare=main', '-f', 'only=a,b', '-f', 'runs=3']);
+		['workflow', 'run', 'tutor-eval.yml', '--ref', 'main', '-f', 'suite=tutor', '-f', 'ref=fix', '-f', 'compare=main', '-f', 'only=a,b', '-f', 'runs=3', '-f', 'tutor=sol']);
 	assert.equal(dispatchArgs({ suite: 'skill-map-gold', ref: 'fix', compare: '', only: 'all', runs: '3' })[6], 'suite=skill-map-gold');
 	assert.equal(dispatchArgs({ suite: 'skill-map-early', ref: 'fix', compare: '', only: 'all', runs: '3' })[6], 'suite=skill-map-early');
-	assert.equal(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: ' ', runs: '1' }).at(-3), 'only=all');
+	assert.equal(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: ' ', runs: '1' }).at(-5), 'only=all');
+	assert.equal(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', tutor: 'gateway' }).at(-1), 'tutor=gateway');
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', tutor: 'astra' }), /sol or gateway/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '9' }), /1 to 5/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'main', compare: 'main', only: 'all', runs: '3' }), /must differ/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: ' ', compare: '', only: 'all', runs: '3' }), /--ref/);
