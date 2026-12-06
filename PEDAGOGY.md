@@ -92,6 +92,38 @@ if the score moves. Ask Jon before a paid run. Expect small gains: in
 experiments, human tutoring raises scores by about 0.3 standard deviations
 (Nickow, Oreopoulos and Quan 2020).
 
+## Candidate rules
+
+A candidate is not settled. It moves to Rules only if a paired run against
+main keeps it (see "How a teaching change lands").
+
+9. **Study the miss** (**Mixed**).
+
+   > When a wrong answer comes from a model the learner holds, not a guess or
+   > "I don't know", the tutor does not only correct it. First it asks the
+   > learner to run their own model on a case where it fails. When the right
+   > idea is clear, it asks the learner to say in their own words what was
+   > wrong with their first answer, before the next idea. Ask for the steps
+   > the learner took, never "why did you think that?". This is the one
+   > question for that turn, and it is the narrower question after a first
+   > miss. It adds at most one turn per idea. Skip it after a miss with no
+   > footing (rule 3 teaches) and after a Hint press.
+
+   Explaining why wrong answers are wrong, as well as why right ones are
+   right, beat explaining only right ones (Siegler 2002; Durkin and
+   Rittle-Johnson 2012). Prompts to self-explain help, g = 0.55 across 64
+   reports (Bisra et al. 2018). Texts that name a misconception and refute it
+   beat texts that do not, g = 0.41 (Schroeder and Kucera 2022). Training
+   that invites errors beat training that avoids them, d = 0.44, and
+   d = 0.80 on tasks unlike the training (Keith and Frese 2008). Errors held
+   with high confidence are corrected most readily, when feedback follows
+   (Metcalfe 2017). Limits: learners with low prior knowledge learned better
+   from correct examples only (Große and Renkl 2007), so this is for misses
+   with footing. Most studies use errors in worked examples, not the
+   learner's own errors in a chat. People report the causes of their own
+   choices poorly (Nisbett and Wilson 1977), so the tutor asks for steps, not
+   reasons. The exact move is a **product rule** until our eval tests it.
+
 ## Open questions
 
 - **Teach first or ask first** (**Mixed**). Problem solving before
@@ -99,33 +131,6 @@ experiments, human tutoring raises scores by about 0.3 standard deviations
   Kapur 2021). For ideas with many connected parts, teaching first won
   (Ashman, Kalyuga and Sweller 2020).
 - How strictly code, not the model, chooses teach or ask on a turn.
-- **Study the miss** (candidate rule 9, **Mixed**). Proposed wording, kept
-  here until a paired run decides it:
-
-  > When a wrong answer comes from a model the learner holds, not a guess or
-  > "I don't know", the tutor does not only correct it. First it asks the
-  > learner to run their own model on a case where it fails. When the right
-  > idea is clear, it asks the learner to say in their own words what was
-  > wrong with their first answer, before the next idea. Ask for the steps
-  > the learner took, never "why did you think that?". This is the one
-  > question for that turn, and it is the narrower question after a first
-  > miss. It adds at most one turn per idea. Skip it after a miss with no
-  > footing (rule 3 teaches) and after a Hint press.
-
-  Explaining why wrong answers are wrong, as well as why right ones are
-  right, beat explaining only right ones (Siegler 2002; Durkin and
-  Rittle-Johnson 2012). Prompts to self-explain help, g = 0.55 across 64
-  reports (Bisra et al. 2018). Texts that name a misconception and refute it
-  beat texts that do not, g = 0.41 (Schroeder and Kucera 2022). Training
-  that invites errors beat training that avoids them, d = 0.44, and
-  d = 0.80 on tasks unlike the training (Keith and Frese 2008). Errors held
-  with high confidence are corrected most readily, when feedback follows
-  (Metcalfe 2017). Limits: learners with low prior knowledge learned better
-  from correct examples only (Große and Renkl 2007), so this is for misses
-  with footing. Most studies use errors in worked examples, not the
-  learner's own errors in a chat. People report the causes of their own
-  choices poorly (Nisbett and Wilson 1977), so the tutor asks for steps, not
-  reasons. The exact move is a **product rule** until our eval tests it.
 
 ## References
 
