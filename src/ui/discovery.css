@@ -12,9 +12,15 @@
 	display: none;
 }
 
-/* A learner who saw the library last time waits for it and never sees the plain Home first (index.html). */
+/* Home waits for the library on paper (index.html) instead of showing the plain Home and swapping.
+ * The wait ends by itself after 3 s, so a page whose script never loads still shows Home. */
 html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	visibility: hidden;
+	animation: library-wait-ends 0s 3s forwards;
+}
+
+@keyframes library-wait-ends {
+	to { visibility: visible; }
 }
 
 .conversation-empty.discovery-on :is(.intro, .intro-starters) {

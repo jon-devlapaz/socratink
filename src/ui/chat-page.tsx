@@ -18,7 +18,7 @@ import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedChatDraft } from './client/chat-draft.ts';
-import { fetchLibrary, saveCuratedMap, showPlainHome } from './client/discovery.ts';
+import { fetchLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
@@ -101,7 +101,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			return () => clearTimeout(shown);
 		}
 		// With the library off there is nothing to ask for: Home shows as it is.
-		if (!session.user.library) { showPlainHome(); return; }
+		if (!session.user.library) { showHomeWithoutLibrary(); return; }
 		let active = true;
 		void fetchLibrary().then((found) => { if (active) setLibrary(found); });
 		return () => { active = false; };
