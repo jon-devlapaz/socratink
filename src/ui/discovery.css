@@ -185,7 +185,13 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding-inline-end: var(--conversation-text-inset);
+	/* The ghost pill's label (1.1rem padding and a 1px border in, buttons.css) lands on the text line,
+	 * and the pager ends on the trail's last room. */
+	padding-inline: calc(var(--conversation-text-inset) - 1.1rem - 1px) var(--conversation-text-inset);
+}
+
+.discovery-deck-row > .discovery-quiet {
+	margin-inline-start: 0;
 }
 
 .discovery-pager {
@@ -605,6 +611,19 @@ li:first-child > .discovery-divider {
 	.discovery-actions .discovery-primary {
 		min-width: 17rem;
 		margin-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
+	}
+
+	/* The library sits over the composer: Start's box shares the composer's box line, not the text line. */
+	.discovery-deck-actions {
+		padding-inline-start: 0;
+	}
+
+	.discovery-deck-row {
+		align-self: stretch;
+	}
+
+	.discovery-deck-actions .discovery-primary {
+		margin-inline-start: 0;
 	}
 
 	.discovery-note {
