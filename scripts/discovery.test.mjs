@@ -16,7 +16,8 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // the room (founder, 2026-12-06: "it just puts a prompt in the box"); Home stays blank when the
 // library hangs or the session fails; words typed during the hold land on the next question; focus
 // leaves the result headline when grades land; Back drops the learner's answers; the Begin button
-// is below the fold on a phone; long answers push the third writing field off a phone screen.
+// is below the fold on a phone; long answers push the third writing field off a phone screen; a first
+// visit shows the plain Home and then swaps the whole page for the library.
 // The fast check runs three stages at once, and each step here loads a page from Vite.
 const expect = baseExpect.configure({ timeout: 15_000 });
 const userId = 'discovery-test';
@@ -89,7 +90,7 @@ async function openApp(t, { motion = false, library = true, remembered = false, 
 	t.after(() => assert.deepEqual(errors, []));
 	await page.goto(origin);
 	if (session === true) await expect(page.locator('#message')).toBeEnabled();
-	return { page, posts };
+	return { page, posts, context, origin };
 }
 
 /** The library shows one question at a time: flip to the one asked for, then press Start. */
@@ -330,6 +331,35 @@ for (const [name, options] of [['the library does not answer', { library: 'hangs
 		assert.equal(await page.locator('.discovery').count(), 0);
 	});
 }
+
+test('a first visit waits on blank paper for the library, and never shows the plain Home before it', async (t) => {
+	const { page } = await openApp(t, { library: 'hangs' });
+	assert.equal(await page.evaluate(() => document.documentElement.dataset.library), 'on', 'a first visit waits too');
+	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
+	// The library never answers, so Home shows as it is once the wait ends.
+	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
+});
+
+test('with curated maps off, the browser remembers it, so the next visit shows Home at once', async (t) => {
+	const { page, context, origin } = await openApp(t, { library: false });
+	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
+	assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.libraryStorageKey), '');
+	const next = await context.newPage();
+	await next.goto(origin, { waitUntil: 'commit' });
+	await next.waitForFunction(() => document.body);
+	assert.equal(await next.evaluate(() => document.documentElement.dataset.library), undefined);
+	await next.close();
+});
+
+test('History opens as a page on paper: a fade with no zoom and no dark overlay', async (t) => {
+	const { page } = await openApp(t, { library: false, motion: true, viewport: { width: 1440, height: 900 } });
+	await page.locator('#menu-trigger').click();
+	await page.locator('#history-trigger').click();
+	const dialog = page.locator('#history-dialog');
+	await expect(dialog).toBeVisible();
+	assert.equal(await dialog.evaluate((node) => getComputedStyle(node).getPropertyValue('--tw-enter-scale').trim()), '1');
+	assert.equal(await page.locator('[data-slot="dialog-overlay"]').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
+});
 
 test('on a phone, long answers never push the next writing field off the screen', async (t) => {
 	const { page } = await openApp(t);

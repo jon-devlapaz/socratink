@@ -20,7 +20,13 @@ export async function fetchLibrary(): Promise<LibraryEntry[]> {
 	return library;
 }
 
-/** Ends the wait for the library that index.html starts for a learner who saw it last time. */
+/** The session says the library is off: show Home now, and remember it so the next visit does not wait. */
+export function showHomeWithoutLibrary() {
+	writeBrowserStorage(appConfig.libraryStorageKey, '');
+	showPlainHome();
+}
+
+/** Ends the wait for the library that index.html starts unless this browser knows the library is off. */
 export function showPlainHome() {
 	delete document.documentElement.dataset.library;
 }

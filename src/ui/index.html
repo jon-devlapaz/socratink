@@ -31,9 +31,10 @@
 			})();
 		</script>
 		<script>
-			// A learner who saw the library last time waits for it, and never sees the plain Home first.
+			// Home waits for the library unless this browser last heard it is off ('' stored), so neither a
+			// first visit nor a return shows the plain Home and then swaps the whole page.
 			try {
-				if (localStorage.getItem('%SOCRATINK_LIBRARY_STORAGE_KEY%') === '1') document.documentElement.dataset.library = 'on';
+				if (localStorage.getItem('%SOCRATINK_LIBRARY_STORAGE_KEY%') !== '') document.documentElement.dataset.library = 'on';
 			} catch {}
 		</script>
 	</head>
