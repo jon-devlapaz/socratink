@@ -211,15 +211,16 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	width: 9px;
 	height: 9px;
 	margin-top: calc(0.7875rem * var(--type-scale, 1) - 4.5px);
-	border: 1px solid var(--muted);
+	border: 1.5px solid var(--muted);
 	border-radius: 50%;
+	box-sizing: border-box;
 }
 
 .discovery-mark[data-goal] {
 	border-radius: 1px;
 }
 
-/* A mark lands when its grade arrives: full for solid, half for partly, open for new. */
+/* A mark lands when its grade arrives: full for solid, half for partly, open for new, as on the map page. */
 .discovery-mark[data-mark] {
 	border-color: var(--ink);
 	animation: discovery-mark-in 500ms var(--spring-pop) both;
@@ -234,7 +235,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-mark[data-mark='unchecked'] {
-	border-style: dashed;
 	border-color: var(--quiet);
 }
 
@@ -339,14 +339,15 @@ li:first-child > .discovery-divider {
 }
 
 .discovery-actions .discovery-quiet {
+	align-self: flex-start;
 	min-height: 44px;
+	margin-inline-start: 0.15rem;
 }
 
 /* What the forward action costs, right under it. */
 .discovery-note {
 	margin: 0.5rem 0 0.25rem;
 	padding-inline: var(--conversation-text-inset);
-	text-align: center;
 }
 
 /* A long course title stays a caption: two lines at most. */
@@ -454,6 +455,10 @@ li:first-child > .discovery-divider {
 		padding-inline-start: 0.15rem;
 	}
 
+	.discovery-actions .discovery-quiet {
+		margin-inline-start: 0;
+	}
+
 	.discovery-actions .discovery-primary {
 		min-width: 17rem;
 		margin-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
@@ -461,7 +466,6 @@ li:first-child > .discovery-divider {
 
 	.discovery-note {
 		padding-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
-		text-align: start;
 	}
 }
 
