@@ -104,40 +104,40 @@ experiments, human tutoring raises scores by about 0.3 standard deviations
 
 - Aleven, Stahl, Schworm, Fischer, Wallace (2003). Help seeking and help
   design in interactive learning environments. *Review of Educational
-  Research* 73(3).
+  Research* 73(3). [doi:10.3102/00346543073003277](https://doi.org/10.3102/00346543073003277)
 - Ashman, Kalyuga, Sweller (2020). Problem-solving or explicit
   instruction: which should go first when element interactivity is high?
-  *Educational Psychology Review* 32(1).
+  *Educational Psychology Review* 32(1). [doi:10.1007/s10648-019-09500-5](https://doi.org/10.1007/s10648-019-09500-5)
 - Bastani et al. (2025). Generative AI without guardrails can harm learning.
-  *PNAS* 122(26).
+  *PNAS* 122(26). [doi:10.1073/pnas.2422633122](https://doi.org/10.1073/pnas.2422633122)
 - Cepeda, Pashler, Vul, Wixted, Rohrer (2006). Distributed practice in
-  verbal recall tasks. *Psychological Bulletin* 132(3).
+  verbal recall tasks. *Psychological Bulletin* 132(3). [doi:10.1037/0033-2909.132.3.354](https://doi.org/10.1037/0033-2909.132.3.354)
 - Chi, Siler, Jeong, Yamauchi, Hausmann (2001). Learning from human
-  tutoring. *Cognitive Science* 25(4).
+  tutoring. *Cognitive Science* 25(4). [doi:10.1016/S0364-0213(01)00044-1](https://doi.org/10.1016/S0364-0213%2801%2900044-1)
 - Dunlosky, Rawson, Marsh, Nathan, Willingham (2013). Improving students'
   learning with effective learning techniques. *Psychological Science in the
-  Public Interest* 14(1).
+  Public Interest* 14(1). [doi:10.1177/1529100612453266](https://doi.org/10.1177/1529100612453266)
 - Hattie, Timperley (2007). The power of feedback. *Review of Educational
-  Research* 77(1).
+  Research* 77(1). [doi:10.3102/003465430298487](https://doi.org/10.3102/003465430298487)
 - Kalyuga, Ayres, Chandler, Sweller (2003). The expertise reversal effect.
-  *Educational Psychologist* 38(1).
+  *Educational Psychologist* 38(1). [doi:10.1207/s15326985ep3801_4](https://doi.org/10.1207/s15326985ep3801_4)
 - Kluger, DeNisi (1996). The effects of feedback interventions on
-  performance. *Psychological Bulletin* 119(2).
-- Mayer (2009). *Multimedia Learning*, 2nd ed. Cambridge University Press.
+  performance. *Psychological Bulletin* 119(2). [doi:10.1037/0033-2909.119.2.254](https://doi.org/10.1037/0033-2909.119.2.254)
+- Mayer (2009). *Multimedia Learning*, 2nd ed. Cambridge University Press. [doi:10.1017/CBO9780511811678](https://doi.org/10.1017/CBO9780511811678)
 - Nickow, Oreopoulos, Quan (2020). The impressive effects of tutoring on
   PreK-12 learning. NBER Working Paper 27476 (0.37 SD; a later revision
-  reports 0.29 SD).
+  reports 0.29 SD). [nber.org/papers/w27476](https://www.nber.org/papers/w27476)
 - Pashler, McDaniel, Rohrer, Bjork (2008). Learning styles: concepts and
-  evidence. *Psychological Science in the Public Interest* 9(3).
+  evidence. *Psychological Science in the Public Interest* 9(3). [doi:10.1111/j.1539-6053.2009.01038.x](https://doi.org/10.1111/j.1539-6053.2009.01038.x)
 - Person, Graesser, Magliano, Kreuz (1994). Inferring what the student knows
-  in one-to-one tutoring. *Learning and Individual Differences* 6(2).
+  in one-to-one tutoring. *Learning and Individual Differences* 6(2). [doi:10.1016/1041-6080(94)90010-8](https://doi.org/10.1016/1041-6080%2894%2990010-8)
 - Roediger, Karpicke (2006). Test-enhanced learning. *Psychological Science*
-  17(3).
+  17(3). [doi:10.1111/j.1467-9280.2006.01693.x](https://doi.org/10.1111/j.1467-9280.2006.01693.x)
 - Rogowsky, Calhoun, Tallal (2015). Matching learning style to instructional
-  method. *Journal of Educational Psychology*, doi 10.1037/a0037478.
+  method. *Journal of Educational Psychology*. [doi:10.1037/a0037478](https://doi.org/10.1037/a0037478)
 - Rowland (2014). The effect of testing versus restudy on retention.
-  *Psychological Bulletin* 140(6).
+  *Psychological Bulletin* 140(6). [doi:10.1037/a0037559](https://doi.org/10.1037/a0037559)
 - Sinha, Kapur (2021). When problem solving followed by instruction works.
-  *Review of Educational Research* 91(5).
+  *Review of Educational Research* 91(5). [doi:10.3102/00346543211019105](https://doi.org/10.3102/00346543211019105)
 - Soderstrom, Bjork (2015). Learning versus performance. *Perspectives on
-  Psychological Science* 10(2).
+  Psychological Science* 10(2). [doi:10.1177/1745691615569000](https://doi.org/10.1177/1745691615569000)
