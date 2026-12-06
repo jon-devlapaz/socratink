@@ -12,7 +12,8 @@ import { resolveChatModel } from '../../src/inference/operator.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { runEval, summarize } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
-import { runCounts } from './ci.ts';
+import { passAllRuns, runCounts, scenarioRuns } from './ci.ts';
+import { provenance } from './provenance.ts';
 
 const { values } = parseArgs({ options: {
 	live: { type: 'boolean', default: false },
@@ -76,9 +77,13 @@ console.log('\nRuns (a check is clean in a run when it never failed there)');
 for (const [check, counts] of Object.entries(runCounts(results))) {
 	console.log(`${check.padEnd(26)} ${String(counts.pass).padStart(4)}  ${String(counts.fail).padStart(4)}  ${String(counts.skip).padStart(4)}`);
 }
+const byScenario = scenarioRuns(results);
+const { scenarios: scenarioCount, allClean } = passAllRuns(byScenario);
+console.log(`\nScenarios (clean runs / runs). pass^k: ${allClean} of ${scenarioCount} clean on every run`);
+for (const [name, { clean, runs: total }] of Object.entries(byScenario)) console.log(`${name.padEnd(32)} ${clean} / ${total}`);
 await mkdir('.cache/tutor-eval', { recursive: true });
 const file = `.cache/tutor-eval/${started.toISOString().replace(/[:.]/g, '-')}.json`;
-await writeFile(file, JSON.stringify({ model: config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], startedAt: started.toISOString(),
+await writeFile(file, JSON.stringify({ model: config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], ...provenance(), startedAt: started.toISOString(),
 	runs, summary, results }, null, 2));
 console.log(`\nTranscripts and results: ${file}`);
 console.log('A pass shows the rule held in these synthetic runs only. It does not establish learning effectiveness.');

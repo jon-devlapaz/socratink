@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { markdownSummary, runCounts, maxRuns, parseRuns, planScenarios, scenarioNames } from './ci.ts';
+import { markdownSummary, passAllRuns, runCounts, maxRuns, parseRuns, planScenarios, scenarioNames, scenarioRuns } from './ci.ts';
 
 // Failure cases: a ref under test lacks a named scenario and the run fails late,
 // "all" runs scenarios one ref cannot run, an unbounded --runs, and a summary
@@ -57,4 +57,26 @@ test('runs count each check once per run, so many replies in one conversation ar
 	assert.match(text, /\| Runs \(clean \/ failed\) \| candidate \| old \|\n\|---\|---\|---\|\n\| all checks \| 1 \/ 1 \| – \|/);
 	assert.match(text, /\| one-question \| 1 \/ 1 \| – \|/);
 	assert.doesNotMatch(markdownSummary([{ label: 'x', file: { summary: { 'turn-completed': { pass: 1, fail: 0, skip: 0 } } } }]), /Runs \(clean/);
+});
+
+// Failure case: pooled per-check counts hide that one scenario failed every run while the
+// others were clean, and a reader cannot tell which commit or prompt a column measured.
+test('each scenario reports clean runs out of runs, worst first, under a pass^k line', () => {
+	const run = (scenario: string, n: number, failed: boolean) => ({ scenario, run: n,
+		checks: [{ check: 'one-question', status: failed ? 'fail' as const : 'pass' as const }, { check: 'hint-marked', status: 'skip' as const }] });
+	const results = [run('steady', 1, false), run('steady', 2, false), run('steady', 3, false),
+		run('flaky', 1, false), run('flaky', 2, true), run('flaky', 3, false),
+		run('broken', 1, true), run('broken', 2, true), run('broken', 3, true)];
+	const counts = scenarioRuns(results);
+	assert.deepEqual(counts, { steady: { clean: 3, runs: 3 }, flaky: { clean: 2, runs: 3 }, broken: { clean: 0, runs: 3 } });
+	assert.deepEqual(passAllRuns(counts), { scenarios: 3, allClean: 1 });
+	const base = [run('steady', 1, false), run('flaky', 1, false), run('broken', 1, false)];
+	const text = markdownSummary([
+		{ label: 'fix', file: { summary: { 'turn-completed': { pass: 9, fail: 0, skip: 0 } }, results, commit: 'abcdef1234567890', dirty: false, promptSha256: '0123456789abcdef0123' } },
+		{ label: 'main', file: { summary: { 'turn-completed': { pass: 3, fail: 0, skip: 0 } }, results: base, commit: '1111111222222', dirty: true } },
+	]);
+	assert.match(text, /\| \*\*pass\^k: scenarios clean on every run\*\* \| 1 \/ 3 \| 3 \/ 3 \|\n\| broken \| 0 \/ 3 \| 1 \/ 1 \|\n\| flaky \| 2 \/ 3 \| 1 \/ 1 \|\n\| steady \| 3 \/ 3 \| 1 \/ 1 \|/);
+	assert.match(text, /\| Commit \| abcdef1 \| 1111111 \(uncommitted changes\) \|/);
+	assert.match(text, /\| System prompt sha256 \| 0123456789ab \| – \|/);
+	assert.doesNotMatch(markdownSummary([{ label: 'old', file: { summary: { 'turn-completed': { pass: 1, fail: 0, skip: 0 } } } }]), /Scenario \(clean runs/);
 });
