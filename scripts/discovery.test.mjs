@@ -9,7 +9,8 @@ import { curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
 // The discovery start in a real browser, with the server's routes scripted. Failure cases: the library
-// shows while curated maps are off, or hides the composer; Send works on an empty answer; typed text
+// shows while curated maps are off, or hides the composer, or shows every question at once (founder,
+// 2026-12-06: "a big wall of text"); Send works on an empty answer; typed text
 // carries into the next question; fog stays on an answered room; a failed grade stops the learner or
 // reads as wrong; "Begin with" opens no room, or sends words in the learner's name instead of opening on
 // the room (founder, 2026-12-06: "it just puts a prompt in the box"); Home stays blank when the
@@ -23,7 +24,7 @@ const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
 /** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time. */
-async function openApp(t, { library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0,
+async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0,
 	grade = () => ({ json: { mark: 'solid' } }) } = {}) {
 	const server = await createServer({
 		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
@@ -37,7 +38,7 @@ async function openApp(t, { library = true, remembered = false, session = true, 
 	await listenOnFreePort(server);
 	browser = await chromium.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-	const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' });
+	const context = await browser.newContext({ viewport, reducedMotion: motion ? 'no-preference' : 'reduce', serviceWorkers: 'block' });
 	const posts = [];
 	const messages = [];
 	const settlements = [];
@@ -91,6 +92,15 @@ async function openApp(t, { library = true, remembered = false, session = true, 
 	return { page, posts };
 }
 
+/** The library shows one question at a time: flip to the one asked for, then press Start. */
+async function openTopic(page, hook) {
+	for (let flips = 0; !hook.test(await page.locator('.discovery-hook').innerText()); flips += 1) {
+		assert.ok(flips < 3, `no library question matches ${hook}`);
+		await page.getByRole('button', { name: 'Show me another' }).click();
+	}
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+}
+
 const fog = (page) => page.locator('.discovery-trail .discovery-room').evaluateAll((rooms) => rooms.map((room) => room.dataset.fog ?? 'clear'));
 
 test('with curated maps off, Home is the plain composer', async (t) => {
@@ -101,15 +111,36 @@ test('with curated maps off, Home is the plain composer', async (t) => {
 	assert.equal(await page.locator('#message').getAttribute('placeholder'), 'e.g. recursion, or why tides happen');
 });
 
-test('the library lists each question over the composer, which still starts any topic', async (t) => {
+test('the library shows one question at a time over the composer, which still starts any topic', async (t) => {
 	const { page, posts } = await openApp(t);
 	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
-	assert.deepEqual(await page.locator('.discovery-topic').allInnerTexts(), [
-		'How can a function solve a problem by calling itself?\nRecursion · Harvard CS50x',
-		'Why can a positive test still mean you are probably fine?\nBase rates and test results · Yale PSYC 110',
-		'Is the right act the one that makes the most people happy?\nUtilitarianism · Harvard Justice']);
-	for (const row of await page.locator('.discovery-topic').all()) assert.ok((await row.boundingBox()).height >= 44);
+	const card = page.locator('.discovery-card');
+	const seen = [];
+	for (let n = 0; n < 3; n += 1) {
+		await expect(card).toHaveCount(1);
+		seen.push(await card.locator('.discovery-field, .discovery-hook, .discovery-caption').evaluateAll((lines) => lines.map((line) => line.textContent)));
+		assert.equal(await card.getByRole('listitem').count(), 7);
+		await page.getByRole('button', { name: 'Show me another' }).click();
+	}
+	assert.deepEqual(seen, [
+		['Computer science', 'How can a function solve a problem by calling itself?', 'Recursion · Harvard CS50x'],
+		['Psychology', 'Why can a positive test still mean you are probably fine?', 'Base rates and test results · Yale PSYC 110'],
+		['Humanities', 'Is the right act the one that makes the most people happy?', 'Utilitarianism · Harvard Justice']]);
+	// The field reads first, at the top of the card.
+	assert.ok((await card.locator('.discovery-field').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
+	// Round again, and a swipe left flips too.
+	await expect(page.locator('.discovery-hook')).toHaveText(/How can a function/);
+	await expect(page.getByRole('button', { name: 'Show me another' })).toBeFocused();
+	const box = await card.boundingBox();
+	await page.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(box.x + 20, box.y + box.height / 2, { steps: 4 });
+	await page.mouse.up();
+	await expect(page.locator('.discovery-hook')).toHaveText(/Why can a positive test/);
+	const start = page.getByRole('button', { name: 'Start', exact: true });
+	assert.ok((await start.boundingBox()).height >= 44);
+	assert.equal(await start.getAttribute('aria-describedby'), 'discovery-hook-base-rates');
 	await expect(page.getByText('Or name your own')).toBeVisible();
 	const field = page.getByRole('textbox', { name: /Or name your own/ });
 	assert.equal(await field.evaluate((input) => getComputedStyle(input).fontSize), '16px');
@@ -119,11 +150,33 @@ test('the library lists each question over the composer, which still starts any 
 	assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
 });
 
+test('questions slide: the card leaves and the next comes in, and a short drag snaps back', async (t) => {
+	const { page } = await openApp(t, { motion: true });
+	const card = page.locator('.discovery-card');
+	const hook = page.locator('.discovery-hook');
+	const transform = () => card.evaluate((element) => element.style.transform);
+	await page.getByRole('button', { name: 'Show me another' }).click();
+	// Mid-flight the card is off its place, by transform only; then the next question settles on it.
+	assert.match(await transform(), /translate3d\(-?\d/);
+	await expect(hook).toHaveText(/Why can a positive test/);
+	await expect.poll(transform).toBe('');
+	await expect.poll(() => card.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
+	// A short slow drag is not a choice: the same question comes back.
+	const box = await card.boundingBox();
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	for (let x = 0; x <= 60; x += 6) { await page.mouse.move(box.x + box.width / 2 - x, box.y + box.height / 2); await page.waitForTimeout(30); }
+	await page.waitForTimeout(120);
+	await page.mouse.up();
+	await expect.poll(transform).toBe('');
+	await expect(hook).toHaveText(/Why can a positive test/);
+});
+
 test('the preview shows the map, and placement asks three questions as fog lifts room by room', async (t) => {
 	const marks = { 'base-case': 'solid', 'recursive-step': 'partly' };
 	const { page, posts } = await openApp(t, { linkAfterMs: 400,
 		grade: (body) => body.roomId === 'call-stack' ? { status: 500, json: {} } : { json: { mark: marks[body.roomId] } } });
-	await page.getByRole('button', { name: /How can a function solve a problem/ }).click();
+	await openTopic(page, /How can a function solve a problem/);
 	await expect(page.getByRole('heading', { level: 1, name: 'How can a function solve a problem by calling itself?' })).toBeFocused();
 	await expect(page.getByText('Seven ideas. By the end you can write and trace recursive functions.')).toBeVisible();
 	assert.equal(await page.getByRole('list', { name: 'The Recursion map' }).getByRole('listitem').count(), 7);
@@ -168,7 +221,7 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
 
 	// The third grade failed: that room is not checked, and the learner still gets a result.
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('You have Base case. Recursive step is half there.');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case looks solid. Recursive step is half there.');
 	assert.deepEqual(posts.map(({ id, action, body }) => ({ id, action, body })), [
 		{ id: home, action: 'placement', body: { roomId: 'base-case', answer: 'It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.' } },
 		{ id: home, action: 'placement', body: { roomId: 'recursive-step', answer: '5! is 5 times 4!, and 4! is the smaller problem.' } },
@@ -238,7 +291,7 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 
 test('a room the learner did not know opens saying so; a question that does not load can be asked for again', async (t) => {
 	const { page, posts } = await openApp(t, { openingFails: 1, grade: () => ({ json: { mark: 'new' } }) });
-	await page.getByRole('button', { name: /How can a function solve a problem/ }).click();
+	await openTopic(page, /How can a function solve a problem/);
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'I don’t know yet' }).click();
 	await page.getByRole('button', { name: 'Begin with Base case' }).click();
@@ -256,14 +309,15 @@ test('a room the learner did not know opens saying so; a question that does not 
 
 test('"Start at the beginning" skips the questions and suggests the first room', async (t) => {
 	const { page, posts } = await openApp(t, { viewport: { width: 1280, height: 900 } });
-	await page.getByRole('button', { name: /Is the right act/ }).click();
+	await openTopic(page, /Is the right act/);
 	await page.getByRole('button', { name: 'Start at the beginning' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start at the beginning.');
 	await expect(page.getByRole('radio', { name: /^Judging by consequences/ })).toBeChecked();
 	assert.deepEqual(posts, []);
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'All questions' }).click();
-	await expect(page.getByRole('button', { name: /Is the right act/ })).toBeFocused();
+	await expect(page.locator('.discovery-hook')).toHaveText(/Is the right act/);
+	await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused();
 	await expect(page.locator('#chat')).toBeVisible();
 });
 
@@ -279,7 +333,7 @@ for (const [name, options] of [['the library does not answer', { library: 'hangs
 
 test('on a phone, long answers never push the next writing field off the screen', async (t) => {
 	const { page } = await openApp(t);
-	await page.getByRole('button', { name: /Why can a positive test/ }).click();
+	await openTopic(page, /Why can a positive test/);
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	const answer = page.getByRole('textbox', { name: 'Your answer' });
 	for (const said of ['The base rate is the 95%. It is the basic rate the test gets it right, I think.', '7% I think. It means 7% of the tests come out wrong for everyone.']) {
@@ -300,7 +354,7 @@ test('keyboard focus stays on the result headline when the grades land', async (
 		if (body.roomId === 'call-stack') await held;
 		return { json: { mark: 'solid' } };
 	} });
-	await page.getByRole('button', { name: /How can a function solve a problem/ }).click();
+	await openTopic(page, /How can a function solve a problem/);
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	for (const question of [/What must it check first/, /factorial of 5/, /What does f\(3\) print/]) {
 		await expect(page.getByText(question)).toBeVisible();
@@ -311,13 +365,13 @@ test('keyboard focus stays on the result headline when the grades land', async (
 	await expect(headline).toBeFocused();
 	assert.equal(await page.getByRole('button', { name: /^Begin with/ }).count(), 0, 'no suggestion before every grade is in');
 	release();
-	await expect(headline).toHaveText('You have Base case, Recursive step and Call stack. On to what comes next.');
+	await expect(headline).toHaveText('Base case, Recursive step and Call stack look solid. On to what comes next.');
 	await expect(headline).toBeFocused();
 });
 
 test('Back keeps the learner\'s answers, and only another map starts clean', async (t) => {
 	const { page, posts } = await openApp(t);
-	await page.getByRole('button', { name: /How can a function solve a problem/ }).click();
+	await openTopic(page, /How can a function solve a problem/);
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	await page.getByRole('textbox', { name: 'Your answer' }).fill('It stops at n == 0.');
 	await page.getByRole('button', { name: 'Send answer' }).click();
@@ -328,7 +382,7 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	await expect(page.getByText('“It stops at n == 0.”')).toBeVisible();
 	await expect(page.getByText('Your answer is kept.')).toBeVisible();
 	await page.getByRole('button', { name: 'All questions' }).click();
-	await page.getByRole('button', { name: /How can a function solve a problem/ }).click();
+	await openTopic(page, /How can a function solve a problem/);
 	await page.getByRole('button', { name: 'Carry on' }).click();
 	// Placement goes on at the second question, with the first answer and the draft where they were.
 	await expect(page.getByText(/factorial of 5/)).toBeVisible();
@@ -339,10 +393,10 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
 	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('You have Base case, Recursive step and Call stack. On to what comes next.');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case, Recursive step and Call stack look solid. On to what comes next.');
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'See where I stand' }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('You have Base case, Recursive step and Call stack. On to what comes next.');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case, Recursive step and Call stack look solid. On to what comes next.');
 	// "Start at the beginning" keeps the answers too, and begins in the first room.
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'Start at the beginning' }).click();
@@ -351,7 +405,7 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'All questions' }).click();
-	await page.getByRole('button', { name: /Why can a positive test/ }).click();
+	await openTopic(page, /Why can a positive test/);
 	await expect(page.getByRole('button', { name: 'Find where I stand' })).toBeVisible();
 	assert.equal(await page.locator('.discovery-said').count(), 0);
 	// The long course title is a caption of two lines at most.
