@@ -37,15 +37,16 @@ test('the room you are in is never also suggested for later', () => {
 	const here = { ...later, here: true };
 	const map = { ...plain, rooms: plain.rooms.map((room) => room.id === here.id ? here : { ...room, here: false }) };
 	assert.equal(roomLabel(here), 'Recursive step, you are here, no answers here yet');
-	assert.ok(!details(map, here).body.textContent.includes('Suggested after'));
+	assert.ok(!details(map, here).body.textContent.includes('Comes after'));
 });
 
 test('a room suggested later, away from the learner, still says what comes first', () => {
 	assert.equal(roomLabel(later), 'Recursive step, suggested later, no answers here yet');
-	assert.match(details(plain, later).body.textContent, /Suggested after Base case and Call stack\. You can still go there now\./u);
+	assert.match(details(plain, later).body.textContent, /Comes afterBase case and Call stack/u);
 });
 
 test('practice names where it goes: a new conversation', () => {
 	const button = details(plain, later).querySelector('#skill-map-practice');
-	assert.equal(button?.textContent, 'Practice in a new conversation');
+	assert.equal(button?.textContent, 'Practice this room');
+	assert.match(details(plain, later).body.textContent, /New conversation\. It counts on this map\./u);
 });
