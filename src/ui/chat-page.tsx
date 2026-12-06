@@ -15,9 +15,9 @@ import { YourMapsDialog } from './your-maps.tsx';
 import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
-import { beginOpener, curatedHomeId } from '../learning/placement-view.ts';
+import { curatedHomeId } from '../learning/placement-view.ts';
 import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
-import { seedChatDraft, seedChatSend } from './client/chat-draft.ts';
+import { markRoomStart, seedChatDraft } from './client/chat-draft.ts';
 import { fetchLibrary, saveCuratedMap, showPlainHome } from './client/discovery.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
@@ -95,8 +95,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	}, [startChat]);
 	useEffect(() => {
 		if (!session) return;
-		// A conversation that opens by sending the learner's "Begin with" message never shows Home.
-		if (session.sendsOnArrival) {
+		// A conversation begun at a room opens on the room, never on Home.
+		if (session.opensOnRoom) {
 			const shown = setTimeout(showPlainHome, 2_000);
 			return () => clearTimeout(shown);
 		}
@@ -152,9 +152,9 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		seedChatDraft(next, practiceOpener(view, room));
 		return session.switchConversation(next);
 	};
-	/** "Begin with" a room: the learner's copy of the curated map, a new conversation at that room, and
-	 * their opener sent for them, so the tutor's first turn is about the room. */
-	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number]) => {
+	/** "Begin with" a room: the learner's copy of the curated map and a new conversation at that room,
+	 * which opens on the room's opening. Nothing is sent in the learner's name. */
+	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number], said?: string) => {
 		if (!session) return false;
 		const home = curatedHomeId(session.user.userId, entry.id);
 		const next = namespacedConversationId(session.user.userId, randomId());
@@ -162,7 +162,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			await saveCuratedMap(home);
 			await linkSkillMap(next, home, room.id);
 		} catch { return false; }
-		seedChatSend(next, beginOpener(entry.topic, room));
+		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
 		return session.switchConversation(next);
 	};
 	const restoreFocus = () => brand.current?.focus();

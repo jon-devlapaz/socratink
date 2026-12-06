@@ -63,26 +63,28 @@ export function seedChatDraft(conversationId: string, text: string) {
 	}
 }
 
-const sendOnArrivalKey = (conversationId: string) => `socratink-chat-send:${conversationId}`;
+const roomStartKey = (conversationId: string) => `socratink-room-start:${conversationId}`;
 
-/** Seeds a conversation's composer with words the learner already chose to send, as "Begin with" a
- * room does: the conversation sends them when this tab reloads into it. */
-export function seedChatSend(conversationId: string, text: string) {
-	seedChatDraft(conversationId, text);
+/** A conversation begun at a curated room ("Begin with"): it opens on that room (room-opening.tsx), never
+ * on Home. The room shows before the server answers; `said` is the learner's own placement answer. */
+export type RoomStart = { roomTitle: string; canDo: string; said?: string; skipped?: boolean };
+
+export function markRoomStart(conversationId: string, start: RoomStart) {
 	try {
-		sessionStorage.setItem(sendOnArrivalKey(conversationId), '1');
+		localStorage.setItem(roomStartKey(conversationId), JSON.stringify(start));
 	} catch {
 	}
 }
 
-/** True once, when this conversation was opened by seedChatSend. */
-export function takeSeededSend(conversationId: string): boolean {
+/** The mark markRoomStart left, if this conversation was begun at a room in this browser. */
+export function roomStart(conversationId: string): RoomStart | undefined {
 	try {
-		const seeded = sessionStorage.getItem(sendOnArrivalKey(conversationId)) === '1';
-		sessionStorage.removeItem(sendOnArrivalKey(conversationId));
-		return seeded;
+		const stored = JSON.parse(localStorage.getItem(roomStartKey(conversationId)) ?? 'null') as Partial<Record<keyof RoomStart, unknown>> | null;
+		if (!stored || typeof stored.roomTitle !== 'string' || typeof stored.canDo !== 'string') return undefined;
+		return { roomTitle: stored.roomTitle, canDo: stored.canDo, ...(typeof stored.said === 'string' && stored.said ? { said: stored.said } : {}),
+			...(stored.skipped === true ? { skipped: true } : {}) };
 	} catch {
-		return false;
+		return undefined;
 	}
 }
 

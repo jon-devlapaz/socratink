@@ -10,7 +10,7 @@ import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
-	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; question: string; keyIdeas: string[];
+	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; question: string;
 		placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
@@ -85,17 +85,14 @@ export function stepNote(step: Step): string {
 	}
 	if (step.kind === 'room-start') {
 		const placed = step.placed.map((room) => `${room.title}: ${room.mark}`).join('; ');
-		const lead = `Socratink step: the learner just answered Socratink's placement questions on this course map (${placed}) and chose to begin at "${step.roomTitle}": they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `
-			+ 'They have been placed already: do not run a diagnostic of your own, and do not say you will ask questions to see what they know. ';
-		const ask = `ask exactly this question: "${step.question}"`;
-		const move = step.move === 'teach'
-			? `On the placement question "${step.placementQuestion}" they ${step.misconception ? `showed this wrong idea: ${step.misconception}` : 'did not have the idea yet'}. `
-				+ `Teach the room's key idea first, in two to four short sentences with one concrete example (the key ideas: ${step.keyIdeas.join('; ')}). Do not answer the question you will ask, or use its example. Then ${ask} `
-			: step.move === 'finish'
-				? `On the placement question "${step.placementQuestion}" they were half there${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
-					+ `In a sentence or two, name what they had and fill the missing part (the key ideas: ${step.keyIdeas.join('; ')}). Do not answer the question you will ask. Then ${ask} `
-				: `In one sentence say where you are starting, then ${ask} Do not teach before they answer. `;
-		return `${lead}${move}Ask nothing else, and do not render a skill map. Never mention this note.`;
+		const lead = `Socratink step: the learner answered Socratink's placement questions on this course map (${placed}) and chose to begin at "${step.roomTitle}": they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `;
+		const before = step.placementQuestion
+			? `On the placement question "${step.placementQuestion}" they ${step.move === 'ask' ? 'had it' : step.move === 'finish' ? 'were half there' : 'did not have the idea yet'}${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
+			: '';
+		const shown = `Socratink then opened this room on the learner's screen, outside your messages: ${step.lesson ? `this short lesson, "${step.lesson}", then ` : ''}the question "${step.question}". `;
+		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
+			+ 'Reply to it as you would to any answer: say in a sentence whether it holds, and go on from there in this room. '
+			+ 'They have been placed already: run no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
 	return `Socratink step: a re-check is due on the idea you explained ${step.turnsAgo} learner messages ago${idea}. `

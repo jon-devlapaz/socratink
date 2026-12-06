@@ -5,13 +5,14 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedLibrary } from '../src/learning/curated-maps.ts';
+import { curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
 // The discovery start in a real browser, with the server's routes scripted. Failure cases: the library
 // shows while curated maps are off, or hides the composer; Send works on an empty answer; typed text
 // carries into the next question; fog stays on an answered room; a failed grade stops the learner or
-// reads as wrong; "Begin with" opens no room, or leaves the opener unsent; Home stays blank when the
+// reads as wrong; "Begin with" opens no room, or sends words in the learner's name instead of opening on
+// the room (founder, 2026-12-06: "it just puts a prompt in the box"); Home stays blank when the
 // library hangs or the session fails; words typed during the hold land on the next question; focus
 // leaves the result headline when grades land; Back drops the learner's answers; the Begin button
 // is below the fold on a phone; long answers push the third writing field off a phone screen.
@@ -19,9 +20,10 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 const expect = baseExpect.configure({ timeout: 15_000 });
 const userId = 'discovery-test';
 const home = `${userId}:curated-recursion`;
+const recursion = curatedFor('recursion');
 
 /** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time. */
-async function openApp(t, { library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 },
+async function openApp(t, { library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0,
 	grade = () => ({ json: { mark: 'solid' } }) } = {}) {
 	const server = await createServer({
 		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
@@ -39,6 +41,7 @@ async function openApp(t, { library = true, remembered = false, session = true, 
 	const posts = [];
 	const messages = [];
 	const settlements = [];
+	const linked = new Map();
 	if (remembered) await context.addInitScript((key) => localStorage.setItem(key, '1'), appConfig.libraryStorageKey);
 	await context.route('**/*', async (route) => {
 		const request = route.request();
@@ -58,11 +61,21 @@ async function openApp(t, { library = true, remembered = false, session = true, 
 			posts.push({ id, action, body });
 			if (action === 'placement') return body.roomId ? route.fulfill(await grade(body)) : route.fulfill({ json: { saved: true } });
 			if (action === 'map/link') {
+				linked.set(id, body.roomId);
 				await new Promise((resolve) => { setTimeout(resolve, linkAfterMs); });
 				return route.fulfill({ json: { linked: true } });
 			}
-			messages.push({ role: 'user', display: 'visible', submissionId: 'opener', parts: [{ type: 'text', text: body.body }] });
-			return route.fulfill({ status: 202, json: { submissionId: 'opener' } });
+			messages.push({ role: 'user', display: 'visible', submissionId: 'first', parts: [{ type: 'text', text: body.body }] });
+			return route.fulfill({ status: 202, json: { submissionId: 'first' } });
+		}
+		// The server's opening for a begun room (room-start.ts): a half-there room finishes on its lesson.
+		if (action === 'opening') {
+			if (openingFails > 0 && linked.has(id)) { openingFails -= 1; return route.fulfill({ status: 500, json: {} }); }
+			const roomId = linked.get(id);
+			if (!roomId) return route.fulfill({ status: 404, json: {} });
+			const room = recursion.map.rooms.find((entry) => entry.id === roomId);
+			return route.fulfill({ json: { opening: { roomTitle: room.title, canDo: room.canDo, move: 'finish',
+				lesson: recursion.lessons.get(roomId), question: recursion.checks.get(roomId)[1].prompt } } });
 		}
 		if (action === 'map') return route.fulfill({ json: { map: null } });
 		if (action === 'events') return route.abort();
@@ -178,16 +191,67 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 
 	await page.getByRole('radio', { name: /^Merge sort/ }).check();
 	await expect(suggested).not.toBeChecked();
-	await page.getByRole('button', { name: 'Begin with Merge sort' }).click();
+	await expect(page.getByRole('button', { name: 'Begin with Merge sort' })).toBeVisible();
+	await suggested.check();
+	await page.getByRole('button', { name: 'Begin with Recursive step' }).click();
 	await expect(page.getByRole('button', { name: 'Opening…' })).toBeDisabled();
-	// The room opens through the practice link, and the learner's opener is sent for them.
-	await expect(page.locator('#active-turn')).toContainText('I want to start with "Merge sort" on my Recursion map.');
-	const [save, link, opener] = posts.slice(3);
-	assert.deepEqual({ id: save.id, action: save.action, body: save.body }, { id: home, action: 'placement', body: {} });
-	assert.deepEqual({ action: link.action, body: link.body }, { action: 'map/link', body: { from: home, roomId: 'merge-sort' } });
-	assert.equal(opener.id, link.id, 'the opener goes to the linked conversation');
-	assert.equal(opener.body.body, 'I want to start with "Merge sort" on my Recursion map. By the end I want to trace how merge sort splits a list and merges the sorted halves.');
+	// The room opens through the practice link, on the room itself: nothing is sent in the learner's name.
+	const opening = page.getByRole('region', { name: 'Room: Recursive step' });
+	await expect(opening).toBeVisible();
+	await expect(opening).toContainText('By the end you can shrink a problem into a smaller case of the same problem.');
+	await expect(opening).toContainText('“5! is 5 times 4!, and 4! is the smaller problem.”');
+	await expect(opening).toContainText(recursion.lessons.get('recursive-step'));
+	await expect(page.locator('#room-opening-question')).toHaveText(recursion.checks.get('recursive-step')[1].prompt);
 	await expect(page.locator('.discovery')).toBeHidden();
+	const [save, link] = posts.slice(3);
+	assert.deepEqual({ id: save.id, action: save.action, body: save.body }, { id: home, action: 'placement', body: {} });
+	assert.deepEqual({ action: link.action, body: link.body }, { action: 'map/link', body: { from: home, roomId: 'recursive-step' } });
+	assert.equal(posts.length, 5, 'no message is sent for the learner');
+	await expect(page.locator('#message')).toHaveValue('');
+	await expect(page.locator('#message')).toHaveAttribute('placeholder', 'Your answer');
+	assert.equal(await page.locator('.turn.you, .history-turn.you').count(), 0, 'no line in the learner\'s name');
+	// A reload opens on the same room, still with nothing said; so does a browser without this one's
+	// mark, since the server holds the opening.
+	await page.reload();
+	await expect(page.locator('#room-opening-question')).toBeVisible();
+	await expect(page.locator('#message')).toHaveValue('');
+	await page.evaluate(() => { for (const key of Object.keys(localStorage)) if (key.startsWith('socratink-room-start:')) localStorage.removeItem(key); });
+	await page.reload();
+	await expect(page.locator('#room-opening-question')).toHaveText(recursion.checks.get('recursive-step')[1].prompt);
+	await expect(page.locator('.discovery')).toBeHidden();
+	assert.equal(posts.length, 5);
+	// Typing keeps the question in view above a phone keyboard (a 390 x 480 viewport stands in for it).
+	await page.setViewportSize({ width: 390, height: 480 });
+	await page.locator('#message').focus();
+	await expect(page.locator('#room-opening-question')).toBeInViewport();
+	await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeInViewport({ ratio: 1 });
+	await page.setViewportSize({ width: 390, height: 844 });
+	// The learner's first message is their own answer, and the opening becomes the first earlier step.
+	await page.locator('#message').fill('Reverse the rest, then put the first letter at the end.');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(page.locator('#active-turn')).toContainText('Reverse the rest, then put the first letter at the end.');
+	assert.equal(posts.at(-1).id, link.id, 'the answer goes to the linked conversation');
+	assert.equal(posts.at(-1).body.body, 'Reverse the rest, then put the first letter at the end.');
+	// Until the tutor's first reply lands, the question stays where it was.
+	await expect(page.locator('#room-opening-question')).toBeVisible();
+});
+
+test('a room the learner did not know opens saying so; a question that does not load can be asked for again', async (t) => {
+	const { page, posts } = await openApp(t, { openingFails: 1, grade: () => ({ json: { mark: 'new' } }) });
+	await page.getByRole('button', { name: /How can a function solve a problem/ }).click();
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'I don’t know yet' }).click();
+	await page.getByRole('button', { name: 'Begin with Base case' }).click();
+	const opening = page.getByRole('region', { name: 'Room: Base case' });
+	await expect(opening).toContainText('You said you did not know this yet.');
+	await expect(page.getByRole('alert')).toContainText('The question did not load.');
+	// Without the question on screen nothing is sent: the tutor is told the learner saw it.
+	await page.locator('#message').fill('No idea.');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	assert.equal(posts.filter((post) => post.action === '').length, 0);
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.locator('#room-opening-question')).toHaveText(recursion.checks.get('base-case')[1].prompt);
+	await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('"Start at the beginning" skips the questions and suggests the first room', async (t) => {

@@ -7,6 +7,7 @@ import { curatedAtHome, curatedLibrary, placementRooms, type Curated } from '../
 import { gradePlacement, placementMark } from '../learning/placement.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
 import type { SkillMap } from '../learning/skill-map.ts';
+import { roomOpening } from './room-start.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 
 /** The library and placement for curated maps (SOCRATINK_CURATED_MAPS=1). Code owns placement: the
@@ -36,6 +37,13 @@ type PlacementOptions = {
  * the learner goes on all the same. The chat router's session check has confirmed `:id` is this learner's. */
 export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 	const { store } = options;
+	/** `GET <chat path>/:id/opening`: what a conversation begun at a curated room shows before the learner
+	 * says anything (room-start.ts). 404 for any other conversation. */
+	app.get('/:id/opening', async (c) => {
+		c.header('Cache-Control', 'no-store');
+		const opening = await roomOpening(store, c.req.param('id'));
+		return opening ? c.json({ opening }) : c.json({ error: { type: 'not-found', message: 'This conversation has no room opening.' } }, 404);
+	});
 	app.post('/:id/placement', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		const id = c.req.param('id');

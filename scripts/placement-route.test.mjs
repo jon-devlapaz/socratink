@@ -160,3 +160,18 @@ test('the library answers only when it is mounted', async () => {
 	assert.deepEqual(library.map((entry) => entry.topic), ['Recursion', 'Base rates and test results', 'Utilitarianism']);
 	assert.ok(!JSON.stringify(library).includes('keyIdeas'));
 });
+
+test('a conversation begun at a room gets its opening from code; any other conversation gets none', async (t) => {
+	const { store, app, post } = await open(t, async () => '{"result":"wrong"}');
+	await post(home, { roomId: first.id, answer: 'It counts up.' });
+	const begun = `${owner}:begun`;
+	await store.linkMap(begun, home, first.id);
+	const response = await app.request(`/${encodeURIComponent(begun)}/opening`);
+	assert.equal(response.status, 200);
+	const { opening } = await response.json();
+	assert.equal(opening.roomTitle, first.title);
+	assert.equal(opening.move, 'teach');
+	assert.equal(opening.lesson, recursion.lessons.get(first.id));
+	assert.equal(opening.question, recursion.checks.get(first.id)[1].prompt);
+	assert.equal((await app.request(`/${encodeURIComponent(`${owner}:plain`)}/opening`)).status, 404);
+});

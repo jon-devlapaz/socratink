@@ -45,11 +45,9 @@ export function placementHeadline(titles: readonly string[], marks: readonly Pla
 	return `${why}${partly.length ? ` ${partly[0]} is half there.` : ''}`;
 }
 
-/** The learner's first message in the conversation "Begin with" opens: their own words, sent for them,
- * so the tutor's first turn is about that room. */
-export function beginOpener(topic: string, room: { title: string; canDo: string }): string {
-	const canDo = room.canDo.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
-	return `I want to start with "${room.title}" on my ${topic} map. By the end I want to ${canDo}.`;
+/** The goal line a begun room shows under its title (room-opening.tsx). */
+export function goalLine(canDo: string): string {
+	return `By the end you can ${canDo.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '')}.`;
 }
 
 function list(titles: readonly string[]): string {

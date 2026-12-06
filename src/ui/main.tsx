@@ -35,6 +35,7 @@ async function startChat(
 	const controls = mountChatSurface({
 		userId: user.userId,
 		aliases: user.aliases,
+		library: user.library === true,
 		onStartOverDisabledChange,
 		onTranscriptChange,
 	});

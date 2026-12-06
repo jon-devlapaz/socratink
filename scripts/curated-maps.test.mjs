@@ -30,5 +30,12 @@ for (const name of files) {
 				assert.ok(check.keyIdeas.length >= 1 && check.keyIdeas.every((idea) => idea.trim()), `${room.room}: key ideas to grade against`);
 			}
 		}
+		// A room placement asks about opens on its lesson when the learner missed it (room-start.ts).
+		for (const room of curated.rooms.slice(0, 3)) {
+			const sentences = room.lesson?.split(/(?<=[.!?])\s+/u).length ?? 0;
+			assert.ok(sentences >= 2 && sentences <= 4, `${room.room}: a lesson of two to four sentences`);
+			// The room then asks its second check, so the lesson must not state its answer.
+			for (const idea of room.checks[1].keyIdeas) assert.ok(!room.lesson.toLowerCase().includes(idea.toLowerCase()), `${room.room}: lesson gives away "${idea}"`);
+		}
 	});
 }

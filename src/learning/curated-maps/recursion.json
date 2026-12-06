@@ -91,6 +91,7 @@
     {
       "room": "base-case",
       "source": "Week 3, recursion",
+      "lesson": "Every recursion needs a case it can answer without calling itself: the base case. A countdown from n stops when n reaches 0 and returns there. Without that check, each call makes another call, and the calls never end.",
       "checks": [
         {
           "prompt": "A function counts down from n by calling itself with n - 1. What must it check first, and what happens if it doesn't?",
@@ -111,6 +112,7 @@
     {
       "room": "recursive-step",
       "source": "Week 3, recursion",
+      "lesson": "The recursive step answers a problem by using the answer to a smaller copy of the same problem. The factorial of 5 is 5 times the factorial of 4, and 4! is 4 times 3!. Each call works on something smaller, so the calls reach the base case and stop.",
       "checks": [
         {
           "prompt": "How can you describe the factorial of 5 using the factorial of a smaller number? Why must the number get smaller each time?",
@@ -131,6 +133,7 @@
     {
       "room": "call-stack",
       "source": "Week 3, recursion; Week 4, memory",
+      "lesson": "Each call waits until the call it makes has finished. If f(n) prints n and then calls f(n - 1), f(3) prints 3, f(2) prints 2, then f(1) prints 1. f(0) returns first, then each waiting call finishes in turn, so f(3) finishes last.",
       "checks": [
         {
           "prompt": "f(n) returns at once if n is 0. Otherwise it prints n, then calls f(n - 1). What does f(3) print, and which call finishes first?",
@@ -140,10 +143,10 @@
           ]
         },
         {
-          "prompt": "f(n) returns at once if n is 0. Otherwise it calls f(n - 1) first and prints n afterwards. What does f(3) print, and why in that order?",
+          "prompt": "f(n) returns at once if n is 0. Otherwise it prints n, calls f(n - 1), then prints n again. What does f(2) print, and why?",
           "keyIdeas": [
-            "1 2 3",
-            "each n prints only after the deeper calls return, so the deepest prints first"
+            "2 1 1 2",
+            "each call prints on the way down, then again after the deeper call returns"
           ]
         }
       ]
