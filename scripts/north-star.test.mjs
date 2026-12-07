@@ -45,7 +45,7 @@ test('the ladder counts a practice conversation toward its map, under both rules
 			{ conversation_id: 'di:1', owner_user_id: 'di', check_json: check('moon', '2026-12-03T15:00:00.000Z', { aided: true }) },
 			{ conversation_id: 'di:1', owner_user_id: 'di', check_json: check('moon', '2026-12-03T15:30:00.000Z', { submissionId: '2' }) },
 			{ conversation_id: 'di:2', owner_user_id: 'di', check_json: check('moon', '2026-12-04T15:00:00.000Z') },
-			// A long tutor reply right after the day-two check: the rule in use now drops the week rung.
+			// A long tutor reply right after the day-two check: the old rule drops the week rung.
 			{ conversation_id: 'di:2', owner_user_id: 'di', check_json: check('moon', '2026-12-04T15:05:00.000Z', { submissionId: '2', seenHelp: true }) },
 		],
 		links: [{ conversation_id: 'di:2', map_conversation_id: 'di:1' }],

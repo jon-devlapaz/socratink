@@ -5,7 +5,7 @@ import { nextCheckAt } from './check-schedule.ts';
 const hour = 60 * 60 * 1000;
 const start = Date.UTC(2026, 11, 3, 10);
 const at = (hours: number) => new Date(start + hours * hour).toISOString();
-const own = (hours: number) => ({ at: at(hours), result: 'correct' as const, aided: false });
+const own = (hours: number) => ({ at: at(hours), result: 'correct' as const, aided: false, kind: 'explain' as const, response: 'free' as const });
 
 describe('nextCheckAt', () => {
 	it('has no date before the first answer', () => {
@@ -27,10 +27,27 @@ describe('nextCheckAt', () => {
 
 	it('goes back to a day after a miss, help, or help code saw', () => {
 		const held = [own(0), own(24)];
-		assert.equal(nextCheckAt([...held, { at: at(200), result: 'wrong', aided: false }]), at(224));
-		assert.equal(nextCheckAt([...held, { at: at(200), result: 'partial', aided: false }]), at(224));
-		assert.equal(nextCheckAt([...held, { at: at(200), result: 'correct', aided: true }]), at(224));
-		assert.equal(nextCheckAt([...held, { at: at(200), result: 'correct', aided: false, seenHelp: true }]), at(224));
+		assert.equal(nextCheckAt([...held, { at: at(200), result: 'wrong', aided: false, kind: 'explain' as const, response: 'free' as const }]), at(224));
+		assert.equal(nextCheckAt([...held, { at: at(200), result: 'partial', aided: false, kind: 'explain' as const, response: 'free' as const }]), at(224));
+		assert.equal(nextCheckAt([...held, { at: at(200), result: 'correct', aided: true, kind: 'explain' as const, response: 'free' as const }]), at(224));
+		assert.equal(nextCheckAt([...held, { at: at(200), result: 'correct', aided: false, seenHelp: true, kind: 'explain' as const, response: 'free' as const }]), at(224));
+	});
+
+	// Failure case (repetition ladder fault A): a day-1 climb to a week was lost to a helped answer 5 minutes later.
+	it('keeps a rung earned in a sitting when a later answer that sitting got help', () => {
+		const helpedSoonAfter = { at: at(24 + 1 / 12), result: 'correct' as const, aided: false, seenHelp: true, kind: 'explain' as const, response: 'free' as const };
+		assert.equal(nextCheckAt([own(0), own(24), helpedSoonAfter]), at(24 + 1 / 12 + 7 * 24));
+	});
+
+	// Failure case (fault B): a placement answer and a bare card pick each climbed a rung.
+	it('lets placement answers and bare card picks set the date but not climb or reset', () => {
+		const placement = { ...own(0), kind: 'placement' as const };
+		assert.equal(nextCheckAt([placement, own(24)]), at(24 + 24), 'the first own answer is rung 1, a day');
+		const pick = { at: at(48), result: 'correct' as const, aided: false, kind: 'explain' as const, response: 'card' as const };
+		assert.equal(nextCheckAt([own(0), pick]), at(48 + 24));
+		const wrongPick = { ...pick, result: 'wrong' as const };
+		assert.equal(nextCheckAt([own(0), own(24), wrongPick]), at(48 + 7 * 24), 'a missed card pick does not reset');
+		assert.equal(nextCheckAt([own(0), { ...pick, reasoned: true }]), at(48 + 7 * 24), 'a reasoned card pick is a rep');
 	});
 
 	it('reads answers in time order whatever order they arrive in', () => {

@@ -12,24 +12,25 @@ const answer = (hours: number, fields: Partial<Check> = {}) => ({ at: at(hours),
 const gapDays = (answers: ReturnType<typeof answer>[]) => (Date.parse(nextCheckAt(answers)!) - Date.parse(answers.at(-1)!.at)) / (24 * hour);
 
 describe('roomRungs', () => {
-	it('counts the same rung check-schedule.ts climbs under the rule in use now', () => {
+	it('counts the same rung check-schedule.ts climbs, under either rule here', () => {
 		const answers = [answer(0, { aided: true }), answer(1), answer(25), answer(25 + 7 * 24)];
 		assert.equal(roomRungs(answers, 'now').rung, 3);
+		assert.equal(roomRungs(answers, 'fair').rung, 3);
 		assert.equal(gapDays(answers), 30, 'rung 3 is the month gap');
 	});
 
 	it('shows a rung lost in the same sitting it was earned, which the fair rule keeps', () => {
 		// Right on day 0 and day 1 (a week gap), then one answer after a long tutor reply five minutes later.
 		const answers = [answer(0), answer(24), answer(24.1, { seenHelp: true })];
-		assert.equal(gapDays(answers), 1, 'the schedule today falls back to a day');
+		assert.equal(gapDays(answers), 7, 'the schedule keeps the week, as the fair rule does');
 		assert.deepEqual(roomRungs(answers, 'now'), { rung: 0, top: 2, climbs: 2, resets: 1, resetsAfterClimb: 1 });
 		assert.deepEqual(roomRungs(answers, 'fair'), { rung: 2, top: 2, climbs: 2, resets: 0, resetsAfterClimb: 0 });
 	});
 
-	it('climbs on a placement answer or a bare card pick only under the rule in use now', () => {
+	it('climbs on a placement answer or a bare card pick only under the old rule', () => {
 		for (const first of [answer(0, { kind: 'placement' }), answer(0, { response: 'card' })]) {
 			const answers = [first, answer(24)];
-			assert.equal(gapDays(answers), 7, 'the schedule today gives a week');
+			assert.equal(gapDays(answers), 1, 'the schedule gives a day, as the fair rule does');
 			assert.equal(roomRungs(answers, 'now').rung, 2);
 			assert.equal(roomRungs(answers, 'fair').rung, 1);
 		}
