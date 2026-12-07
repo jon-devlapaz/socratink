@@ -6,7 +6,7 @@
 //
 // Counts twice: once with help as graded (the grader plus the tutor's marks), once with help as code
 // saw it (seen-help.ts), and prints how often the two views of help agree. Then counts how far up the
-// spaced-check ladder helped rooms got (rungs.ts), under the rule in use now and the proposed fair rule.
+// spaced-check ladder helped rooms got (rungs.ts), under the old rule and the fair rule check-schedule.ts uses since 2026-12-07.
 //
 // Reads DATABASE_URL when set, else the local SQLite file.
 import { createHash } from 'node:crypto';
@@ -80,7 +80,7 @@ export function northStar(rows, { since, laterHours = 12, view = 'graded' } = {}
 const ladderKeys = ['rooms', 'day', 'week', 'month', 'climbs', 'resets', 'resetsAfterClimb'];
 
 /** One row per learner with a helped room: how far up the spaced-check ladder those rooms got (rungs.ts),
- * under the rule check-schedule.ts uses now or the proposed fair rule. */
+ * under the old rule or the fair rule check-schedule.ts uses. */
 export function ladderRows(rows, { since, rule = 'now' } = {}) {
 	const learners = new Map();
 	for (const map of mapsOf(rows, since).values()) {
@@ -124,7 +124,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 		console.log(`Rooms with help: ${sum('helped')}. Right unhelped in the same sitting: ${sum('rightSameSitting')}.`);
 		console.log(`Tried again ${laterHours}+ hours later: ${sum('triedLater')}. Right on that first later try: ${sum('rightLater')}.`);
 	}
-	for (const [rule, title] of [['now', 'Spaced-check ladder, rule in use now (any later miss or help resets)'], ['fair', 'Spaced-check ladder, proposed rule (placements and card picks skipped; a rung earned in a sitting stays that sitting)']]) {
+	for (const [rule, title] of [['now', 'Spaced-check ladder, old rule (any later miss or help resets)'], ['fair', 'Spaced-check ladder, fair rule in use (placements and card picks skipped; a rung earned in a sitting stays that sitting)']]) {
 		const rows = ladderRows(stored, { since, rule });
 		console.log(`\n${title}`);
 		console.table(rows);
