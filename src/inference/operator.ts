@@ -10,6 +10,7 @@ export type ChatModelEnvironment = {
 	readonly VERCEL_OIDC_TOKEN?: string;
 	readonly SOCRATINK_TUTOR_MODEL?: string;
 	readonly SOCRATINK_TUTOR_EFFORT?: string;
+	readonly ANTHROPIC_API_KEY?: string;
 };
 
 const localChatModelLimits = {
@@ -32,20 +33,23 @@ const openAiTutorLimits = {
 
 /** The operator's model, or undefined when a hosted deploy has no credential.
  * SOCRATINK_TUTOR_MODEL names an OpenAI model that is called directly through the
- * Responses API with JON_LOCAL_API_KEY. It never falls back to another model:
- * without the key there is no model. Unset, the routes below apply. */
+ * Responses API with JON_LOCAL_API_KEY, or a Claude model (`claude-…`) called through
+ * Anthropic's Messages API with ANTHROPIC_API_KEY. It never falls back to another model:
+ * without its key there is no model. Both run at SOCRATINK_TUTOR_EFFORT, low when unset,
+ * so two tutors compared side by side think at the same level. Unset, the routes below apply. */
 export function resolveChatModel(environment: ChatModelEnvironment): ChatModel | undefined {
 	const tutorModel = environment.SOCRATINK_TUTOR_MODEL?.trim();
 	if (tutorModel) {
-		const apiKey = environment.JON_LOCAL_API_KEY?.trim();
+		const claude = tutorModel.startsWith('claude-');
+		const apiKey = (claude ? environment.ANTHROPIC_API_KEY : environment.JON_LOCAL_API_KEY)?.trim();
 		if (!apiKey) return undefined;
 		const effort = environment.SOCRATINK_TUTOR_EFFORT?.trim();
 		return {
 			providerId: chatProviderId,
-			baseUrl: appConfig.openAiBaseUrl,
+			baseUrl: claude ? appConfig.anthropicBaseUrl : appConfig.openAiBaseUrl,
 			modelId: tutorModel,
 			apiKey,
-			api: 'openai-responses',
+			api: claude ? 'anthropic-messages' : 'openai-responses',
 			reasoningEffort: reasoningEfforts.includes(effort as ReasoningEffort) ? effort as ReasoningEffort : 'low',
 			...openAiTutorLimits,
 		};

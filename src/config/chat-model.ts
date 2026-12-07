@@ -9,10 +9,12 @@ export type ChatModel = {
 	readonly contextWindow: number;
 	readonly maxTokens: number;
 	readonly fallbackModelIds?: readonly string[];
-	/** Set when the model is called through OpenAI's Responses API. */
-	readonly api?: 'openai-responses';
+	/** Set when the model is called through OpenAI's Responses API or Anthropic's Messages API. */
+	readonly api?: ModelApi;
 	readonly reasoningEffort?: ReasoningEffort;
 };
+
+export type ModelApi = 'openai-responses' | 'anthropic-messages';
 
 export const reasoningEfforts = ['minimal', 'low', 'medium', 'high'] as const;
 export type ReasoningEffort = typeof reasoningEfforts[number];

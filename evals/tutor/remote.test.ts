@@ -16,7 +16,11 @@ test('the workflow inputs are separate arguments, bounded and checked before any
 	assert.equal(dispatchArgs({ suite: 'skill-map-early', ref: 'fix', compare: '', only: 'all', runs: '3' })[6], 'suite=skill-map-early');
 	assert.equal(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: ' ', runs: '1' }).at(-5), 'only=all');
 	assert.equal(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', tutor: 'gateway' }).at(-1), 'tutor=gateway');
-	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', tutor: 'astra' }), /sol or gateway/);
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', tutor: 'astra' }), /sol, gateway, claude/);
+	assert.deepEqual(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '5', tutor: 'claude', compareTutor: 'sol' }).slice(-4),
+		['-f', 'tutor=claude', '-f', 'compare_tutor=sol']);
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', tutor: 'sol', compareTutor: 'sol' }), /must differ from --tutor/);
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', compareTutor: 'astra' }), /--compare-tutor must be/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '9' }), /1 to 5/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'main', compare: 'main', only: 'all', runs: '3' }), /must differ/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: ' ', compare: '', only: 'all', runs: '3' }), /--ref/);

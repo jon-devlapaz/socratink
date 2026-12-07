@@ -97,6 +97,16 @@ describe('the tutor model setting', () => {
 	it('set without the key, there is no model and no fall back to the gateway', () => {
 		assert.equal(resolveChatModel({ ...hosted, SOCRATINK_TUTOR_MODEL: 'tutor-model' }), undefined);
 	});
+	it('a claude- model is called at Anthropic with its own key, low effort, and no fall back', () => {
+		const operator = resolveChatModel({ ...hosted, JON_LOCAL_API_KEY: 'openai-key', ANTHROPIC_API_KEY: 'anthropic-key', SOCRATINK_TUTOR_MODEL: 'claude-sonnet-5-5' });
+		assert.deepEqual(operator, { providerId: 'jon-local', baseUrl: appConfig.anthropicBaseUrl, modelId: 'claude-sonnet-5-5', apiKey: 'anthropic-key',
+			api: 'anthropic-messages', reasoningEffort: 'low', reasoning: true, contextWindow: 204800, maxTokens: 16000 });
+		assert(operator);
+		assert.equal(modelConfig(operator).api, 'anthropic-messages');
+		assert.deepEqual(createInference({ operator: () => operator }).operatorStatus(), { state: 'ready', route: 'anthropic' });
+		assert.equal(resolveChatModel({ ...hosted, JON_LOCAL_API_KEY: 'openai-key', SOCRATINK_TUTOR_MODEL: 'claude-sonnet-5-5' }), undefined,
+			'the OpenAI key is never sent to Anthropic');
+	});
 });
 
 describe('two tutors side by side', () => {

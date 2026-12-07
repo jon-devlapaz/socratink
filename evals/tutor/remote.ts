@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--tutor sol|gateway] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval
@@ -15,7 +15,9 @@ export const workflowFile = 'tutor-eval.yml';
 /** The workflow's `suite` choices: the tutor behaviour eval, the skill map gold set, or the early map test
  * (the last two ignore --only and --runs). */
 const suites = ['tutor', 'skill-map-gold', 'skill-map-early'];
-export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string; tutor?: string };
+const tutors = ['sol', 'gateway', 'claude'];
+
+export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string; tutor?: string; compareTutor?: string };
 
 /** The `gh workflow run` arguments. Every input is passed as its own argument, never as shell text. */
 export function dispatchArgs(options: RemoteOptions): string[] {
@@ -25,9 +27,13 @@ export function dispatchArgs(options: RemoteOptions): string[] {
 	if (options.compare.trim() === options.ref.trim()) throw new Error('--compare must differ from --ref.');
 	if (!suites.includes(options.suite)) throw new Error(`--suite must be one of: ${suites.join(', ')}.`);
 	const tutor = options.tutor?.trim() || 'sol';
-	if (!['sol', 'gateway'].includes(tutor)) throw new Error('--tutor must be sol or gateway.');
+	if (!tutors.includes(tutor)) throw new Error(`--tutor must be ${tutors.join(', ')}.`);
+	const compareTutor = options.compareTutor?.trim() || 'none';
+	if (compareTutor !== 'none' && !tutors.includes(compareTutor)) throw new Error(`--compare-tutor must be ${tutors.join(', ')}.`);
+	if (compareTutor === tutor && !options.compare.trim()) throw new Error('--compare-tutor must differ from --tutor.');
 	return ['workflow', 'run', workflowFile, '--ref', 'main', '-f', `suite=${options.suite}`,
-		'-f', `ref=${options.ref.trim()}`, '-f', `compare=${options.compare.trim()}`, '-f', `only=${only}`, '-f', `runs=${runs}`, '-f', `tutor=${tutor}`];
+		'-f', `ref=${options.ref.trim()}`, '-f', `compare=${options.compare.trim()}`, '-f', `only=${only}`, '-f', `runs=${runs}`, '-f', `tutor=${tutor}`,
+		...(compareTutor === 'none' ? [] : ['-f', `compare_tutor=${compareTutor}`])];
 }
 
 /** Why a ref cannot be evaluated in GitHub as it is here, or undefined. */
@@ -69,10 +75,11 @@ function gh(args: string[]): string {
 async function main() {
 	const { values } = parseArgs({ options: {
 		suite: { type: 'string', default: 'tutor' }, ref: { type: 'string' }, compare: { type: 'string', default: '' }, only: { type: 'string', default: 'all' },
-		runs: { type: 'string', default: '3' }, tutor: { type: 'string', default: 'sol' }, 'no-wait': { type: 'boolean', default: false },
+		runs: { type: 'string', default: '3' }, tutor: { type: 'string', default: 'sol' }, 'compare-tutor': { type: 'string', default: 'none' }, 'no-wait': { type: 'boolean', default: false },
 	} });
 	const ref = values.ref ?? git(['rev-parse', '--abbrev-ref', 'HEAD'])?.trim() ?? '';
-	const options = { suite: values.suite ?? 'tutor', ref, compare: values.compare ?? '', only: values.only ?? 'all', runs: values.runs ?? '3', tutor: values.tutor ?? 'sol' };
+	const options = { suite: values.suite ?? 'tutor', ref, compare: values.compare ?? '', only: values.only ?? 'all', runs: values.runs ?? '3', tutor: values.tutor ?? 'sol',
+		compareTutor: values['compare-tutor'] ?? 'none' };
 	const args = dispatchArgs(options);
 	for (const name of [options.ref, options.compare].filter(Boolean)) {
 		const problem = refProblem(name, git);

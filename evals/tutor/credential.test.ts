@@ -60,6 +60,22 @@ test('a tiny test request stops a run whose model route cannot answer, with the 
 	assert.equal(probe.tools?.[0]?.name, 'route_check');
 	assert.equal(probe.reasoning?.effort, 'low');
 	assert.equal(probe.messages, undefined);
+	// Claude route: the Messages API on /v1/messages, key in x-api-key, effort in output_config.
+	const claude = await (async () => {
+		const seen: { url: string; body: string; key: string; auth: string }[] = [];
+		await modelRouteProblem({ ...target, baseUrl: 'https://api.anthropic.test', modelId: 'claude-sonnet-5-5', api: 'anthropic-messages', reasoningEffort: 'low' },
+			async (url, init) => {
+				const headers = new Headers(init?.headers);
+				seen.push({ url: String(url), body: String(init?.body), key: headers.get('x-api-key') ?? '', auth: headers.get('authorization') ?? '' });
+				return new Response('{}', { status: 200 });
+			});
+		return seen[0];
+	})();
+	assert.equal(claude?.url, 'https://api.anthropic.test/v1/messages');
+	assert.equal(claude?.key, 'secret-key');
+	assert.equal(claude?.auth, '');
+	assert.equal(JSON.parse(claude?.body ?? '{}').tools?.[0]?.input_schema?.type, 'object');
+	assert.equal(JSON.parse(claude?.body ?? '{}').output_config?.effort, 'low');
 	const down = await modelRouteProblem(target, async () => { throw new Error('connect ECONNREFUSED'); });
 	assert.match(down ?? '', /did not answer: connect ECONNREFUSED/);
 });

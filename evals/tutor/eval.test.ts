@@ -198,6 +198,7 @@ async function withProvider<T>(tutor: (request: Request) => Step, run: (resolveM
 			emit({ role: 'assistant', content: step.text });
 			emit({}, 'stop');
 		}
+		response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } })}\n\n`);
 		response.end('data: [DONE]\n\n');
 	});
 	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -334,6 +335,15 @@ test('a policy-following tutor passes every scenario', async () => {
 	assert.equal(later?.turns[1]?.learner,
 		`Questionnaire answers:\n- What does a vaccine put in your body?: ${diagnostic.items[0]!.choices[0]!.label}\n  Reasoning: I think they put a weak germ in you, but I am not sure why that helps.`);
 	assert.match(results.find((r) => r.scenario === 'try-once-more-no-notes')?.turns.at(-1)?.learner ?? '', /: Try once more$/);
+});
+
+test('the tokens of each settled tutor turn reach the run, so a paid run can say what it used', async () => {
+	const seen: number[] = [];
+	const results = await withProvider(goodTutor, (resolveModel) => runEval({
+		scenarios: scenarios.filter((s) => s.name === 'just-tell-me-first-message'), resolveModel, turnTimeoutMs: 20_000, onTokens: (tokens) => seen.push(tokens.input) }));
+	assert.ok(results[0]?.turns.length);
+	assert.equal(seen.length, results[0]?.turns.length);
+	assert.ok(seen.every((input) => input >= 100), `input tokens per turn: ${seen.join(', ')}`);
 });
 
 test('Socratink asks for the re-check itself, on the learner message where it is due', async () => {

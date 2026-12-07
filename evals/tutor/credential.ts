@@ -71,16 +71,25 @@ export async function modelRouteProblem(target: ProbeTarget, request: typeof fet
 	let response: Response;
 	try {
 		// The tutor calls tools, so a route that cannot must fail here too. The Responses route (gpt-6 models)
-		// refuses chat completions, so it is probed on /responses, the call the tutor makes.
+		// refuses chat completions, so it is probed on /responses, the call the tutor makes; a Claude
+		// model is probed on Anthropic's /v1/messages.
 		const responses = target.api === 'openai-responses';
+		const anthropic = target.api === 'anthropic-messages';
 		const tool = { name: 'route_check', description: 'Not used.', parameters: { type: 'object', properties: {} } };
-		const body = responses
+		// Claude models think before they answer, so its probe allows enough tokens for a reply after thinking.
+		const body = anthropic
+			? { model: target.modelId, max_tokens: 1024, messages: [{ role: 'user', content: 'Reply with OK.' }],
+				tools: [{ name: tool.name, description: tool.description, input_schema: tool.parameters }],
+				...(target.reasoningEffort ? { output_config: { effort: target.reasoningEffort === 'minimal' ? 'low' : target.reasoningEffort } } : {}) }
+			: responses
 			? { model: target.modelId, input: 'Reply with OK.', max_output_tokens: 64, stream: false, tools: [{ type: 'function', ...tool }],
 				...(target.reasoningEffort ? { reasoning: { effort: target.reasoningEffort } } : {}) }
 			: { model: target.modelId, messages: [{ role: 'user', content: 'Reply with OK.' }], max_tokens: 32, stream: false, tools: [{ type: 'function', function: tool }] };
-		response = await request(`${target.baseUrl.replace(/\/$/u, '')}/${responses ? 'responses' : 'chat/completions'}`, {
+		const base = target.baseUrl.replace(/\/$/u, '');
+		response = await request(anthropic ? `${base}/v1/messages` : `${base}/${responses ? 'responses' : 'chat/completions'}`, {
 			method: 'POST',
-			headers: { 'content-type': 'application/json', ...(target.apiKey ? { authorization: `Bearer ${target.apiKey}` } : {}) },
+			headers: { 'content-type': 'application/json', ...(target.apiKey ? anthropic
+				? { 'x-api-key': target.apiKey, 'anthropic-version': '2023-06-01' } : { authorization: `Bearer ${target.apiKey}` } : {}) },
 			body: JSON.stringify(body),
 			signal: AbortSignal.timeout(60_000),
 		});

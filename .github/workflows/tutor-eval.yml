@@ -8,7 +8,9 @@ name: Tutor eval
 # skill-map-early it runs evals/tutor/skill-map-early.ts on Sol through the gateway (about
 # 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used.
 # The tutor suite runs the production tutor, Sol (gpt-6.2-sol, Responses API, low effort), with the
-# OPENAI_API_KEY secret, unless `tutor` is gateway. The AI Gateway free tier refuses Sol.
+# OPENAI_API_KEY secret, unless `tutor` is gateway or claude (claude-sonnet-5-5 at low effort, with
+# the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the
+# comparison side on another tutor model; with no `compare`, both sides run the same ref.
 # Start it with `pnpm eval:tutor:ci` or the Run workflow button. It waits for approval
 # in the `tutor-eval` environment, which holds AI_GATEWAY_API_KEY, before any paid call.
 #
@@ -43,8 +45,13 @@ on:
       tutor:
         description: Tutor model for the tutor suite. sol is the production tutor (gpt-6.2-sol through the Responses API at low effort, with the OPENAI_API_KEY secret); gateway is the default AI Gateway model
         type: choice
-        options: [sol, gateway]
+        options: [sol, gateway, claude]
         default: sol
+      compare_tutor:
+        description: Optional tutor model for the comparison side (none means the same as tutor). With no compare ref, both sides run the ref under test, so only the model differs
+        type: choice
+        options: [none, sol, gateway, claude]
+        default: none
       runs:
         description: Runs per scenario, 1 to 5
         type: string
@@ -61,7 +68,7 @@ concurrency:
 
 jobs:
   eval:
-    name: Tutor eval on ${{ inputs.ref }}${{ inputs.compare && format(' vs {0}', inputs.compare) || '' }}
+    name: Tutor eval on ${{ inputs.ref }} (${{ inputs.tutor }})${{ (inputs.compare != '' || inputs.compare_tutor != 'none') && format(' vs {0} ({1})', inputs.compare || inputs.ref, inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     environment: tutor-eval
@@ -81,6 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ inputs.ref }}
           COMPARE: ${{ inputs.compare }}
+          COMPARE_TUTOR: ${{ inputs.compare_tutor }}
         run: |
           set -euo pipefail
           expand() {
@@ -88,7 +96,8 @@ jobs:
           }
           ref=$(expand "$REF")
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          if [ -n "$COMPARE" ]; then compare=$(expand "$COMPARE"); echo "compare=$compare" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$COMPARE" ]; then compare=$(expand "$COMPARE"); echo "compare=$compare" >> "$GITHUB_OUTPUT"
+          elif [ "$COMPARE_TUTOR" != none ]; then echo "compare=$ref" >> "$GITHUB_OUTPUT"; fi
 
       - name: Check out the ref under test
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -98,7 +107,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out the comparison ref
-        if: inputs.compare != ''
+        if: steps.refs.outputs.compare != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.refs.outputs.compare }}
@@ -154,8 +163,9 @@ jobs:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           EVAL_ONLY: ${{ steps.plan.outputs.only }}
           EVAL_RUNS: ${{ steps.plan.outputs.runs }}
-          SOCRATINK_TUTOR_MODEL: ${{ inputs.tutor == 'sol' && 'gpt-6.2-sol' || '' }}
+          SOCRATINK_TUTOR_MODEL: ${{ inputs.tutor == 'sol' && 'gpt-6.2-sol' || inputs.tutor == 'claude' && 'claude-sonnet-5-5' || '' }}
           JON_LOCAL_API_KEY: ${{ inputs.tutor == 'sol' && secrets.OPENAI_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ inputs.tutor == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
         run: |
           set +e
           node evals/tutor/cli.ts --live --only "$EVAL_ONLY" --runs "$EVAL_RUNS"
@@ -165,7 +175,7 @@ jobs:
           exit 0
 
       - name: Run the eval on the comparison ref
-        if: inputs.suite == 'tutor' && inputs.compare != ''
+        if: inputs.suite == 'tutor' && steps.refs.outputs.compare != ''
         shell: bash
         working-directory: base
         env:
@@ -173,8 +183,9 @@ jobs:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           EVAL_ONLY: ${{ steps.plan.outputs.only }}
           EVAL_RUNS: ${{ steps.plan.outputs.runs }}
-          SOCRATINK_TUTOR_MODEL: ${{ inputs.tutor == 'sol' && 'gpt-6.2-sol' || '' }}
-          JON_LOCAL_API_KEY: ${{ inputs.tutor == 'sol' && secrets.OPENAI_API_KEY || '' }}
+          SOCRATINK_TUTOR_MODEL: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'sol' && 'gpt-6.2-sol' || (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude' && 'claude-sonnet-5-5' || '' }}
+          JON_LOCAL_API_KEY: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'sol' && secrets.OPENAI_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
         run: |
           set +e
           node evals/tutor/cli.ts --live --only "$EVAL_ONLY" --runs "$EVAL_RUNS"
@@ -239,8 +250,8 @@ jobs:
         if: always() && steps.plan.outcome == 'success'
         shell: bash
         env:
-          CANDIDATE_LABEL: ${{ inputs.ref }}
-          BASE_LABEL: ${{ inputs.compare }}
+          CANDIDATE_LABEL: ${{ inputs.ref }} (${{ inputs.tutor }})
+          BASE_LABEL: ${{ inputs.compare || inputs.ref }} (${{ inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor }})
         run: |
           set -euo pipefail
           mkdir -p results
