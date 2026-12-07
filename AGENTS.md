@@ -1,9 +1,11 @@
 # Socratink
 
 Make the smallest complete change for the requested outcome.
+Follow the engineering principles in `CONSTITUTION.md`.
 `pnpm check` and `pnpm smoke` hold the rules, and a failure says the fix.
 `pnpm check:fast` runs the stages of `pnpm check` three at a time, in about 3 minutes. Use it while you work.
 A logic fix needs a test that fails without the fix. Do not weaken tests.
+Before a paid eval, copy `experiments/TEMPLATE.md`, fill it, and commit it.
 Ask before adding dependencies or changing schemas, authentication, deployment, or deleting tests or data.
 Stage, commit, or push only when asked.
 Reply in ASD-STE100 Simplified Technical English, bottom line first. Use SBAR for handovers and status updates.
