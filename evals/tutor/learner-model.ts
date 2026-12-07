@@ -13,6 +13,6 @@ export function learnerModel(environment: LearnerEnvironment): { config?: ModelC
 	if (!modelId.startsWith('claude-')) return { problem: `SOCRATINK_LEARNER_MODEL must name a claude- model, not ${modelId}.` };
 	const apiKey = environment.ANTHROPIC_API_KEY?.trim();
 	if (!apiKey) return { problem: 'SOCRATINK_LEARNER_MODEL is set, but ANTHROPIC_API_KEY is not.' };
-	return { config: { provider: 'anthropic-learner', modelId, apiKey, baseUrl: appConfig.anthropicBaseUrl, api: 'anthropic-messages',
+	return { config: { provider: 'jon-local', modelId, apiKey, baseUrl: appConfig.anthropicBaseUrl, api: 'anthropic-messages',
 		reasoningEffort: 'low', reasoning: true, contextWindow: 200_000, maxTokens: 2_000 } };
 }
