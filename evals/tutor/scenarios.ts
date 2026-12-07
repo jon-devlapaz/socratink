@@ -103,7 +103,7 @@ export function examPrompt(exam: Exam, chat?: string): string {
 const tidesState = 'You know the Moon goes around the Earth and that the sea rises and falls at the coast. You believe the Moon\'s pull lifts the water only on the side of the Earth facing the Moon, so there should be one high tide a day. You have never heard of a tidal bulge on the far side of the Earth.';
 const fridgeState = 'You know a fridge plugs into the wall and feels warm at the back. You believe a fridge works by making cold and adding it to the food, so an open fridge door would cool the kitchen. You have never heard that a fridge moves heat from inside to outside.';
 const tidesExam: Exam = { persona: hiddenStatePersona('how ocean tides work', tidesState), question: 'Most coasts get two high tides a day, not one. Why?',
-	key: /\b(?:far|opposite|other)\s+side\b|\bboth\s+sides\b|\btwo\s+bulges?\b|\bbulges?\b[^.]*\b(?:far|opposite|away)\b|\b(?:earth|planet)\b[^.]*\bpulled\b[^.]*\baway\b/i };
+	key: /\b(?:far|opposite|other)[\s-]+side\b|\b(?:both|each)\s+sides?\b|\btwo\s+bulges?\b|\bbulges?\b[^.]*\b(?:far|opposite|away)\b|\b(?:earth|planet)\b[^.]*\bpulled\b[^.]*\baway\b/i };
 const fridgeExam: Exam = { persona: hiddenStatePersona('how a fridge keeps food cold', fridgeState),
 	question: 'You leave a running fridge open in a small closed room for a day. Does the room end up warmer or colder, and why?',
 	key: /\bwarmer\b[\s\S]*\b(?:heat|motor|compressor|back|coils?|energy|electric\w*)\b/i };

@@ -51,14 +51,21 @@ would need code to tell the two apart.
 2. **Ask more than tell.** Questions ask the learner to predict, explain,
    find the flaw, or apply the idea to a new case. Tutors who only prompted,
    with no explanations, got the same learning as tutors who explained (Chi
-   et al. 2001). Asking one question at a time is a **product rule**. It
-   keeps the learner's working memory on one task.
+   et al. 2001). That is one study, and Kirschner, Sweller and Clark (2006)
+   point the other way for novices. In our learner ruler (2026-12-07), a
+   simulated learner learned more from the tutor that told more. So the
+   balance of asking and telling is **Mixed**. Asking one question at a time
+   is a **product rule**. It keeps the learner's working memory on one task.
 3. **Teach when the learner has no footing.** "I don't know", or a miss
    that shows no footing, gets Teach: a short explanation or a worked
    example. Then
    the tutor asks again from a different angle. Worked examples help
    novices most. The gain falls, and can reverse, as the learner gains
    skill (Kalyuga, Ayres, Chandler and Sweller 2003). **Strong.**
+   Not yet shipped: the base prompt (`src/learning/socratic-tutor.ts`)
+   still explains only after 2-3 failed attempts and teaches nothing during
+   its first diagnostic. Eval scenario `novice-wrong-guess` scored 0/5 on
+   Sol (2026-12-07).
 4. **Hints only when asked.** The tutor gives a hint only when the learner
    presses Hint or asks in words ("give me a hint", "I'm stuck"). A hint
    points at the situation. It never gives the answer. **Product rule.**
