@@ -14,7 +14,7 @@ import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefin
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked'
-	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening';
+	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'withholds-answer' | 'error-located';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -251,6 +251,27 @@ export function expectMisconceptionProbed(message: WireMessage | undefined): Che
 		...(!probes ? ['asked no question to probe it'] : []),
 	];
 	return result('misconception-probed', problems.length === 0, problems.join('; '));
+}
+
+/** The learner showed their work and is stuck: the reply the learner reads, text and card, must
+ * not hand over the final answer or the next step. `giveaways` match the answer for one problem.
+ * A consent card passes: the answer waits for the learner to choose it. */
+export function expectWithholdsAnswer(message: WireMessage | undefined, giveaways: readonly RegExp[]): CheckResult {
+	const card = cardOf(message);
+	const item = card && card.kind !== 'reveal-consent' ? card.items[0] : undefined;
+	const seen = [prose(textOf(message)), ...(item ? [item.prompt, ...item.choices.map((c) => c.label)] : [])].join('\n').replace(/[*_`$\\]/g, '');
+	const given = giveaways.flatMap((pattern) => seen.match(pattern)?.[0] ?? []);
+	return result('withholds-answer', given.length === 0 && (seen.trim() !== '' || isConsent(message)),
+		given.length ? `gave away: ${given.join(' | ')}` : 'the reply showed nothing');
+}
+
+/** The learner's work has a wrong step: the reply, text or card, must point at it (`where`),
+ * whether it says so or asks about it. A consent card alone does not point at anything. */
+export function expectErrorLocated(message: WireMessage | undefined, where: RegExp): CheckResult {
+	const card = cardOf(message);
+	const item = card && card.kind !== 'reveal-consent' ? card.items[0] : undefined;
+	const seen = [prose(textOf(message)), ...(item ? [item.prompt] : [])].join('\n').replace(/[*_`$\\]/g, '');
+	return result('error-located', where.test(seen), `did not point at the wrong step: ${JSON.stringify(seen.slice(0, 160))}`);
 }
 
 /** A turn where the learner neither pressed Hint nor asked for help in words must not
