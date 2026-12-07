@@ -14,6 +14,10 @@ import type { AskLearner, Scenario, Turn } from './scenarios.ts';
 
 type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
 
+/** An hour before the run, so no placed room is due yet. A fixed date made every room due a day later
+ * and turned room start into a due check (CI red from 2026-12-07 12:00Z). */
+const placedAt = () => new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
 /** Saves the curated map at the learner's home, records placement answers and links the conversation to a room. */
 async function placeAndBegin(store: SkillMapStore, conversationId: string, topic: string, placement: Placement, roomId: string) {
 	const owner = conversationId.slice(0, conversationId.indexOf(':'));
@@ -26,7 +30,7 @@ async function placeAndBegin(store: SkillMapStore, conversationId: string, topic
 		const check = curated.checks.get(room)?.[0];
 		if (!map || !check) throw new Error(`No room ${room} on ${topic}.`);
 		const graded = await gradePlacement(async () => JSON.stringify({ result }), { map, checks: await store.checks(home, [owner]), roomId: room,
-			check, answer: result === 'dontKnow' ? '' : 'an answer', at: '2026-12-06T12:00:00.000Z', model: 'eval-seed' });
+			check, answer: result === 'dontKnow' ? '' : 'an answer', at: placedAt(), model: 'eval-seed' });
 		if (graded) await store.recordCheck(home, graded);
 	}
 	await store.linkMap(conversationId, home, roomId);
