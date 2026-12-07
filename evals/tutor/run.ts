@@ -5,7 +5,7 @@ import { routeStopReason } from './credential.ts';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine, EngineOptions, Snapshot } from '../../src/server/durable/contract.ts';
+import type { Engine, EngineOptions, Snapshot, TurnTokens } from '../../src/server/durable/contract.ts';
 import { openEngine } from '../../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
 import { operatorComplete } from '../../src/server/durable/provider.ts';
@@ -66,7 +66,9 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	turnTimeoutMs?: number; onResult?: (result: ScenarioResult) => void; onStop?: (reason: string) => void;
 	skillMap?: EngineOptions['skillMap']; logJudged?: EngineOptions['logJudged'];
 	/** Writes a model-played learner's next message. Default: one plain call on the tutor's own model. */
-	learner?: AskLearner }): Promise<ScenarioResult[]> {
+	learner?: AskLearner;
+	/** The tokens of each settled tutor turn, so a paid run can report what it used. */
+	onTokens?: (tokens: TurnTokens) => void }): Promise<ScenarioResult[]> {
 	await mkdir('.cache', { recursive: true });
 	const directory = await mkdtemp(resolve('.cache/tutor-eval-db-'));
 	const work: Promise<void>[] = [];
@@ -79,7 +81,10 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 			if (config.apiKey) keys.add(config.apiKey);
 			return config;
 		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, logJudged: options.logJudged,
-		logTurn: (turn) => { if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus); } });
+		logTurn: (turn) => {
+			if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus);
+			if (turn.tokens) options.onTokens?.(turn.tokens);
+		} });
 	const engine = await open('pi.sqlite');
 	// Scenarios with a setup run on their own engine with skill maps and course maps on.
 	const mapStore = options.scenarios.some((scenario) => scenario.setup) ? createSqliteSkillMapStore(join(directory, 'maps.sqlite')) : undefined;

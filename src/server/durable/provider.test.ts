@@ -257,3 +257,64 @@ test('a tutor model named by the setting goes through the Responses API with its
 		await rm(directory, { recursive: true, force: true });
 	}
 });
+
+test('a claude- tutor model goes through the Anthropic Messages API with its key, adaptive thinking at low effort, and its tokens', async () => {
+	const requests: { path: string; key: string | undefined; authorization: string | undefined; body: Record<string, unknown> }[] = [];
+	const server = createServer(async (request, response) => {
+		let input = '';
+		for await (const chunk of request) input += chunk;
+		requests.push({ path: request.url!, key: request.headers['x-api-key'] as string | undefined, authorization: request.headers.authorization,
+			body: JSON.parse(input) as Record<string, unknown> });
+		response.writeHead(200, { 'content-type': 'text/event-stream' });
+		const emit = (event: { type: string }) => response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+		emit({ type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [],
+			stop_reason: null, usage: { input_tokens: 20, output_tokens: 1, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 } } } as never);
+		emit({ type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } } as never);
+		emit({ type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Private plan: ask for a prediction.' } } as never);
+		emit({ type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'sig' } } as never);
+		emit({ type: 'content_block_stop', index: 0 } as never);
+		emit({ type: 'content_block_start', index: 1, content_block: { type: 'text', text: '' } } as never);
+		emit({ type: 'content_block_delta', index: 1, delta: { type: 'text_delta', text: 'What do you predict?' } } as never);
+		emit({ type: 'content_block_stop', index: 1 } as never);
+		emit({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 30 } } as never);
+		emit({ type: 'message_stop' });
+		response.end();
+	});
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const address = server.address();
+	assert(address && typeof address !== 'string');
+	const operator = resolveChatModel({ VERCEL: '1', AI_GATEWAY_API_KEY: 'gateway-synthetic', JON_LOCAL_API_KEY: 'openai-synthetic',
+		SOCRATINK_TUTOR_MODEL: 'claude-sonnet-5-5', ANTHROPIC_API_KEY: 'anthropic-synthetic' });
+	assert(operator);
+	assert.equal(operator.baseUrl, appConfig.anthropicBaseUrl);
+	const config = { ...modelConfig(operator), baseUrl: `http://127.0.0.1:${address.port}` };
+	const turns: TurnRecord[] = [];
+	const background: Promise<void>[] = [];
+	const directory = await mkdtemp(join(tmpdir(), 'socratink-claude-route-'));
+	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'tutor.sqlite') }, resolveModel: async () => config,
+		keepAlive: (work) => background.push(work), logTurn: (turn) => turns.push(turn) });
+	try {
+		await engine.submit('learner:one', 'Why do rainbows form?');
+		await Promise.all(background);
+		const snapshot = await engine.snapshot('learner:one');
+		assert.equal(snapshot.submissions[0]?.outcome, 'completed');
+		assert.equal(snapshot.messages[1]?.text, 'What do you predict?', 'the thinking summary never reaches the learner');
+		assert.equal(requests.length, 1);
+		assert.match(requests[0]?.path ?? '', /^\/v1\/messages(\?|$)/u);
+		assert.equal(requests[0]?.key, 'anthropic-synthetic');
+		assert.equal(requests[0]?.authorization, undefined, 'the OpenAI key never goes to Anthropic');
+		assert.equal(requests[0]?.body.model, 'claude-sonnet-5-5');
+		assert.equal((requests[0]?.body.thinking as { type?: string } | undefined)?.type, 'adaptive', 'Sonnet 5.5 refuses budget_tokens');
+		assert.equal((requests[0]?.body.output_config as { effort?: string } | undefined)?.effort, 'low');
+		assert.equal(Array.isArray(requests[0]?.body.tools) && requests[0].body.tools.length > 0, true, 'the tutor keeps its tools');
+		assert.equal(turns[0]?.status, 'completed');
+		assert.equal(turns[0]?.tokens?.cacheRead, 100);
+		assert.equal(turns[0]?.tokens?.output, 30);
+	} finally {
+		await engine.close();
+		server.close();
+		server.closeAllConnections();
+		await rm(directory, { recursive: true, force: true });
+	}
+});

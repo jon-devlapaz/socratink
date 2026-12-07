@@ -3,11 +3,14 @@ import {
 	type Api, type AssistantMessage, type AssistantMessageEventStream, type Message,
 	type Model, type SimpleStreamOptions, type StreamOptions,
 } from '@earendil-works/pi-ai';
+import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messages.lazy';
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy';
+import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
 import { appConfig } from '../../config/app.config.ts';
 import { modelRouteFromMetadata, routingFromHeaders, type ModelRouteRecord } from '../../config/model-route.ts';
+import type { ReasoningEffort } from '../../config/chat-model.ts';
 import type { EngineOptions, ModelConfig, ModelSelection, TurnTokens } from './contract.ts';
 
 export const modelRef = { provider: 'socratink', modelId: 'selected' };
@@ -31,10 +34,7 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 		const selected = current;
 		let route: ModelRouteRecord | undefined;
 		let fallbackAttempts = 0;
-		const effort = selected.config.api === 'openai-responses' ? selected.config.reasoningEffort : undefined;
-		const options = { ...request, apiKey: selected.config.apiKey,
-			// The Responses API reads `reasoningEffort` in stream and `reasoning` in streamSimple.
-			...(effort ? { reasoningEffort: effort, reasoning: effort } : {}),
+		const options = { ...request, apiKey: selected.config.apiKey, ...effortOptions(selected.config),
 			maxTokens: Math.min(request?.maxTokens ?? selected.model.maxTokens, selected.model.maxTokens),
 			onPayload: async (params: unknown, model: Model<Api>) => {
 				const next = (await request?.onPayload?.(params, model)) ?? params;
@@ -85,14 +85,36 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 	return models;
 }
 
-type OperatorModel = Model<'openai-completions'> | Model<'openai-responses'>;
+type OperatorModel = Model<'openai-completions'> | Model<'openai-responses'> | Model<'anthropic-messages'>;
+
+/** The reasoning options Pi reads for a config's effort. The Responses API reads `reasoningEffort`
+ * in stream and `reasoning` in streamSimple; Anthropic's Messages API reads `effort` with thinking on
+ * in stream and `reasoning` in streamSimple. "minimal" has no Claude level, so it runs at low. */
+function effortOptions(config: ModelConfig) {
+	const effort = config.reasoningEffort;
+	if (!effort) return {};
+	if (config.api === 'openai-responses') return { reasoningEffort: effort, reasoning: effort };
+	if (config.api === 'anthropic-messages') {
+		const level = effort === 'minimal' ? 'low' : effort;
+		return { thinkingEnabled: true, effort: level, reasoning: level };
+	}
+	return {};
+}
 
 /** The model Pi calls for a resolved operator config: OpenAI-compatible chat
- * completions, or OpenAI's Responses API when the config names it. Refuses a
- * config without the operator provider, endpoint and limits. */
+ * completions, or OpenAI's Responses API or Anthropic's Messages API when the config
+ * names it. Refuses a config without the operator provider, endpoint and limits. */
 function operatorApiModel(config: ModelConfig): OperatorModel {
 	if (config.provider !== 'jon-local' || !config.baseUrl || !config.contextWindow || !config.maxTokens) {
 		throw new Error('The operator model requires its configured endpoint and limits.');
+	}
+	if (config.api === 'anthropic-messages') {
+		// Claude models differ in thinking and effort support, so the catalog entry supplies
+		// those flags; the config supplies the endpoint and a lower output limit.
+		const catalog = anthropicProvider().getModels().find((model) => model.id === config.modelId);
+		if (!catalog) throw new Error(`The installed Pi catalog has no Claude model named ${config.modelId}.`);
+		return { ...catalog, provider: config.provider, baseUrl: config.baseUrl, maxTokens: Math.min(config.maxTokens, catalog.maxTokens),
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
 	}
 	const model = {
 		id: config.modelId, name: config.modelId,
@@ -107,6 +129,7 @@ function operatorApiModel(config: ModelConfig): OperatorModel {
 
 /** The Pi transport that matches an operator model. */
 function operatorApi(model: OperatorModel) {
+	if (model.api === 'anthropic-messages') return anthropicMessagesApi();
 	return model.api === 'openai-responses' ? openAIResponsesApi() : openAICompletionsApi();
 }
 
@@ -114,8 +137,9 @@ function operatorApi(model: OperatorModel) {
 export function operatorComplete(config: ModelConfig, context: Parameters<ReturnType<typeof operatorApi>['streamSimple']>[1],
 	request: Pick<SimpleStreamOptions, 'signal' | 'onResponse'>) {
 	const model = operatorApiModel(config);
+	const { reasoning } = effortOptions(config) as { reasoning?: ReasoningEffort };
 	return operatorApi(model).streamSimple(model, context, { ...request, apiKey: config.apiKey, maxTokens: model.maxTokens,
-		...(config.api === 'openai-responses' && config.reasoningEffort ? { reasoning: config.reasoningEffort } : {}) }).result();
+		...(reasoning ? { reasoning } : {}) }).result();
 }
 
 export function messageRoute(message: Message): ModelRouteRecord | undefined {

@@ -3,7 +3,7 @@ import { appConfig } from '../config/app.config.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import type { ModelConfig, ModelSelection } from '../server/durable/contract.ts';
 
-type InferenceRoute = 'gateway' | 'openai' | 'local';
+type InferenceRoute = 'gateway' | 'openai' | 'anthropic' | 'local';
 export type InferenceStatus = { state: 'ready'; route: InferenceRoute } | { state: 'unconfigured' };
 
 export class InferenceUnavailableError extends Error {
@@ -22,6 +22,7 @@ export function createInference(options: { operator: () => ChatModel | undefined
 			const operator = options.operator();
 			if (!operator) return { state: 'unconfigured' };
 			if (operator.api === 'openai-responses') return { state: 'ready', route: 'openai' };
+			if (operator.api === 'anthropic-messages') return { state: 'ready', route: 'anthropic' };
 			return { state: 'ready', route: operator.baseUrl === appConfig.vercelAiGatewayBaseUrl ? 'gateway' : 'local' };
 		},
 		/** True when a baseline is configured, so a learner message may ask for tutor "b". */

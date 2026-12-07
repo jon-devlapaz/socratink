@@ -18,5 +18,6 @@ export const appConfig = {
 	vercelAiGatewayBaseUrl: 'https://ai-gateway.vercel.sh/v1',
 	vercelAiGatewayModelId: 'xiaomi/mimo-v2.6-flash',
 	openAiBaseUrl: 'https://api.openai.com/v1',
+	anthropicBaseUrl: 'https://api.anthropic.com',
 	vercelAiGatewayFallbackModelIds: ['minimax/minimax-m3.1-flash'],
 } as const;

@@ -61,7 +61,10 @@ if (routeProblem) {
 console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
-const results = await runEval({ scenarios, runs, resolveModel: async () => config, onResult: (entry) => {
+const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
+const results = await runEval({ scenarios, runs, resolveModel: async () => config, onTokens: (turn) => {
+	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
+}, onResult: (entry) => {
 	const failed = entry.checks.filter((c) => c.status === 'fail');
 	const skippedCount = entry.checks.filter((c) => c.status === 'skip').length;
 	console.log(`${failed.length ? 'FAIL' : 'PASS'} ${entry.scenario} run ${entry.run}: ${entry.turns.length} turn(s)${skippedCount ? `, ${skippedCount} skipped` : ''}`);
@@ -84,7 +87,9 @@ for (const [name, { clean, runs: total }] of Object.entries(byScenario)) console
 await mkdir('.cache/tutor-eval', { recursive: true });
 const file = `.cache/tutor-eval/${started.toISOString().replace(/[:.]/g, '-')}.json`;
 await writeFile(file, JSON.stringify({ model: config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], ...provenance(), startedAt: started.toISOString(),
-	runs, summary, results }, null, 2));
+	runs, tokens, summary, results }, null, 2));
+// Tutor turns only: the model learner and skill map grader calls are not counted.
+console.log(`Tutor tokens: ${tokens.input} in (${tokens.cacheRead} cached), ${tokens.output} out (${tokens.reasoning} reasoning)`);
 console.log(`\nTranscripts and results: ${file}`);
 console.log('A pass shows the rule held in these synthetic runs only. It does not establish learning effectiveness.');
 process.exit(Object.values(summary).some((counts) => counts.fail > 0) ? 1 : 0);

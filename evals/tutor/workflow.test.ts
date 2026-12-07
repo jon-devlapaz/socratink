@@ -41,7 +41,25 @@ test('the model key reaches only the doctor and the eval steps, never an install
 test('the OpenAI key reaches only the two tutor eval steps, and only when the tutor is Sol', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.OPENAI_API_KEY'));
 	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref']);
-	for (const step of holders) assert.match(step.body, /JON_LOCAL_API_KEY: \$\{\{ inputs\.tutor == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
+	const [candidate, base] = holders;
+	assert.match(candidate?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.tutor == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
+	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
+});
+
+test('the Anthropic key reaches only the two tutor eval steps, and only when that side\'s tutor is claude', () => {
+	const holders = steps.filter((step) => step.body.includes('secrets.ANTHROPIC_API_KEY'));
+	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref']);
+	const [candidate, base] = holders;
+	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ inputs\.tutor == 'claude' && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
+	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'claude' && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
+});
+
+test('a compare_tutor run with no compare ref checks out the ref under test twice, so only the model differs', () => {
+	const expand = steps.find((step) => step.name.startsWith('Expand short commit ids'));
+	assert.match(expand?.body ?? '', /elif \[ "\$COMPARE_TUTOR" != none \]; then echo "compare=\$ref"/u);
+	for (const name of ['Check out the comparison ref', 'Run the eval on the comparison ref']) {
+		assert.match(steps.find((step) => step.name === name)?.body ?? '', /steps\.refs\.outputs\.compare != ''/u, `${name} skips a compare_tutor run`);
+	}
 });
 
 test('every action is pinned to a commit, the job waits for the tutor-eval environment, and runs are one at a time', () => {

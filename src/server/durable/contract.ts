@@ -1,4 +1,4 @@
-import type { ReasoningEffort } from '../../config/chat-model.ts';
+import type { ModelApi, ReasoningEffort } from '../../config/chat-model.ts';
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
@@ -20,8 +20,8 @@ export type ModelConfig = ModelSelection & {
 	apiKey?: string; baseUrl?: string; reasoning?: boolean; contextWindow?: number; maxTokens?: number;
 	/** Models the gateway tries in order when the primary model fails. */
 	fallbackModelIds?: readonly string[];
-	/** Set when the model is called through OpenAI's Responses API. */
-	api?: 'openai-responses'; reasoningEffort?: ReasoningEffort;
+	/** Set when the model is called through OpenAI's Responses API or Anthropic's Messages API. */
+	api?: ModelApi; reasoningEffort?: ReasoningEffort;
 };
 /** Tokens of every model call in one turn. `input` excludes the cached counts; `output` includes `reasoning`. */
 export type TurnTokens = { input: number; output: number; cacheRead: number; cacheWrite: number; reasoning: number };
