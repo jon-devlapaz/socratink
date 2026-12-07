@@ -17,8 +17,8 @@ const context = (answer?: string) => ({ map: recursion.map, checks: [], roomId: 
 
 test('the library lists each curated map with its hook, rooms and placement questions, and no key ideas', () => {
 	const library = curatedLibrary();
-	assert.deepEqual(library.map((entry) => entry.id), ['recursion', 'base-rates', 'utilitarianism']);
-	assert.deepEqual(library.map((entry) => entry.field), ['Computer science', 'Psychology', 'Humanities']);
+	assert.deepEqual(library.map((entry) => entry.id), ['recursion', 'base-rates', 'utilitarianism', 'ai-agents']);
+	assert.deepEqual(library.map((entry) => entry.field), ['Computer science', 'Psychology', 'Humanities', 'Computer science']);
 	const entry = library[0]!;
 	assert.equal(entry.hook, 'How can a function solve a problem by calling itself?');
 	assert.equal(entry.course, 'Harvard CS50x');

@@ -119,16 +119,17 @@ test('the library shows one question at a time over the composer, which still st
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
 	const card = page.locator('.discovery-card');
 	const seen = [];
-	for (let n = 0; n < 3; n += 1) {
+	for (let n = 0; n < 4; n += 1) {
 		await expect(card).toHaveCount(1);
-		seen.push(await card.locator('.discovery-field, .discovery-hook, .discovery-caption').evaluateAll((lines) => lines.map((line) => line.textContent)));
-		assert.equal(await card.getByRole('listitem').count(), 7);
+		const lines = await card.locator('.discovery-field, .discovery-hook, .discovery-caption').evaluateAll((each) => each.map((line) => line.textContent));
+		seen.push([...lines, await card.getByRole('listitem').count()]);
 		await page.getByRole('button', { name: 'Show me another' }).click();
 	}
 	assert.deepEqual(seen, [
-		['Computer science', 'How can a function solve a problem by calling itself?', 'Recursion · Harvard CS50x'],
-		['Psychology', 'Why can a positive test still mean you are probably fine?', 'Base rates and test results · Yale PSYC 110'],
-		['Humanities', 'Is the right act the one that makes the most people happy?', 'Utilitarianism · Harvard Justice']]);
+		['Computer science', 'How can a function solve a problem by calling itself?', 'Recursion · Harvard CS50x', 7],
+		['Psychology', 'Why can a positive test still mean you are probably fine?', 'Base rates and test results · Yale PSYC 110', 7],
+		['Humanities', 'Is the right act the one that makes the most people happy?', 'Utilitarianism · Harvard Justice', 7],
+		['Computer science', 'What turns a language model into an agent that can do real work?', 'Engineering AI agents · Stanford CS329Z', 8]]);
 	// The field reads first, at the top of the card.
 	assert.ok((await card.locator('.discovery-field').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
 	// Round again, and a swipe left flips too.

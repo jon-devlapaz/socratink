@@ -157,7 +157,7 @@ test('the library answers only when it is mounted', async () => {
 	const response = await on.request(appConfig.libraryPath);
 	assert.equal(response.status, 200);
 	const { library } = await response.json();
-	assert.deepEqual(library.map((entry) => entry.topic), ['Recursion', 'Base rates and test results', 'Utilitarianism']);
+	assert.deepEqual(library.map((entry) => entry.topic), ['Recursion', 'Base rates and test results', 'Utilitarianism', 'Engineering AI agents']);
 	assert.ok(!JSON.stringify(library).includes('keyIdeas'));
 });
 

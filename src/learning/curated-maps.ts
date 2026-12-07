@@ -1,3 +1,4 @@
+import aiAgents from './curated-maps/ai-agents.json' with { type: 'json' };
 import baseRates from './curated-maps/base-rates.json' with { type: 'json' };
 import recursion from './curated-maps/recursion.json' with { type: 'json' };
 import utilitarianism from './curated-maps/utilitarianism.json' with { type: 'json' };
@@ -21,7 +22,7 @@ export const placementRooms = 3;
 /** "humanities (moral philosophy)" reads "Humanities": the broad field only, in sentence case. */
 const fieldName = (field: string) => field.replace(/\s*\(.*$/u, '').replace(/^\p{Ll}/u, (first) => first.toUpperCase());
 
-const curated: Curated[] = Object.entries({ recursion, 'base-rates': baseRates, utilitarianism }).map(([id, entry]) => {
+const curated: Curated[] = Object.entries({ recursion, 'base-rates': baseRates, utilitarianism, 'ai-agents': aiAgents }).map(([id, entry]) => {
 	const drawn = drawMap(entry.map);
 	if (!drawn.ok) throw new Error(`Curated map ${entry.topic} does not draw.`);
 	return { id, topic: entry.topic, hook: entry.hook, course: entry.source.short, source: entry.source.course, field: fieldName(entry.field),
