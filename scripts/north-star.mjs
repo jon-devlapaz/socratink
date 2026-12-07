@@ -5,7 +5,8 @@
 //   node scripts/north-star.mjs [--since 2026-12-03] [--later-hours 12]
 //
 // Counts twice: once with help as graded (the grader plus the tutor's marks), once with help as code
-// saw it (seen-help.ts), and prints how often the two views of help agree.
+// saw it (seen-help.ts), and prints how often the two views of help agree. Then counts how far up the
+// spaced-check ladder helped rooms got (rungs.ts), under the rule in use now and the proposed fair rule.
 //
 // Reads DATABASE_URL when set, else the local SQLite file.
 import { createHash } from 'node:crypto';
@@ -14,6 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { resolveDatabaseTarget } from '../src/config/database.ts';
+import { ladder } from '../src/learning/rungs.ts';
 import { latestJudgments } from '../src/learning/skill-map.ts';
 import { taughtThenRight } from '../src/learning/taught-then-right.ts';
 
@@ -42,8 +44,8 @@ async function readRows(target) {
 	}
 }
 
-/** One row per learner who got help in at least one room, most helped rooms first. */
-export function northStar(rows, { since, laterHours = 12, view = 'graded' } = {}) {
+/** Every map's checks, its practice conversations included, keyed by the map's own conversation. */
+function mapsOf(rows, since) {
 	const home = new Map(rows.links.map((link) => [link.conversation_id, link.map_conversation_id]));
 	const maps = new Map();
 	for (const row of rows.checks) {
@@ -55,16 +57,40 @@ export function northStar(rows, { since, laterHours = 12, view = 'graded' } = {}
 		map.checks.push({ ...check, submissionId: `${row.conversation_id}/${check.submissionId}` });
 		maps.set(mapId, map);
 	}
+	return maps;
+}
+
+const learnerOf = (owner) => createHash('sha256').update(owner).digest('hex').slice(0, 8);
+
+/** One row per learner who got help in at least one room, most helped rooms first. */
+export function northStar(rows, { since, laterHours = 12, view = 'graded' } = {}) {
+	const maps = mapsOf(rows, since);
 	const learners = new Map();
 	for (const map of maps.values()) {
 		const count = taughtThenRight(map.checks, laterHours * 60 * 60 * 1000, view);
-		const learner = createHash('sha256').update(map.owner).digest('hex').slice(0, 8);
+		const learner = learnerOf(map.owner);
 		const total = learners.get(learner) ?? { learner, maps: 0, helped: 0, rightSameSitting: 0, triedLater: 0, rightLater: 0 };
 		total.maps += 1;
 		for (const key of ['helped', 'rightSameSitting', 'triedLater', 'rightLater']) total[key] += count[key];
 		learners.set(learner, total);
 	}
 	return [...learners.values()].filter((row) => row.helped > 0).sort((a, b) => b.helped - a.helped);
+}
+
+const ladderKeys = ['rooms', 'day', 'week', 'month', 'climbs', 'resets', 'resetsAfterClimb'];
+
+/** One row per learner with a helped room: how far up the spaced-check ladder those rooms got (rungs.ts),
+ * under the rule check-schedule.ts uses now or the proposed fair rule. */
+export function ladderRows(rows, { since, rule = 'now' } = {}) {
+	const learners = new Map();
+	for (const map of mapsOf(rows, since).values()) {
+		const count = ladder(map.checks, rule);
+		const learner = learnerOf(map.owner);
+		const total = learners.get(learner) ?? Object.fromEntries([['learner', learner], ...ladderKeys.map((key) => [key, 0])]);
+		for (const key of ladderKeys) total[key] += count[key];
+		learners.set(learner, total);
+	}
+	return [...learners.values()].filter((row) => row.rooms > 0).sort((a, b) => b.rooms - a.rooms);
 }
 
 /** How the two views of help line up on every standing answer that has both. Answers stored before code's view existed are only counted. */
@@ -97,6 +123,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 		const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
 		console.log(`Rooms with help: ${sum('helped')}. Right unhelped in the same sitting: ${sum('rightSameSitting')}.`);
 		console.log(`Tried again ${laterHours}+ hours later: ${sum('triedLater')}. Right on that first later try: ${sum('rightLater')}.`);
+	}
+	for (const [rule, title] of [['now', 'Spaced-check ladder, rule in use now (any later miss or help resets)'], ['fair', 'Spaced-check ladder, proposed rule (placements and card picks skipped; a rung earned in a sitting stays that sitting)']]) {
+		const rows = ladderRows(stored, { since, rule });
+		console.log(`\n${title}`);
+		console.table(rows);
+		const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+		console.log(`Helped rooms: ${sum('rooms')}. Reached a day: ${sum('day')}, a week: ${sum('week')}, a month: ${sum('month')}.`);
+		console.log(`Climbs: ${sum('climbs')}. Resets: ${sum('resets')}, of which in the same sitting as the climb: ${sum('resetsAfterClimb')}.`);
 	}
 	const agree = helpAgreement(stored, { since });
 	console.log(`\nThe two views of help: both ${agree.both}, graded only ${agree.gradedOnly}, code only ${agree.seenOnly}, neither ${agree.neither}; ${agree.notSeen} older checks have no code view.`);
