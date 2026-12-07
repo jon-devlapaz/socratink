@@ -5,16 +5,18 @@ import { routeStopReason } from './credential.ts';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Engine, EngineOptions, Snapshot, TurnTokens } from '../../src/server/durable/contract.ts';
+import type { Engine, EngineOptions, ModelConfig, Snapshot, TurnTokens } from '../../src/server/durable/contract.ts';
 import { openEngine } from '../../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
 import { operatorComplete } from '../../src/server/durable/provider.ts';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { project } from '../../src/server/durable/browser-projection.ts';
-import { replyChecks, type CheckName, type CheckResult } from './checks.ts';
-import type { AskLearner, Scenario, Turn } from './scenarios.ts';
+import { replyChecks, skipped, type CheckName, type CheckResult } from './checks.ts';
+import { chatText, examPrompt, type AskLearner, type Scenario, type Turn } from './scenarios.ts';
 
-export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; checks: CheckResult[] };
+export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; checks: CheckResult[];
+	/** The learner's own answers to the scenario's exam, before and after the chat, kept for hand-reading. */
+	exam?: { before: string; after?: string } };
 
 // Submission errors are generic on purpose; `providerStatus` adds the HTTP status the engine logged,
 // and `providerErrors` the request failures this process saw during the turn.
@@ -22,6 +24,7 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 	providerStatus: (conversationId: string, submissionId: string) => Promise<number | undefined>,
 	providerErrors: () => string[], ask: AskLearner): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
 	const turns: Turn[] = [];
+	const before = scenario.exam ? await ask(examPrompt(scenario.exam)) : undefined;
 	while (turns.length < (scenario.maxTurns ?? 6)) {
 		const next = await scenario.next(turns, ask);
 		if (!next) break;
@@ -48,7 +51,16 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 		]),
 		...scenario.expect(turns),
 	];
-	return { turns, checks };
+	if (!scenario.exam || before === undefined) return { turns, checks };
+	// A learner who answers right before any tutoring already knew it: the run cannot show teaching.
+	if (scenario.exam.key.test(before)) {
+		return { turns, checks: [...checks, skipped('taught-then-right', 'the learner answered right before the chat (knows too much)')], exam: { before } };
+	}
+	if (!turns.length || turns.at(-1)?.outcome !== 'completed') return { turns, checks, exam: { before } };
+	const after = await ask(examPrompt(scenario.exam, chatText(turns)));
+	const right = scenario.exam.key.test(after);
+	return { turns, checks: [...checks, { check: 'taught-then-right', status: right ? 'pass' : 'fail',
+		...(right ? {} : { detail: `after the chat, still not right: ${JSON.stringify(after.slice(0, 160))}` }) }], exam: { before, after } };
 }
 
 async function settled(engine: Engine, conversationId: string, submissionId: string, timeoutMs: number): Promise<Snapshot> {
@@ -67,6 +79,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	skillMap?: EngineOptions['skillMap']; logJudged?: EngineOptions['logJudged'];
 	/** Writes a model-played learner's next message. Default: one plain call on the tutor's own model. */
 	learner?: AskLearner;
+	/** The model that plays the learner, when it is not the tutor's own (SOCRATINK_LEARNER_MODEL). */
+	learnerModel?: ModelConfig;
 	/** The tokens of each settled tutor turn, so a paid run can report what it used. */
 	onTokens?: (tokens: TurnTokens) => void }): Promise<ScenarioResult[]> {
 	await mkdir('.cache', { recursive: true });
@@ -95,7 +109,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		return statuses.get(`${conversationId}:${submissionId}`);
 	};
 	const ask: AskLearner = options.learner ?? (async (prompt) => {
-		const config = await options.resolveModel('learner:tutor-eval-model-learner');
+		const config = options.learnerModel ?? await options.resolveModel('learner:tutor-eval-model-learner');
 		if (config.apiKey) keys.add(config.apiKey);
 		const reply = await operatorComplete(config, normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
 			{ signal: AbortSignal.timeout(60_000) });

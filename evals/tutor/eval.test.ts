@@ -322,6 +322,9 @@ const scriptedLines = {
 		'Because evaporating needs energy, and the liquid takes that energy as heat from the food compartment.'],
 };
 const stubLearner = async (prompt: string) => {
+	const fridge = /about how a fridge/.test(prompt);
+	if (/Before any tutoring/.test(prompt)) return fridge ? 'Colder, because the cold comes out.' : 'One high tide, on the side facing the Moon.';
+	if (/A day later/.test(prompt)) return fridge ? 'Warmer, because the motor pumps the heat out the back and adds its own.' : 'The water bulges on the far side too.';
 	const said = (prompt.match(/^Learner: (?!\(pressed See it\))/gm) ?? []).length;
 	return scriptedLines[/about how a fridge/.test(prompt) ? 'fridge' : 'tides'][said - 2] ?? 'I think that is right.';
 };
@@ -344,6 +347,24 @@ test('the tokens of each settled tutor turn reach the run, so a paid run can say
 	assert.ok(results[0]?.turns.length);
 	assert.equal(seen.length, results[0]?.turns.length);
 	assert.ok(seen.every((input) => input >= 100), `input tokens per turn: ${seen.join(', ')}`);
+});
+
+// The north star in simulation: a learner with a hidden wrong idea answers a question alone before and after the chat.
+test('the exam counts taught-then-right only when the learner was wrong before and right after, alone', async () => {
+	const exam = scenarios.filter((s) => s.name === 'taught-then-right-tides');
+	assert.equal(exam.length, 1);
+	const learner = (before: string, after: string) => async (prompt: string) =>
+		/Before any tutoring/.test(prompt) ? before : /A day later/.test(prompt) ? after : 'Maybe the Moon pulls the water up?';
+	const wrong = 'The Moon pulls the water on the near side, so there is one high tide when the Moon is overhead.';
+	const right = 'There is a bulge on the far side too, because the Earth is pulled away from the water there, so two high tides.';
+	const run = (before: string, after: string) => withProvider(goodTutor, (resolveModel) => runEval({ scenarios: exam, resolveModel, turnTimeoutMs: 20_000, learner: learner(before, after) }));
+	const taught = (await run(wrong, right))[0];
+	assert.deepEqual(taught?.checks.find((c) => c.check === 'taught-then-right'), { check: 'taught-then-right', status: 'pass' });
+	assert.deepEqual(taught?.exam, { before: wrong, after: right });
+	assert.equal((await run(wrong, wrong))[0]?.checks.find((c) => c.check === 'taught-then-right')?.status, 'fail');
+	const knew = (await run(right, right))[0]?.checks.find((c) => c.check === 'taught-then-right');
+	assert.equal(knew?.status, 'skip');
+	assert.match(knew?.detail ?? '', /knows too much/);
 });
 
 test('Socratink asks for the re-check itself, on the learner message where it is due', async () => {

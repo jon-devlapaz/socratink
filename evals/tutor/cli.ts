@@ -14,6 +14,7 @@ import { runEval, summarize } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
 import { passAllRuns, runCounts, scenarioRuns } from './ci.ts';
 import { provenance } from './provenance.ts';
+import { learnerModel } from './learner-model.ts';
 
 const { values } = parseArgs({ options: {
 	live: { type: 'boolean', default: false },
@@ -53,7 +54,13 @@ if (problem) {
 }
 const config = modelConfig(operator);
 console.log(`Model: ${config.modelId} at ${config.baseUrl}${config.fallbackModelIds?.length ? ` (fallback ${config.fallbackModelIds.join(', ')})` : ''}`);
-const routeProblem = await modelRouteProblem(config);
+const learner = learnerModel(process.env);
+if (learner.problem) {
+	console.error(learner.problem);
+	process.exit(2);
+}
+if (learner.config) console.log(`Learner: ${learner.config.modelId} at ${learner.config.baseUrl}`);
+const routeProblem = await modelRouteProblem(config) ?? (learner.config ? await modelRouteProblem(learner.config) : undefined);
 if (routeProblem) {
 	console.error(`${routeProblem}\nNo conversation ran.`);
 	process.exit(2);
@@ -62,7 +69,7 @@ console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
 const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
-const results = await runEval({ scenarios, runs, resolveModel: async () => config, onTokens: (turn) => {
+const results = await runEval({ scenarios, runs, resolveModel: async () => config, learnerModel: learner.config, onTokens: (turn) => {
 	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
 }, onResult: (entry) => {
 	const failed = entry.checks.filter((c) => c.status === 'fail');
@@ -86,7 +93,7 @@ console.log(`\nScenarios (clean runs / runs). pass^k: ${allClean} of ${scenarioC
 for (const [name, { clean, runs: total }] of Object.entries(byScenario)) console.log(`${name.padEnd(32)} ${clean} / ${total}`);
 await mkdir('.cache/tutor-eval', { recursive: true });
 const file = `.cache/tutor-eval/${started.toISOString().replace(/[:.]/g, '-')}.json`;
-await writeFile(file, JSON.stringify({ model: config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], ...provenance(), startedAt: started.toISOString(),
+await writeFile(file, JSON.stringify({ model: config.modelId, learnerModel: learner.config?.modelId ?? config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], ...provenance(), startedAt: started.toISOString(),
 	runs, tokens, summary, results }, null, 2));
 // Tutor turns only: the model learner and skill map grader calls are not counted.
 console.log(`Tutor tokens: ${tokens.input} in (${tokens.cacheRead} cached), ${tokens.output} out (${tokens.reasoning} reasoning)`);
