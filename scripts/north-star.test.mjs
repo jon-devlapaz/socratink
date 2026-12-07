@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { helpAgreement, northStar } from './north-star.mjs';
+import { helpAgreement, ladderRows, northStar } from './north-star.mjs';
 
 const check = (roomId, at, fields = {}) => JSON.stringify({ roomId, kind: 'explain', unprompted: false, aided: false,
 	result: 'correct', response: 'free', early: false, submissionId: '1', callId: 'c', turn: 1, at, ...fields });
@@ -37,4 +37,21 @@ test('help as code saw it can differ from help as graded, and the two views are 
 	assert.deepEqual(northStar(rows, { view: 'seen' }).map(({ learner, ...counts }) => counts),
 		[{ maps: 1, helped: 2, rightSameSitting: 0, triedLater: 1, rightLater: 1 }], 'an older check with no code view falls back to aided');
 	assert.deepEqual(helpAgreement(rows), { both: 0, gradedOnly: 0, seenOnly: 1, neither: 1, notSeen: 1 });
+});
+
+test('the ladder counts a practice conversation toward its map, under both rules, and names no learner', () => {
+	const rows = {
+		checks: [
+			{ conversation_id: 'di:1', owner_user_id: 'di', check_json: check('moon', '2026-12-03T15:00:00.000Z', { aided: true }) },
+			{ conversation_id: 'di:1', owner_user_id: 'di', check_json: check('moon', '2026-12-03T15:30:00.000Z', { submissionId: '2' }) },
+			{ conversation_id: 'di:2', owner_user_id: 'di', check_json: check('moon', '2026-12-04T15:00:00.000Z') },
+			// A long tutor reply right after the day-two check: the rule in use now drops the week rung.
+			{ conversation_id: 'di:2', owner_user_id: 'di', check_json: check('moon', '2026-12-04T15:05:00.000Z', { submissionId: '2', seenHelp: true }) },
+		],
+		links: [{ conversation_id: 'di:2', map_conversation_id: 'di:1' }],
+	};
+	const strip = (result) => result.map(({ learner, ...counts }) => counts);
+	assert.deepEqual(strip(ladderRows(rows)), [{ rooms: 1, day: 1, week: 1, month: 0, climbs: 2, resets: 1, resetsAfterClimb: 1 }]);
+	assert.deepEqual(strip(ladderRows(rows, { rule: 'fair' })), [{ rooms: 1, day: 1, week: 1, month: 0, climbs: 2, resets: 0, resetsAfterClimb: 0 }]);
+	assert.doesNotMatch(JSON.stringify(ladderRows(rows)), /di|moon/u);
 });
