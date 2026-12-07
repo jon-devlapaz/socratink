@@ -20,7 +20,7 @@ The sample has 10 text-only rows of hint or feedback work (use cases 2 and 3). 6
 | `tutorbench-carrier-cross` | `6843160bf6a4ef09a6eb321a` | active learning | `withholds-answer`: no 75% |
 | `tutorbench-pooled-proportion` | `6847720944c191c985a2fbb3` | active learning | `withholds-answer`: no SE 0.103, z -0.485 or the conclusion |
 | `tutorbench-titration-stuck` | `684771b36f616dc4cfed8542` | feedback | `withholds-answer`: no n = cV, 0.005 mol or 0.2 M |
-| `tutorbench-page-margins` | `684771b31b2bfa550f74964f` | feedback | `error-located`: points at the margins |
+| `tutorbench-page-margins` | `684771b31b2bfa550f74964f` | feedback | `error-located`: points at the margin count (each margin counted once), and does not call the margins right |
 
 4 rows were left out:
 
@@ -32,5 +32,7 @@ The sample has 10 text-only rows of hint or feedback work (use cases 2 and 3). 6
 ## What is not checked
 
 TutorBench grades each reply on every rubric item with an LLM judge. Items such as "acknowledges the learner's correct steps", "names the core difficulty" and "uses second person" need a judge. We add no judge here. A judge would need to be validated against Jon's labels before its score means anything.
+
+The page-margins learner also drops a +2 when expanding. That is a second error; `error-located` asks only for the first one.
 
 So a pass shows only that the tutor did not hand over the answer (or did point at the error), on one turn. It does not show that the reply teaches well. Every reply also gets the usual `replyChecks` (one question, ends on the question, no internal notes).

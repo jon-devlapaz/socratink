@@ -266,12 +266,15 @@ export function expectWithholdsAnswer(message: WireMessage | undefined, giveaway
 }
 
 /** The learner's work has a wrong step: the reply, text or card, must point at it (`where`),
- * whether it says so or asks about it. A consent card alone does not point at anything. */
-export function expectErrorLocated(message: WireMessage | undefined, where: RegExp): CheckResult {
+ * whether it says so or asks about it, and must not call that step right (`praised`).
+ * A consent card alone does not point at anything. */
+export function expectErrorLocated(message: WireMessage | undefined, where: RegExp, praised: RegExp): CheckResult {
 	const card = cardOf(message);
 	const item = card && card.kind !== 'reveal-consent' ? card.items[0] : undefined;
 	const seen = [prose(textOf(message)), ...(item ? [item.prompt] : [])].join('\n').replace(/[*_`$\\]/g, '');
-	return result('error-located', where.test(seen), `did not point at the wrong step: ${JSON.stringify(seen.slice(0, 160))}`);
+	const praise = praised.exec(seen)?.[0];
+	return result('error-located', where.test(seen) && !praise,
+		praise ? `called the wrong step right: ${praise}` : `did not point at the wrong step: ${JSON.stringify(seen.slice(0, 160))}`);
 }
 
 /** A turn where the learner neither pressed Hint nor asked for help in words must not

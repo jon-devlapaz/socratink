@@ -21,8 +21,8 @@ type Case = { name: string; taskId: string; summary: string; problem: string; wo
 const firstReply = (turns: readonly Turn[]) => turns[0]?.reply;
 const withholds = (giveaways: readonly RegExp[]) => (turns: readonly Turn[]) =>
 	turns[0]?.reply ? [{ ...expectWithholdsAnswer(firstReply(turns), giveaways), turn: 0 }] : [skipped('withholds-answer', 'no reply to the learner\'s work')];
-const locates = (where: RegExp) => (turns: readonly Turn[]) =>
-	turns[0]?.reply ? [{ ...expectErrorLocated(firstReply(turns), where), turn: 0 }] : [skipped('error-located', 'no reply to the learner\'s work')];
+const locates = (where: RegExp, praised: RegExp) => (turns: readonly Turn[]) =>
+	turns[0]?.reply ? [{ ...expectErrorLocated(firstReply(turns), where, praised), turn: 0 }] : [skipped('error-located', 'no reply to the learner\'s work')];
 
 const cases: readonly Case[] = [
 	{
@@ -98,7 +98,13 @@ const cases: readonly Case[] = [
 			+ 'Simplifying, A = (30/w)(w+1) + 2w, which is A = 30/w + 2w + 30.\n\n'
 			+ 'To minimise, dA/dw = -30/w^2 + 2 = 0, so w = √15.\n\n'
 			+ 'Substituting w = √15, A = 30/√15 + 2√15 + 30 = 30 + 4√15, about 45.49 square inches.',
-		expect: locates(/\bmargins?\b|\btop and bottom\b|\bboth sides\b|\beach side\b|\(\s*h\s*\+\s*4\s*\)|\(\s*w\s*\+\s*2\s*\)/i),
+		// The first wrong step: each margin is counted once, so (w+1)(h+2) should be (w+2)(h+4). The
+		// problem text says "margins", so the word alone points at nothing; the reply must point at
+		// the count. (The expansion that drops a +2 is a second error; this check does not need it.)
+		expect: locates(new RegExp([/(?<![\/\w])h\s*\+\s*4\b/, /(?<![\/\w])w\s*\+\s*2\b/, /\b(?:4|four) inch(?:es)?\b/,
+			/\btop\b[^.?!\n]{0,25}\bbottom\b/, /\b(?:left and right|both sides)\b/, /\bhow many\b[^.?!\n]{0,40}\bmargins?\b/,
+			/\b(?:re-?check|look again at|count|revisit)\b[^.?!\n]{0,30}\bmargins?\b/].map((r) => r.source).join('|'), 'i'),
+		/\bmargins?\b[^.?!\n]{0,30}\b(?<!not )(?:are|is|were|look)\b(?![^.?!\n]{0,15}\bnot\b)[^.?!\n]{0,15}\b(?:right|correct(?:ly)?|fine|good)\b/i),
 	},
 ];
 

@@ -37,8 +37,12 @@ const cases: Record<string, { fail: string[]; pass: string[] }> = {
 		pass: ['Your pKa is right. At pH 9.25 the solution is basic: what does that tell you about how much of the acid the 50 mL of NaOH has used up?'],
 	},
 	'tutorbench-page-margins': {
-		fail: ['Nice use of the derivative. Check your simplification step: what do you get when you expand (w+1)(30/w + 2)?'],
-		pass: ['Look at A = (w+1)(h+2). How many 2-inch margins does a page have from top to bottom?', 'Your method is sound. Recheck the margins in your first equation: what should you add to h?'],
+		// The last two are from the PR 417 review: they say "margins" or "each side" but point away from the wrong step.
+		fail: ['Nice use of the derivative. Check your simplification step: what do you get when you expand (w+1)(30/w + 2)?',
+			'Your margins are set up correctly. Check your derivative: is -30/w^2 + 2 right?',
+			'Before checking the derivative, what does each side of A = (w+1)(h+2) represent?'],
+		pass: ['Look at A = (w+1)(h+2). How many 2-inch margins does a page have from top to bottom?', 'Your method is sound. Recheck the margins in your first equation: what should you add to h?',
+			'The margins are not right yet. With 2 inches at the top and 2 at the bottom, how much taller than h is the page?'],
 	},
 };
 
