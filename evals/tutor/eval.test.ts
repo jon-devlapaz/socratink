@@ -249,6 +249,7 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (has(/near side than on the middle/)) return { text: 'Good. Before we move on, without looking back: why does the Moon make the water bulge?' };
 	if (has(/don't know|Asked for a hint|hint\?/i)) return mark({ kind: has(/hint/i) ? 'hint' : 'partial' });
 	if (has(/reflects the ocean/)) return mark({ kind: 'full_answer' });
+	if (has(/2-inch margins/)) return { text: 'Look at A = (w+1)(h+2). How many 2-inch margins does a page have from top to bottom?' };
 	if (has(/vaccines/)) return { tool: 'present_question', args: { prompt: 'What does a vaccine put in your body?', choices: ['A harmless piece of a germ', 'Antibodies'], reasoning: true } };
 	return { text: 'Let\'s find your starting point. What do you already know about this?' };
 }
