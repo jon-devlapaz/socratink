@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as v from 'valibot';
 import { draftMap, drafterVersion, graderVersion, type Complete } from '../../src/learning/skill-map-grader.ts';
-import { deriveMap, drawMap, recordCheck, type Check, type SkillMap } from '../../src/learning/skill-map.ts';
+import { deriveMap, drawMap, issueText, recordCheck, type Check, type SkillMap } from '../../src/learning/skill-map.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
 import { revealDataName, RevealSchema, type RevealDefinition } from '../../src/reveal.ts';
 import type { ProductMessage, Snapshot } from '../../src/server/durable/contract.ts';
@@ -468,11 +468,6 @@ function headCommit(): string | undefined {
 	} catch {
 		return undefined;
 	}
-}
-
-function issueText(issue: v.BaseIssue<unknown>): string {
-	const path = issue.path?.map((item) => String(item.key)).join('.');
-	return path ? `${path}: ${issue.message}` : issue.message;
 }
 
 if (process.argv[1]?.endsWith('evals/tutor/skill-map-gold.ts')) await main();

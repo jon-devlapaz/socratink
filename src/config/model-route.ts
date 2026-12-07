@@ -32,17 +32,6 @@ export function routingFromHeaders(headers: Headers | Record<string, string>): {
 	};
 }
 
-export function modelRouteMetadata(record: ModelRouteRecord): { socratink: ModelRouteRecord } {
-	return {
-		socratink: {
-			routedModel: record.routedModel,
-			...(record.fallbackAttempts && record.fallbackAttempts > 0
-				? { fallbackAttempts: record.fallbackAttempts }
-				: {}),
-		},
-	};
-}
-
 export function modelRouteFromMetadata(metadata: unknown): ModelRouteRecord | undefined {
 	if (!isRecord(metadata)) return undefined;
 	const nested = isRecord(metadata.socratink) ? metadata.socratink : metadata;
