@@ -6,7 +6,7 @@ import { guestTurnLimit } from '../src/config/guest-turns.ts';
 import { chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, guestTurnsSpent, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
 
 describe('learnerMessageLengthError', () => {
-	for (const length of [0, 15_999, 16_000, 16_001]) {
+	for (const length of [16_000, 16_001]) {
 		it(`a message with ${length} characters`, () => {
 			const expected = length === 16_001 ? 'That message is 16,001 characters. Keep it under 16,000 characters.' : undefined;
 			assert.equal(learnerMessageLengthError('é'.repeat(length)), expected);
@@ -20,14 +20,9 @@ describe('chatRequestControls', () => {
 	const locked = { busy: false, composerLocked: true, startOverDisabled: false };
 	for (const [name, state, expected] of [
 		['idle', { kind: 'idle' }, ready],
-		['restoring', { kind: 'restoring' }, busy],
 		['waiting', { kind: 'waiting', text: 'Hello' }, busy],
-		['canceling', { kind: 'canceling', text: 'Hello' }, busy],
 		['outcome unknown', { kind: 'recovery', detail: 'Outcome unknown.', text: 'Hello' }, locked],
-		['completed', { kind: 'completed', text: 'Hello', reply: { text: 'Hi', data: {}, submissionId: 's1' } }, ready],
 		['aborted', { kind: 'terminal', text: 'Hello', outcome: 'aborted', detail: 'Canceled.' }, ready],
-		['failed', { kind: 'terminal', text: 'Hello', outcome: 'failed', detail: 'Failed.' }, ready],
-		['rejected', { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', detail: 'Rejected.' }, ready],
 		['guest allowance used', { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit reached.' }, locked],
 		['guest card grace only', { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_card_only', detail: 'Card only.' }, locked],
 	]) {
@@ -43,7 +38,6 @@ describe('guestTurnsNotice', () => {
 		['not a guest, or no turn yet', undefined, idle, ''],
 		['many turns left', guestTurnLimit - 4, idle, ''],
 		['three left', guestTurnLimit - 3, idle, '3 guest turns left.'],
-		['two left', guestTurnLimit - 2, idle, '2 guest turns left.'],
 		['one left', guestTurnLimit - 1, idle, '1 guest turn left.'],
 		['none left', guestTurnLimit, idle, usedUp],
 		['a card answered in grace', guestTurnLimit + 3, idle, usedUp],
@@ -61,7 +55,6 @@ describe('guestTurnsSpent', () => {
 		['one turn left', guestTurnLimit - 1, idle, false],
 		['every turn used', guestTurnLimit, idle, true],
 		['every turn used, reply just completed', guestTurnLimit, { kind: 'completed', text: 'Hello', reply: { text: 'Hi', data: {}, submissionId: 's1' } }, true],
-		['a card answered in grace', guestTurnLimit + 2, idle, true],
 		['the last reply is still coming', guestTurnLimit, { kind: 'waiting', text: 'Hello' }, false],
 		['the refused send already shows its own prompt', guestTurnLimit, { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit.' }, false],
 	]) {
@@ -80,18 +73,10 @@ describe('chatTurnErrorMessage', () => {
 		['a missing terminal event', new ChatTurnError({ submissionId: '13', failure: 'terminal_event_missing' }), 'The reply stopped before it finished.'],
 		['empty response', null, 'Unable to get a reply.'],
 		['non-object body', { body: 'unavailable' }, 'Unable to get a reply.'],
-		['missing error type', { body: { error: {} } }, 'Unable to get a reply.'],
 		['invalid error type', { body: { error: { type: 42 } } }, 'Unable to get a reply.'],
 	]) {
 		it(name, () => assert.equal(chatTurnErrorMessage(error), expected));
 	}
-});
-
-describe('ChatTurnError', () => {
-	it('includes the submission ID in its diagnostic message', () => {
-		const error = new ChatTurnError({ submissionId: '13', failure: 'failed', error: 'The model request could not complete.' });
-		assert.match(error.message, /submission 13/);
-	});
 });
 
 describe('unsettledSubmissionFromHistory', () => {

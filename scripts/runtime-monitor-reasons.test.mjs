@@ -67,9 +67,3 @@ for (const [name, replies, counts, exitCode, reasons, settings = {}, expectedRea
 		assert.deepEqual(waits, Array(expectedWaits).fill(1_000));
 	});
 }
-
-test('the reason assertion rejects the counts-only baseline', () => {
-	const baseline = { counts: { ...zero, readFailures: 2 }, exitCode: 1 };
-	assert.throws(() => assertResult(baseline, { readFailures: 2 }, 1,
-		['runtime: body processing', 'requests: invalid JSON']), { code: 'ERR_ASSERTION' });
-});

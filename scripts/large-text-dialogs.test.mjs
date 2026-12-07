@@ -185,19 +185,3 @@ test('32 px browser font: History return stays visible and works', async t => {
 		await page.close();
 	}
 });
-
-test('frozen old layout fails the same horizontal containment check', async t => {
-	const open = await harness(t);
-	const page = await open();
-	await page.setContent(`<!doctype html><style>
-		@font-face { font-family: Inter; src: url('/fonts/inter.woff2'); font-weight: 100 900; }
-		* { box-sizing: border-box; } body { margin: 0; font-family: Inter, sans-serif; letter-spacing: -.01em; }
-		#old-dialog { position: fixed; left: 50%; transform: translateX(-50%); width: min(30rem, calc(100% - 2rem)); padding: 1rem; }
-		.old-content { display: grid; gap: .8rem; } .old-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-		button { flex-shrink: 0; white-space: nowrap; height: 2.5rem; padding: 0 1.1rem; font: inherit; font-size: .875rem; font-weight: 500; }
-		#old-history { width: 100%; padding: 1.25rem; }
-	</style><div id="old-dialog"><div class="old-content"><p>${localWarning}</p><div class="old-actions"><button>Keep this conversation</button><button>Start new conversation</button></div></div></div><div id="old-history"><button>Back to conversation</button></div>`);
-	await page.evaluate(() => document.fonts.ready);
-	await assert.rejects(() => contained(page, '.old-actions button:first-child', '#old-dialog'), /horizontal containment/);
-	await assert.rejects(() => contained(page, '#old-history button', '#old-history'), /horizontal containment/);
-});

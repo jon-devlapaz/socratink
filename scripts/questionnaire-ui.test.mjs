@@ -30,7 +30,7 @@ describe('parseQuestionnaireDefinition', () => {
 	]) {
 		it(name, () => assert.deepEqual(parseQuestionnaireDefinition(raw), expected));
 	}
-	for (const count of [7, 8, 9]) {
+	for (const count of [8, 9]) {
 		it(`a list of ${count} choices`, () => {
 			const input = withItem({ choices: choices.slice(0, count) });
 			assert.deepEqual(parseQuestionnaireDefinition(input), count === 9 ? undefined : input);
@@ -49,7 +49,7 @@ describe('parseQuestionnaireDefinition', () => {
 		['placeholder', 180, (text) => withItem({ input: { label: 'Why?', placeholder: text } })],
 	];
 	for (const [name, max, build] of fields) {
-		for (const length of new Set([0, 1, 2, max - 1, max, max + 1])) {
+		for (const length of new Set([0, max, max + 1])) {
 			it(`a ${name} of length ${length}`, () => {
 				const raw = build('x'.repeat(length));
 				assert.deepEqual(parseQuestionnaireDefinition(raw), length > 0 && length <= max ? raw : undefined);

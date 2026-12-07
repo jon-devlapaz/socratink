@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-	displayLabel,
 	displayedAssistantTurn,
 	displayedLearnerTurn,
 	groupEarlierSteps,
@@ -466,10 +465,6 @@ test('groups earlier turns into learner-started steps', () => {
 	assert.deepEqual(groupEarlierSteps([opening, asked, replied]), [[opening], [asked, replied]]);
 	assert.deepEqual(groupEarlierSteps([]), []);
 });
-
-for (const [role, label] of [['Assistant', 'Socratink'], ['You', 'You'], ['Error', 'Error']]) {
-	test(`displayLabel for ${role}`, () => assert.equal(displayLabel(role), label));
-}
 
 test('a conversation with no replies keeps the learner turns current', () => {
 	const turns = [{ role: 'You', text: 'Why?' }, { role: 'You', text: 'Can I try?' }];

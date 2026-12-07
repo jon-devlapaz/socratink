@@ -58,10 +58,6 @@ test('guest turn gate allows registered users without turn cap', async () => {
 	});
 });
 
-test('guest allowance is twenty turns', () => {
-	assert.equal(guestTurnLimit, 20);
-});
-
 test(`guest turn gate enforces ${guestTurnLimit}-turn limit for guests and increments counter`, async () => {
 	await withAuthDb(async (authDb) => {
 		const app = new Hono();

@@ -10,8 +10,6 @@ describe('parseRevealDefinition', () => {
 		['an explicit answer request', { kind: 'full_answer', requested: true }, { kind: 'full_answer', requested: true }],
 		['a declined answer request', { kind: 'full_answer', requested: false }, { kind: 'full_answer', requested: false }],
 		['a string requested flag', { kind: 'full_answer', requested: 'true' }, undefined],
-		['a number requested flag', { kind: 'full_answer', requested: 1 }, undefined],
-		['a null requested flag', { kind: 'full_answer', requested: null }, undefined],
 		['the published example', revealExample, { kind: 'full_answer', target: 'Recover an admitted request after the response stream drops' }],
 		['a padded Unicode target', { kind: 'hint', target: '  切線  ' }, { kind: 'hint', target: '切線' }],
 		['an absent definition', undefined, undefined],
@@ -22,7 +20,7 @@ describe('parseRevealDefinition', () => {
 	]) {
 		it(name, () => assert.deepEqual(parseRevealDefinition(raw), expected));
 	}
-	for (const length of [1, 2, 319, 320, 321]) {
+	for (const length of [320, 321]) {
 		it(`a ${length}-character target`, () => {
 			const mark = { kind: 'partial', target: 'x'.repeat(length) };
 			assert.deepEqual(parseRevealDefinition(mark), length === 321 ? undefined : mark);

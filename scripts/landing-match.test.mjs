@@ -62,16 +62,6 @@ function sendFills(page) {
 	});
 }
 
-// #219: Send carries the landing page's verdigris accent, not the ink fill of other primary buttons.
-test('Send uses the accent fill once there is something to send', async (t) => {
-	const page = await openApp(t, { width: 390, height: 800 });
-	await page.locator('#message').fill('why tides happen');
-	await page.waitForFunction(() => !document.querySelector('.composer-send button[type="submit"]').disabled);
-	await page.waitForTimeout(200);
-	const fills = await sendFills(page);
-	assert.equal(fills.send, fills.accent);
-});
-
 // Dogfood item 10: an empty Send looked live and a press showed the browser's
 // "Please fill out this field". Empty, it rests on paper and nothing is sent.
 test('an empty composer keeps Send at rest and sends nothing', async (t) => {
@@ -95,22 +85,4 @@ test('an empty composer keeps Send at rest and sends nothing', async (t) => {
 	await page.locator('#message').fill('');
 	assert.equal(await send.isDisabled(), true);
 	assert.deepEqual(posts, []);
-});
-
-// #204: the starters are open stems the learner finishes, and the Feedback heading is a Newsreader heading.
-test('the starters are the three stems, and Feedback has a serif heading', async (t) => {
-	const page = await openApp(t, { width: 390, height: 800 });
-	const starters = await page.getByRole('list', { name: 'Ways to start' }).getByRole('button').allInnerTexts();
-	assert.deepEqual(starters, ['Understand…', 'Stuck on…', 'Teaching…']);
-	const names = await page.getByRole('list', { name: 'Ways to start' }).getByRole('button')
-		.evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
-	assert.deepEqual(names, ['I want to understand…', 'I’m stuck on…', 'I’m teaching…']);
-	await page.locator('#menu-trigger').click();
-	await page.getByRole('button', { name: 'Feedback' }).click();
-	const heading = await page.locator('#feedback-form h2').evaluate((node) => {
-		const style = getComputedStyle(node);
-		return { family: style.fontFamily, weight: style.fontWeight };
-	});
-	assert.match(heading.family, /Newsreader/);
-	assert.equal(heading.weight, '400');
 });

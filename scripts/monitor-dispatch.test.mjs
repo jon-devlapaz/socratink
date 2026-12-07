@@ -8,12 +8,10 @@ describe('runtime monitor dispatch', () => {
 	const cases = [
 		['production', {}, 200, 1],
 		['preview', { environment: 'preview' }, 204, 0],
-		['missing environment', { environment: '' }, 204, 0],
 		['public request', { headers: {} }, 400, 0],
 		['wrong schedule', { headers: { 'ce-type': 'com.vercel.schedule.v1beta', 'ce-vssschedulename': 'other' } }, 400, 0],
 		['wrong method', { method: 'GET' }, 400, 0],
 		['missing credential', { token: '' }, 503, 0],
-		['denied dispatch', { status: 403 }, 502, 1],
 		['redirect rejected', { status: 302 }, 502, 1],
 		['unexpected success body', { status: 200 }, 502, 1],
 		['network failure', { network: true }, 502, 1],

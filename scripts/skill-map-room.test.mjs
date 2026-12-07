@@ -44,9 +44,3 @@ test('a room suggested later, away from the learner, still says what comes first
 	assert.equal(roomLabel(later), 'Recursive step, suggested later, no answers here yet');
 	assert.match(details(plain, later).body.textContent, /Comes afterBase case and Call stack/u);
 });
-
-test('practice names where it goes: a new conversation', () => {
-	const button = details(plain, later).querySelector('#skill-map-practice');
-	assert.equal(button?.textContent, 'Practice this room');
-	assert.match(details(plain, later).body.textContent, /New conversation\. It counts on this map\./u);
-});

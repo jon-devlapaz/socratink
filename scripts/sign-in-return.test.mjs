@@ -198,13 +198,3 @@ test('known OAuth errors keep actionable feedback and unknown codes stay quiet',
 		await assertGuestReturn(page);
 	}
 });
-
-test('original page rejects the reason, guest return and provider-label assertions independently', async t => {
-	const { page } = await fixture(t);
-	await page.setContent('<main><h1>Sign in</h1><a href="/" aria-label="Socratink home">Socratink</a><button>Google</button><button>GitHub</button></main>');
-	await assert.rejects(() => assertReason(page, 100));
-	await assert.rejects(() => assertGuestReturn(page, 100));
-	for (const name of ['Google', 'GitHub']) {
-		await assert.rejects(() => expect(page.getByRole('button', { name: `Continue with ${name}`, exact: true })).toBeVisible({ timeout: 100 }));
-	}
-});

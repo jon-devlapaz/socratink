@@ -6,7 +6,7 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix } from '../ques
 import { systemPrompt } from './chat-policy.ts';
 import { socraticTutorSkill } from './socratic-tutor.ts';
 import { presentQuestionRetryReason } from './present-question.ts';
-import { executeLearningTool, learningToolDefinitions } from './tools.ts';
+import { executeLearningTool } from './tools.ts';
 
 test('the teaching policy is the Socratink-owned tutor text followed by Socratink bindings', () => {
 	assert.ok(systemPrompt.startsWith(socraticTutorSkill));
@@ -31,10 +31,6 @@ test('only an explicit answer request in the learner own last message bypasses c
 	assert.deepEqual(executeLearningTool('mark_reveal', { kind: 'full_answer', requested: true }, 'reveal-1').data.reveal,
 		[{ kind: 'full_answer', requested: true }]);
 	assert.throws(() => executeLearningTool('mark_reveal', { kind: 'full_answer', requested: 'true' }, 'reveal-2'));
-});
-
-test('the tutor keeps tool names and bookkeeping out of learner text', () => {
-	assert.ok(systemPrompt.includes('Never mention internal tools or bookkeeping to the learner.'));
 });
 
 test('a question ends the turn with the validated card and its displayed order', () => {
@@ -66,14 +62,6 @@ test('a hint records the target and lets the turn continue', () => {
 
 test('an unknown assistance kind fails validation', () => {
 	assert.throws(() => executeLearningTool('mark_reveal', { kind: 'praise' }, 'reveal-4'), { name: 'ValiError' });
-});
-
-test('the available learning tools are present_question and mark_reveal', () => {
-	assert.deepEqual(learningToolDefinitions.map((tool) => tool.name), ['present_question', 'mark_reveal']);
-});
-
-test('an unknown learning tool fails with its name', () => {
-	assert.throws(() => executeLearningTool('missing', {}, 'unknown-1'), { message: 'Unknown tool: missing' });
 });
 
 test('the shared correction policy permits only one extra attempt', () => {

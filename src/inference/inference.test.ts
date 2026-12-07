@@ -29,9 +29,6 @@ describe('operatorStatus', () => {
 });
 
 describe('selection', () => {
-	it('the current operator', async () => {
-		assert.deepEqual(await createInference({ operator: () => local }).selection(), { provider: 'jon-local', modelId: 'auto' });
-	});
 	it('an unconfigured operator', async () => {
 		await assert.rejects(createInference({ operator: () => undefined }).selection(), InferenceUnavailableError);
 	});

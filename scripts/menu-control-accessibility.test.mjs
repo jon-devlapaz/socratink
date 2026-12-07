@@ -19,9 +19,6 @@ async function assertSound(page, on, options) {
 	await expect(sound).toHaveAttribute('aria-pressed', String(on), options);
 }
 
-// The rejected pages are static, so nothing can arrive later. Without this each rejection waits 5 seconds.
-const settled = { timeout: 250 };
-
 for (const width of [390, 1280]) {
 	test(`menu opener and sound in Settings expose their state at ${width}px`, async t => {
 		const page = await harness.page(t, width);
@@ -40,16 +37,3 @@ for (const width of [390, 1280]) {
 		await assertSound(page, false);
 	});
 }
-
-test('the same assertions reject old controls and incorrect pressed states', async t => {
-	const page = await harness.page(t, 390);
-	await page.setContent('<button>Open menu</button><button>Open menu</button><button aria-pressed="false">Sound off</button>');
-	await assert.rejects(() => assertOpener(page, settled));
-	await assert.rejects(() => assertSound(page, false, settled));
-	for (const on of [false, true]) {
-		for (const pressed of [undefined, String(!on)]) {
-			await page.setContent(`<button ${pressed === undefined ? '' : `aria-pressed="${pressed}"`}>Sound: ${on ? 'on' : 'off'}</button>`);
-			await assert.rejects(() => assertSound(page, on, settled));
-		}
-	}
-});

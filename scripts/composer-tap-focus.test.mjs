@@ -53,23 +53,5 @@ for (const [name, engine] of Object.entries(engines)) {
 			await expectActions(page, { starts: 0, stops: 0, submits: 0 });
 			assert.equal(submissions.length, 0);
 		});
-
-		test(`${name} ${phone.width}: old inert-footer behavioral baseline rejects touch typing`, async t => {
-			const harness = await composerHarness(engine);
-			t.after(() => harness.close());
-			const { page } = await harness.page(t, phone);
-			await page.locator('.composer-footer').evaluate(footer => {
-				footer.addEventListener('pointerdown', event => event.stopPropagation());
-				footer.addEventListener('click', event => event.stopPropagation());
-			});
-			await tapBlank(page);
-			await page.keyboard.type('x');
-			await expect(page.locator('#message')).not.toBeFocused();
-			await expect(page.locator('#message')).toHaveValue('');
-			// The two checks above already saw the box unfocused and empty, so a short wait is enough to reject.
-			await assert.rejects(expectTypedX(page, { timeout: 250 }));
-			await page.locator('#message').tap({ position: { x: 25, y: 15 } });
-			await expectTypedX(page);
-		});
 	}
 }

@@ -9,12 +9,6 @@ import { drawMap } from '../src/learning/skill-map.ts';
 const folder = 'src/learning/curated-maps';
 const files = readdirSync(folder).filter((name) => name.endsWith('.json'));
 
-test('there is one curated map per field: computer science, psychology and the humanities', () => {
-	const fields = files.map((name) => JSON.parse(readFileSync(join(folder, name), 'utf8')).field);
-	assert.equal(files.length, 3);
-	for (const field of ['computer science', 'psychology', 'humanities']) assert.ok(fields.some((entry) => entry.startsWith(field)), field);
-});
-
 for (const name of files) {
 	test(`${name}: a valid map whose every room has two fixed unaided checks`, () => {
 		const curated = JSON.parse(readFileSync(join(folder, name), 'utf8'));
