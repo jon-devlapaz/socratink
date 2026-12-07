@@ -28,7 +28,6 @@
 	--paper: #fffcf0;
 	--paper-2: #f2f0e9;
 	--ui: #e6e4d9;
-	--ui-2: #dad8ce;
 	--ink: #100f0f;
 	--muted: #575653;
 	--quiet: #686762;
@@ -40,11 +39,9 @@
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	--rule: color-mix(in srgb, var(--ink) 10%, transparent);
 	--wash: transparent;
-	--path: color-mix(in srgb, var(--ui) 35%, var(--paper));
 	--path-hover: color-mix(in srgb, var(--ui) 65%, var(--paper));
 	--chip: var(--paper-2);
 	--chip-strong: var(--paper);
-	--highlight: transparent;
 	--mark-fill: var(--ink);
 	--wordmark-filter: none;
 	--panel-shadow: none;
@@ -54,7 +51,6 @@
 	--grain-blend: multiply;
 	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 	--shadow-border: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
-	--shadow-border-hover: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent);
 	/* Strong ease-out (Emil Kowalski's UI curve): the built-in keyword is too weak. */
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	--press: cubic-bezier(0.2, 0, 0, 1);
@@ -537,7 +533,6 @@ body.questionnaire-active .stage {
 	--grain-blend: overlay;
 	--paper-2: #1c1b1a;
 	--ui: #282726;
-	--ui-2: #343331;
 	--ink: #cecdc3;
 	--muted: #aaa69e;
 	--quiet: #8f8c85;
@@ -554,7 +549,6 @@ body.questionnaire-active .stage {
 	--grain-blend: overlay;
 		--paper-2: #1c1b1a;
 		--ui: #282726;
-		--ui-2: #343331;
 		--ink: #cecdc3;
 		--muted: #aaa69e;
 		--quiet: #8f8c85;

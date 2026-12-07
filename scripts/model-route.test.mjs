@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { modelRouteFromMetadata, modelRouteLabel, modelRouteMetadata, parseFallbackAttempts, routingFromHeaders } from '../src/config/model-route.ts';
+import { modelRouteFromMetadata, modelRouteLabel, parseFallbackAttempts, routingFromHeaders } from '../src/config/model-route.ts';
 
 describe('routingFromHeaders', () => {
 	const examples = [
@@ -81,11 +81,9 @@ describe('modelRouteLabel', () => {
 	});
 });
 
-describe('modelRouteMetadata', () => {
-	it('stores the route and its positive fallback count', () => {
+describe('modelRouteFromMetadata', () => {
+	it('reads the route that projection.ts stores', () => {
 		const route = { routedModel: 'Qwen/Qwen3', fallbackAttempts: 1 };
-		const metadata = modelRouteMetadata(route);
-		assert.deepEqual(metadata, { socratink: route });
-		assert.deepEqual(modelRouteFromMetadata(metadata), route);
+		assert.deepEqual(modelRouteFromMetadata({ socratink: route }), route);
 	});
 });

@@ -375,7 +375,7 @@ function leadsTo(from: string, goal: string, doors: DrawMapInput['doors'], seen 
 	return doors.some((door) => door.from === from && leadsTo(door.to, goal, doors, seen));
 }
 
-function issueText(issue: v.BaseIssue<unknown>): string {
+export function issueText(issue: v.BaseIssue<unknown>): string {
 	const path = issue.path?.map((item) => String(item.key)).join('.');
 	return path ? `${path}: ${issue.message}` : issue.message;
 }
