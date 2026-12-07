@@ -48,3 +48,5 @@ Fill after the run.
 - Decision and one-line reason:
 
 Then add one row to `experiments/LOG.md`. A settled teaching rule also goes to PEDAGOGY.md.
+
+This file is the record, not the branch. When the experiment is dropped, delete its branch the same day. When it is kept, its PR merges and the branch goes with it.
