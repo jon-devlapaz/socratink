@@ -21,6 +21,8 @@ test('the workflow inputs are separate arguments, bounded and checked before any
 		['-f', 'tutor=claude', '-f', 'compare_tutor=sol']);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', tutor: 'sol', compareTutor: 'sol' }), /must differ from --tutor/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', compareTutor: 'astra' }), /--compare-tutor must be/);
+	assert.deepEqual(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', learner: 'haiku' }).slice(-2), ['-f', 'learner=haiku']);
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', learner: 'gpt' }), /--learner must be tutor or haiku/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '9' }), /1 to 5/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'main', compare: 'main', only: 'all', runs: '3' }), /must differ/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: ' ', compare: '', only: 'all', runs: '3' }), /--ref/);

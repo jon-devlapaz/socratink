@@ -46,12 +46,12 @@ test('the OpenAI key reaches only the two tutor eval steps, and only when the tu
 	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 });
 
-test('the Anthropic key reaches only the two tutor eval steps, and only when that side\'s tutor is claude', () => {
+test('the Anthropic key reaches only the two tutor eval steps, and only when that side\'s tutor is claude or Haiku plays the learner', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.ANTHROPIC_API_KEY'));
 	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref']);
 	const [candidate, base] = holders;
-	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ inputs\.tutor == 'claude' && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
-	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'claude' && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
+	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(inputs\.tutor == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
+	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(\(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
 });
 
 test('a compare_tutor run with no compare ref checks out the ref under test twice, so only the model differs', () => {
@@ -87,4 +87,10 @@ test('a gold run with no comparison ref is compared against the committed baseli
 	assert.match(summary.body, /baseline=harness\/evals\/skill-map\/baseline\/gold\.json/u, 'the baseline comes from the workflow\'s own checkout');
 	assert.match(summary.body, /elif \[ -f "\$baseline" \]; then\n\s+cp "\$baseline" results\/base\.json/u);
 	assert.equal([...summary.body.matchAll(/--compare results\/base\.json results\/candidate\.json \|\| true/gu)].length, 2, 'both comparisons report and do not fail the job');
+});
+
+test('a Haiku learner plays the learner on both sides, so a tutor comparison keeps one learner', () => {
+	for (const name of ['Run the eval on the ref under test', 'Run the eval on the comparison ref']) {
+		assert.match(steps.find((step) => step.name === name)?.body ?? '', /SOCRATINK_LEARNER_MODEL: \$\{\{ inputs\.learner == 'haiku' && 'claude-haiku-5-5' \|\| '' \}\}/u, name);
+	}
 });

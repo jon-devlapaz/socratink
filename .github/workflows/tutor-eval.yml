@@ -10,7 +10,8 @@ name: Tutor eval
 # The tutor suite runs the production tutor, Sol (gpt-6.2-sol, Responses API, low effort), with the
 # OPENAI_API_KEY secret, unless `tutor` is gateway or claude (claude-sonnet-5-5 at low effort, with
 # the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the
-# comparison side on another tutor model; with no `compare`, both sides run the same ref.
+# comparison side on another tutor model; with no `compare`, both sides run the same ref. Set `learner`
+# to haiku to have claude-haiku-5-5 play the learner in model-learner scenarios on both sides.
 # Start it with `pnpm eval:tutor:ci` or the Run workflow button. It waits for approval
 # in the `tutor-eval` environment, which holds AI_GATEWAY_API_KEY, before any paid call.
 #
@@ -52,6 +53,11 @@ on:
         type: choice
         options: [none, sol, gateway, claude]
         default: none
+      learner:
+        description: Model that plays the learner in model-learner scenarios. tutor is the tutor's own model; haiku is claude-haiku-5-5 with the ANTHROPIC_API_KEY secret, so student and teacher differ
+        type: choice
+        options: [tutor, haiku]
+        default: tutor
       runs:
         description: Runs per scenario, 1 to 5
         type: string
@@ -165,7 +171,8 @@ jobs:
           EVAL_RUNS: ${{ steps.plan.outputs.runs }}
           SOCRATINK_TUTOR_MODEL: ${{ inputs.tutor == 'sol' && 'gpt-6.2-sol' || inputs.tutor == 'claude' && 'claude-sonnet-5-5' || '' }}
           JON_LOCAL_API_KEY: ${{ inputs.tutor == 'sol' && secrets.OPENAI_API_KEY || '' }}
-          ANTHROPIC_API_KEY: ${{ inputs.tutor == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ (inputs.tutor == 'claude' || inputs.learner == 'haiku') && secrets.ANTHROPIC_API_KEY || '' }}
+          SOCRATINK_LEARNER_MODEL: ${{ inputs.learner == 'haiku' && 'claude-haiku-5-5' || '' }}
         run: |
           set +e
           node evals/tutor/cli.ts --live --only "$EVAL_ONLY" --runs "$EVAL_RUNS"
@@ -185,7 +192,8 @@ jobs:
           EVAL_RUNS: ${{ steps.plan.outputs.runs }}
           SOCRATINK_TUTOR_MODEL: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'sol' && 'gpt-6.2-sol' || (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude' && 'claude-sonnet-5-5' || '' }}
           JON_LOCAL_API_KEY: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'sol' && secrets.OPENAI_API_KEY || '' }}
-          ANTHROPIC_API_KEY: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ ((inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude' || inputs.learner == 'haiku') && secrets.ANTHROPIC_API_KEY || '' }}
+          SOCRATINK_LEARNER_MODEL: ${{ inputs.learner == 'haiku' && 'claude-haiku-5-5' || '' }}
         run: |
           set +e
           node evals/tutor/cli.ts --live --only "$EVAL_ONLY" --runs "$EVAL_RUNS"
