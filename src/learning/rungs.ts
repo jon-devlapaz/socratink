@@ -1,14 +1,14 @@
 import { latestJudgments, type Check } from './skill-map.ts';
 
 /** How far up the spaced-check ladder each room got, counted from stored checks. Read-only: nothing here
- * sets a due date. It counts the rung that check-schedule.ts climbs (1 = next check a day on, 2 = a week,
+ * sets a due date. It counts the rung that check-schedule.ts climbs under `fair` (1 = next check a day on, 2 = a week,
  * 3 = a month) under two rules side by side, so `pnpm north-star` shows how often a rung is lost:
  *
- * - `now`, the rule check-schedule.ts uses today: any right unaided answer at least 12 hours after the
- *   last counted one climbs, placement answers and bare card picks included, and any miss or help
- *   resets, even minutes after a climb in the same sitting.
- * - `fair`, the proposed rule (repetition ladder slice 2): placement answers and bare card picks neither
- *   climb nor reset, and once a rung climbs in a sitting, later answers in that sitting do not move it.
+ * - `now`, the rule check-schedule.ts used until 2026-12-07 (kept to show what it lost): any right unaided
+ *   answer at least 12 hours after the last counted one climbs, placement answers and bare card picks
+ *   included, and any miss or help resets, even minutes after a climb in the same sitting.
+ * - `fair`, the rule check-schedule.ts uses (repetition ladder slice 2): placement answers and bare card
+ *   picks neither climb nor reset, and once a rung climbs in a sitting, later answers in that sitting do not move it.
  *
  * Counts only, never learner text. */
 export type Rule = 'now' | 'fair';
