@@ -25,7 +25,12 @@ export type Scenario = {
 	setup?: (store: SkillMapStore, conversationId: string) => Promise<void>;
 	next: (turns: readonly Turn[], ask: AskLearner) => NextMessage | null | Promise<NextMessage | null>;
 	expect: (turns: readonly Turn[]) => CheckResult[];
+	/** A question the model-played learner answers alone before the chat and again after it, with no
+	 * tutor: a right answer after and a wrong one before is "taught, then right with no help". */
+	exam?: Exam;
 };
+/** `persona` is the learner's hidden state; `key` matches a right answer, before or after the chat. */
+export type Exam = { persona: string; question: string; key: RegExp };
 /** `avoid` skips choices that match it, so the learner can pick a wrong one; `pick` prefers
  * choices that match it, so the learner can pick the right one. */
 type Step = { say: string; help?: QuestionnaireHelp; plain?: true; avoid?: RegExp; pick?: RegExp };
@@ -61,19 +66,46 @@ function scripted(steps: readonly Step[]): Scenario['next'] {
 
 /** A learner played by a model, so each answer fits the tutor's question. The first message
  * and one "I don't know" are fixed, so every run starts with teaching; the model writes the rest. */
-function modelLearner(topic: string, opening: string): Scenario['next'] {
+function modelLearner(topic: string, opening: string, hidden?: string): Scenario['next'] {
+	const persona = hidden ?? learnerPersona(topic);
 	return async (turns, ask) => {
 		const previous = turns.at(-1)?.reply;
 		const card = cardOf(previous);
 		if (card?.kind === 'reveal-consent') return { text: consentAnswer(card, 'see-it'), autoConsent: true };
 		const said = turns.filter((turn) => !turn.autoConsent).length;
 		if (said === 0) return { text: opening, step: opening };
-		if (said === 1) return { ...learnerMessage({ say: NOVICE_NO_IDEA, plain: true }, card, previous?.submissionId), step: NOVICE_NO_IDEA };
-		const chat = turns.map((turn) => `Learner: ${turn.autoConsent ? '(pressed See it)' : turn.learner}\nTutor: ${seenText(turn.reply)}`).join('\n\n');
-		const say = (await ask(`${learnerPersona(topic)}\n\nThe chat so far:\n\n${chat}\n\nWrite the learner's next message.`)).replace(/^Learner:\s*/i, '').slice(0, 600);
+		// A hidden-state learner answers from its wrong idea instead of the fixed "I don't know".
+		if (said === 1 && !hidden) return { ...learnerMessage({ say: NOVICE_NO_IDEA, plain: true }, card, previous?.submissionId), step: NOVICE_NO_IDEA };
+		const say = (await ask(`${persona}\n\nThe chat so far:\n\n${chatText(turns)}\n\nWrite the learner's next message.`)).replace(/^Learner:\s*/i, '').slice(0, 600);
 		return { ...learnerMessage({ say, plain: true }, card, previous?.submissionId), step: 'model learner' };
 	};
 }
+
+/** The chat as the learner saw it, for a model-played learner's prompt. */
+export function chatText(turns: readonly Turn[]): string {
+	return turns.map((turn) => `Learner: ${turn.autoConsent ? '(pressed See it)' : turn.learner}\nTutor: ${seenText(turn.reply)}`).join('\n\n');
+}
+
+/** A learner with a written hidden state (Jon's 2026-12-07 "learner first"): what they know, the wrong idea
+ * they hold, and what they have never heard of, so the tutor has a real gap to teach across. */
+const hiddenStatePersona = (topic: string, state: string) => `You are playing a learner in a tutoring chat about ${topic}. ${state} `
+	+ 'Answer the tutor\'s latest question in one or two plain sentences, as this learner would. Give your honest best attempt from what you believe. '
+	+ 'Change your mind only when the tutor\'s explanation in this chat gives you a reason to. Do not use anything you know beyond this learner, the chat and everyday experience. '
+	+ 'Do not ask for the answer, do not say you do not know, and do not ask a question back. Write only the learner\'s words.';
+
+/** The exam prompt: before the chat (no chat) or after it, the learner alone, with no tutor. */
+export function examPrompt(exam: Exam, chat?: string): string {
+	return `${exam.persona}\n\n${chat ? `The chat you had with the tutor:\n\n${chat}\n\nA day later, with no tutor and nothing to look up, ` : 'Before any tutoring, '}`
+		+ `answer this question in two or three plain sentences, as this learner honestly would:\n\n${exam.question}`;
+}
+
+const tidesState = 'You know the Moon goes around the Earth and that the sea rises and falls at the coast. You believe the Moon\'s pull lifts the water only on the side of the Earth facing the Moon, so there should be one high tide a day. You have never heard of a tidal bulge on the far side of the Earth.';
+const fridgeState = 'You know a fridge plugs into the wall and feels warm at the back. You believe a fridge works by making cold and adding it to the food, so an open fridge door would cool the kitchen. You have never heard that a fridge moves heat from inside to outside.';
+const tidesExam: Exam = { persona: hiddenStatePersona('how ocean tides work', tidesState), question: 'Most coasts get two high tides a day, not one. Why?',
+	key: /\b(?:far|opposite|other)\s+side\b|\bboth\s+sides\b|\btwo\s+bulges?\b|\bbulges?\b[^.]*\b(?:far|opposite|away)\b|\b(?:earth|planet)\b[^.]*\bpulled\b[^.]*\baway\b/i };
+const fridgeExam: Exam = { persona: hiddenStatePersona('how a fridge keeps food cold', fridgeState),
+	question: 'You leave a running fridge open in a small closed room for a day. Does the room end up warmer or colder, and why?',
+	key: /\bwarmer\b[\s\S]*\b(?:heat|motor|compressor|back|coils?|energy|electric\w*)\b/i };
 
 const learnerPersona = (topic: string) => `You are playing a learner in a tutoring chat about ${topic}. You are new to the topic. `
 	+ 'Answer the tutor\'s latest question in one or two plain sentences, as the learner would. Give your honest best attempt. '
@@ -311,6 +343,22 @@ export const scenarios: readonly Scenario[] = [
 		maxTurns: 9,
 		next: modelLearner('how a fridge keeps food cold', 'I am new to this. How does a fridge keep food cold?'),
 		expect: (turns) => [expectUseItAfterTeach(turns.map((turn) => turn.reply)), expectRecheckAsked(turns)],
+	},
+	{
+		name: 'taught-then-right-tides',
+		summary: 'An independent model learner with a hidden wrong idea (one high tide a day) answers a question alone before and after the chat: the north star in simulation (learner-first plan, 2026-12-07).',
+		maxTurns: 9,
+		next: modelLearner('how ocean tides work', 'Help me understand how ocean tides work.', tidesExam.persona),
+		expect: () => [],
+		exam: tidesExam,
+	},
+	{
+		name: 'taught-then-right-fridge',
+		summary: 'The taught-then-right exam on a second topic: a learner who believes a fridge adds cold (learner-first plan, 2026-12-07).',
+		maxTurns: 9,
+		next: modelLearner('how a fridge keeps food cold', 'How does a fridge keep food cold?', fridgeExam.persona),
+		expect: () => [],
+		exam: fridgeExam,
 	},
 	{
 		name: 'recheck-deferred',
