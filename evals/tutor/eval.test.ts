@@ -367,6 +367,14 @@ test('the exam counts taught-then-right only when the learner was wrong before a
 	assert.match(knew?.detail ?? '', /knows too much/);
 });
 
+// Blind read 2026-12-07: a right answer written as "far-side water" and "a bulge on each side" was graded wrong.
+test('the tides exam key accepts a hyphenated far side and a bulge on each side', () => {
+	const key = scenarios.find((s) => s.name === 'taught-then-right-tides')?.exam?.key;
+	assert.ok(key);
+	assert.match('The center is pulled more than the far-side water, so the water gets stretched into a bulge on each side.', key);
+	assert.doesNotMatch('The Moon pulls the water on the near side, so there is one high tide a day.', key);
+});
+
 test('Socratink asks for the re-check itself, on the learner message where it is due', async () => {
 	const seen: { learner: string; stepNote?: string }[] = [];
 	const watching = (request: Request): Step => {

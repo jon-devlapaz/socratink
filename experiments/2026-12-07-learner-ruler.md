@@ -38,10 +38,10 @@ None yet: this is the first run of the exam. The keep rule is set from what a us
 - Hard stop at: $3 Claude for this experiment
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 47772119554 and 47880547445 (ref 0186c85, 2 x 5 runs per scenario per side). Run 47766337798 measured nothing (learner config bug, fixed in #424).
+- Prompt hash: not recorded in the results JSON.
+- Target (taught-then-right, as the eval graded it): Sol 14/20 (tides 9/10, fridge 5/10); gateway 17/18 plus 2 skipped as "knows too much" (tides 8/8, fridge 9/10).
+- Re-graded with the widened tides key from this PR (offline, same 40 answers): Sol 15/20 (tides 10/10). Gateway unchanged. One answer changed.
+- Guards: 2 of 40 skipped as "knows too much" (limit 4). Gateway broke one-question in most chats and leaked "present_question" into learner text once.
+- Blind read: Jon asked Fable 5.2 to read in his place. 10 exams (Sol 5, gateway 5), tutor hidden, key not shown. Fable agreed with the check on 9 of 10. The one miss was a right tides answer the key graded wrong ("far-side water", "a bulge on each side"); this PR widens the key and adds a test. A model read stands in for Jon's, so the hand-read part of the rule is met by proxy only.
+- Decision: DROP, by the pre-registered rule. The gap is not 6 in Sol's favour; the gateway tutor is ahead (17/18 vs 15/20). Reason: the check reads answers well (9/10 blind agreement), so what failed is the premise that Sol teaches better. On fridge, the looser tutor moved the learner more (9/10 vs 5/10). Next step is a separate pre-registered experiment, not a rebuilt exam.
