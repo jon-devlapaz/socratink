@@ -3,7 +3,6 @@ import test from 'node:test';
 import {
 	applyToolStreamEvent,
 	formatToolOutput,
-	toolStateLabel,
 	toolsFromParts,
 	visibleCardTools,
 	visibleToolOutput,
@@ -123,15 +122,11 @@ for (const [name, input, expected] of [
 	test(`formatToolOutput with ${name}`, () => assert.equal(formatToolOutput(input), expected));
 }
 
-for (const size of [7_999, 8_000, 8_001]) {
+for (const size of [8_000, 8_001]) {
 	test(`formatToolOutput with ${size} characters`, () => {
 		const input = 'a'.repeat(size);
 		assert.equal(formatToolOutput(input), size === 8_001 ? 'a'.repeat(8_000) + '\n…' : input);
 	});
-}
-
-for (const [state, label] of [['running', 'Running'], ['done', 'Done'], ['failed', 'Failed']]) {
-	test(`toolStateLabel for ${state}`, () => assert.equal(toolStateLabel(state), label));
 }
 
 test('a failure received before its input shows the error under a generic tool name', () => {

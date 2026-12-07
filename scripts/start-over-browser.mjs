@@ -3,23 +3,13 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
-export async function startOverBrowser(t, { composerOnly = false, history = 'empty', blockedStorage = false } = {}) {
+export async function startOverBrowser(t, { history = 'empty', blockedStorage = false } = {}) {
 	let browser;
 	let context;
 	const server = await createServer({
 		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		cacheDir: new URL(`../.cache/start-over-vite-${process.pid}-${composerOnly ? 'baseline' : 'production'}`, import.meta.url).pathname,
+		cacheDir: new URL(`../.cache/start-over-vite-${process.pid}`, import.meta.url).pathname,
 		server: { host: '127.0.0.1', port: 0 },
-		plugins: composerOnly ? [{
-			name: 'composer-only-regression-baseline',
-			enforce: 'pre',
-			transform(code, id) {
-				if (!id.split('?')[0].endsWith('/src/ui/chat-page.tsx')) return;
-				const marker = 'onStartOver={() => {';
-				assert.ok(code.includes(marker));
-				return code.replace(marker, marker + " const hasWork = () => Boolean(document.querySelector('#message')?.value.trim()); if (!hasWork()) return;");
-			},
-		}] : [],
 	});
 	t.after(async () => {
 		await context?.close();

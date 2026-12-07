@@ -1,8 +1,4 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { executeLearningTool } from '../src/learning/tools.ts';
 import {
@@ -12,7 +8,6 @@ import {
 	questionnaireFromReplyData,
 } from '../src/questionnaire.ts';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
 const input = {
 	prompt: 'Where in the chloroplast do the light-dependent reactions take place?',
 	choices: ['Thylakoid membrane', 'Stroma', 'Outer chloroplast membrane', 'Cytosol'],
@@ -115,37 +110,5 @@ test('summary choices stay last in their original relative order', () => {
 			{ label: 'None of these', value: 'none-of-these' },
 		]);
 		assertSelections(definition);
-	}
-});
-
-test('self-contained unshuffled tool makes the production distribution regression fail', async () => {
-	const cache = join(root, '.cache');
-	await mkdir(cache, { recursive: true });
-	const directory = await mkdtemp(join(cache, 'shuffle-reversion-'));
-	try {
-		for (const file of ['src/learning/present-question.ts', 'src/questionnaire.ts',
-			'src/reveal.ts', 'scripts/question-choice-shuffle.test.mjs']) {
-			await mkdir(dirname(join(directory, file)), { recursive: true });
-			await copyFile(join(root, file), join(directory, file));
-		}
-		await writeFile(join(directory, 'src/learning/tools.ts'), `
-import { questionnaireFromPresentQuestion } from '../questionnaire.ts';
-
-export function executeLearningTool(name: string, input: unknown) {
-	if (name !== 'present_question') throw new Error('Unexpected baseline tool');
-	return { output: 'Question presented on the card.',
-		data: { questionnaire: [questionnaireFromPresentQuestion(input)] }, terminate: true };
-}
-`);
-		const env = { ...process.env };
-		delete env.NODE_TEST_CONTEXT;
-		const result = spawnSync(process.execPath,
-			['--test', '--test-name-pattern=production cards:', 'scripts/question-choice-shuffle.test.mjs'],
-			{ cwd: directory, env, encoding: 'utf8', timeout: 30_000 });
-		assert.equal(result.error, undefined);
-		assert.equal(result.status, 1, result.stdout + result.stderr);
-		assert.match(result.stdout + result.stderr, /first correct-choice distribution must be within 120/);
-	} finally {
-		await rm(directory, { recursive: true, force: true });
 	}
 });

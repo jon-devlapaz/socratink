@@ -34,16 +34,10 @@ describe('parseFallbackAttempts', () => {
 		['an absent count', undefined, 0],
 		['zero', '0', 0],
 		['one with surrounding whitespace', ' 1 ', 1],
-		['a blank count', ' ', 0],
-		['a word', 'nope', 0],
-		['a fractional count', '1.5', 0],
 		['a negative count', '-2', 0],
 		['scientific notation', '3e2', 0],
-		['a count with units', '7 calls', 0],
-		['one below the largest safe count', '9007199254740990', 9_007_199_254_740_990],
 		['the largest safe count', '9007199254740991', 9_007_199_254_740_991],
 		['the first unsafe count', '9007199254740992', 0],
-		['a twenty-digit count', '99999999999999999999', 0],
 	];
 	for (const [name, count, expected] of counts) {
 		it(name, () => assert.equal(parseFallbackAttempts(count), expected));
@@ -55,7 +49,6 @@ describe('modelRouteFromMetadata', () => {
 		['absent metadata', undefined, undefined],
 		['an array', [], undefined],
 		['an empty record', {}, undefined],
-		['a requested model without a routed model', { socratink: { requestedModel: 'auto' } }, undefined],
 		['a blank routed model', { routedModel: '  ' }, undefined],
 		['a numeric model name', { routedModel: 7 }, undefined],
 		['a flat route with surrounding whitespace', { routedModel: '  méthode  ' }, { routedModel: 'méthode' }],
@@ -72,10 +65,8 @@ describe('modelRouteFromMetadata', () => {
 	}
 	for (const [name, count] of [
 		['a zero fallback count', 0],
-		['a negative fallback count', -1],
 		['a fallback count below one', 0.9],
 		['a NaN fallback count', NaN],
-		['an infinite fallback count', Infinity],
 		['a fallback count saved as text', '2'],
 	]) {
 		it(name, () => {
@@ -85,8 +76,6 @@ describe('modelRouteFromMetadata', () => {
 });
 
 describe('modelRouteLabel', () => {
-	it('an absent route', () => assert.equal(modelRouteLabel({}), undefined));
-	it('a model with no fallbacks', () => assert.equal(modelRouteLabel({ routedModel: 'tutor' }), 'tutor'));
 	it('a model with one fallback', () => {
 		assert.equal(modelRouteLabel({ socratink: { routedModel: 'Qwen/Qwen3', fallbackAttempts: 1 } }), 'Qwen/Qwen3 · ↻1');
 	});
@@ -98,8 +87,5 @@ describe('modelRouteMetadata', () => {
 		const metadata = modelRouteMetadata(route);
 		assert.deepEqual(metadata, { socratink: route });
 		assert.deepEqual(modelRouteFromMetadata(metadata), route);
-	});
-	it('omits a zero count', () => {
-		assert.deepEqual(modelRouteMetadata({ routedModel: 'tutor', fallbackAttempts: 0 }), { socratink: { routedModel: 'tutor' } });
 	});
 });

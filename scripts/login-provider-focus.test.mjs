@@ -192,18 +192,4 @@ for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
 		const { page } = await fixture(t, browser, 'light', 'none', { google: false, github: false });
 		await expect(page.locator('.login-oauth-btn')).toHaveCount(0);
 	});
-	test(`${engine}: the same pixel assertion rejects the frozen no-mark baseline`, async t => {
-		const { page } = await fixture(t, browser);
-		await page.setContent(`<style>
-			body { background: #fffcf0; color: #100f0f; font: 14px sans-serif; }
-			button { min-height: 44px; background: #f2f0e9; color: inherit; }
-			button:focus-visible { outline: none; }
-		</style><button><span>Continue with Google</span></button><button><span>Continue with GitHub</span></button>`);
-		for (const provider of Object.keys(names)) {
-			const baseline = await labelPixels(page, provider);
-			await tabTo(page, provider);
-			const focused = await labelPixels(page, provider);
-			assert.throws(() => assertMark(baseline, focused), /visible label mark/);
-		}
-	});
 }

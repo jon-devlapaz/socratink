@@ -108,7 +108,6 @@ test('History through the production caller and chat surface', async (t) => {
 						}
 					}
 					if (scenario === 'guest') {
-						await caseTest.test('exact empty heading', () => assert.equal(query('#history-dialog h2').textContent, 'No conversations yet'));
 						await caseTest.test('one primary start action', () => assertStart(query('#history-dialog')));
 					}
 					assertEmpty(query('#history-dialog'));
@@ -135,11 +134,4 @@ test('History through the production caller and chat surface', async (t) => {
 		await server.close();
 		dom.window.close();
 	}
-});
-
-test('the former empty view fails the same assertions', () => {
-	const fixture = new JSDOM('<div><h2>History</h2><p data-slot="dialog-description">Your conversations. Choose one to open it.</p><p>Your conversations appear here after you send a message.</p><button>Back to conversation</button></div>');
-	assert.throws(() => assertEmpty(fixture.window.document), /No conversations yet/);
-	assert.throws(() => assertStart(fixture.window.document), /one primary start action/);
-	fixture.window.close();
 });

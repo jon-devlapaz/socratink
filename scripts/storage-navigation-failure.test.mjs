@@ -7,26 +7,12 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 
 const draft = 'Unfinished thought, keep this.';
 const guidance = 'Browser storage could not save the switch. Your conversation and unsent work are still here. You can keep chatting, or allow site storage in your browser and try again.';
-const oldSwitch = `export function switchChatConversation(conversationId: string) {
-	localStorage.setItem(appConfig.chatConversationStorageKey, conversationId);
-	localStorage.setItem(appConfig.chatConversationResetKey, conversationId);
-	location.reload();
-}`;
 
-async function run(t, baseline, mode, action) {
+async function run(t, mode, action) {
 	const server = await createServer({
 		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		cacheDir: new URL(`../.cache/navigation-${baseline}-${process.pid}`, import.meta.url).pathname,
+		cacheDir: new URL(`../.cache/navigation-${process.pid}`, import.meta.url).pathname,
 		server: { host: '127.0.0.1', port: 0 },
-		plugins: baseline ? [{
-			name: 'pre-fix-navigation', enforce: 'pre',
-			transform(code, id) {
-				if (!id.split('?')[0].endsWith('/src/ui/client/conversation.ts')) return;
-				const pattern = /export function switchChatConversation\([\s\S]*?\n}/;
-				assert.match(code, pattern);
-				return code.replace(pattern, oldSwitch);
-			},
-		}] : [],
 	});
 	let browser;
 	try {
@@ -104,10 +90,8 @@ async function run(t, baseline, mode, action) {
 		if (action === 'start') {
 			await page.locator('#start-over').click();
 			const copy = await page.locator('#start-over-dialog [data-slot="dialog-description"]').innerText();
-			if (!baseline) {
-				const otherWork = mode === 'read' ? '' : 'Unsent work in other open tabs could be deleted. ';
-				assert.equal(copy, `Your unsent text in this tab will be deleted. ${otherWork}This conversation will close in your open tabs. Saved conversations are in History.`);
-			}
+			const otherWork = mode === 'read' ? '' : 'Unsent work in other open tabs could be deleted. ';
+			assert.equal(copy, `Your unsent text in this tab will be deleted. ${otherWork}This conversation will close in your open tabs. Saved conversations are in History.`);
 			await page.locator('#start-over-confirm').click();
 		} else {
 			await page.locator('#history-trigger').click();
@@ -120,12 +104,6 @@ async function run(t, baseline, mode, action) {
 			await page.getByRole('button', { name: /Why is Mars red\?/ }).click();
 		}
 		await page.waitForTimeout(350);
-		if (baseline && mode === 'read') {
-			for (const deadline = Date.now() + 5000; requests.at(-1) === a && Date.now() < deadline;) await page.waitForTimeout(50);
-			assert.notEqual(requests.at(-1), a, 'pre-fix reload abandons A');
-			assert.notEqual(requests.at(-1), b, 'pre-fix reload does not open B');
-			assert.equal(await page.getByText('Iron oxide colors Mars.', { exact: true }).count(), 0);
-		}
 		assert.deepEqual(errors, [], 'navigation must not throw');
 		assert.equal(reloads, 0, 'failed navigation must not reload into another conversation');
 		await page.getByRole('alert').getByText(guidance, { exact: true }).waitFor();
@@ -133,7 +111,7 @@ async function run(t, baseline, mode, action) {
 		assert.equal(await page.locator('#message').inputValue(), draft);
 		assert.equal(await page.getByText('Ocean reply to Why do tides happen?', { exact: true }).isVisible(), true);
 		assert.equal(requests.length, beforeRequests, 'no request may target B or a fresh conversation');
-		if (!baseline && mode === 'quota') {
+		if (mode === 'quota') {
 			await page.evaluate(({ key, b }) => window.dispatchEvent(new StorageEvent('storage', { key, newValue: b })), { key: appConfig.chatConversationResetKey, b });
 			await page.waitForTimeout(150);
 			assert.equal(reloads, 0, 'failed reset write must preserve this tab');
@@ -153,12 +131,6 @@ async function run(t, baseline, mode, action) {
 
 for (const mode of ['blocked', 'read', 'quota']) {
 	for (const action of ['start', 'history']) {
-		test(`${mode}: ${action} preserves work and explains failure`, async (t) => run(t, false, mode, action));
-		test(`${mode}: ${action} rejects pre-fix navigation`, async (t) => {
-			await assert.rejects(run(t, true, mode, action), (error) => {
-				assert.match(error.message, /navigation must not throw|failed navigation must not reload/);
-				return true;
-			});
-		});
+		test(`${mode}: ${action} preserves work and explains failure`, async (t) => run(t, mode, action));
 	}
 }

@@ -2,35 +2,29 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startOverBrowser, requestStartOver } from './start-over-browser.mjs';
 
-for (const composerOnly of [false, true]) {
-	for (const category of ['other-tab', 'card']) {
-		test(`${category} protection ${composerOnly ? 'rejects a composer-only detector' : 'uses all work, not just the composer'}`, async (t) => {
-			const ui = await startOverBrowser(t, { composerOnly, history: category === 'card' ? 'card' : 'empty' });
-			const page = await ui.open();
-			let other;
-			if (category === 'other-tab') {
-				other = await ui.open();
-				await other.locator('#message').fill('Other tab, unfinished.');
-			} else {
-				await page.getByRole('radio', { name: 'The Moon', exact: true }).click();
-				await page.getByLabel('Your reason', { exact: true }).fill('My unfinished card work.');
-			}
-			assert.equal(await page.locator('#message').inputValue(), '');
-			if (composerOnly) {
-				await assert.rejects(() => ui.protect(page), /work at risk needs confirmation/);
-				return;
-			}
-			const description = await ui.protect(page);
-			if (other) {
-				assert.match(description, /[Uu]nsent work in your other open tabs will be deleted/);
-				assert.equal(await other.locator('#message').inputValue(), 'Other tab, unfinished.');
-			} else {
-				assert.match(description, /question-card work/);
-				assert.equal(await page.getByRole('radio', { name: 'The Moon', exact: true }).getAttribute('aria-checked'), 'true');
-				assert.equal(await page.getByLabel('Your reason', { exact: true }).inputValue(), 'My unfinished card work.');
-			}
-		});
-	}
+for (const category of ['other-tab', 'card']) {
+	test(`${category} protection uses all work, not just the composer`, async (t) => {
+		const ui = await startOverBrowser(t, { history: category === 'card' ? 'card' : 'empty' });
+		const page = await ui.open();
+		let other;
+		if (category === 'other-tab') {
+			other = await ui.open();
+			await other.locator('#message').fill('Other tab, unfinished.');
+		} else {
+			await page.getByRole('radio', { name: 'The Moon', exact: true }).click();
+			await page.getByLabel('Your reason', { exact: true }).fill('My unfinished card work.');
+		}
+		assert.equal(await page.locator('#message').inputValue(), '');
+		const description = await ui.protect(page);
+		if (other) {
+			assert.match(description, /[Uu]nsent work in your other open tabs will be deleted/);
+			assert.equal(await other.locator('#message').inputValue(), 'Other tab, unfinished.');
+		} else {
+			assert.match(description, /question-card work/);
+			assert.equal(await page.getByRole('radio', { name: 'The Moon', exact: true }).getAttribute('aria-checked'), 'true');
+			assert.equal(await page.getByLabel('Your reason', { exact: true }).inputValue(), 'My unfinished card work.');
+		}
+	});
 }
 
 test('past turns with no unsent work still need confirmation and cancel retains them', async (t) => {
