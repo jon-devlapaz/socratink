@@ -74,6 +74,7 @@
 .code-block-copy,
 .thinking-cancel,
 .dictation-toggle:not([hidden]),
+.gauntlet-button,
 .composer-send button[type='submit'] {
 	display: inline-flex;
 	align-items: center;
@@ -144,6 +145,7 @@
 .journal-try,
 .maps-primary,
 #feedback-send,
+.gauntlet-button.is-primary,
 .composer-send button[type='submit'],
 .dictation-toggle[data-state='listening'],
 .dictation-toggle[data-state='stopping'] {
@@ -164,6 +166,7 @@
 		.journal-try,
 		.maps-primary,
 		#feedback-send,
+		.gauntlet-button.is-primary,
 		.composer-send button[type='submit'],
 		.dictation-toggle[data-state='listening'],
 		.dictation-toggle[data-state='stopping']
@@ -190,6 +193,7 @@
 .login-oauth-btn,
 .intro-starter,
 .jump-latest,
+.gauntlet-button:not(.is-primary),
 .code-block-copy {
 	border-color: var(--btn-secondary-edge);
 	color: var(--muted);
@@ -215,6 +219,7 @@
 		.login-oauth-btn,
 		.intro-starter,
 		.jump-latest,
+		.gauntlet-button:not(.is-primary),
 		.code-block-copy
 	):hover:not(:disabled) {
 		color: var(--ink);
@@ -274,6 +279,7 @@
 	.thinking-cancel,
 	.dictation-toggle,
 	.turn-hint,
+	.gauntlet-button,
 	.composer-send button[type='submit']
 ):active:not(:disabled) {
 	scale: 0.95;
@@ -305,6 +311,7 @@
 	.thinking-cancel,
 	.dictation-toggle,
 	.turn-hint,
+	.gauntlet-button,
 	.composer-send button[type='submit']
 ):disabled {
 	cursor: default;

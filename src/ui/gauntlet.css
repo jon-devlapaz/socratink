@@ -1,4 +1,6 @@
 @import './styles.css';
+@import './menu.css';
+@import './buttons.css';
 @import './dictation.css';
 
 /* The voice gauntlet: an ink stone on paper; the listener is a wet wash that moves when it speaks.
@@ -64,6 +66,17 @@ body.gauntlet-page {
 	box-shadow: none;
 }
 
+.gauntlet-stone[data-landing] {
+	animation: gauntlet-land 200ms var(--ease-out);
+}
+
+@keyframes gauntlet-land {
+	from {
+		opacity: 0;
+		scale: 0.5;
+	}
+}
+
 .gauntlet-stage {
 	display: flex;
 	flex: 1;
@@ -83,7 +96,7 @@ body.gauntlet-page {
 		color-mix(in srgb, var(--ink) 18%, var(--paper)),
 		color-mix(in srgb, var(--ink) 42%, var(--paper)) 45%,
 		color-mix(in srgb, var(--ink) 68%, var(--paper)) 80%);
-	transition: transform 600ms var(--ease-out), opacity 600ms var(--ease-out);
+	transition: transform 300ms var(--ease-out), opacity 300ms var(--ease-out);
 }
 
 .gauntlet-orb.is-speaking {
@@ -100,9 +113,35 @@ body.gauntlet-page {
 	to { transform: scale(1.04); }
 }
 
+/* A part that appears arrives as a discovery question does: a fast fade out of a slight blur (ease-out, 200ms). */
+.gauntlet [data-in] {
+	animation: gauntlet-in 200ms var(--ease-out);
+}
+
+@keyframes gauntlet-in {
+	from {
+		opacity: 0;
+		filter: blur(4px);
+	}
+}
+
+/* Checking breathes like a pending placement mark, so a slow grade still shows life. */
+.gauntlet-checking {
+	animation: gauntlet-pending 900ms ease-in-out infinite alternate;
+}
+
+@keyframes gauntlet-pending {
+	from {
+		opacity: 0.35;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.gauntlet-orb,
-	.gauntlet-orb.is-speaking {
+	.gauntlet-orb.is-speaking,
+	.gauntlet [data-in],
+	.gauntlet-stone[data-landing],
+	.gauntlet-checking {
 		animation: none;
 		transition: none;
 	}
@@ -166,8 +205,10 @@ body.gauntlet-page {
 .gauntlet-teach .gauntlet-teach-label {
 	margin: 0;
 	color: var(--tutor-help);
-	font-size: 0.75rem;
-	letter-spacing: 0.04em;
+	font-family: var(--font-mono);
+	font-size: 0.78rem;
+	font-weight: 550;
+	line-height: 1.4;
 }
 
 .gauntlet-end-row {
@@ -195,9 +236,9 @@ body.gauntlet-page {
 
 .gauntlet-answer textarea {
 	min-height: 3.5rem;
-	padding: 0.625rem 0.875rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
-	border-radius: 14px;
+	padding: 0.75rem 0.875rem;
+	border: 1px solid var(--rule);
+	border-radius: 0.6rem;
 	color: var(--ink);
 	background: var(--paper);
 	font: 16px/1.5 var(--font-sans);
@@ -211,28 +252,6 @@ body.gauntlet-page {
 	gap: 0.5rem;
 }
 
-.gauntlet-mic {
-	display: grid;
-	width: 44px;
-	height: 44px;
-	place-items: center;
-	border: 1px solid var(--rule);
-	border-radius: 50%;
-	color: var(--ink);
-	background: var(--paper);
-	cursor: pointer;
-}
-
-.gauntlet-mic[data-state='listening'] {
-	border-color: transparent;
-	color: var(--paper);
-	background: var(--accent);
-}
-
-.gauntlet-mic svg {
-	width: 22px;
-	height: 22px;
-}
 
 .gauntlet-row {
 	display: flex;
@@ -241,22 +260,6 @@ body.gauntlet-page {
 	gap: 0.625rem;
 }
 
-.gauntlet-button {
-	min-height: 44px;
-	padding: 0 1.25rem;
-	border: 1px solid var(--rule);
-	border-radius: 999px;
-	color: var(--ink);
-	background: var(--paper);
-	font: 500 0.875rem var(--font-sans);
-	cursor: pointer;
-}
-
-.gauntlet-button.is-primary {
-	border-color: transparent;
-	color: var(--paper);
-	background: var(--ink);
-}
 
 .gauntlet-button[hidden] {
 	display: none;
@@ -264,13 +267,10 @@ body.gauntlet-page {
 
 .gauntlet-answer textarea:focus-visible {
 	outline: none;
-	border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+	border-color: color-mix(in srgb, var(--ink) 30%, transparent);
 }
 
-.gauntlet-button:focus-visible,
-.gauntlet-mic:focus-visible,
 .gauntlet-quiet:focus-visible {
-	outline: none;
-	box-shadow: 0 2px 0 var(--ink);
 	text-decoration: underline;
+	text-underline-offset: 0.2em;
 }

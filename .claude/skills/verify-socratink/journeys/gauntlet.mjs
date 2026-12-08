@@ -6,7 +6,9 @@
 import assert from 'node:assert/strict';
 import { journey } from '../learner.mjs';
 
-await journey('gauntlet', async ({ newLearner, origin, record, shot }) => {
+await journey('gauntlet', async ({ newLearner, origin, record, shot: take }) => {
+	// Parts arrive with a 200ms fade (gauntlet.css): shoot the settled state.
+	const shot = async (page, name) => { await page.waitForTimeout(300); await take(page, name); };
 	const tab = await (await newLearner({ viewport: { width: 390, height: 844 } })).newTab();
 	await tab.goto(`${origin}/gauntlet`);
 	await tab.getByRole('button', { name: 'Begin' }).waitFor();

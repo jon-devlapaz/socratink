@@ -3,6 +3,7 @@ import { gauntletTopics, isGauntletTopic, type PointGrade } from '../learning/ga
 import { gauntletStep, listeners, nextClimb, proceed, startRun, type Carry, type Move, type Run } from '../learning/gauntlet.ts';
 import { mountDictation } from './dictation.ts';
 import { requireElement } from './dom.ts';
+import wordmark from './brand-wordmark.png';
 import { readOrCreateSession } from './session.ts';
 import { watchSystemAppearance } from './theme.ts';
 import './gauntlet.css';
@@ -67,15 +68,30 @@ async function start() {
 	let carry = loadCarry(key);
 	let run: Run | undefined;
 	let busy = false;
+	$<HTMLImageElement>('wordmark').src = wordmark;
 	$('topic').textContent = gauntletTopics[topic].title;
 
-	const show = (id: string, on: boolean) => { $(id).hidden = !on; };
+	/** Shows or hides a part. A part that appears arrives (gauntlet.css `[data-in]`), as a discovery question does. */
+	const show = (id: string, on: boolean) => {
+		const element = $(id);
+		const appearing = on && element.hidden;
+		element.hidden = !on;
+		if (!appearing) return;
+		element.removeAttribute('data-in');
+		void element.offsetWidth;
+		element.setAttribute('data-in', '');
+	};
+	let painted = new Set<number>();
 	function paintStones(now?: number) {
+		const beatenNow = new Set(listeners.map((_, index) => index).filter((index) => typeof carry[index] === 'number'));
 		$('stones').replaceChildren(...listeners.map((_, index) => {
 			const stone = document.createElement('span');
-			stone.className = `gauntlet-stone${index === now ? ' is-now' : typeof carry[index] === 'number' ? ' is-beaten' : ''}`;
+			stone.className = `gauntlet-stone${index === now ? ' is-now' : beatenNow.has(index) ? ' is-beaten' : ''}`;
+			// A stone just beaten lands, as a placement mark does on Home.
+			if (beatenNow.has(index) && !painted.has(index) && run) stone.dataset.landing = '';
 			return stone;
 		}));
+		painted = beatenNow;
 	}
 	function introNote() {
 		const next = nextClimb(carry);
@@ -97,7 +113,7 @@ async function start() {
 		if (move.kind === 'ask') {
 			const content = gauntletContent[move.listener]!;
 			const question = move.retry ? content.again.text : content.ask.text;
-			show('intro', false); show('result', false); show('next', false); show('answer', false); show('ask', true);
+			show('intro', false); show('result', false); show('next', false); show('answer', false); show('ask', false); show('ask', true);
 			$('who').textContent = move.retry ? `${content.who} asks again` : move.returning ? `${content.who} returns` : `${content.who} asks`;
 			$('question').textContent = question;
 			input.value = '';
@@ -139,6 +155,7 @@ async function start() {
 			body.textContent = content.teach;
 			teach.append(label, body);
 			box.replaceChildren(line, teach);
+			show('result', false);
 			show('result', true);
 			paintStones(move.listener);
 			nextRow(proceedButton('Try a new question'));
@@ -153,6 +170,7 @@ async function start() {
 		verdict.className = passed ? 'gauntlet-verdict is-pass' : 'gauntlet-verdict';
 		verdict.textContent = text;
 		box.replaceChildren(verdict);
+		show('result', false);
 		show('result', true);
 		paintStones();
 	}
@@ -176,7 +194,7 @@ async function start() {
 		show('answer', false);
 		const box = $('result');
 		const checking = document.createElement('p');
-		checking.className = 'gauntlet-small';
+		checking.className = 'gauntlet-small gauntlet-checking';
 		checking.textContent = 'Checking…';
 		box.replaceChildren(checking);
 		show('result', true);
@@ -187,6 +205,7 @@ async function start() {
 		}).then((response) => response.ok ? response.json() as Promise<{ grade?: PointGrade }> : {}).catch(() => ({}));
 		busy = false;
 		if (!grade.grade) {
+			checking.classList.remove('gauntlet-checking');
 			checking.textContent = 'This answer could not be checked. Nothing changed. Try again.';
 			show('answer', true);
 			dictation.setEnabled(true);
