@@ -23,6 +23,28 @@
 	margin-top: 0.75em;
 }
 
+/* The question to answer, ruled above and below (DESIGN.md) in the serif of the room's opening question,
+ * one step smaller. It does not animate: it comes with every reply. */
+.turn-markdown > .turn-question {
+	padding-block: 0.875rem;
+	border-block: 1px solid var(--rule);
+	font: 400 calc(1.3125rem * var(--type-scale, 1)) / 1.35 var(--font-serif);
+	text-wrap: pretty;
+}
+
+.turn-markdown > .turn-question strong {
+	font-weight: 600;
+}
+
+/* Code keeps the size it has in the reply's body text, so it does not outweigh the serif around it. */
+.turn-markdown > .turn-question code {
+	font-size: 0.75em;
+}
+
+.turn-markdown > * + .turn-question {
+	margin-top: 1rem;
+}
+
 .turn-markdown :is(h1, h2, h3, h4, h5, h6) {
 	margin: 0;
 	color: var(--ink);

@@ -140,6 +140,17 @@ test('learner words keep what the learner saw, leave out help presses and steeri
 	]);
 });
 
+test('a free-text Hint press is not the learner\'s words', () => {
+	const user = (submissionId, text) => ({ display: 'visible', role: 'user', submissionId, parts: [{ type: 'text', text }] });
+	const tutor = (submissionId, text) => ({ display: 'visible', role: 'assistant', submissionId, parts: [{ type: 'text', text }] });
+	const words = learnerWordsFromHistory({ settlements: [], messages: [
+		user('1', 'Teach me recursion'), tutor('1', 'When should a recursion stop?'),
+		user('2', 'Can I get a hint?'), tutor('2', 'Think about the smallest input. When should it stop?'),
+		user('3', 'At zero'),
+	] });
+	assert.deepEqual(words.map((entry) => entry.words), ['Teach me recursion', 'At zero']);
+});
+
 test('GET :id/journal reads the words of the map\'s own and linked conversations, and returns null before a map', async () => {
 	const owner = 'guest_11111111-1111-4111-8111-111111111111';
 	const home = `${owner}:home`;
