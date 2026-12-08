@@ -199,6 +199,61 @@
 	padding-top: 0.25rem;
 }
 
+/* Sharing a cleared room: the learner's words in a plain field, two quiet ways out. No badge, no score. */
+.journal-share {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+	padding: 1rem;
+	background: var(--paper-2);
+	border-radius: 6px;
+}
+
+.journal-share h4 {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.15rem;
+	font-weight: 400;
+}
+
+.journal-share p {
+	margin: 0;
+}
+
+.journal-share-label {
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.journal-share-text {
+	width: 100%;
+	min-height: 8rem;
+	padding: 0.75rem;
+	border: 1px solid var(--rule);
+	border-radius: 6px;
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+	font-size: 1rem;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.journal-share-text:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+.journal-share-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.journal-share-actions a {
+	text-decoration: none;
+}
+
 @keyframes journal-in {
 	from { opacity: 0; }
 }

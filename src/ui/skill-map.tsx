@@ -210,7 +210,8 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 							{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
 						</Button>
 					)}
-					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>Your words</button>}
+					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
+						{room.state === 'cleared' ? 'Your words and share' : 'Your words'}</button>}
 					{canPractice && <p className="skill-map-quiet">{practice === 'failed'
 						? 'The room could not open. Check your connection and try again.'
 						: 'New conversation. It counts on this map.'}</p>}

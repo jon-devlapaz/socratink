@@ -62,6 +62,7 @@
 #maps-close,
 #maps-retry,
 .maps-action,
+.journal-share-actions a,
 .maps-manage,
 .maps-primary,
 #settings-close,
@@ -106,6 +107,7 @@
 .code-block-copy,
 .request-action,
 .maps-action,
+.journal-share-actions a,
 .maps-manage {
 	height: var(--btn-height-sm);
 	min-width: var(--btn-height-sm);
@@ -186,6 +188,7 @@
 #maps-close,
 #maps-retry,
 .maps-action,
+.journal-share-actions a,
 #settings-close,
 .settings-account,
 .feedback-actions button:not(#feedback-send),
@@ -214,6 +217,7 @@
 		#maps-close,
 		#maps-retry,
 		.maps-action,
+		.journal-share-actions a,
 		.feedback-actions button:not(#feedback-send),
 		.start-over-actions button,
 		.login-oauth-btn,
