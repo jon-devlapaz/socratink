@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { journalView } from '../src/learning/journal-view.ts';
+import { shareDraft, shareLinks } from '../src/learning/share.ts';
 import { learnerWordsFromHistory } from '../src/ui/chat-turns.ts';
 import { mountJournalRoute } from '../src/server/journal-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -176,4 +177,19 @@ test('GET :id/journal reads the words of the map\'s own and linked conversations
 	const off = new Hono();
 	mountJournalRoute(off, undefined, engine);
 	assert.deepEqual(await (await off.request(`/${encodeURIComponent(home)}/journal`)).json(), { journal: null, off: true });
+});
+
+test('a cleared room offers its latest own answer to share, and an uncleared room offers none', () => {
+	const cleared = checksFor([{}, {}, {}, { hours: 14 }, { hours: 15, aided: true }]);
+	assert.equal(mapView(map, cleared).rooms.find((each) => each.id === 'base-case').state, 'cleared');
+	assert.equal(room(journal(cleared, said(5)), 'base-case').share, 'answer 3', 'help-marked answers are never shared as their own words');
+	const open = checksFor([{}, {}]);
+	assert.equal(room(journal(open, said(2)), 'base-case').share, undefined);
+});
+
+test('share links put the learner\'s text in a plain X or LinkedIn post, with nothing else added', () => {
+	const links = shareLinks('Base case\n\nIt stops & returns');
+	assert.equal(links.x, 'https://x.com/intent/post?text=Base%20case%0A%0AIt%20stops%20%26%20returns');
+	assert.equal(links.linkedIn, 'https://www.linkedin.com/feed/?shareActive=true&text=Base%20case%0A%0AIt%20stops%20%26%20returns');
+	assert.equal(shareDraft('Base case', 'It stops.'), 'Base case, in my own words:\n\nIt stops.');
 });
