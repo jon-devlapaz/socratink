@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
 import { controlsWithoutFocusCue, journey } from '../learner.mjs';
+import { assertAccessible } from '../../../../scripts/browser-accessibility.mjs';
 
 const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 const joins = drawMap({ goal: 'SQL joins', rooms: [room('rows', 'Rows and columns', 'Read a table'), room('keys', 'Keys', 'Say what a key names'),
@@ -66,6 +67,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await settle();
 			facts.preview = await maps.locator('.maps-preview').textContent();
 			await shot(tab, `${size}-2-preview`);
+			await assertAccessible(tab, `${size} library preview`);
 			await maps.getByRole('button', { name: 'Add to my maps' }).click();
 			await maps.locator('#maps-closeup-title').waitFor();
 			facts.news = await maps.locator('#maps-news').textContent();
@@ -95,6 +97,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			[item.querySelector('.maps-title').textContent, item.querySelector('.maps-progress').textContent]));
 		facts.dueRing = await maps.locator('#maps-list li[data-map$=":earlier"] circle[data-due]').count();
 		await shot(tab, `${size}-4-shelf`);
+		await assertAccessible(tab, `${size} shelf`);
 
 		// Up close: rename.
 		await maps.locator('#maps-list li[data-map$=":earlier"] .maps-book').click();
@@ -102,6 +105,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		await settle();
 		facts.closeUp = await maps.locator('.maps-closeup').textContent();
 		await shot(tab, `${size}-5-closeup`);
+		await assertAccessible(tab, `${size} close-up`);
 		// Escape in the name field cancels the rename and keeps the page open.
 		await maps.getByRole('button', { name: 'Rename' }).click();
 		await maps.locator('#maps-name').fill('Not this');
@@ -131,6 +135,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		facts.readyWhileArchived = await maps.locator('#maps-ready').count();
 		facts.archiveNews = await maps.locator('#maps-news').textContent();
 		await shot(tab, `${size}-6-archived`);
+		await assertAccessible(tab, `${size} archived`);
 
 		// Restore, then reload: what the server kept is what the page shows.
 		await maps.getByRole('button', { name: 'Restore Joins, my way' }).click();

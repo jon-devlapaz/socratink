@@ -126,3 +126,12 @@ test('knip-ignore-has-reason fails on an ignore with no reason and passes the ex
 	assert.match(problems[0], /\[knip-ignore-has-reason\].*knipIgnoreReasons/);
 	assert.deepEqual(findProblems([{ file: 'knip.json', text: JSON.stringify({ ignore: ['_system/scripts/pi-durable/**'], ignoreBinaries: ['java'] }) }]), []);
 });
+
+test('button-focus-cue names a button selector with no :focus-visible cue, and passes once one names it', () => {
+	const buttons = '/* Shape */\n.maps-primary,\n#settings-close {\n\tdisplay: inline-flex;\n}';
+	const styles = (list) => ({ file: 'src/ui/styles.css', text: `:focus-visible { outline: none; }\n:is(${list}):focus-visible { text-decoration: underline; }` });
+	const missing = findProblems([{ file: 'src/ui/buttons.css', text: buttons }, styles('.maps-primary-wide')]);
+	assert.equal(missing.length, 1);
+	assert.match(missing[0], /\[button-focus-cue\] styles \.maps-primary, #settings-close as a button/);
+	assert.deepEqual(findProblems([{ file: 'src/ui/buttons.css', text: buttons }, styles('.maps-primary, #settings-close')]), []);
+});

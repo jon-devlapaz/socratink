@@ -5,8 +5,9 @@ export function mountUnsentWork(userId: string, hasWork: () => boolean) {
 	const key = prefix + randomId();
 	let available = true;
 	let disposed = false;
+	let unloading = false;
 	function sync() {
-		if (disposed) return;
+		if (disposed || unloading) return;
 		try {
 			localStorage.setItem(key, JSON.stringify({ hasWork: hasWork(), updatedAt: Date.now() }));
 			available = true;
@@ -24,9 +25,16 @@ export function mountUnsentWork(userId: string, hasWork: () => boolean) {
 			available = false;
 		}
 	}
+	// Closing a tab blurs its edited composer, and the "change" that fires can come after pagehide,
+	// so nothing writes the flag again once the page is going away.
 	function hide(event: PageTransitionEvent) {
-		if (event.persisted) sync();
-		else remove();
+		if (event.persisted) return sync();
+		unloading = true;
+		remove();
+	}
+	function show() {
+		unloading = false;
+		sync();
 	}
 	// A flag past expiry may be a crashed tab or a frozen one that still holds a draft,
 	// so it reads as unknown, never as empty. Only a confirmed Start over removes it.
@@ -56,7 +64,7 @@ export function mountUnsentWork(userId: string, hasWork: () => boolean) {
 	document.addEventListener('input', changed);
 	document.addEventListener('change', changed);
 	document.addEventListener('click', changed);
-	window.addEventListener('pageshow', sync);
+	window.addEventListener('pageshow', show);
 	window.addEventListener('pagehide', hide);
 	const heartbeat = window.setInterval(sync, 15_000);
 	sync();
@@ -84,7 +92,7 @@ export function mountUnsentWork(userId: string, hasWork: () => boolean) {
 			document.removeEventListener('input', changed);
 			document.removeEventListener('change', changed);
 			document.removeEventListener('click', changed);
-			window.removeEventListener('pageshow', sync);
+			window.removeEventListener('pageshow', show);
 			window.removeEventListener('pagehide', hide);
 			remove();
 		},

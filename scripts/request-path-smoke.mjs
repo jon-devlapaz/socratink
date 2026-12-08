@@ -8,6 +8,9 @@ import { createStreamClient } from '../src/ui/client/conversation-stream.ts';
 import { namespacedConversationId } from '../src/config/session.ts';
 import { mergeCookies, mintSessionFixture } from './session-fixture.mjs';
 import { writeModelResponse } from './request-path-smoke-transport.mjs';
+import { refuseStaleDist } from './dist-freshness.mjs';
+
+refuseStaleDist();
 
 const out = resolve(process.env.REQUEST_PATH_SMOKE_OUT ?? '.cache/verification-2026-11-08/request-path');
 const builtApp = resolve(process.env.REQUEST_PATH_SMOKE_DIST ?? 'dist');

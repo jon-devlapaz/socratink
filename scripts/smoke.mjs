@@ -14,6 +14,9 @@ import { conversationTitle } from '../src/config/conversations.ts';
 import { revealExample } from '../src/reveal.ts';
 import { visibleTurnsFromHistory } from '../src/ui/chat-turns.ts';
 import { mintSessionFixture } from './session-fixture.mjs';
+import { refuseStaleDist } from './dist-freshness.mjs';
+
+refuseStaleDist();
 
 const initialMessage =
 	'Help me reason about recovery when an agent response stream disconnects after its request may already be admitted.';

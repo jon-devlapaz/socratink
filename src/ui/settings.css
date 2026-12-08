@@ -366,6 +366,10 @@ html:has(#settings-dialog[data-state='open']) .peek-handle {
 		background: color-mix(in srgb, var(--ink) 22%, transparent);
 	}
 
+	.settings-grab:focus-visible::after {
+		background: var(--ink);
+	}
+
 	.settings-rows li:has(.segmented) {
 		flex-direction: column;
 		align-items: stretch;

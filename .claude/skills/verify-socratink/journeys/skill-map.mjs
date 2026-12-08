@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
 import { journey, send, waitForReply } from '../learner.mjs';
+import { assertAccessible } from '../../../../scripts/browser-accessibility.mjs';
 
 const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 const drawn = drawMap({
@@ -136,11 +137,13 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const details = await dialog.locator('.skill-map-details').textContent();
 		const marks = (await dialog.locator('.skill-map-details .skill-map-marks span').evaluateAll((spans) => spans.map((span) => span.dataset.mark))).join(' ');
 		await shot(tab, `${size}-2-map`);
+		await assertAccessible(tab, `${size} map`);
 
 		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
 		const laterDetails = await dialog.locator('.skill-map-details').textContent();
 		await dialog.locator('.skill-map-details').scrollIntoViewIfNeeded();
 		await shot(tab, `${size}-3-later-room`);
+		await assertAccessible(tab, `${size} later room`);
 
 		await tab.keyboard.press('Escape');
 		await dialog.waitFor({ state: 'detached' });
@@ -172,6 +175,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const rows = await maps.locator('#maps-list li').evaluateAll((items) => items.map((item) =>
 			[item.querySelector('.maps-title').textContent, item.querySelector('.maps-progress').textContent]));
 		await shot(tab, `${size}-6-your-maps`);
+		await assertAccessible(tab, `${size} your maps`);
 		// A cover opens the map up close; Open map opens the map page.
 		await maps.getByRole('button', { name: /^Join two tables/ }).click();
 		await maps.getByRole('button', { name: 'Open map' }).click();
