@@ -2,29 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { dueRooms, evidenceCounts, evidenceSentence, mapSummary, mapTitle, names, startRoom, type MapView } from '../learning/skill-map-view.ts';
-import { isGold, listeners } from '../learning/gauntlet.ts';
 import { fetchSkillMap } from './client/skill-map.ts';
-import { gauntletKey, loadCarry } from './gauntlet-carry.ts';
 import { usedLabel } from './history.tsx';
 import { layoutMap } from './skill-map-layout.ts';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
-/** A named room's gauntlet (Amendment 3): `href` only once the room's 1-day check is done; listeners beaten in this browser, and gold. */
-type Gauntlet = { href?: string; beaten: number; gold: boolean };
-
-/** Read on each render, so a run in another tab shows when the map opens again. */
-function roomGauntlet(map: MapView, room: Room, userId?: string): Gauntlet | undefined {
-	if (!userId || !map.home || room.title === undefined) return undefined;
-	const carry = loadCarry(gauntletKey(`${map.home}:${room.id}`, userId));
-	const href = room.laterDay && `/gauntlet?${new URLSearchParams({ map: map.home, room: room.id, title: room.title })}`;
-	return { ...(href && { href }), beaten: listeners.filter((_, index) => typeof carry[index] === 'number').length, gold: isGold(carry) };
-}
 
 const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested later', fogged: 'Unexplored' } as const;
 const rowHeight = 112;
 
-type SkillMapProps = { open: boolean; conversationId: string; userId?: string; onClose: () => void; onCloseFocus: () => void;
+type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void;
 	/** Opens the list of every map; set only while skill maps are on. */
 	onMaps?: () => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
@@ -32,17 +20,17 @@ type SkillMapProps = { open: boolean; conversationId: string; userId?: string; o
 	/** Opens the learner's own words in this room (the journal, #395). */
 	onWords?: (roomId: string) => void };
 
-export function SkillMapDialog({ open, conversationId, userId, onClose, onCloseFocus, onMaps, onPractice, onWords }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
-				<SkillMapPage conversationId={conversationId} userId={userId} onClose={onClose} onMaps={onMaps} onPractice={onPractice} onWords={onWords} />
+				<SkillMapPage conversationId={conversationId} onClose={onClose} onMaps={onMaps} onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, userId, onClose, onMaps, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'userId' | 'onClose' | 'onMaps' | 'onPractice' | 'onWords'>) {
+function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onPractice' | 'onWords'>) {
 	const [state, setState] = useState<MapState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const [selected, setSelected] = useState<string>();
@@ -79,16 +67,16 @@ function SkillMapPage({ conversationId, userId, onClose, onMaps, onPractice, onW
 			)}
 			{map && (
 				<>
-					<MapGraph map={map} userId={userId} selected={chosen?.id} onSelect={setSelected} />
-					<Legend gold={map.rooms.some((room) => roomGauntlet(map, room, userId)?.gold)} />
-					{chosen && <RoomDetails key={chosen.id} map={map} room={chosen} gauntlet={roomGauntlet(map, chosen, userId)} onPractice={onPractice} onWords={onWords} />}
+					<MapGraph map={map} selected={chosen?.id} onSelect={setSelected} />
+					<Legend />
+					{chosen && <RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} />}
 				</>
 			)}
 		</div>
 	);
 }
 
-function MapGraph({ map, userId, selected, onSelect }: { map: MapView; userId?: string; selected?: string; onSelect: (id: string) => void }) {
+function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string; onSelect: (id: string) => void }) {
 	const layout = layoutMap(map);
 	const at = new Map(layout.rooms.map((room) => [room.id, room]));
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
@@ -119,16 +107,15 @@ function MapGraph({ map, userId, selected, onSelect }: { map: MapView; userId?: 
 					// Names in a row share its width, so neighbours never overlap.
 					const inRow = layout.rooms.filter((each) => each.row === place.row).length;
 					const style = { left: `${place.x}%`, top: y(place.row), maxWidth: `${100 / (inRow + 1)}%` };
-					const gold = roomGauntlet(map, room, userId)?.gold;
 					return (
 						<li key={room.id} className="skill-map-room" data-room={room.state} data-here={room.here || undefined}
 							data-checked={(room.visited && room.state !== 'cleared') || undefined}
-							data-goal={room.goal || undefined} data-due={due.has(room.id) || undefined} data-gold={gold || undefined} style={style}>
+							data-goal={room.goal || undefined} data-due={due.has(room.id) || undefined} style={style}>
 							{room.title === undefined
 								? <span className="skill-map-node" role="img" aria-label="Unexplored room" />
 								: (
 									<button type="button" className="skill-map-node-button" aria-pressed={room.id === selected}
-										aria-label={`${roomLabel(room, due.has(room.id))}${gold ? ', gold' : ''}`} onClick={() => onSelect(room.id)}>
+										aria-label={roomLabel(room, due.has(room.id))} onClick={() => onSelect(room.id)}>
 										<span className="skill-map-node" aria-hidden="true">{room.helped && <span className="skill-map-help" />}</span>
 										<span className="skill-map-label" aria-hidden="true">
 											<span className="skill-map-name">{room.title}</span>
@@ -164,7 +151,7 @@ export function roomLabel(room: Room, due = false): string {
 		.filter(Boolean).join(', ');
 }
 
-export function RoomDetails({ map, room, gauntlet, onPractice, onWords }: { map: MapView; room: Room; gauntlet?: Gauntlet; onPractice?: SkillMapProps['onPractice'];
+export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'];
 	onWords?: SkillMapProps['onWords'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const due = dueRooms(map, Date.now()).includes(room);
@@ -204,16 +191,6 @@ export function RoomDetails({ map, room, gauntlet, onPractice, onWords }: { map:
 					<div>
 						<dt>Help</dt>
 						<dd className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />You had help here</dd>
-					</div>
-				)}
-				{gauntlet && (
-					<div>
-						<dt>Gauntlet</dt>
-						<dd id="skill-map-gauntlet-state" data-gold={gauntlet.gold || undefined}>
-							<span>{gauntlet.gold ? 'Gold in this browser' : gauntlet.beaten ? `${gauntlet.beaten} of 5 listeners`
-								: gauntlet.href ? 'Not started' : 'Opens after this room’s check on a later day'}</span>
-							{gauntlet.href && <a className="skill-map-all" id="skill-map-gauntlet" href={gauntlet.href}>Enter the gauntlet</a>}
-						</dd>
 					</div>
 				)}
 				{after && (
@@ -256,7 +233,7 @@ function nextLabel(at: string, now = new Date()): string {
 		: next.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function Legend({ gold }: { gold: boolean }) {
+function Legend() {
 	return (
 		<ul className="skill-map-legend" aria-hidden="true">
 			<li data-room="cleared"><span className="skill-map-node" />Cleared</li>
@@ -265,7 +242,6 @@ function Legend({ gold }: { gold: boolean }) {
 			<li data-room="open"><span className="skill-map-node" />Open door</li>
 			<li data-room="later"><span className="skill-map-node" />Suggested later</li>
 			<li data-room="fogged"><span className="skill-map-node" />Unexplored</li>
-			{gold && <li data-room="open" data-gold><span className="skill-map-node" />Gold</li>}
 			<li><span className="skill-map-help" />Had help</li>
 			<li><span className="skill-map-trail" />Your trail</li>
 		</ul>

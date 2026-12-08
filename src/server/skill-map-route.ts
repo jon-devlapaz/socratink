@@ -71,7 +71,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const [checks, name] = await Promise.all([store.mapChecks(home, owners), store.mapName(home, owners)]);
 		const library = curatedAtHome(home);
 		const title = name?.title ?? library?.topic;
-		return c.json({ map: { ...mapView(map, checks, here), home, ...(title && { title }), ...(library && { course: library.course }) } });
+		return c.json({ map: { ...mapView(map, checks, here), ...(title && { title }), ...(library && { course: library.course }) } });
 	});
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
 	app.post('/:id/map/link', async (c) => {

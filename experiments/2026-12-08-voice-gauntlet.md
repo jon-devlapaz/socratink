@@ -58,6 +58,7 @@ Before any run, read Jon's dogfood result for 2026-12-08 to 12-21: the share of 
 - A room's gauntlet opens only after its 1-day check: some answer at least 12 hours after the room's first (`answeredOnLaterDay`, skill-map-view.ts). So no gauntlet practice lands before the check the dogfood counts (line 19), and the dogfood score stays as pre-registered.
 - The model writes each listener when it first asks (gauntlet-writer.ts). Their quality is tested first in experiments/2026-12-08-gauntlet-questions.md; the room gauntlet merges only if that keep rule holds.
 - Runs still write no map checks, levels or north-star events, and count for nothing in this experiment.
+- Outcome (2026-12-08): the question test was dropped (experiments/2026-12-08-gauntlet-questions-2.md), so room gauntlets did not ship. Jon chose "Cut to link and gold": only the Your maps link and gold on the hand-written topic shipped.
 
 ## Result
 Fill after the run.

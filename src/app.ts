@@ -31,7 +31,7 @@ mountPlacementRoute(chat, { store: skillMap, modelFor: async (id, tutor) => {
 	return { complete: completeWith(config), model: config.modelId };
 } });
 // The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).
-mountGauntletRoute(chat, { store: skillMap, modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor))) }) });
+mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor))) }) });
 mountBrowserBridge(chat, engine, inference.selection);
 
 export default createApp(chat, inference, skillMap, mountLibraryRoute);

@@ -1,5 +1,5 @@
 import { nextCheckAt } from './check-schedule.ts';
-import { deriveMap, latestJudgments, spacedClearMs, type Check, type SkillMap } from './skill-map.ts';
+import { deriveMap, latestJudgments, type Check, type SkillMap } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
  * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
@@ -24,8 +24,6 @@ type RoomView = {
 	lastTried?: string;
 	/** When to try this room again without help, as an ISO time (check-schedule.ts). */
 	nextCheckAt?: string;
-	/** The room has an answer on a later day than its first: its 1-day check is done, so its gauntlet may open. */
-	laterDay?: true;
 };
 
 export type MapView = {
@@ -34,8 +32,6 @@ export type MapView = {
 	title?: string;
 	/** The course a library map follows (set by the map route). */
 	course?: string;
-	/** The map's own conversation, where its gauntlet progress is kept (set by the map route). */
-	home?: string;
 	targetLevel: 4 | 5;
 	clearedCount: number;
 	rooms: RoomView[];
@@ -90,18 +86,10 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		if (state === 'fogged' && !room.goal) return shared;
 		const answers = standing.filter((check) => check.roomId === room.id);
 		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map(markOf),
-			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers) } : {}),
-			...(answeredOnLaterDay(answers) && { laterDay: true as const }) };
+			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers) } : {}) };
 	});
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
-}
-
-/** A room's gauntlet waits for its 1-day check (experiments/2026-12-08-voice-gauntlet.md, Amendment 3): some
- * answer at least spacedClearMs after the room's first, the same gap the map counts as a later day. */
-export function answeredOnLaterDay(answers: readonly Pick<Check, 'at'>[]): boolean {
-	const times = answers.map((answer) => Date.parse(answer.at));
-	return times.length > 1 && Math.max(...times) - Math.min(...times) >= spacedClearMs;
 }
 
 export function markOf(check: Check): Mark {

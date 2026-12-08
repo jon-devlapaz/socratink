@@ -4,7 +4,7 @@ import type { Complete } from './skill-map-grader.ts';
  * a Teach line, and a new question from another angle for after Teach (PEDAGOGY.md rule 3). Opportunity cost
  * is outside the dogfood maps. `agent-loop` follows the AI agents map's first room (curated-maps/ai-agents.json):
  * playing it adds practice to that room, so it is opened by URL only (`/gauntlet?topic=agent-loop`). */
-export type Question = Readonly<{ text: string; points: readonly string[] }>;
+type Question = Readonly<{ text: string; points: readonly string[] }>;
 export type ListenerContent = Readonly<{ who: string; ask: Question; misconception: string; teach: string; again: Question }>;
 
 const opportunityCost: readonly ListenerContent[] = [
@@ -76,16 +76,12 @@ export type PointGrade = { points: boolean[]; misconception: boolean };
 export async function gradeGauntletAnswer(complete: Complete, topic: GauntletTopic, listener: number, again: boolean, answer: string): Promise<PointGrade | undefined> {
 	const content = gauntletTopics[topic].listeners[listener];
 	if (!content) return undefined;
-	return gradeAgainst(complete, again ? content.again : content.ask, content.misconception, answer);
-}
-
-/** Grades one answer against a question the page sent: a map room's model-written listener (gauntlet-writer.ts). */
-export async function gradeAgainst(complete: Complete, question: Question, misconception: string, answer: string): Promise<PointGrade | undefined> {
+	const question = again ? content.again : content.ask;
 	const prompt = `You check one answer against written key points. The answer may come from speech to text, so ignore spelling, missing punctuation and misheard small words; judge meaning. Accept any wording that states the point. Be strict about meaning: a point counts only if the answer actually states it.
 
 Question the learner was asked: ${JSON.stringify(question.text)}
 Key points: ${JSON.stringify(question.points)}
-Known misconception: ${JSON.stringify(misconception)}
+Known misconception: ${JSON.stringify(content.misconception)}
 Learner's answer: ${JSON.stringify(answer)}
 
 Reply with JSON only: {"points":[true or false for each key point, in order],"misconception":true if the answer states the misconception}`;
