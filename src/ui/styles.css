@@ -171,6 +171,7 @@ a:not(.turn-markdown a) {
 	#history-guest a,
 	.maps-primary,
 	.maps-action,
+	.journal-share-actions a,
 	.maps-manage:not(.maps-icon),
 	.gauntlet-button
 ):focus-visible,

@@ -30,6 +30,8 @@ type JournalRoom = {
 	due: boolean;
 	/** The first and latest answers given without help, at least 12 hours apart. Shown side by side, no words added. */
 	growth?: { first: JournalEntry; latest: JournalEntry };
+	/** Cleared rooms only: the latest right answer given without help, the learner's own words to share. */
+	share?: string;
 };
 
 export type JournalView = {
@@ -54,8 +56,10 @@ export function journalView(view: MapView, checks: readonly Check[], words: read
 			const entries = words.filter((each) => byId.has(each.submissionId))
 				.map((each) => entryOf(each, byId.get(each.submissionId)!, inRoom));
 			const growth = growthOf(inRoom, (check) => entries.find((entry) => entry.submissionId === check.submissionId)!);
+			const share = room.state === 'cleared' ? shareOf(inRoom, spoken) : undefined;
 			return [{ id: room.id, title: room.title, goal: room.goal, entries,
-				due: room.nextCheckAt !== undefined && Date.parse(room.nextCheckAt) <= now, ...(growth ? { growth } : {}) }];
+				due: room.nextCheckAt !== undefined && Date.parse(room.nextCheckAt) <= now, ...(growth ? { growth } : {}),
+				...(share ? { share } : {}) }];
 		}),
 		other: words.filter((each) => !judged.has(each.submissionId)).map((each) => ({ ...each })),
 	};
@@ -77,6 +81,11 @@ function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[]): J
 /** An answer with no help the grader or code saw. Placements are the drafter's guess from an opener, not an answer. */
 function unhelped(check: Check): boolean {
 	return !check.aided && !check.seenHelp && !check.dontKnow && check.kind !== 'placement';
+}
+
+function shareOf(checks: readonly Check[], spoken: ReadonlyMap<string, LearnerWords>): string | undefined {
+	const own = checks.filter((check) => unhelped(check) && check.result === 'correct').sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+	return own.length ? spoken.get(own.at(-1)!.submissionId)!.words : undefined;
 }
 
 function growthOf(checks: readonly Check[], entry: (check: Check) => JournalEntry): JournalRoom['growth'] {

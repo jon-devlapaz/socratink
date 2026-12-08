@@ -1,15 +1,25 @@
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, placementRooms } from '../learning/curated-maps.ts';
+import { curatedAtHome, placementRooms, type Reading } from '../learning/curated-maps.ts';
 import type { Step } from '../learning/step.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** What a room begun from a curated map shows before the learner says anything (room-opening.tsx).
  * Code writes all of it, so it shows at once and puts no words in the learner's mouth. A room the
  * learner missed or did not know opens on its written lesson; a room half there opens on the same
- * lesson as the missing part; a room they had, or one placement never asked, opens on its question. */
-export type RoomOpening = { roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; question: string };
+ * lesson as the missing part; a room they had, or one placement never asked, opens on its question.
+ * A room with an assigned reading opens on it instead of the lesson, the first time the learner studies
+ * the room, unless placement showed they had it. Later visits, such as a due check, never show it. */
+export type RoomOpening = { roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string };
 
 type Found = RoomOpening & { placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
+
+/** Whether the learner answered a question on this room in any other conversation of the map. */
+async function studiedBefore(store: SkillMapStore, home: string, owners: readonly string[], conversationId: string, roomId: string) {
+	for (const id of await store.mapConversations(home, owners)) {
+		if (id !== conversationId && (await store.checks(id, owners)).some((check) => check.roomId === roomId && check.kind !== 'placement')) return true;
+	}
+	return false;
+}
 
 async function findOpening(store: SkillMapStore, conversationId: string): Promise<Found | undefined> {
 	const owner = userIdFromConversationId(conversationId);
@@ -21,14 +31,17 @@ async function findOpening(store: SkillMapStore, conversationId: string): Promis
 	const room = curated?.map.rooms.find((entry) => entry.id === roomId);
 	const checks = curated?.checks.get(roomId) ?? [];
 	if (!curated || !room || !checks[0]) return undefined;
-	const placed = (await store.checks(home, mapOwners(owner, home))).filter((check) => check.kind === 'placement');
+	const owners = mapOwners(owner, home);
+	const placed = (await store.checks(home, owners)).filter((check) => check.kind === 'placement');
 	const at = (id: string) => placed.filter((check) => check.roomId === id).at(-1);
 	const asked = curated.map.rooms.slice(0, placementRooms).findIndex((entry) => entry.id === roomId) >= 0 ? at(roomId) : undefined;
 	const lesson = curated.lessons.get(roomId);
 	const move = !asked || asked.result === 'correct' || !lesson ? 'ask' : asked.result === 'partial' ? 'finish' : 'teach';
+	const assigned = curated.readings.get(roomId);
+	const reading = assigned && asked?.result !== 'correct' && !await studiedBefore(store, home, owners, conversationId, roomId) ? assigned : undefined;
 	// The placement question is spent once asked; the room's next check opens instead.
 	const check = (asked ? checks[1] : undefined) ?? checks[0];
-	return { roomTitle: room.title, canDo: room.canDo, move, ...(move !== 'ask' ? { lesson } : {}), question: check.prompt,
+	return { roomTitle: room.title, canDo: room.canDo, move, ...(reading ? { reading } : move !== 'ask' ? { lesson } : {}), question: check.prompt,
 		...(asked ? { placementQuestion: checks[0].prompt } : {}),
 		...(asked?.misconception ? { misconception: asked.misconception } : {}),
 		placed: curated.map.rooms.slice(0, placementRooms).map((entry) => {
@@ -41,8 +54,8 @@ async function findOpening(store: SkillMapStore, conversationId: string): Promis
 export async function roomOpening(store: SkillMapStore, conversationId: string): Promise<RoomOpening | undefined> {
 	const found = await findOpening(store, conversationId);
 	if (!found) return undefined;
-	const { roomTitle, canDo, move, lesson, question } = found;
-	return { roomTitle, canDo, move, ...(lesson ? { lesson } : {}), question };
+	const { roomTitle, canDo, move, lesson, reading, question } = found;
+	return { roomTitle, canDo, move, ...(lesson ? { lesson } : {}), ...(reading ? { reading } : {}), question };
 }
 
 /** The learner's first message in a begun room answers the question its opening showed. The step tells

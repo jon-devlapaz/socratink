@@ -2,6 +2,7 @@ import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
 import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
+import type { Reading } from './curated-maps.ts';
 
 /** A teaching move code owns: the tutor writes the words, code says when (code-mode slice 1).
  * `due-check`: the session opens on a map room whose spaced check is due (decide.ts), so the first reply asks it unaided.
@@ -10,7 +11,7 @@ import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
-	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; question: string;
+	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string;
 		placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
@@ -89,9 +90,15 @@ export function stepNote(step: Step): string {
 		const before = step.placementQuestion
 			? `On the placement question "${step.placementQuestion}" they ${step.move === 'ask' ? 'had it' : step.move === 'finish' ? 'were half there' : 'did not have the idea yet'}${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
 			: '';
-		const shown = `Socratink then opened this room on the learner's screen, outside your messages: ${step.lesson ? `this short lesson, "${step.lesson}", then ` : ''}the question "${step.question}". `;
+		const first = step.reading
+			? `an assigned reading, "${step.reading.title}" by ${step.reading.author} (${step.reading.section}), with the words "Read it once, alone. Then close it and answer from memory.", then `
+			: step.lesson ? `this short lesson, "${step.lesson}", then ` : '';
+		const shown = `Socratink then opened this room on the learner's screen, outside your messages: ${first}the question "${step.question}". `;
+		const reply = step.reading
+			? 'Their answer is what they recall from that reading. Say in a sentence what it got right, name what it left out or got wrong, and ask one question on that gap. Do not explain again what they already recalled. '
+			: 'Reply to it as you would to any answer: say in a sentence whether it holds, and go on from there in this room. ';
 		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
-			+ 'Reply to it as you would to any answer: say in a sentence whether it holds, and go on from there in this room. '
+			+ reply
 			+ 'They have been placed already: run no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';

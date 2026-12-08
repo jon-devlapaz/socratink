@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { JournalView } from '../learning/journal-view.ts';
 import { markWords } from '../learning/skill-map-view.ts';
+import { shareDraft, shareLinks } from '../learning/share.ts';
 import { fetchJournal } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
 
@@ -97,6 +98,7 @@ function JournalRoom({ room, titled, onPractice }: { room: Room; titled: boolean
 					))}
 				</div>
 			)}
+			{!titled && room.share && <ShareRoom title={room.title} words={room.share} />}
 			<ol className="journal-entries">{room.entries.map((entry, index) =>
 				<JournalEntry key={entry.submissionId} entry={entry} repeatsTime={sameTime(entry, room.entries[index - 1])} />)}</ol>
 			{room.due && (
@@ -113,6 +115,32 @@ function JournalRoom({ room, titled, onPractice }: { room: Room; titled: boolean
 					{practice === 'failed' && <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>}
 				</div>
 			)}
+		</section>
+	);
+}
+
+const xLimit = 280;
+
+/** A cleared room, shared in the learner's own words (share.ts). They edit the draft here, and nothing
+ * leaves the page until they post it on X or LinkedIn themselves. */
+function ShareRoom({ title, words }: { title: string; words: string }) {
+	const [text, setText] = useState(() => shareDraft(title, words));
+	const links = shareLinks(text.trim());
+	const blank = text.trim() === '';
+	return (
+		<section className="journal-share" aria-labelledby="journal-share-title">
+			<h4 id="journal-share-title">Share what you learned</h4>
+			<p className="skill-map-quiet">You cleared this room. Explaining it to others helps you keep it.</p>
+			<label className="journal-share-label" htmlFor="journal-share-text">Your post, in your words</label>
+			<textarea id="journal-share-text" className="journal-share-text" rows={6} value={text}
+				onChange={(event) => setText(event.target.value)} />
+			{text.trim().length > xLimit && <p className="skill-map-quiet" id="journal-share-long">Longer than X allows ({text.trim().length} of {xLimit}). Shorten it for X, or post it on LinkedIn.</p>}
+			<div className="journal-share-actions">
+				<Button asChild variant="secondary"><a id="journal-share-x" href={links.x} target="_blank" rel="noopener noreferrer"
+					aria-disabled={blank || undefined} onClick={(event) => { if (blank) event.preventDefault(); }}>Post on X</a></Button>
+				<Button asChild variant="secondary"><a id="journal-share-linkedin" href={links.linkedIn} target="_blank" rel="noopener noreferrer"
+					aria-disabled={blank || undefined} onClick={(event) => { if (blank) event.preventDefault(); }}>Post on LinkedIn</a></Button>
+			</div>
 		</section>
 	);
 }

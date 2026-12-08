@@ -89,6 +89,13 @@
     {
       "room": "consequences",
       "source": "Lecture 1",
+      "reading": {
+        "title": "Utilitarianism",
+        "author": "John Stuart Mill (1863)",
+        "section": "Chapter 1, General Remarks",
+        "minutes": 10,
+        "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
+      },
       "lesson": "Some reasons judge an act by its results: it is right if it makes things go better. Others judge the act itself: some acts are wrong whatever they lead to. “Lying is fine if everyone ends up better off” is a reason about consequences. “Lying is wrong, even to spare a friend” treats the act itself as wrong.",
       "checks": [
         {
@@ -110,6 +117,13 @@
     {
       "room": "principle-of-utility",
       "source": "Lectures 2 and 3",
+      "reading": {
+        "title": "An Introduction to the Principles of Morals and Legislation",
+        "author": "Jeremy Bentham (1789)",
+        "section": "Chapter I, Of the Principle of Utility, paragraphs 1 to 10",
+        "minutes": 8,
+        "url": "https://www.econlib.org/library/Bentham/bnthPML.html"
+      },
       "lesson": "Bentham says an act is right when it produces the greatest balance of pleasure over pain. Everyone affected counts, and each person's pleasure counts the same as anyone else's. A king's happiness weighs no more than a farmer's.",
       "checks": [
         {
@@ -131,6 +145,13 @@
     {
       "room": "measuring-pleasure",
       "source": "Lectures 3 and 4",
+      "reading": {
+        "title": "An Introduction to the Principles of Morals and Legislation",
+        "author": "Jeremy Bentham (1789)",
+        "section": "Chapter IV, Value of a Lot of Pleasure or Pain, How to be Measured",
+        "minutes": 6,
+        "url": "https://www.econlib.org/library/Bentham/bnthPML.html"
+      },
       "lesson": "To pick the act with the most happiness, Bentham has to add pleasures and pains together and compare the totals. That works only if every pleasure and pain sits on one scale, like a common currency.",
       "checks": [
         {
@@ -153,6 +174,13 @@
     {
       "room": "rights-objection",
       "source": "Lecture 2, Queen v Dudley and Stephens",
+      "reading": {
+        "title": "Regina v. Dudley and Stephens, 14 Q.B.D. 273",
+        "author": "Lord Coleridge, C.J. (1884)",
+        "section": "The judgment, from the facts to the verdict",
+        "minutes": 15,
+        "url": "https://cyber.harvard.edu/eon/ei/elabs/majesty/stephens.html"
+      },
       "checks": [
         {
           "prompt": "Shipwrecked sailors kill and eat the weakest crew member to survive. How could a utilitarian defend this, and what is the rights objection?",
@@ -173,6 +201,13 @@
     {
       "room": "higher-pleasures",
       "source": "Lecture 4",
+      "reading": {
+        "title": "Utilitarianism",
+        "author": "John Stuart Mill (1863)",
+        "section": "Chapter 2, What Utilitarianism Is: from \"It is quite compatible with the principle of utility\" to the end of the competent-judges test",
+        "minutes": 8,
+        "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
+      },
       "checks": [
         {
           "prompt": "How does Mill decide which of two pleasures is higher?",
@@ -193,6 +228,13 @@
     {
       "room": "mill-on-justice",
       "source": "Lecture 4",
+      "reading": {
+        "title": "Utilitarianism",
+        "author": "John Stuart Mill (1863)",
+        "section": "Chapter 5, On the Connexion between Justice and Utility: from \"To have a right, then, is\" to the end",
+        "minutes": 10,
+        "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
+      },
       "checks": [
         {
           "prompt": "Why does Mill think respecting rights usually produces the most happiness over time?",
