@@ -1,6 +1,6 @@
 # Model-written gauntlet listeners, run 2
 
-Date: 2026-12-08 | Owner: Jon | Status: run 2 dropped by rule; run 3 passed model gates, blind read pending
+Date: 2026-12-08 | Owner: Jon | Status: dropped (run 2 written guard; run 3 blind read)
 
 ## Question
 After run 1 was dropped (experiments/2026-12-08-gauntlet-questions.md), are the listeners good enough when the writer keeps every key point to what the room taught?
@@ -49,5 +49,5 @@ Run 1 (48116069548), above.
 - Workflow run id: 48141787423 (ref e84f81d, same code and keep rule as run 2).
 - Target: lesson passed 66/70 (rule 63), misconception failed 70/70 (rule 63), written 70/70 (rule 69). All three pass.
 - Misses (job log): recursive-step #4, call-stack #2, call-stack #4, counting-cases #5.
-- Blind read: waiting for Jon's marks on this run's sheet.
-- Decision: pending the blind read.
+- Blind read (Fable as grader, on Jon's ask; sheet without key or prior marks): wrong Teach lines 0; other defects 6 of 20 written items (rule at most 2). K, a key point the question did not ask for: 4 (rare-vs-common numbers on a general question; cab numbers on a question with no numbers; empty-string base case on a first-letter question; a key point that repeats the premise). Q, numbers the question does not give: 2. The 5 hand-written items were all OK (Fable saw their source file, so not blind on those).
+- Decision: drop by rule. Blind read found 6 defects, the rule allows 2. Main class: key points ask for facts or numbers the question does not ask for. No more paid runs under this pre-registration.
