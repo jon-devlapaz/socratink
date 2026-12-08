@@ -5,6 +5,7 @@ import {
 	displayedLearnerTurn,
 	groupEarlierSteps,
 	hintRequestText,
+	isHelpAction,
 	offersHint,
 	questionsWithDrafts,
 	keepsQuestionDraft,
@@ -691,4 +692,14 @@ test('Hint waits for an attempt on a free-text question', () => {
 	assert.equal(offersHint(steered.map((turn) => turn.text.startsWith('[') ? { ...turn, learnerKind: 'steering' } : turn)),
 		false, 'a steering control is not an attempt');
 	assert.equal(hintRequestText, 'Can I get a hint?');
+});
+
+// Critique fix 2: a Hint press on a free-text question showed as the learner's own words.
+test('a Hint press on a free-text question shows as an action, as the card Hint does', () => {
+	const press = displayedLearnerTurn(hintRequestText);
+	assert.equal(press.text, hintRequestText, 'the tutor still reads the same request');
+	assert.equal(press.shownText, 'You asked for a hint');
+	assert.equal(isHelpAction(press), true);
+	assert.equal(isHelpAction(displayedLearnerTurn('Asked for a hint.', undefined, { kind: 'hint', sourceId: 'card' })), true);
+	assert.equal(isHelpAction(displayedLearnerTurn('I think the Moon')), false);
 });

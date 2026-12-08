@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { compactMarkdownText, isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref } from '../src/ui/chat-markdown-parse.ts';
+import { compactMarkdownText, isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion } from '../src/ui/chat-markdown-parse.ts';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { Markdown, OpenSkillMap } from '../src/ui/chat-markdown.tsx';
 
@@ -257,4 +258,34 @@ test('the tutor\'s text map becomes an Open your map link once the app has a map
 		await act(async () => link.click());
 		assert.equal(opened, 1);
 	});
+});
+
+// Critique fix 1: the room's opening question stood apart, but each later question was a plain last
+// sentence, so the learner had to find what to answer. The closing question now stands on its own.
+describe('splitQuestion', () => {
+	const cases = [
+		['a lead-in in the same paragraph', 'Right, the base case stops it. Now, when `fact(3)` calls `fact(2)`, which call finishes first?',
+			{ lead: 'Right, the base case stops it.', question: 'Now, when `fact(3)` calls `fact(2)`, which call finishes first?' }],
+		['a question alone', 'Which call returns first?', { lead: '', question: 'Which call returns first?' }],
+		['a question bolded whole', 'Close. **Which call returns first?**', { lead: 'Close.', question: 'Which call returns first?' }],
+		['an abbreviation and code', 'Use a dict, e.g. `d.get(k)`. What does it return?', { lead: 'Use a dict, e.g. `d.get(k)`.', question: 'What does it return?' }],
+		['a full stop inside code', 'Call `obj.m(). Then` again. What happens?', { lead: 'Call `obj.m(). Then` again.', question: 'What happens?' }],
+		['an earlier question mark', 'Good! Why? Because x. So what next?', { lead: 'Good! Why? Because x.', question: 'So what next?' }],
+		['emphasis across sentences', '**Close. Which call returns first?**', { lead: '', question: 'Close. Which call returns first?' }],
+		['italic lead', '*Close.* Which call returns first?', { lead: '*Close.*', question: 'Which call returns first?' }],
+		['an ellipsis', 'Hmm... what happens next?', { lead: '', question: 'Hmm... what happens next?' }],
+	];
+	for (const [name, text, expected] of cases) it(name, () => assert.deepEqual(splitQuestion(text), expected));
+	it('a paragraph that asks nothing', () => assert.equal(splitQuestion('Take your time. Think it through.'), undefined));
+});
+
+test('a reply that asks sets its question apart, and other replies stay as written', () => {
+	const view = (text, props = {}) => new JSDOM(renderToStaticMarkup(createElement(Markdown, { text, ...props }))).window.document;
+	const asked = view('That is the base case.\n\nRight. Now, which call returns first?', { asks: true });
+	assert.equal(asked.querySelector('.turn-question').textContent, 'Now, which call returns first?');
+	assert.deepEqual([...asked.querySelectorAll('p:not(.turn-question)')].map((p) => p.textContent), ['That is the base case.', 'Right.']);
+	assert.equal(view('Which call returns first?').querySelector('.turn-question'), null, 'only a turn that asks');
+	assert.equal(view('Steps:\n\n- Which call returns first?', { asks: true }).querySelector('.turn-question'), null, 'a list stays a list');
+	assert.equal(view('Count the tiles. Which one?', { asks: true, reveal: { kind: 'hint' } }).querySelector('.turn-question'), null,
+		'a reveal keeps its own marking');
 });

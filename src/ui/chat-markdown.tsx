@@ -3,17 +3,26 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { RevealDefinition } from '../reveal.ts';
 import { RevealMark } from './reveal-mark.tsx';
-import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
+import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
 
 /** Opens this conversation's skill map. Set once the app has drawn one: the tutor's own text map then
  * gives way to a link to it, so the learner sees one map, not two that disagree (#290 decision 3). */
 export const OpenSkillMap = createContext<(() => void) | undefined>(undefined);
 
-export function Markdown({ text, reveal, streaming }: { text: string; reveal?: RevealDefinition; streaming?: boolean }) {
+/** `asks` sets the closing question apart, ruled above and below (DESIGN.md), so the learner sees what to
+ * answer. A reveal keeps its own marking, and a reply that ends on a list, code or a table stays as written. */
+export function Markdown({ text, reveal, streaming, asks }: { text: string; reveal?: RevealDefinition; streaming?: boolean; asks?: boolean }) {
+	const blocks = parseMarkdownBlocks(text);
+	const last = blocks.at(-1);
+	const split = asks && !reveal && last?.type === 'paragraph' ? splitQuestion(last.text) : undefined;
+	const body: MarkdownBlock[] = split
+		? [...blocks.slice(0, -1), ...(split.lead ? [{ type: 'paragraph' as const, text: split.lead }] : [])]
+		: blocks;
 	return <div className={text && reveal ? 'turn-markdown reveal-copy' : 'turn-markdown'}
 		hidden={!text} aria-hidden={streaming || undefined}>
 		{text && reveal && <RevealMark reveal={reveal} />}
-		{parseMarkdownBlocks(text).map((block, index) => <Block key={index} block={block} />)}
+		{body.map((block, index) => <Block key={index} block={block} />)}
+		{split && <p className="turn-question">{inline(split.question)}</p>}
 	</div>;
 }
 

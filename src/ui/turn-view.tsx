@@ -4,7 +4,7 @@ import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import type { QuestionnaireAnswer } from '../questionnaire.ts';
 import { compactMarkdownText } from './chat-markdown-parse.ts';
 import { Markdown } from './chat-markdown.tsx';
-import { displayLabel, type DisplayedTurn } from './chat-turns.ts';
+import { displayLabel, isHelpAction, type DisplayedTurn } from './chat-turns.ts';
 import type { LiveReplyView } from './live-reply.ts';
 import type { AnswerFields, QuestionDraft } from './client/chat-draft.ts';
 import { Questionnaire } from './questionnaire.tsx';
@@ -34,7 +34,7 @@ export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepP
 				const showBody = body && (reveal || body !== question);
 				const draft = item.submissionId ? drafts?.get(item.submissionId) : undefined;
 				if (!showBody && !showQuestion && !draft) return null;
-				return <div key={turnIndex} className={`history-turn ${item.role.toLowerCase()}${item.cardHelp ? ' turn-action' : ''}`}>
+				return <div key={turnIndex} className={`history-turn ${item.role.toLowerCase()}${isHelpAction(item) ? ' turn-action' : ''}`}>
 					{!reveal && <span className="sr-only">{displayLabel(item.role)}</span>}
 					{showBody && <p className={reveal ? 'reveal-copy' : undefined}>
 						{reveal && <RevealMark reveal={reveal} />}{body}
@@ -76,15 +76,17 @@ export function ActiveTurn({ item, announce, stagger, interactive, questionDraft
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
 	const shown = item.shownText ?? text;
 	const activeCard = interactive && questionnaire;
+	// "You asked for a hint" names who acted, so a help press needs no "You" label above it.
+	const action = isHelpAction(item);
 	return <div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}`}
 		aria-live={announce ? 'polite' : undefined}
 		data-model-route={role === 'Assistant' ? modelRoute : undefined}>
-		{!reveal && <div className="turn-head">
+		{!reveal && !action && <div className="turn-head">
 			<span className="turn-label">{displayLabel(role)}</span>
 		</div>}
 		{role === 'Assistant'
-			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} />
-			: <p hidden={!shown} className={item.cardHelp ? 'turn-action' : undefined}>{shown}</p>}
+			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
+			: <p hidden={!shown} className={action ? 'turn-action' : undefined}>{shown}</p>}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}

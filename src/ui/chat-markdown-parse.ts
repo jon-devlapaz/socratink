@@ -86,6 +86,35 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
 	return blocks;
 }
 
+/** Splits the question a learner answers off the end of a tutor paragraph. The tutor ends a turn on one
+ * question (socratic-tutor.ts), often after a lead-in in the same paragraph ("Right. Now, which call returns
+ * first?"). The question is everything after the last full stop or "!" that ends a sentence; code spans and
+ * common abbreviations do not end one. A question bolded whole comes back plain. Returns undefined when the paragraph does not end on a question. */
+export function splitQuestion(paragraph: string): { lead: string; question: string } | undefined {
+	const text = paragraph.trim();
+	if (!/\?[\s*_)\]"”’]*$/u.test(text)) return undefined;
+	const masked = text.replace(/`[^`\n]*`/gu, (span) => 'x'.repeat(span.length));
+	let cut = 0;
+	for (const match of masked.matchAll(/[.!]+[*_)\]"”’]*\s+(?=[A-Z"“‘(*_`])/gu)) {
+		const before = masked.slice(0, match.index);
+		if (/(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf|Dr|Mr|Mrs|Ms|St)$/u.test(before)) continue;
+		const end = match.index + match[0].length;
+		// A cut inside bold or italic would leave both halves with a stray marker.
+		if (!closesEmphasis(masked.slice(0, end))) continue;
+		cut = end;
+	}
+	const question = text.slice(cut).trim();
+	// The tutor often bolds the whole question; set apart, it needs no bold.
+	const bold = /^(\*\*|__)(.+)\1$/su.exec(question);
+	return { lead: text.slice(0, cut).trim(), question: bold && !bold[2]!.includes(bold[1]!) ? bold[2]!.trim() : question };
+}
+
+function closesEmphasis(text: string): boolean {
+	const count = (pattern: RegExp, source: string) => source.match(pattern)?.length ?? 0;
+	return count(/\*\*/gu, text) % 2 === 0 && count(/__/gu, text) % 2 === 0
+		&& count(/\*/gu, text.replace(/\*\*/gu, '')) % 2 === 0;
+}
+
 export function safeHref(href: string): string | undefined {
 	const trimmed = href.trim();
 	if (!trimmed || /[\s<>]/.test(trimmed) || trimmed.startsWith('//')) return undefined;

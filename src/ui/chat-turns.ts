@@ -20,7 +20,7 @@ import { formatSteeringMessage, steeringSaidText } from './steering.ts';
 import { toolsFromParts, visibleCardTools, type DisplayedToolCall } from './tool-state.ts';
 
 export type ChatMessageRole = 'You' | 'Assistant' | 'Error';
-type LearnerTurnKind = 'chat' | 'questionnaire-reply' | 'steering';
+type LearnerTurnKind = 'chat' | 'questionnaire-reply' | 'steering' | 'hint-request';
 
 const cardHelpText: Record<QuestionnaireHelp, string> = {
 	hint: 'You asked for a hint',
@@ -81,6 +81,8 @@ export function displayedLearnerTurn(text: string, answered?: QuestionnaireDefin
 			shownText: fields ?? answers.map(({ answer, item }) => shownAnswer(answer, item)).join('\n'),
 		};
 	}
+	// The Hint button sends text a learner could type, but the press is an action, shown as the card's Hint is.
+	if (text === hintRequestText) return { role: 'You', text, learnerKind: 'hint-request', shownText: cardHelpText.hint };
 	if (text.startsWith(steeringPrefix)) {
 		return {
 			role: 'You',
@@ -94,6 +96,11 @@ export function displayedLearnerTurn(text: string, answered?: QuestionnaireDefin
 
 /** A Hint press sends the request a learner can already type, so the tutor's prompt is unchanged. */
 export const hintRequestText = 'Can I get a hint?';
+
+/** A Hint or "I don't know" press: shown as an action the learner took, not as words they wrote. */
+export function isHelpAction(turn: DisplayedTurn): boolean {
+	return Boolean(turn.cardHelp) || turn.learnerKind === 'hint-request';
+}
 
 /**
  * Offers Hint on a free-text question only after the learner has tried (UX dogfood item 4).
@@ -251,7 +258,7 @@ export function learnerWordsFromHistory(
 			if (!text) continue;
 			const turn = displayedLearnerTurn(text, last?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer);
 			const question = last?.role === 'Assistant' ? plainQuestion(last.text, last.questionnaire?.items[0]?.prompt) : '';
-			if (message.submissionId && !turn.cardHelp && turn.learnerKind !== 'steering') {
+			if (message.submissionId && !isHelpAction(turn) && turn.learnerKind !== 'steering') {
 				words.push({ submissionId: message.submissionId, words: turn.shownText ?? turn.text, ...(question ? { question } : {}) });
 			}
 			last = turn;
