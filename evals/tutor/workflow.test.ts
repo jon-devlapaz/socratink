@@ -38,10 +38,12 @@ test('the model key reaches only the doctor and the eval steps, never an install
 		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test']);
 });
 
-test('the OpenAI key reaches only the two tutor eval steps, and only when the tutor is Sol', () => {
+test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol, and the gauntlet question test', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.OPENAI_API_KEY'));
-	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref']);
-	const [candidate, base] = holders;
+	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref',
+		'Run the gauntlet question test on the ref under test']);
+	const [candidate, base, gauntlet] = holders;
+	assert.match(gauntlet?.body ?? '', /if: inputs\.suite == 'gauntlet-questions'/u, 'only its own suite gets the key');
 	assert.match(candidate?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.tutor == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 });
