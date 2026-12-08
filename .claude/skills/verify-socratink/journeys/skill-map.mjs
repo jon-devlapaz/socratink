@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Feature: skill-map. Origin: #290 slice 2.
 // A conversation with a stored map shows a Map button; the map page shows the goal on top,
-// cleared, open, suggested-later and unexplored rooms, help marks and room details. Needs a run
-// launched with SOCRATINK_SKILL_MAP=1. The map and checks are seeded straight into the
+// cleared, open, suggested-later and unexplored rooms, help marks and room details. The map and
+// checks are seeded straight into the
 // run's database, so the page is checked apart from the judge's accuracy.
 // Saved maps, slice A: the menu's Map orb, or the map page's "All your maps", lists every map the learner owns and opens any of them.
 import assert from 'node:assert/strict';
@@ -73,7 +73,8 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const size = `${viewport.width}x${viewport.height}`;
 		const learner = await newLearner({ viewport });
 		const tab = await learner.newTab();
-		await send(tab, 'Teach me recursion');
+		// Not a library topic: a typed library topic starts on its library map at once (curated-start.ts).
+		await send(tab, 'Teach me how tree walks work');
 		await waitForReply(tab);
 		const ring = tab.locator('#menu-trigger .brand-mark[data-new-map]');
 		const openMap = async () => {
@@ -188,7 +189,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 
 		record(size, { marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceSummary });
-		assert.equal(emptyMaps, 'Your maps appear here after the tutor draws one.');
+		assert.equal(emptyMaps, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 cleared'], ['Join two tables', '4 rooms']],
 			'one row per map, the practice conversation adds none, latest activity first');
 		assert.equal(listedTitle, 'Join two tables', 'a row opens its own map');

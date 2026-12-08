@@ -10,7 +10,7 @@ import type { SkillMap } from '../learning/skill-map.ts';
 import { roomOpening } from './room-start.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 
-/** The library and placement for curated maps (SOCRATINK_CURATED_MAPS=1). Code owns placement: the
+/** The library and placement for curated maps (always on since 2026-12-08). Code owns placement: the
  * page asks each fixed question, and this route grades the answer and stores it as a placement check
  * on the learner's own copy of the map. The tutor is not in the loop until the learner begins a room. */
 

@@ -4,7 +4,7 @@ import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { sendPlacement } from './client/discovery.ts';
 
-/** Home with the library on (SOCRATINK_CURATED_MAPS=1): pick a question, see its map, find where you
+/** Home with the library: pick a question, see its map, find where you
  * stand, then begin. The library shows one question at a time, large, with Start under the thumb: a
  * first visitor sees what Socratink does (it asks) before reading anything about it. Code asks the placement questions and the server grades them (placement-route.ts);
  * the tutor joins when the learner begins a room. The composer below the question stays the way to name

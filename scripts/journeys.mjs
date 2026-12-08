@@ -4,8 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 
 const skill = '.claude/skills/verify-socratink';
-const env = { ...process.env, SOCRATINK_SKILL_MAP: '1' };
-const run = (args) => spawnSync(process.execPath, args, { env, encoding: 'utf8' });
+const run = (args) => spawnSync(process.execPath, args, { encoding: 'utf8' });
 
 const launched = run([`${skill}/control.mjs`, 'launch']);
 if (launched.status !== 0) {
@@ -27,7 +26,7 @@ try {
 
 if (failed.length) {
 	for (const { file, output } of failed) console.error(`\n--- ${file} ---\n${output.trim()}`);
-	console.error(`\nJourneys: ${failed.length} failed. Open the result.json named above for the failed step and screenshots, then rerun one with: node ${skill}/journeys/<name>.mjs after "node ${skill}/control.mjs launch" with SOCRATINK_SKILL_MAP=1.`);
+	console.error(`\nJourneys: ${failed.length} failed. Open the result.json named above for the failed step and screenshots, then rerun one with: node ${skill}/journeys/<name>.mjs after "node ${skill}/control.mjs launch".`);
 	process.exit(1);
 }
 console.log('Journeys: every scripted learner journey passed.');

@@ -3,8 +3,7 @@
 // design picked on the canvas: rooms ready to check first, a shelf of constellation covers, a close-up on tap.
 // Your maps leads with the room that has waited longest for a check, shows each map as its own cover,
 // opens a map up close to rename or archive it (nothing is deleted) and restores it. The library shelf
-// previews a curated map and adds the learner's own copy. Needs a run launched with SOCRATINK_SKILL_MAP=1;
-// the library steps run only when the run also has SOCRATINK_CURATED_MAPS=1 (pnpm journeys runs without it).
+// previews a curated map and adds the learner's own copy.
 // A map with no answers yet starts at its first room from up close, and the map page carries the shelf's name.
 // Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390 and 1440, light and dark.
 import assert from 'node:assert/strict';
@@ -53,6 +52,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await settle();
 		};
 		const library = await tab.evaluate(() => fetch('/api/library').then((response) => response.ok));
+		assert.equal(library, true, 'the library is always on');
 		const facts = { library };
 		if (library) {
 			await openYourMaps();

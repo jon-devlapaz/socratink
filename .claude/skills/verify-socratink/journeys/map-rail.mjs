@@ -2,7 +2,7 @@
 // Feature: map-rail. Origin: 2026-12-03 "looks like ChatGPT" review.
 // Once a conversation has a map, it stays in view: a rail in the left margin on wide screens, a
 // strip under the header on narrow ones. A fresh answer mark and a cleared room show there after
-// the reply that follows them. Needs a run launched with SOCRATINK_SKILL_MAP=1. The map and checks
+// the reply that follows them. The map and checks
 // are seeded into the run's database, so the page is checked apart from the judge's accuracy.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -34,7 +34,8 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 		const wide = viewport.width >= 1120;
 		const learner = await newLearner({ viewport });
 		const tab = await learner.newTab();
-		await send(tab, 'Teach me recursion');
+		// Not a library topic: a typed library topic starts on its library map at once (curated-start.ts).
+		await send(tab, 'Teach me how tree walks work');
 		await waitForReply(tab);
 		const beforeMap = await tab.locator('.map-rail, .map-strip').count();
 		const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));

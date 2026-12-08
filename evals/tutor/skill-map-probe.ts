@@ -1,5 +1,5 @@
-// Paid probe for #290 slice 2: with skill map judging on in the engine (as SOCRATINK_SKILL_MAP=1
-// turns it on), does a real conversation get a drawn map and a stored check per answer, and do
+// Paid probe for #290 slice 2: with skill map judging on in the engine (as the app
+// always runs it), does a real conversation get a drawn map and a stored check per answer, and do
 // the grades fit? A scripted learner gives answers whose result it knows; each grade is saved
 // beside the tutor question it answered, because the tutor does not always ask what the script
 // expects. The tutor runs with the app's prompt and tools.
