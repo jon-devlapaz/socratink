@@ -16,7 +16,7 @@ import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
+import { mapNews, practiceOpener, type MapNews, type MapView, type StartRoom } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedChatDraft } from './client/chat-draft.ts';
 import { fetchLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { randomId } from './client/random-id.ts';
@@ -163,6 +163,14 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			await linkSkillMap(next, home, room.id);
 		} catch { return false; }
 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
+		return session.switchConversation(next);
+	};
+	/** Starts a map with no answers yet (a library map just added on Your maps) at its first room, opening on that room as "Begin with" does. */
+	const start = async (mapId: string, room: StartRoom) => {
+		if (!session) return false;
+		const next = namespacedConversationId(session.user.userId, randomId());
+		try { await linkSkillMap(next, mapId, room.id); } catch { return false; }
+		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo });
 		return session.switchConversation(next);
 	};
 	const restoreFocus = () => brand.current?.focus();
@@ -323,6 +331,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						setListedMap(id);
 						setLayer('map');
 					}}
+					onStart={start}
 				/>
 			)}
 			{session && (hasMap || listedMap) && (

@@ -156,8 +156,19 @@ a:not(.turn-markdown a) {
 	#history-retry,
 	#journal-close,
 	#journal-retry,
-	.journal-try
+	.journal-try,
+	#maps-close,
+	#maps-retry,
+	#skill-map-close,
+	#skill-map-practice,
+	.skill-map-retry,
+	#history-guest a,
+	.maps-primary,
+	.maps-action,
+	.maps-manage:not(.maps-icon)
 ):focus-visible,
+.maps-book:focus-visible .maps-title,
+.maps-question:focus-visible .maps-question-hook,
 .questionnaire-choice:has(:focus-visible) .questionnaire-choice-label {
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
@@ -169,7 +180,8 @@ a:not(.turn-markdown a) {
 	.thinking-cancel,
 	.menu-orbs a,
 	.menu-orbs button,
-	.settings-trigger
+	.settings-trigger,
+	.maps-icon
 ):focus-visible {
 	position: relative;
 	overflow: visible;
@@ -181,7 +193,8 @@ a:not(.turn-markdown a) {
 	.thinking-cancel,
 	.menu-orbs a,
 	.menu-orbs button,
-	.settings-trigger
+	.settings-trigger,
+	.maps-icon
 ):focus-visible::after {
 	content: '';
 	position: absolute;

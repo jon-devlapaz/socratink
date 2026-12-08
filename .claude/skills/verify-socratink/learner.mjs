@@ -162,6 +162,32 @@ export async function trackLastTurn(page) {
 	return async () => page.evaluate(() => { cancelAnimationFrame(window.__turnFrame); return window.__turnBottoms; });
 }
 
+/**
+ * Tab through every control inside `scope` and return the ones keyboard focus does not change on screen:
+ * each is shot focused and again blurred, and identical pixels mean no cue (WCAG 2.4.7). A new control left
+ * off the focus underline lists in styles.css shows up here (My maps dogfood, 2026-12-08).
+ */
+export async function controlsWithoutFocusCue(page, scope) {
+	const controls = page.locator(`${scope} :is(a[href], button, input, [tabindex="0"]):visible:not(:disabled)`);
+	const missing = [];
+	for (const control of await controls.all()) {
+		await page.keyboard.press('Shift'); // a key press makes the next focus keyboard focus
+		const focusable = await control.evaluate((node) => { node.focus(); node.scrollIntoView({ block: 'nearest' }); return document.activeElement === node; });
+		if (!focusable) continue; // inert behind a dialog, for one
+		assert.equal(await control.evaluate((node) => node.matches(':focus-visible')), true, 'keyboard focus reached the control');
+		await page.waitForTimeout(250); // cues may ease in
+		const box = await control.boundingBox();
+		const clip = { x: Math.max(0, box.x - 10), y: Math.max(0, box.y - 10), width: box.width + 20, height: box.height + 20 };
+		const focused = await page.screenshot({ clip, animations: 'disabled' });
+		await control.blur();
+		await page.waitForTimeout(250);
+		if (focused.equals(await page.screenshot({ clip, animations: 'disabled' }))) {
+			missing.push((await control.getAttribute('aria-label')) ?? (await control.innerText()).replace(/\s+/g, ' ').trim());
+		}
+	}
+	return missing;
+}
+
 /** Snapshot of what the learner sees in a tab, for result files. */
 export function view(page) {
 	return page.evaluate(() => ({

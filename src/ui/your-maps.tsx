@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { mapNameLimit, mapProgress, myMapsParts, readyToCheck, roomCount, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
+import { mapNameLimit, mapProgress, myMapsParts, readyToCheck, roomCount, type MapListing, type MapShape, type StartRoom } from '../learning/skill-map-view.ts';
 import { saveCuratedMap } from './client/discovery.ts';
 import { fetchMapList, readLibrary, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
@@ -14,24 +14,26 @@ type MapsState = { kind: 'loading' | 'error' } | { kind: 'loaded'; maps: MapList
 type Screen = { kind: 'shelf' } | { kind: 'map'; id: string } | { kind: 'library'; id: string };
 type Heading = RefObject<HTMLHeadingElement | null>;
 
-type YourMapsProps = { open: boolean; userId: string; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string) => void };
+type YourMapsProps = { open: boolean; userId: string; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string) => void;
+	/** Starts a new conversation at the first room of a map with no answers yet. Resolves false when it could not. */
+	onStart: (mapId: string, room: StartRoom) => Promise<boolean> };
 
 /** "Your maps": the rooms ready to check across every map first, then a shelf of maps, each drawn as its
  * own constellation, and the library's maps to add. A cover opens the map up close, where it can be
  * renamed or archived (archiving deletes nothing). Adding a library map gives the learner their own copy. */
-export function YourMapsDialog({ open, userId, onClose, onCloseFocus, onSelect }: YourMapsProps) {
+export function YourMapsDialog({ open, userId, onClose, onCloseFocus, onSelect, onStart }: YourMapsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="maps-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
 				// Escape in the name field cancels the rename (the form handles it) instead of closing the page.
 				onEscapeKeyDown={(event) => { if (document.activeElement?.id === 'maps-name') event.preventDefault(); }}>
-				<MapsPage userId={userId} onClose={onClose} onSelect={onSelect} />
+				<MapsPage userId={userId} onClose={onClose} onSelect={onSelect} onStart={onStart} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function MapsPage({ userId, onClose, onSelect }: Pick<YourMapsProps, 'userId' | 'onClose' | 'onSelect'>) {
+function MapsPage({ userId, onClose, onSelect, onStart }: Pick<YourMapsProps, 'userId' | 'onClose' | 'onSelect' | 'onStart'>) {
 	const [state, setState] = useState<MapsState>({ kind: 'loading' });
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	const [attempt, setAttempt] = useState(0);
@@ -118,6 +120,7 @@ function MapsPage({ userId, onClose, onSelect }: Pick<YourMapsProps, 'userId' | 
 					{shown ? (
 						<MapCloseUp key={shown.id} map={shown} maps={shown.archived ? [shown] : parts.active} heading={heading} busy={busy}
 							onBack={() => go({ kind: 'shelf' })} onGo={(id) => go({ kind: 'map', id })} onOpen={onSelect}
+							onStart={async (room) => { if (!await onStart(shown.id, room)) setNews('That room could not open. Check your connection and try again.'); }}
 							onRename={(title) => void change(() => updateMap(shown.id, { title }), 'Name saved.')}
 							onArchive={() => void change(() => updateMap(shown.id, { archived: true }),
 								`${shown.title} moved to Archived. Your answers are kept.`, { kind: 'shelf' }, shown)} />
@@ -188,9 +191,9 @@ function Shelf({ parts, library, heading, busy, onOpen, onMap, onEntry, onRestor
 					<ul id="maps-library" aria-label="Library maps">
 						{parts.addable.map((entry) => (
 							<li key={entry.id} data-library={entry.id}>
-								<button type="button" className="maps-question" aria-label={`${entry.topic}: ${entry.hook}`} onClick={() => onEntry(entry.id)}>
-									<span className="maps-question-hook" aria-hidden="true">{entry.hook}</span>
-									<span className="maps-quiet" aria-hidden="true">{entry.topic} · {entry.course}</span>
+								<button type="button" className="maps-question" onClick={() => onEntry(entry.id)}>
+									<span className="maps-question-hook">{entry.hook}</span>
+									<span className="maps-quiet">{entry.topic} · {entry.course}</span>
 								</button>
 							</li>
 						))}
@@ -217,10 +220,11 @@ function Shelf({ parts, library, heading, busy, onOpen, onMap, onEntry, onRestor
 	);
 }
 
-function MapCloseUp({ map, maps, heading, busy, onBack, onGo, onOpen, onRename, onArchive }: { map: MapListing; maps: MapListing[];
+function MapCloseUp({ map, maps, heading, busy, onBack, onGo, onOpen, onStart, onRename, onArchive }: { map: MapListing; maps: MapListing[];
 	heading: Heading; busy: boolean; onBack: () => void; onGo: (id: string) => void; onOpen: (id: string) => void;
-	onRename: (title: string) => void; onArchive: () => void }) {
+	onStart: (room: StartRoom) => Promise<void>; onRename: (title: string) => void; onArchive: () => void }) {
 	const [renaming, setRenaming] = useState(false);
+	const [starting, setStarting] = useState(false);
 	const renameButton = useRef<HTMLButtonElement>(null);
 	const refocus = useRef(false);
 	useEffect(() => {
@@ -231,6 +235,8 @@ function MapCloseUp({ map, maps, heading, busy, onBack, onGo, onOpen, onRename, 
 	const index = Math.max(0, maps.findIndex((each) => each.id === map.id));
 	const step = (by: number) => maps[(index + by + maps.length) % maps.length]!.id;
 	const due = map.due[0];
+	// A map with no answers yet begins at its first room, the way "Begin with" does on Home (My maps dogfood, 2026-12-08).
+	const start = due ? undefined : map.start;
 	const rename = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		const title = new FormData(event.currentTarget).get('title');
@@ -259,11 +265,19 @@ function MapCloseUp({ map, maps, heading, busy, onBack, onGo, onOpen, onRename, 
 			<h3 ref={heading} tabIndex={-1} id="maps-closeup-title" className="maps-closeup-title">{map.title}</h3>
 			<p className="maps-closeup-line">
 				{mapProgress(map)}.{' '}
-				{due ? <span data-due>{due.title} is ready to check, without help.</span> : `Last active ${usedLabel(map.lastActiveAt)}.`}
+				{due ? <span data-due>{due.title} is ready to check, without help.</span>
+					: start ? 'Not started yet.' : `Last active ${usedLabel(map.lastActiveAt)}.`}
 			</p>
 			<div className="maps-closeup-actions">
-				<Button type="button" className="maps-primary" onClick={() => onOpen(map.id)}>{due ? `Check ${due.title}` : 'Open map'}</Button>
-				{due && <Button type="button" variant="secondary" className="maps-action" onClick={() => onOpen(map.id)}>Open map</Button>}
+				{start ? (
+					<Button type="button" className="maps-primary" disabled={starting} onClick={() => {
+						setStarting(true);
+						void onStart(start).finally(() => setStarting(false));
+					}}>
+						{starting ? 'Opening…' : `Start with ${start.title}`}
+					</Button>
+				) : <Button type="button" className="maps-primary" onClick={() => onOpen(map.id)}>{due ? `Check ${due.title}` : 'Open map'}</Button>}
+				{(due || start) && <Button type="button" variant="secondary" className="maps-action" onClick={() => onOpen(map.id)}>Open map</Button>}
 			</div>
 			{renaming ? (
 				// Escape leaves the name as it was, and keeps the page open.

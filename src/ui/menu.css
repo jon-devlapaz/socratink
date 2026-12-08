@@ -40,7 +40,9 @@
 }
 
 .peek-handle:active::after,
-.menu-handle:active::after {
+.menu-handle:active::after,
+.peek-handle:focus-visible::after,
+.menu-handle:focus-visible::after {
 	background: var(--ink);
 	opacity: 1;
 }

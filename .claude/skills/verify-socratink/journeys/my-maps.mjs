@@ -5,12 +5,13 @@
 // opens a map up close to rename or archive it (nothing is deleted) and restores it. The library shelf
 // previews a curated map and adds the learner's own copy. Needs a run launched with SOCRATINK_SKILL_MAP=1;
 // the library steps run only when the run also has SOCRATINK_CURATED_MAPS=1 (pnpm journeys runs without it).
-// Checked at 390 and 1440, light and dark.
+// A map with no answers yet starts at its first room from up close, and the map page carries the shelf's name.
+// Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390 and 1440, light and dark.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { journey } from '../learner.mjs';
+import { controlsWithoutFocusCue, journey } from '../learner.mjs';
 
 const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 const joins = drawMap({ goal: 'SQL joins', rooms: [room('rows', 'Rows and columns', 'Read a table'), room('keys', 'Keys', 'Say what a key names'),
@@ -44,6 +45,10 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		const openYourMaps = async () => {
 			await tab.locator('#menu-trigger').click();
 			await tab.locator('#map-trigger').click();
+			// In a conversation on a map, Map opens that map; its page links to all of them.
+			const all = tab.locator('#skill-map-dialog #skill-map-all');
+			await Promise.race([maps.locator('#maps-page').waitFor(), all.waitFor()]);
+			if (await all.isVisible()) await all.click();
 			await maps.locator('#maps-page').waitFor();
 			await settle();
 		};
@@ -54,8 +59,9 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			facts.empty = await maps.locator('#maps-empty').textContent();
 			facts.offered = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
 			await shot(tab, `${size}-1-empty-with-library`);
+			facts.cuesMissing = await controlsWithoutFocusCue(tab, '#maps-dialog');
 			// Preview, then add: the learner's own copy opens up close and leaves the library shelf.
-			await maps.getByRole('button', { name: /^Engineering AI agents:/ }).click();
+			await maps.getByRole('button', { name: /^What turns a language model/ }).click();
 			await maps.getByRole('button', { name: 'Add to my maps' }).waitFor();
 			await settle();
 			facts.preview = await maps.locator('.maps-preview').textContent();
@@ -65,12 +71,19 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			facts.news = await maps.locator('#maps-news').textContent();
 			facts.addedTitle = await maps.locator('#maps-closeup-title').textContent();
 			facts.addedFocus = await tab.evaluate(() => document.activeElement?.id);
+			facts.added = await maps.locator('.maps-closeup').textContent();
 			await shot(tab, `${size}-3-added-closeup`);
+			facts.cuesMissing.push(...await controlsWithoutFocusCue(tab, '#maps-dialog'));
 			await maps.getByRole('button', { name: 'All maps' }).click();
 			await maps.locator('#maps-list').waitFor();
 			facts.offeredAfter = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
-			await tab.keyboard.press('Escape');
+			// Up close again, Start opens a conversation on the map's first room.
+			await maps.locator(`#maps-list li[data-map$=":curated-ai-agents"] .maps-book`).click();
+			await maps.getByRole('button', { name: 'Start with The agent loop' }).click();
 			await maps.waitFor({ state: 'detached' });
+			await tab.locator('.room-opening-question').waitFor();
+			facts.started = await tab.locator('.room-opening').textContent();
+			await shot(tab, `${size}-3b-started`);
 		}
 
 		await seed(state, await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id')));
@@ -134,6 +147,8 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		await dialog.locator('.skill-map-graph').waitFor();
 		await settle();
 		facts.checkOpens = await dialog.locator('.skill-map-kicker').first().textContent();
+		facts.mapPageTitle = await dialog.locator('[data-slot=dialog-title]').textContent();
+		facts.mapCuesMissing = await controlsWithoutFocusCue(tab, '#skill-map-dialog');
 		await shot(tab, `${size}-7-check-opens-map`);
 		await tab.keyboard.press('Escape');
 
@@ -146,6 +161,9 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
 			assert.equal(facts.addedFocus, 'maps-closeup-title', 'focus moves to the new page');
 			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'an added map leaves the library shelf');
+			assert.match(facts.added, /8 rooms\. Not started yet\.Start with The agent loopOpen map/u, 'a new map starts at its first room');
+			assert.match(facts.started, /^The agent loop/u, 'Start opens the first room');
+			assert.deepEqual(facts.cuesMissing, [], 'every Your maps control shows keyboard focus');
 		}
 		assert.match(facts.ready, /^Rows and columns.*· without help.*Check$/u, 'the room that waited longest leads');
 		assert.deepEqual(facts.shelf.find(([title]) => title === 'Join two tables'), ['Join two tables', '4 rooms']);
@@ -162,5 +180,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		assert.ok(facts.afterReload.includes('Joins, my way'), 'restore and name survive a reload');
 		assert.deepEqual(facts.archivedAfterReload, []);
 		assert.equal(facts.checkOpens, 'Ready to check', 'Check opens the map on the ready room');
+		assert.equal(facts.mapPageTitle, 'Joins, my way', 'the map page carries the shelf name');
+		assert.deepEqual(facts.mapCuesMissing, [], 'every map page control shows keyboard focus');
 	}
 });

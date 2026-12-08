@@ -216,15 +216,6 @@
 	scale: 0.97;
 }
 
-.maps-book:focus-visible {
-	outline: none;
-}
-
-.maps-book:focus-visible .maps-cover {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
-}
-
 @media (hover: hover) and (pointer: fine) {
 	.maps-book:hover .maps-cover {
 		box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
