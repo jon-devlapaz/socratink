@@ -44,3 +44,10 @@ test('a room suggested later, away from the learner, still says what comes first
 	assert.equal(roomLabel(later), 'Recursive step, suggested later, no answers here yet');
 	assert.match(details(plain, later).body.textContent, /Comes afterBase case and Call stack/u);
 });
+
+// Retro 2026-12-08: axe label-content-name-mismatch on the goal room the learner stood in. The node shows
+// "Title / You are here", so its name must say those words first, or a voice user saying them misses the button.
+test('a room name starts with the words the node shows', () => {
+	assert.equal(roomLabel({ ...later, here: true, goal: true }), 'Recursive step, you are here, goal, no answers here yet');
+	assert.match(roomLabel({ ...later, goal: true }, true), /^Recursive step, ready to check, goal/u);
+});

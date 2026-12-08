@@ -25,6 +25,21 @@ function ungatedHover(css) {
 	return false;
 }
 
+const stripCss = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** Button selectors in buttons.css's shared shape list that no :focus-visible selector in src/ui/*.css names.
+ * styles.css hides the browser's focus ring, so a control left off its focus lists shows nothing to a keyboard. */
+function buttonsWithoutFocusCue(buttonsCss, files) {
+	const shape = stripCss(buttonsCss).match(/([^{}]+)\{\s*display:\s*inline-flex/)?.[1].split(',').map((each) => each.trim()).filter(Boolean) ?? [];
+	const focused = files.filter(({ file }) => /^src\/ui\/.*\.css$/.test(file))
+		.flatMap(({ text }) => [...stripCss(text).matchAll(/([^{}]+)\{/g)].map((match) => match[1]).filter((selector) => selector.includes(':focus-visible')))
+		.join(',');
+	return shape.filter((selector) => {
+		const name = selector.match(/[.#][\w-]+/)?.[0];
+		return name && !new RegExp(`${name.replace(/[.#]/, '\\$&')}(?![\\w-])`).test(focused);
+	});
+}
+
 /** Why each knip.json ignore exists. A new ignore needs a line here, so the reason is reviewed with it. */
 const knipIgnoreReasons = {
 	'_system/scripts/pi-durable/**': 'Tinkery scaffold; Tinkery pins these files by hash.',
@@ -81,6 +96,14 @@ export const rules = [
 			+ 'and pass it in, so a setting has one owner and the UI, the teaching policy and model routing stay testable without env.',
 	},
 	{
+		name: 'button-focus-cue',
+		applies: (file) => file === 'src/ui/buttons.css',
+		check: buttonsWithoutFocusCue,
+		fix: (missing) => `styles ${missing.join(', ')} as a button but gives no keyboard focus cue. styles.css hides the browser's ring, `
+			+ 'so keyboard focus shows nothing there. Add each selector to the focus underline list in styles.css (or the 2px rule list for an icon), '
+			+ 'and check it with controlsWithoutFocusCue in its journey (My maps dogfood, 2026-12-08).',
+	},
+	{
 		name: 'knip-ignore-has-reason',
 		applies: (file) => file === 'knip.json',
 		check: unexplainedKnipIgnore,
@@ -90,9 +113,12 @@ export const rules = [
 ];
 
 export function findProblems(files) {
-	return files.flatMap(({ file, text }) => rules
-		.filter((rule) => rule.applies(file) && rule.check(text))
-		.map((rule) => `${file}: [${rule.name}] ${rule.fix}`));
+	return files.flatMap(({ file, text }) => rules.filter((rule) => rule.applies(file)).flatMap((rule) => {
+		// A check returns true, or the names it found; some read the other files too.
+		const found = rule.check(text, files);
+		if (!found || found.length === 0) return [];
+		return [`${file}: [${rule.name}] ${typeof rule.fix === 'function' ? rule.fix(found) : rule.fix}`];
+	}));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

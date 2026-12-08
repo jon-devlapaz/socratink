@@ -202,3 +202,18 @@ test('idle live flags refresh past expiry and disposal removes listeners and hea
 	await page.clock.runFor(180_000);
 	assert.deepEqual(await flags(), []);
 });
+
+// Retro 2026-12-08: closing a tab blurs its edited composer, and the "change" that blur fires came after
+// pagehide had removed the tab's flag, so the flag came back and the open tab warned about a closed one.
+test('a closing tab leaves no flag, even when an event follows pagehide', async (t) => {
+	const ui = await startOverBrowser(t);
+	const page = await ui.open();
+	await page.evaluate(async () => {
+		const { mountUnsentWork } = await import(new URL('/client/unsent-work.ts', location.href).href);
+		mountUnsentWork('guest-closing-test', () => true);
+		window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
+		for (const type of ['change', 'input', 'click']) document.dispatchEvent(new Event(type));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	});
+	assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('socratink-unsent-work:guest-closing-test:'))), []);
+});
