@@ -23,6 +23,13 @@ for (const name of files) {
 				assert.match(check.prompt, /\?|\b(Write|Rewrite|Name|Give|Describe|Explain)\b/iu, `${room.room}: a question or a task`);
 				assert.ok(check.keyIdeas.length >= 1 && check.keyIdeas.every((idea) => idea.trim()), `${room.room}: key ideas to grade against`);
 			}
+			// An assigned reading is a real text a person can open: named, placed, short, and linked.
+			if (room.reading) {
+				const { title, author, section, minutes, url } = room.reading;
+				assert.ok(title?.trim() && author?.trim() && section?.trim(), `${room.room}: a reading names its text, author and section`);
+				assert.ok(Number.isInteger(minutes) && minutes >= 1 && minutes <= 15, `${room.room}: a reading takes 15 minutes or less`);
+				assert.ok(url?.startsWith('https://'), `${room.room}: a reading links to its text`);
+			}
 		}
 		// A room placement asks about opens on its lesson when the learner missed it (room-start.ts).
 		for (const room of curated.rooms.slice(0, 3)) {

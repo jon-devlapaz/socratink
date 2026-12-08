@@ -82,10 +82,11 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const previous = snapshot.submissions[index - 1];
 	const replied = previous && replyTo(previous.id);
 	// A room begun from a curated map opens on a question code showed (room-start.ts), so its first
-	// message is an answer too. The room's lesson above that question is help (PEDAGOGY.md rule 5).
+	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
 	const opening = !replied && index === 0 && linked ? await roomOpening(store, conversationId) : undefined;
+	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
 	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: revealed(replied) }) }
-		: opening && { text: opening.lesson ? `${opening.lesson}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' };
+		: opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' || opening.reading !== undefined };
 	if (!question) return {};
 	const own = await store.checks(conversationId, [owner]);
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };

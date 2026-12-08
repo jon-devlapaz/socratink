@@ -128,3 +128,64 @@ test('the first answer in a begun room is graded against its opening, as help wh
 		await store.close();
 	}
 });
+
+// Failure case 4 (founder, 2026-12-08): Socratink assigned no reading, so a room taught only by the tutor
+// or a model-written lesson. A room with an assigned reading (a real text a person checked) opens on it
+// the first time the learner studies the room, in place of the lesson, and the answer under it is help.
+// A room they had at placement, or one they studied before, opens without it: a later check stays unaided.
+const utilHome = curatedHomeId(owner, 'utilitarianism');
+const util = curatedAtHome(utilHome);
+
+async function utilPlaced(answers) {
+	const store = createSqliteSkillMapStore(':memory:');
+	await store.saveMap(utilHome, util.map);
+	for (const [roomId, grade] of Object.entries(answers)) {
+		const check = await gradePlacement(async () => JSON.stringify(grade), { map: await store.latestMap(utilHome, [owner]), checks: await store.checks(utilHome, [owner]),
+			roomId, check: util.checks.get(roomId)[0], answer: grade.result === 'dontKnow' ? '' : 'an answer', at: '2026-12-08T18:00:00.000Z', model: 'test' });
+		await store.recordCheck(utilHome, check);
+	}
+	return store;
+}
+
+test('a room with an assigned reading opens on it the first time, in place of the lesson', async () => {
+	const store = await utilPlaced({ consequences: { result: 'dontKnow' }, 'principle-of-utility': { result: 'correct' } });
+	try {
+		const id = `${owner}:util-1`;
+		await store.linkMap(id, utilHome, 'consequences');
+		const step = await roomStartStep(store, id);
+		const reading = util.readings.get('consequences');
+		assert.ok(reading, 'the consequences room has a reading');
+		assert.equal(step.move, 'teach');
+		assert.deepEqual(step.reading, reading);
+		assert.equal(step.lesson, undefined, 'the reading replaces the lesson');
+		const note = stepNote(step);
+		assert.ok(note.includes(reading.title) && note.includes(reading.section), 'the tutor knows what the screen showed');
+		assert.match(note, /what they recall from that reading/);
+		assert.deepEqual((await roomOpening(store, id)).reading, reading);
+		const had = `${owner}:util-2`;
+		await store.linkMap(had, utilHome, 'principle-of-utility');
+		assert.equal((await roomOpening(store, had)).reading, undefined, 'a room they had at placement skips the reading');
+		const never = `${owner}:util-3`;
+		await store.linkMap(never, utilHome, 'rights-objection');
+		assert.ok((await roomOpening(store, never)).reading, 'a room placement never asked opens on its reading');
+	} finally { await store.close(); }
+});
+
+test('the answer under a reading is help; a later visit to the room shows no reading', async () => {
+	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
+	const store = await utilPlaced({});
+	try {
+		const first = `${owner}:util-1`;
+		await store.linkMap(first, utilHome, 'rights-objection');
+		const complete = async () => JSON.stringify({ roomId: 'rights-objection', kind: 'recall', unprompted: true, aided: false, result: 'partial' });
+		const snapshot = { revision: 1, submissions: [{ id: 'a', text: 'They saved three by killing one, but he had a right to life.', outcome: 'completed' }],
+			messages: [{ role: 'user', submissionId: 'a', text: 'They saved three by killing one, but he had a right to life.' }] };
+		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: first, snapshot, submissionId: 'a' }), { grade: 'recorded' });
+		const [check] = await store.checks(first, [owner]);
+		assert.equal(check.seenHelp, true, 'an answer from memory of the reading is help, not unaided work');
+		assert.ok((await roomOpening(store, first)).reading, 'the room that showed it keeps showing it');
+		const later = `${owner}:util-2`;
+		await store.linkMap(later, utilHome, 'rights-objection');
+		assert.equal((await roomOpening(store, later)).reading, undefined, 'a later visit, such as a due check, is unaided');
+	} finally { await store.close(); }
+});
