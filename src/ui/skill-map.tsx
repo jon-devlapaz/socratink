@@ -55,7 +55,9 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 					? 'Your map appears after the tutor learns where you stand.'
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
-			{map && <p className="skill-map-note">The tutor's plan, drawn from your first answers. It changes as you learn.</p>}
+			{map && <p className="skill-map-note">{map.course
+				? `Rooms from ${map.course}. They open as you answer.`
+				: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>}
 			{onMaps && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"

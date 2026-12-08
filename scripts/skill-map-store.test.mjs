@@ -143,6 +143,35 @@ for (const [name, open] of backends) {
 		await store.close();
 	});
 
+	test(`${name}: a map's own name, archive state and rooms due ride on its listing, and archiving deletes nothing`, { skip }, async () => {
+		const store = open();
+		const owner = `namer-${name}`;
+		const home = `${owner}:curated-recursion`;
+		const day = Date.UTC(2026, 11, 1);
+		await store.saveMap(home, drawMap(input).value, new Date(day));
+		await store.recordCheck(home, judgedCheck());
+		const row = async (now) => (await store.listMaps([owner], now))[0];
+		assert.deepEqual((await row(day)).due, [], 'not due the same day');
+		const later = await row(day + 2 * 24 * 60 * 60 * 1000);
+		assert.deepEqual(later.due.map((room) => [room.id, room.title]), [['base-case', 'Base case']], 'due a day after a right answer');
+		assert.deepEqual(later.shape.rooms.find((room) => room.id === 'base-case'), { id: 'base-case', state: 'open', goal: false, due: true },
+			'the cover marks the room ready to check');
+		assert.equal(later.shape.doors.length, input.doors.length);
+		assert.equal((await row(day)).library, 'recursion', 'a library copy names its library map');
+		assert.equal((await row(day)).archived, undefined);
+		assert.equal(await store.mapName(home, [owner]), undefined);
+		await store.saveMapName(home, { title: 'My recursion', archived: false });
+		assert.equal((await row(day)).title, 'My recursion');
+		await store.saveMapName(home, { title: 'My recursion', archived: true });
+		assert.deepEqual(await store.mapName(home, [owner]), { title: 'My recursion', archived: true });
+		assert.equal((await row(day)).archived, true);
+		assert.equal((await store.checks(home, [owner])).length, 1, 'archived, the answers stay');
+		await store.saveMapName(home, { archived: false });
+		assert.equal((await row(day)).title, 'Recursion', 'no name: a library copy is called what the library calls it');
+		assert.equal(await store.mapName(home, ['someone-else']), undefined, 'another learner reads no name');
+		await store.close();
+	});
+
 	test(`${name}: reads only the owner and their guest aliases`, { skip }, async () => {
 		const store = open();
 		const guest = `guest-${name}`;

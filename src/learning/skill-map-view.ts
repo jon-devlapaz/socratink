@@ -28,6 +28,10 @@ type RoomView = {
 
 export type MapView = {
 	goal: string;
+	/** The learner's own name for the map, or its library topic (set by the map route). */
+	title?: string;
+	/** The course a library map follows (set by the map route). */
+	course?: string;
 	targetLevel: 4 | 5;
 	clearedCount: number;
 	rooms: RoomView[];
@@ -36,8 +40,34 @@ export type MapView = {
 	otherBranches: string[];
 };
 
-/** One row of the learner's "Your maps" list (saved maps, slice A). The id is the map's own conversation. */
-export type MapListing = { id: string; title: string; cleared: number; rooms: number; lastActiveAt: string };
+/** One row of the learner's "Your maps" list (saved maps, slice A). The id is the map's own conversation.
+ * `title` is the learner's own name for the map when they gave one. `due` holds the rooms ready to check now,
+ * the longest waiting first. `shape` is enough to draw the map's cover. `library` names the library map this
+ * is the learner's copy of. `start` is the room to begin in, set only while the learner has answered nothing on the map. */
+export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
+	shape: MapShape; start?: StartRoom; archived?: true; library?: string };
+
+export type StartRoom = { id: string; title: string; canDo: string };
+
+export type DueRoom = { id: string; title: string; at: string };
+
+/** A map's rooms and doors, without names or evidence: what a cover draws. */
+export type MapShape = { rooms: { id: string; state: RoomView['state']; goal: boolean; due: boolean }[]; doors: MapView['doors'] };
+
+/** The listing's parts that come from the map's view at `now`. */
+export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared' | 'rooms' | 'due' | 'shape' | 'start'> {
+	const due = dueRooms(view, now).map((room) => ({ id: room.id, title: room.title!, at: room.nextCheckAt! }))
+		.sort((a, b) => a.at.localeCompare(b.at));
+	const dueIds = new Set(due.map((room) => room.id));
+	// A map with no answers yet (a library map just added) names its first open room, so the learner can begin there.
+	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title && room.canDo);
+	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
+		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },
+		...(first && { start: { id: first.id, title: first.title!, canDo: first.canDo! } }) };
+}
+
+/** A learner's name for a map: long enough for a course name, short enough for one line on a phone. */
+export const mapNameLimit = 80;
 
 /** `here` names the room a conversation started from this map is in (skill-map-route.ts). Without it,
  * "here" is the room of the map's latest answer. */
@@ -83,10 +113,10 @@ export function evidenceCounts(marks: readonly Mark[]): string {
 	}).join(', ');
 }
 
-/** The page title: the goal room's short name, not the drafted goal sentence, which can run to 200
- * characters and filled a phone screen in the first dogfood run. */
+/** The page title: the map's name on the shelf when the route set one, else the goal room's short name, not the
+ * drafted goal sentence, which can run to 200 characters and filled a phone screen in the first dogfood run. */
 export function mapTitle(view: MapView): string {
-	return view.rooms.find((room) => room.goal)?.title ?? view.goal;
+	return view.title ?? view.rooms.find((room) => room.goal)?.title ?? view.goal;
 }
 
 /** Rooms whose next check has come, so the learner tries them before rereading anything. */
@@ -140,4 +170,30 @@ export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 
 export function names(titles: string[]): string {
 	return titles.length < 2 ? titles.join('') : `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`;
+}
+
+/** The quiet line under a map's cover in "Your maps". No "0 of 5 rooms cleared" after a first session:
+ * rooms clear only across days, so it leads with the size. Rooms ready to check show on the cover and
+ * lead the page, so this line stays short enough for a cover's width. */
+export function mapProgress(map: Pick<MapListing, 'cleared' | 'rooms'>): string {
+	return map.cleared === 0 ? roomCount(map.rooms) : `${map.cleared} of ${map.rooms} cleared`;
+}
+
+/** "1 room", "4 rooms". */
+export function roomCount(count: number): string {
+	return `${count} ${count === 1 ? 'room' : 'rooms'}`;
+}
+
+/** Every room ready to check across the learner's maps in use, the longest waiting first. */
+export function readyToCheck(maps: readonly MapListing[]): (DueRoom & { mapId: string; mapTitle: string })[] {
+	return maps.filter((map) => !map.archived).flatMap((map) => map.due.map((room) => ({ ...room, mapId: map.id, mapTitle: map.title })))
+		.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** "Your maps" in its three parts: maps in use, archived maps, and library maps the learner has no copy
+ * of yet. An archived copy of a library map is not offered again: Restore brings it back with its answers. */
+export function myMapsParts<Entry extends { id: string }>(maps: readonly MapListing[], library: readonly Entry[]) {
+	const copied = new Set(maps.flatMap((map) => map.library ? [map.library] : []));
+	return { active: maps.filter((map) => !map.archived), archived: maps.filter((map) => map.archived),
+		addable: library.filter((entry) => !copied.has(entry.id)) };
 }

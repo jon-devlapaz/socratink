@@ -66,13 +66,13 @@ learner knowing which is which. The pick is kept in the browser and sent with ea
 message; the server accepts only those two. Each `socratink_turn` line names the model used.
 Each `socratink_turn` log line carries the turn's token counts.
 
-`SOCRATINK_SKILL_MAP=1` turns on skill map judging (#290): once the tutor shows
+Skill map judging (#290) is always on: once the tutor shows
 its first skill map after the diagnostic (or after the learner's fourth reply, if
 it never does), an extra model call drafts the map, and
 after that one extra call grades each answer. Once a map
 exists, the header shows a Map button that opens the learner's map. A room's
 **Practice in a new conversation** starts a new conversation linked to the same map, and its
-answers count there (`socratink_map_links`). It is off when unset.
+answers count there (`socratink_map_links`). The course map library is always on too (Your maps, Home).
 
 `pnpm north-star` counts, from the stored checks, the rooms where a learner got help and
 how many of those they later got right with no help (`--since <date>`, `--later-hours <n>`,

@@ -5,7 +5,7 @@ type Placed = { id: string; row: number; x: number };
 /** A layered layout: foundations on the bottom row, each room one row above its highest
  * prerequisite. Every room leads to the goal, so the goal is alone on the top row. Rooms in a row sit near the rooms they need,
  * so doors cross as little as a single pass allows. `x` runs 0 to 100 across the width. */
-export function layoutMap(view: Pick<MapView, 'rooms' | 'doors'>): { rows: number; rooms: Placed[] } {
+export function layoutMap(view: { rooms: readonly { id: string }[]; doors: MapView['doors'] }): { rows: number; rooms: Placed[] } {
 	const order = new Map(view.rooms.map((room, index) => [room.id, index]));
 	const needs = (id: string) => view.doors.filter((door) => door.to === id).map((door) => door.from);
 	const depth = new Map<string, number>();
