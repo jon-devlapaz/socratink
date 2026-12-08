@@ -12,3 +12,13 @@ test('/healthz fails while the operator model is unconfigured, so the monitor al
 	assert.equal(ready.status, 200);
 	assert.deepEqual(await ready.json(), { status: 'ok', inference: 'gateway' });
 });
+
+test('the /login and /gauntlet aliases keep the query, so /gauntlet?topic=agent-loop opens that topic', async () => {
+	const app = createApp(new Hono(), { operatorStatus: () => ({ state: 'ready', route: 'gateway' }) });
+	for (const [alias, page] of [['/gauntlet', '/gauntlet.html'], ['/login', '/login.html']]) {
+		const response = await app.request(`${alias}?topic=agent-loop`);
+		assert.equal(response.status, 302);
+		assert.equal(response.headers.get('location'), `${page}?topic=agent-loop`);
+		assert.equal((await app.request(alias)).headers.get('location'), page);
+	}
+});

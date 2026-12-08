@@ -73,8 +73,10 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 	app.all('/api/*', (context) =>
 		context.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404),
 	);
-	app.get('/login', (context) => context.redirect('/login.html'));
-	app.get('/gauntlet', (context) => context.redirect('/gauntlet.html'));
+	// Page aliases keep the query, as Vercel's redirects do (/gauntlet?topic=agent-loop).
+	for (const [alias, page] of [['/login', '/login.html'], ['/gauntlet', '/gauntlet.html']] as const) {
+		app.get(alias, (context) => context.redirect(page + new URL(context.req.url).search));
+	}
 	// Vercel serves the built UI from its CDN, and its function bundle has no
 	// dist/client. Mounting there only logs a missing-root error on every cold start.
 	if (existsSync('./dist/client')) {

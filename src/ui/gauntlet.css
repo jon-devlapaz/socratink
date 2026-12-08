@@ -30,6 +30,7 @@ body.gauntlet-page {
 
 .gauntlet-head {
 	display: flex;
+	flex-wrap: wrap;
 	min-height: 44px;
 	align-items: center;
 	justify-content: space-between;
@@ -44,6 +45,7 @@ body.gauntlet-page {
 
 .gauntlet-stones {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.5rem;
 }
