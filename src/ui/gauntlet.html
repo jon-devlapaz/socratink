@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="theme-color" id="theme-color" content="#fffcf0" />
+		<meta name="robots" content="noindex" />
+		<script>
+			(function () {
+				var stored = null;
+				try { stored = localStorage.getItem('%SOCRATINK_THEME_STORAGE_KEY%'); } catch {}
+				var dark = stored === 'dark' ||
+					(stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+				if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = stored;
+				document.getElementById('theme-color').setAttribute('content', dark ? '#100f0f' : '#fffcf0');
+			})();
+		</script>
+		<title>Gauntlet · Socratink</title>
+		<link
+			rel="icon"
+			type="image/svg+xml"
+			href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23050505'/%3E%3C/svg%3E"
+		/>
+	</head>
+	<body class="gauntlet-page">
+		<main class="gauntlet">
+			<header class="gauntlet-head">
+				<a class="gauntlet-quiet" href="/">Socratink</a>
+				<div class="gauntlet-stones" id="stones" role="img" aria-label="Five listeners"></div>
+				<span class="gauntlet-quiet" id="topic"></span>
+			</header>
+			<section class="gauntlet-stage" aria-live="polite">
+				<div class="gauntlet-orb is-quiet" id="orb" aria-hidden="true"></div>
+				<div id="intro">
+					<h1 class="gauntlet-q">Explain one idea to five listeners.</h1>
+					<p class="gauntlet-small">A child, a friend, a student, a colleague, an expert. One listener you beat before returns first, then you climb. A miss gets Teach and one new question. A miss in the climb ends today’s run.</p>
+					<p class="gauntlet-small" id="intro-note"></p>
+				</div>
+				<div id="ask" hidden>
+					<p class="gauntlet-who" id="who"></p>
+					<p class="gauntlet-q" id="question"></p>
+				</div>
+				<div class="gauntlet-panel" id="result" hidden></div>
+				<div class="gauntlet-end" id="end" hidden></div>
+			</section>
+			<div class="gauntlet-controls">
+				<button class="gauntlet-button is-primary" id="begin" type="button" disabled>Begin</button>
+				<form class="gauntlet-answer" id="answer" hidden>
+					<label class="sr-only" for="message">Your answer</label>
+					<textarea id="message" rows="2" placeholder="Answer aloud with the mic, or type"></textarea>
+					<div class="gauntlet-answer-row">
+						<div id="dictation-status" class="dictation-status" role="status" aria-live="polite" data-state="idle">
+							<span class="dictation-voice" aria-hidden="true">
+								<span class="dictation-pulse"></span>
+								<span class="dictation-bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
+								<span class="dictation-timer">0:00</span>
+								<span class="dictation-settling">Transcribing</span>
+							</span>
+							<span class="dictation-error" aria-hidden="true" hidden></span>
+							<span class="dictation-announcement sr-only"></span>
+						</div>
+						<button id="dictation-toggle" class="gauntlet-mic dictation-toggle" type="button" hidden disabled aria-pressed="false"
+							aria-label="Start dictation" aria-describedby="dictation-privacy">
+							<span class="dictation-icon is-mic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.5" /><path d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg></span>
+							<span class="dictation-icon is-stop" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="8" width="8" height="8" rx="1" /></svg></span>
+						</button>
+						<button class="gauntlet-button is-primary" id="send" type="submit">Send</button>
+					</div>
+					<p id="dictation-privacy" class="sr-only">Speech recognition is provided by your browser and may use an online service. Socratink receives the text you send.</p>
+				</form>
+				<div class="gauntlet-row" id="next" hidden></div>
+			</div>
+		</main>
+		<script type="module" src="/gauntlet-page.ts"></script>
+	</body>
+</html>

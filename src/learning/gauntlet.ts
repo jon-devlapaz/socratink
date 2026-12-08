@@ -1,6 +1,11 @@
-/** The voice gauntlet's run, in pure code (experiments/2026-12-08-voice-gauntlet.md). Five listeners ask in
- * turn; the learner explains. Code, never a model, decides each next move from graded answers. A run holds
- * verdicts only, never learner text, and writes no map checks: it cannot change a room's level. */
+/** The voice gauntlet's run, in pure code (experiments/2026-12-08-voice-gauntlet.md, Amendment 1). Five
+ * listeners ask in turn; the learner explains. Code, never a model, decides each next move from graded
+ * answers. A run holds verdicts and times only, never learner text, and writes no map checks.
+ *
+ * Grind and climb: a run opens with one listener already beaten, the one passed longest ago (a later-day
+ * re-check, PEDAGOGY.md rule 6), then climbs from the first listener not yet beaten. A miss gets Teach, then
+ * one new question from another angle (rule 3). That answer is help (rule 5): it never beats a listener.
+ * A missed returner loses its pass and the run goes on; a miss in the climb ends the run. */
 
 export const listeners = [
 	{ id: 'child', kind: 'recall' },
@@ -10,89 +15,97 @@ export const listeners = [
 	{ id: 'expert', kind: 'teach_back' },
 ] as const;
 
-type ListenerId = typeof listeners[number]['id'];
 export type Arm = 'spoken' | 'typed';
 
-/** One graded answer. `points` holds the grader's yes or no for each key point of this listener. */
-export type GradedAnswer =
-	| { kind: 'answer'; points: readonly boolean[]; misconception: boolean; helpSeen: boolean }
-	| { kind: 'dontKnow' }
-	| { kind: 'heardWrong' };
+/** When each listener was last beaten, in ms since the epoch, by listener index. A listener absent here is
+ * not beaten. This is all a learner's progress: the next run is built from it. */
+export type Carry = Readonly<Record<number, number>>;
 
-type FirstTry = { listener: ListenerId; passed: boolean };
+/** One graded answer. `points` holds the grader's yes or no for each key point of the question asked. */
+export type GradedAnswer = { points: readonly boolean[]; misconception: boolean };
+
+type Verdict = { listener: number; returning: boolean; afterTeach: boolean; passed: boolean };
 
 export type Run = Readonly<{
-	arm: Arm;
-	/** The listener now asking, 0 to 4. */
+	/** Listener indexes in order: the returner first, if any, then the climb. */
+	queue: readonly number[];
+	/** The position in `queue` now asking. */
 	at: number;
-	/** This listener's question is the ask-again after a miss: its answer does not count. */
+	/** The returner's index, or -1 when no listener is beaten yet. */
+	returner: number;
+	/** The question now asked is the new question after Teach. */
 	retry: boolean;
-	/** "Heard wrong" was already used for this question. */
-	resaid: boolean;
-	firstTries: readonly FirstTry[];
+	carry: Carry;
+	verdicts: readonly Verdict[];
 	ended: boolean;
 }>;
 
 export type Move =
-	| { kind: 'ask'; listener: ListenerId; retry: boolean }
-	| { kind: 'sayAgain'; listener: ListenerId }
-	| { kind: 'teach'; listener: ListenerId; missed: readonly number[] }
-	| { kind: 'end'; firstTries: readonly FirstTry[] };
+	| { kind: 'ask'; listener: number; returning: boolean; retry: boolean }
+	| { kind: 'teach'; listener: number; missed: readonly number[]; misconception: boolean }
+	| { kind: 'helped'; listener: number; passed: boolean; last: boolean }
+	| { kind: 'passed'; listener: number; last: boolean }
+	| { kind: 'end'; verdicts: readonly Verdict[]; carry: Carry; next: number };
 
-function listenerAt(at: number): ListenerId {
-	const listener = listeners[at];
-	if (!listener) throw new Error(`No listener ${at}.`);
-	return listener.id;
+const beaten = (carry: Carry, index: number) => typeof carry[index] === 'number';
+
+/** The first listener not yet beaten, where the next climb starts, or -1 when all five are beaten. */
+export function nextClimb(carry: Carry): number {
+	return listeners.findIndex((_, index) => !beaten(carry, index));
 }
 
-export function startRun(arm: Arm): { run: Run; move: Move } {
-	const run: Run = { arm, at: 0, retry: false, resaid: false, firstTries: [], ended: false };
-	return { run, move: { kind: 'ask', listener: listenerAt(0), retry: false } };
+export function startRun(carry: Carry): { run: Run; move: Move } {
+	const done = listeners.map((_, index) => index).filter((index) => beaten(carry, index))
+		.sort((a, b) => carry[a]! - carry[b]! || a - b);
+	const climb = listeners.map((_, index) => index).filter((index) => !beaten(carry, index));
+	const returner = done[0] ?? -1;
+	const queue = returner >= 0 ? [returner, ...climb] : climb;
+	const run: Run = { queue, at: 0, returner, retry: false, carry, verdicts: [], ended: false };
+	return { run, move: ask(run) };
 }
 
-/** A pass needs every key point, no misconception, and no help seen in this run. */
-function passes(answer: GradedAnswer): boolean {
-	return answer.kind === 'answer' && answer.points.length > 0 && answer.points.every(Boolean)
-		&& !answer.misconception && !answer.helpSeen;
+function ask(run: Run): Move {
+	const listener = run.queue[run.at]!;
+	return { kind: 'ask', listener, returning: listener === run.returner, retry: run.retry };
 }
 
-function missedPoints(answer: GradedAnswer): number[] {
-	if (answer.kind !== 'answer') return [];
-	return answer.points.flatMap((hit, index) => hit ? [] : [index]);
+/** A pass needs every key point and no misconception. */
+function passes(answer: { points: readonly boolean[]; misconception: boolean }): boolean {
+	return answer.points.length > 0 && answer.points.every(Boolean) && !answer.misconception;
 }
 
-/** The next run and move after one answer. A miss teaches, then the same listener asks once more, and the
- * run goes on whatever that answer is: only the first try counts. "Heard wrong" asks for the same answer
- * again once, ungraded; a second one is graded as heard. */
-export function gauntletStep(run: Run, answer: GradedAnswer): { run: Run; move: Move } {
+/** The next run and move after one answer. `now` stamps a pass. */
+export function gauntletStep(run: Run, answer: GradedAnswer, now: number): { run: Run; move: Move } {
 	if (run.ended) throw new Error('The run has ended.');
-	const listener = listenerAt(run.at);
-	if (answer.kind === 'heardWrong') {
-		if (!run.resaid) return { run: { ...run, resaid: true }, move: { kind: 'sayAgain', listener } };
-		answer = { kind: 'answer', points: [false], misconception: false, helpSeen: false };
-	}
-	if (run.retry) return advance({ ...run, retry: false, resaid: false });
+	const listener = run.queue[run.at]!;
+	const returning = listener === run.returner;
+	const last = run.at + 1 >= run.queue.length;
 	const passed = passes(answer);
-	const firstTries = [...run.firstTries, { listener, passed }];
-	if (passed) return advance({ ...run, firstTries, resaid: false });
-	return {
-		run: { ...run, firstTries, retry: true, resaid: false },
-		move: { kind: 'teach', listener, missed: missedPoints(answer) },
-	};
-}
-
-/** After Teach, the caller asks the same listener again with this move. */
-export function askAgain(run: Run): Move {
-	return { kind: 'ask', listener: listenerAt(run.at), retry: true };
-}
-
-function advance(run: Run): { run: Run; move: Move } {
-	const at = run.at + 1;
-	if (at >= listeners.length) {
-		const ended = { ...run, ended: true };
-		return { run: ended, move: { kind: 'end', firstTries: run.firstTries } };
+	if (run.retry) {
+		const verdicts = [...run.verdicts, { listener, returning, afterTeach: true, passed }];
+		// Only a missed returner goes on to the climb; a miss in the climb ends the run after its new question.
+		const goesOn = returning && !last;
+		return { run: { ...run, verdicts, retry: false, ended: !goesOn },
+			move: { kind: 'helped', listener, passed, last: !goesOn } };
 	}
-	return { run: { ...run, at }, move: { kind: 'ask', listener: listenerAt(at), retry: false } };
+	const verdicts = [...run.verdicts, { listener, returning, afterTeach: false, passed }];
+	if (passed) {
+		return { run: { ...run, verdicts, carry: { ...run.carry, [listener]: now }, ended: last },
+			move: { kind: 'passed', listener, last } };
+	}
+	const carry = { ...run.carry };
+	if (returning) delete carry[listener];
+	const missed = answer.points.flatMap((hit, index) => hit ? [] : [index]);
+	return { run: { ...run, verdicts, carry, retry: true },
+		move: { kind: 'teach', listener, missed, misconception: answer.misconception } };
+}
+
+/** The move that follows `passed`, `teach` or `helped`: the next question, or the end of the run. */
+export function proceed(run: Run): { run: Run; move: Move } {
+	if (run.retry) return { run, move: ask(run) };
+	if (run.ended) return { run, move: { kind: 'end', verdicts: run.verdicts, carry: run.carry, next: nextClimb(run.carry) } };
+	const next = { ...run, at: run.at + 1 };
+	return { run: next, move: ask(next) };
 }
 
 /** The coin that puts a due room in the spoken or typed arm, so the learner never chooses. Stable for the

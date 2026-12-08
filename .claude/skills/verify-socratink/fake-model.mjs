@@ -83,10 +83,18 @@ const server = createServer(async (request, response) => {
 	const marked = markCorrection && body.messages?.at(-1)?.role === 'tool';
 	const seeIt = /: See it$/.test(learner.trim());
 	const reveal = (/\bFULLANSWER\b/.test(learner) || seeIt) && body.messages?.at(-1)?.role !== 'tool';
+	// The gauntlet grader (gauntlet-content.ts): every key point is met unless the answer says MISS or MISCON.
+	const gauntlet = learner.startsWith('You check one answer against written key points') && (() => {
+		const points = JSON.parse(learner.match(/^Key points: (.*)$/m)?.[1] ?? '[]');
+		const answer = learner.match(/^Learner's answer: (.*)$/m)?.[1] ?? '';
+		const miss = /MISS|MISCON/.test(answer);
+		return JSON.stringify({ points: points.map(() => !miss), misconception: /MISCON/.test(answer) });
+	})();
 	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
 	const text = (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
 		: /\bLONG\b/.test(learner) ? long : /\bCARDJSON\b/.test(learner) ? cardJson
 		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice
+		: gauntlet ? gauntlet
 		: typeof placed === 'string' ? JSON.stringify({ result: placed.length < 30 ? 'wrong' : placed.length < 80 ? 'partial' : 'correct' })
 		: replies[(calls - 1) % replies.length];
 	const id = `scripted_${calls}`;

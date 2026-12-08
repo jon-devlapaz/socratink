@@ -1,86 +1,85 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { askAgain, assignArm, gauntletStep, listeners, startRun } from '../src/learning/gauntlet.ts';
+import { assignArm, gauntletStep, listeners, nextClimb, proceed, startRun } from '../src/learning/gauntlet.ts';
 
-// Failure cases: a run passes an answer with a missed point, a misconception or help seen; a miss ends the
-// run instead of teaching and asking again; the ask-again answer counts; "heard wrong" fails an answer or
-// loops forever; the run stores learner text; the coin lets a reload re-roll the arm.
-const right = { kind: 'answer', points: [true, true], misconception: false, helpSeen: false };
-const missSecond = { kind: 'answer', points: [true, false], misconception: false, helpSeen: false };
+// Failure cases: a pass with a missed point or a misconception; the returner is not the oldest pass; the
+// climb skips an open listener; a miss ends the run without Teach and a new question; the answer after
+// Teach beats a listener; a missed returner keeps its pass or ends the day; a miss in the climb lets the
+// run go on; the run stores learner text.
+const right = { points: [true, true], misconception: false };
+const missSecond = { points: [true, false], misconception: false };
+const day = 24 * 3600e3;
 
-function runThrough(answers) {
-	let { run, move } = startRun('typed');
+/** Plays answers through a run, following every move. Returns the run and every move. */
+function play(carry, answers, now = 10 * day) {
+	let { run, move } = startRun(carry);
 	const moves = [move];
 	for (const answer of answers) {
-		({ run, move } = gauntletStep(run, answer));
+		({ run, move } = gauntletStep(run, answer, now));
 		moves.push(move);
-		if (move.kind === 'teach') {
-			move = askAgain(run);
+		while (['passed', 'teach', 'helped'].includes(move.kind)) {
+			({ run, move } = proceed(run));
 			moves.push(move);
 		}
 	}
-	return { run, moves };
+	return { run, moves, asked: moves.filter((m) => m.kind === 'ask').map((m) => [m.listener, m.returning, m.retry]) };
 }
 
-test('five right first tries end the run with every listener passed, in order', () => {
-	const { run, moves } = runThrough(Array(5).fill(right));
+test('a first run climbs all five in order and beats each at the time of its answer', () => {
+	const { run, moves, asked } = play({}, Array(5).fill(right), 7);
+	assert.deepEqual(asked, [0, 1, 2, 3, 4].map((i) => [i, false, false]));
 	assert.equal(run.ended, true);
-	assert.deepEqual(moves.filter((move) => move.kind === 'ask').map((move) => move.listener), listeners.map((l) => l.id));
-	assert.deepEqual(moves.at(-1), { kind: 'end', firstTries: listeners.map((l) => ({ listener: l.id, passed: true })) });
+	assert.deepEqual(moves.at(-1), { kind: 'end', verdicts: run.verdicts, carry: { 0: 7, 1: 7, 2: 7, 3: 7, 4: 7 }, next: -1 });
 });
 
-test('a pass needs every point, no misconception and no help seen in the run', () => {
-	for (const answer of [missSecond, { ...right, misconception: true }, { ...right, helpSeen: true }, { ...right, points: [] }]) {
-		const { move } = gauntletStep(startRun('spoken').run, answer);
-		assert.equal(move.kind, 'teach', JSON.stringify(answer));
+test('a pass needs every point and no misconception', () => {
+	for (const answer of [missSecond, { ...right, misconception: true }, { ...right, points: [] }]) {
+		assert.equal(gauntletStep(startRun({}).run, answer, 1).move.kind, 'teach', JSON.stringify(answer));
 	}
 });
 
-test('a miss teaches the missed points, asks the same listener again, then the run goes on', () => {
-	const { run, moves } = runThrough([right, missSecond, right, right, right, right]);
-	assert.deepEqual(moves.slice(1, 4), [
-		{ kind: 'ask', listener: 'friend', retry: false },
-		{ kind: 'teach', listener: 'friend', missed: [1] },
-		{ kind: 'ask', listener: 'friend', retry: true },
-	]);
-	assert.equal(run.ended, true);
-	assert.deepEqual(run.firstTries.map((t) => t.passed), [true, false, true, true, true]);
+test('the returner is the listener beaten longest ago, then the climb starts at the first open listener', () => {
+	const { run } = startRun({ 0: 5 * day, 1: 3 * day, 3: 4 * day });
+	assert.deepEqual(run.queue, [1, 2, 4]);
+	assert.equal(run.returner, 1);
+	assert.equal(nextClimb({ 0: 1, 1: 1 }), 2);
 });
 
-test('only the first try counts: a right ask-again does not turn a miss into a pass', () => {
-	const { run } = runThrough([missSecond, right, right, right, right, right]);
-	assert.equal(run.firstTries[0].passed, false);
-	assert.equal(run.firstTries.length, 5);
+test('with all five beaten a run is the returner only', () => {
+	const { run, moves } = play({ 0: 5, 1: 4, 2: 9, 3: 6, 4: 7 }, [right], 20);
+	assert.deepEqual(run.queue, [1]);
+	assert.equal(moves.at(-1).kind, 'end');
+	assert.equal(moves.at(-1).carry[1], 20);
 });
 
-test('"I don\'t know" teaches and asks again; it does not end the run', () => {
-	const { run, moves } = runThrough([{ kind: 'dontKnow' }, right, right, right, right, right]);
-	assert.deepEqual(moves[1], { kind: 'teach', listener: 'child', missed: [] });
-	assert.equal(run.ended, true);
+test('a miss in the climb gets Teach, then one new question, and the run ends whatever that answer is', () => {
+	for (const after of [right, missSecond]) {
+		const { run, moves, asked } = play({}, [right, missSecond, after]);
+		assert.deepEqual(moves.find((m) => m.kind === 'teach'), { kind: 'teach', listener: 1, missed: [1], misconception: false });
+		assert.deepEqual(asked, [[0, false, false], [1, false, false], [1, false, true]]);
+		assert.equal(moves.at(-1).kind, 'end');
+		assert.equal(run.carry[1], undefined, 'the answer after Teach never beats a listener');
+		assert.equal(moves.at(-1).next, 1);
+		assert.deepEqual(run.verdicts.at(-1), { listener: 1, returning: false, afterTeach: true, passed: after === right });
+	}
 });
 
-test('"heard wrong" asks once more ungraded; a second one is graded as heard', () => {
-	let { run } = startRun('spoken');
-	let move;
-	({ run, move } = gauntletStep(run, { kind: 'heardWrong' }));
-	assert.deepEqual(move, { kind: 'sayAgain', listener: 'child' });
-	assert.equal(run.firstTries.length, 0);
-	({ run, move } = gauntletStep(run, { kind: 'heardWrong' }));
-	assert.equal(move.kind, 'teach');
-	assert.deepEqual(run.firstTries, [{ listener: 'child', passed: false }]);
+test('a missed returner loses its pass, gets Teach and a new question, and the climb goes on', () => {
+	const { run, asked } = play({ 0: 1 }, [missSecond, right, right]);
+	assert.deepEqual(asked, [[0, true, false], [0, true, true], [1, false, false], [2, false, false]]);
+	assert.equal(run.carry[0], undefined);
+	assert.equal(run.carry[1], 10 * day);
+	assert.equal(nextClimb(run.carry), 0);
 });
 
-test('a run holds verdicts only, never learner text', () => {
-	const { run } = runThrough([right, { ...missSecond, text: 'my words' }, right]);
-	assert.doesNotMatch(JSON.stringify(run), /my words/u);
+test('a run holds verdicts and times only, never learner text', () => {
+	const { run } = play({}, [right, missSecond, right]);
+	assert.deepEqual(Object.keys(run).sort(), ['at', 'carry', 'ended', 'queue', 'retry', 'returner', 'verdicts']);
+	assert.ok(run.verdicts.every((v) => Object.keys(v).sort().join() === 'afterTeach,listener,passed,returning'));
+	assert.equal(listeners.length, 5);
 });
 
-test('an ended run refuses another answer', () => {
-	const { run } = runThrough(Array(5).fill(right));
-	assert.throws(() => gauntletStep(run, right), /ended/u);
-});
-
-test('the coin is stable for a room and day and splits rooms near half and half', () => {
+test('the arm coin is stable for a room and day, and splits rooms about evenly', () => {
 	assert.equal(assignArm('rights-objection', '2026-12-22'), assignArm('rights-objection', '2026-12-22'));
 	const arms = Array.from({ length: 400 }, (_, i) => assignArm(`room-${i}`, '2026-12-22'));
 	const spoken = arms.filter((arm) => arm === 'spoken').length;

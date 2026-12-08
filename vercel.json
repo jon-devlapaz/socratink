@@ -13,6 +13,11 @@
       "source": "/login",
       "destination": "/login.html",
       "permanent": false
+    },
+    {
+      "source": "/gauntlet",
+      "destination": "/gauntlet.html",
+      "permanent": false
     }
   ],
   "rewrites": [

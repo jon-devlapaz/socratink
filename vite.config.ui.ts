@@ -87,6 +87,7 @@ export default defineConfig({
 				main: resolve(rootDir, 'src/ui/index.html'),
 				login: resolve(rootDir, 'src/ui/login.html'),
 				notFound: resolve(rootDir, 'src/ui/404.html'),
+				gauntlet: resolve(rootDir, 'src/ui/gauntlet.html'),
 			},
 		},
 	},

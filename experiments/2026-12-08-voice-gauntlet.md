@@ -46,6 +46,10 @@ Before any run, read Jon's dogfood result for 2026-12-08 to 12-21: the share of 
 - Hard stop at: $5 for this experiment
 - End date: 2027-02-01
 
+## Amendment 1 (2026-12-08, Jon's word, before any run)
+- Run rule changes from "teach and go on" to grind and climb (`src/learning/gauntlet.ts`). A run opens with the listener beaten longest ago, then climbs from the first listener not yet beaten. A miss gets Teach, then one new question from another angle (PEDAGOGY.md rule 3). That answer is help and never beats a listener (rule 5). A missed returner loses its pass and the run goes on. A miss in the climb ends the run. Both arms use this rule.
+- A basic page ships to production now at `/gauntlet`, reachable by URL only, on one hand-written topic outside the dogfood maps (opportunity cost). It keeps progress in the browser and writes nothing to the database, maps or `pnpm north-star`. This is Jon trying the feature, not an arm of this experiment: its answers count for nothing above. The flag line in Change applies to gauntlet runs on map rooms, which still wait for 2026-12-22.
+
 ## Result
 Fill after the run.
 - Workflow run ids:

@@ -74,6 +74,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		context.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404),
 	);
 	app.get('/login', (context) => context.redirect('/login.html'));
+	app.get('/gauntlet', (context) => context.redirect('/gauntlet.html'));
 	// Vercel serves the built UI from its CDN, and its function bundle has no
 	// dist/client. Mounting there only logs a missing-root error on every cold start.
 	if (existsSync('./dist/client')) {
