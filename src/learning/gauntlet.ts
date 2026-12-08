@@ -6,6 +6,7 @@
  * re-check, PEDAGOGY.md rule 6), then climbs from the first listener not yet beaten. A miss gets Teach, then
  * one new question from another angle (rule 3). That answer is help (rule 5): it never beats a listener.
  * A missed returner loses its pass and the run goes on; a miss in the climb ends the run. */
+import { spacedClearMs } from './skill-map.ts';
 
 export const listeners = [
 	{ id: 'child', kind: 'recall' },
@@ -48,6 +49,14 @@ export type Move =
 	| { kind: 'end'; verdicts: readonly Verdict[]; carry: Carry; next: number };
 
 const beaten = (carry: Carry, index: number) => typeof carry[index] === 'number';
+
+/** Gold (Jon 2026-12-08): all five listeners beaten, with the oldest and newest pass at least spacedClearMs
+ * apart, so one sitting is never enough. A missed returner loses its pass, so gold fades until it is beaten again. */
+export function isGold(carry: Carry): boolean {
+	const times = listeners.map((_, index) => carry[index]);
+	if (!times.every((at) => typeof at === 'number')) return false;
+	return Math.max(...times) - Math.min(...times) >= spacedClearMs;
+}
 
 /** The first listener not yet beaten, where the next climb starts, or -1 when all five are beaten. */
 export function nextClimb(carry: Carry): number {

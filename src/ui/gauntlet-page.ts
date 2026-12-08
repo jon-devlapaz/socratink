@@ -1,6 +1,6 @@
 import { appConfig } from '../config/app.config.ts';
 import { gauntletTopics, isGauntletTopic, type PointGrade } from '../learning/gauntlet-content.ts';
-import { gauntletStep, listeners, nextClimb, proceed, startRun, type Carry, type Move, type Run } from '../learning/gauntlet.ts';
+import { gauntletStep, isGold, listeners, nextClimb, proceed, startRun, type Carry, type Move, type Run } from '../learning/gauntlet.ts';
 import { mountDictation } from './dictation.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
@@ -84,6 +84,8 @@ async function start() {
 	let painted = new Set<number>();
 	function paintStones(now?: number) {
 		const beatenNow = new Set(listeners.map((_, index) => index).filter((index) => typeof carry[index] === 'number'));
+		$('stones').toggleAttribute('data-gold', isGold(carry));
+		$('stones').setAttribute('aria-label', isGold(carry) ? 'Five listeners, gold' : 'Five listeners');
 		$('stones').replaceChildren(...listeners.map((_, index) => {
 			const stone = document.createElement('span');
 			stone.className = `gauntlet-stone${index === now ? ' is-now' : beatenNow.has(index) ? ' is-beaten' : ''}`;
@@ -97,7 +99,8 @@ async function start() {
 		const next = nextClimb(carry);
 		const any = listeners.some((_, index) => typeof carry[index] === 'number');
 		$('intro-note').textContent = !any ? 'Start with the child.'
-			: next < 0 ? 'All five follow you. A run is one returning listener.' : `A listener returns first, then the climb starts at the ${lower(next)}.`;
+			: isGold(carry) ? 'Gold. A run is one returning listener.'
+			: next < 0 ? 'All five follow you. One returns on a later day for gold.' : `A listener returns first, then the climb starts at the ${lower(next)}.`;
 	}
 	function nextRow(...buttons: HTMLButtonElement[]) {
 		$('next').replaceChildren(...buttons);
@@ -224,9 +227,11 @@ async function start() {
 		show('ask', false); show('answer', false); show('result', false);
 		paintStones();
 		const box = $('end');
-		const heading = document.createElement('p');
+		// The intro's heading is hidden by now, so the end carries the page's one h1 (axe page-has-heading-one).
+		const heading = document.createElement('h1');
 		heading.className = 'gauntlet-q';
-		heading.textContent = next < 0 ? 'All five follow you. One returns on a later day.' : `Tomorrow’s climb starts with the ${lower(next)}.`;
+		heading.textContent = isGold(carry) ? 'Gold. All five follow you, on more than one day.'
+			: next < 0 ? 'All five follow you. One returns on a later day for gold.' : `Tomorrow’s climb starts with the ${lower(next)}.`;
 		const rows = (run?.verdicts ?? []).map((verdict) => {
 			const row = document.createElement('p');
 			row.className = 'gauntlet-end-row';
