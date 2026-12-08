@@ -316,6 +316,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			{session && mapsOn && (
 				<YourMapsDialog
 					open={layer === 'maps'}
+					userId={session.user.userId}
 					onClose={closeDialog}
 					onCloseFocus={() => { if (layer !== 'map') restoreFocus(); }}
 					onSelect={(id) => {

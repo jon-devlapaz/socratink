@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// Feature: my-maps. Origin: Jon 2026-12-07, "a way to manage my maps" and a library to add them from;
+// design picked on the canvas: rooms ready to check first, a shelf of constellation covers, a close-up on tap.
+// Your maps leads with the room that has waited longest for a check, shows each map as its own cover,
+// opens a map up close to rename or archive it (nothing is deleted) and restores it. The library shelf
+// previews a curated map and adds the learner's own copy. Needs a run launched with SOCRATINK_SKILL_MAP=1;
+// the library steps run only when the run also has SOCRATINK_CURATED_MAPS=1 (pnpm journeys runs without it).
+// Checked at 390 and 1440, light and dark.
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
+import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
+import { journey } from '../learner.mjs';
+
+const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
+const joins = drawMap({ goal: 'SQL joins', rooms: [room('rows', 'Rows and columns', 'Read a table'), room('keys', 'Keys', 'Say what a key names'),
+	room('match', 'Matching rows', 'Pair rows that share a key'), room('join', 'Join two tables', 'Write a join', true)],
+doors: [{ from: 'rows', to: 'keys' }, { from: 'keys', to: 'match' }, { from: 'match', to: 'join' }] });
+assert.equal(joins.ok, true, JSON.stringify(joins.problems));
+
+/** A map the tutor drew in another conversation, with one right answer two days ago: that room is ready to check. */
+async function seed(state, conversationId) {
+	const id = `${conversationId.split(':')[0]}:earlier`;
+	const store = createSqliteSkillMapStore(join(state.appDir, '.cache/socratink/local.db'));
+	try {
+		await store.saveMap(id, joins.value, new Date(Date.now() - 3 * 86_400_000));
+		const made = recordCheck({ roomId: 'rows', kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free' },
+			{ map: joins.value, checks: [], reveals: [], submissionId: 'seed-1', callId: 'seed-1', turn: 1, at: new Date(Date.now() - 2 * 86_400_000).toISOString() });
+		assert.equal(made.ok, true, JSON.stringify(made.problems));
+		await store.recordCheck(id, made.value);
+	} finally {
+		await store.close();
+	}
+}
+
+await journey('my-maps', async ({ state, newLearner, record, shot }) => {
+	for (const colorScheme of ['light', 'dark']) for (const viewport of [{ width: 1440, height: 1080 }, { width: 390, height: 844 }]) {
+		const size = `${viewport.width}x${viewport.height}-${colorScheme}`;
+		const learner = await newLearner({ viewport, colorScheme });
+		const tab = await learner.newTab();
+		await tab.locator('#message').waitFor();
+		const maps = tab.locator('#maps-dialog');
+		const settle = () => tab.waitForTimeout(400); // pages fade in
+		const openYourMaps = async () => {
+			await tab.locator('#menu-trigger').click();
+			await tab.locator('#map-trigger').click();
+			await maps.locator('#maps-page').waitFor();
+			await settle();
+		};
+		const library = await tab.evaluate(() => fetch('/api/library').then((response) => response.ok));
+		const facts = { library };
+		if (library) {
+			await openYourMaps();
+			facts.empty = await maps.locator('#maps-empty').textContent();
+			facts.offered = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
+			await shot(tab, `${size}-1-empty-with-library`);
+			// Preview, then add: the learner's own copy opens up close and leaves the library shelf.
+			await maps.getByRole('button', { name: /^Engineering AI agents:/ }).click();
+			await maps.getByRole('button', { name: 'Add to my maps' }).waitFor();
+			await settle();
+			facts.preview = await maps.locator('.maps-preview').textContent();
+			await shot(tab, `${size}-2-preview`);
+			await maps.getByRole('button', { name: 'Add to my maps' }).click();
+			await maps.locator('#maps-closeup-title').waitFor();
+			facts.news = await maps.locator('#maps-news').textContent();
+			facts.addedTitle = await maps.locator('#maps-closeup-title').textContent();
+			facts.addedFocus = await tab.evaluate(() => document.activeElement?.id);
+			await shot(tab, `${size}-3-added-closeup`);
+			await maps.getByRole('button', { name: 'All maps' }).click();
+			await maps.locator('#maps-list').waitFor();
+			facts.offeredAfter = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
+			await tab.keyboard.press('Escape');
+			await maps.waitFor({ state: 'detached' });
+		}
+
+		await seed(state, await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id')));
+		await tab.reload();
+		await tab.locator('#message').waitFor();
+		await openYourMaps();
+		facts.ready = await maps.locator('#maps-ready').textContent();
+		facts.shelf = await maps.locator('#maps-list li').evaluateAll((items) => items.map((item) =>
+			[item.querySelector('.maps-title').textContent, item.querySelector('.maps-progress').textContent]));
+		facts.dueRing = await maps.locator('#maps-list li[data-map$=":earlier"] circle[data-due]').count();
+		await shot(tab, `${size}-4-shelf`);
+
+		// Up close: rename.
+		await maps.locator('#maps-list li[data-map$=":earlier"] .maps-book').click();
+		await maps.locator('#maps-closeup-title').waitFor();
+		await settle();
+		facts.closeUp = await maps.locator('.maps-closeup').textContent();
+		await shot(tab, `${size}-5-closeup`);
+		// Escape in the name field cancels the rename and keeps the page open.
+		await maps.getByRole('button', { name: 'Rename' }).click();
+		await maps.locator('#maps-name').fill('Not this');
+		await tab.keyboard.press('Escape');
+		await maps.locator('#maps-name').waitFor({ state: 'detached' });
+		facts.escapeKeepsPage = await maps.isVisible();
+		facts.escapeFocus = await tab.evaluate(() => document.activeElement?.textContent);
+		facts.escapeTitle = await maps.locator('#maps-closeup-title').textContent();
+		await maps.getByRole('button', { name: 'Rename' }).click();
+		await maps.locator('#maps-name').fill('Joins, my way');
+		await maps.getByRole('button', { name: 'Save' }).click();
+		await maps.locator('#maps-closeup-title', { hasText: 'Joins, my way' }).waitFor();
+
+		// Archive, then Undo: one tap takes it back.
+		await maps.getByRole('button', { name: 'Archive' }).click();
+		await maps.getByRole('button', { name: 'Undo' }).click();
+		await maps.locator('#maps-list li[data-map$=":earlier"]').waitFor();
+		facts.undoNews = await maps.locator('#maps-news').textContent();
+		facts.archivedAfterUndo = await maps.locator('#maps-archived').count();
+
+		// Archive: back to the shelf, the map under Archived and out of Ready to check.
+		await maps.locator('#maps-list li[data-map$=":earlier"] .maps-book').click();
+		await maps.locator('#maps-closeup-title').waitFor();
+		await maps.getByRole('button', { name: 'Archive' }).click();
+		await maps.locator('#maps-archived').waitFor();
+		facts.archived = await maps.locator('#maps-archived .maps-title').allTextContents();
+		facts.readyWhileArchived = await maps.locator('#maps-ready').count();
+		facts.archiveNews = await maps.locator('#maps-news').textContent();
+		await shot(tab, `${size}-6-archived`);
+
+		// Restore, then reload: what the server kept is what the page shows.
+		await maps.getByRole('button', { name: 'Restore Joins, my way' }).click();
+		await maps.locator('#maps-list li[data-map$=":earlier"]').waitFor();
+		await tab.reload();
+		await tab.locator('#message').waitFor();
+		await openYourMaps();
+		facts.afterReload = await maps.locator('#maps-list .maps-title').allTextContents();
+		facts.archivedAfterReload = await maps.locator('#maps-archived .maps-title').allTextContents();
+
+		// Check opens the map on the room that is ready.
+		await maps.getByRole('button', { name: 'Check Rows and columns' }).click();
+		const dialog = tab.locator('#skill-map-dialog');
+		await dialog.locator('.skill-map-graph').waitFor();
+		await settle();
+		facts.checkOpens = await dialog.locator('.skill-map-kicker').first().textContent();
+		await shot(tab, `${size}-7-check-opens-map`);
+		await tab.keyboard.press('Escape');
+
+		record(size, facts);
+		if (library) {
+			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
+			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
+			assert.match(facts.preview, /What turns a language model into an agent.*Design an agentGoal/u, 'the question, the rooms and the goal');
+			assert.equal(facts.news, 'Engineering AI agents is on your shelf.');
+			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
+			assert.equal(facts.addedFocus, 'maps-closeup-title', 'focus moves to the new page');
+			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'an added map leaves the library shelf');
+		}
+		assert.match(facts.ready, /^Rows and columns.*· without help.*Check$/u, 'the room that waited longest leads');
+		assert.deepEqual(facts.shelf.find(([title]) => title === 'Join two tables'), ['Join two tables', '4 rooms']);
+		assert.equal(facts.dueRing, 1, 'the cover rings the room that is ready');
+		assert.match(facts.closeUp, /Join two tables4 rooms\. Rows and columns is ready to check, without help\.Check Rows and columnsOpen mapRenameArchive/u);
+		assert.equal(facts.escapeKeepsPage, true, 'Escape in the name field does not close Your maps');
+		assert.equal(facts.escapeFocus, 'Rename', 'focus returns to Rename');
+		assert.equal(facts.escapeTitle, 'Join two tables', 'the name is unchanged');
+		assert.equal(facts.undoNews, 'Joins, my way is back on your shelf.');
+		assert.equal(facts.archivedAfterUndo, 0);
+		assert.ok(facts.archived.includes('Joins, my way'), 'archived under its new name');
+		assert.equal(facts.readyWhileArchived, 0, 'an archived map asks for no check');
+		assert.equal(facts.archiveNews, 'Joins, my way moved to Archived. Your answers are kept.');
+		assert.ok(facts.afterReload.includes('Joins, my way'), 'restore and name survive a reload');
+		assert.deepEqual(facts.archivedAfterReload, []);
+		assert.equal(facts.checkOpens, 'Ready to check', 'Check opens the map on the ready room');
+	}
+});

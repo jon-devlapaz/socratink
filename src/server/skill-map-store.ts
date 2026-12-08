@@ -4,7 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import type { Check, SkillMap } from '../learning/skill-map.ts';
-import { mapTitle, mapView, type MapListing } from '../learning/skill-map-view.ts';
+import { curatedAtHome } from '../learning/curated-maps.ts';
+import { curatedHomeTopic } from '../learning/placement-view.ts';
+import { listingOf, mapTitle, mapView, type MapListing } from '../learning/skill-map-view.ts';
 import type { AuthPgClient } from './auth-db.ts';
 import { sharedPostgresPool } from './postgres-pool.ts';
 import { setupOnce } from './setup-once.ts';
@@ -39,9 +41,16 @@ export interface SkillMapStore {
 	mapConversations(mapConversationId: string, ownerIds: readonly string[]): Promise<string[]>;
 	/** One row per map (a conversation that drew one, never a linked one) of the learner and their
 	 * guest aliases, latest activity first: the newest map version or answer, practice answers included. */
-	listMaps(ownerIds: readonly string[]): Promise<MapListing[]>;
+	listMaps(ownerIds: readonly string[], now?: number): Promise<MapListing[]>;
+	/** The learner's own name for a map and whether they archived it (My maps). None until they change one. */
+	mapName(mapConversationId: string, ownerIds: readonly string[]): Promise<MapName | undefined>;
+	/** Replaces the learner's name and archive state for the map at `mapConversationId`. */
+	saveMapName(mapConversationId: string, name: MapName, at?: Date): Promise<void>;
 	close(): Promise<void>;
 }
+
+/** `title` undefined keeps the map's own title. An archived map leaves the main list, and nothing is deleted. */
+type MapName = { title?: string; archived: boolean };
 
 const mapListLimit = 50;
 
@@ -76,7 +85,14 @@ CREATE TABLE IF NOT EXISTS socratink_map_links (
 	room_id TEXT NOT NULL,
 	created_at TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS socratink_map_links_map ON socratink_map_links (map_conversation_id);`;
+CREATE INDEX IF NOT EXISTS socratink_map_links_map ON socratink_map_links (map_conversation_id);
+CREATE TABLE IF NOT EXISTS socratink_map_names (
+	conversation_id TEXT PRIMARY KEY,
+	owner_user_id TEXT NOT NULL,
+	title TEXT,
+	archived INTEGER NOT NULL,
+	updated_at TEXT NOT NULL
+);`;
 
 const POSTGRES = {
 	saveMap: `INSERT INTO socratink_maps (conversation_id, version, owner_user_id, map, created_at)
@@ -95,6 +111,9 @@ VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`,
 ORDER BY created_at, conversation_id`,
 	homes: `SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps WHERE owner_user_id = ANY($1::text[])
 GROUP BY conversation_id`,
+	mapName: `SELECT title, archived FROM socratink_map_names WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
+	saveMapName: `INSERT INTO socratink_map_names (conversation_id, owner_user_id, title, archived, updated_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (conversation_id) DO UPDATE SET title = excluded.title, archived = excluded.archived, updated_at = excluded.updated_at`,
 };
 
 export function createSkillMapStore(target: DatabaseTarget): SkillMapStore {
@@ -166,10 +185,19 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 			return [mapConversationId, ...(await client.query(POSTGRES.linked, [mapConversationId, ownerIds])).rows
 				.map((row) => (row as { conversation_id: string }).conversation_id)];
 		},
-		async listMaps(ownerIds) {
+		async listMaps(ownerIds, now = Date.now()) {
 			if (ownerIds.length === 0) return [];
 			await ensure();
-			return listings(this, (await client.query(POSTGRES.homes, [ownerIds])).rows as Home[], ownerIds);
+			return listings(this, (await client.query(POSTGRES.homes, [ownerIds])).rows as Home[], ownerIds, now);
+		},
+		async mapName(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return undefined;
+			await ensure();
+			return parseName((await client.query(POSTGRES.mapName, [mapConversationId, ownerIds])).rows[0]);
+		},
+		async saveMapName(mapConversationId, name, at = new Date()) {
+			await ensure();
+			await client.query(POSTGRES.saveMapName, nameRow(mapConversationId, name, at));
 		},
 		async close() { await client.end(); },
 	};
@@ -239,11 +267,21 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				WHERE map_conversation_id = ? AND owner_user_id IN (${owners(ownerIds)}) ORDER BY created_at, conversation_id`)
 				.all(mapConversationId, ...ownerIds).map((row) => (row as { conversation_id: string }).conversation_id)];
 		},
-		async listMaps(ownerIds) {
+		async listMaps(ownerIds, now = Date.now()) {
 			if (ownerIds.length === 0) return [];
 			const homes = database.prepare(`SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps
 				WHERE owner_user_id IN (${owners(ownerIds)}) GROUP BY conversation_id`).all(...ownerIds) as Home[];
-			return listings(this, homes, ownerIds);
+			return listings(this, homes, ownerIds, now);
+		},
+		async mapName(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return undefined;
+			return parseName(database.prepare(`SELECT title, archived FROM socratink_map_names
+				WHERE conversation_id = ? AND owner_user_id IN (${owners(ownerIds)})`).get(mapConversationId, ...ownerIds));
+		},
+		async saveMapName(mapConversationId, name, at = new Date()) {
+			database.prepare(`INSERT INTO socratink_map_names (conversation_id, owner_user_id, title, archived, updated_at) VALUES (?, ?, ?, ?, ?)
+				ON CONFLICT (conversation_id) DO UPDATE SET title = excluded.title, archived = excluded.archived, updated_at = excluded.updated_at`)
+				.run(...nameRow(mapConversationId, name, at));
 		},
 		async close() { database.close(); },
 	};
@@ -251,15 +289,18 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 
 type Home = { conversation_id: string; drawn_at: string };
 
-async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: readonly string[]): Promise<MapListing[]> {
+async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: readonly string[], now: number): Promise<MapListing[]> {
 	const rows = await Promise.all(homes.map(async (home): Promise<MapListing | undefined> => {
 		const id = home.conversation_id;
 		const map = await store.latestMap(id, ownerIds);
 		if (!map) return undefined;
-		const checks = await store.mapChecks(id, ownerIds);
+		const [checks, name] = await Promise.all([store.mapChecks(id, ownerIds), store.mapName(id, ownerIds)]);
 		const view = mapView(map, checks);
 		const lastActiveAt = checks.reduce((latest, check) => check.at > latest ? check.at : latest, home.drawn_at);
-		return { id, title: mapTitle(view), cleared: view.clearedCount, rooms: view.rooms.length, lastActiveAt };
+		const library = curatedHomeTopic(id);
+		// A library copy keeps the name the learner chose it by in the library.
+		return { id, title: name?.title ?? curatedAtHome(id)?.topic ?? mapTitle(view), ...listingOf(view, now),
+			lastActiveAt, ...(name?.archived && { archived: true as const }), ...(library && { library }) };
 	}));
 	return rows.filter((row) => row !== undefined)
 		.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt) || a.id.localeCompare(b.id)).slice(0, mapListLimit);
@@ -289,6 +330,16 @@ function ownerOf(conversationId: string): string {
 	const owner = userIdFromConversationId(conversationId);
 	if (!owner) throw new Error('A skill map needs a conversation id that names its owner.');
 	return owner;
+}
+
+function nameRow(conversationId: string, name: MapName, at: Date): [string, string, string | null, number, string] {
+	return [conversationId, ownerOf(conversationId), name.title ?? null, name.archived ? 1 : 0, at.toISOString()];
+}
+
+function parseName(row: unknown): MapName | undefined {
+	if (!row) return undefined;
+	const { title, archived } = row as { title: string | null; archived: number | boolean };
+	return { ...(title !== null && { title }), archived: archived === true || Number(archived) === 1 };
 }
 
 function checkRow(conversationId: string, owner: string, check: Check): [string, string, string, string, string, number, string, string] {

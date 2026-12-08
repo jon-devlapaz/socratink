@@ -2,7 +2,7 @@ import { isCurated } from '../learning/curated-maps.ts';
 import type { Hono } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
-import { mapView } from '../learning/skill-map-view.ts';
+import { mapNameLimit, mapView } from '../learning/skill-map-view.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
 import type { RateLimiter } from './rate-limit.ts';
@@ -20,6 +20,32 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		const aliases = await options.authDb.findAliases(session.userId);
 		c.header('Cache-Control', 'no-store');
 		return c.json({ maps: await store.listMaps([session.userId, ...aliases]) });
+	});
+	/** `PATCH /api/maps/:id`: rename (`title`, '' for the map's own title) or archive (`archived`) one of the
+	 * learner's maps. Archiving hides a map from the main list and deletes nothing. */
+	app.patch(`${appConfig.mapsPath}/:id`, async (c) => {
+		const { store } = options;
+		if (!store) return c.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
+		const session = await admitSignedSession(c, options);
+		if (session instanceof Response) return session;
+		c.header('Cache-Control', 'no-store');
+		const id = c.req.param('id');
+		const owners = [session.userId, ...await options.authDb.findAliases(session.userId)];
+		const body = await c.req.json().catch(() => undefined) as { title?: unknown; archived?: unknown } | undefined;
+		const title = typeof body?.title === 'string' ? body.title.replace(/\s+/gu, ' ').trim() : undefined;
+		if (!body || (body.title !== undefined && title === undefined) || (body.archived !== undefined && typeof body.archived !== 'boolean')
+			|| (title?.length ?? 0) > mapNameLimit) {
+			return c.json({ error: { type: 'invalid', message: `Give a name up to ${mapNameLimit} characters, or archived true or false.` } }, 400);
+		}
+		// Only a map's own conversation of this learner or a guest alias: never a linked one, never another learner's.
+		if (!conversationBelongsToUser(id, session.userId, owners.slice(1)) || !await store.latestMap(id, owners)) {
+			return c.json({ error: { type: 'not_found', message: 'No such map.' } }, 404);
+		}
+		const before = await store.mapName(id, owners);
+		const named = title === undefined ? before?.title : title || undefined;
+		await store.saveMapName(id, { ...(named !== undefined && { title: named }),
+			archived: typeof body.archived === 'boolean' ? body.archived : before?.archived ?? false });
+		return c.json({ saved: true });
 	});
 }
 

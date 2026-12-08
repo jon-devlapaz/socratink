@@ -171,7 +171,9 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const rows = await maps.locator('#maps-list li').evaluateAll((items) => items.map((item) =>
 			[item.querySelector('.maps-title').textContent, item.querySelector('.maps-progress').textContent]));
 		await shot(tab, `${size}-6-your-maps`);
+		// A cover opens the map up close; Open map opens the map page.
 		await maps.getByRole('button', { name: /^Join two tables/ }).click();
+		await maps.getByRole('button', { name: 'Open map' }).click();
 		await dialog.locator('.skill-map-graph').waitFor();
 		await tab.waitForTimeout(400);
 		const listedTitle = await dialog.locator('h2').first().textContent();
@@ -187,7 +189,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		record(size, { marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceSummary });
 		assert.equal(emptyMaps, 'Your maps appear here after the tutor draws one.');
-		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 rooms cleared'], ['Join two tables', '4 rooms']],
+		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 cleared'], ['Join two tables', '4 rooms']],
 			'one row per map, the practice conversation adds none, latest activity first');
 		assert.equal(listedTitle, 'Join two tables', 'a row opens its own map');
 		assert.match(listedSummary, /^Start with [^.]+\.$/, 'a map with no answers names where to start, not "0 of 4"');

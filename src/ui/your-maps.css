@@ -1,0 +1,497 @@
+/* Your maps: rooms ready to check first, then a shelf of covers, each map drawn as its own
+ * constellation, then the library's questions. Paper and ink; teal only where a room is ready to check. */
+
+#maps-page {
+	display: flex;
+	flex-direction: column;
+	gap: 2rem;
+	padding-bottom: 2rem;
+	scrollbar-width: thin;
+}
+
+#maps-page ol,
+#maps-page ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+#maps-page p {
+	margin: 0;
+}
+
+/* A new screen (shelf, close-up, preview) arrives from just below, fast: it answers a tap,
+ * so it starts at once and settles (ease-out, under 300ms). Never on first open, which the page fade covers. */
+#maps-page[data-moved] {
+	animation: maps-arrive 220ms var(--ease-out);
+}
+
+@keyframes maps-arrive {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+.maps-news-row:not(:has(.maps-news:not(:empty))) {
+	display: none;
+}
+
+.maps-news-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	min-height: 44px;
+}
+
+.maps-news {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.85em;
+}
+
+.maps-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.maps-section {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.maps-kicker {
+	margin: 0;
+	color: var(--muted);
+	font-family: var(--font-sans, inherit);
+	font-size: 0.72rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.maps-kicker[data-due],
+#maps-page [data-due]:not(circle) {
+	color: var(--accent);
+}
+
+.maps-quiet {
+	color: var(--muted);
+	font-size: 0.85em;
+}
+
+.maps-title {
+	font-family: var(--font-serif);
+	font-size: 1rem;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+	hyphens: auto;
+}
+
+/* A long name (up to 80 characters) keeps the shelf's rows even: three lines, then an ellipsis. */
+.maps-book .maps-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow: hidden;
+}
+
+.maps-progress {
+	color: var(--muted);
+	font-size: 0.78em;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The cover: the map's own layout, small. */
+.maps-cover {
+	display: block;
+	width: 100%;
+	aspect-ratio: 5 / 6;
+	border-radius: 0.9rem;
+	background: var(--paper-2);
+}
+
+/* Hairlines stay hairlines at every size: the cover is drawn small on the shelf and large up close. */
+.maps-cover line {
+	stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+}
+
+.maps-cover circle {
+	fill: var(--paper);
+	stroke: var(--ink);
+	stroke-width: 1.25;
+	vector-effect: non-scaling-stroke;
+}
+
+.maps-cover circle[data-room='cleared'] {
+	fill: var(--ink);
+}
+
+.maps-cover circle[data-room='later'],
+.maps-cover circle[data-room='fogged'] {
+	fill: none;
+	stroke-dasharray: 2 2;
+	stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.maps-cover circle[data-due] {
+	fill: var(--paper);
+	stroke: var(--accent);
+	stroke-width: 2.5;
+	stroke-dasharray: none;
+}
+
+/* Ready to check: one card, the room that has waited longest. */
+.maps-ready {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.85rem;
+	border-radius: 1.25rem;
+	background: var(--paper-2);
+}
+
+.maps-ready-cover {
+	flex: none;
+	width: 4.25rem;
+	background: var(--paper);
+	border-radius: 0.7rem;
+}
+
+.maps-ready-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+}
+
+.maps-ready-room {
+	font-family: var(--font-serif);
+	font-size: 1.3rem;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+}
+
+.maps-primary {
+	flex: none;
+	min-height: 44px;
+}
+
+/* The shelf. */
+#maps-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+	gap: 1.25rem 0.9rem;
+}
+
+.maps-book {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.maps-book .maps-cover {
+	transition: scale 500ms var(--spring-pop), box-shadow 150ms var(--ease-out);
+}
+
+.maps-book:active .maps-cover {
+	scale: 0.97;
+}
+
+.maps-book:focus-visible {
+	outline: none;
+}
+
+.maps-book:focus-visible .maps-cover {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.maps-book:hover .maps-cover {
+		box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+	}
+}
+
+/* The library: each map by its question, on a shelf that scrolls sideways. */
+#maps-library {
+	display: flex;
+	gap: 0.75rem;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	padding-bottom: 0.25rem;
+	scrollbar-width: none;
+}
+
+#maps-library li {
+	flex: none;
+	width: min(13rem, 62vw);
+	scroll-snap-align: start;
+}
+
+.maps-question {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 1rem;
+	width: 100%;
+	height: 100%;
+	min-height: 9rem;
+	box-sizing: border-box;
+	padding: 1rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: 1rem;
+	background: var(--paper);
+	color: var(--ink);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	transition: scale 500ms var(--spring-pop), background-color 150ms var(--ease-out);
+}
+
+.maps-question:active {
+	scale: 0.97;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.maps-question:hover {
+		background: var(--paper-2);
+	}
+}
+
+.maps-question-hook {
+	font-family: var(--font-serif);
+	font-size: 1.05rem;
+	line-height: 1.3;
+	text-wrap: pretty;
+}
+
+.maps-archived-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.6rem 0;
+}
+
+.maps-archived-row + .maps-archived-row {
+	border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+/* One map up close, or one library map before it is added. */
+.maps-closeup {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1rem;
+	text-align: center;
+}
+
+.maps-closeup-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	align-self: stretch;
+}
+
+.maps-closeup-bar svg {
+	width: 1.1rem;
+	height: 1.1rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.maps-pager {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.maps-icon {
+	width: 44px;
+	padding: 0;
+}
+
+.maps-closeup-cover {
+	width: min(13rem, 56vw);
+	border-radius: 1.5rem;
+}
+
+.maps-closeup-title {
+	margin: 0;
+	font-family: var(--font-serif);
+	font-size: 1.85rem;
+	font-weight: 400;
+	line-height: 1.15;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+
+.maps-closeup-title:focus {
+	outline: none;
+}
+
+.maps-closeup-line {
+	max-width: 30rem;
+	color: var(--muted);
+	text-wrap: pretty;
+}
+
+.maps-closeup-actions .maps-action {
+	height: var(--btn-height);
+	min-height: 44px;
+	padding-inline: 1.1rem;
+	font-size: var(--btn-font);
+}
+
+.maps-closeup-actions,
+.maps-closeup-tools {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.5rem;
+}
+
+.maps-edit {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.4rem;
+	width: min(100%, 22rem);
+	text-align: start;
+}
+
+.maps-edit label {
+	color: var(--muted);
+	font-size: 0.85em;
+}
+
+.maps-edit-row {
+	display: flex;
+	gap: 0.5rem;
+	width: 100%;
+}
+
+.maps-name {
+	flex: 1;
+	min-width: 0;
+	min-height: 44px;
+	padding: 0 0.9rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
+	border-radius: 0.75rem;
+	background: var(--paper-2);
+	color: var(--ink);
+	font: inherit;
+}
+
+.maps-name:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+/* A library map before it is added: its question large, then its rooms. */
+.maps-preview {
+	align-items: flex-start;
+	text-align: start;
+}
+
+.maps-preview-hook {
+	font-size: 1.3rem;
+}
+
+.maps-rooms {
+	display: flex;
+	flex-direction: column;
+	align-self: stretch;
+}
+
+.maps-rooms li {
+	display: flex;
+	align-items: center;
+	gap: 0.85rem;
+	padding: 0.6rem 0;
+}
+
+.maps-rooms li + li {
+	border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.maps-dot {
+	flex: none;
+	width: 0.7rem;
+	height: 0.7rem;
+	box-sizing: border-box;
+	border: 1.25px solid var(--ink);
+	border-radius: 50%;
+}
+
+.maps-dot[data-fog] {
+	border-style: dashed;
+	border-color: var(--muted);
+}
+
+.maps-dot[data-goal] {
+	width: 0.85rem;
+	height: 0.85rem;
+	border: 2px solid var(--accent);
+}
+
+.maps-goal {
+	margin-inline-start: auto;
+	color: var(--accent);
+	font-size: 0.85em;
+}
+
+.maps-add {
+	align-self: stretch;
+	height: 3rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.maps-book .maps-cover,
+	.maps-question {
+		transition: none;
+	}
+
+	/* Keep the fade, which says the screen changed; drop the movement. */
+	@keyframes maps-arrive {
+		from {
+			opacity: 0;
+		}
+	}
+}
+
+/* With a pointer and room, the library wraps instead of scrolling sideways. */
+@media (min-width: 48rem) {
+	#maps-library {
+		flex-wrap: wrap;
+		overflow-x: visible;
+	}
+
+	#maps-library li {
+		width: calc((100% - 1.5rem) / 3);
+	}
+}

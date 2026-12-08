@@ -62,7 +62,7 @@
 }
 
 #history-list,
-#maps-list {
+#maps-page {
 	flex: 1;
 	min-height: 0;
 	margin: 0;
@@ -78,13 +78,11 @@
 	display: none;
 }
 
-#history-list li + li,
-#maps-list li + li {
+#history-list li + li {
 	border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
-#history-list button,
-#maps-list button {
+#history-list button {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
@@ -104,8 +102,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-	#history-list button:hover,
-	#maps-list button:hover {
+	#history-list button:hover {
 		background: color-mix(in srgb, var(--ink) 4%, transparent);
 	}
 }
@@ -123,8 +120,7 @@
 	overflow-wrap: anywhere;
 }
 
-#history-list .history-when,
-#maps-list .history-when {
+#history-list .history-when {
 	flex: none;
 	color: var(--muted);
 	font-size: 0.85em;
@@ -159,24 +155,4 @@
 	white-space: normal;
 	height: auto;
 	min-height: 44px;
-}
-
-/* Your maps: the map's name in Newsreader, its progress quiet below. */
-.maps-text {
-	display: flex;
-	flex-direction: column;
-	gap: 0.2rem;
-	min-width: 0;
-}
-
-.maps-title {
-	font-family: var(--font-serif);
-	font-size: 1.15rem;
-	overflow-wrap: anywhere;
-}
-
-.maps-progress {
-	color: var(--muted);
-	font-size: 0.85em;
-	font-variant-numeric: tabular-nums;
 }
