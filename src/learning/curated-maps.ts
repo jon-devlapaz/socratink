@@ -9,12 +9,17 @@ import { drawMap, type SkillMap } from './skill-map.ts';
  * message names one starts on it, so placement uses fixed questions instead of a model-drafted map.
  * With the library on, Home lists them and code asks the placement questions (placement.ts). */
 export type CuratedCheck = { prompt: string; keyIdeas: string[] };
+/** A real text by a person in the field, assigned to a room: read once, alone, before answering from
+ * memory. Socratink never writes one; a person checked the link and the section against the room. */
+export type Reading = { title: string; author: string; section: string; minutes: number; url: string };
 export type Curated = { id: string; topic: string; hook: string; course: string; source: string; aliases: string[];
 	/** The broad field Home names over the question, such as "Computer science". */
 	field: string;
 	map: SkillMap; checks: Map<string, CuratedCheck[]>;
 	/** A short written lesson for each room placement asks about: a room the learner missed opens on it. */
-	lessons: Map<string, string> };
+	lessons: Map<string, string>;
+	/** The room's assigned reading, for rooms that have one. */
+	readings: Map<string, Reading> };
 
 /** Placement asks the first fixed check of this many rooms, from the start of the map. */
 export const placementRooms = 3;
@@ -27,7 +32,8 @@ const curated: Curated[] = Object.entries({ recursion, 'base-rates': baseRates, 
 	if (!drawn.ok) throw new Error(`Curated map ${entry.topic} does not draw.`);
 	return { id, topic: entry.topic, hook: entry.hook, course: entry.source.short, source: entry.source.course, field: fieldName(entry.field),
 		aliases: entry.aliases, map: drawn.value, checks: new Map(entry.rooms.map((room) => [room.room, room.checks])),
-		lessons: new Map(entry.rooms.flatMap((room) => 'lesson' in room && room.lesson ? [[room.room, room.lesson] as const] : [])) };
+		lessons: new Map(entry.rooms.flatMap((room) => 'lesson' in room && room.lesson ? [[room.room, room.lesson] as const] : [])),
+		readings: new Map(entry.rooms.flatMap((room) => 'reading' in room && room.reading ? [[room.room, room.reading as Reading] as const] : [])) };
 });
 
 /** What Home shows of one curated map: its question, its rooms in order and the placement questions.
