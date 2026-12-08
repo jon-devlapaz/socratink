@@ -1,6 +1,6 @@
 # Model-written gauntlet listeners, run 2
 
-Date: 2026-12-08 | Owner: Jon | Status: planned
+Date: 2026-12-08 | Owner: Jon | Status: dropped (by rule)
 
 ## Question
 After run 1 was dropped (experiments/2026-12-08-gauntlet-questions.md), are the listeners good enough when the writer keeps every key point to what the room taught?
@@ -38,9 +38,9 @@ Run 1 (48116069548), above.
 - Hard stop at: $5 for both runs together.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Target: lesson passed x/70, misconception failed x/written, written x/70
-- Guards:
-- Misses read (from the job log):
-- Decision and one-line reason:
+- Workflow run ids: 48129848200 (ref e84f81d, dispatched from main bc915f9).
+- Target: lesson passed 64/70 (rule 63, pass), misconception failed 68/68 (pass), written 68/70 (rule 69, FAIL).
+- Guards: both unwritten listeners (merge-sort #2, write-recursion #2) were provider errors, "Our servers are currently overloaded", not writer output the parser refused. The rule counts them anyway.
+- Misses read (from the artifact Jon uploaded): 4. base-case #4, call-stack #4 and counting-cases #5 answers state both key points; the grader marked them missed (grader strictness). counting-cases #1 answer did not say "20 people are sick" (fair miss).
+- Blind read: not done, because the written guard already failed.
+- Decision and one-line reason: Drop by the pre-registered rule: written 68/70, the rule needed 69. Quality measures passed; the failure was two provider overload errors.
