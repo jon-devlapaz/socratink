@@ -11,8 +11,9 @@ import type { Complete } from '../learning/skill-map-grader.ts';
  * check or north-star count changes. Learner text goes only to the model this learner's tutor uses. */
 export const gauntletConversation = (userId: string) => `${userId}:gauntlet`;
 
-/** A learner waits on this, so a slow grade gives up well before the model call's own 60 s limit. */
-const gradeWithinMs = 20_000;
+/** A learner waits on this, so a slow grade gives up before the model call's own 60 s limit. Dogfood on the
+ * preview (2026-12-08) saw grades take up to 19.9 s, so 20 s would drop some real answers as unchecked. */
+const gradeWithinMs = 35_000;
 
 type GauntletOptions = {
 	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete }>;
