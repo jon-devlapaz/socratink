@@ -14,7 +14,6 @@ html[data-type-size='small'] {
 
 .active-node {
 	--jump-reserve: 0px;
-	--node-ring: color-mix(in srgb, var(--ink) 8%, transparent);
 	position: relative;
 	display: flex;
 	flex: 1 1 auto;
@@ -131,10 +130,6 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 .active-node:focus-within {
 	box-shadow: none;
-}
-
-.active-node.has-trail {
-	border-block-start: 1px solid var(--node-ring);
 }
 
 .trail-toggle {
