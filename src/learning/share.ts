@@ -6,7 +6,7 @@ export function shareDraft(roomTitle: string, words: string): string {
 	return `${roomTitle}, in my own words:\n\n${words}`;
 }
 
-/** LinkedIn documents no text prefill, so the page also copies the text for the learner to paste. */
+/** Both open a draft the learner still has to post. LinkedIn's text prefill is undocumented; checked working 2026-12-08. */
 export function shareLinks(text: string): { x: string; linkedIn: string } {
 	const encoded = encodeURIComponent(text);
 	return {

@@ -125,7 +125,6 @@ const xLimit = 280;
  * leaves the page until they post it on X or LinkedIn themselves. */
 function ShareRoom({ title, words }: { title: string; words: string }) {
 	const [text, setText] = useState(() => shareDraft(title, words));
-	const [copied, setCopied] = useState(false);
 	const links = shareLinks(text.trim());
 	const blank = text.trim() === '';
 	return (
@@ -134,18 +133,14 @@ function ShareRoom({ title, words }: { title: string; words: string }) {
 			<p className="skill-map-quiet">You cleared this room. Explaining it to others helps you keep it.</p>
 			<label className="journal-share-label" htmlFor="journal-share-text">Your post, in your words</label>
 			<textarea id="journal-share-text" className="journal-share-text" rows={6} value={text}
-				onChange={(event) => { setText(event.target.value); setCopied(false); }} />
+				onChange={(event) => setText(event.target.value)} />
 			{text.trim().length > xLimit && <p className="skill-map-quiet" id="journal-share-long">Longer than X allows ({text.trim().length} of {xLimit}). Shorten it for X, or post it on LinkedIn.</p>}
 			<div className="journal-share-actions">
 				<Button asChild variant="secondary"><a id="journal-share-x" href={links.x} target="_blank" rel="noopener noreferrer"
 					aria-disabled={blank || undefined} onClick={(event) => { if (blank) event.preventDefault(); }}>Post on X</a></Button>
 				<Button asChild variant="secondary"><a id="journal-share-linkedin" href={links.linkedIn} target="_blank" rel="noopener noreferrer"
-					aria-disabled={blank || undefined} onClick={(event) => {
-						if (blank) { event.preventDefault(); return; }
-						void navigator.clipboard?.writeText(text.trim()).then(() => setCopied(true), () => undefined);
-					}}>Post on LinkedIn</a></Button>
+					aria-disabled={blank || undefined} onClick={(event) => { if (blank) event.preventDefault(); }}>Post on LinkedIn</a></Button>
 			</div>
-			<p className="skill-map-quiet" role="status">{copied ? 'Copied. If LinkedIn opens empty, paste it there.' : ''}</p>
 		</section>
 	);
 }
