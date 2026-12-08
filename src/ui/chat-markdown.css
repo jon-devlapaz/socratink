@@ -36,6 +36,11 @@
 	font-weight: 600;
 }
 
+/* Code keeps the size it has in the reply's body text, so it does not outweigh the serif around it. */
+.turn-markdown > .turn-question code {
+	font-size: 0.75em;
+}
+
 .turn-markdown > * + .turn-question {
 	margin-top: 1rem;
 }
