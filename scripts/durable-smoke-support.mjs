@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStreamClient } from '../src/ui/client/conversation-stream.ts';
 import { mergeCookies } from './session-fixture.mjs';
+import { refuseStaleDist } from './dist-freshness.mjs';
 
 export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export function gate() {
@@ -134,6 +135,7 @@ async function writePlannedResponse(response, step) {
 
 export function appFactory(fixture, { databaseUrl, secrets: suppliedSecrets,
 	dist = process.env.DURABLE_SMOKE_DIST || resolve('dist') } = {}) {
+	if (dist === resolve('dist')) refuseStaleDist();
 	const directories = new Set();
 	const processes = new Set();
 	const logs = [];

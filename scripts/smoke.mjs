@@ -14,6 +14,9 @@ import { conversationTitle } from '../src/config/conversations.ts';
 import { revealExample } from '../src/reveal.ts';
 import { visibleTurnsFromHistory } from '../src/ui/chat-turns.ts';
 import { mintSessionFixture } from './session-fixture.mjs';
+import { refuseStaleDist } from './dist-freshness.mjs';
+
+refuseStaleDist();
 
 const initialMessage =
 	'Help me reason about recovery when an agent response stream disconnects after its request may already be admitted.';
@@ -298,6 +301,7 @@ const scriptedProviderTurns = [
 
 let providerScript = scriptedProviderTurns;
 let providerTurns = 0;
+let judgeCalls = 0;
 const fakeProvider = createServer(async (request, response) => {
 	assert.equal(request.method, 'POST');
 	assert.equal(request.url, '/v1/chat/completions');
@@ -308,6 +312,13 @@ const fakeProvider = createServer(async (request, response) => {
 	const payload = JSON.parse(body);
 	assert.equal(payload.model, 'auto');
 	assert.equal(payload.stream, true);
+	// Skill map judging is always on: its map and grade calls carry no tools. They get an empty answer the judge
+	// rejects, so no map is drawn and the scripted tutor turns below stay the smoke's subject.
+	if (!payload.tools) {
+		judgeCalls += 1;
+		writeCompletion(response, `chatcmpl-judge-${judgeCalls}`, scriptedCompletionDeltas({ text: '{}', finishReason: 'stop' }));
+		return;
+	}
 	assert.ok(JSON.stringify(payload.tools).includes('present_question'));
 	assert.ok(JSON.stringify(payload.tools).includes('mark_reveal'));
 

@@ -31,8 +31,8 @@ const chatRateLimiter = createRateLimiter({
 	max: chatRateLimitMax,
 });
 
-/** `skillMap` is set only when SOCRATINK_SKILL_MAP=1; without it `/api/maps` answers 404.
- * `mountLibrary` is set only when curated maps are on; without it `/api/library` answers 404. */
+/** The app always passes `skillMap` (src/app.ts); tests may leave it out, and then `/api/maps` answers 404.
+ * The app always passes `mountLibrary` too; without it `/api/library` answers 404. */
 export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'> & Partial<Pick<Inference, 'hasBaseline'>>, skillMap?: SkillMapStore,
 	mountLibrary?: (app: Hono) => void) {
 	const app = new Hono();

@@ -17,24 +17,21 @@ import { createSkillMapStore } from './server/skill-map-store.ts';
 
 const target = resolveDatabaseTarget(process.env);
 const inference = createInference({ operator: () => resolveChatModel(process.env), baseline: () => resolveBaselineModel(process.env) });
-// Off unless SOCRATINK_SKILL_MAP=1: each judged turn costs extra model calls (#290 slice 2).
-const skillMap = process.env.SOCRATINK_SKILL_MAP === '1' ? createSkillMapStore(target) : undefined;
-// Off unless SOCRATINK_CURATED_MAPS=1 (with skill maps on): Home lists the curated maps and code asks their
-// placement questions (placement-route.ts); a typed first message that names one starts on its map.
-const curatedMaps = process.env.SOCRATINK_CURATED_MAPS === '1';
-const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps });
+// Skill maps and the course map library are always on (Jon, 2026-12-08: no more switches for them). Each judged turn
+// costs extra model calls (#290 slice 2). Home lists the curated maps and code asks their placement questions
+// (placement-route.ts); a typed first message that names one starts on its map.
+const skillMap = createSkillMapStore(target);
+const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps: true });
 const chat = new Hono();
 
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId));
 mountJournalRoute(chat, skillMap, engine);
-if (skillMap && curatedMaps) {
-	mountPlacementRoute(chat, { store: skillMap, modelFor: async (id, tutor) => {
-		const config = await inference.resolveModel(id, await inference.selection(tutor));
-		return { complete: completeWith(config), model: config.modelId };
-	} });
-}
+mountPlacementRoute(chat, { store: skillMap, modelFor: async (id, tutor) => {
+	const config = await inference.resolveModel(id, await inference.selection(tutor));
+	return { complete: completeWith(config), model: config.modelId };
+} });
 // The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).
 mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor))) }) });
 mountBrowserBridge(chat, engine, inference.selection);
 
-export default createApp(chat, inference, skillMap, skillMap && curatedMaps ? mountLibraryRoute : undefined);
+export default createApp(chat, inference, skillMap, mountLibraryRoute);

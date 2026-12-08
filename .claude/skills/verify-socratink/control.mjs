@@ -83,11 +83,7 @@ async function launch() {
 
 	const port = await freePort();
 	const env = { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1',
-		NODE_ENV: 'development', SESSION_SECRET: randomBytes(32).toString('hex'),
-		// The skill-map journey needs the map store on (#290).
-		...(process.env.SOCRATINK_SKILL_MAP && { SOCRATINK_SKILL_MAP: process.env.SOCRATINK_SKILL_MAP }),
-		// The discovery shots need the library on (scripts/discovery-shots.mjs).
-		...(process.env.SOCRATINK_CURATED_MAPS && { SOCRATINK_CURATED_MAPS: process.env.SOCRATINK_CURATED_MAPS }) };
+		NODE_ENV: 'development', SESSION_SECRET: randomBytes(32).toString('hex') };
 	const nodeArgs = [];
 	if (provider === 'scripted') {
 		const portFile = join(runDir, 'model.port');
@@ -148,7 +144,7 @@ async function doctor(run = flag('run') || latestRun()) {
 	if (state.modelOrigin) checks.modelControl = await fetch(`${state.modelOrigin}/control/calls`).then((r) => r.ok).catch(() => false);
 	const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 	const ok = Object.values(checks).every(Boolean);
-	return { ok, run: state.runId, provider: state.provider, origin: state.origin, modelOrigin: state.modelOrigin,
+	return { ok, run: state.runId, provider: state.provider, origin: state.origin, appDir: state.appDir, modelOrigin: state.modelOrigin,
 		checks, builtFrom: state.commit + (state.dirty ? ' (with uncommitted changes)' : ''),
 		stale: head !== state.commit ? `HEAD is now ${head}; relaunch to verify it` : false };
 }
@@ -195,7 +191,10 @@ if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 			'',
 			'production-guest.mjs sends up to three turns to the live tutor on app.socratink.ai: run it only when Jon asks,',
 			'after the intended commit has a successful production deployment.',
-			'For a check no journey covers, copy a journey and drive the page with learner.mjs.',
+			'For a check no journey covers, copy a journey and drive the page with learner.mjs. appDir holds the run\'s database',
+			'(.cache/socratink/local.db) for seeding past answers, as focus-cues.mjs does.',
+			'dogfood.mjs walks every menu page at 390 and 1440, light and dark, and lists axe, focus-cue, tap-size, reflow and',
+			'cold-load findings without failing: the start of a UX review. Make each real finding a journey assertion.',
 			'Proof: act as the learner (type, press, reload, second tab), never through setters or API routes.',
 			'Screenshot the pending and the settled state. Confirm the result in a second view. Say which provider ran:',
 			'a scripted pass proves the app, stream and browser, not the tutor\'s wording. A changed check must go red before the fix.',

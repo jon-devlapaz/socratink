@@ -110,7 +110,7 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 		const posts = [];
 		const recordPost = request => { if (isChatPost(request)) posts.push(request); };
 		page.on('request', recordPost);
-		await page.getByRole('textbox', { name: 'Message Socratink', exact: true }).fill(initialMessage);
+		await page.getByRole('textbox', { name: 'Message Socratink' }).fill(initialMessage);
 		const admitted = page.waitForResponse(response => isChatPost(response.request()));
 		await page.getByRole('button', { name: 'Send message', exact: true }).click();
 		const { submissionId } = await (await admitted).json();

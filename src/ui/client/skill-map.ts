@@ -1,4 +1,5 @@
 import { appConfig } from '../../config/app.config.ts';
+import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { JournalView } from '../../learning/journal-view.ts';
 import type { MapListing, MapView } from '../../learning/skill-map-view.ts';
 
@@ -37,4 +38,20 @@ export async function fetchJournal(conversationId: string): Promise<JournalView 
 	const body = response.ok ? await response.json().catch(() => undefined) as { journal?: JournalView | null; off?: boolean } | undefined : undefined;
 	if (!body || body.journal === undefined) throw new Error(`Your journal could not load (${response.status}).`);
 	return body.off === true ? 'off' : body.journal;
+}
+
+/** Renames (`title`, '' for the map's own title) or archives one of the learner's maps. Throws on failure. */
+export async function updateMap(id: string, change: { title?: string; archived?: boolean }): Promise<void> {
+	const response = await fetch(`${appConfig.mapsPath}/${encodeURIComponent(id)}`, {
+		method: 'PATCH', cache: 'no-store', credentials: 'same-origin',
+		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change),
+	});
+	if (!response.ok) throw new Error(`The map could not change (${response.status}).`);
+}
+
+/** The library's maps for "Add from library", or none when the library is off or cannot be read. */
+export async function readLibrary(): Promise<LibraryEntry[]> {
+	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin' }).catch(() => undefined);
+	const body = response?.ok ? await response.json().catch(() => undefined) as { library?: unknown } | undefined : undefined;
+	return Array.isArray(body?.library) ? body.library as LibraryEntry[] : [];
 }

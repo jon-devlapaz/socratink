@@ -61,6 +61,9 @@
 #history-retry,
 #maps-close,
 #maps-retry,
+.maps-action,
+.maps-manage,
+.maps-primary,
 #settings-close,
 .settings-account,
 .feedback-actions button,
@@ -100,7 +103,9 @@
 
 /* Small: inline tools that sit inside other content. */
 .code-block-copy,
-.request-action {
+.request-action,
+.maps-action,
+.maps-manage {
 	height: var(--btn-height-sm);
 	min-width: var(--btn-height-sm);
 	padding-inline: 0.8rem;
@@ -137,6 +142,7 @@
 .discovery-primary,
 #skill-map-practice,
 .journal-try,
+.maps-primary,
 #feedback-send,
 .composer-send button[type='submit'],
 .dictation-toggle[data-state='listening'],
@@ -156,6 +162,7 @@
 		.discovery-primary,
 		#skill-map-practice,
 		.journal-try,
+		.maps-primary,
 		#feedback-send,
 		.composer-send button[type='submit'],
 		.dictation-toggle[data-state='listening'],
@@ -175,6 +182,7 @@
 #history-retry,
 #maps-close,
 #maps-retry,
+.maps-action,
 #settings-close,
 .settings-account,
 .feedback-actions button:not(#feedback-send),
@@ -201,6 +209,7 @@
 		#history-retry,
 		#maps-close,
 		#maps-retry,
+		.maps-action,
 		.feedback-actions button:not(#feedback-send),
 		.start-over-actions button,
 		.login-oauth-btn,
@@ -215,6 +224,7 @@
 
 /* Ghost: quiet until the pointer or focus arrives. */
 .questionnaire .questionnaire-button-ghost,
+.maps-manage,
 .turn-hint,
 .discovery-quiet,
 .thinking-cancel,
@@ -227,6 +237,7 @@
 @media (hover: hover) and (pointer: fine) {
 	:is(
 		.questionnaire .questionnaire-button-ghost,
+		.maps-manage,
 		.turn-hint,
 		.discovery-quiet,
 		.thinking-cancel,

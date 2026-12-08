@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { evidenceSentence, mapNews, mapSummary, mapTitle, mapView, practiceOpener, startRoom } from '../src/learning/skill-map-view.ts';
+import { evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, startRoom } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -125,6 +125,8 @@ test('GET :id/map returns null with judging off or before a map, and the view af
 		assert.equal(view.goal, 'Write recursive functions');
 		assert.equal(room(view, 'base-case').here, true);
 		assert.equal(room(view, 'trace-tree').title, undefined);
+		assert.equal(mapTitle(view), 'Write a recursion', 'a map the tutor drew, never renamed, keeps its goal room\'s name');
+		assert.equal(view.course, undefined);
 	} finally {
 		await store.close();
 	}
@@ -214,6 +216,10 @@ test('a conversation begun at a room of a curated map is in that room until it h
 		await store.linkMap(begun, home, 'recursive-step');
 		assert.deepEqual((await get(begun)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['recursive-step']);
 		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack'], 'the map\'s own conversation is unchanged');
+		// The map page carries the shelf's name: the library topic, then the learner's own (My maps dogfood, 2026-12-08).
+		assert.deepEqual([mapTitle(await get(begun)), (await get(begun)).course], ['Recursion', 'Harvard CS50x']);
+		await store.saveMapName(home, { title: 'Recursion for my exam', archived: false });
+		assert.equal(mapTitle(await get(begun)), 'Recursion for my exam');
 	} finally {
 		await store.close();
 	}
@@ -257,8 +263,9 @@ test('GET /api/maps lists only the session learner\'s maps and their guest alias
 		const mine = await list(app, learner);
 		assert.equal(mine.status, 200);
 		assert.equal(mine.headers.get('Cache-Control'), 'no-store');
-		assert.deepEqual((await mine.json()).maps, [{ id: `${learner.userId}:mine`, title: 'Write a recursion', cleared: 0, rooms: 5,
-			lastActiveAt: new Date(Date.UTC(2026, 11, 1)).toISOString() }], 'another learner\'s map is never listed');
+		assert.deepEqual((await mine.json()).maps, [{ id: `${learner.userId}:mine`, title: 'Write a recursion', cleared: 0, rooms: 5, due: [],
+			lastActiveAt: new Date(Date.UTC(2026, 11, 1)).toISOString(), shape: listingOf(mapView(map, []), 0).shape,
+			start: listingOf(mapView(map, []), 0).start }], 'another learner\'s map is never listed');
 		const registered = await app.request('/test/register', { method: 'POST', body: JSON.stringify({ userId: learner.userId }) });
 		learner.cookie = registered.headers.get('set-cookie').split(';')[0];
 		await authDb.createAlias(earlier.userId, learner.userId);
@@ -330,4 +337,65 @@ test('map news names a fresh answer mark, or a cleared room, on its room', () =>
 	const before = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' },
 		...['recall', 'apply', 'explain'].map((kind) => ({ roomId: 'call-stack', kind }))]));
 	assert.deepEqual(mapNews(before, both), { roomId: 'call-stack', text: 'Cleared' });
+});
+
+test('a map with no answers yet names its first open room to start in, and stops once the learner answers', () => {
+	const base = map.rooms.find((each) => each.id === 'base-case');
+	assert.deepEqual(listingOf(mapView(map, []), 0).start, { id: 'base-case', title: base.title, canDo: base.canDo });
+	assert.equal(listingOf(mapView(map, checksFor([{ roomId: 'base-case' }])), 0).start, undefined);
+});
+
+test('My maps: the cover line leads with the size, ready rooms across maps come longest-waiting first, and the parts split by archive and library', () => {
+	assert.equal(mapProgress({ cleared: 0, rooms: 8 }), '8 rooms');
+	assert.equal(mapProgress({ cleared: 2, rooms: 8 }), '2 of 8 cleared');
+	assert.equal(roomCount(1), '1 room', 'never "1 rooms"');
+	const row = (id, fields = {}) => ({ id, title: id, cleared: 0, rooms: 4, due: [], lastActiveAt: '2026-12-01T00:00:00.000Z',
+		shape: { rooms: [], doors: [] }, ...fields });
+	const due = (id, at) => ({ id, title: id.toUpperCase(), at });
+	const maps = [row('a', { library: 'recursion', due: [due('a1', '2026-12-03T00:00:00.000Z')] }),
+		row('b', { archived: true, library: 'utilitarianism', due: [due('b1', '2026-12-01T00:00:00.000Z')] }),
+		row('c', { due: [due('c1', '2026-12-02T00:00:00.000Z')] })];
+	assert.deepEqual(readyToCheck(maps).map((room) => [room.mapId, room.title]), [['c', 'C1'], ['a', 'A1']],
+		'longest waiting first, and an archived map asks for nothing');
+	const parts = myMapsParts(maps, [{ id: 'recursion' }, { id: 'utilitarianism' }, { id: 'ai-agents' }]);
+	assert.deepEqual(parts.active.map((map) => map.id), ['a', 'c']);
+	assert.deepEqual(parts.archived.map((map) => map.id), ['b']);
+	assert.deepEqual(parts.addable.map((entry) => entry.id), ['ai-agents'], 'a library map the learner has a copy of, even archived, is not offered again');
+});
+
+test('PATCH /api/maps/:id renames and archives only the learner\'s own maps', async () => {
+	const secret = 'synthetic-map-name-secret-0123456789abcdef';
+	const authDb = createSqliteAuthDb(':memory:');
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	app.post(appConfig.sessionPath, async (c) => c.json({ userId: await mintSessionUserId(c, secret, {}, authDb) }));
+	mountMapListRoute(app, { secret, rateLimiter: createRateLimiter({ windowMs: 1_000, max: 120 }), authDb, store });
+	const guest = async () => {
+		const response = await app.request(appConfig.sessionPath, { method: 'POST' });
+		return { userId: (await response.json()).userId, cookie: response.headers.get('set-cookie').split(';')[0] };
+	};
+	const patch = (learner, id, body) => app.request(`${appConfig.mapsPath}/${encodeURIComponent(id)}`, { method: 'PATCH',
+		headers: { 'Content-Type': 'application/json', ...(learner ? { cookie: learner.cookie } : {}) }, body: JSON.stringify(body) });
+	const listed = async (learner) => (await (await app.request(appConfig.mapsPath, { headers: { cookie: learner.cookie } })).json()).maps;
+	try {
+		const [learner, stranger] = [await guest(), await guest()];
+		const mine = `${learner.userId}:mine`;
+		await store.saveMap(mine, map);
+		await store.saveMap(`${stranger.userId}:theirs`, map);
+		assert.equal((await patch(learner, mine, { title: '  Recursion,   my way ' })).status, 200);
+		assert.equal((await listed(learner))[0].title, 'Recursion, my way', 'spaces are tidied');
+		assert.equal((await patch(learner, mine, { archived: true })).status, 200);
+		assert.deepEqual((await listed(learner)).map((row) => [row.title, row.archived]), [['Recursion, my way', true]], 'archiving keeps the name');
+		assert.equal((await patch(learner, mine, { title: '' })).status, 200);
+		assert.deepEqual((await listed(learner)).map((row) => [row.title, row.archived]), [['Write a recursion', true]], 'renaming keeps the archive');
+		assert.equal((await patch(learner, `${stranger.userId}:theirs`, { archived: true })).status, 404, 'never another learner\'s map');
+		assert.equal((await listed(stranger))[0].archived, undefined);
+		assert.equal((await patch(learner, `${learner.userId}:no-map`, { archived: true })).status, 404, 'only a conversation that has a map');
+		assert.equal((await patch(learner, mine, { title: 'x'.repeat(81) })).status, 400);
+		assert.equal((await patch(learner, mine, { archived: 'yes' })).status, 400);
+		assert.equal((await patch(undefined, mine, { archived: false })).status, 401);
+	} finally {
+		await store.close();
+		await authDb.close();
+	}
 });

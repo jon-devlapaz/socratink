@@ -56,7 +56,7 @@
 		"test:composer": "node --test --test-concurrency=1 scripts/composer-tap-focus.test.mjs scripts/composer-draft-selection.test.mjs scripts/composer-long-draft.test.mjs",
 		"test:dictation": "node --test scripts/dictation.test.mjs",
 		"test:client-id": "node --test scripts/client-id.test.mjs",
-		"test:static-routing": "node --test scripts/static-routing.test.mjs scripts/health.test.mjs",
+		"test:static-routing": "node --test scripts/static-routing.test.mjs scripts/health.test.mjs scripts/dist-freshness.test.mjs",
 		"test:runtime-monitor": "node --test scripts/runtime-monitor.test.mjs scripts/monitor-dispatch.test.mjs scripts/monitor-cadence.test.mjs",
 		"test:tutor-probe": "node --test scripts/tutor-probe.test.mjs",
 		"test:tutor-eval": "node --test evals/tutor/*.test.ts",

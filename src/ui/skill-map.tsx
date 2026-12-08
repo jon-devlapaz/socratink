@@ -55,7 +55,9 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 					? 'Your map appears after the tutor learns where you stand.'
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
-			{map && <p className="skill-map-note">The tutor's plan, drawn from your first answers. It changes as you learn.</p>}
+			{map && <p className="skill-map-note">{map.course
+				? `Rooms from ${map.course}. They open as you answer.`
+				: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>}
 			{onMaps && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
@@ -117,6 +119,7 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 										<span className="skill-map-node" aria-hidden="true">{room.helped && <span className="skill-map-help" />}</span>
 										<span className="skill-map-label" aria-hidden="true">
 											<span className="skill-map-name">{room.title}</span>
+											{' ' /* keeps "Title You are here" two words for voice control; the column ignores it */}
 											{due.has(room.id)
 												? <span className="skill-map-here skill-map-due">Ready to check</span>
 												: room.here && <span className="skill-map-here">You are here</span>}
@@ -140,9 +143,10 @@ function doorKind(from: Room, to: Room): string {
 }
 
 /** The room the learner is in is never also "suggested later": the tutor is already there. */
+/** Starts with the words the node shows, in the same order, so a voice user can say what they see. */
 export function roomLabel(room: Room, due = false): string {
 	const state = room.here && room.state === 'later' ? undefined : stateLabel[room.state].toLowerCase();
-	return [room.title, room.goal ? 'goal' : undefined, due ? 'ready to check' : undefined, room.here ? 'you are here' : undefined, state,
+	return [room.title, due ? 'ready to check' : undefined, room.here ? 'you are here' : undefined, room.goal ? 'goal' : undefined, state,
 		room.marks === undefined ? undefined : evidenceSentence(room.marks).toLowerCase().replace(/\.$/u, ''), room.helped ? 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }

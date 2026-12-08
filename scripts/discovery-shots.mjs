@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Walks the discovery start as a learner and saves a screenshot of each step, light and dark, phone
 // and desktop. Run against an app launched with the library on and the scripted model:
-//   SOCRATINK_SKILL_MAP=1 SOCRATINK_CURATED_MAPS=1 node .claude/skills/verify-socratink/control.mjs launch
+//   node .claude/skills/verify-socratink/control.mjs launch
 //   node scripts/discovery-shots.mjs <folder>
 // The scripted model grades by answer length, so this proves the page, the route and the map, not the grading.
 import assert from 'node:assert/strict';

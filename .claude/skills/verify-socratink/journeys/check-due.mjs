@@ -2,7 +2,6 @@
 // Feature: skill-map, come-back checks. Rooms answered on past days are seeded
 // straight into the run's database: a room whose next check has come leads the summary, its details say
 // "Ready to check" and offer "Check this room"; other answered rooms name their next check date.
-// Needs a run launched with SOCRATINK_SKILL_MAP=1.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
