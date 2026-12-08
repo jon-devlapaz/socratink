@@ -4,7 +4,8 @@ import type { RoomOpening as Opening } from '../server/room-start.ts';
 
 /** What a room begun from the library shows before the learner says anything. Code wrote all of it
  * (room-start.ts): the room, what they will be able to do, their own placement answer, a short lesson
- * when they missed the room, and one question. Nothing here speaks in the learner's name.
+ * when they missed the room or, the first time they study it, its assigned reading, and one question.
+ * Nothing here speaks in the learner's name.
  * `opening` is undefined for the moment the question is still on its way: the room shows at once. */
 export function RoomOpening({ room, opening, said, skipped, earlier = false, failed = false, onRetry }: {
 	room: { roomTitle: string; canDo: string }; opening?: Opening; said?: string; skipped?: boolean; earlier?: boolean;
@@ -21,6 +22,14 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, fai
 			<p>“{said}”</p>
 		</figure> : skipped && <p className="room-opening-said">You said you did not know this yet.</p>}
 		{opening?.lesson && <p className="room-opening-lesson">{opening.lesson}</p>}
+		{opening?.reading && <figure className="room-opening-reading">
+			<figcaption>Read first, about {opening.reading.minutes} minutes</figcaption>
+			<p className="room-opening-reading-title">
+				<a href={opening.reading.url} target="_blank" rel="noopener noreferrer">{opening.reading.title}</a>
+			</p>
+			<p className="room-opening-reading-where">{opening.reading.author}. {opening.reading.section}.</p>
+			<p className="room-opening-reading-how">Read it once, alone. Then close it and answer from memory.</p>
+		</figure>}
 		{opening && <p className="room-opening-question" id={earlier ? undefined : 'room-opening-question'}>{opening.question}</p>}
 		{!opening && failed && !earlier && <p className="room-opening-failed" role="alert">
 			The question did not load. <Button variant="ghost" className="discovery-quiet" type="button" onClick={onRetry}>Try again</Button>

@@ -4,7 +4,7 @@
 // Your maps leads with the room that has waited longest for a check, shows each map as its own cover,
 // opens a map up close to rename or archive it (nothing is deleted) and restores it. The library shelf
 // previews a curated map and adds the learner's own copy.
-// A map with no answers yet starts at its first room from up close, and the map page carries the shelf's name.
+// A map with no answers yet starts at its first room from up close, on the room's assigned reading, and the map page carries the shelf's name.
 // Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390 and 1440, light and dark.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -85,6 +85,10 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await maps.waitFor({ state: 'detached' });
 			await tab.locator('.room-opening-question').waitFor();
 			facts.started = await tab.locator('.room-opening').textContent();
+			// The first visit to a room assigns its reading: a real text, opened in a new tab (Jon 2026-12-08).
+			const reading = tab.locator('.room-opening-reading a');
+			facts.reading = { text: await reading.textContent(), href: await reading.getAttribute('href'), target: await reading.getAttribute('target') };
+			await settle();
 			await shot(tab, `${size}-3b-started`);
 		}
 
@@ -168,6 +172,9 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'an added map leaves the library shelf');
 			assert.match(facts.added, /8 rooms\. Not started yet\.Start with The agent loopOpen map/u, 'a new map starts at its first room');
 			assert.match(facts.started, /^The agent loop/u, 'Start opens the first room');
+			assert.deepEqual(facts.reading, { text: 'Building effective agents', href: 'https://www.anthropic.com/engineering/building-effective-agents', target: '_blank' },
+				'the first room opens on its assigned reading');
+			assert.match(facts.started, /Read it once, alone\. Then close it and answer from memory\./u);
 			assert.deepEqual(facts.cuesMissing, [], 'every Your maps control shows keyboard focus');
 		}
 		assert.match(facts.ready, /^Rows and columns.*· without help.*Check$/u, 'the room that waited longest leads');

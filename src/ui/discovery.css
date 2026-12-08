@@ -808,6 +808,59 @@ p.room-opening-said {
 	line-height: 1.45;
 }
 
+/* An assigned reading: a real text, named plainly, with one line on how to read it. The link is the
+ * only thing that leaves the page. No box, no stripe: space sets it apart. */
+.room-opening-reading {
+	display: grid;
+	gap: 0.25rem;
+	max-width: 60ch;
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+}
+
+.room-opening-reading figcaption,
+.room-opening-reading-how {
+	margin: 0;
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	line-height: 1.45;
+}
+
+.room-opening-reading-title {
+	margin: 0;
+	font: 400 calc(1.0625rem * var(--type-scale, 1)) / 1.4 var(--font-serif);
+	text-wrap: pretty;
+}
+
+.room-opening-reading-title a {
+	color: var(--ink);
+	text-decoration-color: var(--rule);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+
+.room-opening-reading-title a:focus-visible {
+	text-decoration-color: currentColor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.room-opening-reading-title a:hover {
+		text-decoration-color: currentColor;
+	}
+}
+
+.room-opening-reading-where {
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.45;
+	text-wrap: pretty;
+}
+
+.room-opening-reading-how {
+	margin-block-start: 0.25rem;
+}
+
 .room-opening-failed {
 	display: flex;
 	flex-wrap: wrap;
