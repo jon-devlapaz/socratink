@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hono } from 'hono';
-import { gauntletContent } from '../src/learning/gauntlet-content.ts';
+import { gauntletTopics } from '../src/learning/gauntlet-content.ts';
+
+const gauntletContent = gauntletTopics['opportunity-cost'].listeners;
 import { gauntletConversation, mountGauntletRoute } from '../src/server/gauntlet-route.ts';
 
 // Failure cases: an answer is graded by a model other than this learner's tutor; another learner's or a
@@ -34,6 +36,14 @@ test('the new question after Teach is graded against its own points', async () =
 	assert.deepEqual(await (await post({ listener: 0, again: true, answer: 'the studying' })).json(), { grade: { points: [true], misconception: false } });
 	assert.ok(prompts[0].includes(gauntletContent[0].again.text));
 	assert.ok(!prompts[0].includes(gauntletContent[0].ask.points[1]));
+});
+
+test('a topic is graded against its own questions', async () => {
+	const prompts = [];
+	const { post } = open(async (prompt) => { prompts.push(prompt); return '{"points":[true,true],"misconception":false}'; });
+	assert.deepEqual(await (await post({ topic: 'agent-loop', listener: 2, answer: 'a step limit and a done test' })).json(), { grade: { points: [true, true], misconception: false } });
+	assert.ok(prompts[0].includes(gauntletTopics['agent-loop'].listeners[2].ask.text));
+	assert.equal((await post({ topic: 'nope', listener: 0, answer: 'x' })).status, 400);
 });
 
 test('only the learner\'s own gauntlet id and a real listener answer are accepted', async () => {

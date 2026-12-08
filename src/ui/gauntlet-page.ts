@@ -1,5 +1,5 @@
 import { appConfig } from '../config/app.config.ts';
-import { gauntletContent, gauntletTopic, type PointGrade } from '../learning/gauntlet-content.ts';
+import { gauntletTopics, isGauntletTopic, type PointGrade } from '../learning/gauntlet-content.ts';
 import { gauntletStep, listeners, nextClimb, proceed, startRun, type Carry, type Move, type Run } from '../learning/gauntlet.ts';
 import { mountDictation } from './dictation.ts';
 import { requireElement } from './dom.ts';
@@ -10,6 +10,9 @@ import './gauntlet.css';
 /** The voice gauntlet page (src/learning/gauntlet.ts). The listener speaks with the browser's own voice;
  * the learner answers with the composer's dictation or by typing. Progress stays in this browser. */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => requireElement<T>(`#${id}`);
+const requested = new URLSearchParams(location.search).get('topic');
+const topic = isGauntletTopic(requested) ? requested : 'opportunity-cost';
+const gauntletContent = gauntletTopics[topic].listeners;
 const name = (index: number) => gauntletContent[index]!.who;
 const lower = (index: number) => name(index).replace(/^An? /, '').toLowerCase();
 
@@ -55,7 +58,7 @@ async function start() {
 		location.replace('/login.html');
 		return;
 	}
-	const key = `socratink-gauntlet-${user.userId}`;
+	const key = `socratink-gauntlet-${topic}-${user.userId}`;
 	const conversation = `${user.userId}:gauntlet`;
 	const form = $<HTMLFormElement>('answer');
 	const input = $<HTMLTextAreaElement>('message');
@@ -64,7 +67,7 @@ async function start() {
 	let carry = loadCarry(key);
 	let run: Run | undefined;
 	let busy = false;
-	$('topic').textContent = gauntletTopic;
+	$('topic').textContent = gauntletTopics[topic].title;
 
 	const show = (id: string, on: boolean) => { $(id).hidden = !on; };
 	function paintStones(now?: number) {
@@ -180,7 +183,7 @@ async function start() {
 		const listener = run.queue[run.at]!;
 		const grade: { grade?: PointGrade } = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversation)}/gauntlet`, {
 			method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ listener, again: run.retry, answer: text }),
+			body: JSON.stringify({ topic, listener, again: run.retry, answer: text }),
 		}).then((response) => response.ok ? response.json() as Promise<{ grade?: PointGrade }> : {}).catch(() => ({}));
 		busy = false;
 		if (!grade.grade) {

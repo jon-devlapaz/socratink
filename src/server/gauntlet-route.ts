@@ -2,7 +2,7 @@ import type { Hono } from 'hono';
 import { learnerMessageLengthError } from '../config/chat-message.ts';
 import { isTutor, type Tutor } from '../config/chat-model.ts';
 import { userIdFromConversationId } from '../config/session.ts';
-import { gauntletContent, gradeGauntletAnswer } from '../learning/gauntlet-content.ts';
+import { gauntletTopics, gradeGauntletAnswer, isGauntletTopic } from '../learning/gauntlet-content.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
 
 /** `POST <chat path>/:id/gauntlet`: grades one gauntlet answer (src/learning/gauntlet.ts) against the key
@@ -24,9 +24,10 @@ export function mountGauntletRoute(app: Hono, options: GauntletOptions) {
 		c.header('Cache-Control', 'no-store');
 		const id = c.req.param('id');
 		const owner = userIdFromConversationId(id);
-		const body = await c.req.json().catch(() => undefined) as { listener?: unknown; again?: unknown; answer?: unknown; tutor?: unknown } | undefined;
+		const body = await c.req.json().catch(() => undefined) as { topic?: unknown; listener?: unknown; again?: unknown; answer?: unknown; tutor?: unknown } | undefined;
 		if (!owner || id !== gauntletConversation(owner)) return invalid(c, 'Open the gauntlet from its own page.');
-		if (!body || typeof body !== 'object' || typeof body.listener !== 'number' || !gauntletContent[body.listener]
+		const topic = body?.topic === undefined ? 'opportunity-cost' : body.topic;
+		if (!body || typeof body !== 'object' || !isGauntletTopic(topic) || typeof body.listener !== 'number' || !gauntletTopics[topic].listeners[body.listener]
 			|| typeof body.answer !== 'string' || body.answer.trim() === '') return invalid(c, 'Answer one listener.');
 		if (body.tutor !== undefined && !isTutor(body.tutor)) return invalid(c, 'Unknown tutor.');
 		const tooLong = learnerMessageLengthError(body.answer);
@@ -34,7 +35,7 @@ export function mountGauntletRoute(app: Hono, options: GauntletOptions) {
 		const { listener, answer } = body;
 		const graded = (async () => {
 			const { complete } = await options.modelFor(id, body.tutor as Tutor | undefined);
-			return gradeGauntletAnswer(complete, listener, body.again === true, answer);
+			return gradeGauntletAnswer(complete, topic, listener, body.again === true, answer);
 		})();
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, options.gradeWithinMs ?? gradeWithinMs, undefined); });
