@@ -1,6 +1,6 @@
 # Model-written gauntlet listeners
 
-Date: 2026-12-08 | Owner: Jon | Status: planned
+Date: 2026-12-08 | Owner: Jon | Status: dropped
 
 ## Question
 Are listeners the model writes for a map room (src/learning/gauntlet-writer.ts) good enough that beating all five means the room is known, so a gold room is earned?
@@ -37,10 +37,10 @@ No run yet. Hand-written listeners were read by Jon and dogfooded (dialogue-room
 - Hard stop at: $5 for this experiment.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: lesson passed x/70, misconception failed x/70, written x/70
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 48116069548 (main bc915f9 harness, ref 409a897, gpt-6.2-sol). An earlier dispatch, 48085067440, was refused by the environment before any call.
+- Prompt hash: not recorded (prompt in src/learning/gauntlet-writer.ts at 409a897).
+- Target: lesson passed 44/70, misconception failed 69/69 written, written 69/70 (base-rate-neglect listener 2 unwritten).
+- Guards: median 9.2 s to write and round-trip one listener.
+- Misses cluster in merge-sort (4 of 5), updating (4 of 5), base-rate-neglect, rare-vs-common, judge-evidence: rooms whose questions likely ask beyond the short lesson. Not read item by item: the artifact host is blocked from the cloud session.
+- Blind read: not run. The keep rule already failed.
+- Decision and one-line reason: dropped. Lesson answers passed 44/70, under the pre-registered 63, so the written key points often ask more than the room taught; the room gauntlet does not merge in this form.
