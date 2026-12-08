@@ -86,7 +86,12 @@ would need code to tell the two apart.
    **Strong.** Code re-checks a taught idea on a later turn, without
    warning, and schedules checks on later days
    (`src/learning/check-schedule.ts`). See candidate 10 for how to order
-   them.
+   them. A miss on a check gets Teach and one more check in the same
+   sitting (rule 3). That check is marked as help (rule 5), so only the
+   next unaided check on a later day counts. Combining retrieval until
+   one right answer with spacing across days ("successive relearning")
+   raised course exam scores and long-term retention (Rawson, Dunlosky
+   and Sciartelli 2013).
 7. **No learning styles.** Match the form of teaching to the content, never
    to the learner's claimed style. Use a diagram where the idea is spatial,
    a worked example where it is a procedure, a counter-example where it is
@@ -191,6 +196,14 @@ main keeps it (see "How a teaching change lands").
   trained planning and monitoring over weeks, not one rating. Effects were
   larger when researchers, not regular teachers, ran them. The prompt also
   adds a step to every check.
+- **How hard checks should be, and how a session ends.** A session that
+  ends on a miss may make the learner less likely to come back, which
+  rule 6 needs. The often-cited "85% rule" (Wilson, Shenhav, Straccia and
+  Cohen 2019) comes from simulated learners and models, not from tests
+  with people, so it does not settle this. The voice gauntlet prototype
+  (`experiments/2026-12-08-voice-gauntlet.md`) keeps a learner climbing
+  after a missed re-check, and ends a run only on a miss in new ground.
+  That is a **product rule** until real later-day use tests it.
 - **Checks in a new setting.** A later check could put an idea in a setting
   the learner has not seen, to test transfer. It is harder to grade, so it
   waits until `pnpm north-star` is trusted.
@@ -251,6 +264,9 @@ main keeps it (see "How a teaching change lands").
   in one-to-one tutoring. *Learning and Individual Differences* 6(2). [doi:10.1016/1041-6080(94)90010-8](https://doi.org/10.1016/1041-6080%2894%2990010-8)
 - Roediger, Karpicke (2006). Test-enhanced learning. *Psychological Science*
   17(3). [doi:10.1111/j.1467-9280.2006.01693.x](https://doi.org/10.1111/j.1467-9280.2006.01693.x)
+- Rawson, Dunlosky, Sciartelli (2013). The power of successive
+  relearning: improving performance on course exams and long-term
+  retention. *Educational Psychology Review* 25(4). [doi:10.1007/s10648-013-9240-4](https://doi.org/10.1007/s10648-013-9240-4)
 - Rogowsky, Calhoun, Tallal (2015). Matching learning style to instructional
   method. *Journal of Educational Psychology*. [doi:10.1037/a0037478](https://doi.org/10.1037/a0037478)
 - Rohrer, Dedrick, Hartwig, Cheung (2020). A randomized controlled trial
@@ -267,3 +283,5 @@ main keeps it (see "How a teaching change lands").
   *Review of Educational Research* 91(5). [doi:10.3102/00346543211019105](https://doi.org/10.3102/00346543211019105)
 - Soderstrom, Bjork (2015). Learning versus performance. *Perspectives on
   Psychological Science* 10(2). [doi:10.1177/1745691615569000](https://doi.org/10.1177/1745691615569000)
+- Wilson, Shenhav, Straccia, Cohen (2019). The Eighty Five Percent Rule
+  for optimal learning. *Nature Communications* 10. [doi:10.1038/s41467-019-12552-4](https://doi.org/10.1038/s41467-019-12552-4)
