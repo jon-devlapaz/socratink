@@ -169,7 +169,8 @@ a:not(.turn-markdown a) {
 	#history-guest a,
 	.maps-primary,
 	.maps-action,
-	.maps-manage:not(.maps-icon)
+	.maps-manage:not(.maps-icon),
+	.gauntlet-button
 ):focus-visible,
 .maps-book:focus-visible .maps-title,
 .maps-question:focus-visible .maps-question-hook,

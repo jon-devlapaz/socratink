@@ -6,6 +6,7 @@ import { resolveDatabaseTarget } from './config/database.ts';
 import { createInference } from './inference/index.ts';
 import { resolveBaselineModel, resolveChatModel } from './inference/operator.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
+import { mountGauntletRoute } from './server/gauntlet-route.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
@@ -29,6 +30,8 @@ mountPlacementRoute(chat, { store: skillMap, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	return { complete: completeWith(config), model: config.modelId };
 } });
+// The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).
+mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor))) }) });
 mountBrowserBridge(chat, engine, inference.selection);
 
 export default createApp(chat, inference, skillMap, mountLibraryRoute);
