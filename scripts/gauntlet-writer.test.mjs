@@ -38,6 +38,9 @@ test('the prompt is grounded in the library lesson and key ideas, and asks as th
 	const prompt = listenerPrompt(brief, 3);
 	assert.ok(prompt.includes(brief.lesson) && prompt.includes(brief.keyIdeas[0]));
 	assert.match(prompt, /A colleague disagrees/u);
+	// Run 1 (experiments/2026-12-08-gauntlet-questions.md): points that asked past the lesson failed answers from it.
+	assert.match(prompt, /Each must be stated in the lesson or key ideas above/u);
+	assert.equal(parseListener(JSON.stringify({ ...good, ask: { text: 'Q', points: ['a', 'b', 'c'] } }), 0), undefined, 'at most 2 key points');
 	const replies = ['garbled', JSON.stringify(good)];
 	assert.equal((await writeListener(async () => replies.shift(), brief, 3)).who, 'A colleague', 'a second try after a bad shape');
 });

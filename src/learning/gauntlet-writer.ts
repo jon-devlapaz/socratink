@@ -38,11 +38,11 @@ ${grounding}
 This listener: ${listenerAsks[kind]}
 
 Rules:
-- Ask only about this room's idea${grounding ? ', and only what the lesson and key ideas support' : ''}. No trivia, names or dates.
-- Key points: 1 to 3 short statements a right answer must make. Each must be necessary; a learner who misses one has not got the idea.
+- Ask only about this room's idea${grounding ? ', and only what the lesson and key ideas above state' : ', at the level of what the learner can do'}. No trivia, names or dates.
+- Key points: 1 or 2 short statements a right answer must make. ${grounding ? 'Each must be stated in the lesson or key ideas above, in plain words; never a fact, step or term they do not give.' : 'Each must follow from what the learner can do; never a specific fact, step or term.'} A learner who knows the idea but words it differently must still meet every point.
 - The misconception is one real, common mistake about this idea.
 - Teach: two or three plain sentences that give the full answer, for after a miss.
-- Again: a new question from another angle on the same idea, with its own 1 to 3 key points.
+- Again: a new question from another angle on the same idea, with its own 1 or 2 key points under the same rule.
 - Plain words. Questions under 60 words. No markdown.
 
 Reply with JSON only:
@@ -59,7 +59,7 @@ export function parseListener(reply: string, listener: number): ListenerContent 
 		if (!field || typeof field !== 'object') return undefined;
 		const { text: asked, points } = field as { text?: unknown; points?: unknown };
 		const words = text(asked, limits.text);
-		if (!words || !Array.isArray(points) || points.length < 1 || points.length > 3) return undefined;
+		if (!words || !Array.isArray(points) || points.length < 1 || points.length > 2) return undefined;
 		const kept = points.map((point) => text(point, limits.point));
 		return kept.every(Boolean) ? { text: words, points: kept as string[] } : undefined;
 	};

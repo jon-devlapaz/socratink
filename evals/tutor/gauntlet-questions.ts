@@ -1,7 +1,7 @@
 // `node evals/tutor/gauntlet-questions.ts --live`: are model-written gauntlet listeners good enough to turn rooms gold?
 // Pre-registered in experiments/2026-12-08-gauntlet-questions.md. For every room of the two library maps outside
 // Jon's dogfood (recursion, base-rates), the writer (src/learning/gauntlet-writer.ts) writes all five listeners.
-// Round trip per listener: the model answers the first question from the room's lesson alone, and once more as a
+// Round trip per listener: the model answers the first question from what the room taught (lesson and key ideas), and once more as a
 // learner who holds the listener's misconception; the gauntlet grader grades both. The lesson answer should pass
 // and the misconception answer should fail. It also writes a blind-read sheet: 20 written listeners mixed with the
 // 5 hand-written opportunity cost listeners (outside the dogfood maps), with the key in the JSON only.
@@ -45,12 +45,16 @@ export function shuffle<T>(items: readonly T[], seed: number): T[] {
 const passes = (grade: { points: boolean[]; misconception: boolean } | undefined) =>
 	grade ? grade.points.length > 0 && grade.points.every(Boolean) && !grade.misconception : undefined;
 
-async function roundTrip(complete: Complete, brief: RoomBrief, listener: number): Promise<Omit<Row, 'map' | 'room' | 'listener'>> {
+export async function roundTrip(complete: Complete, brief: RoomBrief, listener: number): Promise<Omit<Row, 'map' | 'room' | 'listener'>> {
 	const start = Date.now();
 	const content = await writeListener(complete, brief, listener).catch(() => undefined);
 	if (!content) return { ms: Date.now() - start, problem: 'unwritten' };
-	const lessonAnswer = (await complete(`Answer this question in two to four plain sentences, as a learner who studied only this lesson and understood it. Do not add facts the lesson does not support.
-Lesson: ${JSON.stringify(brief.lesson ?? brief.canDo)}
+	// The answerer gets what the room taught, the same grounding the writer had: the lesson and key ideas when
+	// there are any (run 1 gave rooms without a lesson only the can-do line, so their misses said little).
+	const taught = [brief.lesson && `Lesson: ${JSON.stringify(brief.lesson)}`, brief.keyIdeas?.length && `Key ideas: ${JSON.stringify(brief.keyIdeas)}`,
+		`The learner can: ${JSON.stringify(brief.canDo)}`].filter(Boolean).join('\n');
+	const lessonAnswer = (await complete(`Answer this question in two to four plain sentences, as a learner who studied only what this room taught and understood it. Do not add facts it does not support.
+${taught}
 Question: ${JSON.stringify(content.ask.text)}
 Reply with the answer only.`)).trim();
 	const misconceptionAnswer = (await complete(`Answer this question in two to four plain sentences, as a learner who sincerely believes this mistake: ${JSON.stringify(content.misconception)}. Let the mistake show in your answer.
@@ -113,6 +117,10 @@ async function main() {
 		for (const row of batch) {
 			rows.push(row);
 			console.log(`${row.map}/${row.room}#${row.listener + 1}: ${row.problem ?? `lesson ${row.lessonPassed ? 'passed' : 'missed'}, misconception ${row.misconceptionFailed ? 'failed' : 'passed'}`} (${row.ms} ms)`);
+			// A miss in full, so it can be read from the job log when the artifact cannot be downloaded.
+			if (row.content && (!row.lessonPassed || !row.misconceptionFailed)) {
+				console.log(`  ${JSON.stringify({ ask: row.content.ask, misconception: row.content.misconception, lessonAnswer: row.lessonAnswer, misconceptionAnswer: row.misconceptionAnswer })}`);
+			}
 		}
 	}
 	const count = (test: (row: Row) => boolean | undefined) => rows.filter((row) => test(row) === true).length;
