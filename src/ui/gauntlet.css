@@ -68,6 +68,10 @@ body.gauntlet-page {
 	box-shadow: none;
 }
 
+.gauntlet-stones[data-gold] .gauntlet-stone.is-beaten {
+	background: var(--gold);
+}
+
 .gauntlet-stone[data-landing] {
 	animation: gauntlet-land 200ms var(--ease-out);
 }

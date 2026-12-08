@@ -338,6 +338,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				<SkillMapDialog
 					open={layer === 'map'}
 					conversationId={listedMap ?? session.conversationId}
+					userId={session.user.userId}
 					onClose={closeDialog}
 					onCloseFocus={() => {
 						if (layer !== 'journal') setListedMap(undefined);

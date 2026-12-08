@@ -6,7 +6,9 @@ name: Tutor eval
 # a gold run is compared against the baseline committed at evals/skill-map/baseline/gold.json
 # in this workflow's own checkout, when that file exists. With suite
 # skill-map-early it runs evals/tutor/skill-map-early.ts on Sol through the gateway (about
-# 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used.
+# 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used. With suite
+# gauntlet-questions it runs evals/tutor/gauntlet-questions.ts on Sol (OPENAI_API_KEY, about 350 calls) and
+# uploads the results JSON and the blind-read sheet; `compare`, `only`, `runs` and `tutor` are not used.
 # The tutor suite runs the production tutor, Sol (gpt-6.2-sol, Responses API, low effort), with the
 # OPENAI_API_KEY secret, unless `tutor` is gateway or claude (claude-sonnet-5-5 at low effort, with
 # the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the
@@ -26,7 +28,7 @@ on:
       suite:
         description: Which eval to run
         type: choice
-        options: [tutor, skill-map-gold, skill-map-early]
+        options: [tutor, skill-map-gold, skill-map-early, gauntlet-questions]
         default: tutor
       ref:
         description: Branch, tag or commit to evaluate
@@ -231,6 +233,21 @@ jobs:
           cp "$file" ../results/skill-map-early.json
           # Printed in full, so an agent can read it from the job log without the artifact.
           cat "$file"
+
+      - name: Run the gauntlet question test on the ref under test
+        if: inputs.suite == 'gauntlet-questions'
+        shell: bash
+        working-directory: candidate
+        env:
+          SOCRATINK_TUTOR_MODEL: gpt-6.2-sol
+          JON_LOCAL_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set -euo pipefail
+          node evals/tutor/gauntlet-questions.ts --live
+          mkdir -p ../results
+          cp .cache/tutor-eval/gauntlet-questions-*.json ../results/gauntlet-questions.json
+          cp .cache/tutor-eval/gauntlet-blind-read-*.md ../results/gauntlet-blind-read.md
+          node -e "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync('../results/gauntlet-questions.json','utf8')).totals))" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Summarize the gold set
         if: always() && inputs.suite == 'skill-map-gold'

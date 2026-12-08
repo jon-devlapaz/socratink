@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assignArm, gauntletStep, listeners, nextClimb, proceed, startRun } from '../src/learning/gauntlet.ts';
+import { assignArm, gauntletStep, isGold, listeners, nextClimb, proceed, startRun } from '../src/learning/gauntlet.ts';
 
 // Failure cases: a pass with a missed point or a misconception; the returner is not the oldest pass; the
 // climb skips an open listener; a miss ends the run without Teach and a new question; the answer after
@@ -84,4 +84,14 @@ test('the arm coin is stable for a room and day, and splits rooms about evenly',
 	const arms = Array.from({ length: 400 }, (_, i) => assignArm(`room-${i}`, '2026-12-22'));
 	const spoken = arms.filter((arm) => arm === 'spoken').length;
 	assert.ok(spoken > 160 && spoken < 240, `spoken ${spoken} of 400`);
+});
+
+test('gold needs all five beaten, with passes at least 12 hours apart, and a missed returner takes it away', () => {
+	const sameSitting = play({}, Array(5).fill(right), 7).run.carry;
+	assert.equal(isGold(sameSitting), false, 'all five in one sitting is not yet gold');
+	assert.equal(isGold({ 0: 1, 1: 1, 2: 1, 3: 13 * 3600e3 }), false, 'four listeners are never gold');
+	const nextDay = play(sameSitting, [right], 7 + day).run.carry;
+	assert.equal(isGold(nextDay), true, 'the returner beaten again a day later turns the room gold');
+	const missed = play(nextDay, [missSecond, right], 7 + 2 * day).run.carry;
+	assert.equal(isGold(missed), false, 'a missed returner loses its pass, and gold with it');
 });

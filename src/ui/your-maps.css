@@ -258,6 +258,11 @@
 	transition: scale 500ms var(--spring-pop), background-color 150ms var(--ease-out);
 }
 
+#maps-gauntlet {
+	min-height: 0;
+	text-decoration: none;
+}
+
 .maps-question:active {
 	scale: 0.97;
 }

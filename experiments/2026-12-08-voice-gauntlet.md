@@ -50,6 +50,15 @@ Before any run, read Jon's dogfood result for 2026-12-08 to 12-21: the share of 
 - Run rule changes from "teach and go on" to grind and climb (`src/learning/gauntlet.ts`). A run opens with the listener beaten longest ago, then climbs from the first listener not yet beaten. A miss gets Teach, then one new question from another angle (PEDAGOGY.md rule 3). That answer is help and never beats a listener (rule 5). A missed returner loses its pass and the run goes on. A miss in the climb ends the run. Both arms use this rule.
 - A basic page ships to production now at `/gauntlet`, reachable by URL only, on one hand-written topic outside the dogfood maps (opportunity cost). It keeps progress in the browser and writes nothing to the database, maps or `pnpm north-star`. This is Jon trying the feature, not an arm of this experiment: its answers count for nothing above. The flag line in Change applies to gauntlet runs on map rooms, which still wait for 2026-12-22.
 
+## Amendment 2 (2026-12-08, Jon's ask, before any run)
+- Your maps links to the gauntlet on opportunity cost, so it is no longer reachable by URL only. Nothing else in Amendment 1 changes: the agent loop topic stays URL-only, and runs still count for nothing above.
+
+## Amendment 3 (2026-12-08, Jon's word, before any run of this experiment)
+- Every named map room gets a gauntlet, and a room turns gold in that browser when all five listeners are beaten with passes at least 12 hours apart (`isGold`, gauntlet.ts). Jon chose to ship this during the 12-08 to 12-21 freeze.
+- A room's gauntlet opens only after its 1-day check: some answer at least 12 hours after the room's first (`answeredOnLaterDay`, skill-map-view.ts). So no gauntlet practice lands before the check the dogfood counts (line 19), and the dogfood score stays as pre-registered.
+- The model writes each listener when it first asks (gauntlet-writer.ts). Their quality is tested first in experiments/2026-12-08-gauntlet-questions.md; the room gauntlet merges only if that keep rule holds.
+- Runs still write no map checks, levels or north-star events, and count for nothing in this experiment.
+
 ## Result
 Fill after the run.
 - Workflow run ids:

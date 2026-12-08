@@ -90,11 +90,19 @@ const server = createServer(async (request, response) => {
 		const miss = /MISS|MISCON/.test(answer);
 		return JSON.stringify({ points: points.map(() => !miss), misconception: /MISCON/.test(answer) });
 	})();
+	// The gauntlet writer (gauntlet-writer.ts): one listener about the room named in the prompt.
+	const written = learner.startsWith('You write one question for an explain-back exercise') && (() => {
+		const room = JSON.parse(learner.match(/^Room: (.*)$/m)?.[1] ?? '"this room"');
+		const listener = learner.match(/you write listener (\d) of 5/)?.[1] ?? '?';
+		return JSON.stringify({ ask: { text: `Listener ${listener}: what is ${room}?`, points: [`States what ${room} is`] },
+			misconception: `${room} is something else`, teach: `${room} is the idea this room teaches.`,
+			again: { text: `Listener ${listener}, again: say ${room} another way.`, points: [`Restates ${room}`] } });
+	})();
 	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
 	const text = (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
 		: /\bLONG\b/.test(learner) ? long : /\bCARDJSON\b/.test(learner) ? cardJson
 		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice
-		: gauntlet ? gauntlet
+		: gauntlet ? gauntlet : written ? written
 		: typeof placed === 'string' ? JSON.stringify({ result: placed.length < 30 ? 'wrong' : placed.length < 80 ? 'partial' : 'correct' })
 		: replies[(calls - 1) % replies.length];
 	const id = `scripted_${calls}`;

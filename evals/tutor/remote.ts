@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval
@@ -14,7 +14,7 @@ import { parseRuns } from './ci.ts';
 export const workflowFile = 'tutor-eval.yml';
 /** The workflow's `suite` choices: the tutor behaviour eval, the skill map gold set, or the early map test
  * (the last two ignore --only and --runs). */
-const suites = ['tutor', 'skill-map-gold', 'skill-map-early'];
+const suites = ['tutor', 'skill-map-gold', 'skill-map-early', 'gauntlet-questions'];
 const tutors = ['sol', 'gateway', 'claude'];
 
 export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string; tutor?: string; compareTutor?: string; learner?: string };
@@ -102,7 +102,8 @@ async function main() {
 	if (!run) throw new Error('The run did not appear. Open the Actions tab and look for "Tutor eval".');
 	console.log(`Started: ${run.url}`);
 	console.log(`Evaluating ${options.ref}${options.compare ? ` against ${options.compare}` : ''}, `
-		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': 'the skill map gold set, 3 repeats.' }[options.suite]
+		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': 'the skill map gold set, 3 repeats.',
+			'gauntlet-questions': 'the gauntlet question test, about 350 calls.' }[options.suite]
 			?? 'the early map test, about 64 calls.'));
 	console.log('It waits for approval in the tutor-eval environment: open the link and choose "Review deployments", then "Approve and deploy".');
 	if (values['no-wait']) return;

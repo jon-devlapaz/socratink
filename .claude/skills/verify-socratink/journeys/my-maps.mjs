@@ -157,6 +157,19 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		await shot(tab, `${size}-7-check-opens-map`);
 		await tab.keyboard.press('Escape');
 
+		// The gauntlet's way in (Jon 2026-12-08): the topic outside the dogfood maps, last on the shelf before Archived.
+		await openYourMaps();
+		const gauntlet = maps.locator('#maps-gauntlet');
+		await gauntlet.scrollIntoViewIfNeeded();
+		facts.gauntletLink = await gauntlet.textContent();
+		await shot(tab, `${size}-8-gauntlet-link`);
+		await gauntlet.click();
+		await tab.waitForURL(/\/gauntlet(\.html)?\?topic=opportunity-cost$/u);
+		await tab.locator('#topic', { hasText: 'Opportunity cost' }).waitFor();
+		await tab.locator('#begin:not([disabled])').waitFor();
+		facts.gauntletOpens = await tab.locator('#topic').textContent();
+		await shot(tab, `${size}-9-gauntlet-open`);
+
 		record(size, facts);
 		if (library) {
 			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
@@ -187,5 +200,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		assert.equal(facts.checkOpens, 'Ready to check', 'Check opens the map on the ready room');
 		assert.equal(facts.mapPageTitle, 'Joins, my way', 'the map page carries the shelf name');
 		assert.deepEqual(facts.mapCuesMissing, [], 'every map page control shows keyboard focus');
+		assert.equal(facts.gauntletLink, 'Explain one idea to five listeners.Opportunity cost · speak or type');
+		assert.equal(facts.gauntletOpens, 'Opportunity cost', 'the link opens the gauntlet on its topic');
 	}
 });

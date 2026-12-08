@@ -1,6 +1,8 @@
 import { appConfig } from '../config/app.config.ts';
-import { gauntletTopics, isGauntletTopic, type PointGrade } from '../learning/gauntlet-content.ts';
-import { gauntletStep, listeners, nextClimb, proceed, startRun, type Carry, type Move, type Run } from '../learning/gauntlet.ts';
+import { gauntletTopics, isGauntletTopic, type ListenerContent, type PointGrade } from '../learning/gauntlet-content.ts';
+import { listenerNames } from '../learning/gauntlet-writer.ts';
+import { gauntletStep, isGold, listeners, nextClimb, proceed, startRun, type Move, type Run } from '../learning/gauntlet.ts';
+import { gauntletKey, loadCarry } from './gauntlet-carry.ts';
 import { mountDictation } from './dictation.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
@@ -11,21 +13,15 @@ import './gauntlet.css';
 /** The voice gauntlet page (src/learning/gauntlet.ts). The listener speaks with the browser's own voice;
  * the learner answers with the composer's dictation or by typing. Progress stays in this browser. */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => requireElement<T>(`#${id}`);
-const requested = new URLSearchParams(location.search).get('topic');
+const params = new URLSearchParams(location.search);
+const requested = params.get('topic');
 const topic = isGauntletTopic(requested) ? requested : 'opportunity-cost';
-const gauntletContent = gauntletTopics[topic].listeners;
-const name = (index: number) => gauntletContent[index]!.who;
+/** A map room's gauntlet (`?map=<map conversation>&room=<room id>&title=<room name>`): the model writes each
+ * listener when it first asks (gauntlet-writer.ts), and this browser keeps it so later runs ask the same. */
+const mapRoom = params.get('map') && params.get('room') ? { map: params.get('map')!, room: params.get('room')!, title: params.get('title') ?? 'This room' } : undefined;
+const fixedContent: readonly ListenerContent[] | undefined = mapRoom ? undefined : gauntletTopics[topic].listeners;
+const name = (index: number) => listenerNames[index]!;
 const lower = (index: number) => name(index).replace(/^An? /, '').toLowerCase();
-
-function loadCarry(key: string): Carry {
-	try {
-		const value = JSON.parse(localStorage.getItem(key) ?? '{}') as unknown;
-		if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-		return Object.fromEntries(Object.entries(value).filter(([index, at]) => gauntletContent[Number(index)] && typeof at === 'number')) as Carry;
-	} catch {
-		return {};
-	}
-}
 
 function speak(text: string): Promise<void> {
 	const voice = window.speechSynthesis;
@@ -59,7 +55,28 @@ async function start() {
 		location.replace('/login.html');
 		return;
 	}
-	const key = `socratink-gauntlet-${topic}-${user.userId}`;
+	const key = gauntletKey(mapRoom ? `${mapRoom.map}:${mapRoom.room}` : topic, user.userId);
+	const questionsKey = mapRoom && `socratink-gauntlet-q-${mapRoom.map}:${mapRoom.room}-${user.userId}`;
+	type Written = { version?: number; listeners: Record<number, ListenerContent> };
+	let written: Written = { listeners: {} };
+	try { if (questionsKey) written = { listeners: {}, ...JSON.parse(localStorage.getItem(questionsKey) ?? '{}') as Partial<Written> }; } catch { /* starts empty */ }
+	const contentOf = (index: number) => fixedContent ? fixedContent[index] : written.listeners[index];
+	/** The listener's questions: hand-written, kept in this browser, or written now. Undefined when writing failed. */
+	async function ensureContent(index: number): Promise<ListenerContent | undefined> {
+		const known = contentOf(index);
+		if (known || !mapRoom || !questionsKey) return known;
+		type Reply = { listener?: ListenerContent; version?: number };
+		const reply: Reply = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(mapRoom.map)}/gauntlet/listener`, {
+			method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ room: mapRoom.room, listener: index }),
+		}).then((response) => response.ok ? response.json() as Promise<Reply> : {}).catch(() => ({}));
+		if (!reply.listener) return undefined;
+		// A re-drawn map may change the room: questions written for an older version are dropped.
+		if (written.version !== reply.version) written = { version: reply.version, listeners: {} };
+		written.listeners[index] = reply.listener;
+		try { localStorage.setItem(questionsKey, JSON.stringify(written)); } catch { /* private mode: written again next visit */ }
+		return reply.listener;
+	}
 	const conversation = `${user.userId}:gauntlet`;
 	const form = $<HTMLFormElement>('answer');
 	const input = $<HTMLTextAreaElement>('message');
@@ -69,7 +86,7 @@ async function start() {
 	let run: Run | undefined;
 	let busy = false;
 	$<HTMLImageElement>('wordmark').src = wordmark;
-	$('topic').textContent = gauntletTopics[topic].title;
+	$('topic').textContent = mapRoom ? mapRoom.title : gauntletTopics[topic].title;
 
 	/** Shows or hides a part. A part that appears arrives (gauntlet.css `[data-in]`), as a discovery question does. */
 	const show = (id: string, on: boolean) => {
@@ -84,6 +101,8 @@ async function start() {
 	let painted = new Set<number>();
 	function paintStones(now?: number) {
 		const beatenNow = new Set(listeners.map((_, index) => index).filter((index) => typeof carry[index] === 'number'));
+		$('stones').toggleAttribute('data-gold', isGold(carry));
+		$('stones').setAttribute('aria-label', isGold(carry) ? 'Five listeners, gold' : 'Five listeners');
 		$('stones').replaceChildren(...listeners.map((_, index) => {
 			const stone = document.createElement('span');
 			stone.className = `gauntlet-stone${index === now ? ' is-now' : beatenNow.has(index) ? ' is-beaten' : ''}`;
@@ -97,7 +116,8 @@ async function start() {
 		const next = nextClimb(carry);
 		const any = listeners.some((_, index) => typeof carry[index] === 'number');
 		$('intro-note').textContent = !any ? 'Start with the child.'
-			: next < 0 ? 'All five follow you. A run is one returning listener.' : `A listener returns first, then the climb starts at the ${lower(next)}.`;
+			: isGold(carry) ? 'Gold. A run is one returning listener.'
+			: next < 0 ? 'All five follow you. One returns on a later day for gold.' : `A listener returns first, then the climb starts at the ${lower(next)}.`;
 	}
 	function nextRow(...buttons: HTMLButtonElement[]) {
 		$('next').replaceChildren(...buttons);
@@ -111,13 +131,20 @@ async function start() {
 	async function play(move: Move) {
 		if (!run) return;
 		if (move.kind === 'ask') {
-			const content = gauntletContent[move.listener]!;
-			const question = move.retry ? content.again.text : content.ask.text;
+			const who = name(move.listener);
 			show('intro', false); show('result', false); show('next', false); show('answer', false); show('ask', false); show('ask', true);
-			$('who').textContent = move.retry ? `${content.who} asks again` : move.returning ? `${content.who} returns` : `${content.who} asks`;
+			$('who').textContent = move.retry ? `${who} asks again` : move.returning ? `${who} returns` : `${who} asks`;
+			paintStones(move.listener);
+			if (!contentOf(move.listener)) $('question').textContent = 'Writing the question…';
+			const content = await ensureContent(move.listener);
+			if (!content) {
+				$('question').textContent = 'The question could not be written. Nothing changed.';
+				const asked = move;
+				return nextRow(button('Try again', true, () => void play(asked)));
+			}
+			const question = move.retry ? content.again.text : content.ask.text;
 			$('question').textContent = question;
 			input.value = '';
-			paintStones(move.listener);
 			$('orb').classList.replace('is-quiet', 'is-speaking');
 			await speak(question);
 			$('orb').classList.replace('is-speaking', 'is-quiet');
@@ -137,7 +164,7 @@ async function start() {
 			return nextRow(proceedButton(move.last ? 'Finish' : 'Next listener'));
 		}
 		if (move.kind === 'teach') {
-			const content = gauntletContent[move.listener]!;
+			const content = contentOf(move.listener)!;
 			const taught = move;
 			const missed = content.ask.points.filter((_, index) => taught.missed.includes(index));
 			const box = $('result');
@@ -201,7 +228,8 @@ async function start() {
 		const listener = run.queue[run.at]!;
 		const grade: { grade?: PointGrade } = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversation)}/gauntlet`, {
 			method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ topic, listener, again: run.retry, answer: text }),
+			body: JSON.stringify(mapRoom ? { listener, answer: text, question: { ...(run.retry ? contentOf(listener)!.again : contentOf(listener)!.ask),
+				misconception: contentOf(listener)!.misconception } } : { topic, listener, again: run.retry, answer: text }),
 		}).then((response) => response.ok ? response.json() as Promise<{ grade?: PointGrade }> : {}).catch(() => ({}));
 		busy = false;
 		if (!grade.grade) {
@@ -224,9 +252,11 @@ async function start() {
 		show('ask', false); show('answer', false); show('result', false);
 		paintStones();
 		const box = $('end');
-		const heading = document.createElement('p');
+		// The intro's heading is hidden by now, so the end carries the page's one h1 (axe page-has-heading-one).
+		const heading = document.createElement('h1');
 		heading.className = 'gauntlet-q';
-		heading.textContent = next < 0 ? 'All five follow you. One returns on a later day.' : `Tomorrow’s climb starts with the ${lower(next)}.`;
+		heading.textContent = isGold(carry) ? 'Gold. All five follow you, on more than one day.'
+			: next < 0 ? 'All five follow you. One returns on a later day for gold.' : `Tomorrow’s climb starts with the ${lower(next)}.`;
 		const rows = (run?.verdicts ?? []).map((verdict) => {
 			const row = document.createElement('p');
 			row.className = 'gauntlet-end-row';

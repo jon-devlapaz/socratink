@@ -190,6 +190,30 @@
 	transform: rotate(45deg);
 }
 
+/* Gold (gauntlet.ts isGold): all five listeners beaten, on more than one day. It wins over every other state. */
+/* A coin: a gold ring around a gold face, so it never reads as the filled "Had help" dot. */
+[data-gold] .skill-map-node,
+[data-room][data-gold] .skill-map-node {
+	border: 2px solid var(--gold);
+	background: var(--gold);
+}
+
+/* A due room keeps its ring: the check comes first. */
+[data-gold]:not([data-due]) .skill-map-node {
+	box-shadow: inset 0 0 0 2px var(--paper);
+}
+
+/* Gold as a dot beside the word: gold text on paper is too faint to read. */
+#skill-map-gauntlet-state[data-gold] > span::before {
+	content: '';
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	margin-inline-end: 0.4rem;
+	border-radius: 50%;
+	background: var(--gold);
+}
+
 [data-room='open'] .skill-map-node {
 	border: 2px solid var(--accent);
 }

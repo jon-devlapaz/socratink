@@ -26,7 +26,7 @@ test('the workflow inputs are separate arguments, bounded and checked before any
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '9' }), /1 to 5/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'main', compare: 'main', only: 'all', runs: '3' }), /must differ/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: ' ', compare: '', only: 'all', runs: '3' }), /--ref/);
-	assert.throws(() => dispatchArgs({ suite: 'gold', ref: 'fix', compare: '', only: 'all', runs: '3' }), /--suite must be one of: tutor, skill-map-gold, skill-map-early/);
+	assert.throws(() => dispatchArgs({ suite: 'gold', ref: 'fix', compare: '', only: 'all', runs: '3' }), /--suite must be one of: tutor, skill-map-gold, skill-map-early, gauntlet-questions/);
 });
 
 test('a ref must be on GitHub, and the check says what to do when it cannot tell', () => {
