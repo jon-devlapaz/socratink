@@ -17,7 +17,11 @@ export function HomeDrawer() {
 		if (!open) return () => document.body.classList.remove('home-drawer-open');
 		// A tap off the drawer puts it away, as a tap on the page does for any sheet; the words stay in the box.
 		const away = (event: globalThis.PointerEvent) => {
-			if (event.target instanceof Node && !handle.current?.closest('.dock')?.contains(event.target)) setOpen(false);
+			const dock = handle.current?.closest('.dock');
+			if (!(event.target instanceof Node) || dock?.contains(event.target)) return;
+			// A shut drawer holds no caret, or the next focus event inside it would open it again.
+			if (document.activeElement instanceof HTMLElement && dock?.contains(document.activeElement)) document.activeElement.blur();
+			setOpen(false);
 		};
 		document.addEventListener('pointerdown', away);
 		return () => { document.removeEventListener('pointerdown', away); document.body.classList.remove('home-drawer-open'); };
