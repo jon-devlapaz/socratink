@@ -249,7 +249,22 @@ const fields = ['roomId', 'result', 'aided', 'unprompted', 'kind', 'misconceptio
 type Field = typeof fields[number];
 type Tally = { agree: number; total: number };
 
+/** The fields a placement can disagree on. In the app the map drafter, not the grader, records
+ * diagnostic answers, and it sets only room and result (skill-map-judge.ts); kind, help, prompting and
+ * misconception are fixed there, so the grader's guess at them is not scored. */
+const placementFields: readonly Field[] = ['roomId', 'result'];
+const scores = (gold: Answer, field: Field) => gold.kind !== 'placement' || placementFields.includes(field);
+
+/** A judged diagnostic answer as the app stores it: a placement check, as the drafter records it.
+ * The gold run seeds the map, so the grader sees these answers, and its reply has no placement kind. */
+function asPlacement(judgment: Judgment): Judgment {
+	if (!judgment.check) return judgment;
+	const { misconception: _misconception, helpRoomId: _helpRoomId, seenHelp: _seenHelp, ...check } = judgment.check;
+	return { ...judgment, check: { ...check, kind: 'placement', unprompted: false, aided: false } };
+}
+
 function agrees(gold: Answer, check: Check, field: Field): boolean {
+	if (!scores(gold, field)) return true;
 	if (field === 'roomId') return [gold.roomId, ...gold.alsoOk ?? []].includes(check.roomId);
 	if (field === 'misconception') return Boolean(gold.misconception) === Boolean(check.misconception);
 	return gold[field] === check[field];
@@ -261,12 +276,12 @@ function bucketOf(gold: Gold, judgment: Judgment): Bucket | undefined {
 	if (!gold.answer) return check ? 'non-answer graded' : judgment.outcome === 'failed' ? 'invalid reply' : undefined;
 	if (!check) return judgment.outcome === 'failed' ? 'invalid reply' : 'answer skipped';
 	if (check.result === 'correct' && gold.result !== 'correct') return 'false credit';
-	if (gold.aided && !check.aided) return 'hint not counted';
+	if (gold.aided && !check.aided && scores(gold, 'aided')) return 'hint not counted';
 	if (check.result !== gold.result) return 'wrong result';
 	if (!agrees(gold, check, 'roomId')) return 'wrong room';
-	if (check.unprompted !== gold.unprompted) return 'unprompted wrong';
-	if (check.kind !== gold.kind) return 'kind wrong';
-	if (check.aided !== gold.aided) return 'help invented';
+	if (!agrees(gold, check, 'unprompted')) return 'unprompted wrong';
+	if (!agrees(gold, check, 'kind')) return 'kind wrong';
+	if (!agrees(gold, check, 'aided')) return 'help invented';
 	if (!agrees(gold, check, 'misconception')) return 'misconception wrong';
 	return undefined;
 }
@@ -298,7 +313,7 @@ type GoldReport = {
 export async function gradeGold(complete: Complete, conversations: readonly GoldConversation[], times = repeats): Promise<GoldReport> {
 	const runs = await Promise.all(Array.from({ length: times }, () => Promise.all(conversations.map((conversation) => judgeConversation(complete, conversation)))));
 	const items = conversations.flatMap((conversation, c) => learnerTurns(conversation).map((turn, ordinal): GoldItem => {
-		const judgments = runs.map((run) => run[c]![ordinal]!);
+		const judgments = runs.map((run) => run[c]![ordinal]!).map((judgment) => turn.gold.answer && turn.gold.kind === 'placement' ? asPlacement(judgment) : judgment);
 		const majority = majorityOf(judgments);
 		const bucket = bucketOf(turn.gold, majority);
 		return { id: `${conversation.id}#${ordinal + 1}`, conversation: conversation.id, turn: ordinal + 1, text: turn.text, gold: turn.gold,
@@ -320,8 +335,10 @@ export async function gradeGold(complete: Complete, conversations: readonly Gold
 			right: items.filter((item) => !item.bucket).length,
 			flipped: items.filter((item) => item.flipped).length,
 			skip: tally(items.filter((item) => item.gold.answer === (item.majority.outcome === 'recorded')).length, items.length),
-			fields: Object.fromEntries(fields.map((field) => [field, tally(answered.filter(({ gold, check }) => agrees(gold, check, field)).length,
-				answered.length)])) as Record<Field, Tally>,
+			fields: Object.fromEntries(fields.map((field) => {
+				const scored = answered.filter(({ gold }) => scores(gold, field));
+				return [field, tally(scored.filter(({ gold, check }) => agrees(gold, check, field)).length, scored.length)];
+			})) as Record<Field, Tally>,
 			buckets: Object.fromEntries(buckets.map((bucket) => [bucket, items.filter((item) => item.bucket === bucket).length])) as Record<Bucket, number>,
 			levels: { rooms: rooms.length, differ: rooms.filter((room) => room.gold !== room.judge).length },
 		},
