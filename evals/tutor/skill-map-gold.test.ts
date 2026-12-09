@@ -69,12 +69,36 @@ test('a judge that echoes the gold labels scores every item right', async () => 
 	assert.equal(report.summary.flipped, 0);
 	assert.deepEqual(report.summary.skip, { agree: report.summary.items, total: report.summary.items });
 	const answers = learnerGolds(conversations).filter(({ gold }) => gold.answer).length;
-	for (const [field, tally] of Object.entries(report.summary.fields)) assert.deepEqual(tally, { agree: answers, total: answers }, field);
+	const placements = learnerGolds(conversations).filter(({ gold }) => gold.answer && gold.kind === 'placement').length;
+	for (const [field, tally] of Object.entries(report.summary.fields)) {
+		const total = field === 'roomId' || field === 'result' ? answers : answers - placements;
+		assert.deepEqual(tally, { agree: total, total }, field);
+	}
 	assert.ok(Object.values(report.summary.buckets).every((count) => count === 0));
 	// "I don't know" never lowers a level (plan decision 3), so the echo's levels match gold exactly.
 	const differ = report.levels.flatMap(({ conversation, rooms }) => rooms.filter((room) => room.gold !== room.judge).map((room) => `${conversation} ${room.roomId}`));
 	assert.deepEqual(differ, [], 'levels from the echoed labels match the gold levels');
 	assert.ok(report.levels.some(({ rooms }) => rooms.some((room) => room.gold > 0)), 'the gold replay moves levels');
+});
+
+test('a diagnostic answer is scored as the placement the app stores, so the grader is not marked wrong on kind', async () => {
+	// The grader's prompt has no placement kind, and in the app the map drafter records diagnostic answers.
+	// A judge right on room and result but guessing the rest scores right, and levels match the gold replay.
+	const report = await gradeGold(async (prompt) => {
+		const gold = turnOf(prompt).gold;
+		if (!gold.answer || gold.kind !== 'placement') return echo(prompt);
+		return JSON.stringify({ roomId: gold.roomId, kind: 'recall', unprompted: !gold.unprompted, aided: false, result: gold.result,
+			...(gold.reasoned === undefined ? {} : { reasoned: gold.reasoned }), ...(gold.result === 'correct' ? {} : { misconception: 'A guess' }),
+			...helpRoom(prompt, gold.roomId) });
+	}, conversations, 1);
+	assert.ok(learnerGolds(conversations).some(({ gold }) => gold.answer && gold.kind === 'placement'), 'gold has diagnostic answers');
+	assert.equal(report.summary.right, report.summary.items);
+	const differ = report.levels.flatMap(({ conversation, rooms }) => rooms.filter((room) => room.gold !== room.judge).map((room) => `${conversation} ${room.roomId}`));
+	assert.deepEqual(differ, []);
+	const placements = learnerGolds(conversations).filter(({ gold }) => gold.answer && gold.kind === 'placement').length;
+	const answers = learnerGolds(conversations).filter(({ gold }) => gold.answer).length;
+	assert.equal(report.summary.fields.kind.total, answers - placements, 'kind is scored only where the grader chooses it');
+	assert.equal(report.summary.fields.result.total, answers);
 });
 
 test('a judge that grades everything correct shows false credit and graded non-answers', async () => {
