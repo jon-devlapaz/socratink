@@ -173,8 +173,10 @@ test('the composer waits in a drawer at the foot of Home, and still starts any t
 	// A tap off the drawer puts it away too, and keeps what was typed.
 	await drawer.click();
 	await field.fill('tides');
-	await page.mouse.click(195, 120);
-	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	const paper = page.locator('.discovery-library h1');
+	await paper.click();
+	const state = () => page.evaluate(() => ({ active: document.activeElement?.outerHTML.slice(0, 80), open: document.body.classList.contains('home-drawer-open') }));
+	await expect(drawer, JSON.stringify(await state())).toHaveAttribute('aria-expanded', 'false');
 	await expect(field).toHaveValue('tides');
 	await field.fill('');
 	await drawer.focus();
