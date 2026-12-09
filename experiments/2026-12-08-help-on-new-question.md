@@ -1,6 +1,6 @@
 # Grade help on the new question
 
-Date: 2026-12-08 | Owner: Jon | Status: run 1 not kept; run 2 provisional keep
+Date: 2026-12-08 | Owner: Jon | Status: run 1 not kept; run 2 kept
 
 ## Question
 Does the grader stop marking answers "with help" when the tutor's reply only confirmed the last answer, and still mark help after a correction?
@@ -63,3 +63,4 @@ Jon chose to rerun with items closer to Sol's real feedback.
 - Target, candidate: #3 "unprompted wrong" (flipped), #5 right, #6 "wrong room" (flipped). The log names only the first miss per item, so aided on #3 and #6 is not visible. The candidate's one aided miss in 25 is somewhere in the hidden items.
 - Guards: no item that the base judged right turned wrong on the candidate. The only items listed on the candidate side alone (bread#6, feedback-02#2) are majority right.
 - Decision: provisional keep. The bug reproduces on the base, help after a correction still counts, no guard dropped, and aided errors fell from 4 to 1. Final once the per-item aided on feedback-02 #3 and #6 is read from the run's step summary or results file.
+- Step summary (pasted by Jon 2026-12-09): fixed gold-bread-01#5 and gold-feedback-01#3, broken none. Gates pass: false credit 1 vs 1, non-answers graded 0 vs 0, fixed minus broken 2, rooms with a different level 7 vs 7. The summary does not list aided per item, so feedback-02 #3 and #6 stay unread on that field. Decision: keep on the workflow's gates and the aided total (4 errors to 1), with that gap stated.
