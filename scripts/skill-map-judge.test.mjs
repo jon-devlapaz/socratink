@@ -282,3 +282,19 @@ test('code stamps its own view of help: a long unmarked explanation is help even
 	assert.equal(checks.find((each) => each.kind === 'placement').seenHelp, undefined, 'a diagnostic answer is never counted as help taken');
 	await store.close();
 });
+
+test('a long confirmation of a right answer does not count as help; a long correction of a miss does', async () => {
+	const confirm = `Yes. ${'You named the input where the function answers without calling itself again. '.repeat(5)}\n\nWhat does factorial(2) return?`;
+	const after = async (result) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result }));
+		await judge(store, model, snapshot(opener, diagnostic), '2');
+		await judge(store, model, snapshot(opener, diagnostic, ['It stops at 1.', confirm]), '3');
+		await judge(store, model, snapshot(opener, diagnostic, ['It stops at 1.', confirm], ['It returns 2.', 'Good. Next?']), '4');
+		const [check] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
+		await store.close();
+		return check.seenHelp;
+	};
+	assert.equal(await after('correct'), false, 'confirming a right answer is not help, so the due-check ladder keeps its rung');
+	assert.equal(await after('wrong'), true, 'after a miss the opening paragraph is a correction, which is help');
+});

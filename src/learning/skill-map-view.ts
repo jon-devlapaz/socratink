@@ -12,6 +12,7 @@ export type Mark = 'own' | 'partly' | 'helped' | 'notYet';
 type RoomView = {
 	id: string;
 	goal: boolean;
+	/** `later`: its doors are not open yet and the learner has not answered in it. */
 	state: 'cleared' | 'open' | 'later' | 'fogged';
 	here: boolean;
 	/** On the learner's trail: a room they answered a question in. */
@@ -79,7 +80,8 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 	const rooms = derived.rooms.map((room): RoomView => {
 		// A room the learner already answered in, or chose to begin in, is no longer fog to them, even if it opened nothing.
 		const fogged = room.fogged && !visited.has(room.id) && room.id !== hereId;
-		const state = room.cleared ? 'cleared' : room.open ? 'open' : fogged ? 'fogged' : 'later';
+		// "Suggested later" is only for rooms with no answers yet: a room the learner already answered in is open to them (#392).
+		const state = room.cleared ? 'cleared' : room.open || visited.has(room.id) ? 'open' : fogged ? 'fogged' : 'later';
 		const shared = { id: room.id, goal: room.goal, state, here: hereId === room.id,
 			visited: visited.has(room.id), helped: room.helped } as const;
 		// The goal stays named: the learner should always see where the way leads.
