@@ -1,6 +1,6 @@
 # Grade help on the new question
 
-Date: 2026-12-08 | Owner: Jon | Status: run 1 not kept; run 2 kept
+Date: 2026-12-08 | Owner: Jon | Status: run 1 not kept; run 2 kept; run 3 (Sol) kept
 
 ## Question
 Does the grader stop marking answers "with help" when the tutor's reply only confirmed the last answer, and still mark help after a correction?
@@ -69,3 +69,11 @@ Jon chose to rerun with items closer to Sol's real feedback.
 Jon chose a Sol check before merge. Same refs as run 2 (dc30767 vs 94e84bf), `--grader sol` (gpt-6.2-sol, the prod grader for Tutor A). Run 48219736511.
 - Keep (merge-ready) if: the workflow's gates pass (broken 0, fixed minus broken >= 2 or no new misses), candidate aided agreement >= base, and gold-feedback-02#5 stays right (help after a correction still counts).
 - Hold if: any guard item turns wrong on the candidate, or candidate aided agreement falls below base. If Sol's base already shows no invented help, record it: the fix is then mimo-only on gold, and the merge question goes back to Jon.
+
+## Run 3 result (Sol)
+- Run 48219736511, grader gpt-6.2-sol on both sides.
+- Aided agreement: base 17/24, candidate 20/24. Result 24/24 both. Room 23/24 both. Items right: base 16/32, candidate 19/32. Flips across repeats: base 6, candidate 5 (mimo runs: 11 to 14).
+- "Help invented" (first miss shown): base on bread#4, bread#5, feedback-01#3, feedback-01#6; candidate on bread#4, feedback-01#6 only. So on Sol the old prompt invents help on the confirming feedback-01#3, and the new prompt fixes it.
+- gold-feedback-02#5 (help after a correction) right on both. feedback-02#3 shows "unprompted wrong" on both, so aided there stays hidden.
+- Guards: no item turned wrong on the candidate in result, room or aided. bread#7 went from right to "kind wrong" (kind is not a guard field).
+- Decision: keep. Gates of the run 3 rule pass: candidate aided >= base, #5 holds, no guard drop.
