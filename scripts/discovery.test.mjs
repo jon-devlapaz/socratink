@@ -114,7 +114,7 @@ test('with curated maps off, Home is the plain composer', async (t) => {
 	const { page } = await openApp(t, { library: false });
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
 	await expect(page.getByRole('list', { name: 'Ways to start' })).toBeVisible();
-	assert.equal(await page.locator('.discovery, .discovery-own').count(), 0);
+	assert.equal(await page.locator('.discovery, .home-drawer').count(), 0);
 	assert.equal(await page.locator('#message').getAttribute('placeholder'), 'e.g. recursion, or why tides happen');
 });
 
@@ -155,14 +155,32 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 	await expect(page.getByRole('heading', { level: 1, name: 'Why can a positive test still mean you are probably fine?' })).toBeFocused();
 });
 
-test('the composer under the cards still starts any topic', async (t) => {
-	const { page, posts } = await openApp(t);
-	await expect(page.getByText('Or name your own')).toBeVisible();
-	const field = page.getByRole('textbox', { name: /Or name your own/ });
+test('the composer waits in a drawer at the foot of Home, and still starts any topic', async (t) => {
+	const { page, posts } = await openApp(t, { motion: true });
+	const drawer = page.getByRole('button', { name: 'Or name your own' });
+	const field = page.locator('#message');
+	// Shut: the handle shows at the foot, the box is below the screen.
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect(drawer).toBeInViewport({ ratio: 1 });
+	await expect.poll(async () => (await field.boundingBox()).y).toBeGreaterThanOrEqual(844);
+	// A tap opens it with the caret in the box.
+	await drawer.click();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(field).toBeFocused();
+	await expect(field).toBeInViewport({ ratio: 1 });
+	// Escape on an empty box shuts it and gives focus back to the handle.
+	await page.keyboard.press('Escape');
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect(drawer).toBeFocused();
+	// Tab into the box opens it too, so it is never typed into unseen.
+	await page.keyboard.press('Tab');
+	await expect(field).toBeFocused();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
 	assert.equal(await field.evaluate((input) => getComputedStyle(input).fontSize), '16px');
 	await field.fill('Why do tides happen?');
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 	await expect(page.locator('.discovery')).toBeHidden();
+	await expect(drawer).toBeHidden();
 	assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
 });
 

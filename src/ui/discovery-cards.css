@@ -57,7 +57,7 @@
 	border-radius: 6px;
 	color: var(--ink);
 	background: var(--paper);
-	box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent), 0 14px 28px -14px color-mix(in srgb, var(--ink) 28%, transparent);
+	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 14px 28px -14px color-mix(in srgb, black 22%, transparent);
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
@@ -73,7 +73,7 @@
 @media (hover: hover) and (pointer: fine) {
 	.discovery-card:hover {
 		translate: 0 -3px;
-		box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent), 0 20px 32px -16px color-mix(in srgb, var(--ink) 32%, transparent);
+		box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 20px 32px -16px color-mix(in srgb, black 26%, transparent);
 	}
 }
 
@@ -249,4 +249,87 @@
 
 .discovery-pager i[data-on] {
 	background: var(--ink);
+}
+
+/* The composer as a desk drawer at the foot of Home (home-drawer.tsx): shut, only its grab bar and
+ * label show, as the menu's bar shows at the top; open, the composer rides up under them. */
+.conversation-empty.discovery-on:not(.discovery-deep) .home-drawer {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 2.75rem;
+	padding: 0.875rem 0 0;
+	border: 0;
+	color: var(--quiet);
+	background: transparent;
+	font: inherit;
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	text-align: center;
+	cursor: grab;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.home-drawer::before {
+	position: absolute;
+	top: 0.25rem;
+	left: 50%;
+	width: var(--grab-bar-width);
+	height: var(--grab-bar-height);
+	border-radius: 1rem;
+	background: var(--muted);
+	opacity: 0.7;
+	content: '';
+	translate: -50% 0;
+	transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+
+.home-drawer:focus-visible {
+	outline: none;
+	color: var(--ink);
+}
+
+.home-drawer:focus-visible::before,
+.home-drawer:active::before {
+	background: var(--ink);
+	opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.home-drawer:hover {
+		color: var(--ink);
+	}
+
+	.home-drawer:hover::before {
+		background: var(--ink);
+		opacity: 1;
+	}
+}
+
+.home-drawer-open .home-drawer {
+	margin-bottom: 0.25rem;
+}
+
+/* The drawer slides at the page's foot instead of standing in the column under the cards (intro.css).
+ * Open, it is a tray of paper over the page; shut, it sinks until only the handle stands above the foot. */
+body.conversation-empty.discovery-on:not(.discovery-deep) .dock {
+	position: fixed;
+	background: var(--paper);
+	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
+}
+
+body.conversation-empty.discovery-on:not(.discovery-deep):not(.home-drawer-open) .dock {
+	transform: translateY(calc(100% - 2.75rem - env(safe-area-inset-bottom, 0px)));
+	box-shadow: none;
+	background: transparent;
+}
+
+body.conversation-empty.discovery-on:not(.discovery-deep) .stage {
+	padding-bottom: 4.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.conversation-empty.discovery-on .dock {
+		transition-property: opacity, visibility;
+	}
 }

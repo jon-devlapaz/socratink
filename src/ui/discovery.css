@@ -8,7 +8,7 @@
  * Button looks live in buttons.css; this file keeps layout. */
 
 .discovery,
-.discovery-own {
+.home-drawer {
 	display: none;
 }
 
@@ -35,14 +35,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 
 .conversation-empty.discovery-on .discovery-library {
 	width: min(68rem, 100%);
-}
-
-.conversation-empty.discovery-on .discovery-own {
-	display: block;
-	margin: 0 0 0.5rem;
-	padding-inline-start: var(--conversation-text-inset);
-	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
 }
 
 /* Past the library the page is the map: no composer, and the screen starts at the top so the trail
