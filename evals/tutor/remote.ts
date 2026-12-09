@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--grader gateway|sol] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval
@@ -17,7 +17,7 @@ export const workflowFile = 'tutor-eval.yml';
 const suites = ['tutor', 'skill-map-gold', 'skill-map-early', 'gauntlet-questions'];
 const tutors = ['sol', 'gateway', 'claude'];
 
-export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string; tutor?: string; compareTutor?: string; learner?: string };
+export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string; tutor?: string; compareTutor?: string; learner?: string; grader?: string };
 
 /** The `gh workflow run` arguments. Every input is passed as its own argument, never as shell text. */
 export function dispatchArgs(options: RemoteOptions): string[] {
@@ -33,9 +33,12 @@ export function dispatchArgs(options: RemoteOptions): string[] {
 	if (compareTutor === tutor && !options.compare.trim()) throw new Error('--compare-tutor must differ from --tutor.');
 	const learner = options.learner?.trim() || 'tutor';
 	if (!['tutor', 'haiku'].includes(learner)) throw new Error('--learner must be tutor or haiku.');
+	const grader = options.grader?.trim() || 'gateway';
+	if (!['gateway', 'sol'].includes(grader)) throw new Error('--grader must be gateway or sol.');
+	if (grader !== 'gateway' && options.suite !== 'skill-map-gold') throw new Error('--grader is only for --suite skill-map-gold.');
 	return ['workflow', 'run', workflowFile, '--ref', 'main', '-f', `suite=${options.suite}`,
 		'-f', `ref=${options.ref.trim()}`, '-f', `compare=${options.compare.trim()}`, '-f', `only=${only}`, '-f', `runs=${runs}`, '-f', `tutor=${tutor}`,
-		...(compareTutor === 'none' ? [] : ['-f', `compare_tutor=${compareTutor}`]), ...(learner === 'tutor' ? [] : ['-f', `learner=${learner}`])];
+		...(compareTutor === 'none' ? [] : ['-f', `compare_tutor=${compareTutor}`]), ...(learner === 'tutor' ? [] : ['-f', `learner=${learner}`]), ...(grader === 'gateway' ? [] : ['-f', `grader=${grader}`])];
 }
 
 /** Why a ref cannot be evaluated in GitHub as it is here, or undefined. */
@@ -77,11 +80,11 @@ function gh(args: string[]): string {
 async function main() {
 	const { values } = parseArgs({ options: {
 		suite: { type: 'string', default: 'tutor' }, ref: { type: 'string' }, compare: { type: 'string', default: '' }, only: { type: 'string', default: 'all' },
-		runs: { type: 'string', default: '3' }, tutor: { type: 'string', default: 'sol' }, 'compare-tutor': { type: 'string', default: 'none' }, learner: { type: 'string', default: 'tutor' }, 'no-wait': { type: 'boolean', default: false },
+		runs: { type: 'string', default: '3' }, tutor: { type: 'string', default: 'sol' }, 'compare-tutor': { type: 'string', default: 'none' }, learner: { type: 'string', default: 'tutor' }, grader: { type: 'string', default: 'gateway' }, 'no-wait': { type: 'boolean', default: false },
 	} });
 	const ref = values.ref ?? git(['rev-parse', '--abbrev-ref', 'HEAD'])?.trim() ?? '';
 	const options = { suite: values.suite ?? 'tutor', ref, compare: values.compare ?? '', only: values.only ?? 'all', runs: values.runs ?? '3', tutor: values.tutor ?? 'sol',
-		compareTutor: values['compare-tutor'] ?? 'none', learner: values.learner ?? 'tutor' };
+		compareTutor: values['compare-tutor'] ?? 'none', learner: values.learner ?? 'tutor', grader: values.grader ?? 'gateway' };
 	const args = dispatchArgs(options);
 	for (const name of [options.ref, options.compare].filter(Boolean)) {
 		const problem = refProblem(name, git);
@@ -102,7 +105,7 @@ async function main() {
 	if (!run) throw new Error('The run did not appear. Open the Actions tab and look for "Tutor eval".');
 	console.log(`Started: ${run.url}`);
 	console.log(`Evaluating ${options.ref}${options.compare ? ` against ${options.compare}` : ''}, `
-		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': 'the skill map gold set, 3 repeats.',
+		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': `the skill map gold set, 3 repeats, graded on ${options.grader}.`,
 			'gauntlet-questions': 'the gauntlet question test, about 350 calls.' }[options.suite]
 			?? 'the early map test, about 64 calls.'));
 	console.log('It waits for approval in the tutor-eval environment: open the link and choose "Review deployments", then "Approve and deploy".');
