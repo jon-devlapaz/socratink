@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { sendPlacement } from './client/discovery.ts';
+import { LivingMap } from './living-map.tsx';
 
 /** Home with the library: pick a question, see its map, find where you
  * stand, then begin. The library shows one question at a time, large, with Start under the thumb: a
@@ -226,9 +227,6 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
 					<p className="discovery-field">{entry.field}</p>
 					<p className="discovery-hook" id={`discovery-hook-${entry.id}`}>{entry.hook}</p>
-					<ol className="discovery-dots" aria-label={`${counts[entry.rooms.length] ?? entry.rooms.length} ideas`}>
-						{entry.rooms.map((room) => <li key={room.id} data-goal={room.goal || undefined}><span className="sr-only">{room.title}</span></li>)}
-					</ol>
 					<p className="discovery-caption">{entry.topic} · <span className="discovery-course">{entry.course}</span></p>
 				</div>
 				<div className="discovery-actions discovery-deck-actions">
@@ -241,6 +239,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 						</div>
 					)}
 				</div>
+				<LivingMap entry={entry} />
 			</section>
 		);
 	}

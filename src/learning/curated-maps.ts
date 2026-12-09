@@ -40,11 +40,14 @@ const curated: Curated[] = Object.entries({ recursion, 'base-rates': baseRates, 
  * Key ideas stay on the server: they are the answers. */
 export type LibraryEntry = { id: string; topic: string; hook: string; course: string; source: string; field: string; goal: string;
 	rooms: { id: string; title: string; canDo: string; goal: boolean }[];
+	/** Which rooms open which: Home draws the map from them. */
+	doors: { from: string; to: string }[];
 	questions: { roomId: string; prompt: string }[] };
 
 export function curatedLibrary(): LibraryEntry[] {
 	return curated.map(({ id, topic, hook, course, source, field, map, checks }) => ({ id, topic, hook, course, source, field, goal: map.goal,
 		rooms: map.rooms.map((room) => ({ id: room.id, title: room.title, canDo: room.canDo, goal: room.goal === true })),
+		doors: map.doors.map(({ from, to }) => ({ from, to })),
 		questions: map.rooms.slice(0, placementRooms).map((room) => ({ roomId: room.id, prompt: checks.get(room.id)![0]!.prompt })) }));
 }
 

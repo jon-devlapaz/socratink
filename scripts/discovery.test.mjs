@@ -122,7 +122,7 @@ test('the library shows one question at a time over the composer, which still st
 	for (let n = 0; n < 4; n += 1) {
 		await expect(card).toHaveCount(1);
 		const lines = await card.locator('.discovery-field, .discovery-hook, .discovery-caption').evaluateAll((each) => each.map((line) => line.textContent));
-		seen.push([...lines, await card.getByRole('listitem').count()]);
+		seen.push([...lines, await page.locator('.living-map').getByRole('listitem').count()]);
 		await page.getByRole('button', { name: 'Show me another' }).click();
 	}
 	assert.deepEqual(seen, [
@@ -173,6 +173,58 @@ test('questions slide: the card leaves and the next comes in, and a short drag s
 	await page.mouse.up();
 	await expect.poll(transform).toBe('');
 	await expect(hook).toHaveText(/Why can a positive test/);
+});
+
+test('the library draws the topic map under Start, with an example walk that holds still on reduced motion', async (t) => {
+	const { page } = await openApp(t);
+	const map = page.getByRole('figure', { name: 'The Recursion map, with an example walk' });
+	await expect(map).toBeVisible();
+	const rooms = map.getByRole('list', { name: '7 rooms' }).getByRole('listitem');
+	assert.equal(await rooms.count(), 7);
+	const marks = () => map.locator('.living-map-room').evaluateAll((each) => each.map((room) => [room.textContent,
+		room.dataset.room + (room.dataset.here === undefined ? '' : ' here') + (room.dataset.due === undefined ? '' : ' due')]));
+	// One still frame: the first room cleared, the second asked again, the third answered, the fourth being read.
+	const still = Object.fromEntries(await marks());
+	assert.equal(still['Base case'], 'cleared');
+	assert.equal(still['Recursive step'], 'later due');
+	assert.equal(still['Call stack'], 'later');
+	assert.equal(still['Infinite recursion'], 'open here');
+	await page.waitForTimeout(2600);
+	assert.deepEqual(Object.fromEntries(await marks()), still);
+	// Start stays above the map, in reach.
+	assert.ok((await page.locator('.discovery-primary').boundingBox()).y < (await map.boundingBox()).y);
+	// The key names every mark the walk uses.
+	// A title names the map and one line tells the walk, instead of a key to learn.
+	await expect(map.locator('.living-map-title')).toHaveText('Recursion · 7 ideas');
+	await expect(map.locator('figcaption')).toHaveText('Example · Base case, cleared');
+	// First rooms on top and the goal, a square as in the preview, at the foot.
+	const top = async (name) => (await map.locator('.living-map-room', { hasText: name }).boundingBox()).y;
+	assert.ok(await top('Base case') < await top('Write a recursion'));
+	assert.equal(await map.locator('.living-map-room[data-goal] .skill-map-node').evaluate((node) => getComputedStyle(node).borderRadius), '4px');
+});
+
+test('with motion on, the example walk moves from room to room, and on a wide screen the map stands beside the question', async (t) => {
+	const { page } = await openApp(t, { motion: true, viewport: { width: 1440, height: 1000 } });
+	const map = page.locator('.living-map');
+	const reading = () => map.locator('.living-map-room[data-here]').allTextContents();
+	await expect(map.locator('.living-map-room[data-here]')).toHaveText('Base case');
+	await expect(map.locator('figcaption')).toHaveText('Example · Base case, being read');
+	await expect(map.locator('.living-map-room[data-here]')).toHaveText('Recursive step', { timeout: 4000 });
+	assert.deepEqual(await reading(), ['Recursive step']);
+	await expect(map.locator('figcaption')).toHaveText('Example · Base case, answered from memory');
+	await expect(map.locator('.living-map-room[data-room="cleared"]')).toHaveCount(0);
+	const hook = await page.locator('.discovery-hook').boundingBox();
+	const box = await map.locator('.living-map-graph').boundingBox();
+	assert.ok(box.x > hook.x + 500, `map at ${box.x} sits beside the column at ${hook.x}`);
+	assert.ok(box.x + box.width <= 1440, 'map stays on screen');
+	// The title sits on the field line, and the map adds no height: the composer stays under the actions.
+	const field = await page.locator('.discovery-field').boundingBox();
+	assert.ok(Math.abs((await map.locator('.living-map-title').boundingBox()).y - field.y) < 12, 'title on the field line');
+	const another = await page.getByRole('button', { name: 'Show me another' }).boundingBox();
+	const composer = await page.locator('#message').boundingBox();
+	assert.ok(composer.y - (another.y + another.height) < 160, `composer ${composer.y} close under actions ${another.y}`);
+	// The map is fully visible: nothing under the stage clips its goal.
+	await expect(map.locator('.living-map-room[data-goal]')).toBeInViewport({ ratio: 1 });
 });
 
 test('the preview shows the map, and placement asks three questions as fog lifts room by room', async (t) => {

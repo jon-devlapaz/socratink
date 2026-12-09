@@ -106,6 +106,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 /* Library: one question at a time, large, with its trail drawn under it. The question is the page;
  * Start and "Show me another" sit under it, and the composer below names any other topic. */
 .discovery-card {
+	position: relative;
 	margin-top: 2.5rem;
 	padding-inline: var(--conversation-text-inset);
 	touch-action: pan-y;
@@ -142,47 +143,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	line-height: 1.4;
 }
 
-/* The map's rooms as a dotted path: open rings, the goal filled. */
-.discovery-dots {
-	display: flex;
-	align-items: center;
-	margin: 2rem 0 0;
-	padding: 0;
-	list-style: none;
-}
-
-.discovery-dots li {
-	display: flex;
-	flex: 1;
-	align-items: center;
-}
-
-.discovery-dots li::before {
-	flex: none;
-	width: 7px;
-	height: 7px;
-	border: 1.25px solid var(--ink);
-	border-radius: 50%;
-	content: '';
-}
-
-.discovery-dots li[data-goal]::before {
-	width: 9px;
-	height: 9px;
-	background: var(--ink);
-}
-
-.discovery-dots li:not(:last-child)::after {
-	flex: 1;
-	min-width: 0.5rem;
-	border-top: 1.25px dotted var(--quiet);
-	content: '';
-}
-
-.discovery-dots li:last-child {
-	flex: none;
-}
-
 .discovery-deck-actions {
 	margin-top: 2.5rem;
 }
@@ -190,14 +150,21 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 .discovery-deck-row {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	/* The ghost pill's label (1.1rem padding and a 1px border in, buttons.css) lands on the text line,
-	 * and the pager ends on the trail's last room. */
-	padding-inline: calc(var(--conversation-text-inset) - 1.1rem - 1px) var(--conversation-text-inset);
+	gap: 1rem;
+	margin-top: 0.5rem;
 }
 
-.discovery-deck-row > .discovery-quiet {
+/* "Show me another" is a hairline paper pill beside Start's ink, and the pager sits right after it. */
+.discovery-deck-actions .discovery-deck-row > .discovery-quiet {
+	height: 2.25rem;
+	min-height: 0;
 	margin-inline-start: 0;
+}
+
+@media (pointer: coarse) {
+	.discovery-deck-actions .discovery-deck-row > .discovery-quiet {
+		height: 2.75rem;
+	}
 }
 
 .discovery-pager {
@@ -480,9 +447,11 @@ li:first-child > .discovery-divider {
 
 .discovery-actions .discovery-primary {
 	height: auto;
-	min-height: 3.25rem;
+	min-height: 2.75rem;
 	padding-block: 0.5rem;
-	font-size: calc(1rem * var(--type-scale, 1));
+	padding-inline: 1.5rem;
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	letter-spacing: -0.005em;
 	white-space: normal;
 }
 
@@ -615,7 +584,7 @@ li:first-child > .discovery-divider {
 	}
 
 	.discovery-actions .discovery-primary {
-		min-width: 17rem;
+		min-width: 9.5rem;
 		margin-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
 	}
 

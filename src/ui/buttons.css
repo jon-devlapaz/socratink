@@ -1,6 +1,7 @@
 /* Kinetik buttons, drawn in Socratink's paper and ink.
- * After the Button in Kinetik UI (kinetikui.singhgourav.site, MIT, Gourav Singh):
- * a pill with a hairline edge, a soft top sheen, and an inset highlight.
+ * After the Button in Kinetik UI (kinetikui.singhgourav.site, MIT, Gourav Singh): the pill shape and
+ * the press spring. Fills are flat ink or paper, with no sheen or inset highlight: the glossy pill
+ * read as plastic on paper (2026-12-09).
  * Three kinds: primary (ink, one per place, the forward action), secondary
  * (paper), and ghost (no fill until hover). Component files keep layout only. */
 
@@ -10,29 +11,28 @@
 	--btn-font: 0.875rem;
 	--btn-primary-fill: var(--ink);
 	--btn-primary-ink: var(--paper);
-	--btn-primary-edge: color-mix(in oklch, var(--ink), black 30%);
-	--btn-primary-sheen: linear-gradient(to bottom, rgb(255 255 255 / 0.14), transparent);
-	--btn-primary-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.25);
+	--btn-primary-edge: var(--ink);
+	--btn-primary-sheen: none;
+	--btn-primary-inset: none;
 	--btn-primary-hover: color-mix(in oklch, var(--ink), var(--paper) 12%);
 	--btn-secondary-fill: var(--paper-2);
 	--btn-secondary-edge: color-mix(in oklch, var(--ink) 15%, transparent);
-	--btn-secondary-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.7);
+	--btn-secondary-inset: none;
 	--btn-secondary-hover: color-mix(in oklch, var(--paper-2), var(--ink) 5%);
 }
 
+/* Dark: primary fills with the light paper, so the forward action is crisp cream, not a grey slab. */
 :root[data-theme="dark"] {
-	--btn-primary-edge: color-mix(in oklch, var(--ink), black 18%);
-	--btn-primary-sheen: linear-gradient(to bottom, transparent 55%, rgb(0 0 0 / 0.06));
-	--btn-primary-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 0 rgb(0 0 0 / 0.08);
-	--btn-secondary-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.08);
+	--btn-primary-fill: #fffcf0;
+	--btn-primary-edge: #fffcf0;
+	--btn-primary-hover: color-mix(in oklch, #fffcf0, var(--paper) 10%);
 }
 
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme="light"]) {
-		--btn-primary-edge: color-mix(in oklch, var(--ink), black 18%);
-		--btn-primary-sheen: linear-gradient(to bottom, transparent 55%, rgb(0 0 0 / 0.06));
-		--btn-primary-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 0 rgb(0 0 0 / 0.08);
-		--btn-secondary-inset: inset 0 1px 0 0 rgb(255 255 255 / 0.08);
+		--btn-primary-fill: #fffcf0;
+		--btn-primary-edge: #fffcf0;
+		--btn-primary-hover: color-mix(in oklch, #fffcf0, var(--paper) 10%);
 	}
 }
 
@@ -178,6 +178,7 @@
 }
 
 /* Secondary: a paper pill. */
+.discovery-deck-row > .discovery-quiet,
 .questionnaire-choices > button:not(:last-child),
 .request-action,
 #history-close,
@@ -207,6 +208,7 @@
 
 @media (hover: hover) and (pointer: fine) {
 	:is(
+		.discovery-deck-row > .discovery-quiet,
 		.questionnaire-choices > button:not(:last-child),
 		.request-action,
 		#history-close,
@@ -286,7 +288,7 @@
 	.gauntlet-button,
 	.composer-send button[type='submit']
 ):active:not(:disabled) {
-	scale: 0.95;
+	scale: 0.97;
 	transition-duration: 150ms, 150ms, 150ms, 150ms, 150ms, 100ms;
 }
 
