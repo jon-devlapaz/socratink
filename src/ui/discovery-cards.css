@@ -1,0 +1,252 @@
+/* Home's library as paper flash cards (discovery.tsx). Layout and paper only; button looks live in
+ * buttons.css. Loaded after discovery.css. */
+
+/* Library: the questions as paper flash cards. A wide screen lays one card per field side by side,
+ * each a little off square; a phone holds them as a deck, one card in front and two peeking behind.
+ * The card is the way in: pressing it opens the map. Ink, paper and rule only, no new colour. */
+.discovery-library {
+	text-align: center;
+}
+
+.discovery-library h1 {
+	padding-inline: 0;
+}
+
+.discovery-cards {
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 2.5rem 2rem;
+	margin: 3rem 0 0;
+	padding: 0;
+	list-style: none;
+	text-align: start;
+}
+
+.discovery-cards > li {
+	position: relative;
+	flex: 0 1 21rem;
+	display: flex;
+}
+
+.discovery-cards > li[hidden] {
+	display: none;
+}
+
+/* The card under this one: paper-2 with a hairline, set a little askew. */
+.discovery-cards > li::before {
+	position: absolute;
+	inset: 0;
+	border: 1px solid var(--rule);
+	border-radius: 6px;
+	background: var(--paper-2);
+	content: '';
+	rotate: 1.8deg;
+	translate: 6px 6px;
+}
+
+.discovery-card {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-height: 14rem;
+	padding: 1.125rem 1.375rem 1rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: 6px;
+	color: var(--ink);
+	background: var(--paper);
+	box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent), 0 14px 28px -14px color-mix(in srgb, var(--ink) 28%, transparent);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	touch-action: pan-y;
+	transition: translate 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+	-webkit-tap-highlight-color: transparent;
+}
+
+.discovery-card[data-tilt='0'] { rotate: -1.1deg; }
+.discovery-card[data-tilt='1'] { rotate: 0.6deg; }
+.discovery-card[data-tilt='2'] { rotate: -0.4deg; }
+
+@media (hover: hover) and (pointer: fine) {
+	.discovery-card:hover {
+		translate: 0 -3px;
+		box-shadow: 0 1px 1px color-mix(in srgb, var(--ink) 6%, transparent), 0 20px 32px -16px color-mix(in srgb, var(--ink) 32%, transparent);
+	}
+}
+
+.discovery-card:active {
+	scale: 0.99;
+}
+
+.discovery-card:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 4px;
+}
+
+.discovery-card[data-dragging] {
+	user-select: none;
+	cursor: grabbing;
+	transition: none;
+}
+
+/* The card's printed header: field and size over an ink rule. */
+.discovery-card-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 1rem;
+	padding-bottom: 0.625rem;
+	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.discovery-field {
+	color: var(--muted);
+	font-size: calc(0.6875rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+}
+
+.discovery-ideas {
+	flex: none;
+	color: var(--quiet);
+	font-size: calc(0.75rem * var(--type-scale, 1));
+}
+
+/* The question sits on the card's ruled lines, one rule under each line of type. */
+.discovery-hook {
+	--rule-step: calc(2rem * var(--type-scale, 1));
+	display: block;
+	min-height: calc(var(--rule-step) * 4);
+	margin-top: 0.75rem;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
+	font: 400 calc(1.5rem * var(--type-scale, 1)) / var(--rule-step) var(--font-serif);
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+.discovery-caption {
+	margin-top: auto;
+	padding-top: 0.875rem;
+	color: var(--quiet);
+	font-size: calc(0.75rem * var(--type-scale, 1));
+	line-height: 1.4;
+}
+
+.discovery-deck-row {
+	display: none;
+	align-items: center;
+	justify-content: center;
+	gap: 1rem;
+	margin-top: 2rem;
+}
+
+.discovery-deck-row > .discovery-quiet {
+	height: 2.75rem;
+	min-height: 0;
+	margin-inline-start: 0;
+}
+
+.discovery-more {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 1.25rem;
+	margin-top: 2.75rem;
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+}
+
+.discovery-more > .discovery-quiet {
+	margin-inline-start: 0;
+}
+
+.discovery-more + .discovery-footnote {
+	margin-top: 1.25rem;
+}
+
+.discovery-footnote {
+	margin: 2.75rem 0 0;
+	color: var(--quiet);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+	line-height: 1.6;
+}
+
+/* A phone: one deck. The front card is the only one shown; two paper cards peek out behind it. */
+@media (max-width: 639.98px) {
+	.discovery-library h1 {
+		font-size: calc(1.625rem * var(--type-scale, 1));
+	}
+
+	.discovery-cards {
+		display: grid;
+		margin: 2rem 0.25rem 0;
+	}
+
+	.discovery-cards > li:not([data-front]) {
+		display: none;
+	}
+
+	.discovery-cards > li::after {
+		position: absolute;
+		inset: 0;
+		border: 1px solid var(--rule);
+		border-radius: 6px;
+		background: var(--paper-2);
+		content: '';
+		rotate: -1.6deg;
+		translate: -4px 9px;
+	}
+
+	.discovery-cards > li::before {
+		z-index: 1;
+		background: var(--paper);
+		rotate: 2.2deg;
+		translate: 4px 5px;
+	}
+
+	.discovery-card {
+		z-index: 2;
+		min-height: 18rem;
+		rotate: -0.6deg;
+		will-change: transform;
+	}
+
+	.discovery-card[data-tilt] {
+		rotate: -0.6deg;
+	}
+
+	.discovery-deck-row {
+		display: flex;
+	}
+
+	.discovery-more {
+		display: none;
+	}
+
+	.discovery-library .discovery-footnote {
+		margin-top: 1.75rem;
+	}
+}
+
+.discovery-pager {
+	display: flex;
+	gap: 6px;
+}
+
+.discovery-pager i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--rule);
+	transition: background-color 200ms var(--ease-out);
+}
+
+.discovery-pager i[data-on] {
+	background: var(--ink);
+}

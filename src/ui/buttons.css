@@ -179,6 +179,7 @@
 
 /* Secondary: a paper pill. */
 .discovery-deck-row > .discovery-quiet,
+.discovery-more > .discovery-quiet,
 .questionnaire-choices > button:not(:last-child),
 .request-action,
 #history-close,
@@ -209,6 +210,7 @@
 @media (hover: hover) and (pointer: fine) {
 	:is(
 		.discovery-deck-row > .discovery-quiet,
+		.discovery-more > .discovery-quiet,
 		.questionnaire-choices > button:not(:last-child),
 		.request-action,
 		#history-close,

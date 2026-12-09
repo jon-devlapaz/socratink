@@ -29,12 +29,19 @@ try {
 				await tab.waitForTimeout(700);
 				await tab.screenshot({ path: join(folder, `${colorScheme}-${viewport.width}-${String(step += 1).padStart(2, '0')}-${name}.png`) });
 			};
-			await tab.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
+			await tab.getByRole('heading', { name: 'Pick one. Socratink asks, you answer.' }).waitFor();
 			await shot('library');
-			await tab.getByRole('button', { name: 'Show me another' }).click();
-			await shot('library-another');
-			for (let n = 0; n < 2; n += 1) await tab.getByRole('button', { name: 'Show me another' }).click();
-			await tab.getByRole('button', { name: 'Start', exact: true }).click();
+			const next = tab.getByRole('button', { name: 'Next card' });
+			if (await next.isVisible()) {
+				// A phone deals the deck: one card on, then round to Recursion in front again.
+				await next.click();
+				await shot('library-another');
+				for (let n = 0; n < 8 && !(await tab.locator('#discovery-topic-recursion').isVisible()); n += 1) { await next.click(); await tab.waitForTimeout(300); }
+			} else {
+				await tab.getByRole('button', { name: 'More questions' }).click();
+				await shot('library-more');
+			}
+			await tab.locator('#discovery-topic-recursion').click();
 			await shot('preview');
 			await tab.getByRole('button', { name: 'Find where I stand' }).click();
 			const send = tab.getByRole('button', { name: 'Send answer' });

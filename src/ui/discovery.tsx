@@ -3,13 +3,13 @@ import { Button } from '@/components/ui/button';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { sendPlacement } from './client/discovery.ts';
-import { LivingMap } from './living-map.tsx';
 
 /** Home with the library: pick a question, see its map, find where you
- * stand, then begin. The library shows one question at a time, large, with Start under the thumb: a
- * first visitor sees what Socratink does (it asks) before reading anything about it. Code asks the placement questions and the server grades them (placement-route.ts);
- * the tutor joins when the learner begins a room. The composer below the question stays the way to name
- * any other topic. Shown only while the conversation is empty (discovery.css). */
+ * stand, then begin. The library lays its questions out as paper flash cards, one per field, and a
+ * phone holds them as a deck: a first visitor sees what Socratink does (it asks) before reading
+ * anything about it. Each card is the way in. Code asks the placement questions and the server grades them (placement-route.ts);
+ * the tutor joins when the learner begins a room. The composer below the cards stays the way to name any
+ * other topic. Shown only while the conversation is empty (discovery.css). */
 
 type Room = LibraryEntry['rooms'][number];
 type Screen = 'library' | 'preview' | 'place' | 'result';
@@ -41,6 +41,8 @@ const leaveMs = 200;
 const enterPx = 40;
 const enterMs = 260;
 const snapMs = 180;
+/** Below this width the cards stack into a deck, one in front (discovery.css). */
+const deckQuery = '(max-width: 639.98px)';
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Moves the card on the compositor only: transform and opacity, by a transition that a finger can catch. */
 function place(element: HTMLElement, x: number, opacity: number, ms: number) {
@@ -67,12 +69,16 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const moved = useRef(false);
 	/** The library's question card, moved by hand while a finger drags it (no React state per move). */
-	const card = useRef<HTMLDivElement>(null);
+	const card = useRef<HTMLButtonElement>(null);
 	const drag = useRef<Drag>(undefined);
 	/** Set while one question leaves: which way the next one comes in from (1 = the right). */
 	const entering = useRef<1 | -1>(undefined);
 	const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const flipping = useRef(false);
+	/** A sideways drag on the phone deck is not a press on its card. */
+	const dragged = useRef(false);
+	/** Wide screens show one card per field until the learner asks for the rest. */
+	const [everyCard, setEveryCard] = useState(false);
 
 	useEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
@@ -184,11 +190,13 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			// page never sits empty between the two.
 			leaving.current = setTimeout(done, Math.round(ms * 0.55));
 		};
-		const down = (event: ReactPointerEvent<HTMLDivElement>) => {
-			if (event.button !== 0 || leaving.current !== undefined) return;
+		const down = (event: ReactPointerEvent<HTMLButtonElement>) => {
+			dragged.current = false;
+			// Only the phone deck moves by hand; laid-out cards are pressed, not dragged.
+			if (event.button !== 0 || leaving.current !== undefined || !matchMedia(deckQuery).matches) return;
 			drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastT: event.timeStamp, dx: 0, speed: 0 };
 		};
-		const move = (event: ReactPointerEvent<HTMLDivElement>) => {
+		const move = (event: ReactPointerEvent<HTMLButtonElement>) => {
 			const now = drag.current;
 			const element = card.current;
 			if (!now || now.id !== event.pointerId || !element) return;
@@ -196,7 +204,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			if (!now.axis) {
 				if (Math.max(Math.abs(dx), Math.abs(event.clientY - now.y)) < 8) return;
 				now.axis = Math.abs(dx) > Math.abs(event.clientY - now.y) ? 'x' : 'y';
-				if (now.axis === 'x') { element.setPointerCapture(event.pointerId); element.dataset.dragging = ''; }
+				if (now.axis === 'x') { element.setPointerCapture(event.pointerId); element.dataset.dragging = ''; dragged.current = true; }
 			}
 			if (now.axis !== 'x') return;
 			const dt = event.timeStamp - now.lastT;
@@ -207,7 +215,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			// The card is the finger: no easing while it is down, and it fades as it goes.
 			place(element, dx, 1 - Math.min(Math.abs(dx) / element.offsetWidth, 1) * 0.6, 0);
 		};
-		const up = (event: ReactPointerEvent<HTMLDivElement>) => {
+		const up = (event: ReactPointerEvent<HTMLButtonElement>) => {
 			const now = drag.current;
 			const element = card.current;
 			if (!now || now.id !== event.pointerId) return;
@@ -220,26 +228,51 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			if (event.type === 'pointerup' && (far || flick)) flip(now.dx < 0 ? 1 : -1, now.dx, Math.abs(now.speed));
 			else place(element, 0, 1, snapMs);
 		};
+		/** The first question of each field; the rest wait behind "More questions". */
+		const firsts = new Set(library.filter((topic, index) => library.findIndex((each) => each.field === topic.field) === index).map((topic) => topic.id));
+		const more = !everyCard && firsts.size < library.length;
 		return (
 			<section className="discovery discovery-library" aria-labelledby="discovery-title">
-				<h1 id="discovery-title" className="discovery-context" ref={heading} tabIndex={-1}>What would you like to understand?</h1>
-				<div ref={card} className="discovery-card" aria-roledescription="question" aria-label={`Question ${at + 1} of ${library.length}`}
-					onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-					<p className="discovery-field">{entry.field}</p>
-					<p className="discovery-hook" id={`discovery-hook-${entry.id}`}>{entry.hook}</p>
-					<p className="discovery-caption">{entry.topic} · <span className="discovery-course">{entry.course}</span></p>
-				</div>
-				<div className="discovery-actions discovery-deck-actions">
-					<Button className="discovery-primary" id={`discovery-topic-${entry.id}`} type="button"
-						aria-describedby={`discovery-hook-${entry.id}`} onClick={() => go('preview', entry)}>Start</Button>
-					{library.length > 1 && (
-						<div className="discovery-deck-row">
-							<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => flip(1)}>Show me another</Button>
-							<span className="discovery-pager" aria-hidden="true">{library.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
-						</div>
-					)}
-				</div>
-				<LivingMap entry={entry} />
+				<h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>
+				<ul className="discovery-cards" aria-label="Questions">
+					{library.map((topic, index) => {
+						const front = topic.id === entry.id;
+						return (
+							<li key={topic.id} data-front={front || undefined} data-more={firsts.has(topic.id) ? undefined : ''}
+								hidden={more && !firsts.has(topic.id) && !front ? true : undefined}>
+								<button ref={front ? card : undefined} id={`discovery-topic-${topic.id}`} type="button" className="discovery-card"
+									aria-describedby={`discovery-ideas-${topic.id}`} data-tilt={index % 3}
+									onPointerDown={front ? down : undefined} onPointerMove={front ? move : undefined}
+									onPointerUp={front ? up : undefined} onPointerCancel={front ? up : undefined}
+									onClick={() => { if (!dragged.current) go('preview', topic); dragged.current = false; }}>
+									<span className="discovery-card-head">
+										<span className="discovery-field">{topic.field}</span>
+										<span className="discovery-ideas" id={`discovery-ideas-${topic.id}`}>{topic.rooms.length} ideas</span>
+									</span>
+									<span className="discovery-hook">{topic.hook}</span>
+									<span className="discovery-caption">{topic.course}</span>
+								</button>
+							</li>
+						);
+					})}
+				</ul>
+				{library.length > 1 && (
+					<div className="discovery-deck-row">
+						<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => flip(1)}>Next card</Button>
+						<span className="discovery-pager" aria-hidden="true">{library.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
+					</div>
+				)}
+				{more && (
+					<div className="discovery-more">
+						<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => {
+							setEveryCard(true);
+							const first = library.find((topic) => !firsts.has(topic.id));
+							requestAnimationFrame(() => first && document.getElementById(`discovery-topic-${first.id}`)?.focus());
+						}}>More questions</Button>
+						<span>One from each field is shown here.</span>
+					</div>
+				)}
+				<p className="discovery-footnote">An idea counts when you answer it alone on a later day.</p>
 			</section>
 		);
 	}

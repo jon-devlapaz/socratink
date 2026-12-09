@@ -33,6 +33,10 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	animation: discovery-in 240ms var(--ease-out) both;
 }
 
+.conversation-empty.discovery-on .discovery-library {
+	width: min(68rem, 100%);
+}
+
 .conversation-empty.discovery-on .discovery-own {
 	display: block;
 	margin: 0 0 0.5rem;
@@ -101,87 +105,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	color: var(--muted);
 	font-size: calc(0.9375rem * var(--type-scale, 1));
 	line-height: 1.55;
-}
-
-/* Library: one question at a time, large, with its trail drawn under it. The question is the page;
- * Start and "Show me another" sit under it, and the composer below names any other topic. */
-.discovery-card {
-	position: relative;
-	margin-top: 2.5rem;
-	padding-inline: var(--conversation-text-inset);
-	touch-action: pan-y;
-	will-change: transform;
-}
-
-.discovery-card[data-dragging] {
-	user-select: none;
-	cursor: grabbing;
-}
-
-/* The field names where the question lives before the learner reads it. */
-.discovery-field {
-	margin: 0;
-	color: var(--muted);
-	font-size: calc(0.75rem * var(--type-scale, 1));
-	font-weight: 500;
-	line-height: 1.4;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-}
-
-.discovery-hook {
-	margin: 0.75rem 0 0;
-	font: 400 calc(1.875rem * var(--type-scale, 1)) / 1.18 var(--font-serif);
-	letter-spacing: -0.02em;
-	text-wrap: balance;
-}
-
-.discovery-caption {
-	margin: 0.625rem 0 0;
-	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
-	line-height: 1.4;
-}
-
-.discovery-deck-actions {
-	margin-top: 2.5rem;
-}
-
-.discovery-deck-row {
-	display: flex;
-	align-items: center;
-	gap: 1rem;
-	margin-top: 0.5rem;
-}
-
-/* "Show me another" is a hairline paper pill beside Start's ink, and the pager sits right after it. */
-.discovery-deck-actions .discovery-deck-row > .discovery-quiet {
-	height: 2.25rem;
-	min-height: 0;
-	margin-inline-start: 0;
-}
-
-@media (pointer: coarse) {
-	.discovery-deck-actions .discovery-deck-row > .discovery-quiet {
-		height: 2.75rem;
-	}
-}
-
-.discovery-pager {
-	display: flex;
-	gap: 6px;
-}
-
-.discovery-pager i {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	background: var(--rule);
-	transition: background-color 200ms var(--ease-out);
-}
-
-.discovery-pager i[data-on] {
-	background: var(--ink);
 }
 
 .discovery-room {
@@ -586,19 +509,6 @@ li:first-child > .discovery-divider {
 	.discovery-actions .discovery-primary {
 		min-width: 9.5rem;
 		margin-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
-	}
-
-	/* The library sits over the composer: Start's box shares the composer's box line, not the text line. */
-	.discovery-deck-actions {
-		padding-inline-start: 0;
-	}
-
-	.discovery-deck-row {
-		align-self: stretch;
-	}
-
-	.discovery-deck-actions .discovery-primary {
-		margin-inline-start: 0;
 	}
 
 	.discovery-note {
