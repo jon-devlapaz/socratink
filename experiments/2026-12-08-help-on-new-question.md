@@ -1,6 +1,6 @@
 # Grade help on the new question
 
-Date: 2026-12-08 | Owner: Jon | Status: dropped on this run (see Result)
+Date: 2026-12-08 | Owner: Jon | Status: run 1 not kept; run 2 provisional keep
 
 ## Question
 Does the grader stop marking answers "with help" when the tutor's reply only confirmed the last answer, and still mark help after a correction?
@@ -55,3 +55,11 @@ Jon chose to rerun with items closer to Sol's real feedback.
 - Drop if: the base marks no help on #3 and #6 (no reproduction: stop, do not write a third item set), or any guard item (the other three files) that the base judges right in a stable way turns wrong on the candidate in result, room or aided. An item that flips across repeats on both sides is noise, not a guard drop (run 1 showed bread#8 flipping on both sides).
 - Read aided per item from the results JSON or the run's step summary, not from the log, which names only the first miss per item.
 - Spend: one dispatch, at most 336 mimo calls a side, under $1.
+
+## Run 2 result
+- Workflow run: 48207041816 (candidate dc30767, base 94e84bf). Grader model both sides: xiaomi/mimo-v2.6-flash.
+- Aided agreement: base 20/24, candidate 24/25. Result: base 22/24, candidate 24/25. Room: base 22/24, candidate 23/25. Items right: base 15/32, candidate 17/32.
+- Target, base: gold-feedback-02#3 "help invented" (majority, flipped): the items reproduce the bug. #5 right (help counted after the correction). #6 "wrong room" (flipped).
+- Target, candidate: #3 "unprompted wrong" (flipped), #5 right, #6 "wrong room" (flipped). The log names only the first miss per item, so aided on #3 and #6 is not visible. The candidate's one aided miss in 25 is somewhere in the hidden items.
+- Guards: no item that the base judged right turned wrong on the candidate. The only items listed on the candidate side alone (bread#6, feedback-02#2) are majority right.
+- Decision: provisional keep. The bug reproduces on the base, help after a correction still counts, no guard dropped, and aided errors fell from 4 to 1. Final once the per-item aided on feedback-02 #3 and #6 is read from the run's step summary or results file.
