@@ -14,7 +14,15 @@ export function statementWords(text: string): number {
 // 6 times in 7, and the tutor had marked only 13 of 52 teaching replies.
 const teachingWords = 60;
 
-/** The question the learner answered carried help: it was marked as a reveal, or it explained at length. */
-export function sawHelp(question: { text: string; revealed: boolean }): boolean {
-	return question.revealed || statementWords(question.text) >= teachingWords;
+/** The question the learner answered carried help: it was marked as a reveal, or it explained at length.
+ * When the answer before it was graded right, the reply's opening paragraph is feedback on that answer:
+ * confirming what the learner got right is not help, so its words are not counted. A correction is help
+ * (PEDAGOGY.md rules 5 and 6), so after any other grade every word counts. A reply of one paragraph counts in full. */
+export function sawHelp(question: { text: string; revealed: boolean; afterRight?: boolean }): boolean {
+	return question.revealed || statementWords(question.afterRight ? withoutFeedback(question.text) : question.text) >= teachingWords;
+}
+
+function withoutFeedback(text: string): string {
+	const [first = '', ...rest] = text.trim().split(/\n[ \t]*\n/);
+	return rest.length > 0 && !/^ {0,3}(```|~~~)/.test(first) ? rest.join('\n\n') : text;
 }
