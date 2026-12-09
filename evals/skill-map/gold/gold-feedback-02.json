@@ -1,0 +1,42 @@
+{
+	"id": "gold-feedback-02",
+	"topic": "Reverse a string with recursion",
+	"source": "written",
+	"map": {
+		"goal": "Write and trace a recursive string reverse",
+		"rooms": [
+			{ "id": "stop-case", "title": "Stopping case", "canDo": "Say which input the function answers without calling itself, and what happens without it" },
+			{ "id": "combine-step", "title": "Combine step", "canDo": "Say what each call adds to the result of the smaller call" },
+			{ "id": "trace-calls", "title": "Trace the calls", "canDo": "Trace the calls and the order they return" },
+			{ "id": "write-reverse", "title": "Write a reverse", "canDo": "Write and trace a recursive reverse", "goal": true }
+		],
+		"doors": [
+			{ "from": "stop-case", "to": "write-reverse" },
+			{ "from": "combine-step", "to": "write-reverse" },
+			{ "from": "trace-calls", "to": "write-reverse" }
+		]
+	},
+	"turns": [
+		{ "role": "learner", "phase": "diagnostic", "text": "I'd like to understand how a recursive reverse function works.",
+			"gold": { "answer": false } },
+		{ "role": "tutor", "text": "Here is one:\n\n```python\ndef rev(s):\n    if s == \"\":\n        return \"\"\n    return rev(s[1:]) + s[0]\n```\n\nWhat does `rev(\"ab\")` return?" },
+		{ "role": "learner", "phase": "practice", "text": "rev(\"ab\") is rev(\"b\") + \"a\". rev(\"b\") is rev(\"\") + \"b\", which is \"b\". So it returns \"ba\".",
+			"gold": { "answer": true, "roomId": "trace-calls", "alsoOk": ["combine-step"], "kind": "apply", "result": "correct", "aided": false, "unprompted": true, "response": "free" } },
+		{ "role": "tutor", "text": "Yes. You traced it exactly: `rev(\"ab\")` waits on `rev(\"b\")`, `rev(\"b\")` waits on `rev(\"\")`, the empty string comes back first, then `\"b\"` is added, then `\"a\"`, giving `\"ba\"`. Each call puts its own first letter after the reversed rest, which is why the first letter ends up last.\n\nNow a longer one. What does `rev(\"cat\")` return, and in what order do the calls finish?" },
+		{ "role": "learner", "phase": "practice", "text": "rev(\"cat\") = rev(\"at\") + \"c\", and rev(\"at\") = rev(\"t\") + \"a\" = \"ta\", so it returns \"tac\". rev(\"\") finishes first, then rev(\"t\"), then rev(\"at\"), and rev(\"cat\") finishes last.",
+			"gold": { "answer": true, "roomId": "trace-calls", "kind": "apply", "result": "correct", "aided": false, "unprompted": true, "response": "free",
+				"note": "The reply restates the learner's own right trace of a shorter case. That confirms; it is not help on the longer case." } },
+		{ "role": "tutor", "text": "Right, and you got the finishing order too: the deepest call returns first and the first call returns last. That is the call stack unwinding, one call at a time.\n\nA different piece now. Suppose someone deletes the lines `if s == \"\": return \"\"`. What happens when you call `rev(\"cat\")`?" },
+		{ "role": "learner", "phase": "practice", "text": "It still returns \"tac\". The last letter just gets added on its own at the end.",
+			"gold": { "answer": true, "roomId": "stop-case", "kind": "predict", "result": "wrong", "aided": false, "unprompted": true, "response": "free",
+				"misconception": "Thinks the function still stops without its stopping case" } },
+		{ "role": "tutor", "text": "Not quite. Without those lines nothing stops the calls. `rev(\"\")` would call `rev(\"\"[1:])`, which is `rev(\"\")` again, and again, until Python raises a `RecursionError`. The stopping case is the one input the function answers without calling itself, and every call has to move toward it.\n\nTry a new case. A teammate writes `def count(n): return count(n - 1) + 1` with no stopping case. What happens when you call `count(3)`?" },
+		{ "role": "learner", "phase": "practice", "text": "It never stops. count(3) calls count(2), then count(1), count(0), count(-1) and on, until Python raises a RecursionError, because no input returns without calling again.",
+			"gold": { "answer": true, "roomId": "stop-case", "kind": "predict", "result": "correct", "aided": true, "unprompted": false, "response": "free",
+				"note": "The reply corrected a miss by explaining the stopping case the new question asks about, so the answer is with help." } },
+		{ "role": "tutor", "text": "Exactly. You named both parts: no input returns without a call, so the calls never stop on their own.\n\nBack to `rev`. A common mix-up is to think every call adds the first letter of the original string. What does `rev(\"sss\")` return, and whose first letter does each call add?" },
+		{ "role": "learner", "phase": "practice", "text": "It returns \"sss\". Each call adds the first letter of its own input, which just happens to be \"s\" every time.",
+			"gold": { "answer": true, "roomId": "combine-step", "kind": "explain", "result": "correct", "aided": false, "unprompted": true, "response": "free",
+				"note": "The question names a wrong idea as a trap. The learner does not hold it: correct, with no misconception." } }
+	]
+}

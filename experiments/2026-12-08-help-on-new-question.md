@@ -44,3 +44,14 @@ Unknown on the new file: no run yet. The base side of this run is the base score
 - Guards: base result 19/19, candidate 18/19. gold-bread-01#8 went from right (flipped) on base to false credit (flipped) on candidate. Items right: base 15/26, candidate 14/26.
 - Transcripts read: not read. The results artifact could not be downloaded from the cloud session (blob host blocked).
 - Decision and one-line reason: not kept on this run. The base judged target #3 right, so the items did not reproduce the bug on this grader, and a guard (bread#8) turned wrong. Both bread#8 sides flipped across repeats, so it is likely noise, but ties go to the base.
+
+## Run 2 (pre-registered 2026-12-09, before the run)
+Jon chose to rerun with items closer to Sol's real feedback.
+
+- Change to the items only: new file `evals/skill-map/gold/gold-feedback-02.json`. Sol-style replies that restate the learner's own right trace in full (code, worked steps), then ask a near-transfer question in the same room. This is the case the expert review saw ("Right." then "with help").
+- Candidate: the branch commit that adds gold-feedback-02 (new prompt). Base: the next commit, which reverts only the prompt and its test (old prompt, same gold files).
+- Target: gold-feedback-02 learner turns #3 and #6 (confirming reply, gold `aided: false`) and #5 (correction, gold `aided: true`). #6 also checks B: a trap named in the question, a right answer, no misconception.
+- Keep if: the base marks help on #3 or #6 (the items reproduce the bug), and the candidate marks no help on #3 and #6 and marks help on #5.
+- Drop if: the base marks no help on #3 and #6 (no reproduction: stop, do not write a third item set), or any guard item (the other three files) that the base judges right in a stable way turns wrong on the candidate in result, room or aided. An item that flips across repeats on both sides is noise, not a guard drop (run 1 showed bread#8 flipping on both sides).
+- Read aided per item from the results JSON or the run's step summary, not from the log, which names only the first miss per item.
+- Spend: one dispatch, at most 336 mimo calls a side, under $1.
