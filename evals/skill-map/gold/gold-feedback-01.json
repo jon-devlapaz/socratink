@@ -1,0 +1,42 @@
+{
+	"id": "gold-feedback-01",
+	"topic": "Binary search",
+	"source": "written",
+	"map": {
+		"goal": "Write a binary search",
+		"rooms": [
+			{ "id": "sorted-input", "title": "Sorted input", "canDo": "Say why binary search needs a sorted list" },
+			{ "id": "halving", "title": "Halving", "canDo": "Pick which half to keep after one comparison" },
+			{ "id": "stop-condition", "title": "When to stop", "canDo": "Say when a search ends without finding the item" },
+			{ "id": "write-search", "title": "Write a binary search", "canDo": "Write and trace a binary search", "goal": true }
+		],
+		"doors": [
+			{ "from": "sorted-input", "to": "halving" },
+			{ "from": "halving", "to": "write-search" },
+			{ "from": "stop-condition", "to": "write-search" }
+		]
+	},
+	"turns": [
+		{ "role": "learner", "phase": "diagnostic", "text": "I want to understand binary search. I know how to loop over a list.",
+			"gold": { "answer": false } },
+		{ "role": "tutor", "text": "Good place to start. Why does binary search only work on a sorted list?" },
+		{ "role": "learner", "phase": "practice", "text": "Because after you check the middle you throw away one half, and that only makes sense if everything on that side is smaller or bigger.",
+			"gold": { "answer": true, "roomId": "sorted-input", "kind": "explain", "result": "correct", "aided": false, "unprompted": true, "response": "free" } },
+		{ "role": "tutor", "text": "Right. You named the key point: one comparison with the middle tells you about a whole half, but only because the list is in order. In an unsorted list the item could sit on either side, so throwing a half away could throw the item away too. That is the whole reason the method is fast: each step rules out half of what is left, not just one item. Now a new case. You search [2, 5, 8, 12, 16, 23, 38] for 23 and the middle is 12. Which half do you keep, and why?" },
+		{ "role": "learner", "phase": "practice", "text": "The right half, 16, 23, 38, because 23 is bigger than 12 and everything on the left is smaller than 12.",
+			"gold": { "answer": true, "roomId": "halving", "kind": "apply", "result": "correct", "aided": false, "unprompted": true, "response": "free",
+				"note": "The long opening only confirms the last answer, on another room. The new question is answered unaided." } },
+		{ "role": "tutor", "text": "Yes, and your reason is the right one: 23 is bigger than the middle, and the list is sorted, so 23 cannot be on the left. Keeping the half that can still hold the item is the same move every step makes. Different idea now. Say you search the same list for 7. When should the search stop and report that 7 is not there?" },
+		{ "role": "learner", "phase": "practice", "text": "When the middle is 7? Otherwise it keeps going until it checks every number.",
+			"gold": { "answer": true, "roomId": "stop-condition", "kind": "predict", "result": "wrong", "aided": false, "unprompted": true, "response": "free",
+				"misconception": "Thinks the search checks every number before giving up" } },
+		{ "role": "tutor", "text": "Not quite. Binary search never checks every number. It keeps a low and a high end, and each step moves one of them past the middle. When low passes high, no part of the list is left that could hold the item, so the search stops and reports that it is not there. Try it on a new case: you search [3, 9, 14] for 10. When does the search stop, and why?" },
+		{ "role": "learner", "phase": "practice", "text": "Middle is 9, 10 is bigger so low moves to 14. 14 is bigger than 10 so high moves below low. Low has passed high, so it stops: 10 is not there.",
+			"gold": { "answer": true, "roomId": "stop-condition", "kind": "apply", "result": "correct", "aided": true, "unprompted": false, "response": "free",
+				"note": "The reply corrected a miss by explaining the stop rule the new question asks about, so the answer is with help." } },
+		{ "role": "tutor", "text": "Exactly right, and you traced every step. Back to halving for a moment, with a trap. In [4, 4, 4, 4, 9], the middle is 4 and you search for 4. Many people say the search must then check the other 4s before it can answer. What does a plain binary search return here?" },
+		{ "role": "learner", "phase": "practice", "text": "It returns right away, because the middle already equals 4. It does not need to look at the other 4s.",
+			"gold": { "answer": true, "roomId": "halving", "kind": "predict", "result": "correct", "aided": false, "unprompted": true, "response": "free",
+				"note": "The question names a wrong idea as a trap. The learner does not hold it: correct, with no misconception." } }
+	]
+}
