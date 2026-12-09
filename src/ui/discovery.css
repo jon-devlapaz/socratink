@@ -34,7 +34,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .conversation-empty.discovery-on .discovery-library {
-	width: min(68rem, 100%);
+	width: min(80rem, 100%);
 }
 
 /* Past the library the page is the map: no composer, and the screen starts at the top so the trail

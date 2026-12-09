@@ -25,12 +25,9 @@
 
 .discovery-cards > li {
 	position: relative;
-	flex: 0 1 21rem;
+	flex: 1 1 15rem;
+	max-width: 21rem;
 	display: flex;
-}
-
-.discovery-cards > li[hidden] {
-	display: none;
 }
 
 /* The card under this one: paper-2 with a hairline, set a little askew. */
@@ -152,24 +149,6 @@
 	margin-inline-start: 0;
 }
 
-.discovery-more {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 1.25rem;
-	margin-top: 2.75rem;
-	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
-}
-
-.discovery-more > .discovery-quiet {
-	margin-inline-start: 0;
-}
-
-.discovery-more + .discovery-footnote {
-	margin-top: 1.25rem;
-}
-
 .discovery-footnote {
 	margin: 2.75rem 0 0;
 	color: var(--quiet);
@@ -223,10 +202,6 @@
 
 	.discovery-deck-row {
 		display: flex;
-	}
-
-	.discovery-more {
-		display: none;
 	}
 
 	.discovery-library .discovery-footnote {

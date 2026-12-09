@@ -37,9 +37,6 @@ try {
 				await next.click();
 				await shot('library-another');
 				for (let n = 0; n < 8 && !(await tab.locator('#discovery-topic-recursion').isVisible()); n += 1) { await next.click(); await tab.waitForTimeout(300); }
-			} else {
-				await tab.getByRole('button', { name: 'More questions' }).click();
-				await shot('library-more');
 			}
 			await tab.locator('#discovery-topic-recursion').click();
 			await shot('preview');

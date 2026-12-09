@@ -5,7 +5,7 @@ import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, t
 import { sendPlacement } from './client/discovery.ts';
 
 /** Home with the library: pick a question, see its map, find where you
- * stand, then begin. The library lays its questions out as paper flash cards, one per field, and a
+ * stand, then begin. The library lays its questions out as paper flash cards side by side, and a
  * phone holds them as a deck: a first visitor sees what Socratink does (it asks) before reading
  * anything about it. Each card is the way in. Code asks the placement questions and the server grades them (placement-route.ts);
  * the tutor joins when the learner begins a room. The composer below the cards stays the way to name any
@@ -77,8 +77,6 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const flipping = useRef(false);
 	/** A sideways drag on the phone deck is not a press on its card. */
 	const dragged = useRef(false);
-	/** Wide screens show one card per field until the learner asks for the rest. */
-	const [everyCard, setEveryCard] = useState(false);
 
 	useEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
@@ -228,9 +226,6 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			if (event.type === 'pointerup' && (far || flick)) flip(now.dx < 0 ? 1 : -1, now.dx, Math.abs(now.speed));
 			else place(element, 0, 1, snapMs);
 		};
-		/** The first question of each field; the rest wait behind "More questions". */
-		const firsts = new Set(library.filter((topic, index) => library.findIndex((each) => each.field === topic.field) === index).map((topic) => topic.id));
-		const more = !everyCard && firsts.size < library.length;
 		return (
 			<section className="discovery discovery-library" aria-labelledby="discovery-title">
 				<h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>
@@ -238,8 +233,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					{library.map((topic, index) => {
 						const front = topic.id === entry.id;
 						return (
-							<li key={topic.id} data-front={front || undefined} data-more={firsts.has(topic.id) ? undefined : ''}
-								hidden={more && !firsts.has(topic.id) && !front ? true : undefined}>
+							<li key={topic.id} data-front={front || undefined}>
 								<button ref={front ? card : undefined} id={`discovery-topic-${topic.id}`} type="button" className="discovery-card"
 									aria-describedby={`discovery-ideas-${topic.id}`} data-tilt={index % 3}
 									onPointerDown={front ? down : undefined} onPointerMove={front ? move : undefined}
@@ -262,17 +256,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 						<span className="discovery-pager" aria-hidden="true">{library.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
 					</div>
 				)}
-				{more && (
-					<div className="discovery-more">
-						<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => {
-							setEveryCard(true);
-							const first = library.find((topic) => !firsts.has(topic.id));
-							requestAnimationFrame(() => first && document.getElementById(`discovery-topic-${first.id}`)?.focus());
-						}}>More questions</Button>
-						<span>One from each field is shown here.</span>
-					</div>
-				)}
-				<p className="discovery-footnote">An idea counts when you answer it alone on a later day.</p>
+				<p className="discovery-footnote">Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.</p>
 			</section>
 		);
 	}
@@ -348,7 +332,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					{reading ? 'Reading your answers…' : placementHeadline(entry.rooms.map((each) => each.title.replaceAll(' ', '\u00a0')), marks)}
 				</span>
 			</h1>
-			{!reading && <p className="discovery-lede">We start at {room.title}. Pick another room to change it.</p>}
+			{!reading && <p className="discovery-lede">We start at {room.title}. Pick another idea to start there.</p>}
 			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">

@@ -122,8 +122,6 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 	const { page } = await openApp(t);
 	await expect(page.getByRole('heading', { name: 'Pick one. Socratink asks, you answer.' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
-	await expect(page.getByText('An idea counts when you answer it alone on a later day.')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'More questions' })).toBeHidden();
 	const card = front(page);
 	const seen = [];
 	for (let n = 0; n < 4; n += 1) {
@@ -172,6 +170,14 @@ test('the composer waits in a drawer at the foot of Home, and still starts any t
 	await page.keyboard.press('Escape');
 	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
 	await expect(drawer).toBeFocused();
+	// A tap off the drawer puts it away too, and keeps what was typed.
+	await drawer.click();
+	await field.fill('tides');
+	await page.mouse.click(195, 120);
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect(field).toHaveValue('tides');
+	await field.fill('');
+	await drawer.focus();
 	// Tab into the box opens it too, so it is never typed into unseen.
 	await page.keyboard.press('Tab');
 	await expect(field).toBeFocused();
@@ -184,23 +190,20 @@ test('the composer waits in a drawer at the foot of Home, and still starts any t
 	assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
 });
 
-test('on a wide screen the library lays out one card per field, and More questions shows the rest', async (t) => {
+test('on a wide screen the library lays every card out side by side, and a card opens its map', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
 	const cards = page.locator('.discovery-card:visible');
-	await expect(cards).toHaveCount(3);
-	assert.deepEqual(await cards.locator('.discovery-field').allTextContents(), ['Computer science', 'Psychology', 'Humanities']);
+	await expect(cards).toHaveCount(4);
+	assert.deepEqual(await cards.locator('.discovery-field').allTextContents(), ['Computer science', 'Psychology', 'Humanities', 'Computer science']);
 	await expect(page.getByRole('button', { name: 'Next card' })).toBeHidden();
-	// Side by side on one line, all on screen.
+	await expect(page.getByText('Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.')).toBeVisible();
+	// One line, all on screen, each card right of the one before.
 	const boxes = await cards.evaluateAll((each) => each.map((card) => card.getBoundingClientRect().toJSON()));
 	for (const [index, box] of boxes.entries()) {
 		assert.ok(box.x >= 0 && box.x + box.width <= 1440, `card ${index} on screen`);
 		assert.ok(Math.abs(box.y - boxes[0].y) < 12, `card ${index} on the first card's line`);
 		if (index) assert.ok(box.x > boxes[index - 1].x + boxes[index - 1].width, `card ${index} right of the one before`);
 	}
-	await page.getByRole('button', { name: 'More questions' }).click();
-	await expect(cards).toHaveCount(4);
-	await expect(page.locator('#discovery-topic-ai-agents')).toBeFocused();
-	await expect(page.getByRole('button', { name: 'More questions' })).toHaveCount(0);
 	await page.locator('#discovery-topic-ai-agents').click();
 	await expect(page.getByRole('heading', { level: 1, name: 'What turns a language model into an agent that can do real work?' })).toBeVisible();
 });
