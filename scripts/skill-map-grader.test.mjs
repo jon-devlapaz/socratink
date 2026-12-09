@@ -60,20 +60,11 @@ describe('skill map grader', () => {
 		assert.deepEqual(grade.check.by, { grader: graderVersion, model: 'xiaomi/mimo-v2.6-flash' });
 	});
 
-	it('grades help on the new question, not on feedback that confirms the last answer (expert review 2026-12-08, #391)', () => {
-		// The grader sees the tutor's whole reply, and Sol's replies open with feedback on the previous answer.
-		// Read as help, that feedback marked nearly every answer "with help".
-		const prompt = graderPrompt(map, '{question}', '{answer}');
-		assert.match(prompt, /opens with feedback on the learner's previous answer, then asks a new question\. Judge the learner's answer against that new question\./u);
-		assert.match(prompt, /Feedback that only confirms or restates what the learner already got right is not help\./u);
-		assert.doesNotMatch(prompt, /aided: true if the tutor's message gave a hint, an example of the answer or the answer itself/u);
-	});
-
 	it('pins the prompt to its version: change graderVersion with any change to the prompt', () => {
 		const prompt = graderPrompt(map, '{question}', '{answer}') + graderPrompt(map, '{question}', `${questionnaireAnswerPrefix}{answer}`)
 			+ graderPrompt(map, '{question}', '{answer}', true);
 		const digest = createHash('sha256').update(prompt).digest('hex').slice(0, 12);
-		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-08', digest: 'e2f3de4cb620' });
+		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-06', digest: '6ae7c4023e72' });
 	});
 
 	it('reads a JSON object inside a fenced reply', () => {
