@@ -1,6 +1,6 @@
 # Teach after the first no-footing miss
 
-Date: 2026-12-10 | Owner: Jon (agent runs it) | Status: planned
+Date: 2026-12-10 | Owner: Jon (agent runs it) | Status: dropped (by rule, batch 1)
 
 ## Question
 When a learner's first wrong answer shows no footing, does Sol teach in the reply to that miss if the base prompt allows it, without teaching learners who know the idea?
@@ -44,10 +44,10 @@ Last base reading: `novice-wrong-guess` 0/5 on Sol (2026-12-07). The paired run 
 - Hard stop at: $8 OpenAI, $2 Claude
 
 ## Result
-Fill after the run.
-- Workflow run ids:
+- Workflow run ids: 48467513487 (batch 1, 5 a side). Batch 2 (48468021302) cancelled before approval; batches 3-4 not dispatched. No spend after batch 1.
 - Prompt hash: 240a57b84b37b2f3cc65cd1756a573453ac1eaaad660d0fa7ea6214806dc9368 (candidate)
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Target (novice-taught-early): base 0/5, candidate 3/5. Candidate misses taught in reply 3 (39 and 81 words).
+- Guards: knower-not-taught check 5/5 both; dont-know-taught base 5/5, candidate 4/5 (the miss was a See it card); taught-then-right fridge base 4/5, candidate 5/5. Ends-on-question failed runs base 4/20, candidate 3/20 (Sol's "Explain your prediction." after the question, both sides).
+- Leak: candidate knower-not-taught run 5, turn 4, wrote a mark_reveal input (`{"kind":...`) as visible text after prose. Base had none. The app's filter strips such JSON only at the start of a reply, so main can leak it too.
+- Transcripts read: not read; the results artifact cannot be downloaded from the cloud session (blob host blocked).
+- Decision: DROP by the pre-registered rule ("any new leak"). Jon chose (2026-12-10) to keep the rule, fix the leak class first as its own trust PR, then re-run this change under a fresh pre-registration. The target signal (3/5 vs 0/5) is encouraging but is 5 runs a side, inside noise.
