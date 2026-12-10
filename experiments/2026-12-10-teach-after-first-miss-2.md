@@ -1,6 +1,6 @@
 # Teach after the first no-footing miss, run 2
 
-Date: 2026-12-10 | Owner: Jon (agent runs it) | Status: planned
+Date: 2026-12-10 | Owner: Jon (agent runs it) | Status: dropped
 
 ## Why a second run
 Run 1 (`2026-12-10-teach-after-first-miss.md`) was dropped by its rule after batch 1: one mark_reveal input written as text after prose (a leak the app's filter missed). PR 445 fixed that filter and counts such slips in the logs. This run re-tests the same one-sentence change on the same scenarios and the same keep rule, on a base that includes PR 445. Batch 1 of run 1 is not pooled into this run.
@@ -47,10 +47,10 @@ Last base reading: `novice-wrong-guess` 0/5 on Sol (2026-12-07). The paired run 
 - Hard stop at: $8 OpenAI, $2 Claude
 
 ## Result
-Fill after the run.
-- Workflow run ids:
+- Workflow run ids: 48485142983 (batch 1), 48487940698 (batch 2), 5 a side each. Batches 3-4 not dispatched. A first dispatch (48485077942) was refused by the tutor-eval environment before any spend (dispatch ref must be main).
 - Prompt hash: 240a57b84b37b2f3cc65cd1756a573453ac1eaaad660d0fa7ea6214806dc9368 (candidate)
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Target (novice-taught-early): base 0/10, candidate 2/10 (2/5 then 0/5). Most misses on both sides teach in reply 3.
+- Guards over 10: knower-not-taught base 10/10, candidate 7/10 (3 runs "taught in reply 3 before the learner missed anything"); dont-know-taught 8/10 both; taught-then-right fridge base 7/10, candidate 6/10. Ends-on-question failed checks base 10/182, candidate 10/182.
+- Leaks: none on either side (no-internal-notes 0 failures). The PR 445 filter held.
+- Transcripts read: not read; the results artifact cannot be downloaded from the cloud session (blob host blocked).
+- Decision: DROP by the pre-registered rule (knower-not-taught guard down 3 of 10). The sentence teaches learners who already know the idea, and the target gain (+2/10) is far from +6/20. Run 1's 3/5 did not repeat.
