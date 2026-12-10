@@ -45,6 +45,7 @@ const knipIgnoreReasons = {
 	'_system/scripts/pi-durable/**': 'Tinkery scaffold; Tinkery pins these files by hash.',
 	'.claude/skills/impeccable/**': 'Vendored by `npx impeccable install`; update with `npx impeccable update`.',
 	'.agents/skills/impeccable/**': 'Vendored by `npx impeccable install` for Codex; update with `npx impeccable update`.',
+	'src/ui/components/liquid-glass/**': 'Vendored verbatim from Liquid Glass UI (MIT, github.com/bilalgursen/liquid-glass); the kit asks that its files stay unedited.',
 	java: 'scripts/verify-formal.mjs runs TLC; CI has Java.',
 	pmset: 'evals/tutor/live.ts reads the battery state on macOS only.',
 	'/sound-cues.ts': 'scripts/sound-cues.test.mjs imports it inside the browser page.',

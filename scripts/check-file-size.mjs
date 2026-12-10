@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const LIMIT = 1000;
 const SOURCE = /\.(ts|tsx|mjs|js|css|html)$/;
 
-const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.', ':(exclude).claude/plugins', ':(exclude).claude/skills/impeccable', ':(exclude).agents/skills/impeccable'], { encoding: 'utf8' })
+const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '.', ':(exclude).claude/plugins', ':(exclude).claude/skills/impeccable', ':(exclude).agents/skills/impeccable', ':(exclude)src/ui/components/liquid-glass'], { encoding: 'utf8' })
 	.split('\0').filter((file) => SOURCE.test(file) && existsSync(file));
 const problems = [];
 for (const file of files) {
