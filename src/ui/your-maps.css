@@ -357,10 +357,10 @@
 }
 
 .maps-closeup-actions .maps-action {
-	height: var(--btn-height);
+	height: var(--key-h);
 	min-height: 44px;
 	padding-inline: 1.1rem;
-	font-size: var(--btn-font);
+	font-size: var(--key-font);
 }
 
 .maps-closeup-actions,

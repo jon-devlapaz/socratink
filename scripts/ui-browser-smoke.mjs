@@ -247,7 +247,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			const sendBefore = await readFocusPaint(send);
 			await page.keyboard.press('Tab');
 			if (await page.locator('#dictation-toggle:focus').count()) await page.keyboard.press('Tab');
-			await assertFocusCue(send, send, sendBefore, 'rule');
+			await assertFocusCue(send, send, sendBefore, 'outline');
 			const trigger = page.locator('#menu-trigger');
 			const triggerBefore = await readFocusPaint(trigger);
 			const settings = page.locator('#settings-trigger');
@@ -279,7 +279,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			for (let step = 0; step < 6 && !(await action.evaluate((node) => node === document.activeElement)); step += 1) {
 				await page.keyboard.press('Tab');
 			}
-			await assertFocusCue(action, action, actionBefore, 'underline');
+			await assertFocusCue(action, action, actionBefore, 'outline');
 
 			await page.goto(`${origin}/login.html`);
 			await skipToMain(page);
@@ -559,7 +559,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			assert.equal(await page.locator('#history-dialog button[data-variant="default"]').count(), 1);
 			assert.equal(await page.locator('#history-start').evaluate((button) => {
 				const style = getComputedStyle(button);
-				return style.borderRadius === '999px' && button.getBoundingClientRect().height >= 44;
+				return style.borderRadius === '3px' && button.getBoundingClientRect().height >= 44;
 			}), true);
 			assert.equal(await page.locator('#history-guest').count(), 0);
 			await page.screenshot({ path: `${out}/history-empty-${colorScheme}-${width}.png` });

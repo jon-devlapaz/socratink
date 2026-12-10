@@ -9,8 +9,8 @@ import { curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
 // The discovery start in a real browser, with the server's routes scripted. Failure cases: the library
-// shows while curated maps are off, or hides the composer, or shows every question at once (founder,
-// 2026-12-06: "a big wall of text"); Send works on an empty answer; typed text
+// shows while curated maps are off, or hides the composer, or stops reading as paper flash cards
+// (founder, 2026-12-09); Send works on an empty answer; typed text
 // carries into the next question; fog stays on an answered room; a failed grade stops the learner or
 // reads as wrong; "Begin with" opens no room, or sends words in the learner's name instead of opening on
 // the room (founder, 2026-12-06: "it just puts a prompt in the box"); Home stays blank when the
@@ -94,14 +94,19 @@ async function openApp(t, { motion = false, library = true, remembered = false, 
 	return { page, posts, context, origin };
 }
 
-/** The library shows one question at a time: flip to the one asked for, then press Start. */
+/** Press the card asked for: on a phone, deal through the deck until it is in front. */
 async function openTopic(page, hook) {
-	for (let flips = 0; !hook.test(await page.locator('.discovery-hook').innerText()); flips += 1) {
-		assert.ok(flips < 3, `no library question matches ${hook}`);
-		await page.getByRole('button', { name: 'Show me another' }).click();
+	const card = page.locator('.discovery-card:visible', { hasText: hook });
+	await page.locator('.discovery-card:visible').first().waitFor();
+	for (let flips = 0; await card.count() === 0; flips += 1) {
+		assert.ok(flips < 4, `no library question matches ${hook}`);
+		await page.getByRole('button', { name: 'Next card' }).click();
 	}
-	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await card.click();
 }
+
+/** The card in front of the phone deck. */
+const front = (page) => page.locator('.discovery-cards > li[data-front] .discovery-card');
 
 const fog = (page) => page.locator('.discovery-trail .discovery-room').evaluateAll((rooms) => rooms.map((room) => room.dataset.fog ?? 'clear'));
 
@@ -109,56 +114,158 @@ test('with curated maps off, Home is the plain composer', async (t) => {
 	const { page } = await openApp(t, { library: false });
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
 	await expect(page.getByRole('list', { name: 'Ways to start' })).toBeVisible();
-	assert.equal(await page.locator('.discovery, .discovery-own').count(), 0);
+	assert.equal(await page.locator('.discovery, .home-drawer').count(), 0);
 	assert.equal(await page.locator('#message').getAttribute('placeholder'), 'e.g. recursion, or why tides happen');
 });
 
-test('the library shows one question at a time over the composer, which still starts any topic', async (t) => {
-	const { page, posts } = await openApp(t);
-	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
+test('on a phone the library is a deck of flash cards over the composer, which still starts any topic', async (t) => {
+	const { page } = await openApp(t);
+	await expect(page.getByRole('heading', { name: 'Pick one. Socratink asks, you answer.' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
-	const card = page.locator('.discovery-card');
+	const card = front(page);
 	const seen = [];
 	for (let n = 0; n < 4; n += 1) {
-		await expect(card).toHaveCount(1);
-		const lines = await card.locator('.discovery-field, .discovery-hook, .discovery-caption').evaluateAll((each) => each.map((line) => line.textContent));
-		seen.push([...lines, await card.getByRole('listitem').count()]);
-		await page.getByRole('button', { name: 'Show me another' }).click();
+		await expect(page.locator('.discovery-card:visible')).toHaveCount(1);
+		seen.push(await card.locator('.discovery-field, .discovery-ideas, .discovery-hook, .discovery-caption').evaluateAll((each) => each.map((line) => line.textContent)));
+		await page.getByRole('button', { name: 'Next card' }).click();
 	}
 	assert.deepEqual(seen, [
-		['Computer science', 'How can a function solve a problem by calling itself?', 'Recursion · Harvard CS50x', 7],
-		['Psychology', 'Why can a positive test still mean you are probably fine?', 'Base rates and test results · Yale PSYC 110', 7],
-		['Humanities', 'Is the right act the one that makes the most people happy?', 'Utilitarianism · Harvard Justice', 7],
-		['Computer science', 'What turns a language model into an agent that can do real work?', 'Engineering AI agents · Stanford CS329Z', 8]]);
-	// The field reads first, at the top of the card.
+		['Computer science', '7 ideas', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
+		['Psychology', '7 ideas', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC 110'],
+		['Humanities', '7 ideas', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
+		['Computer science', '8 ideas', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
+	// A paper card: the header's ink rule sits over the question, and cards peek out behind the front one.
 	assert.ok((await card.locator('.discovery-field').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
-	// Round again, and a swipe left flips too.
-	await expect(page.locator('.discovery-hook')).toHaveText(/How can a function/);
-	await expect(page.getByRole('button', { name: 'Show me another' })).toBeFocused();
+	assert.notEqual(await page.locator('.discovery-cards > li[data-front]').evaluate((li) => getComputedStyle(li, '::after').content), 'none');
+	// Round again, and a swipe left deals the next card.
+	await expect(card.locator('.discovery-hook')).toHaveText(/How can a function/);
+	await expect(page.getByRole('button', { name: 'Next card' })).toBeFocused();
 	const box = await card.boundingBox();
 	await page.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
 	await page.mouse.down();
 	await page.mouse.move(box.x + 20, box.y + box.height / 2, { steps: 4 });
 	await page.mouse.up();
-	await expect(page.locator('.discovery-hook')).toHaveText(/Why can a positive test/);
-	const start = page.getByRole('button', { name: 'Start', exact: true });
-	assert.ok((await start.boundingBox()).height >= 44);
-	assert.equal(await start.getAttribute('aria-describedby'), 'discovery-hook-base-rates');
-	await expect(page.getByText('Or name your own')).toBeVisible();
-	const field = page.getByRole('textbox', { name: /Or name your own/ });
+	await expect(card.locator('.discovery-hook')).toHaveText(/Why can a positive test/);
+	// The swipe was not a press: the deck is still there. A press on the card opens its map.
+	await expect(page.getByRole('heading', { name: 'Pick one. Socratink asks, you answer.' })).toBeVisible();
+	assert.ok((await card.boundingBox()).height >= 44);
+	await card.click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Why can a positive test still mean you are probably fine?' })).toBeFocused();
+});
+
+test('the composer waits in a drawer at the foot of Home, and still starts any topic', async (t) => {
+	const { page, posts } = await openApp(t, { motion: true });
+	const drawer = page.getByRole('button', { name: 'Or name your own' });
+	const field = page.locator('#message');
+	// Shut: the handle shows at the foot, the box is below the screen.
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect(drawer).toBeInViewport({ ratio: 1 });
+	await expect.poll(async () => (await field.boundingBox()).y).toBeGreaterThanOrEqual(844);
+	// A tap opens it with the caret in the box.
+	await drawer.click();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(field).toBeFocused();
+	await expect(field).toBeInViewport({ ratio: 1 });
+	// Escape on an empty box shuts it and gives focus back to the handle.
+	await page.keyboard.press('Escape');
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect(drawer).toBeFocused();
+	// A tap off the drawer puts it away too, and keeps what was typed.
+	await drawer.click();
+	await field.fill('tides');
+	const paper = page.locator('.discovery-library h1');
+	await paper.click();
+	const state = () => page.evaluate(() => ({ active: document.activeElement?.outerHTML.slice(0, 80), open: document.body.classList.contains('home-drawer-open') }));
+	await expect(drawer, JSON.stringify(await state())).toHaveAttribute('aria-expanded', 'false');
+	await expect(field).toHaveValue('tides');
+	await field.fill('');
+	await drawer.focus();
+	// Tab into the box opens it too, so it is never typed into unseen.
+	await page.keyboard.press('Tab');
+	await expect(field).toBeFocused();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
 	assert.equal(await field.evaluate((input) => getComputedStyle(input).fontSize), '16px');
 	await field.fill('Why do tides happen?');
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 	await expect(page.locator('.discovery')).toBeHidden();
+	await expect(drawer).toBeHidden();
 	assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
+});
+
+test('the drawer follows the finger on its handle, and a pull decides open or shut', async (t) => {
+	const { page } = await openApp(t, { motion: true });
+	const drawer = page.getByRole('button', { name: 'Or name your own' });
+	await expect(drawer).toBeInViewport({ ratio: 1 });
+	const dockY = () => page.locator('.dock').evaluate((dock) => Math.round(dock.getBoundingClientRect().y));
+	// Let the first slide settle before taking hold.
+	await page.waitForTimeout(400);
+	const shut = await dockY();
+	const box = await drawer.boundingBox();
+	const x = box.x + box.width / 2;
+	await page.mouse.move(x, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, box.y + box.height / 2 - 30, { steps: 6 });
+	// Mid-pull, the tray sits where the finger is, with no easing behind it.
+	assert.ok(Math.abs((await dockY()) - (shut - 30)) <= 2, `tray at ${await dockY()}, finger pulled it to ${shut - 30}`);
+	await page.mouse.move(x, box.y + box.height / 2 - 80, { steps: 6 });
+	await page.mouse.up();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(page.locator('#message')).toBeInViewport({ ratio: 1 });
+	// A short nudge down snaps back open; a long pull down shuts it.
+	const open = await drawer.boundingBox();
+	await page.mouse.move(x, open.y + open.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, open.y + open.height / 2 + 20, { steps: 10 });
+	await page.waitForTimeout(150);
+	await page.mouse.up();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await page.mouse.move(x, open.y + open.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, open.y + open.height / 2 + 120, { steps: 8 });
+	await page.mouse.up();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect.poll(dockY).toBe(shut);
+	// A quick pull leaves the 44px handle before its first move, and still carries the tray.
+	await page.mouse.move(x, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, box.y + box.height / 2 - 150);
+	await page.mouse.up();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('between a phone and a wide screen the four cards sit two by two', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 1024, height: 768 } });
+	const cards = page.locator('.discovery-card:visible');
+	await expect(cards).toHaveCount(4);
+	const tops = await cards.evaluateAll((all) => all.map((card) => Math.round(card.closest('li').getBoundingClientRect().top)));
+	assert.equal(new Set(tops).size, 2, `rows at ${tops}`);
+	assert.equal(tops.filter((top) => top === tops[0]).length, 2, `rows at ${tops}`);
+});
+
+test('on a wide screen the library lays every card out side by side, and a card opens its map', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
+	const cards = page.locator('.discovery-card:visible');
+	await expect(cards).toHaveCount(4);
+	assert.deepEqual(await cards.locator('.discovery-field').allTextContents(), ['Computer science', 'Psychology', 'Humanities', 'Computer science']);
+	await expect(page.getByRole('button', { name: 'Next card' })).toBeHidden();
+	await expect(page.getByText('Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.')).toBeVisible();
+	// One line, all on screen, each card right of the one before.
+	const boxes = await cards.evaluateAll((each) => each.map((card) => card.getBoundingClientRect().toJSON()));
+	for (const [index, box] of boxes.entries()) {
+		assert.ok(box.x >= 0 && box.x + box.width <= 1440, `card ${index} on screen`);
+		assert.ok(Math.abs(box.y - boxes[0].y) < 12, `card ${index} on the first card's line`);
+		if (index) assert.ok(box.x > boxes[index - 1].x + boxes[index - 1].width, `card ${index} right of the one before`);
+	}
+	await page.locator('#discovery-topic-ai-agents').click();
+	await expect(page.getByRole('heading', { level: 1, name: 'What turns a language model into an agent that can do real work?' })).toBeVisible();
 });
 
 test('questions slide: the card leaves and the next comes in, and a short drag snaps back', async (t) => {
 	const { page } = await openApp(t, { motion: true });
-	const card = page.locator('.discovery-card');
-	const hook = page.locator('.discovery-hook');
+	const card = front(page);
+	const hook = card.locator('.discovery-hook');
 	const transform = () => card.evaluate((element) => element.style.transform);
-	await page.getByRole('button', { name: 'Show me another' }).click();
+	await page.getByRole('button', { name: 'Next card' }).click();
 	// Mid-flight the card is off its place, by transform only; then the next question settles on it.
 	assert.match(await transform(), /translate3d\(-?\d/);
 	await expect(hook).toHaveText(/Why can a positive test/);
@@ -319,8 +426,7 @@ test('"Start at the beginning" skips the questions and suggests the first room',
 	assert.deepEqual(posts, []);
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'All questions' }).click();
-	await expect(page.locator('.discovery-hook')).toHaveText(/Is the right act/);
-	await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeFocused();
+	await expect(page.locator('.discovery-card', { hasText: /Is the right act/ })).toBeFocused();
 	await expect(page.locator('#chat')).toBeVisible();
 });
 

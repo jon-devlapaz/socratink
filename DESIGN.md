@@ -15,11 +15,10 @@ text and a slight change in paper tone for a control. The default dividing
 line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
 [Theme colors and type](src/ui/styles.css)
 
-Reserve verdigris teal for an action or state the learner needs to find.
-The Send arrow sits on a teal circle. A selected answer has a light teal wash
-on a row with 12px corners. In History, the same wash and the words
-“Open now” identify the current conversation. Never mark a row or box with a
-bar down one side. Use red for an error.
+Reserve verdigris teal for a room that is due and for keyboard focus.
+In History, a light teal wash and the words “Open now” identify the current
+conversation. Never mark a row or box with a bar down one side. Use red for an
+error, and red letters on the card that ends a conversation.
 
 ## Type and margins
 
@@ -56,16 +55,22 @@ provider buttons side by side at equal widths when space allows.
 
 ## Controls and motion
 
-Give the writing field a paper fill and a hairline edge. Use an ink-filled
-pill for the main action, a paper pill for a secondary action, and a plain
-control for tools such as Hint. For the choice to reveal an answer,
-“Try once more” is primary and “See it” is secondary.
+Give the writing field a paper fill and a hairline edge. A button is a key cut
+from the flash cards: a card with 3px corners resting on a second card, and a
+press sets it down onto that card (100ms down, 180ms up, no spring). Use ink
+for the one forward action, a paper card for a second way on, and pencil (an
+underlined word, no box) for skip, back and tools. Send is an ink key; empty,
+it is a dashed cut line. A disabled key is a cut line, and a selected one stays
+pressed down. An answer is a bubble on an answer sheet: rows on the card's
+ruled lines, filled with ink when chosen. A press that counts as help (Hint,
+“See it”) is lettered in ochre. For the choice to reveal an answer,
+“Try once more” is ink and “See it” is a card.
+[Buttons](src/ui/buttons.css)
 
 Give each control a touch target at least 44px high. Make the whole choice label
-selectable. Keep keyboard and reading order together. Keyboard focus
-underlines: a control with words underlines them, and a control shown only as
-an icon or the wordmark gets a 2px ink rule under it. Focus adds no outline,
-ring, or fill. Preserve accessible names. Let headings and button labels wrap at larger text sizes.
+selectable. Keep keyboard and reading order together. Keyboard focus draws a
+2px teal line around a key. Words and links that are not keys underline, and
+the wordmark gets a 2px ink rule under it. Preserve accessible names. Let headings and button labels wrap at larger text sizes.
 On a short screen, keep the writing field and its actions reachable. Let wide code and
 tables scroll within the reading column.
 

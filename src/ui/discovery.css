@@ -8,7 +8,7 @@
  * Button looks live in buttons.css; this file keeps layout. */
 
 .discovery,
-.discovery-own {
+.home-drawer {
 	display: none;
 }
 
@@ -33,12 +33,8 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	animation: discovery-in 240ms var(--ease-out) both;
 }
 
-.conversation-empty.discovery-on .discovery-own {
-	display: block;
-	margin: 0 0 0.5rem;
-	padding-inline-start: var(--conversation-text-inset);
-	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
+.conversation-empty.discovery-on .discovery-library {
+	width: min(80rem, 100%);
 }
 
 /* Past the library the page is the map: no composer, and the screen starts at the top so the trail
@@ -101,120 +97,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	color: var(--muted);
 	font-size: calc(0.9375rem * var(--type-scale, 1));
 	line-height: 1.55;
-}
-
-/* Library: one question at a time, large, with its trail drawn under it. The question is the page;
- * Start and "Show me another" sit under it, and the composer below names any other topic. */
-.discovery-card {
-	margin-top: 2.5rem;
-	padding-inline: var(--conversation-text-inset);
-	touch-action: pan-y;
-	will-change: transform;
-}
-
-.discovery-card[data-dragging] {
-	user-select: none;
-	cursor: grabbing;
-}
-
-/* The field names where the question lives before the learner reads it. */
-.discovery-field {
-	margin: 0;
-	color: var(--muted);
-	font-size: calc(0.75rem * var(--type-scale, 1));
-	font-weight: 500;
-	line-height: 1.4;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-}
-
-.discovery-hook {
-	margin: 0.75rem 0 0;
-	font: 400 calc(1.875rem * var(--type-scale, 1)) / 1.18 var(--font-serif);
-	letter-spacing: -0.02em;
-	text-wrap: balance;
-}
-
-.discovery-caption {
-	margin: 0.625rem 0 0;
-	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
-	line-height: 1.4;
-}
-
-/* The map's rooms as a dotted path: open rings, the goal filled. */
-.discovery-dots {
-	display: flex;
-	align-items: center;
-	margin: 2rem 0 0;
-	padding: 0;
-	list-style: none;
-}
-
-.discovery-dots li {
-	display: flex;
-	flex: 1;
-	align-items: center;
-}
-
-.discovery-dots li::before {
-	flex: none;
-	width: 7px;
-	height: 7px;
-	border: 1.25px solid var(--ink);
-	border-radius: 50%;
-	content: '';
-}
-
-.discovery-dots li[data-goal]::before {
-	width: 9px;
-	height: 9px;
-	background: var(--ink);
-}
-
-.discovery-dots li:not(:last-child)::after {
-	flex: 1;
-	min-width: 0.5rem;
-	border-top: 1.25px dotted var(--quiet);
-	content: '';
-}
-
-.discovery-dots li:last-child {
-	flex: none;
-}
-
-.discovery-deck-actions {
-	margin-top: 2.5rem;
-}
-
-.discovery-deck-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	/* The ghost pill's label (1.1rem padding and a 1px border in, buttons.css) lands on the text line,
-	 * and the pager ends on the trail's last room. */
-	padding-inline: calc(var(--conversation-text-inset) - 1.1rem - 1px) var(--conversation-text-inset);
-}
-
-.discovery-deck-row > .discovery-quiet {
-	margin-inline-start: 0;
-}
-
-.discovery-pager {
-	display: flex;
-	gap: 6px;
-}
-
-.discovery-pager i {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	background: var(--rule);
-	transition: background-color 200ms var(--ease-out);
-}
-
-.discovery-pager i[data-on] {
-	background: var(--ink);
 }
 
 .discovery-room {
@@ -480,9 +362,11 @@ li:first-child > .discovery-divider {
 
 .discovery-actions .discovery-primary {
 	height: auto;
-	min-height: 3.25rem;
+	min-height: 2.75rem;
 	padding-block: 0.5rem;
-	font-size: calc(1rem * var(--type-scale, 1));
+	padding-inline: 1.5rem;
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	letter-spacing: -0.005em;
 	white-space: normal;
 }
 
@@ -615,21 +499,8 @@ li:first-child > .discovery-divider {
 	}
 
 	.discovery-actions .discovery-primary {
-		min-width: 17rem;
+		min-width: 9.5rem;
 		margin-inline-start: calc(var(--conversation-text-inset) - 0.15rem);
-	}
-
-	/* The library sits over the composer: Start's box shares the composer's box line, not the text line. */
-	.discovery-deck-actions {
-		padding-inline-start: 0;
-	}
-
-	.discovery-deck-row {
-		align-self: stretch;
-	}
-
-	.discovery-deck-actions .discovery-primary {
-		margin-inline-start: 0;
 	}
 
 	.discovery-note {

@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Bookmark } from 'lucide-react';
 
 import type { TranscriptContent } from './chat-surface.tsx';
+import { HomeDrawer } from './home-drawer.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
@@ -79,9 +80,9 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 
 			<footer className="dock">
 				<div className="composer-shell">
+					{discovery && <HomeDrawer />}
 					<p id="storage-notice" role="status" />
 					<p id="guest-turns-notice" role="status" />
-					{discovery && <label className="discovery-own" htmlFor="message">Or name your own</label>}
 					<form
 						id="chat"
 						inert={questionActive}
