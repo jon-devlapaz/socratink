@@ -75,6 +75,36 @@
 	display: none;
 }
 
+/* Says how to send by voice while listening: a phone has no hover to show a hint on the mic.
+ * The bars give way to it on a narrow composer. */
+.dictation-cue {
+	display: none;
+	flex: 0 0 auto;
+	color: var(--muted);
+	font-size: 0.75rem;
+	white-space: nowrap;
+}
+
+.dictation-status[data-state='listening'] .dictation-cue {
+	display: inline;
+	animation: dictation-cue-in 200ms var(--ease-out) both;
+}
+
+/* A phone's composer holds the pulse and the cue, not the bars and the clock too. */
+.dictation-status {
+	container-type: inline-size;
+}
+
+@container (max-width: 15rem) {
+	.dictation-status[data-state='listening'] :is(.dictation-bars, .dictation-timer) {
+		display: none;
+	}
+}
+
+@keyframes dictation-cue-in {
+	from { opacity: 0; }
+}
+
 .dictation-status[data-state='starting'] .dictation-timer,
 .dictation-status[data-state='stopping'] .dictation-timer {
 	display: none;
@@ -169,6 +199,7 @@
 
 	.dictation-status[data-state='listening'] .dictation-pulse,
 	.dictation-status[data-state='listening'] .dictation-bars span,
+	.dictation-status[data-state='listening'] .dictation-cue,
 	.dictation-status[data-state='stopping'] .dictation-settling {
 		animation: none;
 	}

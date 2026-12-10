@@ -122,6 +122,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 										))}
 									</span>
 									<span className="dictation-timer">0:00</span>
+									<span className="dictation-cue">Say “Send message” to send</span>
 									<AnimatedShinyText className="dictation-settling">Transcribing</AnimatedShinyText>
 								</span>
 								<span className="dictation-error" aria-hidden="true" hidden></span>
@@ -140,7 +141,6 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 									aria-pressed="false"
 									aria-label="Start dictation"
 									aria-describedby="dictation-privacy"
-									title="Dictate — say “Send message” to send"
 								>
 									<span className="dictation-icon is-mic" aria-hidden="true">
 										<svg viewBox="0 0 24 24" fill="none">

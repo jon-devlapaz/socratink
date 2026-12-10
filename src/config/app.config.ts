@@ -13,6 +13,8 @@ export const appConfig = {
 	typeSizeStorageKey: 'socratink-type-size',
 	libraryStorageKey: 'socratink-library',
 	tutorStorageKey: 'socratink-tutor',
+	gauntletVoiceStorageKey: 'socratink-gauntlet-voice',
+	homeCardStorageKey: 'socratink-home-card',
 	defaultLocalBaseUrl: 'http://127.0.0.1:3001/v1',
 	defaultLocalModelId: 'auto',
 	vercelAiGatewayBaseUrl: 'https://ai-gateway.vercel.sh/v1',

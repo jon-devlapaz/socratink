@@ -27,7 +27,10 @@
 			<header class="gauntlet-head">
 				<a class="brand-lockup" href="/"><span class="brand-mark" aria-hidden="true"></span><img class="brand-name" id="wordmark" alt="" /><span class="sr-only">Socratink home</span></a>
 				<div class="gauntlet-stones" id="stones" role="img" aria-label="Five listeners"></div>
-				<span class="gauntlet-quiet" id="topic"></span>
+				<span class="gauntlet-head-end">
+					<span class="gauntlet-quiet" id="topic"></span>
+					<button class="gauntlet-voice" id="voice" type="button" role="switch" aria-checked="true" aria-label="Voice">Voice on</button>
+				</span>
 			</header>
 			<section class="gauntlet-stage" aria-live="polite">
 				<div class="gauntlet-orb is-quiet" id="orb" aria-hidden="true"></div>
@@ -54,6 +57,7 @@
 								<span class="dictation-pulse"></span>
 								<span class="dictation-bars"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
 								<span class="dictation-timer">0:00</span>
+								<span class="dictation-cue">Say “Send message” to send</span>
 								<span class="dictation-settling">Transcribing</span>
 							</span>
 							<span class="dictation-error" aria-hidden="true" hidden></span>
@@ -66,7 +70,7 @@
 						</button>
 						<button class="gauntlet-button is-primary" id="send" type="submit">Send</button>
 					</div>
-					<p id="dictation-privacy" class="sr-only">Speech recognition is provided by your browser and may use an online service. Socratink receives the text you send.</p>
+					<p id="dictation-privacy" class="sr-only">Speech recognition is provided by your browser and may use an online service. Socratink receives the text you send. Say “Send message” at the end to send it.</p>
 				</form>
 				<div class="gauntlet-row" id="next" hidden></div>
 			</div>

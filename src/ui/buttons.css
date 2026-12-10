@@ -65,6 +65,7 @@
 .turn-hint,
 	.discovery-primary,
 	.discovery-quiet,
+	.gauntlet-voice,
 	#history-start,
 	#skill-map-practice,
 	.journal-try,
@@ -199,6 +200,7 @@
 	.maps-manage,
 	.turn-hint,
 	.discovery-quiet,
+	.gauntlet-voice,
 	.thinking-cancel,
 	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
 	padding-inline: 2px;
@@ -262,6 +264,7 @@
 		.maps-manage,
 		.turn-hint,
 		.discovery-quiet,
+		.gauntlet-voice,
 		.thinking-cancel,
 		.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
 	):hover:not(:disabled) {
@@ -355,6 +358,7 @@
 	.maps-manage,
 	.turn-hint,
 	.discovery-quiet,
+	.gauntlet-voice,
 	.thinking-cancel,
 	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
 ):active:not(:disabled) {
@@ -443,6 +447,7 @@
 	.maps-manage,
 	.turn-hint,
 	.discovery-quiet,
+	.gauntlet-voice,
 	.thinking-cancel,
 	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
 ):disabled {
@@ -469,6 +474,7 @@
 	.turn-hint,
 	.discovery-primary,
 	.discovery-quiet,
+	.gauntlet-voice,
 	#history-start,
 	#skill-map-practice,
 	.journal-try,
@@ -573,6 +579,7 @@
 		.turn-hint,
 	.discovery-primary,
 	.discovery-quiet,
+	.gauntlet-voice,
 	#history-start,
 	#skill-map-practice,
 	.journal-try,
