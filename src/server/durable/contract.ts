@@ -47,7 +47,7 @@ export type EngineOptions = {
 	target: DatabaseTarget;
 	resolveModel: (conversationId: string, selection?: ModelSelection) => Promise<ModelConfig>;
 	keepAlive?: (promise: Promise<void>) => void;
-	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send', detail: FailureDetail) => void;
+	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
 	/** When set, each completed learner turn is judged into this store (#290 slice 2). Off when absent. */

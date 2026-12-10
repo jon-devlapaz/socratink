@@ -9,7 +9,9 @@
 // present_question call written as JSON text (#164); the app's correction for
 // it gets the real call. A message containing MARKJSON gets only a
 // mark_reveal input written as JSON text; the correction for it gets the real
-// call, then the hint. A message containing ASKTWICE gets text that ends on
+// call, then the hint. A message containing MIDJSON gets prose, then a
+// mark_reveal input written as JSON text, then a question, in one reply
+// (paired eval run 48467513487). A message containing ASKTWICE gets text that ends on
 // a question and then a real card asking it again, in one message (#163).
 // A message containing LISTTWICE gets a question with its choices listed in
 // text; the app's unboxed correction for it gets the real card (#163).
@@ -92,6 +94,7 @@ const server = createServer(async (request, response) => {
 	})();
 	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
 	const text = (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
+		: /\bMIDJSON\b/.test(learner) && !learner.startsWith('Your reply') ? `Close.\n\n${JSON.stringify(mark)} ${markHint}`
 		: /\bLONG\b/.test(learner) ? long : /\bCARDJSON\b/.test(learner) ? cardJson
 		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice
 		: gauntlet ? gauntlet

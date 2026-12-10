@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replyFrom } from '../src/config/chat-wire.ts';
-import { splitReasoning, withoutQuestionBesideCard } from '../src/learning/learner-text.ts';
+import { hidesToolCallJson, learnerVisibleText, splitReasoning, withoutQuestionBesideCard } from '../src/learning/learner-text.ts';
 import { initialProgress, progressEvents } from '../src/server/durable/browser-events.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
 import { displayedAssistantTurn } from '../src/ui/chat-turns.ts';
@@ -22,6 +22,8 @@ const leaks = [
 	['a broken card input written as the whole reply', '{"note":"{"reasoning":true"}', 'note', ''],
 	['a mark_reveal input written as the reply after See it', '{"target":"Why ice floats on water"}', 'target', ''],
 	['a mark_reveal input written before the reveal', '{"kind":"full_answer","target":"Why ice floats"}  Ice is less dense than water.', 'full_answer', 'Ice is less dense than water.'],
+	// Paired eval run 48467513487 (2026-12-10): Sol wrote the mark_reveal input after its prose.
+	['a mark_reveal input written after prose', 'Right, both stages matter.\n\n{"kind":"partial","target":"Light reactions make ATP"} What does the Calvin cycle use them for?', '"kind"', 'Right, both stages matter.\n\nWhat does the Calvin cycle use them for?'],
 	['a reveal note in the reply itself (first live eval wording)', 'What color would the sky look on the Moon?\n\nYour last reply only asked a question and supplied no target content, so no reveal was marked.', 'no reveal was marked', 'What color would the sky look on the Moon?'],
 ];
 
@@ -47,6 +49,14 @@ for (const [name, raw, hidden, shown] of leaks) {
 		assert.equal(settled?.text ?? '', shown);
 	});
 }
+
+test('a JSON example in a code fence keeps its "kind" key, and only a hidden tool input is reported', () => {
+	const lesson = 'A tagged union names its case:\n\n```json\n{"kind":"partial","value":3}\n```\n\nWhat does the reader check first?';
+	assert.equal(learnerVisibleText(lesson), lesson);
+	assert.equal(hidesToolCallJson(lesson), false);
+	assert.equal(hidesToolCallJson('Right.\n\n{"kind":"partial","target":"x"} Why?'), true);
+	assert.equal(hidesToolCallJson('What do you notice?'), false);
+});
 
 test('text beside a question card drops the questions it ends on and keeps the feedback (#163)', () => {
 	const cases = [
