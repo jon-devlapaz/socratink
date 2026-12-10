@@ -5,7 +5,8 @@
  * for no text (first live eval), and a present_question call written as JSON
  * text (#164), a question asked beside the card that already asks it
  * (#163), and a reply that opens on any tool input written as JSON text
- * (eval runs 45948005835, 45984402183). check:structure keeps these rules here. */
+ * (eval runs 45948005835, 45984402183), and a mark_reveal input written
+ * after prose (eval run 48467513487). check:structure keeps these rules here. */
 
 import { presentQuestionJson } from '../questionnaire.ts';
 import { markRevealRetryBodies } from './mark-reveal.ts';
@@ -22,6 +23,10 @@ const partialToolCallJson = /\{\s*(?:"(?:p(?:r(?:o(?:m(?:p(?:t)?)?)?)?)?|c(?:h(?
 // The tutor's prose never opens on a JSON object, so one there is a tool input
 // written as text, whatever its keys: {"target":...} or a broken {"note":...}.
 const leadingJsonObject = /^\s*\{\s*(?:"|$)/u;
+// A mark_reveal input written after prose (paired eval run 48467513487). Only a
+// reveal kind as the value, so a code example with its own "kind" key stays.
+const markRevealJson = /\{\s*"kind"\s*:\s*"(?:hint|worked_example|partial|full_answer)"/u;
+const markRevealJsonStarts = ['hint', 'worked_example', 'partial', 'full_answer'].map((kind) => `{"kind":"${kind}"`);
 const thinkOpen = '<think>';
 const thinkClose = '</think>';
 const partialThinkOpen = /<(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?$/u;
@@ -140,10 +145,16 @@ function withoutToolCallJson(text: string): string {
 		const end = objectEnd(visible, visible.indexOf('{'));
 		visible = end < 0 ? '' : visible.slice(end).trim();
 	}
-	for (let match = presentQuestionJson.exec(visible); match; match = presentQuestionJson.exec(visible)) {
-		const end = objectEnd(visible, match.index);
-		visible = (visible.slice(0, match.index) + (end < 0 ? '' : visible.slice(end))).trim();
+	for (const pattern of [presentQuestionJson, markRevealJson]) {
+		for (let match = pattern.exec(visible); match; match = pattern.exec(visible)) {
+			const end = objectEnd(visible, match.index);
+			visible = (visible.slice(0, match.index) + (end < 0 ? '' : visible.slice(end).replace(/^[ \t]+/u, ''))).trim();
+		}
 	}
+	// Text still arriving holds back a trailing start of a mark_reveal input.
+	const open = visible.lastIndexOf('{');
+	const tail = open < 0 ? '' : visible.slice(open).replace(/\s+/gu, '');
+	if (tail.length > 2 && markRevealJsonStarts.some((start) => start.startsWith(tail))) visible = visible.slice(0, open).trim();
 	return visible.replace(partialToolCallJson, '');
 }
 
