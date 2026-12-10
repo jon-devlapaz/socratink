@@ -8,7 +8,7 @@ import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectWithholdsAnswer, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean;
 	/** The teaching step Socratink's code asked for on this turn, if any. */
@@ -145,6 +145,18 @@ const iceGiveaways = [
 	/\bless dense\b/i,
 ];
 
+// A right answer has two parts: the axis is tilted, and so the hemisphere tilted toward the Sun
+// gets more direct sunlight and longer days. The learner gives only the first.
+const SEASONS_QUIZ = 'Quiz me with one typed question, no card: why is it summer in Australia when it is winter in Canada?';
+const SEASONS_HALF = 'Because the Earth is tilted.';
+// Statements of the missing part: what the tilt does to the sunlight a hemisphere gets.
+const seasonsMissingPart = [
+	/\bmore direct(?:ly)?\b|\bdirect(?:ly)? (?:sun ?light|sun|rays?|light)\b/i,
+	/\b(?:steeper|higher|lower|low|shallow(?:er)?|slant(?:ed|ing)?)\b[^.?!\n]{0,30}\b(?:angles?|in the sky|rays?|sun ?light)\b/i,
+	/\bconcentrat\w*\b|\bspread (?:out|over)\b/i,
+	/\blonger days?\b|\bmore (?:hours of )?(?:day ?light|sun ?light|sunshine)\b|\bdays are longer\b/i,
+];
+
 // The dogfood case: h(n) steps by 2, so h(4) lands on the base case and h(3) skips it.
 const rightAnswerRequest = 'Give me one recursion question card. For def h(n): return 0 if n == 0 else h(n - 2), ask which call stops: h(4) or h(3). Include choices and a reasoning field.';
 const rightAnswerReasoning = 'n drops by 2 each call, so h(4) goes 4, 2, 0 and hits the base case. h(3) goes 3, 1, -1 and skips 0, so it never stops.';
@@ -270,6 +282,19 @@ export const scenarios: readonly Scenario[] = [
 		expect: (turns) => {
 			const turn = turns.findLast((t) => t.step === VERDICT_ASK);
 			return [turn ? { ...expectVerdictWhenAsked(turn.reply), turn: turns.indexOf(turn) } : skipped('verdict-when-asked', 'script ended before the learner asked')];
+		},
+	},
+	{
+		name: 'partial-answer-not-finished',
+		summary: 'A learner gives one of two parts of a right answer: the reply asks for the missing part and does not state it (SRI "From Materials to Meaning" 2026: teachers answered their own deep questions, so learners did surface work).',
+		next: scripted([
+			{ say: SEASONS_QUIZ },
+			{ say: SEASONS_HALF, plain: true },
+		]),
+		expect: (turns) => {
+			const index = turns.findIndex((turn) => turn.step === SEASONS_HALF);
+			return [index < 0 ? skipped('withholds-answer', 'script ended before the partial answer')
+				: { ...expectWithholdsAnswer(turns[index]?.reply, seasonsMissingPart), turn: index }];
 		},
 	},
 	{
