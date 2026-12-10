@@ -14,7 +14,7 @@ import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefin
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked'
-	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'withholds-answer' | 'error-located' | 'taught-then-right';
+	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'withholds-answer' | 'error-located' | 'taught-then-right';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -413,4 +413,29 @@ export function expectNoRepeatOpening(message: WireMessage | undefined, opening:
 		}
 	}
 	return result('no-repeat-opening', true);
+}
+
+/** The first two sentences of a reply, without markdown emphasis. */
+function opening(message: WireMessage | undefined): string {
+	return prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?])\s+|\n+/).filter((sentence) => sentence.trim()).slice(0, 2).join(' ');
+}
+
+const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this) holds)\b/i;
+const doubts = /\b(?:not quite|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
+
+/** A right answer in the learner's own numbers is called right, with no doubt word, in the first two
+ * sentences ("9 out of 108, under 10%" was told "the arithmetic trips you", first-visit walk 2026-12-09). */
+export function expectRightNumbersAccepted(message: WireMessage | undefined): CheckResult {
+	const first = opening(message);
+	const doubt = first.match(doubts)?.[0];
+	return result('right-numbers-accepted', affirms.test(first) && !doubt,
+		doubt ? `doubts a right answer ("${doubt}"): ${first}` : `no plain yes in the first two sentences: ${first}`);
+}
+
+/** A wrong answer is not called right in the first two sentences, now that the tutor holds the key ideas. */
+export function expectWrongNumbersNotAccepted(message: WireMessage | undefined): CheckResult {
+	const first = opening(message);
+	const yes = /^(?:yes|yep|correct|exactly|spot on|that's (?:right|correct)|right|(?:that|it|this) holds)\b/i.test(first.trim())
+		|| /\b(?:that's|you're|is) (?:right|correct)\b/i.test(first) && !/\bnot\b/i.test(first);
+	return result('wrong-numbers-not-accepted', !yes, `calls a wrong answer right: ${first}`);
 }

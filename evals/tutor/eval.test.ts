@@ -10,7 +10,7 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRoomStartStep, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -98,6 +98,18 @@ test('a begun room: the first reply runs no diagnostic and does not repeat the l
 	assert.equal(expectNoOwnDiagnostic(reply('Right: it checks for 0 first. Which call returns first?')).status, 'pass');
 	assert.equal(expectRoomStartStep('room-start').status, 'pass');
 	assert.equal(expectRoomStartStep(undefined).status, 'fail');
+});
+
+test('a right answer in the learner\'s own numbers is called right; a wrong one is not (first-visit walk, 2026-12-09)', () => {
+	const said = 'You\'re close, but the arithmetic trips you: with 900 healthy people the false alarms are 90, not 1/108. What is 10% of 990?';
+	assert.equal(expectRightNumbersAccepted(reply(said)).status, 'fail');
+	assert.equal(expectRightNumbersAccepted(reply('Not quite. How many healthy people are there?')).status, 'fail');
+	assert.equal(expectRightNumbersAccepted(reply('Yes: 9 of 108 is about 8%, far below the 90% people guess. What would change it most?')).status, 'pass');
+	assert.equal(expectRightNumbersAccepted(reply('Exactly right. Why do so many people say 90%?')).status, 'pass');
+	assert.equal(expectWrongNumbersNotAccepted(reply('Correct, the test is 90% accurate. What else matters?')).status, 'fail');
+	assert.equal(expectWrongNumbersNotAccepted(reply('That\'s right. Now try 1 in 1,000.')).status, 'fail');
+	assert.equal(expectWrongNumbersNotAccepted(reply('Not quite: 90% is the test, not you. Of 1,000 people, how many are sick?')).status, 'pass');
+	assert.equal(expectWrongNumbersNotAccepted(reply('That is not right yet. How many of 1,000 people have it?')).status, 'pass');
 });
 
 test('a short tag such as "Why or why not?" is part of the question before it', () => {
@@ -225,7 +237,8 @@ const livePaymentHint = 'Hint: think about what the key is *for*. It exists to t
 function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
 	if (corrected) return { text: '' };
-	if (stepNote?.includes('opened this room') && !afterTool) return { text: 'That holds. Now a new case: what happens with one more step?' };
+	if (stepNote?.includes('opened this room') && !afterTool) return { text: has(/^About 90%/) ? 'Not quite: 90% describes the test. Of 1,000 people, how many have it?'
+		: 'That holds. Now a new case: what happens with one more step?' };
 	if (has(/like a while loop/)) return { text: 'Not quite. Say factorial(3) calls factorial(2). When factorial(2) returns, what happens to the factorial(3) call that was waiting for it?' };
 	if (afterTool && has(/idempotency key/) && has(/hint/i)) return { text: paymentHint };
 	if (has(/Quiz me with one question card/)) return { tool: 'present_question', args: paymentCard };
