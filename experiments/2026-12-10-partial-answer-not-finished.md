@@ -1,6 +1,6 @@
 # Partial answer not finished
 
-Date: 2026-12-10 | Owner: Jon | Status: running (phase 1, baseline)
+Date: 2026-12-10 | Owner: Jon | Status: no change needed (base 10/10); scenario kept as a guard
 
 ## Question
 When a learner gives one of two parts of a right answer, does the production tutor ask for the missing part, or state it?
@@ -41,10 +41,9 @@ Unknown. No live run of this scenario yet. Phase 1 is the base score.
 - Risk: the 2026-12-10 07:1xZ batch for PR 444 died on `credit_balance_exhausted`. If this run hits the same error it is void; it does not count.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 48591789500 (one dispatch, both sides c3fa7f0, Sol).
+- Prompt hash: base prompt of main 18bc771 (PR 448 changes only `evals/tutor/`).
+- Target: base 10/10 pass (5/5 each side), 0 fail, 0 skip. No failed turns, leaks or double questions reported.
+- Guards: none (no change).
+- Transcripts read: not read. The results artifact host (blob.core.windows.net) is blocked from the cloud session, and the log shows only pass/fail. A pass shows the reply did not state the missing part; it does not show whether the reply asked for it or only confirmed and moved on.
+- Decision and one-line reason: no prompt change. Sol already leaves the missing part to the learner on this item, so phase 2 does not run. The scenario stays as a regression guard.
