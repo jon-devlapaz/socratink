@@ -8,7 +8,7 @@
 :root {
 	--key-h: 2.5rem;
 	--key-h-sm: 2.25rem;
-	--key-radius: 3px;
+	--key-radius: 999px;
 	--key-travel: 2px;
 	--key-font: 0.9375rem;
 	--card-face: var(--paper);
@@ -608,4 +608,39 @@
 		transition-property: background-color, color, border-color, box-shadow;
 		translate: none !important;
 	}
+}
+
+/* Liquid glass (2026-12-10): a key with a face draws a glass body over its own fill (components/ui/button.tsx).
+ * Once the glass draws, it owns the press (it swells and bends), so the card no longer travels. */
+[data-glass-host][data-glass-ready] {
+	translate: none !important;
+}
+
+/* The glass canvas is a little larger than its key, for the swell. Clip past that margin so it never widens
+ * the key's own scroll box or the page. */
+[data-glass-host] {
+	overflow: clip;
+	overflow-clip-margin: 16px;
+}
+
+/* The liquid ink key (ink-key.tsx): Liquid Glass UI's action button in house ink. The glass reads its tint
+ * from these colours. No Tailwind preflight here, so drop the browser's outset border, or the glass declines
+ * to draw; and the house border-box reset would cut its label, which measures itself as content-box. */
+.ink-key {
+	border: 0;
+	background: var(--ink-face);
+	color: var(--ink-label);
+	font-family: var(--font-sans);
+	font-weight: 500;
+}
+
+.ink-key > .box-content {
+	box-sizing: content-box;
+}
+
+.ink-key:focus-visible {
+	--tw-ring-shadow: 0 0 #0000;
+	--tw-ring-offset-shadow: 0 0 #0000;
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
 }

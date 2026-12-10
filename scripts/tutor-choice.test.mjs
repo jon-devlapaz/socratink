@@ -48,3 +48,16 @@ test('with two tutors, the pick starts on A, B goes with the next send, and the 
 	await page.locator('#settings-close').click();
 	assert.deepEqual(await send(page, submissions, 'z'), { kind: 'user', body: 'z' });
 });
+
+test('on a software GPU the pick keeps its CSS thumb, with no glass lens', async t => {
+	const harness = await composerHarness(chromium);
+	t.after(() => harness.close());
+	const { page } = await harness.page(t, phones[0], { session: { tutorChoice: true } });
+	await openSettings(page);
+	const pick = page.locator('#tutor-choice');
+	await expect(pick).toHaveAttribute('data-ready', '');
+	// Headless Chromium draws WebGL on SwiftShader, which useGlassOk turns down.
+	await expect(pick).not.toHaveAttribute('data-glass-host');
+	assert.equal(await pick.locator('canvas').count(), 0);
+	assert.notEqual(await pick.evaluate((element) => getComputedStyle(element, '::before').content), 'none');
+});

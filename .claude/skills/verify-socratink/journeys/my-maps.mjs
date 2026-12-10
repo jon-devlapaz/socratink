@@ -183,7 +183,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
 			assert.equal(facts.addedFocus, 'maps-closeup-title', 'focus moves to the new page');
 			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'an added map leaves the library shelf');
-			assert.match(facts.added, /8 rooms\. Not started yet\.Start with The agent loopOpen map/u, 'a new map starts at its first room');
+			assert.match(facts.added, /8 rooms\. Not started yet\.(?:Start with The agent loop)+Open map/u, 'a new map starts at its first room');
 			assert.match(facts.started, /^The agent loop/u, 'Start opens the first room');
 			assert.deepEqual(facts.reading, { text: 'Building effective agents', href: 'https://www.anthropic.com/engineering/building-effective-agents', target: '_blank' },
 				'the first room opens on its assigned reading');

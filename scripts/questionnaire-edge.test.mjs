@@ -74,6 +74,9 @@ async function geometry(actions, placeAtEdge = false) {
 		const label = button => {
 			const range = document.createRange();
 			range.selectNodeContents(button);
+			// The liquid glass canvas (aria-hidden) bleeds past the key for its swell; the label starts after it.
+			const glass = button.querySelector(':scope > canvas');
+			if (glass) range.setStartAfter(glass);
 			return range.getBoundingClientRect().toJSON();
 		};
 		if (placeAtEdge) {

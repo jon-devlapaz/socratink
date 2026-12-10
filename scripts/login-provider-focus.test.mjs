@@ -47,7 +47,18 @@ async function fixture(t, browser, theme = 'light', forcedColors = 'none', provi
 		await document.fonts.ready;
 	}, theme);
 	await page.mouse.move(0, 0);
+	await glassSettled(page);
 	return { page, destinations };
+}
+
+// The glass engine loads lazily and, once it draws, takes over the key's face.
+// Take baselines only after every glass host has drawn, or the engine is off.
+// The first test pays the dev server's cold transform of the engine, slow on CI.
+async function glassSettled(page) {
+	await page.waitForLoadState('networkidle');
+	await page.waitForFunction(() => [...document.querySelectorAll('[data-glass-host]')]
+		.every(node => node.hasAttribute('data-glass-ready')), null, { timeout: 20_000 });
+	await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 
 function button(page, provider) {
