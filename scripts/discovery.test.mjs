@@ -225,6 +225,21 @@ test('the drawer follows the finger on its handle, and a pull decides open or sh
 	await page.mouse.up();
 	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
 	await expect.poll(dockY).toBe(shut);
+	// A quick pull leaves the 44px handle before its first move, and still carries the tray.
+	await page.mouse.move(x, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, box.y + box.height / 2 - 150);
+	await page.mouse.up();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('between a phone and a wide screen the four cards sit two by two', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 1024, height: 768 } });
+	const cards = page.locator('.discovery-card:visible');
+	await expect(cards).toHaveCount(4);
+	const tops = await cards.evaluateAll((all) => all.map((card) => Math.round(card.closest('li').getBoundingClientRect().top)));
+	assert.equal(new Set(tops).size, 2, `rows at ${tops}`);
+	assert.equal(tops.filter((top) => top === tops[0]).length, 2, `rows at ${tops}`);
 });
 
 test('on a wide screen the library lays every card out side by side, and a card opens its map', async (t) => {

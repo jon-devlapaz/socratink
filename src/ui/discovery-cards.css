@@ -160,6 +160,15 @@
 	line-height: 1.6;
 }
 
+/* Between a phone and a wide screen, four cards in a row would not fit: two rows of two, not three and one. */
+@media (min-width: 640px) and (max-width: 1119.98px) {
+	.discovery-cards {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 21rem));
+		justify-content: center;
+	}
+}
+
 /* A phone: one deck. The front card is the only one shown; two paper cards peek out behind it. */
 @media (max-width: 639.98px) {
 	.discovery-library h1 {

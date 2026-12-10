@@ -13,11 +13,17 @@ export async function readFocusPaint(locator) {
 	});
 }
 
-// Keyboard focus underlines (#263): words underline, an icon or the wordmark gets a 2px rule under it,
-// and a text field shows its caret. No outline, ring or fill.
+// Keyboard focus (#263, DESIGN.md): a key (buttons.css) gets a 2px teal outline; other words underline, an icon
+// or the wordmark gets a 2px rule under it, and a text field shows its caret. Nothing changes fill, border or shadow.
 export async function assertFocusCue(control, paintTarget, before, cue, words = control) {
 	assert.equal(await control.evaluate((node) => node.matches(':focus-visible')), true,
 		`${control} receives keyboard focus`);
+	if (cue === 'outline') {
+		const outline = await control.evaluate((node) => { const style = getComputedStyle(node); return [style.outlineStyle, style.outlineWidth]; });
+		assert.deepEqual(outline, ['solid', '2px'], `${control} draws a 2px focus outline`);
+		assert.deepEqual(await readFocusPaint(paintTarget), before, `${paintTarget} keeps its fill, border, and shadow on keyboard focus`);
+		return;
+	}
 	assert.equal(await control.evaluate((node) => getComputedStyle(node).outlineStyle), 'none',
 		`${control} has no focus outline`);
 	assert.deepEqual(await readFocusPaint(paintTarget), before, `${paintTarget} keeps its fill, border, and shadow on keyboard focus`);

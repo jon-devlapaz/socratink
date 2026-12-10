@@ -75,6 +75,8 @@ export function HomeDrawer() {
 			if (!dock || event.button !== 0) return;
 			const from = new DOMMatrixReadOnly(getComputedStyle(dock).transform).m42;
 			drag.current = { id: event.pointerId, y: event.clientY, from, lastY: event.clientY, lastT: event.timeStamp, speed: 0, moved: false };
+			// Hold the pointer from the start: the handle is 44px tall, so a quick pull leaves it before the first move.
+			event.currentTarget.setPointerCapture(event.pointerId);
 		},
 		onPointerMove(event: PointerEvent<HTMLButtonElement>) {
 			const now = drag.current;
@@ -84,7 +86,6 @@ export function HomeDrawer() {
 			if (!now.moved) {
 				if (Math.abs(dy) < 8) return;
 				now.moved = true;
-				event.currentTarget.setPointerCapture(event.pointerId);
 				dock.dataset.dragging = '';
 				document.body.classList.add('home-drawer-moved');
 			}
