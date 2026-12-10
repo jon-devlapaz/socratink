@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replyFrom } from '../src/config/chat-wire.ts';
-import { splitReasoning, withoutQuestionBesideCard } from '../src/learning/learner-text.ts';
+import { hidesToolCallJson, learnerVisibleText, splitReasoning, withoutQuestionBesideCard } from '../src/learning/learner-text.ts';
 import { initialProgress, progressEvents } from '../src/server/durable/browser-events.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
 import { displayedAssistantTurn } from '../src/ui/chat-turns.ts';
@@ -49,6 +49,14 @@ for (const [name, raw, hidden, shown] of leaks) {
 		assert.equal(settled?.text ?? '', shown);
 	});
 }
+
+test('a JSON example in a code fence keeps its "kind" key, and only a hidden tool input is reported', () => {
+	const lesson = 'A tagged union names its case:\n\n```json\n{"kind":"partial","value":3}\n```\n\nWhat does the reader check first?';
+	assert.equal(learnerVisibleText(lesson), lesson);
+	assert.equal(hidesToolCallJson(lesson), false);
+	assert.equal(hidesToolCallJson('Right.\n\n{"kind":"partial","target":"x"} Why?'), true);
+	assert.equal(hidesToolCallJson('What do you notice?'), false);
+});
 
 test('text beside a question card drops the questions it ends on and keeps the feedback (#163)', () => {
 	const cases = [

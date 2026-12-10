@@ -146,9 +146,9 @@ function withoutToolCallJson(text: string): string {
 		visible = end < 0 ? '' : visible.slice(end).trim();
 	}
 	for (const pattern of [presentQuestionJson, markRevealJson]) {
-		for (let match = pattern.exec(visible); match; match = pattern.exec(visible)) {
-			const end = objectEnd(visible, match.index);
-			visible = (visible.slice(0, match.index) + (end < 0 ? '' : visible.slice(end).replace(/^[ \t]+/u, ''))).trim();
+		for (let at = firstOutsideFence(visible, pattern); at >= 0; at = firstOutsideFence(visible, pattern)) {
+			const end = objectEnd(visible, at);
+			visible = (visible.slice(0, at) + (end < 0 ? '' : visible.slice(end).replace(/^[ \t]+/u, ''))).trim();
 		}
 	}
 	// Text still arriving holds back a trailing start of a mark_reveal input.
@@ -156,6 +156,25 @@ function withoutToolCallJson(text: string): string {
 	const tail = open < 0 ? '' : visible.slice(open).replace(/\s+/gu, '');
 	if (tail.length > 2 && markRevealJsonStarts.some((start) => start.startsWith(tail))) visible = visible.slice(0, open).trim();
 	return visible.replace(partialToolCallJson, '');
+}
+
+/** True when the tutor wrote a tool input as reply text, which the learner never sees.
+ * The server counts these, because the filter hides them from the eval as well. */
+export function hidesToolCallJson(text: string): boolean {
+	const reply = splitReasoning(text).text.trim();
+	return withoutToolCallJson(reply) !== reply;
+}
+
+/** Where `pattern` first matches outside a fenced code block, or -1. A JSON
+ * example the tutor shows in a fence is lesson content, not a tool input. */
+function firstOutsideFence(text: string, pattern: RegExp): number {
+	const fences = [...text.matchAll(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gmu)]
+		.map((fence) => [fence.index, fence.index + fence[0].length] as const);
+	const global = new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);
+	for (const match of text.matchAll(global)) {
+		if (!fences.some(([start, end]) => match.index >= start && match.index < end)) return match.index;
+	}
+	return -1;
 }
 
 /** The index after the JSON object that opens at `start`, or -1 while it is unclosed. */
