@@ -66,6 +66,8 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await maps.getByRole('button', { name: 'Add to my maps' }).waitFor();
 			await settle();
 			facts.preview = await maps.locator('.maps-preview').textContent();
+			// The liquid ink key hugs its label: stretched to the page, its droplet ran 8px past it into a sideways scrollbar.
+			facts.previewOverflow = await tab.evaluate(() => { const page = document.querySelector('#maps-page'); return page.scrollWidth - page.clientWidth; });
 			await shot(tab, `${size}-2-preview`);
 			await assertAccessible(tab, `${size} library preview`);
 			await maps.getByRole('button', { name: 'Add to my maps' }).click();
@@ -179,6 +181,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
 			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
 			assert.match(facts.preview, /What turns a language model into an agent.*Design an agentGoal/u, 'the question, the rooms and the goal');
+			assert.equal(facts.previewOverflow, 0, 'the preview page does not scroll sideways');
 			assert.equal(facts.news, 'Engineering AI agents is on your shelf.');
 			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
 			assert.equal(facts.addedFocus, 'maps-closeup-title', 'focus moves to the new page');
