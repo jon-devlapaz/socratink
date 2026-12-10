@@ -1,161 +1,220 @@
-/* Kinetik buttons, drawn in Socratink's paper and ink.
- * After the Button in Kinetik UI (kinetikui.singhgourav.site, MIT, Gourav Singh): the pill shape and
- * the press spring. Fills are flat ink or paper, with no sheen or inset highlight: the glossy pill
- * read as plastic on paper (2026-12-09).
- * Three kinds: primary (ink, one per place, the forward action), secondary
- * (paper), and ghost (no fill until hover). Component files keep layout only. */
+/* Paper buttons: ink, card, pencil (2026-12-10, replaces the Kinetik pill).
+ * A key is the flash-card deck at thumb size: a card with 3px corners resting on a second card. A press puts
+ * the top card down onto the one below (100ms down, 180ms up, no spring). Three kinds, three things a learner
+ * holds at a desk: ink commits (the one forward action), card is blank stock (a second way on), pencil is an
+ * underlined word that is easy to pass (skip, back, cancel). Off is a cut line; selected stays pressed down.
+ * Spec: /mnt/project-files/home-redesign-2026-12-09/buttons-paper/fable/SPEC.md. Component files keep layout only. */
 
 :root {
-	--btn-height: 2.5rem;
-	--btn-height-sm: 2rem;
-	--btn-font: 0.875rem;
-	--btn-primary-fill: var(--ink);
-	--btn-primary-ink: var(--paper);
-	--btn-primary-edge: var(--ink);
-	--btn-primary-sheen: none;
-	--btn-primary-inset: none;
-	--btn-primary-hover: color-mix(in oklch, var(--ink), var(--paper) 12%);
-	--btn-secondary-fill: var(--paper-2);
-	--btn-secondary-edge: color-mix(in oklch, var(--ink) 15%, transparent);
-	--btn-secondary-inset: none;
-	--btn-secondary-hover: color-mix(in oklch, var(--paper-2), var(--ink) 5%);
+	--key-h: 2.5rem;
+	--key-h-sm: 2.25rem;
+	--key-radius: 3px;
+	--key-travel: 2px;
+	--key-font: 0.9375rem;
+	--card-face: var(--paper);
+	--card-line: color-mix(in srgb, var(--ink) 22%, transparent);
+	--card-under: var(--paper-2);
+	--card-under-line: color-mix(in srgb, var(--ink) 26%, transparent);
+	--ink-face: #100f0f;
+	--ink-label: #fffcf0;
+	--key-cast: color-mix(in srgb, black 34%, transparent);
+	--key-cut: color-mix(in srgb, var(--ink) 34%, transparent);
+	--key-deboss: color-mix(in srgb, black 20%, transparent);
+	--key-down-face: var(--paper-2);
+	--pencil-line: color-mix(in srgb, var(--ink) 30%, transparent);
+	--key-red: #b8443a;
+	--key-rest: 0 2px 0 var(--card-under), 0 3px 0 var(--card-under-line), 0 9px 12px -8px var(--key-cast);
+	--key-lift: 0 3px 0 var(--card-under), 0 4px 0 var(--card-under-line), 0 13px 16px -10px var(--key-cast);
+	--key-down: 0 0 0 var(--card-under), 0 1px 0 var(--card-under-line), 0 2px 3px -2px var(--key-cast);
 }
 
-/* Dark: primary fills with the light paper, so the forward action is crisp cream, not a grey slab. */
+/* Dark: the card is a little lighter than the desk; ink turns to the light paper, so the forward action stays crisp. */
 :root[data-theme="dark"] {
-	--btn-primary-fill: #fffcf0;
-	--btn-primary-edge: #fffcf0;
-	--btn-primary-hover: color-mix(in oklch, #fffcf0, var(--paper) 10%);
+	--card-face: #1c1b1a;
+	--card-under: #2c2b29;
+	--ink-face: #fffcf0;
+	--ink-label: #100f0f;
+	--key-cast: color-mix(in srgb, black 90%, transparent);
+	--key-deboss: color-mix(in srgb, black 70%, transparent);
+	--key-down-face: #070707;
+	--key-red: #e0685c;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme="light"]) {
-		--btn-primary-fill: #fffcf0;
-		--btn-primary-edge: #fffcf0;
-		--btn-primary-hover: color-mix(in oklch, #fffcf0, var(--paper) 10%);
+		--card-face: #1c1b1a;
+		--card-under: #2c2b29;
+		--ink-face: #fffcf0;
+		--ink-label: #100f0f;
+		--key-cast: color-mix(in srgb, black 90%, transparent);
+		--key-deboss: color-mix(in srgb, black 70%, transparent);
+		--key-down-face: #070707;
+		--key-red: #e0685c;
 	}
 }
 
 /* Touch targets stay at 44px. */
 @media (pointer: coarse) {
 	:root {
-		--btn-height: 2.75rem;
-		--btn-height-sm: 2.75rem;
+		--key-h: 2.75rem;
+		--key-h-sm: 2.75rem;
 	}
 }
 
-/* Shape shared by every kind. */
+/* Shape shared by every kind: a card key. */
 .turn-hint,
-.discovery-primary,
-.discovery-quiet,
-#history-start,
-#skill-map-practice,
-.journal-try,
-.questionnaire-button,
-.questionnaire-choices > button,
-.request-action,
-#history-close,
-#skill-map-close,
-#journal-close,
-.skill-map-retry,
-#history-retry,
-#maps-close,
-#maps-retry,
-.maps-action,
-.journal-share-actions a,
-.maps-manage,
-.maps-primary,
-#settings-close,
-.settings-account,
-.feedback-actions button,
-.start-over-actions button,
-.login-oauth-btn,
-.intro-starter,
-.jump-latest,
-.code-block-copy,
-.thinking-cancel,
-.dictation-toggle:not([hidden]),
-.gauntlet-button,
-.composer-send button[type='submit'] {
+	.discovery-primary,
+	.discovery-quiet,
+	#history-start,
+	#skill-map-practice,
+	.journal-try,
+	.questionnaire-button,
+	.questionnaire-choices > button,
+	.request-action,
+	#history-close,
+	#skill-map-close,
+	#journal-close,
+	.skill-map-retry,
+	#history-retry,
+	#maps-close,
+	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	.maps-manage,
+	.maps-primary,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button,
+	.start-over-actions button,
+	.login-oauth-btn,
+	.intro-starter,
+	.jump-latest,
+	.code-block-copy,
+	.thinking-cancel,
+	.dictation-toggle:not([hidden]),
+	.gauntlet-button,
+	.composer-send button[type='submit'] {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 0.4rem;
-	min-width: var(--btn-height);
-	height: var(--btn-height);
+	gap: 0.5rem;
+	min-width: var(--key-h);
+	height: var(--key-h);
 	min-height: 0;
-	padding: 0 1.1rem;
-	border: 1px solid transparent;
-	border-radius: 999px;
+	padding: 0 1.125rem;
+	border: 1px solid var(--card-line);
+	border-radius: var(--key-radius);
+	color: var(--ink);
+	background: var(--card-face);
+	box-shadow: var(--key-rest);
 	font: inherit;
-	font-size: var(--btn-font);
+	font-size: var(--key-font);
 	font-weight: 500;
 	line-height: 1;
 	white-space: nowrap;
 	text-decoration: none;
 	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: manipulation;
 	transition:
-		color 150ms var(--ease-out),
+		translate 180ms var(--ease-out),
+		box-shadow 180ms var(--ease-out),
 		background-color 150ms var(--ease-out),
-		border-color 150ms var(--ease-out),
-		box-shadow 150ms var(--ease-out),
-		opacity 150ms var(--ease-out),
-		scale 500ms var(--spring-pop);
+		color 150ms var(--ease-out),
+		border-color 150ms var(--ease-out);
 }
 
-/* Small: inline tools that sit inside other content. */
+/* Small card: tools that sit inside other content (36px, 44px on touch). */
 .code-block-copy,
-.request-action,
-.maps-action,
-.journal-share-actions a,
-.maps-manage {
-	height: var(--btn-height-sm);
-	min-width: var(--btn-height-sm);
-	padding-inline: 0.8rem;
-	font-size: 0.75rem;
+	.request-action,
+	.maps-action,
+	.journal-share-actions a,
+	.maps-manage {
+	height: var(--key-h-sm);
+	min-width: var(--key-h-sm);
+	padding-inline: 0.75rem;
+	font-size: 0.8125rem;
 }
 
-/* Icon only: a circle. */
+/* Icon only: a square key. Send and a listening mic are ink; cancel and the idle mic are pencil icons. */
 .thinking-cancel,
-.dictation-toggle:not([hidden]),
-.composer-send button[type='submit'] {
-	width: var(--btn-height);
+	.dictation-toggle:not([hidden]),
+	.composer-send button[type='submit'] {
+	width: 44px;
+	height: 44px;
 	padding: 0;
 }
 
-.composer-send button[type='submit'],
-.dictation-toggle:not([hidden]) {
-	width: 44px;
-	height: 44px;
-}
-
-/* Send carries the landing page's primary accent into the conversation. */
-.composer-send button[type='submit'] {
-	--btn-primary-fill: var(--accent);
-	--btn-primary-edge: color-mix(in srgb, var(--accent) 82%, #100f0f);
-	--btn-primary-hover: color-mix(in srgb, var(--accent) 92%, white);
-	--btn-primary-sheen: none;
-	--btn-primary-inset: none;
-}
-
-/* Primary: the forward action. */
+/* Ink: the forward action, one per place. */
 .questionnaire-actions .questionnaire-button-primary,
-.questionnaire-choices > button:last-child,
-#history-start,
-.discovery-primary,
-#skill-map-practice,
-.journal-try,
-.maps-primary,
-#feedback-send,
-.gauntlet-button.is-primary,
-.composer-send button[type='submit'],
-.dictation-toggle[data-state='listening'],
-.dictation-toggle[data-state='stopping'] {
-	border-color: var(--btn-primary-edge);
-	color: var(--btn-primary-ink);
-	background-color: var(--btn-primary-fill);
-	background-image: var(--btn-primary-sheen);
-	box-shadow: var(--btn-primary-inset);
+	.questionnaire-choices > button:last-child,
+	#history-start,
+	.discovery-primary,
+	#skill-map-practice,
+	.journal-try,
+	.maps-primary,
+	#feedback-send,
+	.gauntlet-button.is-primary,
+	.composer-send button[type='submit'],
+	.dictation-toggle[data-state='listening'],
+	.dictation-toggle[data-state='stopping'] {
+	border-color: var(--ink-face);
+	color: var(--ink-label);
+	background: var(--ink-face);
+}
+
+/* Card: a second way on. */
+.discovery-deck-row > .discovery-quiet,
+	.questionnaire-choices > button:not(:last-child),
+	.request-action,
+	#history-close,
+	#skill-map-close,
+	#journal-close,
+	.skill-map-retry,
+	#history-retry,
+	#maps-close,
+	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button:not(#feedback-send),
+	.start-over-actions button,
+	.login-oauth-btn,
+	.intro-starter,
+	.jump-latest,
+	.gauntlet-button:not(.is-primary),
+	.code-block-copy {
+	padding-inline: 1.125rem;
+	border-color: var(--card-line);
+	color: var(--ink);
+	background: var(--card-face);
+	box-shadow: var(--key-rest);
+	text-decoration: none;
+}
+
+/* Pencil: an underlined word. No box, no shadow. */
+.questionnaire .questionnaire-button-ghost,
+	.maps-manage,
+	.turn-hint,
+	.discovery-quiet,
+	.thinking-cancel,
+	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
+	padding-inline: 2px;
+	border-color: transparent;
+	color: var(--muted);
+	background: none;
+	box-shadow: none;
+	text-decoration: underline 1px var(--pencil-line);
+	text-underline-offset: 6px;
+}
+
+/* Pencil icons: no box and no line at rest. */
+.thinking-cancel,
+.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
+	padding: 0;
+	text-decoration: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -171,45 +230,9 @@
 		.gauntlet-button.is-primary,
 		.composer-send button[type='submit'],
 		.dictation-toggle[data-state='listening'],
-		.dictation-toggle[data-state='stopping']
-	):hover:not(:disabled) {
-		background-color: var(--btn-primary-hover);
-	}
-}
-
-/* Secondary: a paper pill. */
-.discovery-deck-row > .discovery-quiet,
-.questionnaire-choices > button:not(:last-child),
-.request-action,
-#history-close,
-#skill-map-close,
-#journal-close,
-.skill-map-retry,
-#history-retry,
-#maps-close,
-#maps-retry,
-.maps-action,
-.journal-share-actions a,
-#settings-close,
-.settings-account,
-.feedback-actions button:not(#feedback-send),
-.start-over-actions button,
-.login-oauth-btn,
-.intro-starter,
-.jump-latest,
-.gauntlet-button:not(.is-primary),
-.code-block-copy {
-	border-color: var(--btn-secondary-edge);
-	color: var(--muted);
-	background-color: var(--btn-secondary-fill);
-	background-image: none;
-	box-shadow: var(--btn-secondary-inset);
-}
-
-@media (hover: hover) and (pointer: fine) {
-	:is(
+		.dictation-toggle[data-state='stopping'],
 		.discovery-deck-row > .discovery-quiet,
-				.questionnaire-choices > button:not(:last-child),
+		.questionnaire-choices > button:not(:last-child),
 		.request-action,
 		#history-close,
 		#skill-map-close,
@@ -220,6 +243,8 @@
 		#maps-retry,
 		.maps-action,
 		.journal-share-actions a,
+		#settings-close,
+		.settings-account,
 		.feedback-actions button:not(#feedback-send),
 		.start-over-actions button,
 		.login-oauth-btn,
@@ -227,47 +252,44 @@
 		.jump-latest,
 		.gauntlet-button:not(.is-primary),
 		.code-block-copy
-	):hover:not(:disabled) {
-		color: var(--ink);
-		background-color: var(--btn-secondary-hover);
+	):hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
+		translate: 0 -1px;
+		box-shadow: var(--key-lift);
 	}
-}
 
-/* Ghost: quiet until the pointer or focus arrives. */
-.questionnaire .questionnaire-button-ghost,
-.maps-manage,
-.turn-hint,
-.discovery-quiet,
-.thinking-cancel,
-.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
-	color: var(--muted);
-	background: transparent;
-	box-shadow: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
 	:is(
 		.questionnaire .questionnaire-button-ghost,
 		.maps-manage,
 		.turn-hint,
 		.discovery-quiet,
 		.thinking-cancel,
-		.dictation-toggle:not([data-state='listening']):not([data-state='stopping'])
+		.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
 	):hover:not(:disabled) {
 		color: var(--ink);
-		background: var(--btn-secondary-fill);
+		text-decoration-color: currentColor;
+	}
+
+	:is(.thinking-cancel, .dictation-toggle:not([data-state='listening']):not([data-state='stopping'])):hover:not(:disabled) {
+		background: var(--paper-2);
 	}
 }
 
-/* Press, settle on the spring, and disabled. */
+/* Press: the top card goes down onto the one below. Fast down, the 180ms release comes from the base transition. */
 :is(
+	.questionnaire-actions .questionnaire-button-primary,
+	.questionnaire-choices > button:last-child,
 	#history-start,
 	.discovery-primary,
-	.discovery-quiet,
 	#skill-map-practice,
 	.journal-try,
-	.questionnaire-button,
-	.questionnaire-choices > button,
+	.maps-primary,
+	#feedback-send,
+	.gauntlet-button.is-primary,
+	.composer-send button[type='submit'],
+	.dictation-toggle[data-state='listening'],
+	.dictation-toggle[data-state='stopping'],
+	.discovery-deck-row > .discovery-quiet,
+	.questionnaire-choices > button:not(:last-child),
 	.request-action,
 	#history-close,
 	#skill-map-close,
@@ -276,26 +298,178 @@
 	#history-retry,
 	#maps-close,
 	#maps-retry,
-	.feedback-actions button,
+	.maps-action,
+	.journal-share-actions a,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button:not(#feedback-send),
 	.start-over-actions button,
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
-	.code-block-copy,
-	.thinking-cancel,
-	.dictation-toggle,
+	.gauntlet-button:not(.is-primary),
+	.code-block-copy
+):active:not(:disabled),
+:is(
+	.questionnaire-actions .questionnaire-button-primary,
+	.questionnaire-choices > button:last-child,
+	#history-start,
+	.discovery-primary,
+	#skill-map-practice,
+	.journal-try,
+	.maps-primary,
+	#feedback-send,
+	.gauntlet-button.is-primary,
+	.composer-send button[type='submit'],
+	.dictation-toggle[data-state='listening'],
+	.dictation-toggle[data-state='stopping'],
+	.discovery-deck-row > .discovery-quiet,
+	.questionnaire-choices > button:not(:last-child),
+	.request-action,
+	#history-close,
+	#skill-map-close,
+	#journal-close,
+	.skill-map-retry,
+	#history-retry,
+	#maps-close,
+	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button:not(#feedback-send),
+	.start-over-actions button,
+	.login-oauth-btn,
+	.intro-starter,
+	.jump-latest,
+	.gauntlet-button:not(.is-primary),
+	.code-block-copy
+)[aria-busy='true'] {
+	translate: 0 var(--key-travel);
+	box-shadow: var(--key-down);
+	transition-duration: 100ms;
+}
+
+:is(
+	.questionnaire .questionnaire-button-ghost,
+	.maps-manage,
 	.turn-hint,
-	.gauntlet-button,
-	.composer-send button[type='submit']
+	.discovery-quiet,
+	.thinking-cancel,
+	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
 ):active:not(:disabled) {
-	scale: 0.97;
-	transition-duration: 150ms, 150ms, 150ms, 150ms, 150ms, 100ms;
+	translate: 0 1px;
+	color: var(--ink);
+	text-decoration-color: currentColor;
+	text-decoration-thickness: 2px;
+	transition-duration: 100ms;
+}
+
+/* Selected: the card stays down, pressed into the sheet. */
+:is(
+	.discovery-deck-row > .discovery-quiet,
+	.questionnaire-choices > button:not(:last-child),
+	.request-action,
+	#history-close,
+	#skill-map-close,
+	#journal-close,
+	.skill-map-retry,
+	#history-retry,
+	#maps-close,
+	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button:not(#feedback-send),
+	.start-over-actions button,
+	.login-oauth-btn,
+	.intro-starter,
+	.jump-latest,
+	.gauntlet-button:not(.is-primary),
+	.code-block-copy
+)[aria-pressed='true'] {
+	translate: 0 var(--key-travel);
+	background: var(--key-down-face);
+	box-shadow: inset 0 1px 2px var(--key-deboss), 0 1px 0 var(--card-under-line);
+}
+
+/* Off: a cut line, the card not cut out yet. */
+:is(
+	.questionnaire-actions .questionnaire-button-primary,
+	.questionnaire-choices > button:last-child,
+	#history-start,
+	.discovery-primary,
+	#skill-map-practice,
+	.journal-try,
+	.maps-primary,
+	#feedback-send,
+	.gauntlet-button.is-primary,
+	.composer-send button[type='submit'],
+	.dictation-toggle[data-state='listening'],
+	.dictation-toggle[data-state='stopping'],
+	.discovery-deck-row > .discovery-quiet,
+	.questionnaire-choices > button:not(:last-child),
+	.request-action,
+	#history-close,
+	#skill-map-close,
+	#journal-close,
+	.skill-map-retry,
+	#history-retry,
+	#maps-close,
+	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button:not(#feedback-send),
+	.start-over-actions button,
+	.login-oauth-btn,
+	.intro-starter,
+	.jump-latest,
+	.gauntlet-button:not(.is-primary),
+	.code-block-copy
+):disabled {
+	border: 1px dashed var(--key-cut);
+	color: var(--quiet);
+	background: transparent;
+	box-shadow: none;
+	translate: none;
+	cursor: default;
 }
 
 :is(
-	#history-start,
+	.questionnaire .questionnaire-button-ghost,
+	.maps-manage,
+	.turn-hint,
+	.discovery-quiet,
+	.thinking-cancel,
+	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
+):disabled {
+	opacity: 0.6;
+	text-decoration-style: dashed;
+	cursor: default;
+}
+
+/* Marks. A press recorded as help is lettered in ochre before it is pressed. */
+.turn-hint,
+.questionnaire .questionnaire-button-ghost[data-help],
+.questionnaire-choices > button[data-choice-value='see-it'] {
+	color: var(--tutor-help);
+}
+
+/* Red pencil: the card that ends the conversation. */
+#start-over-confirm {
+	color: var(--key-red);
+}
+
+/* Keyboard focus: a 2px teal line around the key. Ink and card keys drop the focus underline styles.css gives words.
+ * Sign-in keeps its own label underline (login.css), which pointer use clears. */
+:is(
+	.turn-hint,
 	.discovery-primary,
 	.discovery-quiet,
+	#history-start,
 	#skill-map-practice,
 	.journal-try,
 	.questionnaire-button,
@@ -308,105 +482,130 @@
 	#history-retry,
 	#maps-close,
 	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	.maps-manage,
+	.maps-primary,
+	#settings-close,
+	.settings-account,
 	.feedback-actions button,
 	.start-over-actions button,
-	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
 	.code-block-copy,
 	.thinking-cancel,
-	.dictation-toggle,
-	.turn-hint,
+	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
 	.composer-send button[type='submit']
-):disabled {
-	cursor: default;
-	opacity: 0.5;
+):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
 }
 
-/* An empty composer rests: Send is a quiet paper circle, not a dimmed teal one.
-   The teal arrives with the first word, so color alone says "ready to send". */
-.composer-send button[type='submit'][data-empty]:disabled {
-	border-color: var(--btn-secondary-edge);
-	color: var(--quiet);
-	background-color: var(--btn-secondary-fill);
-	background-image: none;
-	box-shadow: none;
-	opacity: 1;
+:is(
+	.questionnaire-actions .questionnaire-button-primary,
+	.questionnaire-choices > button:last-child,
+	#history-start,
+	.discovery-primary,
+	#skill-map-practice,
+	.journal-try,
+	.maps-primary,
+	#feedback-send,
+	.gauntlet-button.is-primary,
+	.composer-send button[type='submit'],
+	.dictation-toggle[data-state='listening'],
+	.dictation-toggle[data-state='stopping'],
+	.discovery-deck-row > .discovery-quiet,
+	.questionnaire-choices > button:not(:last-child),
+	.request-action,
+	#history-close,
+	#skill-map-close,
+	#journal-close,
+	.skill-map-retry,
+	#history-retry,
+	#maps-close,
+	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button:not(#feedback-send),
+	.start-over-actions button,
+	.login-oauth-btn,
+	.intro-starter,
+	.jump-latest,
+	.gauntlet-button:not(.is-primary),
+	.code-block-copy
+):focus-visible {
+	text-decoration: none;
 }
 
-/* Menu orbs: the glyph is a Kinetik secondary circle above its label. */
+:is(.composer-send button[type='submit'], .dictation-toggle, .thinking-cancel):focus-visible::after {
+	content: none;
+}
+
+/* Menu orbs: the glyph sits on a small card. */
 .menu-orbs > a > svg,
 .menu-orbs > button > svg {
-	border-radius: 999px;
-	background: var(--btn-secondary-fill);
-	box-shadow: inset 0 0 0 1px var(--btn-secondary-edge), var(--btn-secondary-inset);
-	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+	border: 1px solid var(--card-line);
+	border-radius: var(--key-radius);
+	background: var(--card-face);
+	box-shadow: var(--key-rest);
+	transition: translate 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
 	:is(.menu-orbs a, .menu-orbs button):hover > svg {
-		background: var(--btn-secondary-hover);
-		box-shadow: inset 0 0 0 1px var(--btn-secondary-edge), var(--btn-secondary-inset);
+		translate: 0 -1px;
+		box-shadow: var(--key-lift);
 	}
 }
 
+:is(.menu-orbs a, .menu-orbs button):active > svg {
+	translate: 0 var(--key-travel);
+	box-shadow: var(--key-down);
+	transition-duration: 100ms;
+}
+
+/* Reduced motion: the key changes colour and shadow but does not travel. */
 @media (prefers-reduced-motion: reduce) {
 	:is(
-		#history-start,
-		.discovery-primary,
-		.discovery-quiet,
-		#skill-map-practice,
-		.journal-try,
-		.questionnaire-button,
-		.questionnaire-choices > button,
-		.request-action,
-		#history-close,
-		#skill-map-close,
-		#journal-close,
-		.skill-map-retry,
-		#history-retry,
-		#maps-close,
-		#maps-retry,
-		.feedback-actions button,
-		.start-over-actions button,
-		.login-oauth-btn,
-		.intro-starter,
-		.jump-latest,
-		.code-block-copy,
-		.thinking-cancel,
-		.dictation-toggle,
-		.composer-send button[type='submit']
-	) {
-		transition: none;
-	}
-
-	:is(
-		#history-start,
-		.discovery-primary,
-		.discovery-quiet,
-		#skill-map-practice,
-		.journal-try,
-		.questionnaire-button,
-		.questionnaire-choices > button,
-		.request-action,
-		#history-close,
-		#skill-map-close,
-		#journal-close,
-		.skill-map-retry,
-		#history-retry,
-		#maps-close,
-		#maps-retry,
-		.feedback-actions button,
-		.start-over-actions button,
-		.login-oauth-btn,
-		.intro-starter,
-		.jump-latest,
-		.code-block-copy,
-		.thinking-cancel,
-		.dictation-toggle,
-		.composer-send button[type='submit']
-	):active:not(:disabled) {
-		scale: none;
+		.turn-hint,
+	.discovery-primary,
+	.discovery-quiet,
+	#history-start,
+	#skill-map-practice,
+	.journal-try,
+	.questionnaire-button,
+	.questionnaire-choices > button,
+	.request-action,
+	#history-close,
+	#skill-map-close,
+	#journal-close,
+	.skill-map-retry,
+	#history-retry,
+	#maps-close,
+	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	.maps-manage,
+	.maps-primary,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button,
+	.start-over-actions button,
+	.login-oauth-btn,
+	.intro-starter,
+	.jump-latest,
+	.code-block-copy,
+	.thinking-cancel,
+	.dictation-toggle:not([hidden]),
+	.gauntlet-button,
+	.composer-send button[type='submit']
+	),
+	.menu-orbs > a > svg,
+	.menu-orbs > button > svg {
+		transition-property: background-color, color, border-color, box-shadow;
+		translate: none !important;
 	}
 }

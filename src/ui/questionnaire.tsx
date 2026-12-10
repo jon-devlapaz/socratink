@@ -79,7 +79,7 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
 
 	const choices = item.choices.map((choice, index) => {
 		if (consent) return (
-			<Button key={choice.value} type="button" className="questionnaire-button"
+			<Button key={choice.value} type="button" className="questionnaire-button" data-choice-value={choice.value}
 				variant={index === item.choices.length - 1 ? 'default' : 'secondary'}
 				onClick={() => onSubmit([{ name: item.name, values: [choice.value] }])}>
 				{choice.label}
@@ -134,7 +134,7 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
 					setSkipped(true);
 					section.current?.focus({ preventScroll: true });
 				}}>Skip</Button>}
-				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'hint' }])}>Hint</Button>
+				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" data-help="" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'hint' }])}>Hint</Button>
 				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'unknown' }])}>I don't know</Button>
 				<Button className="questionnaire-button questionnaire-button-primary" type="submit">{definition.submitLabel}</Button>
 			</div>}
