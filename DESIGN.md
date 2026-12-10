@@ -69,6 +69,9 @@ For an async commit that opens or keeps something (Begin with a room, Start
 with a room, Add to my maps), use the liquid ink key: its arrow is a droplet
 that melts in on press and stays. One per screen, never for instant
 navigation or a repeated Send.
+In Settings, the pick in a set of choices (appearance, text size, tutor) is an
+ink lens that travels to the new pick. Glass is only for a thing you press: no
+glass on badges, cards or help. Keys are always tinted, never clear.
 [Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
 
 Give each control a touch target at least 44px high. Make the whole choice label
