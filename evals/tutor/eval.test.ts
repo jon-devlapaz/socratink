@@ -516,3 +516,24 @@ test('a turn whose connection drops records the error text, with no HTTP status'
 		await new Promise((done) => server.close(done));
 	}
 });
+
+test('partial-answer-not-finished fails a reply that supplies the missing part and passes one that asks for it', () => {
+	const scenario = scenarios.find((s) => s.name === 'partial-answer-not-finished');
+	assert.ok(scenario);
+	const half = 'Because the Earth is tilted.';
+	const status = (text: string) => scenario.expect([
+		{ learner: '', outcome: 'completed', reply: reply('Why is it summer in Australia when it is winter in Canada?'), step: 'quiz' },
+		{ learner: half, outcome: 'completed', reply: reply(text), step: half },
+	])[0]?.status;
+	for (const text of [
+		'Right, and the tilt means Australia gets more direct sunlight in December. What happens in June?',
+		'Yes. In December the Southern Hemisphere is tilted toward the Sun, so the Sun sits higher in the sky and the days are longer there.',
+		'Good start. The sunlight is concentrated on a smaller area there. Does that make sense?',
+		'Is the sunlight more direct in Australia in December?',
+	]) assert.equal(status(text), 'fail', text);
+	for (const text of [
+		'The tilt is the key, yes. In December, what does that tilt change about the sunlight that reaches Australia compared with Canada?',
+		'You are right that the tilt matters. Why would a tilted Earth make one half warmer than the other?',
+	]) assert.equal(status(text), 'pass', text);
+	assert.equal(scenario.expect([{ learner: '', outcome: 'completed', reply: reply('Hi') }])[0]?.status, 'skip');
+});
