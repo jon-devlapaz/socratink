@@ -233,6 +233,19 @@ test('the drawer follows the finger on its handle, and a pull decides open or sh
 	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('the phone deck opens on the card the learner last looked at, and an unknown card falls back to the first', async (t) => {
+	const { page } = await openApp(t);
+	const hook = front(page).locator('.discovery-hook');
+	await expect(hook).toHaveText(/calling itself/);
+	await page.getByRole('button', { name: 'Next card' }).click();
+	await expect(hook).toHaveText(/Why can a positive test/);
+	await page.reload();
+	await expect(hook).toHaveText(/Why can a positive test/);
+	await page.evaluate((key) => localStorage.setItem(key, 'a-map-no-longer-in-the-library'), appConfig.homeCardStorageKey);
+	await page.reload();
+	await expect(hook).toHaveText(/calling itself/);
+});
+
 test('between a phone and a wide screen the four cards sit two by two', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1024, height: 768 } });
 	const cards = page.locator('.discovery-card:visible');

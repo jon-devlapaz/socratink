@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
+import { appConfig } from '../config/app.config.ts';
+import { readBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { sendPlacement } from './client/discovery.ts';
 
 /** Home with the library: pick a question, see its map, find where you
@@ -56,7 +58,8 @@ const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) 
 
 export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const [screen, setScreen] = useState<Screen>('library');
-	const [entry, setEntry] = useState(library[0]!);
+	// The phone deck opens on the card the learner last looked at; a card gone from the library falls back to the first.
+	const [entry, setEntry] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!);
 	const [answers, setAnswers] = useState<Answer[]>([]);
 	const [draft, setDraft] = useState('');
 	/** The answer just sent is landing on its room; the next question waits for it. */
@@ -64,6 +67,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const [picked, setPicked] = useState<number>();
 	const [begin, setBegin] = useState<'idle' | 'starting' | 'failed'>('idle');
 	const [news, setNews] = useState('');
+	useEffect(() => { writeBrowserStorage(appConfig.homeCardStorageKey, entry.id); }, [entry.id]);
 	const heading = useRef<HTMLHeadingElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
 	/** Grades for a map the learner left for another are dropped. */

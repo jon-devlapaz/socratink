@@ -43,6 +43,19 @@ body.gauntlet-page {
 	text-decoration: none;
 }
 
+/* The topic and the Voice switch share the head's right end. */
+.gauntlet-head-end {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+/* Voice is a pencil key (buttons.css). Its state reads as a word, so it needs no hint. */
+.gauntlet-voice {
+	font-size: inherit;
+	white-space: nowrap;
+}
+
 .gauntlet-stones {
 	display: flex;
 	flex-wrap: wrap;

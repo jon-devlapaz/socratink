@@ -423,6 +423,13 @@ body.questionnaire-active .stage {
 	transition: opacity 200ms var(--ease-out) 60ms, filter 260ms var(--ease-out) 60ms, scale 500ms var(--spring-pop) 60ms;
 }
 
+/* While the learner speaks, the voice cue (dictation.css) says how to send, so the key hint steps back. */
+#chat:has(.dictation-status[data-state='listening']) .composer-hint {
+	opacity: 0;
+	filter: blur(6px);
+	scale: 0.85;
+}
+
 
 .composer-send button[type='submit'] span {
 	display: block;
