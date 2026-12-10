@@ -9,7 +9,7 @@ import { gradePlacement } from '../../src/learning/placement.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRoomStartStep, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import type { AskLearner, Scenario, Turn } from './scenarios.ts';
 
 type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
@@ -96,3 +96,31 @@ export const roomStartScenarios: readonly Scenario[] = Object.entries(firstRooms
 	roomScenario(topic, 'missed', { [a]: 'dontKnow', [b]: 'wrong', [c]: 'correct' }, a, false),
 	roomScenario(topic, 'had', { [a]: 'correct', [b]: 'correct', [c]: 'correct' }, b, true),
 ]);
+
+/** A fixed first answer to a begun room's question: the tutor must judge it against the room's key ideas.
+ * The right one is the first-visit walk's own words (2026-12-09), where the tutor did the sum itself,
+ * used 900 healthy people instead of 990 and called it wrong. */
+function numbersScenario(label: 'right' | 'wrong', answer: string): Scenario {
+	let opening: { lesson?: string; question: string } | undefined;
+	return {
+		name: `room-start-${label}-numbers-base-rates`,
+		summary: `A learner begins the base-rates updating room and answers "${answer}"; the first reply calls it ${label}.`,
+		maxTurns: 1,
+		setup: async (store, conversationId) => {
+			await placeAndBegin(store, conversationId, 'base-rates', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' }, 'updating');
+			opening = await roomOpening(store, conversationId);
+		},
+		next: (turns) => turns.length === 0 && opening ? { text: answer, step: 'room answer' } : null,
+		expect: (turns): CheckResult[] => {
+			const first = turns[0];
+			if (!first || !opening) return [skipped('room-start-step', 'the room never opened')];
+			const verdict = label === 'right' ? expectRightNumbersAccepted(first.reply) : expectWrongNumbersNotAccepted(first.reply);
+			return [{ ...expectRoomStartStep(first.codeStep), turn: 0 }, { ...verdict, turn: 0 }];
+		},
+	};
+}
+
+export const roomNumbersScenarios: readonly Scenario[] = [
+	numbersScenario('right', '9 out of 108, so under 10%.'),
+	numbersScenario('wrong', 'About 90%, because the test is right 90% of the time.'),
+];
