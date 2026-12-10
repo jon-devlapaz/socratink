@@ -192,6 +192,41 @@ test('the composer waits in a drawer at the foot of Home, and still starts any t
 	assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
 });
 
+test('the drawer follows the finger on its handle, and a pull decides open or shut', async (t) => {
+	const { page } = await openApp(t, { motion: true });
+	const drawer = page.getByRole('button', { name: 'Or name your own' });
+	await expect(drawer).toBeInViewport({ ratio: 1 });
+	const dockY = () => page.locator('.dock').evaluate((dock) => Math.round(dock.getBoundingClientRect().y));
+	// Let the first slide settle before taking hold.
+	await page.waitForTimeout(400);
+	const shut = await dockY();
+	const box = await drawer.boundingBox();
+	const x = box.x + box.width / 2;
+	await page.mouse.move(x, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, box.y + box.height / 2 - 30, { steps: 6 });
+	// Mid-pull, the tray sits where the finger is, with no easing behind it.
+	assert.ok(Math.abs((await dockY()) - (shut - 30)) <= 2, `tray at ${await dockY()}, finger pulled it to ${shut - 30}`);
+	await page.mouse.move(x, box.y + box.height / 2 - 80, { steps: 6 });
+	await page.mouse.up();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await expect(page.locator('#message')).toBeInViewport({ ratio: 1 });
+	// A short nudge down snaps back open; a long pull down shuts it.
+	const open = await drawer.boundingBox();
+	await page.mouse.move(x, open.y + open.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, open.y + open.height / 2 + 20, { steps: 10 });
+	await page.waitForTimeout(150);
+	await page.mouse.up();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
+	await page.mouse.move(x, open.y + open.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(x, open.y + open.height / 2 + 120, { steps: 8 });
+	await page.mouse.up();
+	await expect(drawer).toHaveAttribute('aria-expanded', 'false');
+	await expect.poll(dockY).toBe(shut);
+});
+
 test('on a wide screen the library lays every card out side by side, and a card opens its map', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
 	const cards = page.locator('.discovery-card:visible');

@@ -59,8 +59,12 @@
 	text-align: start;
 	cursor: pointer;
 	touch-action: pan-y;
-	transition: translate 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+	transition: translate 200ms var(--ease-out), box-shadow 200ms var(--ease-out), scale 120ms var(--ease-out);
 	-webkit-tap-highlight-color: transparent;
+	/* A card is a control: a long press must not select its question or raise the copy callout. */
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
 }
 
 .discovery-card[data-tilt='0'] { rotate: -1.1deg; }
@@ -240,9 +244,12 @@
 	font: inherit;
 	font-size: calc(0.8125rem * var(--type-scale, 1));
 	text-align: center;
-	cursor: grab;
+	margin-bottom: 0.25rem;
+	cursor: pointer;
 	touch-action: none;
 	-webkit-tap-highlight-color: transparent;
+	user-select: none;
+	-webkit-user-select: none;
 }
 
 .home-drawer::before {
@@ -281,16 +288,29 @@
 	}
 }
 
-.home-drawer-open .home-drawer {
-	margin-bottom: 0.25rem;
-}
-
 /* The drawer slides at the page's foot instead of standing in the column under the cards (intro.css).
  * Open, it is a tray of paper over the page; shut, it sinks until only the handle stands above the foot. */
 body.conversation-empty.discovery-on:not(.discovery-deep) .dock {
 	position: fixed;
 	background: var(--paper);
 	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
+	/* Home's first paint shows the drawer already shut: no slide on load. */
+	transition: none;
+}
+
+/* Once the learner has moved it (home-drawer.tsx), the tray keeps its paper as it slides: paper and
+ * shadow fade over the same slide, not at its start. */
+body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep) .dock {
+	transition-property: transform, background-color, box-shadow, opacity, visibility;
+	transition-duration: 320ms, 320ms, 320ms, 240ms, 240ms;
+	transition-timing-function: cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1), var(--ease-out), var(--ease-out);
+}
+
+/* While a finger holds the handle, the tray is the finger (home-drawer.tsx): no easing. */
+body.conversation-empty.discovery-on:not(.discovery-deep) .dock[data-dragging] {
+	background: var(--paper);
+	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
+	transition: none;
 }
 
 body.conversation-empty.discovery-on:not(.discovery-deep):not(.home-drawer-open) .dock {
@@ -304,7 +324,13 @@ body.conversation-empty.discovery-on:not(.discovery-deep) .stage {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.conversation-empty.discovery-on .dock {
+	body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep) .dock {
 		transition-property: opacity, visibility;
+	}
+
+	/* Two classes: as strong as the hover lift and the press above, and later, so it wins both. */
+	.discovery-cards .discovery-card {
+		translate: none;
+		scale: none;
 	}
 }

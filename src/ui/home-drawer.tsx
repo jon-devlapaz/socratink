@@ -9,8 +9,11 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 export function HomeDrawer() {
 	const [open, setOpen] = useState(false);
 	const handle = useRef<HTMLButtonElement>(null);
-	const startY = useRef<number>(undefined);
+	const drag = useRef<{ id: number; y: number; from: number; lastY: number; lastT: number; speed: number; moved: boolean }>(undefined);
 	const swiped = useRef(false);
+	/** Every open or shut goes through here: the first one also lets the tray slide (discovery-cards.css),
+	 * so Home never loads with the drawer sliding shut. */
+	const set = (next: boolean) => { document.body.classList.add('home-drawer-moved'); setOpen(next); };
 
 	useEffect(() => {
 		document.body.classList.toggle('home-drawer-open', open);
@@ -21,7 +24,7 @@ export function HomeDrawer() {
 			if (!(event.target instanceof Node) || dock?.contains(event.target)) return;
 			// A shut drawer holds no caret, or the next focus event inside it would open it again.
 			if (document.activeElement instanceof HTMLElement && dock?.contains(document.activeElement)) document.activeElement.blur();
-			setOpen(false);
+			set(false);
 		};
 		document.addEventListener('pointerdown', away);
 		return () => { document.removeEventListener('pointerdown', away); document.body.classList.remove('home-drawer-open'); };
@@ -31,30 +34,69 @@ export function HomeDrawer() {
 		const dock = handle.current?.closest<HTMLElement>('.dock');
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!dock || !input) return;
-		const focused = (event: FocusEvent) => { if (event.target !== handle.current) setOpen(true); };
+		const focused = (event: FocusEvent) => { if (event.target !== handle.current) set(true); };
 		const key = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape' || input.value.trim()) return;
-			setOpen(false);
+			set(false);
 			handle.current?.focus();
 		};
 		dock.addEventListener('focusin', focused);
 		input.addEventListener('keydown', key);
-		return () => { dock.removeEventListener('focusin', focused); input.removeEventListener('keydown', key); };
+		return () => { dock.removeEventListener('focusin', focused); input.removeEventListener('keydown', key); document.body.classList.remove('home-drawer-moved'); };
 	}, []);
 
 	const toggle = (next: boolean) => {
-		setOpen(next);
+		set(next);
 		if (next) requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('#message')?.focus({ preventScroll: true }));
 	};
+	/** The handle carries the tray: while the finger is down the tray is the finger (no easing, a
+	 * little give past fully open); on release a long pull or a quick flick decides open or shut, and
+	 * the CSS slide finishes from where the finger left it. */
+	const release = (event: PointerEvent<HTMLButtonElement>, decide: boolean) => {
+		const now = drag.current;
+		const dock = handle.current?.closest<HTMLElement>('.dock');
+		if (!now || now.id !== event.pointerId) return;
+		drag.current = undefined;
+		if (!now.moved || !dock) return;
+		swiped.current = true;
+		delete dock.dataset.dragging;
+		dock.style.transform = '';
+		if (!decide) return;
+		const dy = event.clientY - now.y;
+		// A finger that rested before lifting carries no flick.
+		const speed = event.timeStamp - now.lastT > 80 ? 0 : now.speed;
+		const flick = Math.abs(speed) > 0.4 && Math.sign(speed) === Math.sign(dy);
+		if (Math.abs(dy) > 48 || flick) toggle(dy < 0);
+	};
 	const swipe = {
-		onPointerDown(event: PointerEvent<HTMLButtonElement>) { startY.current = event.clientY; swiped.current = false; },
-		onPointerUp(event: PointerEvent<HTMLButtonElement>) {
-			const from = startY.current;
-			startY.current = undefined;
-			if (from === undefined || Math.abs(event.clientY - from) < 24) return;
-			swiped.current = true;
-			toggle(event.clientY < from);
+		onPointerDown(event: PointerEvent<HTMLButtonElement>) {
+			const dock = handle.current?.closest<HTMLElement>('.dock');
+			swiped.current = false;
+			if (!dock || event.button !== 0) return;
+			const from = new DOMMatrixReadOnly(getComputedStyle(dock).transform).m42;
+			drag.current = { id: event.pointerId, y: event.clientY, from, lastY: event.clientY, lastT: event.timeStamp, speed: 0, moved: false };
 		},
+		onPointerMove(event: PointerEvent<HTMLButtonElement>) {
+			const now = drag.current;
+			const dock = handle.current?.closest<HTMLElement>('.dock');
+			if (!now || now.id !== event.pointerId || !dock) return;
+			const dy = event.clientY - now.y;
+			if (!now.moved) {
+				if (Math.abs(dy) < 8) return;
+				now.moved = true;
+				event.currentTarget.setPointerCapture(event.pointerId);
+				dock.dataset.dragging = '';
+				document.body.classList.add('home-drawer-moved');
+			}
+			const dt = event.timeStamp - now.lastT;
+			if (dt > 0) now.speed = (event.clientY - now.lastY) / dt;
+			now.lastY = event.clientY;
+			now.lastT = event.timeStamp;
+			const y = Math.min(now.from + dy, dock.offsetHeight);
+			dock.style.transform = `translateY(${y < 0 ? y * 0.2 : y}px)`;
+		},
+		onPointerUp(event: PointerEvent<HTMLButtonElement>) { release(event, true); },
+		onPointerCancel(event: PointerEvent<HTMLButtonElement>) { release(event, false); },
 	};
 
 	return (

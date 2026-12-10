@@ -46,7 +46,8 @@ const deckQuery = '(max-width: 639.98px)';
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Moves the card on the compositor only: transform and opacity, by a transition that a finger can catch. */
 function place(element: HTMLElement, x: number, opacity: number, ms: number) {
-	element.style.transition = ms ? `transform ${ms}ms var(--ease-out), opacity ${ms}ms var(--ease-out)` : 'none';
+	// The press (discovery-cards.css) keeps its own short ease beside the move.
+	element.style.transition = ms ? `transform ${ms}ms var(--ease-out), opacity ${ms}ms var(--ease-out), scale 120ms var(--ease-out)` : 'none';
 	element.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
 	element.style.opacity = opacity === 1 ? '' : String(opacity);
 }
