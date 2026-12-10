@@ -147,7 +147,10 @@ test('sign-in controls fit phone and desktop with enlarged text in both themes',
 				const box = await control.boundingBox();
 				assert.ok(box.height >= 44);
 				assert.ok(box.x >= 0 && box.x + box.width <= width);
-				assert.equal(await control.evaluate(node => node.scrollWidth <= node.clientWidth), true);
+				// The label fits inside the key. The glass canvas (aria-hidden) bleeds past the key on purpose, for the swell.
+				assert.equal(await control.evaluate(node => [...node.children].every((child) => child.tagName === 'CANVAS'
+					|| child.getBoundingClientRect().right <= node.getBoundingClientRect().right + 0.5)), true);
+				assert.equal(await control.evaluate(node => [...node.children].filter((child) => child.tagName !== 'CANVAS').every((child) => child.scrollWidth <= child.clientWidth + 0.5)), true);
 			}
 			assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 		}

@@ -55,20 +55,19 @@ provider buttons side by side at equal widths when space allows.
 
 ## Controls and motion
 
-Give the writing field a paper fill and a hairline edge. A button is a key cut
-from the flash cards: a card with 3px corners resting on a second card, and a
-press sets it down onto that card (100ms down, 180ms up, no spring). Use ink
-for the one forward action, a paper card for a second way on, and pencil (an
-underlined word, no box) for skip, back and tools. Send is an ink key; empty,
-it is a dashed cut line. A disabled key is a cut line, and a selected one stays
-pressed down. An answer is a bubble on an answer sheet: rows on the card's
-ruled lines, filled with ink when chosen. A press that counts as help (Hint,
-“See it”) is lettered in ochre. For the choice to reveal an answer,
-“Try once more” is ink and “See it” is a card.
-The one exception is the liquid ink key: for an async commit that opens or
-keeps something (Begin with a room, Start with a room, Add to my maps), use
-the glass ink pill whose arrow is a droplet that melts in on press and stays.
-It is the only spring in the app: one per screen, never for instant
+Give the writing field a paper fill and a hairline edge. A button is a pill
+of liquid glass, tinted with its own fill: it swells under the pointer and
+bends on a press. Use ink for the one forward action, a paper-tinted pill for
+a second way on, and pencil (an underlined word, no glass) for skip, back and
+tools. Send is an ink pill; empty, it is a dashed cut line. A disabled key is
+a cut line, and a selected one stays pressed. An answer is a bubble on an
+answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
+press that counts as help (Hint, “See it”) is lettered in ochre. For the
+choice to reveal an answer, “Try once more” is ink and “See it” is a paper pill.
+Without WebGL2 the same pill keeps its plain fill.
+For an async commit that opens or keeps something (Begin with a room, Start
+with a room, Add to my maps), use the liquid ink key: its arrow is a droplet
+that melts in on press and stays. One per screen, never for instant
 navigation or a repeated Send.
 [Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
 
