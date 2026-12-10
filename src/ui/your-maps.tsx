@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
+import { InkKey } from './ink-key.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
@@ -71,7 +72,7 @@ function MapsPage({ userId, onClose, onSelect, onStart }: Pick<YourMapsProps, 'u
 
 	/** One change at a time; the list is read again after it, so the page shows what the server kept. */
 	const change = async (work: () => Promise<void>, done: string, then?: Screen, undoable?: MapListing) => {
-		if (busy) return;
+		if (busy) return false;
 		setBusy(true);
 		try {
 			await work();
@@ -79,8 +80,10 @@ function MapsPage({ userId, onClose, onSelect, onStart }: Pick<YourMapsProps, 'u
 			if (then) go(then);
 			setNews(done);
 			setUndo(undoable);
+			return true;
 		} catch {
 			setNews('That did not save. Check your connection and try again.');
+			return false;
 		} finally {
 			setBusy(false);
 		}
@@ -120,14 +123,21 @@ function MapsPage({ userId, onClose, onSelect, onStart }: Pick<YourMapsProps, 'u
 					{shown ? (
 						<MapCloseUp key={shown.id} map={shown} maps={shown.archived ? [shown] : parts.active} heading={heading} busy={busy}
 							onBack={() => go({ kind: 'shelf' })} onGo={(id) => go({ kind: 'map', id })} onOpen={onSelect}
-							onStart={async (room) => { if (!await onStart(shown.id, room)) setNews('That room could not open. Check your connection and try again.'); }}
+							onStart={async (room) => {
+								if (await onStart(shown.id, room)) return;
+								setNews('That room could not open. Check your connection and try again.');
+								throw new Error('room did not open');
+							}}
 							onRename={(title) => void change(() => updateMap(shown.id, { title }), 'Name saved.')}
 							onArchive={() => void change(() => updateMap(shown.id, { archived: true }),
 								`${shown.title} moved to Archived. Your answers are kept.`, { kind: 'shelf' }, shown)} />
 					) : entry ? (
-						<LibraryPreview entry={entry} heading={heading} busy={busy} onBack={() => go({ kind: 'shelf' })}
-							onAdd={() => void change(() => saveCuratedMap(curatedHomeId(userId, entry.id)), `${entry.topic} is on your shelf.`,
-								{ kind: 'map', id: curatedHomeId(userId, entry.id) })} />
+						<LibraryPreview entry={entry} heading={heading} onBack={() => go({ kind: 'shelf' })}
+							onAdd={async () => {
+								const saved = await change(() => saveCuratedMap(curatedHomeId(userId, entry.id)), `${entry.topic} is on your shelf.`,
+									{ kind: 'map', id: curatedHomeId(userId, entry.id) });
+								if (!saved) throw new Error('map not added');
+							}} />
 					) : (
 						<Shelf parts={parts} library={library.length > 0} heading={heading} busy={busy} onOpen={onSelect}
 							onMap={(id) => go({ kind: 'map', id })} onEntry={(id) => go({ kind: 'library', id })}
@@ -233,7 +243,6 @@ function MapCloseUp({ map, maps, heading, busy, onBack, onGo, onOpen, onStart, o
 	heading: Heading; busy: boolean; onBack: () => void; onGo: (id: string) => void; onOpen: (id: string) => void;
 	onStart: (room: StartRoom) => Promise<void>; onRename: (title: string) => void; onArchive: () => void }) {
 	const [renaming, setRenaming] = useState(false);
-	const [starting, setStarting] = useState(false);
 	const renameButton = useRef<HTMLButtonElement>(null);
 	const refocus = useRef(false);
 	useEffect(() => {
@@ -279,12 +288,9 @@ function MapCloseUp({ map, maps, heading, busy, onBack, onGo, onOpen, onStart, o
 			</p>
 			<div className="maps-closeup-actions">
 				{start ? (
-					<Button type="button" className="maps-primary" disabled={starting} onClick={() => {
-						setStarting(true);
-						void onStart(start).finally(() => setStarting(false));
-					}}>
-						{starting ? 'Opening…' : `Start with ${start.title}`}
-					</Button>
+					<InkKey className="maps-primary" pendingLabel="Opening" successLabel="Open" onAction={() => onStart(start)}>
+						{`Start with ${start.title}`}
+					</InkKey>
 				) : <Button type="button" className="maps-primary" onClick={() => onOpen(map.id)}>{due ? `Check ${due.title}` : 'Open map'}</Button>}
 				{(due || start) && <Button type="button" variant="secondary" className="maps-action" onClick={() => onOpen(map.id)}>Open map</Button>}
 			</div>
@@ -308,8 +314,8 @@ function MapCloseUp({ map, maps, heading, busy, onBack, onGo, onOpen, onStart, o
 	);
 }
 
-function LibraryPreview({ entry, heading, busy, onBack, onAdd }: { entry: LibraryEntry; heading: Heading; busy: boolean;
-	onBack: () => void; onAdd: () => void }) {
+function LibraryPreview({ entry, heading, onBack, onAdd }: { entry: LibraryEntry; heading: Heading;
+	onBack: () => void; onAdd: () => Promise<void> }) {
 	const shown = 3;
 	const goal = entry.rooms.find((room) => room.goal);
 	const rest = entry.rooms.filter((room) => !room.goal);
@@ -329,7 +335,7 @@ function LibraryPreview({ entry, heading, busy, onBack, onAdd }: { entry: Librar
 				{goal && <li data-goal><span className="maps-dot" data-goal aria-hidden="true" />{goal.title}<span className="maps-goal">Goal</span></li>}
 			</ol>
 			<p className="maps-quiet">You get your own copy. Your answers stay yours if the library changes.</p>
-			<Button type="button" className="maps-primary maps-add" disabled={busy} onClick={onAdd}>Add to my maps</Button>
+			<InkKey className="maps-primary maps-add" pendingLabel="Adding" successLabel="Added" onAction={onAdd}>Add to my maps</InkKey>
 		</div>
 	);
 }

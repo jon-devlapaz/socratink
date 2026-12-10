@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
+import { InkKey } from './ink-key.tsx';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { sendPlacement } from './client/discovery.ts';
@@ -338,16 +338,14 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
-					{/* Trial: Liquid Glass UI's action button (MIT, vendored in components/liquid-glass), tinted with house ink. */}
-					<GlassActionButton material="tinted" size="lg" className="discovery-ink"
-						pendingLabel="Opening" successLabel="Open" errorLabel="Try again"
+					<InkKey pendingLabel="Opening" successLabel="Open"
 						onAction={async () => {
 							setBegin('starting');
 							const opened = await onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said);
 							if (!opened) { setBegin('failed'); throw new Error('not opened'); }
 						}}>
 						{`Begin with ${room.title}`}
-					</GlassActionButton>
+					</InkKey>
 					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
 			)}

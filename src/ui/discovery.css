@@ -771,22 +771,3 @@ p.room-opening-said {
 	}
 }
 
-/* Trial: the liquid ink key. The glass reads its tint from these colours. */
-.discovery-ink {
-	background: var(--ink);
-	color: var(--paper);
-	font-family: var(--font-sans);
-	font-weight: 500;
-}
-
-.discovery-ink:focus-visible {
-	--tw-ring-shadow: 0 0 #0000;
-	--tw-ring-offset-shadow: 0 0 #0000;
-	outline: 2px solid var(--accent);
-	outline-offset: 3px;
-}
-
-/* The house reset makes every box border-box; the glass label measures itself as content-box. */
-.discovery-ink > .box-content {
-	box-sizing: content-box;
-}

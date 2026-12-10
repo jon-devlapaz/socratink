@@ -65,7 +65,12 @@ pressed down. An answer is a bubble on an answer sheet: rows on the card's
 ruled lines, filled with ink when chosen. A press that counts as help (Hint,
 “See it”) is lettered in ochre. For the choice to reveal an answer,
 “Try once more” is ink and “See it” is a card.
-[Buttons](src/ui/buttons.css)
+The one exception is the liquid ink key: for an async commit that opens or
+keeps something (Begin with a room, Start with a room, Add to my maps), use
+the glass ink pill whose arrow is a droplet that melts in on press and stays.
+It is the only spring in the app: one per screen, never for instant
+navigation or a repeated Send.
+[Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
 
 Give each control a touch target at least 44px high. Make the whole choice label
 selectable. Keep keyboard and reading order together. Keyboard focus draws a
