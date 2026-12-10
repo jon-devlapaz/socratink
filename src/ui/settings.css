@@ -298,7 +298,8 @@
 	opacity: 0;
 }
 
-[data-glass-traveling] button[aria-checked='true'] {
+/* As specific as the resting rule above, or the pick stays paper-on-clear-glass, unreadable while the lens moves. */
+.segmented[data-glass-traveling] button[aria-checked='true'] {
 	color: var(--muted);
 }
 

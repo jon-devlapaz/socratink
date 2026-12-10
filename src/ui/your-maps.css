@@ -466,11 +466,6 @@
 	font-size: 0.85em;
 }
 
-.maps-add {
-	align-self: stretch;
-	height: 3rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.maps-book .maps-cover,
 	.maps-question {
