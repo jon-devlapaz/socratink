@@ -189,30 +189,3 @@ test('the answer under a reading is help; a later visit to the room shows no rea
 		assert.equal((await roomOpening(store, later)).reading, undefined, 'a later visit, such as a due check, is unaided');
 	} finally { await store.close(); }
 });
-
-// Failure case 5 (first-visit walk of the PR 442 preview, 2026-12-09): a learner began "updating" on
-// the base-rates map and answered "9 out of 108, under 10%", which is right. The tutor did the sum
-// itself, used 900 healthy people instead of 990, quoted "1/108" the learner never wrote, and called
-// the answer wrong. The note now carries the check's key ideas and says to work through the learner's
-// own numbers against them before calling any part wrong. The screen still never shows them.
-test('the tutor judges the first answer in a begun room against its key ideas, never its own sum', async () => {
-	const ratesHome = curatedHomeId(owner, 'base-rates');
-	const rates = curatedAtHome(ratesHome);
-	const store = createSqliteSkillMapStore(':memory:');
-	try {
-		await store.saveMap(ratesHome, rates.map);
-		const id = `${owner}:rates-1`;
-		await store.linkMap(id, ratesHome, 'updating');
-		const step = await roomStartStep(store, id);
-		const check = rates.checks.get('updating')[0];
-		assert.equal(step.question, check.prompt);
-		assert.deepEqual(step.keyIdeas, check.keyIdeas);
-		const note = stepNote(step);
-		for (const idea of check.keyIdeas) assert.ok(note.includes(idea), `the tutor knows the key idea "${idea}"`);
-		assert.match(note, /Before you call any part of their answer wrong, work through their own numbers/);
-		assert.match(note, /quote only what they wrote/);
-		const opening = await roomOpening(store, id);
-		assert.equal('keyIdeas' in opening, false, 'the learner never sees the key ideas');
-		assert.ok(!JSON.stringify(opening).includes('99 false positives'));
-	} finally { await store.close(); }
-});

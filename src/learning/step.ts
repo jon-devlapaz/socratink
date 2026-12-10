@@ -12,8 +12,7 @@ type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; tu
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
 	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string;
-		/** The fixed key ideas of a right answer to `question`, so the tutor judges the answer against them, not its own working. */
-		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
+		placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -98,13 +97,8 @@ export function stepNote(step: Step): string {
 		const reply = step.reading
 			? 'Their answer is what they recall from that reading. Say in a sentence what it got right, name what it left out or got wrong, and ask one question on that gap. Do not explain again what they already recalled. '
 			: 'Reply to it as you would to any answer: say in a sentence whether it holds, and go on from there in this room. ';
-		// A tutor that did the sum itself told a right "9 out of 108" it was wrong, quoting numbers the
-		// learner never wrote (first-visit walk, 2026-12-09). The fixed key ideas are the answer key.
-		const key = `A right answer holds these key ideas: ${step.keyIdeas.map((idea) => `"${idea}"`).join('; ')}. `
-			+ 'Before you call any part of their answer wrong, work through their own numbers and words, step by step, against these key ideas, and quote only what they wrote. '
-			+ 'An answer that reaches the same result in other words, another form (a fraction, a count or a percentage) or rounder figures is right: say so plainly. ';
 		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
-			+ key + reply
+			+ reply
 			+ 'They have been placed already: run no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';

@@ -11,7 +11,7 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
  * the room, unless placement showed they had it. Later visits, such as a due check, never show it. */
 export type RoomOpening = { roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string };
 
-type Found = RoomOpening & { keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
+type Found = RoomOpening & { placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
 
 /** Whether the learner answered a question on this room in any other conversation of the map. */
 async function studiedBefore(store: SkillMapStore, home: string, owners: readonly string[], conversationId: string, roomId: string) {
@@ -41,7 +41,7 @@ async function findOpening(store: SkillMapStore, conversationId: string): Promis
 	const reading = assigned && asked?.result !== 'correct' && !await studiedBefore(store, home, owners, conversationId, roomId) ? assigned : undefined;
 	// The placement question is spent once asked; the room's next check opens instead.
 	const check = (asked ? checks[1] : undefined) ?? checks[0];
-	return { roomTitle: room.title, canDo: room.canDo, move, ...(reading ? { reading } : move !== 'ask' ? { lesson } : {}), question: check.prompt, keyIdeas: check.keyIdeas,
+	return { roomTitle: room.title, canDo: room.canDo, move, ...(reading ? { reading } : move !== 'ask' ? { lesson } : {}), question: check.prompt,
 		...(asked ? { placementQuestion: checks[0].prompt } : {}),
 		...(asked?.misconception ? { misconception: asked.misconception } : {}),
 		placed: curated.map.rooms.slice(0, placementRooms).map((entry) => {
