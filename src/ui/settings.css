@@ -202,7 +202,7 @@
 	display: inline-flex;
 	max-width: 100%;
 	padding: 0.2rem;
-	border-radius: 5px;
+	border-radius: 999px;
 	background: var(--well);
 	box-shadow: inset 0 0 0 1px var(--rule);
 }
@@ -268,6 +268,39 @@
 	transition:
 		transform 380ms cubic-bezier(0.3, 1.25, 0.4, 1),
 		width 380ms cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+
+/* Glass (settings.tsx): an ink lens marks the pick and travels as clear glass to a new one.
+ * The CSS thumb steps aside; the lens's resting colour is the flat ink highlight. */
+.segmented[data-glass-host]::before {
+	content: none;
+}
+
+.segmented-lens {
+	position: absolute;
+	inset: 0;
+	border-radius: 999px;
+	background: var(--ink);
+}
+
+.segmented-caption {
+	position: relative;
+	z-index: 20;
+}
+
+.segmented[data-glass-host] button[aria-checked='true'] {
+	color: var(--paper);
+	background: none;
+	box-shadow: none;
+}
+
+[data-glass-moving] .segmented-lens {
+	opacity: 0;
+}
+
+/* As specific as the resting rule above, or the pick stays paper-on-clear-glass, unreadable while the lens moves. */
+.segmented[data-glass-traveling] button[aria-checked='true'] {
+	color: var(--muted);
 }
 
 /* Dark: the sheet lifts a step above the page, and the page dims further,

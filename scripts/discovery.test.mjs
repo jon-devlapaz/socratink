@@ -357,7 +357,10 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await expect(page.getByRole('button', { name: 'Begin with Merge sort' })).toBeVisible();
 	await suggested.check();
 	await page.getByRole('button', { name: 'Begin with Recursive step' }).click();
-	await expect(page.getByRole('button', { name: 'Opening…' })).toBeDisabled();
+	// The glass key stays focusable while it opens, and marks itself busy so a second press does nothing.
+	const openingKey = page.getByRole('button', { name: /^Begin with Recursive step/ });
+	await expect(openingKey).toHaveAttribute('aria-disabled', 'true');
+	await expect(openingKey).toHaveAttribute('aria-busy', 'true');
 	// The room opens through the practice link, on the room itself: nothing is sent in the learner's name.
 	const opening = page.getByRole('region', { name: 'Room: Recursive step' });
 	await expect(opening).toBeVisible();
