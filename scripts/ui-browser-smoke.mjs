@@ -563,7 +563,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			assert.equal(await page.locator('#history-dialog button[data-variant="default"]').count(), 1);
 			assert.equal(await page.locator('#history-start').evaluate((button) => {
 				const style = getComputedStyle(button);
-				return style.borderRadius === '3px' && button.getBoundingClientRect().height >= 44;
+				return style.borderRadius === '999px' && button.getBoundingClientRect().height >= 44;
 			}), true);
 			assert.equal(await page.locator('#history-guest').count(), 0);
 			await page.screenshot({ path: `${out}/history-empty-${colorScheme}-${width}.png` });
