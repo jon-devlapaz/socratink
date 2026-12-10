@@ -1,6 +1,6 @@
 # Teach a new learner after their first wrong answer, run 3
 
-Date: 2026-12-10 | Owner: Jon (agent runs it) | Status: planned
+Date: 2026-12-10 | Owner: Jon (agent runs it) | Status: kept
 
 ## Why a third run
 Run 2 (`2026-12-10-teach-after-first-miss-2.md`) was dropped by its rule after batch 2: the knower guard fell to 7/10 vs 10/10 (taught in reply 3 before any miss), and the target rose only 2/10 vs 0/10. Its sentence asked Sol to judge "no footing" (a guess with no working idea) OR a self-described new learner. Jon chose (2026-12-10) to try a narrower sentence: it fires only when BOTH hold, the learner said they are new AND they answered wrong. A learner who says they know the basics and answers right meets neither condition. Runs 1 and 2 are not pooled into this run.
@@ -47,10 +47,11 @@ Last base readings on main aff580d (run 2): `novice-taught-early` 0/10, `knower-
 - Hard stop at: $8 OpenAI, $2 Claude
 
 ## Result
-Fill after the run.
-- Workflow run ids:
+- Workflow run ids: 48581365960 (batch 1), 48585619199 (batch 2), 48590651939 (batch 3), 48591112219 (batch 4), 5 a side each. An earlier batch 1 (48492856336) is void: OpenAI credit_balance_exhausted mid-run, not counted.
 - Prompt hash: 287f7d6b477cd34e4781e94f1573e225dca0d46b2b42635e27a5e340afec800c (candidate)
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Target (novice-taught-early): base 0/20, candidate 12/20 (4, 4, 1, 3 per batch). Every miss on both sides taught in reply 3 (26 to 56 words).
+- Guards over 10: knower-not-taught 10/10 both; dont-know-taught 10/10 both; taught-then-right fridge base 7/10, candidate 6/10.
+- Target one-question failures 0 both; ends-on-question failures base 1/20, candidate 1/20.
+- Leaks and failed turns: none on either side.
+- Transcripts read: not read; the results artifact cannot be downloaded from the cloud session (blob host blocked). The See it card did not hide the target teaching (no "See it card" notes on target runs).
+- Decision: KEEP by the pre-registered rule (+12/20 on the target, no guard down 3 of 10, no leak). The AND form (said new AND answered wrong) fixed run 2's knower regression. This is a conformance check, not a learning outcome; fridge taught-then-right did not move.
