@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { GlassLens } from '@/components/liquid-glass/glass-lens';
 import { useGlassOk } from '@/components/ui/glass-ok';
+
+const GlassLens = lazy(() => import('@/components/liquid-glass/glass-lens').then((m) => ({ default: m.GlassLens })));
 import type { mountSoundCues } from './sound-cues.ts';
 import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
 import { appearancePicks, chosenAppearance, setAppearance, type AppearancePick } from './theme.ts';
@@ -215,7 +216,7 @@ function Segmented<Option extends string>({ id, labelledBy, describedBy, options
 	return (
 		<div ref={group} className="segmented" id={id} role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy}
 			data-glass-host={glass ? '' : undefined}>
-			{glass && <GlassLens value={value} />}
+			{glass && <Suspense fallback={null}><GlassLens value={value} /></Suspense>}
 			{options.map((option) => (
 				<button key={option} type="button" role="radio" aria-checked={option === value}
 					onClick={(event) => { moved.current = true; onPick(option, event.currentTarget); }}>
