@@ -399,7 +399,11 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.setViewportSize({ width: 375, height: 667 });
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await page.goto(origin);
-		await page.locator('#message:enabled').focus();
+		// Home hides its layout while it waits for the library (discovery.css), and focus() on a hidden
+		// composer does nothing, so focusing before the wait ends lost focus in CI (3 runs, 2026-12-09).
+		const composer = page.locator('#message:enabled');
+		await composer.waitFor({ state: 'visible' });
+		await composer.focus();
 		const shown = await page.evaluate(() => `${document.activeElement.id}, layout ${getComputedStyle(document.querySelector('.conversation-layout')).visibility}, library ${document.documentElement.dataset.library}`);
 		assert.match(shown, /^message,/, `the composer takes focus on load (${shown})`);
 		const touch = await page.context().newCDPSession(page);
