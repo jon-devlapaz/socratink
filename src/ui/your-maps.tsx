@@ -288,7 +288,7 @@ function MapCloseUp({ map, maps, heading, busy, onBack, onGo, onOpen, onStart, o
 			</p>
 			<div className="maps-closeup-actions">
 				{start ? (
-					<InkKey className="maps-primary" pendingLabel="Opening" successLabel="Open" onAction={() => onStart(start)}>
+					<InkKey className="maps-ink" pendingLabel="Opening" successLabel="Open" onAction={() => onStart(start)}>
 						{`Start with ${start.title}`}
 					</InkKey>
 				) : <Button type="button" className="maps-primary" onClick={() => onOpen(map.id)}>{due ? `Check ${due.title}` : 'Open map'}</Button>}
@@ -335,7 +335,7 @@ function LibraryPreview({ entry, heading, onBack, onAdd }: { entry: LibraryEntry
 				{goal && <li data-goal><span className="maps-dot" data-goal aria-hidden="true" />{goal.title}<span className="maps-goal">Goal</span></li>}
 			</ol>
 			<p className="maps-quiet">You get your own copy. Your answers stay yours if the library changes.</p>
-			<InkKey className="maps-primary maps-add" pendingLabel="Adding" successLabel="Added" onAction={onAdd}>Add to my maps</InkKey>
+			<InkKey className="maps-ink maps-add" pendingLabel="Adding" successLabel="Added" onAction={onAdd}>Add to my maps</InkKey>
 		</div>
 	);
 }
