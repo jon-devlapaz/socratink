@@ -1,45 +1,42 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
-import { InkKey } from './ink-key.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
-import { curatedHomeId } from '../learning/placement-view.ts';
-import { mapProgress, myMapsParts, previewRooms, readyToCheck, roomCount, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
-import { saveCuratedMap } from './client/discovery.ts';
+import { mapProgress, myMapsParts, readyToCheck, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
+import { conversationSwitchGuidance } from './client/conversation.ts';
 import { fetchMapList, readLibrary, updateMap } from './client/skill-map.ts';
 import { layoutMap } from './skill-map-layout.ts';
 
 type MapsState = { kind: 'loading' | 'error' } | { kind: 'loaded'; maps: MapListing[] };
-/** The shelf, or one library map before it is added. A map on the shelf opens on the map page itself. */
-type Screen = { kind: 'shelf' } | { kind: 'library'; id: string };
 type Heading = RefObject<HTMLHeadingElement | null>;
 
-type YourMapsProps = { open: boolean; userId: string; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string) => void };
+type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string) => void;
+	/** Opens Home on a library map's question card, the one way into the library. False when it could not. */
+	onLibrary: (topicId: string) => boolean };
 
 /** "Your maps": the rooms ready to check across every map first, then a shelf of maps, each drawn as its
  * own constellation, and the library's maps to add. A cover opens the map page, where the map can be
  * renamed or archived (archiving deletes nothing); there is no second, smaller map page in between
- * (map consolidation, 2026-12-11). Adding a library map gives the learner their own copy. */
-export function YourMapsDialog({ open, userId, onClose, onCloseFocus, onSelect }: YourMapsProps) {
+ * (map consolidation, 2026-12-11). A library map opens on Home's question card, where the learner finds
+ * where they stand and begins, which gives them their own copy: one way into the library (PR 6). */
+export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onLibrary }: YourMapsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="maps-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
-				<MapsPage userId={userId} onClose={onClose} onSelect={onSelect} />
+				<MapsPage onClose={onClose} onSelect={onSelect} onLibrary={onLibrary} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function MapsPage({ userId, onClose, onSelect }: Pick<YourMapsProps, 'userId' | 'onClose' | 'onSelect'>) {
+function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose' | 'onSelect' | 'onLibrary'>) {
 	const [state, setState] = useState<MapsState>({ kind: 'loading' });
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	const [attempt, setAttempt] = useState(0);
-	const [screen, setScreen] = useState<Screen>({ kind: 'shelf' });
 	const [busy, setBusy] = useState(false);
 	const [news, setNews] = useState('');
 	const retry = useRef<HTMLButtonElement>(null);
 	const heading = useRef<HTMLHeadingElement>(null);
-	const moved = useRef(false);
 	useEffect(() => {
 		let current = true;
 		void fetchMapList().then(
@@ -56,26 +53,17 @@ function MapsPage({ userId, onClose, onSelect }: Pick<YourMapsProps, 'userId' | 
 	useEffect(() => {
 		if (state.kind === 'error') retry.current?.focus();
 	}, [state]);
-	// Each screen starts at its top, with focus on its heading.
-	useEffect(() => {
-		if (!moved.current) return;
-		heading.current?.closest('#maps-page')?.scrollTo({ top: 0 });
-		heading.current?.focus({ preventScroll: true });
-	}, [screen]);
-	const go = (next: Screen) => { moved.current = true; setNews(''); setScreen(next); };
 
 	/** One change at a time; the list is read again after it, so the page shows what the server kept. */
 	const change = async (work: () => Promise<void>, done: string) => {
-		if (busy) return false;
+		if (busy) return;
 		setBusy(true);
 		try {
 			await work();
 			setState({ kind: 'loaded', maps: await fetchMapList() });
 			setNews(done);
-			return true;
 		} catch {
 			setNews('That did not save. Check your connection and try again.');
-			return false;
 		} finally {
 			setBusy(false);
 		}
@@ -83,7 +71,6 @@ function MapsPage({ userId, onClose, onSelect }: Pick<YourMapsProps, 'userId' | 
 
 	const maps = state.kind === 'loaded' ? state.maps : [];
 	const parts = myMapsParts(maps, library);
-	const entry = screen.kind === 'library' ? library.find((each) => each.id === screen.id) : undefined;
 	return (
 		<div className="history-page">
 			<div className="history-head">
@@ -104,19 +91,10 @@ function MapsPage({ userId, onClose, onSelect }: Pick<YourMapsProps, 'userId' | 
 				</>
 			)}
 			{state.kind === 'loaded' && (
-				<div id="maps-page" key={screen.kind === 'shelf' ? 'shelf' : `${screen.kind}:${screen.id}`} data-moved={moved.current || undefined}>
-					{entry ? (
-						<LibraryPreview entry={entry} heading={heading} onBack={() => go({ kind: 'shelf' })}
-							onAdd={async () => {
-								const saved = await change(() => saveCuratedMap(curatedHomeId(userId, entry.id)), `${entry.topic} is on your shelf.`);
-								if (!saved) throw new Error('map not added');
-								onSelect(curatedHomeId(userId, entry.id));
-							}} />
-					) : (
-						<Shelf parts={parts} library={library.length > 0} heading={heading} busy={busy} onOpen={onSelect}
-							onEntry={(id) => go({ kind: 'library', id })}
-							onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back on your shelf.`)} />
-					)}
+				<div id="maps-page">
+					<Shelf parts={parts} library={library.length > 0} heading={heading} busy={busy} onOpen={onSelect}
+						onEntry={(id) => { if (!onLibrary(id)) setNews(conversationSwitchGuidance); }}
+						onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back on your shelf.`)} />
 				</div>
 			)}
 		</div>
@@ -210,30 +188,6 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 				</section>
 			)}
 		</>
-	);
-}
-
-function LibraryPreview({ entry, heading, onBack, onAdd }: { entry: LibraryEntry; heading: Heading;
-	onBack: () => void; onAdd: () => Promise<void> }) {
-	const { goal, hidden, first } = previewRooms(entry.rooms);
-	return (
-		<div className="maps-closeup maps-preview">
-			<div className="maps-closeup-bar">
-				<Button type="button" variant="ghost" className="maps-manage" onClick={onBack}>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6" /></svg>Your maps
-				</Button>
-			</div>
-			<p className="maps-kicker">{entry.course} · {roomCount(entry.rooms.length)}</p>
-			<h3 ref={heading} tabIndex={-1} className="maps-closeup-title">{entry.topic}</h3>
-			<p className="maps-question-hook maps-preview-hook">{entry.hook}</p>
-			<ol className="maps-rooms" aria-label="Rooms">
-				{goal && <li data-goal><span className="maps-dot" data-goal aria-hidden="true" />{goal.title}<span className="maps-goal">Goal</span></li>}
-				{hidden > 0 && <li className="maps-quiet"><span className="maps-dot" data-fog aria-hidden="true" />{hidden} more {hidden === 1 ? 'room' : 'rooms'}</li>}
-				{first.map((room) => <li key={room.id}><span className="maps-dot" aria-hidden="true" />{room.title}</li>)}
-			</ol>
-			<p className="maps-quiet">You get your own copy. Your answers stay yours if the library changes.</p>
-			<InkKey className="maps-ink" pendingLabel="Adding" successLabel="Added" onAction={onAdd}>Add to my maps</InkKey>
-		</div>
 	);
 }
 

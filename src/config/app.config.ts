@@ -14,6 +14,8 @@ export const appConfig = {
 	libraryStorageKey: 'socratink-library',
 	gauntletVoiceStorageKey: 'socratink-gauntlet-voice',
 	homeCardStorageKey: 'socratink-home-card',
+	/** Set by a page that sends the learner to one library card; Home opens on that card's map once. */
+	homeCardOpenStorageKey: 'socratink-home-card-open',
 	defaultLocalBaseUrl: 'http://127.0.0.1:3001/v1',
 	defaultLocalModelId: 'auto',
 	vercelAiGatewayBaseUrl: 'https://ai-gateway.vercel.sh/v1',

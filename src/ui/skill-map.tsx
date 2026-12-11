@@ -19,12 +19,14 @@ type SkillMapProps = { open: boolean; conversationId: string; onClose: () => voi
 	onMaps?: () => void;
 	/** Opens another of the learner's maps on this page, from the title's switcher. */
 	onSwitch?: (id: string) => void;
+	/** Takes the learner to Home's question cards, the one way into the library; set only while the library is on. */
+	onLibrary?: () => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
 	onPractice?: (map: MapView, room: Room) => Promise<boolean>;
 	/** Opens the learner's own words (the journal, #395): one room's, or every room's with no id. Set only while the journal is on. */
 	onWords?: (roomId?: string) => void };
 
-export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onSwitch, onPractice, onWords }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onSwitch, onLibrary, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
@@ -35,13 +37,13 @@ export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, on
 				}}>
 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
 				<SkillMapPage key={conversationId} conversationId={conversationId} onClose={onClose} onMaps={onMaps} onSwitch={onSwitch}
-					onPractice={onPractice} onWords={onWords} />
+					onLibrary={onLibrary} onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onSwitch' | 'onPractice' | 'onWords'>) {
+function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onLibrary, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onSwitch' | 'onLibrary' | 'onPractice' | 'onWords'>) {
 	const [state, setState] = useState<MapState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const [selected, setSelected] = useState<string>();
@@ -105,7 +107,7 @@ function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onPractice, o
 		<div className="skill-map-page">
 			<div className="skill-map-head">
 				{onMaps && onSwitch ? (
-					<MapSwitcher title={title} openId={map?.id} onMaps={onMaps}
+					<MapSwitcher title={title} openId={map?.id} onMaps={onMaps} onLibrary={onLibrary}
 						onSwitch={(id) => { onSwitch(id); requestAnimationFrame(() => document.getElementById('skill-map-switch')?.focus()); }}>
 						{close}
 					</MapSwitcher>

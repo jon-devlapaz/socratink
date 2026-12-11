@@ -5,7 +5,7 @@ import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { roomCount } from '../learning/skill-map-view.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
-import { readBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
+import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { sendPlacement } from './client/discovery.ts';
 
 /** Home with the library: pick a question, see its map, find where you
@@ -58,9 +58,11 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
 export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
-	const [screen, setScreen] = useState<Screen>('library');
+	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
+	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
+	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : 'library');
 	// The phone deck opens on the card the learner last looked at; a card gone from the library falls back to the first.
-	const [entry, setEntry] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!);
+	const [entry, setEntry] = useState(() => sent ?? library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!);
 	const [answers, setAnswers] = useState<Answer[]>([]);
 	const [draft, setDraft] = useState('');
 	/** The answer just sent is landing on its room; the next question waits for it. */
@@ -69,12 +71,14 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const [begin, setBegin] = useState<'idle' | 'starting' | 'failed'>('idle');
 	const [news, setNews] = useState('');
 	useEffect(() => { writeBrowserStorage(appConfig.homeCardStorageKey, entry.id); }, [entry.id]);
+	useEffect(() => { removeBrowserStorage(appConfig.homeCardOpenStorageKey); }, []);
 	const heading = useRef<HTMLHeadingElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
 	/** Grades for a map the learner left for another are dropped. */
 	const run = useRef(0);
 	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
-	const moved = useRef(false);
+	// A map opened from another page takes focus on its heading, as a move between screens does.
+	const moved = useRef(Boolean(sent));
 	/** The library's question card, moved by hand while a finger drags it (no React state per move). */
 	const card = useRef<HTMLButtonElement>(null);
 	const drag = useRef<Drag>(undefined);

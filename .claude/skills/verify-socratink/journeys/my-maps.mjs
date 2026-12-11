@@ -4,9 +4,9 @@
 // Your maps leads with the room that has waited longest for a check, shows each map as its own cover, and
 // restores an archived map. A cover opens the map page itself, where the learner renames or archives the map
 // (nothing is deleted); the close-up that did this before was a second map page (map consolidation, Jon
-// 2026-12-11: "The maps and the views of the maps need to be consolidated"). The library shelf previews a
-// curated map and adds the learner's own copy, which opens on its map page.
-// A map with no answers yet starts at its first room from the map page, on the room's assigned reading, and the map page carries the shelf's name.
+// 2026-12-11: "The maps and the views of the maps need to be consolidated"). A library map on the shelf opens on
+// Home's question card, the one way into the library, where Begin makes the learner's own copy (PR 6).
+// The first room opens on its assigned reading, and the map page carries the shelf's name.
 // Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390 and 1440, light and dark.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -75,33 +75,17 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			facts.offered = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
 			await shot(tab, `${size}-1-empty-with-library`);
 			facts.cuesMissing = await controlsWithoutFocusCue(tab, '#maps-dialog');
-			// Preview, then add: the learner's own copy opens on its map page and leaves the library shelf.
-			await maps.getByRole('button', { name: /^What turns a language model/ }).click();
-			await maps.getByRole('button', { name: 'Add to my maps' }).waitFor();
+			// A library map opens on Home's question card, the one way into the library (map consolidation PR 6,
+			// 2026-12-11): the learner finds where they stand there, or starts at the beginning, and Begin makes their copy.
+			await Promise.all([tab.waitForNavigation(), maps.getByRole('button', { name: /^What turns a language model/ }).click()]);
+			const homeMap = tab.locator('.discovery-preview');
+			await homeMap.waitFor();
 			await settle();
-			facts.preview = await maps.locator('.maps-preview').textContent();
-			// The liquid ink key hugs its label: stretched to the page, its droplet ran 8px past it into a sideways scrollbar.
-			facts.previewOverflow = await tab.evaluate(() => { const page = document.querySelector('#maps-page'); return page.scrollWidth - page.clientWidth; });
-			await shot(tab, `${size}-2-preview`);
-			await assertAccessible(tab, `${size} library preview`);
-			await maps.getByRole('button', { name: 'Add to my maps' }).click();
-			await openMapPage();
-			facts.yourMapsAfterAdd = await maps.count();
-			facts.addedTitle = await mapTitle.textContent();
-			facts.addedFocusInPage = await tab.evaluate(() => document.querySelector('#skill-map-dialog')?.contains(document.activeElement) ?? false);
-			facts.addedSummary = await dialog.locator('#skill-map-summary').textContent();
-			await shot(tab, `${size}-3-added-map`);
-			facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));
-			await dialog.locator('#skill-map-switch').click();
-			await dialog.locator('#skill-map-all').click();
-			await maps.locator('#maps-list').waitFor();
-			facts.offeredAfter = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
-			// Its cover opens the map page, and Practice opens a conversation on the map's first room.
-			await maps.locator(`#maps-list li[data-map$=":curated-ai-agents"] .maps-book`).click();
-			await openMapPage();
-			facts.coverOpens = await mapTitle.textContent();
-			await dialog.getByRole('button', { name: 'Practice this room' }).click();
-			await dialog.waitFor({ state: 'detached' });
+			facts.homeMap = await homeMap.locator('h1').textContent();
+			facts.homeMapActions = await homeMap.locator('.discovery-actions button').allTextContents();
+			await shot(tab, `${size}-2-library-on-home`);
+			await homeMap.getByRole('button', { name: 'Start at the beginning' }).click();
+			await Promise.all([tab.waitForNavigation(), tab.getByRole('button', { name: 'Begin with The agent loop' }).click()]);
 			await tab.locator('.room-opening-question').waitFor();
 			facts.started = await tab.locator('.room-opening').textContent();
 			// The first visit to a room assigns its reading: a real text, opened in a new tab (Jon 2026-12-08).
@@ -109,6 +93,23 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			facts.reading = { text: await reading.textContent(), href: await reading.getAttribute('href'), target: await reading.getAttribute('target') };
 			await settle();
 			await shot(tab, `${size}-3b-started`);
+			// The learner's copy is on the map page under its library name, and the title's switcher leads back to the library.
+			await tab.locator('.map-rail, .map-strip').first().waitFor(); // the map is found, so Map opens it
+			await tab.locator('#menu-trigger').click();
+			await tab.locator('#map-trigger').click();
+			await openMapPage();
+			facts.addedTitle = await mapTitle.textContent();
+			await dialog.locator('#skill-map-switch').click();
+			facts.switcherLibrary = await dialog.locator('#skill-map-library').textContent();
+			await shot(tab, `${size}-3-added-map`);
+			facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));
+			await dialog.locator('#skill-map-all').click();
+			await maps.locator('#maps-list').waitFor();
+			facts.offeredAfter = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
+			// Its cover opens the map page.
+			await maps.locator(`#maps-list li[data-map$=":curated-ai-agents"] .maps-book`).click();
+			await openMapPage();
+			facts.coverOpens = await mapTitle.textContent();
 		}
 
 		await seed(state, await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id')));
@@ -227,15 +228,13 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		if (library) {
 			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
 			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
-			assert.match(facts.preview, /What turns a language model into an agent.*Design an agentGoal.*more room/u, 'the question, then the goal on top of the rooms, as on Home');
-			assert.equal(facts.previewOverflow, 0, 'the preview page does not scroll sideways');
-			assert.equal(facts.yourMapsAfterAdd, 0, 'Add opens the map page itself, not a second page inside Your maps');
+			assert.equal(facts.homeMap, 'What turns a language model into an agent that can do real work?', 'a library card opens its map on Home');
+			assert.deepEqual(facts.homeMapActions, ['Find where I stand', 'Start at the beginning'], 'placement is the way in');
 			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
-			assert.equal(facts.addedFocusInPage, true, 'focus moves to the new page');
-			assert.equal(facts.addedSummary, 'Start with The agent loop.', 'a new map starts at its first room');
-			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'an added map leaves the library shelf');
+			assert.equal(facts.switcherLibrary, 'Add from the library', 'the title switcher leads to the library');
+			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'a begun map leaves the library shelf');
 			assert.equal(facts.coverOpens, 'Engineering AI agents', 'a cover opens its map page');
-			assert.match(facts.started, /^The agent loop/u, 'Practice on a new map opens the first room');
+			assert.match(facts.started, /^The agent loop/u, 'Begin opens the first room');
 			assert.deepEqual(facts.reading, { text: 'Building effective agents', href: 'https://www.anthropic.com/engineering/building-effective-agents', target: '_blank' },
 				'the first room opens on its assigned reading');
 			assert.match(facts.started, /Read it once, alone\. Then close it and answer from memory\./u);
