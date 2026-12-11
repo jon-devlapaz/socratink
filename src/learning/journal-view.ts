@@ -95,3 +95,25 @@ function growthOf(checks: readonly Check[], entry: (check: Check) => JournalEntr
 	if (!first || !latest || Date.parse(latest.at) - Date.parse(first.at) < spacedClearMs) return undefined;
 	return { first: entry(first), latest: entry(latest) };
 }
+
+/** What the map's room details show of the learner's own words (one map page, PR 5): the first and latest
+ * answers when the room shows growth, or else the latest thing they wrote there. A room that is due a check
+ * shows none of them, so the learner tries it from memory before rereading (PEDAGOGY.md rule 6). */
+export type RoomWords =
+	| { kind: 'due' }
+	| { kind: 'shown'; shown: { label: 'Then' | 'Now' | 'Latest'; words: string; at?: string }[]; more: boolean };
+
+export function roomWords(journal: JournalView, roomId: string): RoomWords | undefined {
+	const room = journal.rooms.find((each) => each.id === roomId);
+	const latest = room?.entries.at(-1);
+	if (!room || !latest) return undefined;
+	if (room.due) return { kind: 'due' };
+	const shown = room.growth
+		? [{ label: 'Then' as const, ...picked(room.growth.first) }, { label: 'Now' as const, ...picked(room.growth.latest) }]
+		: [{ label: 'Latest' as const, ...picked(latest) }];
+	return { kind: 'shown', shown, more: room.entries.length > shown.length || room.share !== undefined };
+}
+
+function picked(entry: JournalEntry): { words: string; at?: string } {
+	return { words: entry.words, ...(entry.at ? { at: entry.at } : {}) };
+}
