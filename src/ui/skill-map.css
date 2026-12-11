@@ -483,3 +483,39 @@
 		animation: none;
 	}
 }
+
+/* The map's own tools: one quiet key under the title, opening Rename and Archive in a row. */
+.skill-map-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 0.25rem;
+}
+
+.skill-map-tool-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.5rem;
+	animation: skill-map-tools-in 160ms var(--ease-out) both;
+}
+
+@keyframes skill-map-tools-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skill-map-tool-row {
+		animation-name: skill-map-tools-fade;
+	}
+
+	@keyframes skill-map-tools-fade {
+		from {
+			opacity: 0;
+		}
+	}
+}

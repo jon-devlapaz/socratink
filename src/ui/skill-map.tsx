@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { dueRooms, evidenceCounts, evidenceSentence, mapSummary, mapTitle, names, startRoom, type MapView } from '../learning/skill-map-view.ts';
-import { fetchSkillMap } from './client/skill-map.ts';
+import { dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, type MapView } from '../learning/skill-map-view.ts';
+import { fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
 import { layoutMap } from './skill-map-layout.ts';
 
@@ -23,7 +23,9 @@ type SkillMapProps = { open: boolean; conversationId: string; onClose: () => voi
 export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
+			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
+				// Escape in the name field cancels the rename (the form handles it) instead of closing the page.
+				onEscapeKeyDown={(event) => { if (document.activeElement?.id === 'skill-map-name') event.preventDefault(); }}>
 				<SkillMapPage conversationId={conversationId} onClose={onClose} onMaps={onMaps} onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
 		</Dialog>
@@ -44,11 +46,47 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 	}, [conversationId, attempt]);
 	const map = state.kind === 'loaded' ? state.map : undefined;
 	const chosen = map?.rooms.find((room) => room.id === (selected ?? startRoom(map, Date.now())));
+	const [news, setNews] = useState('');
+	/** Archiving is one tap, so the news line offers to take it back. */
+	const [undo, setUndo] = useState(false);
+	const [busy, setBusy] = useState(false);
+	/** One change at a time; the map is read again after it, so the page shows what the server kept. */
+	const change = async (work: () => Promise<void>, done: string, undoable = false) => {
+		if (busy) return;
+		setBusy(true);
+		try {
+			await work();
+			setNews(done);
+			setUndo(undoable);
+			setAttempt((value) => value + 1);
+		} catch {
+			setNews('That did not save. Check your connection and try again.');
+			setUndo(false);
+		} finally {
+			setBusy(false);
+		}
+	};
+	const title = map ? mapTitle(map) : 'Your map';
 	return (
 		<div className="skill-map-page">
 			<div className="skill-map-head">
-				<DialogTitle>{map ? mapTitle(map) : 'Your map'}</DialogTitle>
+				<DialogTitle>{title}</DialogTitle>
 				<Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
+			</div>
+			{/* The map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
+			{map?.id && (
+				<MapTools title={title} busy={busy}
+					onRename={(name) => void change(() => updateMap(map.id!, { title: name }), 'Name saved.')}
+					onArchive={() => void change(() => updateMap(map.id!, { archived: true }), `${title} moved to Archived. Your answers are kept.`, true)} />
+			)}
+			<div className="maps-news-row">
+				<p id="skill-map-news" className="maps-news" role="status">{news}</p>
+				{undo && map?.id && (
+					<Button type="button" variant="ghost" className="maps-manage" disabled={busy}
+						onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back on your shelf.`)}>
+						Undo
+					</Button>
+				)}
 			</div>
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
 				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
@@ -71,6 +109,52 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 					<Legend />
 					{chosen && <RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} />}
 				</>
+			)}
+		</div>
+	);
+}
+
+/** Rename and Archive, behind one quiet key so the map stays the page's subject. Archiving deletes nothing. */
+function MapTools({ title, busy, onRename, onArchive }: { title: string; busy: boolean; onRename: (name: string) => void; onArchive: () => void }) {
+	const [open, setOpen] = useState(false);
+	const [renaming, setRenaming] = useState(false);
+	const renameButton = useRef<HTMLButtonElement>(null);
+	const refocus = useRef(false);
+	useEffect(() => {
+		if (!renaming && refocus.current) renameButton.current?.focus();
+		refocus.current = false;
+	}, [renaming]);
+	const stopRenaming = () => { refocus.current = true; setRenaming(false); };
+	const rename = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		const name = new FormData(event.currentTarget).get('title');
+		onRename(typeof name === 'string' ? name : '');
+		stopRenaming();
+	};
+	return (
+		<div className="skill-map-tools">
+			<Button type="button" variant="ghost" className="maps-manage" id="skill-map-tools" aria-expanded={open} aria-controls="skill-map-tool-row"
+				onClick={() => { setOpen((value) => !value); setRenaming(false); }}>
+				Manage map
+			</Button>
+			{open && (
+				<div id="skill-map-tool-row" className="skill-map-tool-row">
+					{renaming ? (
+						// Escape leaves the name as it was, and keeps the page open.
+						<form className="maps-edit" onSubmit={rename} onKeyDown={(event) => { if (event.key === 'Escape') stopRenaming(); }}>
+							<label htmlFor="skill-map-name">Name</label>
+							<div className="maps-edit-row">
+								<input id="skill-map-name" name="title" className="maps-name" defaultValue={title} maxLength={mapNameLimit} autoComplete="off" autoFocus />
+								<Button type="submit" variant="secondary" className="maps-action" disabled={busy}>Save</Button>
+							</div>
+						</form>
+					) : (
+						<>
+							<Button ref={renameButton} type="button" variant="ghost" className="maps-manage" onClick={() => setRenaming(true)}>Rename</Button>
+							<Button type="button" variant="ghost" className="maps-manage" disabled={busy} onClick={() => { setOpen(false); onArchive(); }}>Archive</Button>
+						</>
+					)}
+				</div>
 			)}
 		</div>
 	);
