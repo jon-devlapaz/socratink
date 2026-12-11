@@ -90,7 +90,9 @@ would need code to tell the two apart.
    (`src/learning/check-schedule.ts`). See candidate 10 for how to order
    them. A miss on a check gets Teach and one more check in the same
    sitting (rule 3). That check is marked as help (rule 5), so only the
-   next unaided check on a later day counts. Combining retrieval until
+   next unaided check on a later day counts. A room clears only on right
+   answers at least 20 hours apart (`laterDayMs`, `src/learning/skill-map.ts`),
+   so an evening and the next morning are not enough. Combining retrieval until
    one right answer with spacing across days ("successive relearning")
    raised course exam scores and long-term retention (Rawson, Dunlosky
    and Sciartelli 2013).

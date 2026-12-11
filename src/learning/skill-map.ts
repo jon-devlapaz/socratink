@@ -179,7 +179,7 @@ type Progress = {
 	/** Counting correct checks since the last failed review. */
 	counted: Check[];
 	levelBeforeMiss?: Level;
-	/** The failed review that set levelBeforeMiss: a restore past 3 needs a recall at least spacedClearMs after it. */
+	/** The failed review that set levelBeforeMiss: a restore past 3 needs a recall at least laterDayMs after it. */
 	missedAt?: Check;
 	/** Cleared by checks made while the room was open, so a re-draw that adds a door keeps it cleared. */
 	earnedClear?: boolean;
@@ -276,10 +276,15 @@ function step(room: Progress, check: Check, counts: boolean, unhelped: boolean):
 	if (supported > room.level) room.level = room.level + 1 as Level;
 }
 
-/** Right answers in one sitting show performance, not learning (Soderstrom & Bjork 2015), and mastery
- * criteria hold up when met across sessions (Rawson & Dunlosky 2011). So a room reaches level 4, and
- * clears, only on counting right answers at least this far apart: the same gap the north star counts as later. */
+/** Answers at least this far apart are in different sittings: the same gap the north star counts as later. */
 export const spacedClearMs = 12 * 60 * 60 * 1000;
+
+/** Right answers in one sitting show performance, not learning (Soderstrom & Bjork 2015), and mastery
+ * criteria hold up when met across sessions (Rawson & Dunlosky 2011). PEDAGOGY.md rule 6 counts only a
+ * check on a later day, so a room reaches level 4, and clears, only on counting right answers at least
+ * this far apart. Twelve hours let an evening answer and the next morning's clear a room; twenty hours
+ * need a later day, with slack for a learner who comes back a few hours earlier than the day before. */
+const laterDayMs = 20 * 60 * 60 * 1000;
 
 function supportedByCorrect(room: Progress): Level {
 	const independent = room.counted.length >= 2
@@ -292,7 +297,7 @@ function supportedByCorrect(room: Progress): Level {
 
 function spaced(checks: readonly Check[]): boolean {
 	const times = checks.map((check) => Date.parse(check.at));
-	return Math.max(...times) - Math.min(...times) >= spacedClearMs;
+	return Math.max(...times) - Math.min(...times) >= laterDayMs;
 }
 
 /** The goal room clears on the final mixed assessment: one question per other room plus

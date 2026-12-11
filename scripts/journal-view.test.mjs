@@ -191,7 +191,7 @@ test('GET :id/journal reads the words of the map\'s own and linked conversations
 });
 
 test('a cleared room offers its latest own answer to share, and an uncleared room offers none', () => {
-	const cleared = checksFor([{}, {}, {}, { hours: 14 }, { hours: 15, aided: true }]);
+	const cleared = checksFor([{}, {}, {}, { hours: 22 }, { hours: 23, aided: true }]);
 	assert.equal(mapView(map, cleared).rooms.find((each) => each.id === 'base-case').state, 'cleared');
 	assert.equal(room(journal(cleared, said(5)), 'base-case').share, 'answer 3', 'help-marked answers are never shared as their own words');
 	const open = checksFor([{}, {}]);
