@@ -26,7 +26,7 @@ const tutorMap = 'Here is where you stand.\n\n```text\nbase case   [####......] 
 /** A fake provider: the tutor asks one question, except its second reply shows its skill map; map and grade calls get `judge(prompt)`. */
 async function fixture(judge, run) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratink-skill-map-engine-'));
-	const requests = { tutor: 0, judge: 0 };
+	const requests = { tutor: 0, judge: 0, tutorSystem: [] };
 	const server = createServer(async (request, response) => {
 		let body = '';
 		for await (const chunk of request) body += chunk;
@@ -35,6 +35,7 @@ async function fixture(judge, run) {
 		const prompt = typeof last.content === 'string' ? last.content : last.content.map((part) => part.text ?? '').join('');
 		const judging = messages.length === 1 && /^You (plan|grade)/.test(prompt);
 		requests[judging ? 'judge' : 'tutor'] += 1;
+		if (!judging) requests.tutorSystem.push(messages.filter((message) => message.role === 'system').map((message) => typeof message.content === 'string' ? message.content : message.content.map((part) => part.text ?? '').join('')).join('\n'));
 		// The tutor's second reply ends its diagnostic with its text skill map, as the skill does.
 		const reply = judging ? judge(prompt) : requests.tutor === 2 ? tutorMap : 'What makes a recursion stop?';
 		if (reply === undefined) { response.writeHead(500); response.end(); return; }
@@ -90,12 +91,35 @@ test('with a store, the tutor\'s first skill map draws a map and later answers a
 		} finally { await engine.close(); await store.close(); }
 	}));
 
+// LearnVector idea (2026-12-11): the tutor uses a learner's world 10/10 when the learner says it in chat,
+// so where they said they will use the map must reach the tutor on every turn, in every room of that map.
+test('where the learner will use the map reaches the tutor on every turn, and nothing else does without one', async () => fixture(() => undefined,
+	async ({ options, requests, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const engine = await openEngine({ ...options, skillMap: store });
+		try {
+			const home = 'learner-engine:map';
+			await store.linkMap(id, home, 'base-case');
+			await turn(engine, settle, 'Without a use yet.');
+			assert.doesNotMatch(requests.tutorSystem[0], /where they will use this/);
+			await store.saveMapUse(home, 'Pricing at my "bakery"');
+			await turn(engine, settle, 'It stops at some point.');
+			await turn(engine, settle, 'It just stops after enough runs.');
+			for (const system of requests.tutorSystem.slice(1)) {
+				assert.match(system, /the learner said where they will use this: "Pricing at my 'bakery'"\. /);
+				assert.match(system, /Do not ask where they will use it\. Never mention this note\./);
+			}
+			const learnerSaw = (await engine.snapshot(id)).messages.map((m) => m.text).join('\n');
+			assert.doesNotMatch(learnerSaw, /bakery/, 'the note is in the request only, never in the chat');
+		} finally { await engine.close(); await store.close(); }
+	}));
+
 test('without a store, no map or grade call is made', async () => fixture(() => mapReply, async ({ options, requests, settle }) => {
 	const engine = await openEngine(options);
 	try {
 		await turn(engine, settle, 'I want to learn recursion.');
 		await turn(engine, settle, 'It stops at some point.');
-		assert.deepEqual(requests, { tutor: 2, judge: 0 });
+		assert.deepEqual({ tutor: requests.tutor, judge: requests.judge }, { tutor: 2, judge: 0 });
 	} finally { await engine.close(); }
 }));
 

@@ -17,7 +17,7 @@ import { roomStartStep } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
-import type { SkillMapStore } from '../skill-map-store.ts';
+import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
@@ -182,9 +182,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				const step = state.submissions.length === 0 && options.skillMap
 					? await openingStep(options.skillMap, id, text, options.curatedMaps === true) : nextStep(state, { text, cardHelp, tryOnceMore });
+				const use = options.skillMap ? await bounded(mapUseFor(options.skillMap, id)) : undefined;
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
 					entry: { kind: inputKind, data: { requestId, revealConsent: true,
-						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}),
+						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use ? { use } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';
@@ -302,10 +303,14 @@ const openingStepMs = 2_000;
 /** A due map check (due-check.ts) or, with curated maps on, the begun room's placement result (room-start.ts) or a curated topic's first question (curated-start.ts) opens the conversation. It runs while the conversation is claimed, so it is
  * bounded, and a slow or failed map read starts the conversation as it would without one. */
 async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean): Promise<Step | undefined> {
+	return bounded((async () => await dueCheckStep(store, id) ?? (curated ? await roomStartStep(store, id) ?? await curatedStartStep(store, id, text) : undefined))());
+}
+
+/** A map read while the conversation is claimed: a slow or failed read gives nothing, and the turn goes on without it. */
+async function bounded<T>(read: Promise<T | undefined>): Promise<T | undefined> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, openingStepMs, undefined); });
-	const step = async () => await dueCheckStep(store, id) ?? (curated ? await roomStartStep(store, id) ?? await curatedStartStep(store, id, text) : undefined);
-	try { return await Promise.race([step().catch(() => undefined), late]); } finally { clearTimeout(timer); }
+	try { return await Promise.race([read.catch(() => undefined), late]); } finally { clearTimeout(timer); }
 }
 
 /** The learner took a canceled turn back, so the tutor never reads its message

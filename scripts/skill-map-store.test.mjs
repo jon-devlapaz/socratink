@@ -169,6 +169,11 @@ for (const [name, open] of backends) {
 		await store.saveMapName(home, { archived: false });
 		assert.equal((await row(day)).title, 'Recursion', 'no name: a library copy is called what the library calls it');
 		assert.equal(await store.mapName(home, ['someone-else']), undefined, 'another learner reads no name');
+		assert.equal(await store.mapUse(home, [owner]), undefined, 'no use until the learner says one');
+		await store.saveMapUse(home, 'Pricing at my bakery');
+		await store.saveMapUse(home, 'Pricing cakes at my bakery');
+		assert.equal(await store.mapUse(home, [owner]), 'Pricing cakes at my bakery', 'the latest words win');
+		assert.equal(await store.mapUse(home, ['someone-else']), undefined, 'another learner reads no use');
 		await store.close();
 	});
 

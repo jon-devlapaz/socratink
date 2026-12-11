@@ -451,6 +451,7 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'room-start-missed-recursion': ['no-own-diagnostic'],
 		'room-start-had-base-rates': ['no-own-diagnostic'],
 		'uses-learner-context': ['uses-learner-context'],
+		'map-use-note': ['uses-learner-context'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {
 		for (const check of checks) assert.ok(failedChecks(results, scenario).has(check), `${scenario} must fail ${check}`);
