@@ -236,7 +236,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					</div>
 					{railMap && <MapRail map={railMap.view} news={railMap.news} ready={newMap} onOpen={openMap} />}
 				</header>
-				<OpenSkillMap.Provider value={hasMap ? openMap : undefined}>
+				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery library={library} userId={session.user.userId} onBegin={begin} /> : undefined} />
 				</OpenSkillMap.Provider>

@@ -6,8 +6,12 @@ import { RevealMark } from './reveal-mark.tsx';
 import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
 
 /** Opens this conversation's skill map. Set once the app has drawn one: the tutor's own text map then
- * gives way to a link to it, so the learner sees one map, not two that disagree (#290 decision 3). */
-export const OpenSkillMap = createContext<(() => void) | undefined>(undefined);
+ * gives way to a link to it, so the learner sees one map, not two that disagree (#290 decision 3).
+ * 'drawing' while skill maps are on and this conversation's map is not drawn yet: the text map gives way
+ * to a line that says so, because its "3/5" levels are the tutor's own and the app map shows no level
+ * (mastery scope, 2026-12-11, founder: "Hide it in the app"). Unset while skill maps are off: the text
+ * map is then the only map, and stays. */
+export const OpenSkillMap = createContext<(() => void) | 'drawing' | undefined>(undefined);
 
 /** `asks` sets the closing question apart, ruled above and below (DESIGN.md), so the learner sees what to
  * answer. A reveal keeps its own marking, and a reply that ends on a list, code or a table stays as written. */
@@ -32,7 +36,9 @@ function Block({ block }: { block: MarkdownBlock }) {
 		case 'paragraph': return <p>{inline(block.text)}</p>;
 		case 'heading': return createElement(`h${block.level}`, null, inline(block.text));
 		case 'code': return openMap && isTutorSkillMap(block.text)
-			? <p className="turn-map-link"><Button type="button" variant="link" onClick={openMap}>Open your map</Button></p>
+			? <p className="turn-map-link">{openMap === 'drawing'
+				? 'Drawing your map. It opens here once it is ready.'
+				: <Button type="button" variant="link" onClick={openMap}>Open your map</Button>}</p>
 			: <CodeBlock key={block.text} text={block.text} language={block.language} />;
 		case 'blockquote': return <blockquote><p>{inline(block.text)}</p></blockquote>;
 		case 'list': {
