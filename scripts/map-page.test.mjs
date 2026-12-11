@@ -136,6 +136,8 @@ test('the map page renames and archives its own map, and Archive can be taken ba
 test('a cover on the shelf opens the map page itself, with no smaller page in between', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1280, height: 900 } });
 	await openMap(page);
+	// The map title opens the switcher; its last line goes to the whole shelf.
+	await page.locator('#skill-map-switch').click();
 	await page.getByRole('button', { name: 'All your maps' }).click();
 	await expect(page.locator('#maps-dialog')).toBeVisible();
 	await page.locator('.maps-book', { hasText: 'Recursion' }).click();
