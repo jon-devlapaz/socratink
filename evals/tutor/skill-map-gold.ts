@@ -31,9 +31,9 @@ const goldDirectory = fileURLToPath(new URL('../skill-map/gold/', import.meta.ur
 export const baselineFile = fileURLToPath(new URL('../skill-map/baseline/gold.json', import.meta.url));
 /** Each item is graded this many times; scores use the majority judgment. */
 const repeats = 3;
-/** Gold conversations are not timed, but a room clears only on right answers 12 hours apart. The level
- * replay dates every check, gold and judged alike, half a day per learner turn, so it compares levels, not clocks. */
-const replayAt = (turn: number) => new Date(Date.UTC(2026, 0, 1) + turn * 12 * 60 * 60 * 1000).toISOString();
+/** Gold conversations are not timed, but a room clears only on right answers on a later day. The level
+ * replay dates every check, gold and judged alike, one day per learner turn, so it compares levels, not clocks. */
+const replayAt = (turn: number) => new Date(Date.UTC(2026, 0, 1) + turn * 24 * 60 * 60 * 1000).toISOString();
 
 const label = (maxLength: number) => v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(maxLength));
 const said = v.pipe(v.string(), v.minLength(1), v.maxLength(4000));
