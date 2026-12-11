@@ -204,6 +204,12 @@ export function readyToCheck(maps: readonly MapListing[]): (DueRoom & { mapId: s
 		.sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** The maps the map title's switcher offers: the learner's maps in use, without the one already open (map
+ * consolidation, 2026-12-11). Archived maps and the library stay on Your maps, one tap further. */
+export function otherMaps(maps: readonly MapListing[], openId: string | undefined): MapListing[] {
+	return maps.filter((map) => !map.archived && map.id !== openId);
+}
+
 /** "Your maps" in its three parts: maps in use, archived maps, and library maps the learner has no copy
  * of yet. An archived copy of a library map is not offered again: Restore brings it back with its answers. */
 export function myMapsParts<Entry extends { id: string }>(maps: readonly MapListing[], library: readonly Entry[]) {

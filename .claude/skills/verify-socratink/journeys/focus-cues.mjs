@@ -68,6 +68,9 @@ await journey('focus-cues', async ({ state, newLearner, record, shot }) => {
 		await check('map', '#skill-map-dialog');
 		await tab.locator('#skill-map-tools').click();
 		await check('manage-map', '#skill-map-dialog');
+		await tab.locator('#skill-map-switch').click();
+		await tab.locator('#skill-map-switcher [role=status]').waitFor({ state: 'detached' });
+		await check('map-switcher', '#skill-map-dialog');
 		await tab.locator('#skill-map-all').click();
 		await tab.locator('#maps-dialog .maps-book').first().click();
 		await check('map-from-cover', '#skill-map-dialog');

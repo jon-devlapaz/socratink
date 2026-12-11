@@ -56,10 +56,13 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		const openYourMaps = async () => {
 			await tab.locator('#menu-trigger').click();
 			await tab.locator('#map-trigger').click();
-			// In a conversation on a map, Map opens that map; its page links to all of them.
-			const all = tab.locator('#skill-map-dialog #skill-map-all');
-			await Promise.race([maps.locator('#maps-page').waitFor(), all.waitFor()]);
-			if (await all.isVisible()) await all.click();
+			// In a conversation on a map, Map opens that map; its title's switcher links to all of them.
+			const switcher = tab.locator('#skill-map-dialog #skill-map-switch');
+			await Promise.race([maps.locator('#maps-page').waitFor(), switcher.waitFor()]);
+			if (await switcher.isVisible()) {
+				await switcher.click();
+				await tab.locator('#skill-map-dialog #skill-map-all').click();
+			}
 			await maps.locator('#maps-page').waitFor();
 			await settle();
 		};
@@ -89,6 +92,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			facts.addedSummary = await dialog.locator('#skill-map-summary').textContent();
 			await shot(tab, `${size}-3-added-map`);
 			facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));
+			await dialog.locator('#skill-map-switch').click();
 			await dialog.locator('#skill-map-all').click();
 			await maps.locator('#maps-list').waitFor();
 			facts.offeredAfter = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
@@ -159,6 +163,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		await dialog.getByRole('button', { name: 'Archive' }).click();
 		await dialog.locator('#skill-map-news', { hasText: 'Archived' }).waitFor();
 		facts.archiveNews = await dialog.locator('#skill-map-news').textContent();
+		await dialog.locator('#skill-map-switch').click();
 		await dialog.locator('#skill-map-all').click();
 		await maps.locator('#maps-archived').waitFor();
 		await settle();
@@ -184,6 +189,25 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		await manage();
 		facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));
 		await shot(tab, `${size}-7-check-opens-map`);
+
+		// The title is a switcher (map consolidation PR 4): it lists the other maps in use and opens one in place.
+		// Escape closes the list and keeps the page; the shelf stays one tap further, under All your maps.
+		await dialog.locator('#skill-map-switch').click();
+		await dialog.locator('#skill-map-switcher .skill-map-switch-list, #skill-map-switcher > p:not([role=status])').first().waitFor();
+		facts.switcherOthers = await dialog.locator('#skill-map-switcher .skill-map-switch-name').allTextContents();
+		facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));
+		await shot(tab, `${size}-7b-switcher`);
+		await assertAccessible(tab, `${size} map switcher`);
+		await tab.keyboard.press('Escape');
+		await dialog.locator('#skill-map-switcher').waitFor({ state: 'detached' });
+		facts.switcherEscape = { pageOpen: await dialog.isVisible(), focus: await tab.evaluate(() => document.activeElement?.id) };
+		if (facts.switcherOthers.length > 0) {
+			await dialog.locator('#skill-map-switch').click();
+			await dialog.locator('.skill-map-switch-map').first().click();
+			await mapTitle.filter({ hasText: facts.switcherOthers[0] }).waitFor();
+			facts.switchedTitle = await mapTitle.textContent();
+			facts.switchedFocus = await tab.evaluate(() => document.activeElement?.id);
+		}
 		await tab.keyboard.press('Escape');
 
 		// The gauntlet's way in (Jon 2026-12-08): the topic outside the dogfood maps, last on the shelf before Archived.
@@ -236,6 +260,13 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		assert.equal(facts.checkOpens, 'Ready to check', 'Check opens the map on the ready room');
 		assert.equal(facts.mapPageTitle, 'Joins, my way', 'the map page carries the shelf name');
 		assert.deepEqual(facts.mapCuesMissing, [], 'every map page control shows keyboard focus');
+		assert.ok(!facts.switcherOthers.includes('Joins, my way'), 'the switcher leaves out the map already open');
+		if (library) assert.ok(facts.switcherOthers.includes('Engineering AI agents'), facts.switcherOthers.join(' | '));
+		assert.deepEqual(facts.switcherEscape, { pageOpen: true, focus: 'skill-map-switch' }, 'Escape closes the switcher, not the map page');
+		if (facts.switcherOthers.length > 0) {
+			assert.equal(facts.switchedTitle, facts.switcherOthers[0], 'a map in the switcher opens in place');
+			assert.equal(facts.switchedFocus, 'skill-map-switch', 'focus lands on the new map\'s title');
+		}
 		assert.equal(facts.gauntletLink, 'Explain one idea to five listeners.Opportunity cost · speak or type');
 		assert.equal(facts.gauntletOpens, 'Opportunity cost', 'the link opens the gauntlet on its topic');
 	}
