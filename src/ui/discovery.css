@@ -383,6 +383,11 @@ li:first-child > .discovery-divider {
 	padding-inline: var(--conversation-text-inset);
 }
 
+/* The optional question after placement: its note sits under the writing field, on the text inset. */
+.discovery-use-note {
+	margin: 0.5rem 0 0;
+}
+
 /* A long course title stays a caption: two lines at most. */
 .discovery-source {
 	display: -webkit-box;

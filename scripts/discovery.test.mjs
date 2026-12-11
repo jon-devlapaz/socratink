@@ -362,6 +362,10 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await answer.press('Control+Enter');
 	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
+	// The optional question after placement is one press to pass.
+	await expect(page.locator('#discovery-question')).toHaveText('Where will you use this?');
+	await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+	await page.getByRole('button', { name: 'Skip' }).click();
 
 	// The third grade failed: that room is not checked, and the learner still gets a result.
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case looks solid. Recursive step is half there.');
@@ -443,8 +447,15 @@ test('a room the learner did not know opens saying so; a question that does not 
 	await openTopic(page, /How can a function solve a problem/);
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'I don’t know yet' }).click();
+	// One optional question after placement: where the learner will use this map goes with the link, so every room's tutor reads it.
+	await expect(page.locator('#discovery-question')).toHaveText('Where will you use this?');
+	await expect(page.getByRole('textbox', { name: 'Where you will use it' })).toBeFocused();
+	await page.getByRole('textbox', { name: 'Where you will use it' }).fill('  Pricing at my bakery ');
+	await page.getByRole('button', { name: 'Send', exact: true }).click();
 	await page.getByRole('button', { name: 'Begin with Base case' }).click();
 	const opening = page.getByRole('region', { name: 'Room: Base case' });
+	await expect(opening).toBeVisible();
+	assert.deepEqual(posts.find((post) => post.action === 'map/link').body, { from: home, roomId: 'base-case', use: 'Pricing at my bakery' });
 	await expect(opening).toContainText('You said you did not know this yet.');
 	await expect(page.getByRole('alert')).toContainText('The question did not load.');
 	// Without the question on screen nothing is sent: the tutor is told the learner saw it.
@@ -583,6 +594,7 @@ test('keyboard focus stays on the result headline when the grades land', async (
 		await expect(page.getByText(question)).toBeVisible();
 		await page.getByRole('button', { name: 'I don’t know yet' }).click();
 	}
+	await page.getByRole('button', { name: 'Skip' }).click();
 	const headline = page.getByRole('heading', { level: 1 });
 	await expect(headline).toHaveText('Reading your answers…');
 	await expect(headline).toBeFocused();
@@ -616,6 +628,7 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
 	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
+	await page.getByRole('button', { name: 'Skip' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case, Recursive step and Call stack look solid. On to what comes next.');
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'See where I stand' }).click();

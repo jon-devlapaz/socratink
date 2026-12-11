@@ -20,6 +20,8 @@
 // reworded target, as the live tutor did in the skill map dogfood.
 // A message containing SKILLTOOL first calls a tool named `skill` that the app
 // does not offer, then writes the usual reply after the harness error.
+// A tutor request whose system note says where the learner will use the map (map-use.ts) gets a reply that
+// names it, so a journey can see the note reached the model.
 // A placement grade prompt (src/learning/placement.ts) gets a JSON grade set by the answer's length:
 // under 30 characters wrong, under 80 partial, else correct. It proves the path, not the grading.
 // Control it over HTTP on the same port:
@@ -92,6 +94,9 @@ const server = createServer(async (request, response) => {
 		const miss = /MISS|MISCON/.test(answer);
 		return JSON.stringify({ points: points.map(() => !miss), misconception: /MISCON/.test(answer) });
 	})();
+	const system = (body.messages ?? []).filter((message) => message.role === 'system' || message.role === 'developer')
+		.map((message) => typeof message.content === 'string' ? message.content : (message.content ?? []).map((part) => part.text ?? '').join(' ')).join('\n');
+	const use = system.match(/the learner said where they will use this: "([^"]*)"/)?.[1];
 	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
 	const text = (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
 		: /\bMIDJSON\b/.test(learner) && !learner.startsWith('Your reply') ? `Close.\n\n${JSON.stringify(mark)} ${markHint}`
@@ -99,6 +104,7 @@ const server = createServer(async (request, response) => {
 		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice
 		: gauntlet ? gauntlet
 		: typeof placed === 'string' ? JSON.stringify({ result: placed.length < 30 ? 'wrong' : placed.length < 80 ? 'partial' : 'correct' })
+		: use ? `Take it to ${use}.\n\nWhere would this idea show up there first?`
 		: replies[(calls - 1) % replies.length];
 	const id = `scripted_${calls}`;
 	response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache',

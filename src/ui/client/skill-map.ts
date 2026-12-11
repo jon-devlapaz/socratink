@@ -13,11 +13,12 @@ export async function fetchSkillMap(conversationId: string): Promise<MapView | n
 	return body.off === true ? 'off' : body.map;
 }
 
-/** Starts the new conversation `conversationId` on the map of `from`, at `roomId`. Throws on failure. */
-export async function linkSkillMap(conversationId: string, from: string, roomId: string): Promise<void> {
+/** Starts the new conversation `conversationId` on the map of `from`, at `roomId`, keeping `use` (where the learner
+ * will use the map) when they gave one. Throws on failure. */
+export async function linkSkillMap(conversationId: string, from: string, roomId: string, use?: string): Promise<void> {
 	const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map/link`, {
 		method: 'POST', cache: 'no-store', credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId }),
+		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId, ...(use ? { use } : {}) }),
 	});
 	if (!response.ok) throw new Error(`The room could not open (${response.status}).`);
 }

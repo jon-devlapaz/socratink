@@ -46,6 +46,10 @@ export interface SkillMapStore {
 	mapName(mapConversationId: string, ownerIds: readonly string[]): Promise<MapName | undefined>;
 	/** Replaces the learner's name and archive state for the map at `mapConversationId`. */
 	saveMapName(mapConversationId: string, name: MapName, at?: Date): Promise<void>;
+	/** Where the learner said they will use the map (their own words), so the tutor draws examples from that world. None until they say. */
+	mapUse(mapConversationId: string, ownerIds: readonly string[]): Promise<string | undefined>;
+	/** Replaces the learner's words for where they will use the map at `mapConversationId`. */
+	saveMapUse(mapConversationId: string, use: string, at?: Date): Promise<void>;
 	close(): Promise<void>;
 }
 
@@ -92,6 +96,12 @@ CREATE TABLE IF NOT EXISTS socratink_map_names (
 	title TEXT,
 	archived INTEGER NOT NULL,
 	updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS socratink_map_uses (
+	conversation_id TEXT PRIMARY KEY,
+	owner_user_id TEXT NOT NULL,
+	use_text TEXT NOT NULL,
+	updated_at TEXT NOT NULL
 );`;
 
 const POSTGRES = {
@@ -114,6 +124,9 @@ GROUP BY conversation_id`,
 	mapName: `SELECT title, archived FROM socratink_map_names WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	saveMapName: `INSERT INTO socratink_map_names (conversation_id, owner_user_id, title, archived, updated_at) VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (conversation_id) DO UPDATE SET title = excluded.title, archived = excluded.archived, updated_at = excluded.updated_at`,
+	mapUse: `SELECT use_text FROM socratink_map_uses WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
+	saveMapUse: `INSERT INTO socratink_map_uses (conversation_id, owner_user_id, use_text, updated_at) VALUES ($1, $2, $3, $4)
+ON CONFLICT (conversation_id) DO UPDATE SET use_text = excluded.use_text, updated_at = excluded.updated_at`,
 };
 
 export function createSkillMapStore(target: DatabaseTarget): SkillMapStore {
@@ -199,6 +212,16 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 			await ensure();
 			await client.query(POSTGRES.saveMapName, nameRow(mapConversationId, name, at));
 		},
+		async mapUse(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return undefined;
+			await ensure();
+			const row = (await client.query(POSTGRES.mapUse, [mapConversationId, ownerIds])).rows[0] as { use_text: string } | undefined;
+			return row?.use_text;
+		},
+		async saveMapUse(mapConversationId, use, at = new Date()) {
+			await ensure();
+			await client.query(POSTGRES.saveMapUse, [mapConversationId, ownerOf(mapConversationId), use, at.toISOString()]);
+		},
 		async close() { await client.end(); },
 	};
 }
@@ -283,6 +306,17 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				ON CONFLICT (conversation_id) DO UPDATE SET title = excluded.title, archived = excluded.archived, updated_at = excluded.updated_at`)
 				.run(...nameRow(mapConversationId, name, at));
 		},
+		async mapUse(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return undefined;
+			const row = database.prepare(`SELECT use_text FROM socratink_map_uses
+				WHERE conversation_id = ? AND owner_user_id IN (${owners(ownerIds)})`).get(mapConversationId, ...ownerIds) as { use_text: string } | undefined;
+			return row?.use_text;
+		},
+		async saveMapUse(mapConversationId, use, at = new Date()) {
+			database.prepare(`INSERT INTO socratink_map_uses (conversation_id, owner_user_id, use_text, updated_at) VALUES (?, ?, ?, ?)
+				ON CONFLICT (conversation_id) DO UPDATE SET use_text = excluded.use_text, updated_at = excluded.updated_at`)
+				.run(mapConversationId, ownerOf(mapConversationId), use, at.toISOString());
+		},
 		async close() { database.close(); },
 	};
 }
@@ -316,6 +350,14 @@ async function joinChecks(conversations: readonly string[], read: (id: string) =
  * the conversation id in a linked one, so ids from different conversations never meet. */
 export function mapSubmissionId(conversations: readonly string[], index: number, submissionId: string): string {
 	return index === 0 ? submissionId : `${conversations[index]}/${submissionId}`;
+}
+
+/** Where the learner said they will use the map this conversation works on, read for any conversation of that map. */
+export async function mapUseFor(store: SkillMapStore, conversationId: string): Promise<string | undefined> {
+	const owner = userIdFromConversationId(conversationId);
+	if (!owner) return undefined;
+	const home = await store.mapHome(conversationId, [owner]);
+	return store.mapUse(home, mapOwners(owner, home));
 }
 
 /** Who may read the map at `home` from a conversation of `owner`: the owner, and also the home's own owner
