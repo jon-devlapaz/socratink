@@ -555,6 +555,10 @@ export function mountChatSurface(options: Readonly<{
 		hasConversation() {
 			return turns.length > 0 || requestState.kind !== 'idle';
 		},
+		/** A room begun from the library is on screen, answered or not. */
+		showsRoom() {
+			return Boolean(roomShown());
+		},
 		focusComposer() {
 			input.focus();
 		},
