@@ -190,6 +190,14 @@ export function roomCount(count: number): string {
 	return `${count} ${count === 1 ? 'room' : 'rooms'}`;
 }
 
+/** A library map's preview rooms, top to bottom as on Home's trail and the map page: the goal on top, the rooms
+ * past the first few as one fogged count under it, then the first few with the first room at the foot, so the
+ * learner climbs the same way before they add the map as after (map consolidation, 2026-12-11). */
+export function previewRooms<Room extends { goal?: boolean }>(rooms: readonly Room[], shown = 3): { goal?: Room; hidden: number; first: Room[] } {
+	const rest = rooms.filter((room) => !room.goal);
+	return { goal: rooms.find((room) => room.goal), hidden: Math.max(0, rest.length - shown), first: rest.slice(0, shown).reverse() };
+}
+
 /** Every room ready to check across the learner's maps in use, the longest waiting first. */
 export function readyToCheck(maps: readonly MapListing[]): (DueRoom & { mapId: string; mapTitle: string })[] {
 	return maps.filter((map) => !map.archived).flatMap((map) => map.due.map((room) => ({ ...room, mapId: map.id, mapTitle: map.title })))

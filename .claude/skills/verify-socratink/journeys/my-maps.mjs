@@ -203,7 +203,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		if (library) {
 			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
 			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
-			assert.match(facts.preview, /What turns a language model into an agent.*Design an agentGoal/u, 'the question, the rooms and the goal');
+			assert.match(facts.preview, /What turns a language model into an agent.*Design an agentGoal.*more room/u, 'the question, then the goal on top of the rooms, as on Home');
 			assert.equal(facts.previewOverflow, 0, 'the preview page does not scroll sideways');
 			assert.equal(facts.yourMapsAfterAdd, 0, 'Add opens the map page itself, not a second page inside Your maps');
 			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');

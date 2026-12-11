@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, startRoom } from '../src/learning/skill-map-view.ts';
+import { evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, startRoom } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -429,4 +429,12 @@ test('PATCH /api/maps/:id renames and archives only the learner\'s own maps', as
 		await store.close();
 		await authDb.close();
 	}
+});
+
+test('Library preview: the goal on top, the far rooms as one fogged count, the first room at the foot, as on Home and the map page', () => {
+	const rooms = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id })).concat({ id: 'goal', goal: true });
+	const { goal, hidden, first } = previewRooms(rooms);
+	assert.deepEqual([goal.id, hidden, ...first.map((room) => room.id)], ['goal', 3, 'c', 'b', 'a']);
+	const short = previewRooms([{ id: 'a' }, { id: 'goal', goal: true }]);
+	assert.deepEqual([short.goal.id, short.hidden, ...short.first.map((room) => room.id)], ['goal', 0, 'a'], 'no "0 more rooms" line');
 });
