@@ -301,11 +301,14 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	color: var(--muted);
 }
 
-/* Fog is blur. It lifts off a room when the learner's answer to it is recorded. */
+/* Fog hides a room's name behind a plain stand-in ("Room 3"), since the name would hint at the answer.
+ * It lifts when the learner's answer to the room is recorded, and the name arrives as the trail inks in. */
 .discovery-room[data-fog] .discovery-room-title {
-	filter: blur(5px);
 	opacity: 0.35;
-	user-select: none;
+}
+
+.discovery-place .discovery-room:not([data-fog]) .discovery-room-title {
+	animation: discovery-in 420ms var(--ease-out);
 }
 
 .discovery-room[data-fog='near'] .discovery-room-title {
@@ -633,6 +636,7 @@ li:first-child > .discovery-divider {
 	.discovery-question,
 	.discovery-said,
 	.discovery-here,
+	.discovery-place .discovery-room-title,
 	.discovery-mark[data-mark] {
 		animation: none;
 	}

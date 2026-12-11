@@ -346,6 +346,11 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	assert.equal(await context.evaluate((heading) => getComputedStyle(heading).fontSize), '18px');
 	await expect(page.getByText(/What must it check first/)).toBeVisible();
 	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'far', 'near']);
+	// A room in fog shows a plain stand-in, not its name, for sighted and screen-reader learners alike:
+	// "Base case" beside this question would give the answer away.
+	assert.deepEqual(await page.locator('.discovery-room-title').allTextContents(), ['Room 7', 'Room 6', 'Room 5', 'Room 4', 'Room 3', 'Room 2', 'Room 1']);
+	assert.equal(await page.locator('.discovery-trail').getByText('Base case').count(), 0, 'no room name hints at the answer');
+	assert.equal(await page.locator('.discovery-room-title').first().evaluate((title) => getComputedStyle(title).filter), 'none', 'no blurred words');
 	await expect(send).toBeDisabled();
 	await answer.fill('   ');
 	await expect(send).toBeDisabled();
@@ -363,6 +368,8 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await expect(answer).toHaveValue('');
 	await expect(answer).toBeEditable();
 	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'near', 'clear']);
+	// The answered room's name shows; the rest stay stand-ins.
+	assert.deepEqual((await page.locator('.discovery-room-title').allTextContents()).slice(-2), ['Room 2', 'Base case']);
 	await expect(answer).toBeFocused();
 
 	await answer.fill('5! is 5 times 4!, and 4! is the smaller problem.');

@@ -404,7 +404,8 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 
 type TrailProps = {
 	entry: LibraryEntry; answers: readonly Answer[];
-	/** Placement: rooms from this one on are still in fog. */
+	/** Placement: rooms from this one on are still in fog. A room in fog shows "Room 3", not its name, because the
+	 * name is a hint ("Base case" beside a question about where recursion stops); the name shows once it is answered. */
 	fogFrom?: number;
 	/** Result: the room the learner will begin in, and how to pick another. */
 	start?: number; onPick?: (index: number) => void;
@@ -424,7 +425,7 @@ function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
 						<span key={answer?.mark} className="discovery-mark" data-mark={answer?.mark} data-goal={room.goal || undefined} aria-hidden="true" />
 						<span className="discovery-room-text">
 							<span className="discovery-room-line">
-								<span className="discovery-room-title">{room.title}</span>
+								<span key={fog ? 'fog' : 'name'} className="discovery-room-title">{fog ? `Room ${index + 1}` : room.title}</span>
 								{start === index && <span className="discovery-here">Begin here</span>}
 							</span>
 							{answer && <span className="discovery-said">“{answer.said || 'I don’t know yet'}”</span>}
