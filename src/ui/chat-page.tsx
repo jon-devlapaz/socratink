@@ -261,7 +261,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			<SettingsDialog
 				open={layer === 'settings'}
 				registered={session?.user.kind === 'registered'}
-				tutorChoice={session?.user.tutorChoice}
 				sound={session?.sound}
 				onClose={closeDialog}
 				onCloseFocus={() => settingsTrigger.current?.focus()}

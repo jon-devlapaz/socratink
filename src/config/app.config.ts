@@ -12,7 +12,6 @@ export const appConfig = {
 	themeStorageKey: 'socratink-theme',
 	typeSizeStorageKey: 'socratink-type-size',
 	libraryStorageKey: 'socratink-library',
-	tutorStorageKey: 'socratink-tutor',
 	gauntletVoiceStorageKey: 'socratink-gauntlet-voice',
 	homeCardStorageKey: 'socratink-home-card',
 	defaultLocalBaseUrl: 'http://127.0.0.1:3001/v1',
