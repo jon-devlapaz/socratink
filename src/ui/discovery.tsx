@@ -119,7 +119,20 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		// Flipping to another question keeps focus on the button pressed; coming back lands on Start.
 		if (screen === 'library') { if (!flipping.current) document.getElementById(`discovery-topic-${entry.id}`)?.focus({ preventScroll: true }); flipping.current = false; }
 		else if (screen === 'place' || screen === 'use') field.current?.focus({ preventScroll: true });
-		else heading.current?.focus({ preventScroll: true });
+		else {
+			// A map sent from another page mounts before the page shows Home (chat-surface sets conversation-empty),
+			// and a hidden heading takes no focus, so wait for it to show, unless the learner has moved focus by then.
+			const until = performance.now() + 3_000;
+			let frame = 0;
+			const focusShown = (first: boolean) => {
+				const target = heading.current;
+				if (!target || (!first && document.activeElement && document.activeElement !== document.body)) return;
+				if (target.checkVisibility({ visibilityProperty: true })) target.focus({ preventScroll: true });
+				else if (performance.now() < until) frame = requestAnimationFrame(() => focusShown(false));
+			};
+			focusShown(true);
+			return () => cancelAnimationFrame(frame);
+		}
 	}, [screen, entry]);
 
 	// The next question comes in from the side the last one left toward, already moving, and settles.

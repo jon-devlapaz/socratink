@@ -261,6 +261,11 @@ test('a card sent from another page opens Home on its map, once, so placement is
 	await page.evaluate((key) => localStorage.setItem(key, 'a-map-no-longer-in-the-library'), appConfig.homeCardOpenStorageKey);
 	await page.reload();
 	await expect(page.locator('.discovery-card:visible')).toHaveCount(4);
+	// On a phone Home can mount before the page shows it; the heading still takes focus once it shows.
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.evaluate((key) => localStorage.setItem(key, 'ai-agents'), appConfig.homeCardOpenStorageKey);
+	await page.reload();
+	await expect(heading).toBeFocused();
 });
 
 test('between a phone and a wide screen the four cards sit two by two', async (t) => {
