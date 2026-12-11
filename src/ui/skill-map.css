@@ -524,6 +524,37 @@
 	.skill-map-marks span { animation-name: skill-map-mark-fade; }
 }
 
+/* What is left to clear a room: the rules that clear it, a filled mark for each one met. */
+.skill-map-steps {
+	flex-basis: 100%;
+	display: grid;
+	gap: 0.3rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.skill-map-steps li {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--muted);
+}
+.skill-map-steps li[data-done] {
+	color: var(--ink);
+}
+.skill-map-step-mark {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	box-sizing: border-box;
+	border: 2px solid var(--quiet);
+}
+.skill-map-steps li[data-done] .skill-map-step-mark {
+	border-color: var(--ink);
+	background: var(--ink);
+}
+
 .skill-map-helped {
 	color: var(--tutor-help);
 }
