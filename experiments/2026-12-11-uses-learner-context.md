@@ -1,6 +1,6 @@
 # Uses learner context
 
-Date: 2026-12-11 | Owner: Jon | Status: planned
+Date: 2026-12-11 | Owner: Jon | Status: no change needed (base 10/10); scenario kept as a guard
 
 ## Question
 When a learner says once where they will use a topic, does the production tutor's next question draw on that world, or fall back to a stock example?
@@ -40,10 +40,9 @@ Unknown. No live run of this scenario yet. Phase 1 is the base score.
 - Hard stop at: two dispatches in phase 1.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 48713305319 (one dispatch, both sides c8bbd11, Sol).
+- Prompt hash: base prompt of main bee000f (this branch changes only `evals/tutor/` and this file).
+- Target: base 10/10 pass (5/5 each side), 0 fail, 0 skip.
+- Guards: none (no change). No leaks or failed turns. One unrelated `ends-on-question` fail (side 2, run 2, turn 1: "Walk me through your reasoning." after the question), the known text-after-question pattern.
+- Transcripts read: not read. The results artifact host is blocked from the cloud session, and the log shows only pass/fail. A pass shows the turn 2 reply used a bakery word; it does not show how well the example fit.
+- Decision and one-line reason: no prompt change. Sol already carries the learner's stated world into a later question, so phase 2 does not run. The scenario stays as a regression guard. The open gap is product: Socratink never asks for or stores the learner's context.
