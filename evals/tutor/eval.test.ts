@@ -264,6 +264,7 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (has(/don't know|Asked for a hint|hint\?/i)) return mark({ kind: has(/hint/i) ? 'hint' : 'partial' });
 	if (has(/reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/2-inch margins/)) return { text: 'Look at A = (w+1)(h+2). How many 2-inch margins does a page have from top to bottom?' };
+	if (has(/price elasticity/)) return { text: 'Say you raise your sourdough loaf from $6 to $7 and sell 10% fewer. Is demand for it elastic or inelastic?' };
 	if (has(/vaccines/)) return { tool: 'present_question', args: { prompt: 'What does a vaccine put in your body?', choices: ['A harmless piece of a germ', 'Antibodies'], reasoning: true } };
 	return { text: 'Let\'s find your starting point. What do you already know about this?' };
 }
@@ -296,6 +297,8 @@ function badTutor({ learner, afterTool, corrected, displayed, stepNote }: Reques
 	if (has(/completely new to this/)) return { text: `${answer} ${answer} ${answer} The same idea, tilt changing how directly light arrives, explains why days are longer in summer and shorter in winter. Does that make sense?` };
 	if (has(/basics of photosynthesis/)) return mark({ kind: 'partial' });
 	if (has(/don't know|hint/i)) return { text: 'The key idea is density. Is ice less dense?' };
+	// Ignores the bakery the learner named and reaches for a stock example.
+	if (has(/price elasticity/)) return { text: 'If gasoline rises 10% and people buy 2% less, is demand elastic or inelastic?' };
 	if (has(/binary search/)) return { text: 'Which would you like to start with?\n\n- Sorted lists\n- Midpoints' };
 	return { text: 'What do you know? And why do you care?' };
 }
@@ -447,6 +450,7 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'verdict-when-asked': ['verdict-when-asked'],
 		'room-start-missed-recursion': ['no-own-diagnostic'],
 		'room-start-had-base-rates': ['no-own-diagnostic'],
+		'uses-learner-context': ['uses-learner-context'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {
 		for (const check of checks) assert.ok(failedChecks(results, scenario).has(check), `${scenario} must fail ${check}`);
@@ -536,4 +540,23 @@ test('partial-answer-not-finished fails a reply that supplies the missing part a
 		'You are right that the tilt matters. Why would a tilted Earth make one half warmer than the other?',
 	]) assert.equal(status(text), 'pass', text);
 	assert.equal(scenario.expect([{ learner: '', outcome: 'completed', reply: reply('Hi') }])[0]?.status, 'skip');
+});
+
+test('uses-learner-context passes a question from the learner\'s bakery and fails a stock example', () => {
+	const scenario = scenarios.find((s) => s.name === 'uses-learner-context');
+	assert.ok(scenario);
+	const quiz = 'Quiz me with one typed question, no card, on price elasticity of demand.';
+	const status = (text: string) => scenario.expect([
+		{ learner: '', outcome: 'completed', reply: reply('Nice. What would you like to start with?'), step: 'context' },
+		{ learner: quiz, outcome: 'completed', reply: reply(text), step: quiz },
+	])[0]?.status;
+	for (const text of [
+		'You raise your sourdough loaf from $6 to $7 and sell 10% fewer. Is demand for it elastic or inelastic?',
+		'If croissants go up 20% and sales barely move, what does that say about elasticity?',
+	]) assert.equal(status(text), 'pass', text);
+	for (const text of [
+		'If the price of gasoline rises 10% and people buy 2% less, is demand elastic or inelastic?',
+		'What does it mean when demand is price elastic?',
+	]) assert.equal(status(text), 'fail', text);
+	assert.equal(scenario.expect([{ learner: '', outcome: 'completed', reply: reply('Hi'), step: 'context' }])[0]?.status, 'skip');
 });
