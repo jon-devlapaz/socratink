@@ -261,8 +261,13 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.locator('#menu-trigger').press('Enter');
 			const history = page.locator('#history-trigger');
 			const icon = history.locator(':scope > svg');
+			// History is the first orb and takes focus as the menu opens; read its rest paint from New topic, the
+			// orb after the everyday ones, then come back to History with the keyboard.
+			await page.locator('#start-over').focus();
 			const iconBefore = await readFocusPaint(icon);
-			await page.locator('#start-over').press('Tab');
+			for (let step = 0; step < 6 && !(await history.evaluate((node) => node === document.activeElement)); step += 1) {
+				await page.keyboard.press('Shift+Tab');
+			}
 			await assertFocusCue(history, icon, iconBefore, 'rule');
 
 			fixture.mode = 'guest-limit';
