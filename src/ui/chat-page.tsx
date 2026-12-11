@@ -357,7 +357,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
 					onSwitch={mapsOn ? setListedMap : undefined}
-					onLibrary={library.length > 0 ? () => toLibrary() : undefined}
+					// Home fetches the library itself, so the switcher needs only the flag: a room conversation never fetches it.
+					onLibrary={session.user.library ? () => toLibrary() : undefined}
 					onPractice={practice}
 					onWords={(roomId) => {
 						setJournalRoom(roomId);
