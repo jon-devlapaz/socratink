@@ -302,7 +302,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					}}
 				>
 					<div className="start-over-content">
-						<DialogTitle>Start a new conversation?</DialogTitle>
+						<DialogTitle>Start a new topic?</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
 							Saved conversations are in History.
@@ -315,7 +315,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							<Button variant="secondary" id="start-over-confirm" onClick={() => {
 								if (!session?.startOver()) setNavigationError(true);
 							}}>
-								Start new conversation
+								Start new topic
 							</Button>
 						</div>
 					</div>

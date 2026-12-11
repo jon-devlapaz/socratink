@@ -142,18 +142,6 @@ export function MenuActions({
 		<>
 			<nav className="menu-orbs" aria-label="Menu actions">
 				<Button
-					variant="ghost"
-					id="start-over"
-					type="button"
-					disabled={startOverDisabled}
-					onClick={onStartOver}
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 5.5v4h4" />
-					</svg>
-					Start over
-				</Button>
-				<Button
 					id="history-trigger"
 					type="button"
 					variant="ghost"
@@ -194,6 +182,20 @@ export function MenuActions({
 						Feedback
 					</Button>
 				)}
+				{/* New topic sits after the everyday orbs, so opening the menu never lands on it first (Impeccable critique fix 4).
+				 * The id stays start-over: it still closes this conversation and asks before it does. */}
+				<Button
+					variant="ghost"
+					id="start-over"
+					type="button"
+					disabled={startOverDisabled}
+					onClick={onStartOver}
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 5.5v4h4" />
+					</svg>
+					New topic
+				</Button>
 				{/* Last, so the orbs before it keep their places when a conversation has no map (UX dogfood item 5). */}
 				{onJournal && (
 					<Button id="journal-trigger" type="button" variant="ghost" aria-haspopup="dialog" onClick={onJournal}>
