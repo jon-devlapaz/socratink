@@ -28,6 +28,8 @@ type RoomView = {
 };
 
 export type MapView = {
+	/** The map's own conversation, which "Your maps" lists and renames (set by the map route). */
+	id?: string;
 	goal: string;
 	/** The learner's own name for the map, or its library topic (set by the map route). */
 	title?: string;
@@ -48,7 +50,7 @@ export type MapView = {
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
 	shape: MapShape; start?: StartRoom; archived?: true; library?: string };
 
-export type StartRoom = { id: string; title: string; canDo: string };
+type StartRoom = { id: string; title: string; canDo: string };
 
 export type DueRoom = { id: string; title: string; at: string };
 
@@ -129,7 +131,9 @@ export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 /** The room the map page opens on: a room due for a check before the room the learner is in, because
  * the spaced check is what the map is for when a learner comes back (critique 2026-12-06). */
 export function startRoom(view: MapView, now: number): string | undefined {
-	return dueRooms(view, now)[0]?.id ?? view.rooms.find((room) => room.here)?.id;
+	// A map with no answers yet has no room in play: it opens on its first open room, where the learner can begin.
+	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title);
+	return dueRooms(view, now)[0]?.id ?? view.rooms.find((room) => room.here)?.id ?? first?.id;
 }
 
 /** One line under the title. A room due for a check leads, because trying to recall beats rereading.
