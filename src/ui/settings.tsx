@@ -8,21 +8,17 @@ import type { mountSoundCues } from './sound-cues.ts';
 import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
 import { appearancePicks, chosenAppearance, setAppearance, type AppearancePick } from './theme.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
-import { chooseTutor, chosenTutor } from './client/tutor-choice.ts';
-import type { Tutor } from '../config/chat-model.ts';
 
 type SettingsProps = {
 	open: boolean;
 	registered: boolean;
-	/** Two tutors are set up side by side: show the pick. */
-	tutorChoice?: boolean;
 	sound?: ReturnType<typeof mountSoundCues>;
 	onClose: () => void;
 	onCloseFocus: () => void;
 };
 
 /** Every setting in one place: a sheet from the bottom on a phone, a card in the middle on a wide screen. */
-export function SettingsDialog({ open, registered, tutorChoice, sound, onClose, onCloseFocus }: SettingsProps) {
+export function SettingsDialog({ open, registered, sound, onClose, onCloseFocus }: SettingsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent
@@ -45,7 +41,7 @@ export function SettingsDialog({ open, registered, tutorChoice, sound, onClose, 
 					</Button>
 				</div>
 				<DialogDescription className="sr-only">Appearance, text size, sound and your account.</DialogDescription>
-				<SettingsRows registered={registered} tutorChoice={tutorChoice} sound={sound} />
+				<SettingsRows registered={registered} sound={sound} />
 			</DialogContent>
 		</Dialog>
 	);
@@ -108,7 +104,7 @@ function DrawerGrab({ onClose }: { onClose: () => void }) {
 	);
 }
 
-function SettingsRows({ registered, tutorChoice, sound }: Pick<SettingsProps, 'registered' | 'tutorChoice' | 'sound'>) {
+function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 'sound'>) {
 	const [soundOn, setSoundOn] = useState(sound?.enabled ?? false);
 	return (
 		<div className="settings-groups">
@@ -138,15 +134,6 @@ function SettingsRows({ registered, tutorChoice, sound }: Pick<SettingsProps, 'r
 				</button>
 			</li>
 		</ul>
-		{tutorChoice && (
-			<ul className="settings-rows" aria-label="Tutor">
-				<li>
-					<span className="settings-label" id="tutor-heading">Tutor</span>
-					<TutorControl />
-				</li>
-				<li className="settings-note" id="tutor-note">Two tutors on trial. Try each, then say which helped more in Feedback.</li>
-			</ul>
-		)}
 		<ul className="settings-rows" aria-label="Account">
 			<li>
 				<span className="settings-label">{registered ? 'Signed in' : 'Guest'}</span>
@@ -163,7 +150,6 @@ function SettingsRows({ registered, tutorChoice, sound }: Pick<SettingsProps, 'r
 }
 
 const typeSizeCaption = { small: 'Small', medium: 'Medium', big: 'Big' } satisfies Record<TypeSize, string>;
-const tutorCaption = { a: 'A', b: 'B' } satisfies Record<Tutor, string>;
 const appearanceCaption = { light: 'Light', dark: 'Dark', system: 'System' } satisfies Record<AppearancePick, string>;
 
 function AppearanceControl() {
@@ -178,18 +164,9 @@ function TypeSizeControl() {
 		value={size} onPick={(option) => { setTypeSize(option); setSize(option); }} />;
 }
 
-/** Two tutors side by side: the letters say nothing about which is which, so an opinion stays blind. */
-function TutorControl() {
-	const [tutor, setTutor] = useState<Tutor>(chosenTutor);
-	return <Segmented id="tutor-choice" labelledBy="tutor-heading" describedBy="tutor-note" options={tutors} captions={tutorCaption}
-		value={tutor} onPick={(option) => { chooseTutor(option); setTutor(option); }} />;
-}
-
-const tutors = ['a', 'b'] as const satisfies readonly Tutor[];
-
 /** After the Segmented control on designs.here (free licence): a well with a raised thumb that slides to the pick. */
-function Segmented<Option extends string>({ id, labelledBy, describedBy, options, captions, value, onPick }: {
-	id: string; labelledBy: string; describedBy?: string; options: readonly Option[]; captions: Record<Option, string>;
+function Segmented<Option extends string>({ id, labelledBy, options, captions, value, onPick }: {
+	id: string; labelledBy: string; options: readonly Option[]; captions: Record<Option, string>;
 	value: Option; onPick: (option: Option, from: HTMLElement) => void;
 }) {
 	const group = useRef<HTMLDivElement>(null);
@@ -214,7 +191,7 @@ function Segmented<Option extends string>({ id, labelledBy, describedBy, options
 		return () => watcher.disconnect();
 	}, [value]);
 	return (
-		<div ref={group} className="segmented" id={id} role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy}
+		<div ref={group} className="segmented" id={id} role="radiogroup" aria-labelledby={labelledBy}
 			data-glass-host={glass ? '' : undefined}>
 			{glass && <Suspense fallback={null}><GlassLens value={value} /></Suspense>}
 			{options.map((option) => (
