@@ -261,8 +261,13 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.locator('#menu-trigger').press('Enter');
 			const history = page.locator('#history-trigger');
 			const icon = history.locator(':scope > svg');
+			// History is the first orb and takes focus as the menu opens; read its rest paint from New topic, the
+			// orb after the everyday ones, then come back to History with the keyboard.
+			await page.locator('#start-over').focus();
 			const iconBefore = await readFocusPaint(icon);
-			await page.locator('#start-over').press('Tab');
+			for (let step = 0; step < 6 && !(await history.evaluate((node) => node === document.activeElement)); step += 1) {
+				await page.keyboard.press('Shift+Tab');
+			}
 			await assertFocusCue(history, icon, iconBefore, 'rule');
 
 			fixture.mode = 'guest-limit';
@@ -496,7 +501,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await ready(draftTab);
 		await draftTab.locator('#message').fill('A sentence in another tab');
 		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'Start over' }).click();
+		await page.getByRole('button', { name: 'New topic' }).click();
 		assert.equal(await page.locator('#start-over-dialog[data-state=open] p').innerText(),
 			'Unsent work in your other open tabs will be deleted. This conversation will close in your open tabs. Saved conversations are in History.');
 		await page.keyboard.press('Escape');
@@ -507,9 +512,9 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await input.fill('A draft for the old conversation');
 		const initialId = await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey);
 		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'Start over' }).click();
+		await page.getByRole('button', { name: 'New topic' }).click();
 		const confirm = page.locator('#start-over-dialog[data-state=open]');
-		assert.equal(await confirm.locator('h2').innerText(), 'Start a new conversation?');
+		assert.equal(await confirm.locator('h2').innerText(), 'Start a new topic?');
 		assert.equal(await confirm.locator('p').innerText(),
 			'Your unsent text in this tab will be deleted. This conversation will close in your open tabs. Saved conversations are in History.');
 		await page.keyboard.press('Escape');
@@ -517,15 +522,15 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey), initialId);
 		assert.equal(await input.inputValue(), 'A draft for the old conversation');
 		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'Start over' }).click();
+		await page.getByRole('button', { name: 'New topic' }).click();
 		await page.getByRole('button', { name: 'Keep this conversation' }).click();
 		assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey), initialId);
 		await page.reload();
 		await ready(page);
 		assert.equal(await input.inputValue(), 'A draft for the old conversation');
 		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'Start over' }).click();
-		await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start new conversation' }).click()]);
+		await page.getByRole('button', { name: 'New topic' }).click();
+		await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start new topic' }).click()]);
 		await ready(page);
 		assert.equal(await input.inputValue(), '');
 		const newId = await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey);
@@ -583,8 +588,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
 			const firstId = await storedId();
 			await page.locator('#menu-trigger').click();
-			await page.getByRole('button', { name: 'Start over' }).click();
-			await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start new conversation' }).click()]);
+			await page.getByRole('button', { name: 'New topic' }).click();
+			await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start new topic' }).click()]);
 			await ready();
 			await send(page, 'How do tides\nwork  in a bay?');
 			// The fixture's history read repeats the last reply in every conversation.

@@ -19,7 +19,6 @@ import {
 import { randomId } from './random-id.ts';
 import { readBrowserStorage, writeBrowserStorage } from './browser-storage.ts';
 import { createStreamClient, type StreamClient } from './conversation-stream.ts';
-import { chosenTutor } from './tutor-choice.ts';
 
 type ChatTurnClient = Pick<StreamClient, 'send' | 'read' | 'abort'>;
 type SubmissionReference = WireAdmission;
@@ -336,8 +335,7 @@ export class ChatRequestCoordinator {
 		try {
 			const admission = await this.conversation.send({
 				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }),
-					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }),
-					...(chosenTutor() === 'b' && { tutor: 'b' as const }) },
+					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }) },
 			});
 			if (admission.guestTurns !== undefined) this.guestTurnsUsed = admission.guestTurns;
 			pending.admission = admission;
