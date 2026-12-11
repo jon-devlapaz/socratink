@@ -242,8 +242,18 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				}}
 				startOverDisabled={startOverDisabled}
 				onStartOver={() => {
-					const description = session?.startOverDescription();
-					if (!description) return;
+					if (!session) return;
+					const description = session.startOverDescription();
+					// Nothing would be lost. On a room the learner has not answered yet, Start over is the way
+					// back to the library, so it goes at once; on a blank Home there is nothing to start over.
+					if (!description) {
+						if (session.showsRoom() && !session.startOver()) {
+							setStartOverDescription('');
+							setNavigationError(true);
+							openDialog('start-over');
+						}
+						return;
+					}
 					setStartOverDescription(description);
 					openDialog('start-over');
 				}}
