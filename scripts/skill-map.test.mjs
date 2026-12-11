@@ -26,7 +26,7 @@ let submission = 0;
 function check(roomId, turn, fields = {}) {
 	submission += 1;
 	return { roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free',
-		submissionId: `submission-${submission}`, callId: `call-${submission}`, early: false, turn, at: new Date(Date.UTC(2026, 10, 29, turn * 12)).toISOString(), ...fields };
+		submissionId: `submission-${submission}`, callId: `call-${submission}`, early: false, turn, at: new Date(Date.UTC(2026, 10, 29, turn * 24)).toISOString(), ...fields };
 }
 
 const room = (state, id) => state.rooms.find((candidate) => candidate.id === id);
@@ -172,16 +172,18 @@ describe('deriveMap: level evidence', () => {
 		assert.equal(level([check('base-case', 1, { kind: 'placement' }), check('base-case', 2, { kind: 'placement' })]), 3);
 	});
 
-	it('right answers in one sitting stop at 3; a room reaches 4 and clears only on answers 12 hours apart', () => {
+	it('right answers in one sitting stop at 3; a room reaches 4 and clears only on a later day, 20 hours apart', () => {
 		const sitting = (minute, fields) => check('base-case', minute, { at: new Date(Date.UTC(2026, 10, 29, 9, minute)).toISOString(), ...fields });
 		const oneSitting = [sitting(1), sitting(2, { kind: 'apply' }), sitting(3, { kind: 'explain' }), sitting(4, { kind: 'predict' }), sitting(5)];
 		assert.equal(level(oneSitting), 3);
 		assert.equal(room(deriveMap(map(), oneSitting, []), 'base-case').cleared, false);
-		const nextDay = check('base-case', 6, { at: new Date(Date.UTC(2026, 10, 29, 21, 5)).toISOString() });
+		const nextDay = check('base-case', 6, { at: new Date(Date.UTC(2026, 10, 30, 5, 5)).toISOString() });
 		assert.equal(level([...oneSitting, nextDay]), 4);
 		assert.equal(room(deriveMap(map(), [...oneSitting, nextDay], []), 'base-case').cleared, true);
-		const tooSoon = check('base-case', 6, { at: new Date(Date.UTC(2026, 10, 29, 20, 59)).toISOString() });
-		assert.equal(level([...oneSitting, tooSoon]), 3, 'eleven hours and change is still one study day');
+		const sameEvening = check('base-case', 6, { at: new Date(Date.UTC(2026, 10, 29, 21, 5)).toISOString() });
+		assert.equal(level([...oneSitting, sameEvening]), 3, 'twelve hours later is not yet a later day (PEDAGOGY.md rule 6)');
+		const tooSoon = check('base-case', 6, { at: new Date(Date.UTC(2026, 10, 30, 4, 59)).toISOString() });
+		assert.equal(level([...oneSitting, tooSoon]), 3, 'nineteen hours and change is not yet a later day');
 	});
 
 	it('an aided placement shows recognition, not a start at 3', () => {
@@ -284,7 +286,9 @@ describe('deriveMap: level evidence', () => {
 		const miss = check('base-case', 4, { result: 'wrong' });
 		const sameSitting = check('base-case', 5, { at: new Date(Date.parse(miss.at) + 60_000).toISOString() });
 		assert.equal(level([...reached, miss, sameSitting]), 3);
-		const nextDay = check('base-case', 6, { at: new Date(Date.parse(miss.at) + 13 * 60 * 60 * 1000).toISOString() });
+		const sameEvening = check('base-case', 6, { at: new Date(Date.parse(miss.at) + 13 * 60 * 60 * 1000).toISOString() });
+		assert.equal(level([...reached, miss, sameSitting, sameEvening]), 3, 'thirteen hours after the miss is not yet a later day');
+		const nextDay = check('base-case', 6, { at: new Date(Date.parse(miss.at) + 21 * 60 * 60 * 1000).toISOString() });
 		assert.equal(level([...reached, miss, sameSitting, nextDay]), 4);
 	});
 
