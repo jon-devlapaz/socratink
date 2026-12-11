@@ -162,15 +162,6 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 					</ul>
 				</section>
 			)}
-			{/* The way into the gauntlet (Jon 2026-12-08). Only the topic outside the dogfood maps: the agent loop
-			 * topic adds practice to a map room, so it stays URL-only until 2026-12-22 (experiments/2026-12-08-voice-gauntlet.md). */}
-			<section className="maps-section" aria-labelledby="maps-gauntlet-title">
-				<h3 id="maps-gauntlet-title" className="maps-kicker">Gauntlet</h3>
-				<a id="maps-gauntlet" className="maps-question" href="/gauntlet?topic=opportunity-cost">
-					<span className="maps-question-hook">Explain one idea to five listeners.</span>
-					<span className="maps-quiet">Opportunity cost · speak or type</span>
-				</a>
-			</section>
 			{parts.archived.length > 0 && (
 				<section className="maps-section" aria-labelledby="maps-archived-title">
 					<h3 id="maps-archived-title" className="maps-kicker">Archived</h3>

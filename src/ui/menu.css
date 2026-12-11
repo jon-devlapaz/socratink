@@ -203,6 +203,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	box-shadow: none;
 	cursor: pointer;
 	font-size: 0.64rem;
+	font-weight: inherit; /* a link orb (Gauntlet) reads like the buttons, which inherit (styles.css), not the Button's medium */
 	line-height: 1.2;
 	text-align: center;
 	text-decoration: none;
