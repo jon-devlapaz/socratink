@@ -176,9 +176,8 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 			[item.querySelector('.maps-title').textContent, item.querySelector('.maps-progress').textContent]));
 		await shot(tab, `${size}-6-your-maps`);
 		await assertAccessible(tab, `${size} your maps`);
-		// A cover opens the map up close; Open map opens the map page.
+		// A cover opens the map page itself (map consolidation, 2026-12-11).
 		await maps.getByRole('button', { name: /^Join two tables/ }).click();
-		await maps.getByRole('button', { name: 'Open map' }).click();
 		await dialog.locator('.skill-map-graph').waitFor();
 		await tab.waitForTimeout(400);
 		const listedTitle = await dialog.locator('h2').first().textContent();

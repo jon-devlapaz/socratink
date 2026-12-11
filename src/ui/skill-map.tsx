@@ -50,14 +50,22 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 	/** Archiving is one tap, so the news line offers to take it back. */
 	const [undo, setUndo] = useState(false);
 	const [busy, setBusy] = useState(false);
+	/** The control that takes focus once a change lands, so a removed button never drops it on the page. */
+	const [focusTo, setFocusTo] = useState<string>();
+	useEffect(() => {
+		if (busy || !focusTo) return;
+		document.getElementById(focusTo)?.focus();
+		setFocusTo(undefined);
+	}, [busy, focusTo]);
 	/** One change at a time; the map is read again after it, so the page shows what the server kept. */
-	const change = async (work: () => Promise<void>, done: string, undoable = false) => {
+	const change = async (work: () => Promise<void>, done: string, undoable = false, focus?: string) => {
 		if (busy) return;
 		setBusy(true);
 		try {
 			await work();
 			setNews(done);
 			setUndo(undoable);
+			setFocusTo(focus);
 			setAttempt((value) => value + 1);
 		} catch {
 			setNews('That did not save. Check your connection and try again.');
@@ -77,13 +85,13 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 			{map?.id && (
 				<MapTools title={title} busy={busy}
 					onRename={(name) => void change(() => updateMap(map.id!, { title: name }), 'Name saved.')}
-					onArchive={() => void change(() => updateMap(map.id!, { archived: true }), `${title} moved to Archived. Your answers are kept.`, true)} />
+					onArchive={() => void change(() => updateMap(map.id!, { archived: true }), `${title} moved to Archived. Your answers are kept.`, true, 'skill-map-undo')} />
 			)}
 			<div className="maps-news-row">
 				<p id="skill-map-news" className="maps-news" role="status">{news}</p>
 				{undo && map?.id && (
-					<Button type="button" variant="ghost" className="maps-manage" disabled={busy}
-						onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back on your shelf.`)}>
+					<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
+						onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back on your shelf.`, false, 'skill-map-tools')}>
 						Undo
 					</Button>
 				)}
@@ -142,7 +150,7 @@ function MapTools({ title, busy, onRename, onArchive }: { title: string; busy: b
 					{renaming ? (
 						// Escape leaves the name as it was, and keeps the page open.
 						<form className="maps-edit" onSubmit={rename} onKeyDown={(event) => { if (event.key === 'Escape') stopRenaming(); }}>
-							<label htmlFor="skill-map-name">Name</label>
+							<label htmlFor="skill-map-name" className="sr-only">Name</label>
 							<div className="maps-edit-row">
 								<input id="skill-map-name" name="title" className="maps-name" defaultValue={title} maxLength={mapNameLimit} autoComplete="off" autoFocus />
 								<Button type="submit" variant="secondary" className="maps-action" disabled={busy}>Save</Button>

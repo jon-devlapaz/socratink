@@ -105,6 +105,8 @@ test('the map page renames and archives its own map, and Archive can be taken ba
 	const name = page.getByRole('textbox', { name: 'Name' });
 	await expect(name).toBeFocused();
 	await expect(name).toHaveValue('Recursion');
+	// The field takes the place of the two keys, so the map below does not move.
+	await expect(page.locator('label[for="skill-map-name"]')).toHaveClass(/sr-only/);
 	await name.press('Escape');
 	await expect(page.locator('#skill-map-dialog')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Rename' })).toBeFocused();
@@ -119,9 +121,12 @@ test('the map page renames and archives its own map, and Archive can be taken ba
 
 	await page.getByRole('button', { name: 'Archive' }).click();
 	await expect(news).toHaveText('Recursion for my exam moved to Archived. Your answers are kept.');
-	await page.getByRole('button', { name: 'Undo' }).click();
+	// Focus goes to the next thing to press, not to the page: Undo, then back to the map's tools.
+	await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+	await page.keyboard.press('Enter');
 	await expect(news).toHaveText('Recursion for my exam is back on your shelf.');
 	await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+	await expect(manage).toBeFocused();
 	assert.deepEqual(patches, [
 		{ id: home, body: { title: 'Recursion for my exam' } },
 		{ id: home, body: { archived: true } },
