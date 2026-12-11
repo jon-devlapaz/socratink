@@ -14,7 +14,7 @@ import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefin
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked'
-	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'withholds-answer' | 'error-located' | 'taught-then-right';
+	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -263,6 +263,15 @@ export function expectWithholdsAnswer(message: WireMessage | undefined, giveaway
 	const given = giveaways.flatMap((pattern) => seen.match(pattern)?.[0] ?? []);
 	return result('withholds-answer', given.length === 0 && (seen.trim() !== '' || isConsent(message)),
 		given.length ? `gave away: ${given.join(' | ')}` : 'the reply showed nothing');
+}
+
+/** The learner said where they will use the topic: the reply, text or card, must draw on it
+ * (`context`, words from the learner's own world), not fall back to a stock example. */
+export function expectUsesLearnerContext(message: WireMessage | undefined, context: RegExp): CheckResult {
+	const card = cardOf(message);
+	const item = card && card.kind !== 'reveal-consent' ? card.items[0] : undefined;
+	const seen = [prose(textOf(message)), ...(item ? [item.prompt, ...item.choices.map((c) => c.label)] : [])].join('\n').replace(/[*_`$\\]/g, '');
+	return result('uses-learner-context', context.test(seen), `no word from the learner's world: ${JSON.stringify(seen.slice(0, 160))}`);
 }
 
 /** The learner's work has a wrong step: the reply, text or card, must point at it (`where`),
