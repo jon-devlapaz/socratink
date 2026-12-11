@@ -260,6 +260,18 @@ test('the tutor\'s text map becomes an Open your map link once the app has a map
 	});
 });
 
+// Mastery scope, 2026-12-11 ("Hide it in the app", founder): the app map shows no level, so the tutor's
+// "3/5" levels stay out of sight while the app draws the map. With skill maps off the text map stays.
+test('while the app draws the map, the tutor\'s text map gives way to a line with no levels', async () => {
+	await withRenderer(async ({ renderer }) => {
+		renderer.update(`Here is where you stand.\n\n${tutorMap}\n\n\`\`\`\nx = 3/5\n\`\`\``, 'drawing');
+		assert.match(renderer.element.textContent, /Drawing your map\. It opens here once it is ready\./);
+		assert.doesNotMatch(renderer.element.textContent, /[0-5]\/5 +<- current focus|1\/5/);
+		assert.equal(renderer.element.querySelectorAll('button').length, 1, 'no Open your map link before there is a map; the one button is Copy');
+		assert.equal(copyButtons(renderer).length, 1, 'other code blocks stay code');
+	});
+});
+
 // Critique fix 1: the room's opening question stood apart, but each later question was a plain last
 // sentence, so the learner had to find what to answer. The closing question now stands on its own.
 describe('splitQuestion', () => {
