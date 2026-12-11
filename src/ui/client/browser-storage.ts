@@ -14,3 +14,9 @@ export function writeBrowserStorage(key: string, value: string): boolean {
 		return false;
 	}
 }
+
+export function removeBrowserStorage(key: string): void {
+	try {
+		localStorage.removeItem(key);
+	} catch {}
+}

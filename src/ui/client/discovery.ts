@@ -2,7 +2,7 @@ import { appConfig } from '../../config/app.config.ts';
 import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { PlacementMark } from '../../learning/placement-view.ts';
 import type { RoomOpening } from '../../server/room-start.ts';
-import { writeBrowserStorage } from './browser-storage.ts';
+import { removeBrowserStorage, writeBrowserStorage } from './browser-storage.ts';
 
 /** Home waits this long for the library, then shows as it is without one. */
 const libraryWithinMs = 3_000;
@@ -17,6 +17,14 @@ export async function fetchLibrary(): Promise<LibraryEntry[]> {
 	if (response) writeBrowserStorage(appConfig.libraryStorageKey, library.length ? '1' : '');
 	if (!library.length) showPlainHome();
 	return library;
+}
+
+/** Sends the next Home to the library (map consolidation PR 6, 2026-12-11): on one card's map, so the learner
+ * finds where they stand there, or with no card on the question cards themselves. Home is the one way into the
+ * library. */
+export function openHomeLibrary(topicId?: string) {
+	if (topicId) writeBrowserStorage(appConfig.homeCardOpenStorageKey, topicId);
+	else removeBrowserStorage(appConfig.homeCardOpenStorageKey);
 }
 
 /** The session says the library is off: show Home now, and remember it so the next visit does not wait. */

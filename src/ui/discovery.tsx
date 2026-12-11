@@ -6,7 +6,7 @@ import { roomCount } from '../learning/skill-map-view.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
 import { mapUseLimit } from '../learning/map-use.ts';
-import { readBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
+import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { sendPlacement } from './client/discovery.ts';
 
 /** Home with the library: pick a question, see its map, find where you
@@ -60,9 +60,11 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
 export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
-	const [screen, setScreen] = useState<Screen>('library');
+	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
+	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
+	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : 'library');
 	// The phone deck opens on the card the learner last looked at; a card gone from the library falls back to the first.
-	const [entry, setEntry] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!);
+	const [entry, setEntry] = useState(() => sent ?? library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!);
 	const [answers, setAnswers] = useState<Answer[]>([]);
 	const [draft, setDraft] = useState('');
 	/** Where the learner will use this map: one optional line on the result screen, kept with the map (map-use.ts). */
@@ -73,12 +75,14 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const [begin, setBegin] = useState<'idle' | 'starting' | 'failed'>('idle');
 	const [news, setNews] = useState('');
 	useEffect(() => { writeBrowserStorage(appConfig.homeCardStorageKey, entry.id); }, [entry.id]);
+	useEffect(() => { removeBrowserStorage(appConfig.homeCardOpenStorageKey); }, []);
 	const heading = useRef<HTMLHeadingElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
 	/** Grades for a map the learner left for another are dropped. */
 	const run = useRef(0);
 	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
-	const moved = useRef(false);
+	// A map opened from another page takes focus on its heading, as a move between screens does.
+	const moved = useRef(Boolean(sent));
 	/** The library's question card, moved by hand while a finger drags it (no React state per move). */
 	const card = useRef<HTMLButtonElement>(null);
 	const drag = useRef<Drag>(undefined);
@@ -115,7 +119,20 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		// Flipping to another question keeps focus on the button pressed; coming back lands on Start.
 		if (screen === 'library') { if (!flipping.current) document.getElementById(`discovery-topic-${entry.id}`)?.focus({ preventScroll: true }); flipping.current = false; }
 		else if (screen === 'place' || screen === 'use') field.current?.focus({ preventScroll: true });
-		else heading.current?.focus({ preventScroll: true });
+		else {
+			// A map sent from another page mounts before the page shows Home (chat-surface sets conversation-empty),
+			// and a hidden heading takes no focus, so wait for it to show, unless the learner has moved focus by then.
+			const until = performance.now() + 3_000;
+			let frame = 0;
+			const focusShown = (first: boolean) => {
+				const target = heading.current;
+				if (!target || (!first && document.activeElement && document.activeElement !== document.body)) return;
+				if (target.checkVisibility({ visibilityProperty: true })) target.focus({ preventScroll: true });
+				else if (performance.now() < until) frame = requestAnimationFrame(() => focusShown(false));
+			};
+			focusShown(true);
+			return () => cancelAnimationFrame(frame);
+		}
 	}, [screen, entry]);
 
 	// The next question comes in from the side the last one left toward, already moving, and settles.

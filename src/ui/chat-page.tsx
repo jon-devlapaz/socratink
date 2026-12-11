@@ -18,7 +18,7 @@ import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedChatDraft } from './client/chat-draft.ts';
-import { fetchLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
+import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
@@ -168,6 +168,14 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		} catch { return false; }
 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
 		return session.switchConversation(next);
+	};
+	/** The library has one way in, Home's question cards, so placement is always offered (map consolidation PR 6,
+	 * 2026-12-11). A new, empty conversation shows Home, on `topicId`'s map when given; the one the learner leaves
+	 * stays in History with its unsent words, as Practice leaves it. */
+	const toLibrary = (topicId?: string) => {
+		if (!session) return false;
+		openHomeLibrary(topicId);
+		return session.switchConversation(namespacedConversationId(session.user.userId, randomId()));
 	};
 	const restoreFocus = () => brand.current?.focus();
 	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
@@ -329,7 +337,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			{session && mapsOn && (
 				<YourMapsDialog
 					open={layer === 'maps'}
-					userId={session.user.userId}
+					onLibrary={toLibrary}
 					onClose={closeDialog}
 					onCloseFocus={() => { if (layer !== 'map') restoreFocus(); }}
 					onSelect={(id) => {
@@ -349,6 +357,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
 					onSwitch={mapsOn ? setListedMap : undefined}
+					// Home fetches the library itself, so the switcher needs only the flag: a room conversation never fetches it.
+					onLibrary={session.user.library ? () => toLibrary() : undefined}
 					onPractice={practice}
 					onWords={(roomId) => {
 						setJournalRoom(roomId);
