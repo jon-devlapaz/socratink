@@ -1,6 +1,6 @@
 # Map use note
 
-Date: 2026-12-11 | Owner: Jon | Status: planned
+Date: 2026-12-11 | Owner: Jon | Status: running
 
 ## Question
 When the learner types where they will use a map on "Begin with", and only Socratink's per-turn note carries it to the tutor, does the tutor's question draw on that world?
@@ -40,9 +40,9 @@ Learner says it in chat: 10/10 (run 48713305319). Through the note: no run yet.
 
 ## Result
 Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 48819266315 (batch 1, Sol). The run evaluated one side only (no compare ref), so it gave 5 runs a scenario, not the 10 planned.
+- Prompt hash: branch head 2319338 (main prompt plus the map-use note).
+- Target: `map-use-note` 5/5 pass (batch 1).
+- Guards: `uses-learner-context` 5/5. No failed turns. Leak checks did not run in `--only` mode beyond the scenario checks.
+- Transcripts read: not read. The results artifact host is blocked from the cloud session; the log shows only pass/fail.
+- Decision and one-line reason: pending. 5 of the 10 planned runs are in; batch 2 (5 more) decides.
