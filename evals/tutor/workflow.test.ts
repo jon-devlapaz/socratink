@@ -38,11 +38,16 @@ test('the model key reaches only the doctor and the eval steps, never an install
 		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test']);
 });
 
-test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol, and the gauntlet question test', () => {
+test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol, the two gold steps when the grader is Sol, and the gauntlet question test', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.OPENAI_API_KEY'));
 	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref',
-		'Run the gauntlet question test on the ref under test']);
-	const [candidate, base, gauntlet] = holders;
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the gauntlet question test on the ref under test']);
+	const [candidate, base, goldCandidate, goldBase, gauntlet] = holders;
+	for (const gold of [goldCandidate, goldBase]) {
+		assert.match(gold?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.grader == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u, 'the gold set gets the key only when Sol grades');
+		assert.match(gold?.body ?? '', /SOCRATINK_TUTOR_MODEL: \$\{\{ inputs\.grader == 'sol' && 'gpt-6\.2-sol' \|\| '' \}\}/u, 'a Sol grader runs the production model');
+	}
+	assert.match(workflow, /grader:\n(?: {8}.*\n)*? {8}options: \[gateway, sol\]\n {8}default: gateway$/mu, 'gold runs grade on the gateway unless asked, so old runs stay comparable');
 	assert.match(gauntlet?.body ?? '', /if: inputs\.suite == 'gauntlet-questions'/u, 'only its own suite gets the key');
 	assert.match(candidate?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.tutor == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);

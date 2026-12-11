@@ -1,6 +1,7 @@
 import { appConfig } from '../config/app.config.ts';
 import { gauntletTopics, isGauntletTopic, type PointGrade } from '../learning/gauntlet-content.ts';
 import { gauntletStep, isGold, listeners, nextClimb, proceed, startRun, type Carry, type Move, type Run } from '../learning/gauntlet.ts';
+import { readBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { mountDictation } from './dictation.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
@@ -27,9 +28,28 @@ function loadCarry(key: string): Carry {
 	}
 }
 
+/** Voice is on unless the learner turned it off in this browser. */
+let voiceOn = readBrowserStorage(appConfig.gauntletVoiceStorageKey).value !== 'off';
+
+function mountVoiceSwitch() {
+	const toggle = $<HTMLButtonElement>('voice');
+	const paint = () => {
+		toggle.setAttribute('aria-checked', String(voiceOn));
+		toggle.textContent = voiceOn ? 'Voice on' : 'Voice off';
+	};
+	paint();
+	toggle.addEventListener('click', () => {
+		voiceOn = !voiceOn;
+		writeBrowserStorage(appConfig.gauntletVoiceStorageKey, voiceOn ? 'on' : 'off');
+		paint();
+		// Ends the question being read, so its answer opens now.
+		if (!voiceOn) window.speechSynthesis?.cancel();
+	});
+}
+
 function speak(text: string): Promise<void> {
 	const voice = window.speechSynthesis;
-	if (!voice || typeof SpeechSynthesisUtterance === 'undefined') return Promise.resolve();
+	if (!voiceOn || !voice || typeof SpeechSynthesisUtterance === 'undefined') return Promise.resolve();
 	return new Promise((resolve) => {
 		const utterance = new SpeechSynthesisUtterance(text);
 		utterance.rate = 0.95;
@@ -54,6 +74,7 @@ function button(label: string, primary: boolean, onClick: () => void) {
 
 async function start() {
 	watchSystemAppearance();
+	mountVoiceSwitch();
 	const user = await readOrCreateSession();
 	if (!user) {
 		location.replace('/login.html');

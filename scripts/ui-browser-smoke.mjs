@@ -247,7 +247,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			const sendBefore = await readFocusPaint(send);
 			await page.keyboard.press('Tab');
 			if (await page.locator('#dictation-toggle:focus').count()) await page.keyboard.press('Tab');
-			await assertFocusCue(send, send, sendBefore, 'rule');
+			await assertFocusCue(send, send, sendBefore, 'outline');
 			const trigger = page.locator('#menu-trigger');
 			const triggerBefore = await readFocusPaint(trigger);
 			const settings = page.locator('#settings-trigger');
@@ -279,7 +279,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			for (let step = 0; step < 6 && !(await action.evaluate((node) => node === document.activeElement)); step += 1) {
 				await page.keyboard.press('Tab');
 			}
-			await assertFocusCue(action, action, actionBefore, 'underline');
+			await assertFocusCue(action, action, actionBefore, 'outline');
 
 			await page.goto(`${origin}/login.html`);
 			await skipToMain(page);
@@ -399,7 +399,11 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.setViewportSize({ width: 375, height: 667 });
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await page.goto(origin);
-		await page.locator('#message:enabled').focus();
+		// Home hides its layout while it waits for the library (discovery.css), and focus() on a hidden
+		// composer does nothing, so focusing before the wait ends lost focus in CI (3 runs, 2026-12-09).
+		const composer = page.locator('#message:enabled');
+		await composer.waitFor({ state: 'visible' });
+		await composer.focus();
 		const shown = await page.evaluate(() => `${document.activeElement.id}, layout ${getComputedStyle(document.querySelector('.conversation-layout')).visibility}, library ${document.documentElement.dataset.library}`);
 		assert.match(shown, /^message,/, `the composer takes focus on load (${shown})`);
 		const touch = await page.context().newCDPSession(page);

@@ -90,9 +90,15 @@ test('answers that lean on a hint do not clear the room, though the page has no 
 	assert.equal(hinted.clearedCount, 0);
 });
 
+test('a room the learner already answered in is never suggested later (#392)', () => {
+	const view = mapView(map, checksFor([{ roomId: 'recursive-step' }, { roomId: 'base-case' }]));
+	assert.equal(room(view, 'recursive-step').here, false, 'not hidden by the you-are-here mark');
+	assert.equal(room(view, 'recursive-step').state, 'open');
+});
+
 test('a fogged room the learner already answered in is named, and still opens nothing', () => {
 	const view = mapView(map, checksFor([{ roomId: 'trace-tree' }]));
-	assert.equal(room(view, 'trace-tree').state, 'later');
+	assert.equal(room(view, 'trace-tree').state, 'open', 'answered, so not suggested later (#392)');
 	assert.equal(room(view, 'trace-tree').title, 'Trace a tree walk');
 	assert.equal(room(view, 'write-recursion').state, 'fogged');
 });

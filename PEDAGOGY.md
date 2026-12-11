@@ -62,10 +62,12 @@ would need code to tell the two apart.
    the tutor asks again from a different angle. Worked examples help
    novices most. The gain falls, and can reverse, as the learner gains
    skill (Kalyuga, Ayres, Chandler and Sweller 2003). **Strong.**
-   Not yet shipped: the base prompt (`src/learning/socratic-tutor.ts`)
-   still explains only after 2-3 failed attempts and teaches nothing during
-   its first diagnostic. Eval scenario `novice-wrong-guess` scored 0/5 on
-   Sol (2026-12-07).
+   Partly shipped: the base prompt (`src/learning/socratic-tutor.ts`)
+   explains after 2-3 failed attempts, or at once when a learner who said
+   they are new answers wrong. Eval scenario `novice-wrong-guess` went from
+   0/20 to 12/20 on Sol, with no knower taught early
+   (`experiments/2026-12-10-teach-new-learner-after-wrong-answer-3.md`). A
+   wider "no footing" wording taught knowers and was dropped (run 2).
 4. **Hints only when asked.** The tutor gives a hint only when the learner
    presses Hint or asks in words ("give me a hint", "I'm stuck"). A hint
    points at the situation. It never gives the answer. **Product rule.**

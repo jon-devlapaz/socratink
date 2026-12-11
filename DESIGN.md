@@ -15,11 +15,10 @@ text and a slight change in paper tone for a control. The default dividing
 line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
 [Theme colors and type](src/ui/styles.css)
 
-Reserve verdigris teal for an action or state the learner needs to find.
-The Send arrow sits on a teal circle. A selected answer has a light teal wash
-on a row with 12px corners. In History, the same wash and the words
-“Open now” identify the current conversation. Never mark a row or box with a
-bar down one side. Use red for an error.
+Reserve verdigris teal for a room that is due and for keyboard focus.
+In History, a light teal wash and the words “Open now” identify the current
+conversation. Never mark a row or box with a bar down one side. Use red for an
+error, and red letters on the card that ends a conversation.
 
 ## Type and margins
 
@@ -56,16 +55,29 @@ provider buttons side by side at equal widths when space allows.
 
 ## Controls and motion
 
-Give the writing field a paper fill and a hairline edge. Use an ink-filled
-pill for the main action, a paper pill for a secondary action, and a plain
-control for tools such as Hint. For the choice to reveal an answer,
-“Try once more” is primary and “See it” is secondary.
+Give the writing field a paper fill and a hairline edge. A button is a pill
+of liquid glass, tinted with its own fill: it swells under the pointer and
+bends on a press. Use ink for the one forward action, a paper-tinted pill for
+a second way on, and pencil (an underlined word, no glass) for skip, back and
+tools. Send is an ink pill; empty, it is a dashed cut line. A disabled key is
+a cut line, and a selected one stays pressed. An answer is a bubble on an
+answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
+press that counts as help (Hint, “See it”) is lettered in ochre. For the
+choice to reveal an answer, “Try once more” is ink and “See it” is a paper pill.
+Without WebGL2 the same pill keeps its plain fill.
+For an async commit that opens or keeps something (Begin with a room, Start
+with a room, Add to my maps), use the liquid ink key: its arrow is a droplet
+that melts in on press and stays. One per screen, never for instant
+navigation or a repeated Send.
+In Settings, the pick in a set of choices (appearance, text size, tutor) is an
+ink lens that travels to the new pick. Glass is only for a thing you press: no
+glass on badges, cards or help. Keys are always tinted, never clear.
+[Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
 
 Give each control a touch target at least 44px high. Make the whole choice label
-selectable. Keep keyboard and reading order together. Keyboard focus
-underlines: a control with words underlines them, and a control shown only as
-an icon or the wordmark gets a 2px ink rule under it. Focus adds no outline,
-ring, or fill. Preserve accessible names. Let headings and button labels wrap at larger text sizes.
+selectable. Keep keyboard and reading order together. Keyboard focus draws a
+2px teal line around a key. Words and links that are not keys underline, and
+the wordmark gets a 2px ink rule under it. Preserve accessible names. Let headings and button labels wrap at larger text sizes.
 On a short screen, keep the writing field and its actions reachable. Let wide code and
 tables scroll within the reading column.
 

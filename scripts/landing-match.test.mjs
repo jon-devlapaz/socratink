@@ -51,19 +51,8 @@ for (const [width, left] of [[390, 16], [1000, 32], [1440, (1440 - 72 * 16) / 2 
 	});
 }
 
-function sendFills(page) {
-	return page.evaluate(() => {
-		const probe = document.createElement('span');
-		document.body.append(probe);
-		const fill = (value) => { probe.style.background = value; return getComputedStyle(probe).backgroundColor; };
-		const fills = { accent: fill('var(--accent)'), paper: fill('var(--paper-2)') };
-		probe.remove();
-		return { ...fills, send: getComputedStyle(document.querySelector('.composer-send button[type="submit"]')).backgroundColor };
-	});
-}
-
 // Dogfood item 10: an empty Send looked live and a press showed the browser's
-// "Please fill out this field". Empty, it rests on paper and nothing is sent.
+// "Please fill out this field". Empty, it is a cut line with no fill (DESIGN.md, paper buttons) and nothing is sent.
 test('an empty composer keeps Send at rest and sends nothing', async (t) => {
 	const page = await openApp(t, { width: 1280, height: 800 });
 	const send = page.locator('.composer-send button[type="submit"]');
@@ -72,8 +61,7 @@ test('an empty composer keeps Send at rest and sends nothing', async (t) => {
 	assert.equal(await send.isDisabled(), true);
 	assert.equal(await send.getAttribute('data-empty'), '');
 	await page.waitForTimeout(200);
-	const resting = await sendFills(page);
-	assert.equal(resting.send, resting.paper);
+	assert.deepEqual(await send.evaluate((node) => [getComputedStyle(node).backgroundColor, getComputedStyle(node).borderTopStyle]), ['rgba(0, 0, 0, 0)', 'dashed']);
 	await page.locator('#message').focus();
 	await page.keyboard.press('ControlOrMeta+Enter');
 	assert.equal(await page.locator('#message').evaluate((node) => node.validationMessage), '');

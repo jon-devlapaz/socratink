@@ -85,10 +85,12 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
 	const opening = !replied && index === 0 && linked ? await roomOpening(store, conversationId) : undefined;
 	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
-	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: revealed(replied) }) }
+	const own = await store.checks(conversationId, [owner]);
+	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
+	const afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
+	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: revealed(replied), afterRight }) }
 		: opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' || opening.reading !== undefined };
 	if (!question) return {};
-	const own = await store.checks(conversationId, [owner]);
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',

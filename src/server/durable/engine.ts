@@ -11,6 +11,7 @@ import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts'
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { nextStep, type Step } from '../../learning/step.ts';
+import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { roomStartStep } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
@@ -34,7 +35,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
 	let closed = false;
-	function report(category: 'submission_failed' | 'submission_recovery' | 'repeated_send', detail: FailureDetail) {
+	function report(category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden', detail: FailureDetail) {
 		bestEffort(() => options.report?.(category, detail));
 	}
 	async function snapshot(id: string): Promise<Snapshot> {
@@ -105,6 +106,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					const reply = turn.messages.findLast((m) => m.role === 'assistant' && m.submissionId === submission?.id);
 					ended = { status: submission?.outcome ?? 'unsettled', model: reply?.metadata?.socratink?.routedModel ?? owner.modelId() };
 					if (submission?.outcome === 'completed' && options.skillMap) judge(id, turn, submission.id, options.skillMap);
+					// The learner never sees a tool input written as text, so count it: the eval cannot.
+					if (submission?.outcome === 'completed' && reply && hidesToolCallJson(reply.text)) {
+						report('tool_text_hidden', { conversationId: id, submissionId: submission.id, model: ended.model });
+					}
 					if (submission?.outcome === 'failed') {
 						const recent = await owner.storage.scanEntries({ conversationId: ROOT_CONVERSATION_ID, order: 'descending' }, 20, undefined, context);
 						const reply = recent.items.flatMap((entry) => [...(entry.model ?? [])].reverse())

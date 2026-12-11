@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Bookmark } from 'lucide-react';
 
 import type { TranscriptContent } from './chat-surface.tsx';
+import { HomeDrawer } from './home-drawer.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
@@ -79,9 +80,9 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 
 			<footer className="dock">
 				<div className="composer-shell">
+					{discovery && <HomeDrawer />}
 					<p id="storage-notice" role="status" />
 					<p id="guest-turns-notice" role="status" />
-					{discovery && <label className="discovery-own" htmlFor="message">Or name your own</label>}
 					<form
 						id="chat"
 						inert={questionActive}
@@ -121,6 +122,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 										))}
 									</span>
 									<span className="dictation-timer">0:00</span>
+									<span className="dictation-cue">Say “Send message” to send</span>
 									<AnimatedShinyText className="dictation-settling">Transcribing</AnimatedShinyText>
 								</span>
 								<span className="dictation-error" aria-hidden="true" hidden></span>
@@ -139,7 +141,6 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 									aria-pressed="false"
 									aria-label="Start dictation"
 									aria-describedby="dictation-privacy"
-									title="Dictate — say “Send message” to send"
 								>
 									<span className="dictation-icon is-mic" aria-hidden="true">
 										<svg viewBox="0 0 24 24" fill="none">

@@ -23,6 +23,10 @@ test('the workflow inputs are separate arguments, bounded and checked before any
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', compareTutor: 'astra' }), /--compare-tutor must be/);
 	assert.deepEqual(dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', learner: 'haiku' }).slice(-2), ['-f', 'learner=haiku']);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', learner: 'gpt' }), /--learner must be tutor or haiku/);
+	assert.deepEqual(dispatchArgs({ suite: 'skill-map-gold', ref: 'fix', compare: '', only: 'all', runs: '3', grader: 'sol' }).slice(-2), ['-f', 'grader=sol']);
+	assert.ok(!dispatchArgs({ suite: 'skill-map-gold', ref: 'fix', compare: '', only: 'all', runs: '3' }).includes('grader=sol'), 'gold grades on the gateway unless asked');
+	assert.throws(() => dispatchArgs({ suite: 'skill-map-gold', ref: 'fix', compare: '', only: 'all', runs: '3', grader: 'mimo' }), /--grader must be gateway or sol/);
+	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '3', grader: 'sol' }), /only for --suite skill-map-gold/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'fix', compare: '', only: 'all', runs: '9' }), /1 to 5/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: 'main', compare: 'main', only: 'all', runs: '3' }), /must differ/);
 	assert.throws(() => dispatchArgs({ suite: 'tutor', ref: ' ', compare: '', only: 'all', runs: '3' }), /--ref/);

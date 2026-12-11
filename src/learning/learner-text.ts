@@ -5,7 +5,8 @@
  * for no text (first live eval), and a present_question call written as JSON
  * text (#164), a question asked beside the card that already asks it
  * (#163), and a reply that opens on any tool input written as JSON text
- * (eval runs 45948005835, 45984402183). check:structure keeps these rules here. */
+ * (eval runs 45948005835, 45984402183), and a mark_reveal input written
+ * after prose (eval run 48467513487). check:structure keeps these rules here. */
 
 import { presentQuestionJson } from '../questionnaire.ts';
 import { markRevealRetryBodies } from './mark-reveal.ts';
@@ -22,6 +23,10 @@ const partialToolCallJson = /\{\s*(?:"(?:p(?:r(?:o(?:m(?:p(?:t)?)?)?)?)?|c(?:h(?
 // The tutor's prose never opens on a JSON object, so one there is a tool input
 // written as text, whatever its keys: {"target":...} or a broken {"note":...}.
 const leadingJsonObject = /^\s*\{\s*(?:"|$)/u;
+// A mark_reveal input written after prose (paired eval run 48467513487). Only a
+// reveal kind as the value, so a code example with its own "kind" key stays.
+const markRevealJson = /\{\s*"kind"\s*:\s*"(?:hint|worked_example|partial|full_answer)"/u;
+const markRevealJsonStarts = ['hint', 'worked_example', 'partial', 'full_answer'].map((kind) => `{"kind":"${kind}"`);
 const thinkOpen = '<think>';
 const thinkClose = '</think>';
 const partialThinkOpen = /<(?:t(?:h(?:i(?:n(?:k)?)?)?)?)?$/u;
@@ -140,11 +145,36 @@ function withoutToolCallJson(text: string): string {
 		const end = objectEnd(visible, visible.indexOf('{'));
 		visible = end < 0 ? '' : visible.slice(end).trim();
 	}
-	for (let match = presentQuestionJson.exec(visible); match; match = presentQuestionJson.exec(visible)) {
-		const end = objectEnd(visible, match.index);
-		visible = (visible.slice(0, match.index) + (end < 0 ? '' : visible.slice(end))).trim();
+	for (const pattern of [presentQuestionJson, markRevealJson]) {
+		for (let at = firstOutsideFence(visible, pattern); at >= 0; at = firstOutsideFence(visible, pattern)) {
+			const end = objectEnd(visible, at);
+			visible = (visible.slice(0, at) + (end < 0 ? '' : visible.slice(end).replace(/^[ \t]+/u, ''))).trim();
+		}
 	}
+	// Text still arriving holds back a trailing start of a mark_reveal input.
+	const open = visible.lastIndexOf('{');
+	const tail = open < 0 ? '' : visible.slice(open).replace(/\s+/gu, '');
+	if (tail.length > 2 && markRevealJsonStarts.some((start) => start.startsWith(tail))) visible = visible.slice(0, open).trim();
 	return visible.replace(partialToolCallJson, '');
+}
+
+/** True when the tutor wrote a tool input as reply text, which the learner never sees.
+ * The server counts these, because the filter hides them from the eval as well. */
+export function hidesToolCallJson(text: string): boolean {
+	const reply = splitReasoning(text).text.trim();
+	return withoutToolCallJson(reply) !== reply;
+}
+
+/** Where `pattern` first matches outside a fenced code block, or -1. A JSON
+ * example the tutor shows in a fence is lesson content, not a tool input. */
+function firstOutsideFence(text: string, pattern: RegExp): number {
+	const fences = [...text.matchAll(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gmu)]
+		.map((fence) => [fence.index, fence.index + fence[0].length] as const);
+	const global = new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);
+	for (const match of text.matchAll(global)) {
+		if (!fences.some(([start, end]) => match.index >= start && match.index < end)) return match.index;
+	}
+	return -1;
 }
 
 /** The index after the JSON object that opens at `start`, or -1 while it is unclosed. */

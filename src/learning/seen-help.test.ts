@@ -20,3 +20,17 @@ describe('sawHelp', () => {
 		assert.equal(sawHelp({ text: 'Think about the angle. Which spot is brighter?', revealed: true }), true);
 	});
 });
+
+describe('sawHelp after a right answer', () => {
+	const confirmation = `Yes. ${words(70)}.`;
+
+	it('a long confirmation of a right answer is not help: its opening paragraph is left out', () => {
+		assert.equal(sawHelp({ text: `${confirmation}\n\nWhat changes in winter?`, revealed: false, afterRight: true }), false);
+		assert.equal(sawHelp({ text: `${confirmation}\n\nWhat changes in winter?`, revealed: false }), true, 'after a miss the opening is a correction, which is help');
+	});
+
+	it('a lesson after the confirmation is still help, and so is a reply of one paragraph', () => {
+		assert.equal(sawHelp({ text: `Yes.\n\n${words(60)}.\n\nWhat changes in winter?`, revealed: false, afterRight: true }), true);
+		assert.equal(sawHelp({ text: `${confirmation} What changes in winter?`, revealed: false, afterRight: true }), true);
+	});
+});

@@ -66,6 +66,8 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await maps.getByRole('button', { name: 'Add to my maps' }).waitFor();
 			await settle();
 			facts.preview = await maps.locator('.maps-preview').textContent();
+			// The liquid ink key hugs its label: stretched to the page, its droplet ran 8px past it into a sideways scrollbar.
+			facts.previewOverflow = await tab.evaluate(() => { const page = document.querySelector('#maps-page'); return page.scrollWidth - page.clientWidth; });
 			await shot(tab, `${size}-2-preview`);
 			await assertAccessible(tab, `${size} library preview`);
 			await maps.getByRole('button', { name: 'Add to my maps' }).click();
@@ -179,11 +181,12 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
 			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
 			assert.match(facts.preview, /What turns a language model into an agent.*Design an agentGoal/u, 'the question, the rooms and the goal');
+			assert.equal(facts.previewOverflow, 0, 'the preview page does not scroll sideways');
 			assert.equal(facts.news, 'Engineering AI agents is on your shelf.');
 			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
 			assert.equal(facts.addedFocus, 'maps-closeup-title', 'focus moves to the new page');
 			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'an added map leaves the library shelf');
-			assert.match(facts.added, /8 rooms\. Not started yet\.Start with The agent loopOpen map/u, 'a new map starts at its first room');
+			assert.match(facts.added, /8 rooms\. Not started yet\.(?:Start with The agent loop)+Open map/u, 'a new map starts at its first room');
 			assert.match(facts.started, /^The agent loop/u, 'Start opens the first room');
 			assert.deepEqual(facts.reading, { text: 'Building effective agents', href: 'https://www.anthropic.com/engineering/building-effective-agents', target: '_blank' },
 				'the first room opens on its assigned reading');

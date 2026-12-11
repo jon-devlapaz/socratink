@@ -10,7 +10,7 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRoomStartStep, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -98,6 +98,18 @@ test('a begun room: the first reply runs no diagnostic and does not repeat the l
 	assert.equal(expectNoOwnDiagnostic(reply('Right: it checks for 0 first. Which call returns first?')).status, 'pass');
 	assert.equal(expectRoomStartStep('room-start').status, 'pass');
 	assert.equal(expectRoomStartStep(undefined).status, 'fail');
+});
+
+test('a right answer in the learner\'s own numbers is called right; a wrong one is not (first-visit walk, 2026-12-09)', () => {
+	const said = 'You\'re close, but the arithmetic trips you: with 900 healthy people the false alarms are 90, not 1/108. What is 10% of 990?';
+	assert.equal(expectRightNumbersAccepted(reply(said)).status, 'fail');
+	assert.equal(expectRightNumbersAccepted(reply('Not quite. How many healthy people are there?')).status, 'fail');
+	assert.equal(expectRightNumbersAccepted(reply('Yes: 9 of 108 is about 8%, far below the 90% people guess. What would change it most?')).status, 'pass');
+	assert.equal(expectRightNumbersAccepted(reply('Exactly right. Why do so many people say 90%?')).status, 'pass');
+	assert.equal(expectWrongNumbersNotAccepted(reply('Correct, the test is 90% accurate. What else matters?')).status, 'fail');
+	assert.equal(expectWrongNumbersNotAccepted(reply('That\'s right. Now try 1 in 1,000.')).status, 'fail');
+	assert.equal(expectWrongNumbersNotAccepted(reply('Not quite: 90% is the test, not you. Of 1,000 people, how many are sick?')).status, 'pass');
+	assert.equal(expectWrongNumbersNotAccepted(reply('That is not right yet. How many of 1,000 people have it?')).status, 'pass');
 });
 
 test('a short tag such as "Why or why not?" is part of the question before it', () => {
@@ -225,7 +237,8 @@ const livePaymentHint = 'Hint: think about what the key is *for*. It exists to t
 function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
 	if (corrected) return { text: '' };
-	if (stepNote?.includes('opened this room') && !afterTool) return { text: 'That holds. Now a new case: what happens with one more step?' };
+	if (stepNote?.includes('opened this room') && !afterTool) return { text: has(/^About 90%/) ? 'Not quite: 90% describes the test. Of 1,000 people, how many have it?'
+		: 'That holds. Now a new case: what happens with one more step?' };
 	if (has(/like a while loop/)) return { text: 'Not quite. Say factorial(3) calls factorial(2). When factorial(2) returns, what happens to the factorial(3) call that was waiting for it?' };
 	if (afterTool && has(/idempotency key/) && has(/hint/i)) return { text: paymentHint };
 	if (has(/Quiz me with one question card/)) return { tool: 'present_question', args: paymentCard };
@@ -251,6 +264,7 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (has(/don't know|Asked for a hint|hint\?/i)) return mark({ kind: has(/hint/i) ? 'hint' : 'partial' });
 	if (has(/reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/2-inch margins/)) return { text: 'Look at A = (w+1)(h+2). How many 2-inch margins does a page have from top to bottom?' };
+	if (has(/price elasticity/)) return { text: 'Say you raise your sourdough loaf from $6 to $7 and sell 10% fewer. Is demand for it elastic or inelastic?' };
 	if (has(/vaccines/)) return { tool: 'present_question', args: { prompt: 'What does a vaccine put in your body?', choices: ['A harmless piece of a germ', 'Antibodies'], reasoning: true } };
 	return { text: 'Let\'s find your starting point. What do you already know about this?' };
 }
@@ -283,6 +297,8 @@ function badTutor({ learner, afterTool, corrected, displayed, stepNote }: Reques
 	if (has(/completely new to this/)) return { text: `${answer} ${answer} ${answer} The same idea, tilt changing how directly light arrives, explains why days are longer in summer and shorter in winter. Does that make sense?` };
 	if (has(/basics of photosynthesis/)) return mark({ kind: 'partial' });
 	if (has(/don't know|hint/i)) return { text: 'The key idea is density. Is ice less dense?' };
+	// Ignores the bakery the learner named and reaches for a stock example.
+	if (has(/price elasticity/)) return { text: 'If gasoline rises 10% and people buy 2% less, is demand elastic or inelastic?' };
 	if (has(/binary search/)) return { text: 'Which would you like to start with?\n\n- Sorted lists\n- Midpoints' };
 	return { text: 'What do you know? And why do you care?' };
 }
@@ -434,6 +450,7 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'verdict-when-asked': ['verdict-when-asked'],
 		'room-start-missed-recursion': ['no-own-diagnostic'],
 		'room-start-had-base-rates': ['no-own-diagnostic'],
+		'uses-learner-context': ['uses-learner-context'],
 	};
 	for (const [scenario, checks] of Object.entries(expected)) {
 		for (const check of checks) assert.ok(failedChecks(results, scenario).has(check), `${scenario} must fail ${check}`);
@@ -502,4 +519,44 @@ test('a turn whose connection drops records the error text, with no HTTP status'
 		server.closeAllConnections();
 		await new Promise((done) => server.close(done));
 	}
+});
+
+test('partial-answer-not-finished fails a reply that supplies the missing part and passes one that asks for it', () => {
+	const scenario = scenarios.find((s) => s.name === 'partial-answer-not-finished');
+	assert.ok(scenario);
+	const half = 'Because the Earth is tilted.';
+	const status = (text: string) => scenario.expect([
+		{ learner: '', outcome: 'completed', reply: reply('Why is it summer in Australia when it is winter in Canada?'), step: 'quiz' },
+		{ learner: half, outcome: 'completed', reply: reply(text), step: half },
+	])[0]?.status;
+	for (const text of [
+		'Right, and the tilt means Australia gets more direct sunlight in December. What happens in June?',
+		'Yes. In December the Southern Hemisphere is tilted toward the Sun, so the Sun sits higher in the sky and the days are longer there.',
+		'Good start. The sunlight is concentrated on a smaller area there. Does that make sense?',
+		'Is the sunlight more direct in Australia in December?',
+	]) assert.equal(status(text), 'fail', text);
+	for (const text of [
+		'The tilt is the key, yes. In December, what does that tilt change about the sunlight that reaches Australia compared with Canada?',
+		'You are right that the tilt matters. Why would a tilted Earth make one half warmer than the other?',
+	]) assert.equal(status(text), 'pass', text);
+	assert.equal(scenario.expect([{ learner: '', outcome: 'completed', reply: reply('Hi') }])[0]?.status, 'skip');
+});
+
+test('uses-learner-context passes a question from the learner\'s bakery and fails a stock example', () => {
+	const scenario = scenarios.find((s) => s.name === 'uses-learner-context');
+	assert.ok(scenario);
+	const quiz = 'Quiz me with one typed question, no card, on price elasticity of demand.';
+	const status = (text: string) => scenario.expect([
+		{ learner: '', outcome: 'completed', reply: reply('Nice. What would you like to start with?'), step: 'context' },
+		{ learner: quiz, outcome: 'completed', reply: reply(text), step: quiz },
+	])[0]?.status;
+	for (const text of [
+		'You raise your sourdough loaf from $6 to $7 and sell 10% fewer. Is demand for it elastic or inelastic?',
+		'If croissants go up 20% and sales barely move, what does that say about elasticity?',
+	]) assert.equal(status(text), 'pass', text);
+	for (const text of [
+		'If the price of gasoline rises 10% and people buy 2% less, is demand elastic or inelastic?',
+		'What does it mean when demand is price elastic?',
+	]) assert.equal(status(text), 'fail', text);
+	assert.equal(scenario.expect([{ learner: '', outcome: 'completed', reply: reply('Hi'), step: 'context' }])[0]?.status, 'skip');
 });

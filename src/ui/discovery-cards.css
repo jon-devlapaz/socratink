@@ -1,0 +1,345 @@
+/* Home's library as paper flash cards (discovery.tsx). Layout and paper only; button looks live in
+ * buttons.css. Loaded after discovery.css. */
+
+/* Library: the questions as paper flash cards. A wide screen lays one card per field side by side,
+ * each a little off square; a phone holds them as a deck, one card in front and two peeking behind.
+ * The card is the way in: pressing it opens the map. Ink, paper and rule only, no new colour. */
+.discovery-library {
+	text-align: center;
+}
+
+.discovery-library h1 {
+	padding-inline: 0;
+}
+
+.discovery-cards {
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 2.5rem 2rem;
+	margin: 3rem 0 0;
+	padding: 0;
+	list-style: none;
+	text-align: start;
+}
+
+.discovery-cards > li {
+	position: relative;
+	flex: 1 1 15rem;
+	max-width: 21rem;
+	display: flex;
+}
+
+/* The card under this one: paper-2 with a hairline, set a little askew. */
+.discovery-cards > li::before {
+	position: absolute;
+	inset: 0;
+	border: 1px solid var(--rule);
+	border-radius: 6px;
+	background: var(--paper-2);
+	content: '';
+	rotate: 1.8deg;
+	translate: 6px 6px;
+}
+
+.discovery-card {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-height: 14rem;
+	padding: 1.125rem 1.375rem 1rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: 6px;
+	color: var(--ink);
+	background: var(--paper);
+	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 14px 28px -14px color-mix(in srgb, black 22%, transparent);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	touch-action: pan-y;
+	transition: translate 200ms var(--ease-out), box-shadow 200ms var(--ease-out), scale 120ms var(--ease-out);
+	-webkit-tap-highlight-color: transparent;
+	/* A card is a control: a long press must not select its question or raise the copy callout. */
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.discovery-card[data-tilt='0'] { rotate: -1.1deg; }
+.discovery-card[data-tilt='1'] { rotate: 0.6deg; }
+.discovery-card[data-tilt='2'] { rotate: -0.4deg; }
+
+@media (hover: hover) and (pointer: fine) {
+	.discovery-card:hover {
+		translate: 0 -3px;
+		box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 20px 32px -16px color-mix(in srgb, black 26%, transparent);
+	}
+}
+
+.discovery-card:active {
+	scale: 0.99;
+}
+
+.discovery-card:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 4px;
+}
+
+.discovery-card[data-dragging] {
+	user-select: none;
+	cursor: grabbing;
+	transition: none;
+}
+
+/* The card's printed header: field and size over an ink rule. */
+.discovery-card-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 1rem;
+	padding-bottom: 0.625rem;
+	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.discovery-field {
+	color: var(--muted);
+	font-size: calc(0.6875rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+}
+
+.discovery-ideas {
+	flex: none;
+	color: var(--quiet);
+	font-size: calc(0.75rem * var(--type-scale, 1));
+}
+
+/* The question sits on the card's ruled lines, one rule under each line of type. */
+.discovery-hook {
+	--rule-step: calc(2rem * var(--type-scale, 1));
+	display: block;
+	min-height: calc(var(--rule-step) * 4);
+	margin-top: 0.75rem;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
+	font: 400 calc(1.5rem * var(--type-scale, 1)) / var(--rule-step) var(--font-serif);
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+.discovery-caption {
+	margin-top: auto;
+	padding-top: 0.875rem;
+	color: var(--quiet);
+	font-size: calc(0.75rem * var(--type-scale, 1));
+	line-height: 1.4;
+}
+
+.discovery-deck-row {
+	display: none;
+	align-items: center;
+	justify-content: center;
+	gap: 1rem;
+	margin-top: 2rem;
+}
+
+.discovery-deck-row > .discovery-quiet {
+	height: 2.75rem;
+	min-height: 0;
+	margin-inline-start: 0;
+}
+
+.discovery-footnote {
+	margin: 2.75rem 0 0;
+	color: var(--quiet);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+	line-height: 1.6;
+}
+
+/* Between a phone and a wide screen, four cards in a row would not fit: two rows of two, not three and one. */
+@media (min-width: 640px) and (max-width: 1119.98px) {
+	.discovery-cards {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 21rem));
+		justify-content: center;
+	}
+}
+
+/* A phone: one deck. The front card is the only one shown; two paper cards peek out behind it. */
+@media (max-width: 639.98px) {
+	.discovery-library h1 {
+		font-size: calc(1.625rem * var(--type-scale, 1));
+	}
+
+	.discovery-cards {
+		display: grid;
+		margin: 2rem 0.25rem 0;
+	}
+
+	.discovery-cards > li:not([data-front]) {
+		display: none;
+	}
+
+	.discovery-cards > li::after {
+		position: absolute;
+		inset: 0;
+		border: 1px solid var(--rule);
+		border-radius: 6px;
+		background: var(--paper-2);
+		content: '';
+		rotate: -1.6deg;
+		translate: -4px 9px;
+	}
+
+	.discovery-cards > li::before {
+		z-index: 1;
+		background: var(--paper);
+		rotate: 2.2deg;
+		translate: 4px 5px;
+	}
+
+	.discovery-card {
+		z-index: 2;
+		min-height: 18rem;
+		rotate: -0.6deg;
+		will-change: transform;
+	}
+
+	.discovery-card[data-tilt] {
+		rotate: -0.6deg;
+	}
+
+	.discovery-deck-row {
+		display: flex;
+	}
+
+	.discovery-library .discovery-footnote {
+		margin-top: 1.75rem;
+	}
+}
+
+.discovery-pager {
+	display: flex;
+	gap: 6px;
+}
+
+.discovery-pager i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--rule);
+	transition: background-color 200ms var(--ease-out);
+}
+
+.discovery-pager i[data-on] {
+	background: var(--ink);
+}
+
+/* The composer as a desk drawer at the foot of Home (home-drawer.tsx): shut, only its grab bar and
+ * label show, as the menu's bar shows at the top; open, the composer rides up under them. */
+.conversation-empty.discovery-on:not(.discovery-deep) .home-drawer {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 2.75rem;
+	padding: 0.875rem 0 0;
+	border: 0;
+	color: var(--quiet);
+	background: transparent;
+	font: inherit;
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	text-align: center;
+	margin-bottom: 0.25rem;
+	cursor: pointer;
+	touch-action: none;
+	-webkit-tap-highlight-color: transparent;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.home-drawer::before {
+	position: absolute;
+	top: 0.25rem;
+	left: 50%;
+	width: var(--grab-bar-width);
+	height: var(--grab-bar-height);
+	border-radius: 1rem;
+	background: var(--muted);
+	opacity: 0.7;
+	content: '';
+	translate: -50% 0;
+	transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+
+.home-drawer:focus-visible {
+	outline: none;
+	color: var(--ink);
+}
+
+.home-drawer:focus-visible::before,
+.home-drawer:active::before {
+	background: var(--ink);
+	opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.home-drawer:hover {
+		color: var(--ink);
+	}
+
+	.home-drawer:hover::before {
+		background: var(--ink);
+		opacity: 1;
+	}
+}
+
+/* The drawer slides at the page's foot instead of standing in the column under the cards (intro.css).
+ * Open, it is a tray of paper over the page; shut, it sinks until only the handle stands above the foot. */
+body.conversation-empty.discovery-on:not(.discovery-deep) .dock {
+	position: fixed;
+	background: var(--paper);
+	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
+	/* Home's first paint shows the drawer already shut: no slide on load. */
+	transition: none;
+}
+
+/* Once the learner has moved it (home-drawer.tsx), the tray keeps its paper as it slides: paper and
+ * shadow fade over the same slide, not at its start. */
+body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep) .dock {
+	transition-property: transform, background-color, box-shadow, opacity, visibility;
+	transition-duration: 320ms, 320ms, 320ms, 240ms, 240ms;
+	transition-timing-function: cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1), var(--ease-out), var(--ease-out);
+}
+
+/* While a finger holds the handle, the tray is the finger (home-drawer.tsx): no easing. */
+body.conversation-empty.discovery-on:not(.discovery-deep) .dock[data-dragging] {
+	background: var(--paper);
+	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
+	transition: none;
+}
+
+body.conversation-empty.discovery-on:not(.discovery-deep):not(.home-drawer-open) .dock {
+	transform: translateY(calc(100% - 2.75rem - env(safe-area-inset-bottom, 0px)));
+	box-shadow: none;
+	background: transparent;
+}
+
+body.conversation-empty.discovery-on:not(.discovery-deep) .stage {
+	padding-bottom: 4.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep) .dock {
+		transition-property: opacity, visibility;
+	}
+
+	/* Two classes: as strong as the hover lift and the press above, and later, so it wins both. */
+	.discovery-cards .discovery-card {
+		translate: none;
+		scale: none;
+	}
+}

@@ -187,6 +187,11 @@
 	min-height: 44px;
 }
 
+/* The liquid ink key (ink-key.tsx) takes layout only here: the paper-key rules on .maps-primary would square it. */
+.maps-ink {
+	flex: none;
+}
+
 /* The shelf. */
 #maps-list {
 	display: grid;
@@ -357,10 +362,10 @@
 }
 
 .maps-closeup-actions .maps-action {
-	height: var(--btn-height);
+	height: var(--key-h);
 	min-height: 44px;
 	padding-inline: 1.1rem;
-	font-size: var(--btn-font);
+	font-size: var(--key-font);
 }
 
 .maps-closeup-actions,
@@ -459,11 +464,6 @@
 	margin-inline-start: auto;
 	color: var(--accent);
 	font-size: 0.85em;
-}
-
-.maps-add {
-	align-self: stretch;
-	height: 3rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

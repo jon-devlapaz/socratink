@@ -905,6 +905,28 @@ test('a turn log line names route, hashed session, model, latency and status, ne
 		{ model: null, status: 'failed', error: 'model_request_failed', providerStatus: 429 });
 });
 
+test('a completed reply that wrote a tool input as text is counted, and a clean one is not', async () => fixture(async ({ responses, options }) => {
+	const reports = [];
+	const engine = await openEngine({ ...options, report: (category, detail) => reports.push([category, detail.submissionId]) });
+	const id = 'learner:tool-text';
+	try {
+		const clean = await engine.submit(id, 'Why is the sky blue?');
+		await until(async () => responses.length, (value) => value === 1);
+		finish(responses.at(-1), 'What do you notice at noon?');
+		await until(() => engine.snapshot(id), (value) => value.submissions.at(-1)?.outcome === 'completed');
+		const leaked = await engine.submit(id, 'Light scatters.');
+		await until(async () => responses.length, (value) => value === 2);
+		finish(responses.at(-1), 'Right.\n\n{"kind":"partial","target":"Scattering"} What about sunset?');
+		// The engine asks once more for the real mark_reveal call; that round writes only the question.
+		await until(async () => {
+			for (const response of responses) if (!response.writableEnded) finish(response, 'What about sunset?');
+			return engine.snapshot(id);
+		}, (value) => value.submissions.at(-1)?.outcome === 'completed');
+		await until(async () => reports.length, (value) => value >= 1);
+		assert.deepEqual(reports, [['tool_text_hidden', leaked]], `only the reply with tool JSON counts, not ${clean}`);
+	} finally { await engine.close(); }
+}));
+
 test('the same words right after a completed turn are counted as a repeated send, and nothing else is', async () => fixture(async ({ responses, options }) => {
 	const reports = [];
 	const engine = await openEngine({ ...options, report: (category, detail) => reports.push([category, detail.submissionId]) });
