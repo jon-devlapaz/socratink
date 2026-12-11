@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
-import { drawMap } from '../src/learning/skill-map.ts';
+import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { RoomDetails, roomLabel } from '../src/ui/skill-map.tsx';
 
@@ -50,4 +50,22 @@ test('a room suggested later, away from the learner, still says what comes first
 test('a room name starts with the words the node shows', () => {
 	assert.equal(roomLabel({ ...later, here: true, goal: true }), 'Recursive step, you are here, goal, no answers here yet');
 	assert.match(roomLabel({ ...later, goal: true }, true), /^Recursive step, ready to check, goal/u);
+});
+
+// Mastery scope, 2026-12-11 ("the mastery level needs to be able to be seen by the user", founder; option A):
+// room details say what is left to clear the room as the rules that clear it, and never print a level.
+test('room details list what is left to clear the room, each rule marked done or not yet', () => {
+	const result = recordCheck({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free' },
+		{ map: drawn.value, checks: [], reveals: [], submissionId: 's0', callId: 'c0', turn: 0, at: new Date(Date.UTC(2026, 10, 30)).toISOString() });
+	assert.equal(result.ok, true, JSON.stringify(result.problems));
+	const answered = mapView(drawn.value, [result.value]);
+	const doc = details(answered, answered.rooms.find((room) => room.id === 'base-case'));
+	const row = doc.getElementById('skill-map-to-clear');
+	assert.ok(row, 'the details have a To clear row');
+	assert.deepEqual([...row.querySelectorAll('li')].map((item) => [item.textContent, item.hasAttribute('data-done')]), [
+		['Right on your own, done', true], ['Recalled with no prompt, done', true], ['Right again on a later day, not yet', false]]);
+	assert.match(row.textContent, /Answers with help do not count\.$/u);
+	assert.ok(!/level/iu.test(doc.body.textContent), 'no level is shown');
+	assert.equal(details(plain, plain.rooms.find((room) => room.id === 'write-recursion')).getElementById('skill-map-to-clear'), null,
+		'the goal room shows no checklist until it is open');
 });
