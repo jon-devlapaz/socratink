@@ -87,6 +87,10 @@ type MenuProps = {
 	/** Set only when this conversation has a skill map: the learner's own words on it (#395). */
 	onJournal?: () => void;
 	onFeedback?: () => void;
+	/** Set only while skill maps are on: the voice gauntlet's way in (Jon 2026-12-11, was on Your maps). Only the topic
+	 * outside the dogfood maps: the agent loop topic adds practice to a map room, so it stays URL-only until 2026-12-22
+	 * (experiments/2026-12-08-voice-gauntlet.md). */
+	gauntletHref?: string;
 };
 
 export function MenuSheet(props: MenuProps) {
@@ -135,6 +139,7 @@ export function MenuActions({
 	onMaps,
 	onJournal,
 	onFeedback,
+	gauntletHref,
 	onClose,
 }: MenuProps) {
 	const closeGesture = useSheetGesture('close', onClose);
@@ -180,6 +185,17 @@ export function MenuActions({
 							<path d="M20 5H4v12h4v3l4-3h8zM8 9h8m-8 4h5" />
 						</svg>
 						Feedback
+					</Button>
+				)}
+				{/* The gauntlet (Jon 2026-12-11): a page of its own, so a link. Before New topic, which stays after the everyday orbs. */}
+				{gauntletHref && (
+					<Button asChild variant="ghost">
+						<a id="gauntlet-trigger" href={gauntletHref}>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M4 19h4v-4h4v-4h4V7h4" />
+							</svg>
+							Gauntlet
+						</a>
 					</Button>
 				)}
 				{/* New topic sits after the everyday orbs, so opening the menu never lands on it first (Impeccable critique fix 4).
