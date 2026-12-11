@@ -43,6 +43,6 @@ Fill after the run.
 - Workflow run ids: 48819266315 (batch 1, Sol). The run evaluated one side only (no compare ref), so it gave 5 runs a scenario, not the 10 planned.
 - Prompt hash: branch head 2319338 (main prompt plus the map-use note).
 - Target: `map-use-note` 5/5 pass (batch 1).
-- Guards: `uses-learner-context` 5/5. No failed turns. Leak checks did not run in `--only` mode beyond the scenario checks.
+- Guards: `uses-learner-context` 5/5. No failed turns. The log's check table lists only `uses-learner-context`.
 - Transcripts read: not read. The results artifact host is blocked from the cloud session; the log shows only pass/fail.
 - Decision and one-line reason: pending. 5 of the 10 planned runs are in; batch 2 (5 more) decides.
