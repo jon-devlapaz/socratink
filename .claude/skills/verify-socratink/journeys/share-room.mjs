@@ -97,11 +97,11 @@ await journey('share-room', async ({ state, newLearner, record, shot }) => {
 			await journal.waitFor({ state: 'detached' });
 			await openMap();
 			await map.getByRole('button', { name: /^Keys/u }).click();
-			const said = map.locator('#skill-map-said');
-			await said.waitFor();
-			const openSaid = (await said.locator('blockquote').allTextContents()).map((text) => text.trim());
+			const inPlace = map.locator('#skill-map-said');
+			await inPlace.waitFor();
+			const openSaid = (await inPlace.locator('blockquote').allTextContents()).map((text) => text.trim());
 			const openWords = await map.locator('#skill-map-words').count();
-			await said.scrollIntoViewIfNeeded();
+			await inPlace.scrollIntoViewIfNeeded();
 			await shot(tab, `${size}-4-open-room-words-in-place`);
 			const mapNoFocusCue = await controlsWithoutFocusCue(tab, '#skill-map-dialog');
 			await map.locator('#skill-map-journal').click();
