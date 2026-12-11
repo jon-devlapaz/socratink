@@ -248,6 +248,8 @@ test('the phone deck opens on the card the learner last looked at, and an unknow
 
 test('a card sent from another page opens Home on its map, once, so placement is the way in', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
+	// Home clears the key when it mounts, so let the first Home mount before the key is set.
+	await expect(page.locator('.discovery-card:visible')).toHaveCount(4);
 	await page.evaluate((key) => localStorage.setItem(key, 'ai-agents'), appConfig.homeCardOpenStorageKey);
 	await page.reload();
 	const heading = page.getByRole('heading', { level: 1, name: 'What turns a language model into an agent that can do real work?' });
