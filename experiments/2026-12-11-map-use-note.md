@@ -1,6 +1,6 @@
 # Map use note
 
-Date: 2026-12-11 | Owner: Jon | Status: running
+Date: 2026-12-11 | Owner: Jon | Status: kept
 
 ## Question
 When the learner types where they will use a map on "Begin with", and only Socratink's per-turn note carries it to the tutor, does the tutor's question draw on that world?
@@ -39,10 +39,9 @@ Learner says it in chat: 10/10 (run 48713305319). Through the note: no run yet.
 - Hard stop at: two dispatches.
 
 ## Result
-Fill after the run.
-- Workflow run ids: 48819266315 (batch 1, Sol). The run evaluated one side only (no compare ref), so it gave 5 runs a scenario, not the 10 planned.
+- Workflow run ids: 48819266315 and 48825187673 (Sol). Each ran one side only (no compare ref), so each gave 5 runs a scenario; two batches make the 10 planned.
 - Prompt hash: branch head 2319338 (main prompt plus the map-use note).
-- Target: `map-use-note` 5/5 pass (batch 1).
-- Guards: `uses-learner-context` 5/5. No failed turns. The log's check table lists only `uses-learner-context`.
-- Transcripts read: not read. The results artifact host is blocked from the cloud session; the log shows only pass/fail.
-- Decision and one-line reason: pending. 5 of the 10 planned runs are in; batch 2 (5 more) decides.
+- Target: `map-use-note` 10/10 pass (5/5 and 5/5).
+- Guards: `uses-learner-context` 10/10. No failed turns. The log's check table lists only `uses-learner-context`.
+- Transcripts read: not read. The results artifact host is blocked from the cloud session; the log shows only pass/fail. A pass shows a bakery word in the reply; it does not show how well the example fit.
+- Decision and one-line reason: keep. With only the note carrying it, Sol set its question in the learner's world in 10 of 10 runs, and the chat route held.
