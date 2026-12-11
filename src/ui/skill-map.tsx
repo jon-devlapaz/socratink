@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, type MapView } from '../learning/skill-map-view.ts';
 import { fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
-import { layoutMap } from './skill-map-layout.ts';
+import { doorPath, layoutMap, legendKeys, type LegendKey } from './skill-map-layout.ts';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
@@ -108,7 +108,7 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 			{map && (
 				<>
 					<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
-					<Legend />
+					<Legend map={map} />
 					<p className="skill-map-note">{map.course
 						? `Rooms from ${map.course}. They open as you answer.`
 						: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>
@@ -194,11 +194,11 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 	return (
 		<div className="skill-map-graph" style={{ height }}>
 			<svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
-				{map.doors.map((door) => {
+				{drawOrder(map.doors.map((door) => ({ door, kind: doorKind(byId.get(door.from)!, byId.get(door.to)!) }))).map(({ door, kind }) => {
 					const from = at.get(door.from)!;
 					const to = at.get(door.to)!;
-					return <line key={`${door.from}>${door.to}`} className={`skill-map-door ${doorKind(byId.get(door.from)!, byId.get(door.to)!)}`}
-						x1={from.x} y1={y(from.row)} x2={to.x} y2={y(to.row)} vectorEffect="non-scaling-stroke" />;
+					return <path key={`${door.from}>${door.to}`} className={`skill-map-door ${kind}`}
+						d={doorPath({ x: from.x, y: y(from.row) }, { x: to.x, y: y(to.row) })} vectorEffect="non-scaling-stroke" />;
 				})}
 			</svg>
 			<ol aria-label="Rooms, goal first">
@@ -240,6 +240,12 @@ function doorKind(from: Room, to: Room): string {
 	if (from.visited && to.visited) return 'is-trail';
 	if (from.state === 'cleared' && to.state === 'open') return 'is-open';
 	return '';
+}
+
+/** Faint doors first, so where curves share a stretch the trail and the open doors draw on top. */
+function drawOrder<T extends { kind: string }>(doors: T[]): T[] {
+	const rank = (kind: string) => (kind === 'is-trail' || kind === 'is-open' ? 1 : 0);
+	return [...doors].sort((a, b) => rank(a.kind) - rank(b.kind));
 }
 
 /** The room the learner is in is never also "suggested later": the tutor is already there. */
@@ -333,17 +339,23 @@ function nextLabel(at: string, now = new Date()): string {
 		: next.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function Legend() {
+const legendMark: Record<LegendKey, ReactNode> = {
+	here: <li key="here" data-room="open" data-here><span className="skill-map-node" />Here</li>,
+	due: <li key="due" data-room="open" data-due><span className="skill-map-node" />Ready to check</li>,
+	open: <li key="open" data-room="open"><span className="skill-map-node" />Open door</li>,
+	cleared: <li key="cleared" data-room="cleared"><span className="skill-map-node" />Cleared</li>,
+	later: <li key="later" data-room="later"><span className="skill-map-node" />Suggested later</li>,
+	fogged: <li key="fogged" data-room="fogged"><span className="skill-map-node" />Unexplored</li>,
+	help: <li key="help"><span className="skill-map-help" />Had help</li>,
+	trail: <li key="trail"><span className="skill-map-trail" />Your trail</li>,
+};
+
+/** A key for the marks this map draws, and no others. */
+function Legend({ map }: { map: MapView }) {
+	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
 	return (
 		<ul className="skill-map-legend" aria-hidden="true">
-			<li data-room="cleared"><span className="skill-map-node" />Cleared</li>
-			<li data-room="open" data-here><span className="skill-map-node" />Here</li>
-			<li data-room="open" data-due><span className="skill-map-node" />Ready to check</li>
-			<li data-room="open"><span className="skill-map-node" />Open door</li>
-			<li data-room="later"><span className="skill-map-node" />Suggested later</li>
-			<li data-room="fogged"><span className="skill-map-node" />Unexplored</li>
-			<li><span className="skill-map-help" />Had help</li>
-			<li><span className="skill-map-trail" />Your trail</li>
+			{legendKeys(map, due).map((key) => legendMark[key])}
 		</ul>
 	);
 }
