@@ -10,7 +10,7 @@ import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId, writeSessionCookie } from '../src/server/session.ts';
 import { mountMapListRoute, mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { layoutMap } from '../src/ui/skill-map-layout.ts';
+import { doorPath, layoutMap, legendKeys } from '../src/ui/skill-map-layout.ts';
 
 // base-case and call-stack -> recursive-step -> write-recursion (goal); trace-tree hangs off recursive-step too.
 const drawn = drawMap({
@@ -112,6 +112,26 @@ test('the layout puts the goal alone on top and foundations on the bottom row', 
 	assert.ok(bottom.every((x) => x > 0 && x < 100) && bottom[0] < bottom[1], 'two rooms share a row, spread across it');
 });
 
+test('a door leaves its room straight up and comes into the next room straight from below, so it never cuts across a name', () => {
+	// Control points share x with the ends: the curve is vertical where it meets a room, under that room's name.
+	assert.equal(doorPath({ x: 25, y: 252 }, { x: 50, y: 28 }), 'M 25 252 C 25 140 50 140 50 28');
+});
+
+test('the legend keys only the marks the map draws, where you are first', () => {
+	const room = (id, state, extra = {}) => ({ id, state, here: false, visited: false, helped: false, title: id, ...extra });
+	const doors = [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'd' }];
+	// A new map: one open door, the rest waiting. No Here, Cleared, help or trail yet.
+	assert.deepEqual(legendKeys({ rooms: [room('a', 'open'), room('b', 'later'), room('c', 'fogged', { title: undefined }), room('d', 'later')], doors }, new Set()),
+		['open', 'later', 'fogged']);
+	// The room the learner is in draws as the bullseye, so it is no key for "open".
+	assert.deepEqual(legendKeys({ rooms: [room('a', 'open', { here: true }), room('b', 'later'), room('c', 'later'), room('d', 'later')], doors }, new Set()),
+		['here', 'later']);
+	// Further on: every mark is drawn, so every key shows, in reading order.
+	assert.deepEqual(legendKeys({ rooms: [room('a', 'cleared', { visited: true }), room('b', 'open', { visited: true, here: true, helped: true }),
+		room('c', 'open'), room('d', 'fogged', { title: undefined })], doors }, new Set(['a'])),
+	['here', 'due', 'open', 'cleared', 'fogged', 'help', 'trail']);
+});
+
 test('GET :id/map returns null with judging off or before a map, and the view after', async () => {
 	const conversationId = 'guest_11111111-1111-4111-8111-111111111111:conv';
 	const get = async (store) => {
@@ -164,6 +184,9 @@ test('the map opens on a room that is due for a check, else on the room the lear
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', result: 'wrong' }]));
 	assert.equal(startRoom(view, Date.UTC(2026, 10, 30, 13)), 'call-stack', 'nothing due: here');
 	assert.equal(startRoom(view, Date.UTC(2026, 11, 1, 1)), 'base-case', 'base-case is due, though the learner is in call-stack');
+	// A map with no answers yet opens on its first open room, the room the shelf's "Start with" named before
+	// the map page took it over (map consolidation, 2026-12-11).
+	assert.equal(startRoom(mapView(map, []), 0), 'base-case');
 });
 
 test('POST :id/map/link starts a new conversation on a room of the learner\'s map, and GET shows that map', async () => {
@@ -224,6 +247,8 @@ test('a conversation begun at a room of a curated map is in that room until it h
 		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack'], 'the map\'s own conversation is unchanged');
 		// The map page carries the shelf's name: the library topic, then the learner's own (My maps dogfood, 2026-12-08).
 		assert.deepEqual([mapTitle(await get(begun)), (await get(begun)).course], ['Recursion', 'Harvard CS50x']);
+		// Both conversations name the map's own id, so the map page can rename or archive the map from either.
+		assert.deepEqual([(await get(begun)).id, (await get(home)).id], [home, home]);
 		await store.saveMapName(home, { title: 'Recursion for my exam', archived: false });
 		assert.equal(mapTitle(await get(begun)), 'Recursion for my exam');
 	} finally {

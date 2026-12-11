@@ -3,7 +3,6 @@ import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { PlacementMark } from '../../learning/placement-view.ts';
 import type { RoomOpening } from '../../server/room-start.ts';
 import { writeBrowserStorage } from './browser-storage.ts';
-import { chosenTutor } from './tutor-choice.ts';
 
 /** Home waits this long for the library, then shows as it is without one. */
 const libraryWithinMs = 3_000;
@@ -44,7 +43,7 @@ const gradeWithinMs = 25_000;
 export async function sendPlacement(homeId: string, roomId: string, answer?: string): Promise<PlacementMark> {
 	try {
 		const response = await Promise.race([
-			placement(homeId, { roomId, ...(answer === undefined ? { dontKnow: true } : { answer }), ...(chosenTutor() === 'b' && { tutor: 'b' as const }) }),
+			placement(homeId, { roomId, ...(answer === undefined ? { dontKnow: true } : { answer }) }),
 			new Promise<undefined>((resolve) => { setTimeout(resolve, gradeWithinMs, undefined); }),
 		]);
 		const mark = response?.ok ? (await response.json() as { mark?: unknown }).mark : undefined;

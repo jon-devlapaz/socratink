@@ -204,3 +204,36 @@ for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
 		await expect(page.locator('.login-oauth-btn')).toHaveCount(0);
 	});
 }
+
+// Learner journey: a guest decides to sign in to keep their conversations. Each provider gets its own
+// full row with its label on one line, and the page says what signing in shares (Impeccable critique fix 9).
+// Failure cases: at a tablet width the buttons sit side by side with their labels broken over two lines,
+// or no line says what Socratink keeps.
+test('the providers stack one per row with one-line labels, and a line says what sign-in keeps', async t => {
+	const browser = await chromium.launch();
+	t.after(() => browser.close());
+	const { page } = await fixture(t, browser);
+	for (const width of [375, 500, 768]) {
+		await page.setViewportSize({ width, height: 800 });
+		const google = await button(page, 'google').boundingBox();
+		const github = await button(page, 'github').boundingBox();
+		assert.equal(Math.round(google.x), Math.round(github.x), `${width}px: the two buttons share a left edge`);
+		assert.equal(Math.round(google.width), Math.round(github.width), `${width}px: the two buttons are as wide`);
+		assert.ok(github.y >= google.y + google.height, `${width}px: GitHub sits under Google`);
+		for (const provider of ['google', 'github']) {
+			const label = button(page, provider).locator('span');
+			// One line is under two font sizes tall whatever the line height; two lines are over it.
+			const fontSize = await label.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+			const { height } = await label.boundingBox();
+			assert.ok(height < fontSize * 2, `${width}px: ${provider}'s label stays on one line`);
+		}
+	}
+	await expect(page.locator('#login-privacy')).toHaveText("Socratink keeps only your email address from Google or GitHub, and can't post anything for you.");
+});
+
+test('with one provider, the privacy line names only that one', async t => {
+	const browser = await chromium.launch();
+	t.after(() => browser.close());
+	const { page } = await fixture(t, browser, 'light', 'none', { google: true, github: false });
+	await expect(page.locator('#login-privacy')).toHaveText("Socratink keeps only your email address from Google, and can't post anything for you.");
+});

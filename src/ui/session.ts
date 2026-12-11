@@ -5,8 +5,6 @@ export type SessionUser = {
 	userId: string;
 	aliases: string[];
 	kind: 'guest' | 'registered';
-	/** Present when two tutors are set up side by side, so Settings offers the pick. */
-	tutorChoice?: true;
 	/** Present when the curated map library is on, so Home asks for it. */
 	library?: true;
 };
@@ -81,14 +79,13 @@ function sessionUserFromUnknown(value: unknown): SessionUser | undefined {
 	if (typeof value !== 'object' || value === null || !('userId' in value) || !('aliases' in value)) {
 		return undefined;
 	}
-	const record = value as { userId: unknown; aliases: unknown; kind?: unknown; tutorChoice?: unknown; library?: unknown };
+	const record = value as { userId: unknown; aliases: unknown; kind?: unknown; library?: unknown };
 	if (!isSessionUserId(record.userId) || !Array.isArray(record.aliases)) return undefined;
 	if (record.kind !== 'guest' && record.kind !== 'registered') return undefined;
 	return {
 		userId: record.userId,
 		aliases: record.aliases.filter(isSessionUserId),
 		kind: record.kind,
-		...(record.tutorChoice === true && { tutorChoice: true as const }),
 		...(record.library === true && { library: true as const }),
 	};
 }

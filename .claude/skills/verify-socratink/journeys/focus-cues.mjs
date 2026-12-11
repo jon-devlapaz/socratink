@@ -64,10 +64,13 @@ await journey('focus-cues', async ({ state, newLearner, record, shot }) => {
 		await menu();
 		await tab.locator('#map-trigger').click();
 		await check('your-maps', '#maps-dialog');
-		await tab.locator('#maps-dialog .maps-book').first().click();
-		await check('map-close-up', '#maps-dialog');
 		await tab.getByRole('button', { name: 'Check Rows and columns' }).click();
 		await check('map', '#skill-map-dialog');
+		await tab.locator('#skill-map-tools').click();
+		await check('manage-map', '#skill-map-dialog');
+		await tab.locator('#skill-map-all').click();
+		await tab.locator('#maps-dialog .maps-book').first().click();
+		await check('map-from-cover', '#skill-map-dialog');
 		await tab.locator('#skill-map-words').click();
 		await check('your-words', '#journal-dialog');
 

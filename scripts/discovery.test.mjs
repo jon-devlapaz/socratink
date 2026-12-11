@@ -130,10 +130,10 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 		await page.getByRole('button', { name: 'Next card' }).click();
 	}
 	assert.deepEqual(seen, [
-		['Computer science', '7 ideas', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
-		['Psychology', '7 ideas', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC 110'],
-		['Humanities', '7 ideas', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
-		['Computer science', '8 ideas', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
+		['Computer science', '7 rooms', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
+		['Psychology', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC 110'],
+		['Humanities', '7 rooms', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
+		['Computer science', '8 rooms', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
 	// A paper card: the header's ink rule sits over the question, and cards peek out behind the front one.
 	assert.ok((await card.locator('.discovery-field').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
 	assert.notEqual(await page.locator('.discovery-cards > li[data-front]').evaluate((li) => getComputedStyle(li, '::after').content), 'none');
@@ -301,8 +301,11 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 		grade: (body) => body.roomId === 'call-stack' ? { status: 500, json: {} } : { json: { mark: marks[body.roomId] } } });
 	await openTopic(page, /How can a function solve a problem/);
 	await expect(page.getByRole('heading', { level: 1, name: 'How can a function solve a problem by calling itself?' })).toBeFocused();
-	await expect(page.getByText('Seven ideas. By the end you can write and trace recursive functions.')).toBeVisible();
+	await expect(page.getByText('Seven rooms. By the end you can write and trace recursive functions.')).toBeVisible();
 	assert.equal(await page.getByRole('list', { name: 'The Recursion map' }).getByRole('listitem').count(), 7);
+	// Goal on top and the first room at the foot, the way the rail and the map page draw it.
+	assert.deepEqual(await page.locator('.discovery-room-title').allTextContents(), recursion.map.rooms.map((room) => room.title).reverse());
+	await expect(page.locator('.discovery-trail > li').first().locator('.discovery-mark')).toHaveAttribute('data-goal', 'true');
 	await expect(page.getByText('From Harvard CS50x, Week 3: Algorithms')).toBeVisible();
 	await expect(page.locator('.dock')).toBeHidden();
 	await expect(page.getByText('Three short questions. A guess is a fine answer.')).toBeVisible();
@@ -318,7 +321,7 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await expect(context).toBeVisible();
 	assert.equal(await context.evaluate((heading) => getComputedStyle(heading).fontSize), '18px');
 	await expect(page.getByText(/What must it check first/)).toBeVisible();
-	assert.deepEqual(await fog(page), ['near', 'far', 'far', 'far', 'far', 'far', 'far']);
+	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'far', 'near']);
 	await expect(send).toBeDisabled();
 	await answer.fill('   ');
 	await expect(send).toBeDisabled();
@@ -335,7 +338,7 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await expect(page.locator('.discovery-question')).not.toHaveAttribute('data-leaving');
 	await expect(answer).toHaveValue('');
 	await expect(answer).toBeEditable();
-	assert.deepEqual(await fog(page), ['clear', 'near', 'far', 'far', 'far', 'far', 'far']);
+	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'near', 'clear']);
 	await expect(answer).toBeFocused();
 
 	await answer.fill('5! is 5 times 4!, and 4! is the smaller problem.');
@@ -350,8 +353,11 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 		{ id: home, action: 'placement', body: { roomId: 'recursive-step', answer: '5! is 5 times 4!, and 4! is the smaller problem.' } },
 		{ id: home, action: 'placement', body: { roomId: 'call-stack', dontKnow: true } }]);
 	assert.deepEqual(await page.locator('.discovery-mark').evaluateAll((all) => all.map((mark) => mark.dataset.mark ?? '')),
-		['solid', 'partly', 'unchecked', '', '', '', '']);
+		['', '', '', '', 'unchecked', 'partly', 'solid']);
 	await expect(page.getByText('Not checked', { exact: true })).toBeVisible();
+	// One line splits the rooms the learner answered, at the foot, from the rest above them.
+	await expect(page.locator('.discovery-divider')).toHaveText('You answered');
+	await expect(page.locator('.discovery-trail > li', { has: page.locator('.discovery-divider') })).toContainText('Call stack');
 	// The rooms are one radio group, and the suggested room is the checked one.
 	const rooms = page.getByRole('group', { name: 'Where to begin' }).getByRole('radio');
 	assert.equal(await rooms.count(), 7);
@@ -569,7 +575,7 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	// Placement goes on at the second question, with the first answer and the draft where they were.
 	await expect(page.getByText(/factorial of 5/)).toBeVisible();
 	await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveValue('half a thought');
-	assert.deepEqual(await fog(page), ['clear', 'near', 'far', 'far', 'far', 'far', 'far']);
+	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'near', 'clear']);
 	assert.equal(posts.length, 1, 'the kept answer is not sent again');
 
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
