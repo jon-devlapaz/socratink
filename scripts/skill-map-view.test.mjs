@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, startRoom } from '../src/learning/skill-map-view.ts';
+import { clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -445,4 +445,20 @@ test('Map switcher: the maps in use, without the one already open, and never an 
 	const maps = [row('open'), row('joins'), row('old', { archived: true }), row('agents')];
 	assert.deepEqual(otherMaps(maps, 'open').map((map) => map.id), ['joins', 'agents']);
 	assert.deepEqual(otherMaps(maps, undefined).map((map) => map.id), ['open', 'joins', 'agents'], 'a map not yet saved hides nothing');
+});
+
+test('a room shows what is left to clear it as the rules that clear it, never a level (2026-12-11, founder)', () => {
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
+	assert.deepEqual(room(view, 'base-case').toClear.steps.map((each) => [clearStepWords[each.step], each.done]),
+		[['Right on your own', true], ['Recalled with no prompt', true], ['Right again on a later day', false]]);
+	assert.equal(toClearLine(room(view, 'call-stack').toClear), 'Answers with help do not count.');
+	assert.equal(room(view, 'trace-tree').toClear, undefined, 'a fogged room shows nothing');
+	assert.ok(view.rooms.every((each) => !('level' in each)));
+	const cleared = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'base-case' }, { roomId: 'base-case' }, { roomId: 'base-case' }]));
+	assert.equal(room(cleared, 'base-case').toClear, undefined, 'a cleared room says Cleared, not a checklist');
+	assert.equal(toClearLine({ steps: [], answersLeft: 1 }), '1 more right answer on your own clears it.');
+	assert.equal(toClearLine({ steps: [], answersLeft: 2 }), 'Up to 2 more right answers on your own clear it.');
+	assert.equal(toClearLine({ steps: [], waitsOnDoors: true }), 'Clears once the rooms before it are cleared.');
+	assert.equal(toClearLine({ finals: { right: 0, of: 5 } }), 'Clears on a final check: one right answer for each of the 5 rooms.');
+	assert.equal(toClearLine({ finals: { right: 2, of: 5 } }), 'Final check: 2 of 5 rooms right.');
 });

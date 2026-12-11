@@ -1,10 +1,11 @@
 import { nextCheckAt } from './check-schedule.ts';
-import { deriveMap, latestJudgments, type Check, type SkillMap } from './skill-map.ts';
+import { deriveMap, latestJudgments, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
  * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
- * they did in a room, never a 0 to 5 score we cannot yet stand behind. A fogged room is past the
- * frontier, so its name and evidence stay hidden. */
+ * they did in a room, never a 0 to 5 score we cannot yet stand behind. What is left to clear a room
+ * shows as the rules that clear it, met or not (2026-12-11, founder: "the mastery level needs to be
+ * able to be seen by the user"). A fogged room is past the frontier, so its name and evidence stay hidden. */
 
 /** One mark per standing answer, oldest first: on their own, partly right, with help, or not yet. */
 export type Mark = 'own' | 'partly' | 'helped' | 'notYet';
@@ -25,6 +26,8 @@ type RoomView = {
 	lastTried?: string;
 	/** When to try this room again without help, as an ISO time (check-schedule.ts). */
 	nextCheckAt?: string;
+	/** What is left before the room clears; absent once it is cleared, and on a fogged room. */
+	toClear?: ToClear;
 };
 
 export type MapView = {
@@ -90,7 +93,8 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		if (state === 'fogged' && !room.goal) return shared;
 		const answers = standing.filter((check) => check.roomId === room.id);
 		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map(markOf),
-			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers) } : {}) };
+			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers) } : {}),
+			...(room.toClear && state !== 'cleared' ? { toClear: room.toClear } : {}) };
 	});
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
@@ -102,6 +106,22 @@ export function markOf(check: Check): Mark {
 }
 
 export const markWords: Record<Mark, string> = { own: 'on your own', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
+
+export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Recalled with no prompt',
+	laterDay: 'Right again on a later day', defend: 'Defended it', teach: 'Taught it back' };
+
+/** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.
+ * A restore after a miss can take fewer answers, so more than one reads "up to". */
+export function toClearLine(toClear: ToClear): string {
+	if ('finals' in toClear) {
+		return toClear.finals.right === 0 ? `Clears on a final check: one right answer for each of the ${toClear.finals.of} rooms.`
+			: `Final check: ${toClear.finals.right} of ${toClear.finals.of} rooms right.`;
+	}
+	if (toClear.waitsOnDoors) return 'Clears once the rooms before it are cleared.';
+	if (toClear.answersLeft === 1) return '1 more right answer on your own clears it.';
+	if (toClear.answersLeft) return `Up to ${toClear.answersLeft} more right answers on your own clear it.`;
+	return 'Answers with help do not count.';
+}
 
 /** One plain sentence for a room's answers, such as "3 answers: 2 on your own, 1 with help." */
 export function evidenceSentence(marks: readonly Mark[] | undefined): string {

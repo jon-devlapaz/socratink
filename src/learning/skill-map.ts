@@ -160,10 +160,24 @@ export function recordCheck(input: unknown, context: {
 
 type Level = 0 | 1 | 2 | 3 | 4 | 5;
 
+/** One rule a room must meet before it clears, in the order a learner usually meets them. Each is a gate in
+ * `supportedByCorrect`; `defend` and `teach` apply only on a map whose target is level 5. */
+export type ClearStep = 'own' | 'recall' | 'laterDay' | 'defend' | 'teach';
+
+/** What is left before a room clears, from the same rules that clear it, so the learner sees how far along
+ * they are without a 0 to 5 score. `answersLeft`: with every step met, each right answer on their own raises
+ * the room one step, so this many clear it. `waitsOnDoors`: the room has its answers and clears once the rooms
+ * before it clear. The goal room clears on the final check instead: one right answer per room. */
+export type ToClear =
+	| { steps: { step: ClearStep; done: boolean }[]; answersLeft?: number; waitsOnDoors?: true }
+	| { finals: { right: number; of: number } };
+
 type RoomState = {
 	id: string; title: string; canDo: string; goal: boolean;
 	level: Level; cleared: boolean; open: boolean; fogged: boolean; helped: boolean;
 	lastChecked?: string; openMisconception?: string; confidentError: boolean;
+	/** Absent once the room is cleared. */
+	toClear?: ToClear;
 };
 
 export type MapState = {
@@ -228,7 +242,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		else step(room, check, counts, unhelped);
 		if (!check.early && isCleared(check.roomId === goal, room, map)) room.earnedClear = true;
 	}
-	const rooms = map.rooms.map((room) => roomState(room, progress.get(room.id)!, cleared(room.id), open(room.id)));
+	const rooms = map.rooms.map((room) => roomState(room, progress.get(room.id)!, cleared(room.id), open(room.id), map));
 	for (const state of rooms) {
 		state.fogged = !state.open && !map.doors.some((door) => door.to === state.id && open(door.from));
 	}
@@ -317,12 +331,27 @@ function noteMisconception(room: Progress, check: Check): void {
 	}
 }
 
-function roomState(room: Room, progress: Progress, cleared: boolean, open: boolean): RoomState {
+function roomState(room: Room, progress: Progress, cleared: boolean, open: boolean, map: SkillMap): RoomState {
 	return { id: room.id, title: room.title, canDo: room.canDo, goal: room.goal === true,
 		level: progress.level, cleared, open, fogged: false, helped: progress.helped,
 		...(progress.lastChecked ? { lastChecked: progress.lastChecked } : {}),
 		...(progress.misconception ? { openMisconception: progress.misconception } : {}),
-		confidentError: progress.confidentError };
+		confidentError: progress.confidentError,
+		...(cleared ? {} : { toClear: toClearOf(room.goal === true, progress, map) }) };
+}
+
+/** The gates of `supportedByCorrect`, one step each, on the answers that count since the last miss. */
+function toClearOf(goal: boolean, room: Progress, map: SkillMap): ToClear {
+	if (goal) return { finals: { right: map.rooms.filter((other) => room.finals.get(other.id) === true).length, of: map.rooms.length } };
+	const has = (kind: Check['kind']) => room.counted.some((check) => check.kind === kind);
+	const steps: { step: ClearStep; done: boolean }[] = [
+		{ step: 'own', done: room.counted.length > 0 },
+		{ step: 'recall', done: room.counted.some((check) => check.unprompted && check.response === 'free') },
+		{ step: 'laterDay', done: room.counted.length >= 2 && spaced(room.counted) },
+		...(map.targetLevel === 5 ? [{ step: 'defend' as const, done: has('defend') }, { step: 'teach' as const, done: has('teach_back') }] : []),
+	];
+	if (!steps.every((each) => each.done)) return { steps };
+	return room.level < map.targetLevel ? { steps, answersLeft: map.targetLevel - room.level } : { steps, waitsOnDoors: true };
 }
 
 /** The checks that stand: a later judgment of the same submission and room replaces the earlier one. */

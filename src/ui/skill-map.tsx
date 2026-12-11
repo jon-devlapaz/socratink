@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, type MapView } from '../learning/skill-map-view.ts';
+import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
 import { doorPath, layoutMap, legendKeys, type LegendKey } from './skill-map-layout.ts';
@@ -286,6 +286,8 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 	const marks = room.marks ?? [];
 	const canPractice = Boolean(onPractice) && (room.state !== 'cleared' || due);
 	const words = Boolean(onWords) && marks.length > 0;
+	// The goal's final check starts once every other room is cleared: until then "Comes after" says so.
+	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
 	return (
 		<section className="skill-map-details" aria-live="polite" data-room={room.state}>
 			<p className="skill-map-kicker" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</p>
@@ -305,6 +307,24 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 							{room.lastTried && marks.length > 0 && <span className="skill-map-quiet"> · last {usedLabel(room.lastTried)}</span>}</span>
 					</dd>
 				</div>
+				{toClear && (
+					<div>
+						<dt>To clear</dt>
+						<dd id="skill-map-to-clear">
+							{'steps' in toClear && (
+								<ul className="skill-map-steps">
+									{toClear.steps.map(({ step, done }) => (
+										<li key={step} data-done={done || undefined}>
+											<span className="skill-map-step-mark" aria-hidden="true" />
+											{clearStepWords[step]}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
+										</li>
+									))}
+								</ul>
+							)}
+							<span className="skill-map-quiet">{toClearLine(toClear)}</span>
+						</dd>
+					</div>
+				)}
 				{room.nextCheckAt && (
 					<div>
 						<dt>Next check</dt>
