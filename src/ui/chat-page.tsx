@@ -271,6 +271,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				onMaps={mapsOn ? () => openDialog('maps') : undefined}
 				onJournal={hasMap ? () => { setJournalRoom(undefined); openDialog('journal'); } : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
+				gauntletHref={mapsOn ? '/gauntlet?topic=opportunity-cost' : undefined}
 			/>
 			<SettingsDialog
 				open={layer === 'settings'}

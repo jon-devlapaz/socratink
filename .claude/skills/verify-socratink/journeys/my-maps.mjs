@@ -211,11 +211,14 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		}
 		await tab.keyboard.press('Escape');
 
-		// The gauntlet's way in (Jon 2026-12-08): the topic outside the dogfood maps, last on the shelf before Archived.
+		// The gauntlet's way in (Jon 2026-12-11): an orb in the menu, the topic outside the dogfood maps.
 		await openYourMaps();
-		const gauntlet = maps.locator('#maps-gauntlet');
-		await gauntlet.scrollIntoViewIfNeeded();
-		facts.gauntletLink = await gauntlet.textContent();
+		facts.gauntletOnShelf = await maps.locator('a[href^="/gauntlet"]').count();
+		await tab.reload();
+		await tab.locator('#message').waitFor();
+		await tab.locator('#menu-trigger').click();
+		const gauntlet = tab.locator('#gauntlet-trigger');
+		facts.gauntletLink = (await gauntlet.textContent())?.trim();
 		await shot(tab, `${size}-8-gauntlet-link`);
 		await gauntlet.click();
 		await tab.waitForURL(/\/gauntlet(\.html)?\?topic=opportunity-cost$/u);
@@ -266,7 +269,8 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			assert.equal(facts.switchedTitle, facts.switcherOthers[0], 'a map in the switcher opens in place');
 			assert.equal(facts.switchedFocus, 'skill-map-switch', 'focus lands on the new map\'s title');
 		}
-		assert.equal(facts.gauntletLink, 'Explain one idea to five listeners.Opportunity cost · speak or type');
+		assert.equal(facts.gauntletLink, 'Gauntlet', 'the menu has a Gauntlet orb');
+		assert.equal(facts.gauntletOnShelf, 0, 'Your maps no longer carries the gauntlet');
 		assert.equal(facts.gauntletOpens, 'Opportunity cost', 'the link opens the gauntlet on its topic');
 	}
 });
