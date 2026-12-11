@@ -101,3 +101,10 @@ test('a Haiku learner plays the learner on both sides, so a tutor comparison kee
 		assert.match(steps.find((step) => step.name === name)?.body ?? '', /SOCRATINK_LEARNER_MODEL: \$\{\{ inputs\.learner == 'haiku' && 'claude-haiku-5-5' \|\| '' \}\}/u, name);
 	}
 });
+
+test('the guard pack gate runs only for --only guards and holds no key', () => {
+	const gate = steps.find((step) => step.name.startsWith('Gate the guard pack'));
+	assert.match(gate?.body ?? '', /if: always\(\) && inputs\.suite == 'tutor' && inputs\.only == 'guards' && steps\.plan\.outcome == 'success'/u);
+	assert.match(gate?.body ?? '', /ci\.ts guard results\/candidate\.json/u);
+	assert.doesNotMatch(gate?.body ?? '', /secrets\./u);
+});

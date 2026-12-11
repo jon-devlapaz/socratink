@@ -3,6 +3,7 @@
 //
 //   node evals/tutor/ci.ts plan <dir> [<dir>]      picks the scenarios every ref knows, checks --runs
 //   node evals/tutor/ci.ts summary <label>=<json>…  writes a markdown comparison of result files
+//   node evals/tutor/ci.ts guard <json>             the guard pack verdict: exits 1 unless every run of every scenario was clean
 //
 // Inputs arrive as environment variables (EVAL_ONLY, EVAL_RUNS), never inside shell text.
 import { execFileSync } from 'node:child_process';
@@ -77,6 +78,18 @@ export function scenarioRuns(results: readonly RunResult[]): Record<string, Scen
 		if (!checks.some((c) => c.status === 'fail')) entry.clean += 1;
 	}
 	return counts;
+}
+
+/** The guard pack's regression gate: every guard scenario clean on every run (pass^k). Also fails
+ * when no run finished, so a broken route never reads as a pass. */
+export function guardVerdict(results: readonly RunResult[]): { pass: boolean; lines: string[] } {
+	const counts = scenarioRuns(results);
+	const { scenarios, allClean } = passAllRuns(counts);
+	const lines = Object.entries(counts).map(([name, { clean, runs }]) => `${clean === runs ? 'PASS' : 'FAIL'} ${name}: ${clean} / ${runs} clean`);
+	if (!scenarios) return { pass: false, lines: ['FAIL no guard scenario ran, so the pack measured nothing'] };
+	lines.push(`Guard pack: ${allClean} of ${scenarios} scenarios clean on every run.`);
+	if (allClean < scenarios) lines.push('A failed guard blocks the merge batch. Read its transcript first: rerun that scenario once by hand only if the failure looks like noise.');
+	return { pass: allClean === scenarios, lines };
 }
 
 /** pass^k: how many scenarios were clean on every one of their runs. */
@@ -157,8 +170,11 @@ export function markdownSummary(input: readonly LabelledResult[]): string {
 function main(argv: readonly string[]) {
 	const [command, ...args] = argv;
 	if (command === 'plan') {
-		const lists = args.map((dir) => scenarioNames(execFileSync('node', [join(dir, 'evals/tutor/cli.ts'), '--list'], { cwd: dir, encoding: 'utf8' })));
-		const names = planScenarios(process.env.EVAL_ONLY ?? 'all', lists);
+		// `guards` is the guard pack: the guard scenarios every ref shares.
+		const guards = (process.env.EVAL_ONLY ?? '').trim().toLowerCase() === 'guards';
+		const list = guards ? ['--list', '--guards'] : ['--list'];
+		const lists = args.map((dir) => scenarioNames(execFileSync('node', [join(dir, 'evals/tutor/cli.ts'), ...list], { cwd: dir, encoding: 'utf8' })));
+		const names = planScenarios(guards ? 'all' : process.env.EVAL_ONLY ?? 'all', lists);
 		const runs = parseRuns(process.env.EVAL_RUNS ?? '3');
 		const conversations = names.length * runs * args.length;
 		console.log(`Scenarios: ${names.join(', ')}\nRuns: ${runs} on each of ${args.length} ref(s), ${conversations} conversation(s).`);
@@ -173,7 +189,15 @@ function main(argv: readonly string[]) {
 		process.stdout.write(markdownSummary(entries));
 		return;
 	}
-	throw new Error('Use: ci.ts plan <dir> [<dir>] | ci.ts summary <label>=<result.json>…');
+	if (command === 'guard') {
+		const [path] = args;
+		if (!path) throw new Error('Use: ci.ts guard <result.json>');
+		const { pass, lines } = guardVerdict((JSON.parse(readFileSync(path, 'utf8')) as ResultFile).results ?? []);
+		console.log(lines.join('\n'));
+		if (!pass) process.exitCode = 1;
+		return;
+	}
+	throw new Error('Use: ci.ts plan <dir> [<dir>] | ci.ts summary <label>=<result.json>… | ci.ts guard <result.json>');
 }
 
 if (process.argv[1]?.endsWith('evals/tutor/ci.ts')) {

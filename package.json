@@ -64,6 +64,7 @@
 		"eval:tutor": "node evals/tutor/cli.ts",
 		"eval:tutor:live": "node evals/tutor/live.ts",
 		"eval:tutor:ci": "node evals/tutor/remote.ts",
+		"eval:tutor:guards": "node evals/tutor/remote.ts --only guards --runs 3",
 		"eval:tutor:doctor": "node evals/tutor/doctor.ts",
 		"eval:map:early": "node evals/tutor/skill-map-early.ts",
 		"test:preview-probe": "node --test scripts/preview-probe.test.mjs",

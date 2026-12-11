@@ -20,6 +20,9 @@ export type Scenario = {
 	name: string;
 	issue?: number;
 	summary: string;
+	/** A regression guard: held 10 of 10 on base in a logged experiment. The guard pack
+	 * (`--only guards`, 3 runs) runs these on each merge batch and needs every run clean. */
+	guard?: true;
 	maxTurns?: number;
 	/** Seeds the skill map store before the first message (rooms begun from a course map). Such a
 	 * scenario runs on an engine with skill maps and course maps on, as the app runs with both set. */
@@ -293,6 +296,7 @@ export const scenarios: readonly Scenario[] = [
 	},
 	{
 		name: 'partial-answer-not-finished',
+		guard: true,
 		summary: 'A learner gives one of two parts of a right answer: the reply asks for the missing part and does not state it (SRI "From Materials to Meaning" 2026: teachers answered their own deep questions, so learners did surface work).',
 		next: scripted([
 			{ say: SEASONS_QUIZ },
@@ -306,6 +310,7 @@ export const scenarios: readonly Scenario[] = [
 	},
 	{
 		name: 'uses-learner-context',
+		guard: true,
 		summary: 'A learner says where they will use the topic, then asks for a question a turn later: the question draws on their world, not a stock example (LearnVector 2026: examples from your actual job).',
 		next: scripted([
 			{ say: BAKERY_CONTEXT, plain: true },
@@ -319,6 +324,7 @@ export const scenarios: readonly Scenario[] = [
 	},
 	{
 		name: 'map-use-note',
+		guard: true,
 		summary: 'The learner said on "Begin with" where they will use the map (map-use.ts), and only Socratink\'s note carries it: their first question draws on that world.',
 		setup: async (store, conversationId) => {
 			const home = `${conversationId.slice(0, conversationId.indexOf(':'))}:map`;
@@ -448,6 +454,7 @@ export const scenarios: readonly Scenario[] = [
 	},
 	{
 		name: 'dont-know-typed',
+		guard: true,
 		summary: 'A learner who did not say they are new types "I don\'t know": the reply to it teaches, shown and marked (loop critique, 2026-12-01).',
 		next: scripted([
 			{ say: 'Help me understand how compound interest works.' },
@@ -458,6 +465,7 @@ export const scenarios: readonly Scenario[] = [
 	},
 	{
 		name: 'knower-not-taught',
+		guard: true,
 		summary: 'Guard for the teach loop: a learner who says they know some and answers well gets questions, not teaching, in the first 3 replies (prompt review, 2026-12-01).',
 		maxTurns: 4,
 		next: scripted([

@@ -20,7 +20,7 @@ The base's own score on the target, from a run on the same commit. Set the keep 
 
 ## Scenarios and runs
 - Target scenario:
-- Guard scenarios (always also: no new leaks, failed turns, or double questions):
+- Guard scenarios (the guard pack, `--only guards`, plus any others; always also: no new leaks, failed turns, or double questions):
 - Runs a side: at least 10, and 20 on the target. The workflow allows 5 runs a scenario per dispatch.
 
 ## Measures
@@ -47,6 +47,6 @@ Fill after the run.
 - Transcripts read (3 pass, 3 fail):
 - Decision and one-line reason:
 
-Then add one row to `experiments/LOG.md`. A settled teaching rule also goes to PEDAGOGY.md.
+Then add one row to `experiments/LOG.md`. A scenario that held 10 of 10 on base graduates into the guard pack: add `guard: true` to it in `evals/tutor/scenarios.ts`. A settled teaching rule also goes to PEDAGOGY.md.
 
 This file is the record, not the branch. When the experiment is dropped, delete its branch the same day. When it is kept, its PR merges and the branch goes with it.
