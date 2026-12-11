@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions] [--ref <ref>] [--compare <ref>] [--only a,b|all] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--grader gateway|sol] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--grader gateway|sol] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval

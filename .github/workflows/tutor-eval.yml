@@ -16,6 +16,9 @@ name: Tutor eval
 # the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the
 # comparison side on another tutor model; with no `compare`, both sides run the same ref. Set `learner`
 # to haiku to have claude-haiku-5-5 play the learner in model-learner scenarios on both sides.
+# With suite tutor and `only` set to guards it runs the guard pack, the scenarios tagged `guard` in
+# evals/tutor/scenarios.ts, and the job fails unless every guard is clean on every run (pass^k).
+# Run it once per merge batch on the batch's last commit: `pnpm eval:tutor:guards --ref <branch>`.
 # Start it with `pnpm eval:tutor:ci` or the Run workflow button. It waits for approval
 # in the `tutor-eval` environment, which holds AI_GATEWAY_API_KEY, before any paid call.
 #
@@ -43,7 +46,7 @@ on:
         required: false
         default: ''
       only:
-        description: Scenario names, comma separated, or all
+        description: Scenario names, comma separated, all, or guards (the guard pack)
         type: string
         required: true
         default: all
@@ -297,6 +300,12 @@ jobs:
           if [ -d base ] && file=$(latest base) && [ -n "$file" ]; then cp "$file" results/base.json; args+=("$BASE_LABEL=results/base.json"); fi
           if [ "${#args[@]}" -eq 0 ]; then echo "No eval results were written." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           node harness/evals/tutor/ci.ts summary "${args[@]}" | tee results/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      # The regression gate. It reads only the result file, so it needs no key.
+      - name: Gate the guard pack
+        if: always() && inputs.suite == 'tutor' && inputs.only == 'guards' && steps.plan.outcome == 'success'
+        shell: bash
+        run: node harness/evals/tutor/ci.ts guard results/candidate.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload transcripts and summary
         if: always()

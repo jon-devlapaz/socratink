@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { markdownSummary, passAllRuns, runCounts, maxRuns, parseRuns, planScenarios, scenarioNames, scenarioRuns } from './ci.ts';
+import { guardVerdict, markdownSummary, passAllRuns, runCounts, maxRuns, parseRuns, planScenarios, scenarioNames, scenarioRuns } from './ci.ts';
 
 // Failure cases: a ref under test lacks a named scenario and the run fails late,
 // "all" runs scenarios one ref cannot run, an unbounded --runs, and a summary
@@ -79,4 +79,15 @@ test('each scenario reports clean runs out of runs, worst first, under a pass^k 
 	assert.match(text, /\| Commit \| abcdef1 \| 1111111 \(uncommitted changes\) \|/);
 	assert.match(text, /\| System prompt sha256 \| 0123456789ab \| – \|/);
 	assert.doesNotMatch(markdownSummary([{ label: 'old', file: { summary: { 'turn-completed': { pass: 1, fail: 0, skip: 0 } } } }]), /Scenario \(clean runs/);
+});
+
+test('the guard pack passes only when every guard scenario is clean on every run', () => {
+	const run = (scenario: string, n: number, status: 'pass' | 'fail' | 'skip') => ({ scenario, run: n, checks: [{ check: 'c', status }] });
+	const clean = [run('a', 1, 'pass'), run('a', 2, 'pass'), run('b', 1, 'pass'), run('b', 2, 'skip')];
+	assert.equal(guardVerdict(clean).pass, true);
+	const broken = guardVerdict([...clean, run('b', 3, 'fail')]);
+	assert.equal(broken.pass, false);
+	assert.ok(broken.lines.includes('FAIL b: 2 / 3 clean'));
+	assert.ok(broken.lines.includes('Guard pack: 1 of 2 scenarios clean on every run.'));
+	assert.equal(guardVerdict([]).pass, false, 'a run that measured nothing is not a pass');
 });

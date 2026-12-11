@@ -1,7 +1,10 @@
 // Tutor behaviour eval against the real tutor model. This calls a paid model, so it
 // refuses to run without --live. Learner text is synthetic; nothing is sent to Modem.
 //
-//   VERCEL=1 AI_GATEWAY_API_KEY=... pnpm eval:tutor --live [--runs 3] [--only name,name]
+//   VERCEL=1 AI_GATEWAY_API_KEY=... pnpm eval:tutor --live [--runs 3] [--only name,name|guards]
+//
+// `--only guards` runs the guard pack: the scenarios tagged `guard` in scenarios.ts.
+// `--list --guards` lists only those.
 //
 // Without VERCEL=1 it uses the JON_LOCAL_* model, as `pnpm dev` does. Writes the full
 // transcripts and results to .cache/tutor-eval/<time>.json and exits 1 on any failed check.
@@ -21,9 +24,12 @@ const { values } = parseArgs({ options: {
 	runs: { type: 'string', default: '1' },
 	only: { type: 'string' },
 	list: { type: 'boolean', default: false },
+	guards: { type: 'boolean', default: false },
 } });
 
-const only = values.only?.split(',').map((name) => name.trim()).filter(Boolean);
+const guardPack = values.guards || values.only?.trim().toLowerCase() === 'guards';
+const only = guardPack ? allScenarios.filter((s) => s.guard).map((s) => s.name)
+	: values.only?.split(',').map((name) => name.trim()).filter(Boolean);
 const scenarios = only ? allScenarios.filter((s) => only.includes(s.name)) : allScenarios;
 const runs = Number.parseInt(values.runs ?? '1', 10);
 if (only && scenarios.length !== only.length) {
