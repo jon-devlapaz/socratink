@@ -16,7 +16,7 @@ import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { mapNews, practiceOpener, type MapNews, type MapView, type StartRoom } from '../learning/skill-map-view.ts';
+import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedChatDraft } from './client/chat-draft.ts';
 import { fetchLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { randomId } from './client/random-id.ts';
@@ -144,12 +144,16 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		openDialog('map');
 	};
 	const closeDialog = () => setLayer(undefined);
-	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. */
+	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. A map with
+	 * no answers yet opens on the room itself instead, as "Begin with" does on Home, so nothing waits in the
+	 * learner's name (the shelf's "Start with" did this before the map page took it over, 2026-12-11). */
 	const practice = async (view: MapView, room: MapView['rooms'][number]) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
 		try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
-		seedChatDraft(next, practiceOpener(view, room));
+		const fresh = !view.rooms.some((each) => each.visited);
+		if (fresh && room.title && room.canDo) markRoomStart(next, { roomTitle: room.title, canDo: room.canDo });
+		else seedChatDraft(next, practiceOpener(view, room));
 		return session.switchConversation(next);
 	};
 	/** "Begin with" a room: the learner's copy of the curated map and a new conversation at that room,
@@ -163,14 +167,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			await linkSkillMap(next, home, room.id, use);
 		} catch { return false; }
 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
-		return session.switchConversation(next);
-	};
-	/** Starts a map with no answers yet (a library map just added on Your maps) at its first room, opening on that room as "Begin with" does. */
-	const start = async (mapId: string, room: StartRoom) => {
-		if (!session) return false;
-		const next = namespacedConversationId(session.user.userId, randomId());
-		try { await linkSkillMap(next, mapId, room.id); } catch { return false; }
-		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo });
 		return session.switchConversation(next);
 	};
 	const restoreFocus = () => brand.current?.focus();
@@ -246,8 +242,18 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				}}
 				startOverDisabled={startOverDisabled}
 				onStartOver={() => {
-					const description = session?.startOverDescription();
-					if (!description) return;
+					if (!session) return;
+					const description = session.startOverDescription();
+					// Nothing would be lost. On a room the learner has not answered yet, Start over is the way
+					// back to the library, so it goes at once; on a blank Home there is nothing to start over.
+					if (!description) {
+						if (session.showsRoom() && !session.startOver()) {
+							setStartOverDescription('');
+							setNavigationError(true);
+							openDialog('start-over');
+						}
+						return;
+					}
 					setStartOverDescription(description);
 					openDialog('start-over');
 				}}
@@ -261,7 +267,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			<SettingsDialog
 				open={layer === 'settings'}
 				registered={session?.user.kind === 'registered'}
-				tutorChoice={session?.user.tutorChoice}
 				sound={session?.sound}
 				onClose={closeDialog}
 				onCloseFocus={() => settingsTrigger.current?.focus()}
@@ -302,7 +307,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					}}
 				>
 					<div className="start-over-content">
-						<DialogTitle>Start a new conversation?</DialogTitle>
+						<DialogTitle>Start a new topic?</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
 							Saved conversations are in History.
@@ -315,7 +320,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							<Button variant="secondary" id="start-over-confirm" onClick={() => {
 								if (!session?.startOver()) setNavigationError(true);
 							}}>
-								Start new conversation
+								Start new topic
 							</Button>
 						</div>
 					</div>
@@ -331,7 +336,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						setListedMap(id);
 						setLayer('map');
 					}}
-					onStart={start}
 				/>
 			)}
 			{session && (hasMap || listedMap) && (
@@ -344,6 +348,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						if (layer !== 'maps' && layer !== 'journal') restoreFocus();
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
+					onSwitch={mapsOn ? setListedMap : undefined}
 					onPractice={practice}
 					onWords={(roomId) => {
 						setJournalRoom(roomId);

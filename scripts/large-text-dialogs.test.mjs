@@ -120,7 +120,7 @@ async function dialogGeometry(page, warning) {
 	}
 	assert.equal(await page.locator('#start-over-dialog p').innerText(), warning);
 	assert.equal(await page.locator('.start-over-actions button').nth(0).innerText(), 'Keep this conversation');
-	assert.equal(await page.locator('#start-over-confirm').innerText(), 'Start new conversation');
+	assert.equal(await page.locator('#start-over-confirm').innerText(), 'Start new topic');
 	for (const selector of ['#start-over-dialog p', '.start-over-actions button:first-child', '#start-over-confirm']) {
 		await contained(page, selector, '#start-over-dialog');
 		if (selector.endsWith(' p')) {

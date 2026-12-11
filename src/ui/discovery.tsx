@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Poin
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
+import { roomCount } from '../learning/skill-map-view.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
 import { mapUseLimit } from '../learning/map-use.ts';
@@ -252,7 +253,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 									onClick={() => { if (!dragged.current) go('preview', topic); dragged.current = false; }}>
 									<span className="discovery-card-head">
 										<span className="discovery-field">{topic.field}</span>
-										<span className="discovery-ideas" id={`discovery-ideas-${topic.id}`}>{topic.rooms.length} ideas</span>
+										<span className="discovery-ideas" id={`discovery-ideas-${topic.id}`}>{roomCount(topic.rooms.length)}</span>
 									</span>
 									<span className="discovery-hook">{topic.hook}</span>
 									<span className="discovery-caption">{topic.course}</span>
@@ -278,7 +279,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			<section className="discovery discovery-preview" aria-labelledby="discovery-title">
 				{back}
 				<h1 id="discovery-title" ref={heading} tabIndex={-1}>{entry.hook}</h1>
-				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} ideas. By the end you can {lowerFirst(entry.goal)}.</p>
+				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
 				<Trail entry={entry} answers={answers} />
 				<p className="discovery-source">From {entry.source}</p>
 				<div className="discovery-actions">
@@ -375,7 +376,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					{reading ? 'Reading your answers…' : placementHeadline(entry.rooms.map((each) => each.title.replaceAll(' ', '\u00a0')), marks)}
 				</span>
 			</h1>
-			{!reading && <p className="discovery-lede">We start at {room.title}. Pick another idea to start there.</p>}
+			{!reading && <p className="discovery-lede">We start at {room.title}. Pick another room to start there.</p>}
 			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
@@ -402,12 +403,13 @@ type TrailProps = {
 	start?: number; onPick?: (index: number) => void;
 };
 
-/** The map's rooms in order. One list for every screen, so the map the learner previewed is the map
- * that clears as they answer and the map they pick a room on. */
+/** The map's rooms, goal on top and the first room at the foot, as on the rail and the map page, so a
+ * learner climbs the same way on every screen (map consolidation, 2026-12-11). One list for every screen,
+ * so the map the learner previewed is the map that clears as they answer and the map they pick a room on. */
 function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
 	const trail = (
 		<ol className="discovery-trail" aria-label={`The ${entry.topic} map`}>
-			{entry.rooms.map((room, index) => {
+			{entry.rooms.map((room, index) => ({ room, index })).reverse().map(({ room, index }) => {
 				const answer = answers[index];
 				const fog = fogFrom === undefined || answer ? undefined : index === fogFrom ? 'near' : 'far';
 				const content = (
@@ -426,7 +428,7 @@ function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
 				);
 				return (
 					<li key={room.id}>
-						{onPick && index === answers.length && <p className="discovery-divider">Not checked yet</p>}
+						{onPick && answers.length > 0 && index === answers.length - 1 && <p className="discovery-divider">You answered</p>}
 						{onPick
 							? (
 								<label className="discovery-room discovery-pick">

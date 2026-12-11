@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // After the learner presses Hint, the question the hint is for stays on screen above it. Before the fix
 // the question folded into "earlier steps" and only the hint showed (Fable dogfood 2026-12-06). The press
-// shows as an action, "You asked for a hint", not as words in the learner's name (#436).
+// shows as an action, "You asked for a hint", not as words in the learner's name (#436). No line sits
+// above the current turn: the earlier steps row already marks the break.
 import assert from 'node:assert/strict';
 import { send, waitForReply, journey } from '../learner.mjs';
 
@@ -27,6 +28,9 @@ await journey('hint-keeps-question', async ({ learner, record, shot }) => {
 	assert.ok(current.includes(question), 'the question stays in the current step after a hint');
 	assert.ok(!current.includes('Can I get a hint?'), 'the press is not shown as the learner\'s words');
 	assert.equal(await tab.locator('#active-turn .turn.you p.turn-action').innerText(), 'You asked for a hint');
+	// With earlier steps folded above, the "earlier steps" row marks the break; no line is drawn over the current turn.
+	assert.ok(await tab.getByRole('button', { name: /earlier step/ }).isVisible(), 'the earlier steps row shows');
+	assert.equal(await tab.locator('.active-node').evaluate((node) => getComputedStyle(node).borderTopWidth), '0px', 'no line above the current turn');
 	await tab.reload();
 	await waitForReply(tab, { after: 'You asked for a hint' });
 	assert.ok((await tab.locator('#active-turn').innerText()).includes(question), 'and after a reload');

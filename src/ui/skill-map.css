@@ -45,6 +45,134 @@
 	overflow-wrap: anywhere;
 }
 
+/* The title is the switcher's key: the map's name, with a small chevron that turns when the list is open. */
+.skill-map-switch {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	min-height: 44px;
+	max-width: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.skill-map-switch-title {
+	min-width: 0;
+}
+
+.skill-map-switch svg {
+	flex: none;
+	width: 1.1rem;
+	height: 1.1rem;
+	fill: none;
+	stroke: var(--muted);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transition: rotate 180ms var(--ease-out);
+}
+
+.skill-map-switch[aria-expanded='true'] svg {
+	rotate: 180deg;
+}
+
+.skill-map-switch:focus-visible,
+.skill-map-switch-map:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+/* The other maps, on their own row under the head: a hairline list, quiet beside the map itself. */
+.skill-map-switcher {
+	flex-basis: 100%;
+	display: flex;
+	flex-direction: column;
+	padding-top: 0.25rem;
+	border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+	animation: skill-map-switcher-in 180ms var(--ease-out);
+}
+
+.skill-map-switcher > p {
+	padding-block: 0.6rem;
+}
+
+.skill-map-switch-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.skill-map-switch-list li + li {
+	border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.skill-map-switch-map {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.25rem 1rem;
+	width: 100%;
+	min-height: 44px;
+	padding: 0.6rem 0;
+	border: 0;
+	background: transparent;
+	color: var(--ink);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.skill-map-switch-name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.skill-map-switch-map .skill-map-quiet {
+	font-size: 0.875rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.skill-map-switch:hover svg {
+		stroke: var(--ink);
+	}
+
+	.skill-map-switch-map:hover .skill-map-switch-name {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.25em;
+	}
+}
+
+@keyframes skill-map-switcher-in {
+	from {
+		opacity: 0;
+		translate: 0 -4px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skill-map-switcher {
+		animation-name: skill-map-switcher-fade;
+	}
+
+	.skill-map-switch svg {
+		transition: none;
+	}
+}
+
+@keyframes skill-map-switcher-fade {
+	from {
+		opacity: 0;
+	}
+}
+
 .skill-map-note,
 .skill-map-quiet {
 	margin: 0;
@@ -101,8 +229,10 @@
 }
 
 .skill-map-door {
+	fill: none;
 	stroke: color-mix(in srgb, var(--ink) 30%, transparent);
 	stroke-width: 1;
+	stroke-linecap: round;
 }
 
 .skill-map-door.is-fog {
@@ -286,13 +416,14 @@
 	box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--accent);
 }
 
+/* The room in play leads the page, above the drawing: the next step first (2026-12-11). */
 .skill-map-details {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: 0.6rem;
-	padding-top: 1.25rem;
-	border-top: 1px solid var(--rule);
+	padding-block: 0.5rem 1.25rem;
+	border-bottom: 1px solid var(--rule);
 }
 
 .skill-map-details p,
@@ -397,6 +528,41 @@
 	color: var(--tutor-help);
 }
 
+/* The learner's own words in the room: their writing is the text, the caption stays small (one map page, PR 5). */
+.skill-map-said {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	gap: 0.75rem;
+	padding-top: 1rem;
+}
+
+.skill-map-said figure {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	margin: 0;
+	padding: 0.85rem 1rem;
+	background: var(--paper-2);
+	border-radius: 6px;
+}
+
+.skill-map-said figcaption {
+	color: var(--quiet);
+	font-size: 0.8rem;
+}
+
+.skill-map-said blockquote {
+	margin: 0;
+	font-size: 0.95rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+#skill-map-words-due {
+	padding-top: 1rem;
+}
+
 /* The one action sits apart from the facts above it. */
 .skill-map-practice {
 	display: flex;
@@ -416,7 +582,6 @@
 	flex-wrap: wrap;
 	gap: 0.5rem 1.1rem;
 	margin: 0 0 0.5rem;
-	font-size: 0.8rem;
 	padding: 0;
 	list-style: none;
 	color: var(--muted);
@@ -429,9 +594,10 @@
 	gap: 0.4rem;
 }
 
+/* 16px, so a dashed ring (suggested later) and a dotted one (unexplored) still read as different at key size. */
 .skill-map-legend .skill-map-node {
-	width: 14px;
-	height: 14px;
+	width: 16px;
+	height: 16px;
 }
 
 .skill-map-legend [data-room='cleared'] .skill-map-node::after {
@@ -446,7 +612,7 @@
 .skill-map-legend [data-here] .skill-map-node::after {
 	content: '';
 	position: absolute;
-	inset: 3px;
+	inset: 3.5px;
 	border-radius: 50%;
 	background: var(--ink);
 }
@@ -481,5 +647,54 @@
 
 	.brand-mark[data-new-map] {
 		animation: none;
+	}
+}
+
+/* The page's foot: All your maps, then the map's own tools, one quiet key opening Rename and Archive in a row. */
+.skill-map-foot {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--rule);
+}
+
+.skill-map-foot .maps-news-row {
+	align-self: stretch;
+}
+
+.skill-map-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 0.25rem;
+}
+
+.skill-map-tool-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.5rem;
+	animation: skill-map-tools-in 160ms var(--ease-out) both;
+}
+
+@keyframes skill-map-tools-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skill-map-tool-row {
+		animation-name: skill-map-tools-fade;
+	}
+
+	@keyframes skill-map-tools-fade {
+		from {
+			opacity: 0;
+		}
 	}
 }

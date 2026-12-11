@@ -297,7 +297,7 @@
 	border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
-/* One map up close, or one library map before it is added. */
+/* One library map before it is added. */
 .maps-closeup {
 	display: flex;
 	flex-direction: column;
@@ -323,23 +323,6 @@
 	stroke-linejoin: round;
 }
 
-.maps-pager {
-	display: flex;
-	align-items: center;
-	gap: 0.25rem;
-	font-variant-numeric: tabular-nums;
-}
-
-.maps-icon {
-	width: 44px;
-	padding: 0;
-}
-
-.maps-closeup-cover {
-	width: min(13rem, 56vw);
-	border-radius: 1.5rem;
-}
-
 .maps-closeup-title {
 	margin: 0;
 	font-family: var(--font-serif);
@@ -353,27 +336,6 @@
 
 .maps-closeup-title:focus {
 	outline: none;
-}
-
-.maps-closeup-line {
-	max-width: 30rem;
-	color: var(--muted);
-	text-wrap: pretty;
-}
-
-.maps-closeup-actions .maps-action {
-	height: var(--key-h);
-	min-height: 44px;
-	padding-inline: 1.1rem;
-	font-size: var(--key-font);
-}
-
-.maps-closeup-actions,
-.maps-closeup-tools {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	gap: 0.5rem;
 }
 
 .maps-edit {

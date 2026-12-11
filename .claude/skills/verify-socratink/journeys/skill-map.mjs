@@ -94,7 +94,10 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 			await tab.locator('#menu-trigger').click();
 			await tab.locator('#map-trigger').click();
 			await tab.locator('#maps-dialog, #skill-map-dialog').first().waitFor();
-			if (await tab.locator('#skill-map-dialog').count()) await tab.locator('#skill-map-all').click();
+			if (await tab.locator('#skill-map-dialog').count()) {
+				await tab.locator('#skill-map-switch').click();
+				await tab.locator('#skill-map-all').click();
+			}
 			await maps.locator('#maps-list, #maps-empty').first().waitFor();
 			await tab.waitForTimeout(400);
 		};
@@ -176,9 +179,8 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 			[item.querySelector('.maps-title').textContent, item.querySelector('.maps-progress').textContent]));
 		await shot(tab, `${size}-6-your-maps`);
 		await assertAccessible(tab, `${size} your maps`);
-		// A cover opens the map up close; Open map opens the map page.
+		// A cover opens the map page itself (map consolidation, 2026-12-11).
 		await maps.getByRole('button', { name: /^Join two tables/ }).click();
-		await maps.getByRole('button', { name: 'Open map' }).click();
 		await dialog.locator('.skill-map-graph').waitFor();
 		await tab.waitForTimeout(400);
 		const listedTitle = await dialog.locator('h2').first().textContent();

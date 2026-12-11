@@ -28,6 +28,8 @@ type RoomView = {
 };
 
 export type MapView = {
+	/** The map's own conversation, which "Your maps" lists and renames (set by the map route). */
+	id?: string;
 	goal: string;
 	/** The learner's own name for the map, or its library topic (set by the map route). */
 	title?: string;
@@ -48,7 +50,7 @@ export type MapView = {
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
 	shape: MapShape; start?: StartRoom; archived?: true; library?: string };
 
-export type StartRoom = { id: string; title: string; canDo: string };
+type StartRoom = { id: string; title: string; canDo: string };
 
 export type DueRoom = { id: string; title: string; at: string };
 
@@ -129,7 +131,9 @@ export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 /** The room the map page opens on: a room due for a check before the room the learner is in, because
  * the spaced check is what the map is for when a learner comes back (critique 2026-12-06). */
 export function startRoom(view: MapView, now: number): string | undefined {
-	return dueRooms(view, now)[0]?.id ?? view.rooms.find((room) => room.here)?.id;
+	// A map with no answers yet has no room in play: it opens on its first open room, where the learner can begin.
+	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title);
+	return dueRooms(view, now)[0]?.id ?? view.rooms.find((room) => room.here)?.id ?? first?.id;
 }
 
 /** One line under the title. A room due for a check leads, because trying to recall beats rereading.
@@ -186,10 +190,24 @@ export function roomCount(count: number): string {
 	return `${count} ${count === 1 ? 'room' : 'rooms'}`;
 }
 
+/** A library map's preview rooms, top to bottom as on Home's trail and the map page: the goal on top, the rooms
+ * past the first few as one fogged count under it, then the first few with the first room at the foot, so the
+ * learner climbs the same way before they add the map as after (map consolidation, 2026-12-11). */
+export function previewRooms<Room extends { goal?: boolean }>(rooms: readonly Room[], shown = 3): { goal?: Room; hidden: number; first: Room[] } {
+	const rest = rooms.filter((room) => !room.goal);
+	return { goal: rooms.find((room) => room.goal), hidden: Math.max(0, rest.length - shown), first: rest.slice(0, shown).reverse() };
+}
+
 /** Every room ready to check across the learner's maps in use, the longest waiting first. */
 export function readyToCheck(maps: readonly MapListing[]): (DueRoom & { mapId: string; mapTitle: string })[] {
 	return maps.filter((map) => !map.archived).flatMap((map) => map.due.map((room) => ({ ...room, mapId: map.id, mapTitle: map.title })))
 		.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** The maps the map title's switcher offers: the learner's maps in use, without the one already open (map
+ * consolidation, 2026-12-11). Archived maps and the library stay on Your maps, one tap further. */
+export function otherMaps(maps: readonly MapListing[], openId: string | undefined): MapListing[] {
+	return maps.filter((map) => !map.archived && map.id !== openId);
 }
 
 /** "Your maps" in its three parts: maps in use, archived maps, and library maps the learner has no copy

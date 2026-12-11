@@ -15,14 +15,23 @@ const orbs = (props) => {
 test('maps on: one Map orb, in the same place with or without a map here', () => {
 	const withMap = orbs({ onMap() {}, onMaps() {}, onFeedback() {} });
 	const withoutMap = orbs({ onMaps() {}, onFeedback() {} });
-	assert.deepEqual(withMap, ['Start over', 'History', 'Map', 'Feedback']);
+	assert.deepEqual(withMap, ['History', 'Map', 'Feedback', 'New topic']);
 	assert.deepEqual(withoutMap, withMap);
 });
 
 test('maps off: no Map orb', () => {
-	assert.deepEqual(orbs({ onFeedback() {} }), ['Start over', 'History', 'Feedback']);
+	assert.deepEqual(orbs({ onFeedback() {} }), ['History', 'Feedback', 'New topic']);
 });
 
 test('a map here adds Journal last, so the other orbs keep their places', () => {
-	assert.deepEqual(orbs({ onMap() {}, onMaps() {}, onJournal() {}, onFeedback() {} }), ['Start over', 'History', 'Map', 'Feedback', 'Journal']);
+	assert.deepEqual(orbs({ onMap() {}, onMaps() {}, onJournal() {}, onFeedback() {} }), ['History', 'Map', 'Feedback', 'New topic', 'Journal']);
+});
+
+// Impeccable critique fix 4: Start over came first, so opening the menu put focus on the one orb that closes
+// the conversation. Learner journey: a learner opens the menu mid-conversation to reach History or the map.
+test('New topic comes after every everyday orb, never first', () => {
+	const names = orbs({ onMap() {}, onMaps() {}, onFeedback() {} });
+	assert.notEqual(names[0], 'New topic');
+	assert.equal(names.indexOf('New topic'), names.length - 1);
+	assert.equal(names.includes('Start over'), false);
 });

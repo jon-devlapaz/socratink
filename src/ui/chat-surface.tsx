@@ -235,7 +235,6 @@ export function mountChatSurface(options: Readonly<{
 
 	function syncTrail() {
 		const count = messages.childElementCount;
-		card.classList.toggle('has-trail', count > 0);
 		trailToggle.hidden = count === 0;
 		trailLabel.textContent = count === 1 ? '1 earlier step' : `${count} earlier steps`;
 		if (count === 0) {
@@ -555,6 +554,10 @@ export function mountChatSurface(options: Readonly<{
 		opensOnRoom: Boolean(mark),
 		hasConversation() {
 			return turns.length > 0 || requestState.kind !== 'idle';
+		},
+		/** A room begun from the library is on screen, answered or not. */
+		showsRoom() {
+			return Boolean(roomShown());
 		},
 		focusComposer() {
 			input.focus();

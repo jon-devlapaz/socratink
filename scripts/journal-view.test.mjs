@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
-import { journalView } from '../src/learning/journal-view.ts';
+import { journalView, roomWords } from '../src/learning/journal-view.ts';
 import { shareDraft, shareLinks } from '../src/learning/share.ts';
 import { learnerWordsFromHistory } from '../src/ui/chat-turns.ts';
 import { mountJournalRoute } from '../src/server/journal-route.ts';
@@ -191,7 +191,7 @@ test('GET :id/journal reads the words of the map\'s own and linked conversations
 });
 
 test('a cleared room offers its latest own answer to share, and an uncleared room offers none', () => {
-	const cleared = checksFor([{}, {}, {}, { hours: 14 }, { hours: 15, aided: true }]);
+	const cleared = checksFor([{}, {}, {}, { hours: 22 }, { hours: 23, aided: true }]);
 	assert.equal(mapView(map, cleared).rooms.find((each) => each.id === 'base-case').state, 'cleared');
 	assert.equal(room(journal(cleared, said(5)), 'base-case').share, 'answer 3', 'help-marked answers are never shared as their own words');
 	const open = checksFor([{}, {}]);
@@ -203,4 +203,18 @@ test('share links put the learner\'s text in a plain X or LinkedIn post, with no
 	assert.equal(links.x, 'https://x.com/intent/post?text=Base%20case%0A%0AIt%20stops%20%26%20returns');
 	assert.equal(links.linkedIn, 'https://www.linkedin.com/feed/?shareActive=true&text=Base%20case%0A%0AIt%20stops%20%26%20returns');
 	assert.equal(shareDraft('Base case', 'It stops.'), 'Base case, in my own words:\n\nIt stops.');
+});
+
+test('a room on the map shows the learner\'s latest words, or then and now, and none while a check is due', () => {
+	const one = checksFor([{ result: 'partial' }, { result: 'correct', hours: 2 }]);
+	assert.deepEqual(roomWords(journal(one, said(2), start + 3 * hour), 'base-case'), {
+		kind: 'shown', shown: [{ label: 'Latest', words: 'answer 1', at: new Date(start + 2 * hour).toISOString() }], more: true,
+	});
+	assert.equal(roomWords(journal(one, said(2), start + 3 * hour), 'call-stack'), undefined, 'a room with nothing written shows nothing');
+	const spaced = checksFor([{ result: 'partial' }, { result: 'correct', hours: 26 }]);
+	assert.deepEqual(roomWords(journal(spaced, said(2), start + 27 * hour), 'base-case').shown.map(({ label, words }) => [label, words]),
+		[['Then', 'answer 0'], ['Now', 'answer 1']]);
+	assert.equal(roomWords(journal(spaced, said(2), start + 27 * hour), 'base-case').more, false, 'both answers already show');
+	assert.deepEqual(roomWords(journal(checksFor([{ result: 'correct' }]), said(1), start + 25 * hour), 'base-case'), { kind: 'due' },
+		'a due room hides its words, so the learner tries from memory first');
 });

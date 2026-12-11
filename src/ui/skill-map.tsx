@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { dueRooms, evidenceCounts, evidenceSentence, mapSummary, mapTitle, names, startRoom, type MapView } from '../learning/skill-map-view.ts';
-import { fetchSkillMap } from './client/skill-map.ts';
+import { dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, type MapView } from '../learning/skill-map-view.ts';
+import { roomWords, type JournalView } from '../learning/journal-view.ts';
+import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
-import { layoutMap } from './skill-map-layout.ts';
+import { doorPath, layoutMap, legendKeys, type LegendKey } from './skill-map-layout.ts';
+import { MapSwitcher } from './map-switcher.tsx';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
@@ -15,22 +17,31 @@ const rowHeight = 112;
 type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void;
 	/** Opens the list of every map; set only while skill maps are on. */
 	onMaps?: () => void;
+	/** Opens another of the learner's maps on this page, from the title's switcher. */
+	onSwitch?: (id: string) => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
 	onPractice?: (map: MapView, room: Room) => Promise<boolean>;
-	/** Opens the learner's own words in this room (the journal, #395). */
-	onWords?: (roomId: string) => void };
+	/** Opens the learner's own words (the journal, #395): one room's, or every room's with no id. Set only while the journal is on. */
+	onWords?: (roomId?: string) => void };
 
-export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onPractice, onWords }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onSwitch, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
-				<SkillMapPage conversationId={conversationId} onClose={onClose} onMaps={onMaps} onPractice={onPractice} onWords={onWords} />
+			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
+				// Escape in the name field cancels the rename (the form handles it), and Escape with the map switcher
+				// open closes the switcher (it handles it), instead of closing the page.
+				onEscapeKeyDown={(event) => {
+					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher')) event.preventDefault();
+				}}>
+				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
+				<SkillMapPage key={conversationId} conversationId={conversationId} onClose={onClose} onMaps={onMaps} onSwitch={onSwitch}
+					onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onPractice' | 'onWords'>) {
+function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onSwitch' | 'onPractice' | 'onWords'>) {
 	const [state, setState] = useState<MapState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const [selected, setSelected] = useState<string>();
@@ -42,35 +53,161 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 		);
 		return () => { current = false; };
 	}, [conversationId, attempt]);
+	/** The learner's words, read beside the map so a room shows them in place. The map never waits on them. */
+	const [journal, setJournal] = useState<JournalView>();
+	const wordsOn = Boolean(onWords);
+	useEffect(() => {
+		if (!wordsOn) return;
+		let current = true;
+		void fetchJournal(conversationId).then((read) => { if (current) setJournal(read && read !== 'off' ? read : undefined); }, () => undefined);
+		return () => { current = false; };
+	}, [conversationId, attempt, wordsOn]);
 	const map = state.kind === 'loaded' ? state.map : undefined;
 	const chosen = map?.rooms.find((room) => room.id === (selected ?? startRoom(map, Date.now())));
+	const [news, setNews] = useState('');
+	/** Archiving is one tap, so the news line offers to take it back. */
+	const [undo, setUndo] = useState(false);
+	const [busy, setBusy] = useState(false);
+	/** The control that takes focus once a change lands, so a removed button never drops it on the page. */
+	const [focusTo, setFocusTo] = useState<string>();
+	useEffect(() => {
+		if (busy || !focusTo) return;
+		document.getElementById(focusTo)?.focus();
+		setFocusTo(undefined);
+	}, [busy, focusTo]);
+	/** One change at a time; the map is read again after it, so the page shows what the server kept. */
+	const change = async (work: () => Promise<void>, done: string, undoable = false, focus?: string) => {
+		if (busy) return;
+		setBusy(true);
+		try {
+			await work();
+			setNews(done);
+			setUndo(undoable);
+			setFocusTo(focus);
+			setAttempt((value) => value + 1);
+		} catch {
+			setNews('That did not save. Check your connection and try again.');
+			setUndo(false);
+		} finally {
+			setBusy(false);
+		}
+	};
+	const title = map ? mapTitle(map) : 'Your map';
+	const close = <Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>;
+	/** The room's details sit above the drawing, so a room tapped below brings them into view. */
+	const details = useRef<HTMLDivElement>(null);
+	const pick = (id: string) => {
+		setSelected(id);
+		const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		requestAnimationFrame(() => details.current?.scrollIntoView?.({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }));
+	};
 	return (
 		<div className="skill-map-page">
 			<div className="skill-map-head">
-				<DialogTitle>{map ? mapTitle(map) : 'Your map'}</DialogTitle>
-				<Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
+				{onMaps && onSwitch ? (
+					<MapSwitcher title={title} openId={map?.id} onMaps={onMaps}
+						onSwitch={(id) => { onSwitch(id); requestAnimationFrame(() => document.getElementById('skill-map-switch')?.focus()); }}>
+						{close}
+					</MapSwitcher>
+				) : (
+					<>
+						<DialogTitle>{title}</DialogTitle>
+						{close}
+					</>
+				)}
 			</div>
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
 				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
 					? 'Your map appears after the tutor learns where you stand.'
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
-			{map && <p className="skill-map-note">{map.course
-				? `Rooms from ${map.course}. They open as you answer.`
-				: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>}
-			{onMaps && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
 					Try again
 				</Button>
 			)}
+			{/* The next step first (Sal Khan lens review, 2026-12-11): the room and its Practice key, then the drawing. */}
+			{map && chosen && (
+				<div ref={details} className="skill-map-next">
+					<RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} journal={journal} />
+				</div>
+			)}
 			{map && (
 				<>
-					<MapGraph map={map} selected={chosen?.id} onSelect={setSelected} />
-					<Legend />
-					{chosen && <RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} />}
+					<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
+					<Legend map={map} />
+					<p className="skill-map-note">{map.course
+						? `Rooms from ${map.course}. They open as you answer.`
+						: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>
 				</>
+			)}
+			{/* The page's foot: other maps when the title cannot switch, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
+			<div className="skill-map-foot">
+				{onMaps && !onSwitch && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
+				{onWords && journal && (journal.rooms.length > 0 || journal.other.length > 0) && (
+					<button type="button" className="skill-map-all" id="skill-map-journal" onClick={() => onWords()}>All your words</button>
+				)}
+				{map?.id && (
+					<MapTools title={title} busy={busy}
+						onRename={(name) => void change(() => updateMap(map.id!, { title: name }), 'Name saved.')}
+						onArchive={() => void change(() => updateMap(map.id!, { archived: true }), `${title} moved to Archived. Your answers are kept.`, true, 'skill-map-undo')} />
+				)}
+				<div className="maps-news-row">
+					<p id="skill-map-news" className="maps-news" role="status">{news}</p>
+					{undo && map?.id && (
+						<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
+							onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back on your shelf.`, false, 'skill-map-tools')}>
+							Undo
+						</Button>
+					)}
+				</div>
+			</div>
+		</div>
+	);
+}
+
+/** Rename and Archive, behind one quiet key so the map stays the page's subject. Archiving deletes nothing. */
+function MapTools({ title, busy, onRename, onArchive }: { title: string; busy: boolean; onRename: (name: string) => void; onArchive: () => void }) {
+	const [open, setOpen] = useState(false);
+	const [renaming, setRenaming] = useState(false);
+	const renameButton = useRef<HTMLButtonElement>(null);
+	const refocus = useRef(false);
+	useEffect(() => {
+		if (!renaming && refocus.current) renameButton.current?.focus();
+		refocus.current = false;
+	}, [renaming]);
+	const stopRenaming = () => { refocus.current = true; setRenaming(false); };
+	const rename = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		const name = new FormData(event.currentTarget).get('title');
+		onRename(typeof name === 'string' ? name : '');
+		stopRenaming();
+	};
+	return (
+		<div className="skill-map-tools">
+			<Button type="button" variant="ghost" className="maps-manage" id="skill-map-tools" aria-expanded={open} aria-controls="skill-map-tool-row"
+				onClick={() => { setOpen((value) => !value); setRenaming(false); }}>
+				Manage map
+			</Button>
+			{open && (
+				<div id="skill-map-tool-row" className="skill-map-tool-row">
+					{renaming ? (
+						// Escape leaves the name as it was, and keeps the page open.
+						<form className="maps-edit" onSubmit={rename} onKeyDown={(event) => { if (event.key === 'Escape') stopRenaming(); }}>
+							<label htmlFor="skill-map-name" className="sr-only">Name</label>
+							<div className="maps-edit-row">
+								<input id="skill-map-name" name="title" className="maps-name" defaultValue={title} maxLength={mapNameLimit} autoComplete="off" autoFocus />
+								<Button type="submit" variant="secondary" className="maps-action" disabled={busy}>Save</Button>
+							</div>
+						</form>
+					) : (
+						<>
+							<Button ref={renameButton} type="button" variant="ghost" className="maps-manage" onClick={() => setRenaming(true)}>Rename</Button>
+							<Button type="button" variant="ghost" className="maps-manage" disabled={busy} onClick={() => { setOpen(false); onArchive(); }}>Archive</Button>
+						</>
+					)}
+				</div>
 			)}
 		</div>
 	);
@@ -82,23 +219,17 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
 	const y = (row: number) => row * rowHeight + 28;
 	const height = layout.rows * rowHeight;
-	const graph = useRef<HTMLDivElement>(null);
 	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
-	// The map opens at its goal, so on a short screen "You are here" sat below the fold (UX dogfood item 8).
-	// Bring the room it opens on into view once, without motion: opening the map is the learner's own action.
-	useEffect(() => {
-		const here = graph.current?.querySelector<HTMLElement>('[data-due]') ?? graph.current?.querySelector<HTMLElement>('[data-here]');
-		const box = here?.getBoundingClientRect();
-		if (here && box && (box.top < 0 || box.bottom > window.innerHeight)) here.scrollIntoView?.({ block: 'center' });
-	}, []);
+	// The map used to open scrolled down to "You are here" (UX dogfood item 8). The room it opens on now leads
+	// the page, above the drawing (2026-12-11), so the page opens at its top.
 	return (
-		<div className="skill-map-graph" ref={graph} style={{ height }}>
+		<div className="skill-map-graph" style={{ height }}>
 			<svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
-				{map.doors.map((door) => {
+				{drawOrder(map.doors.map((door) => ({ door, kind: doorKind(byId.get(door.from)!, byId.get(door.to)!) }))).map(({ door, kind }) => {
 					const from = at.get(door.from)!;
 					const to = at.get(door.to)!;
-					return <line key={`${door.from}>${door.to}`} className={`skill-map-door ${doorKind(byId.get(door.from)!, byId.get(door.to)!)}`}
-						x1={from.x} y1={y(from.row)} x2={to.x} y2={y(to.row)} vectorEffect="non-scaling-stroke" />;
+					return <path key={`${door.from}>${door.to}`} className={`skill-map-door ${kind}`}
+						d={doorPath({ x: from.x, y: y(from.row) }, { x: to.x, y: y(to.row) })} vectorEffect="non-scaling-stroke" />;
 				})}
 			</svg>
 			<ol aria-label="Rooms, goal first">
@@ -142,6 +273,12 @@ function doorKind(from: Room, to: Room): string {
 	return '';
 }
 
+/** Faint doors first, so where curves share a stretch the trail and the open doors draw on top. */
+function drawOrder<T extends { kind: string }>(doors: T[]): T[] {
+	const rank = (kind: string) => (kind === 'is-trail' || kind === 'is-open' ? 1 : 0);
+	return [...doors].sort((a, b) => rank(a.kind) - rank(b.kind));
+}
+
 /** The room the learner is in is never also "suggested later": the tutor is already there. */
 /** Starts with the words the node shows, in the same order, so a voice user can say what they see. */
 export function roomLabel(room: Room, due = false): string {
@@ -151,8 +288,8 @@ export function roomLabel(room: Room, due = false): string {
 		.filter(Boolean).join(', ');
 }
 
-export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'];
-	onWords?: SkillMapProps['onWords'] }) {
+export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'];
+	onWords?: SkillMapProps['onWords']; journal?: JournalView }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const due = dueRooms(map, Date.now()).includes(room);
 	const needs = map.doors.filter((door) => door.to === room.id)
@@ -161,7 +298,9 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 	const after = !room.here && (room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0);
 	const marks = room.marks ?? [];
 	const canPractice = Boolean(onPractice) && (room.state !== 'cleared' || due);
-	const words = Boolean(onWords) && marks.length > 0;
+	const said = journal && roomWords(journal, room.id);
+	const words = Boolean(onWords) && marks.length > 0 && said?.kind !== 'due'
+		&& (said?.kind !== 'shown' || said.more || room.state === 'cleared');
 	return (
 		<section className="skill-map-details" aria-live="polite" data-room={room.state}>
 			<p className="skill-map-kicker" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</p>
@@ -200,6 +339,7 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 					</div>
 				)}
 			</dl>
+			{said && <RoomWordsShown said={said} />}
 			{(canPractice || words) && (
 				<div className="skill-map-practice">
 					{canPractice && (
@@ -211,13 +351,28 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 						</Button>
 					)}
 					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
-						{room.state === 'cleared' ? 'Your words and share' : 'Your words'}</button>}
+						{room.state === 'cleared' ? 'Your words and share' : said?.kind === 'shown' ? 'All your words here' : 'Your words'}</button>}
 					{canPractice && <p className="skill-map-quiet">{practice === 'failed'
 						? 'The room could not open. Check your connection and try again.'
 						: 'New conversation. It counts on this map.'}</p>}
 				</div>
 			)}
 		</section>
+	);
+}
+
+/** The learner's own words in the room, in place: their writing is the text, the label stays small. */
+function RoomWordsShown({ said }: { said: NonNullable<ReturnType<typeof roomWords>> }) {
+	if (said.kind === 'due') return <p className="skill-map-quiet" id="skill-map-words-due">Try this room from memory first. Your words here show again after.</p>;
+	return (
+		<div className="skill-map-said" id="skill-map-said" role="group" aria-label="Your words in this room">
+			{said.shown.map(({ label, words, at }) => (
+				<figure key={label}>
+					<figcaption>{label === 'Latest' ? 'Your latest words' : label}{at && <> · <time dateTime={at}>{usedLabel(at)}</time></>}</figcaption>
+					<blockquote>{words}</blockquote>
+				</figure>
+			))}
+		</div>
 	);
 }
 
@@ -233,17 +388,23 @@ function nextLabel(at: string, now = new Date()): string {
 		: next.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function Legend() {
+const legendMark: Record<LegendKey, ReactNode> = {
+	here: <li key="here" data-room="open" data-here><span className="skill-map-node" />Here</li>,
+	due: <li key="due" data-room="open" data-due><span className="skill-map-node" />Ready to check</li>,
+	open: <li key="open" data-room="open"><span className="skill-map-node" />Open door</li>,
+	cleared: <li key="cleared" data-room="cleared"><span className="skill-map-node" />Cleared</li>,
+	later: <li key="later" data-room="later"><span className="skill-map-node" />Suggested later</li>,
+	fogged: <li key="fogged" data-room="fogged"><span className="skill-map-node" />Unexplored</li>,
+	help: <li key="help"><span className="skill-map-help" />Had help</li>,
+	trail: <li key="trail"><span className="skill-map-trail" />Your trail</li>,
+};
+
+/** A key for the marks this map draws, and no others. */
+function Legend({ map }: { map: MapView }) {
+	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
 	return (
 		<ul className="skill-map-legend" aria-hidden="true">
-			<li data-room="cleared"><span className="skill-map-node" />Cleared</li>
-			<li data-room="open" data-here><span className="skill-map-node" />Here</li>
-			<li data-room="open" data-due><span className="skill-map-node" />Ready to check</li>
-			<li data-room="open"><span className="skill-map-node" />Open door</li>
-			<li data-room="later"><span className="skill-map-node" />Suggested later</li>
-			<li data-room="fogged"><span className="skill-map-node" />Unexplored</li>
-			<li><span className="skill-map-help" />Had help</li>
-			<li><span className="skill-map-trail" />Your trail</li>
+			{legendKeys(map, due).map((key) => legendMark[key])}
 		</ul>
 	);
 }
