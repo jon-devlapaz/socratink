@@ -2,6 +2,7 @@ import { curatedAtHome, isCurated } from '../learning/curated-maps.ts';
 import type { Hono } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
+import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
 import { mapNameLimit, mapView } from '../learning/skill-map-view.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
@@ -75,14 +76,19 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		return c.json({ map: { ...mapView(map, checks, here), id: home, ...(title && { title }), ...(library && { course: library.course }) } });
 	});
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
+	// `use`, optional, is where the learner said they will use the map: kept on the map for every room's tutor.
 	app.post('/:id/map/link', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		if (!store) return c.json({ error: { type: 'off', message: 'Skill maps are off.' } }, 404);
 		const id = c.req.param('id');
 		const owner = userIdFromConversationId(id);
-		const body = await c.req.json().catch(() => undefined) as { from?: unknown; roomId?: unknown } | undefined;
+		const body = await c.req.json().catch(() => undefined) as { from?: unknown; roomId?: unknown; use?: unknown } | undefined;
 		const from = typeof body?.from === 'string' ? body.from : undefined;
 		const roomId = typeof body?.roomId === 'string' ? body.roomId : undefined;
+		const use = cleanMapUse(body?.use);
+		if (body?.use !== undefined && !use && (typeof body.use !== 'string' || body.use.trim())) {
+			return c.json({ error: { type: 'invalid', message: `Say where you will use it in up to ${mapUseLimit} characters.` } }, 400);
+		}
 		// The session check covered `:id`; the map's conversation must be the same learner's, or a guest alias's.
 		if (!owner || !from || !roomId || from === id || !conversationBelongsToUser(from, owner, await aliasesOf(owner))) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
@@ -96,6 +102,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		if (await store.latestMap(id, [owner]) || !await store.linkMap(id, home, roomId)) {
 			return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
 		}
+		if (use) await store.saveMapUse(home, use);
 		return c.json({ linked: true });
 	});
 }
