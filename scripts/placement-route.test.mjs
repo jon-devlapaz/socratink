@@ -9,7 +9,7 @@ import { mapView } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { mountLibraryRoute, mountPlacementRoute } from '../src/server/placement-route.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
-import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { createSqliteSkillMapStore, mapUseFor } from '../src/server/skill-map-store.ts';
 
 // Failure cases: placement is left to the tutor; an answer is graded by a model other than the
 // conversation's own; a failed or slow grade blocks the learner or is stored as wrong; a placement
@@ -114,6 +114,22 @@ test('"Start at the beginning" saves the map with no check, and "Begin with" ope
 	const again = await store.latestMap(home, [owner]);
 	await post(home, {});
 	assert.deepEqual(await store.latestMap(home, [owner]), again, 'saving twice keeps one version');
+});
+
+// LearnVector idea (2026-12-11): the learner says once where they will use a map, and every room's tutor reads it.
+test('"Begin with" keeps where the learner will use the map, for every conversation of that map', async (t) => {
+	const { store, post } = await open(t, async () => '{"result":"correct"}');
+	await post(home, {});
+	assert.equal((await post(`${owner}:blank`, { from: home, roomId: first.id, use: '   ' }, 'map/link')).status, 200, 'a blank use is no use');
+	assert.equal(await mapUseFor(store, `${owner}:blank`), undefined);
+	assert.equal((await post(`${owner}:long`, { from: home, roomId: first.id, use: 'x'.repeat(201) }, 'map/link')).status, 400);
+	assert.equal((await post(`${owner}:odd`, { from: home, roomId: first.id, use: 7 }, 'map/link')).status, 400);
+	assert.equal((await post(`${owner}:begin`, { from: home, roomId: second.id, use: '  Pricing at\n my bakery ' }, 'map/link')).status, 200);
+	assert.equal(await store.mapUse(home, [owner]), 'Pricing at my bakery', 'kept on the map, as one plain line');
+	assert.equal(await mapUseFor(store, `${owner}:begin`), 'Pricing at my bakery');
+	assert.equal((await post(`${owner}:later`, { from: `${owner}:begin`, roomId: third.id }, 'map/link')).status, 200);
+	assert.equal(await mapUseFor(store, `${owner}:later`), 'Pricing at my bakery', 'a later room of the same map reads it too');
+	assert.equal(await mapUseFor(store, `${owner}:other`), undefined, 'a conversation of no map reads none');
 });
 
 test('the map of a begun conversation says the learner is in the room they chose, until they answer in it', async (t) => {

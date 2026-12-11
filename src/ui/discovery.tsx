@@ -4,6 +4,7 @@ import { InkKey } from './ink-key.tsx';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
+import { mapUseLimit } from '../learning/map-use.ts';
 import { readBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { sendPlacement } from './client/discovery.ts';
 
@@ -15,7 +16,7 @@ import { sendPlacement } from './client/discovery.ts';
  * other topic. Shown only while the conversation is empty (discovery.css). */
 
 type Room = LibraryEntry['rooms'][number];
-type Screen = 'library' | 'preview' | 'place' | 'result';
+type Screen = 'library' | 'preview' | 'place' | 'use' | 'result';
 /** `said` is empty when the learner pressed "I don't know yet". */
 type Answer = { said: string; mark: PlacementMark | 'pending' };
 
@@ -23,8 +24,9 @@ type DiscoveryProps = {
 	library: LibraryEntry[];
 	userId: string;
 	/** Opens a conversation on the room. False when it could not open, so the page can say so. */
-	/** `said` is the learner's own placement answer for that room: '' when they said they did not know yet. */
-	onBegin: (entry: LibraryEntry, room: Room, said?: string) => Promise<boolean>;
+	/** `said` is the learner's own placement answer for that room: '' when they said they did not know yet.
+	 * `use` is where they said they will use the map, when they said. */
+	onBegin: (entry: LibraryEntry, room: Room, said?: string, use?: string) => Promise<boolean>;
 };
 
 /** Long enough to watch the room clear and the words land (fog 420ms), short enough not to wait. */
@@ -62,6 +64,8 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const [entry, setEntry] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!);
 	const [answers, setAnswers] = useState<Answer[]>([]);
 	const [draft, setDraft] = useState('');
+	/** Where the learner will use this map: one optional line on the result screen, kept with the map (map-use.ts). */
+	const [use, setUse] = useState('');
 	/** The answer just sent is landing on its room; the next question waits for it. */
 	const [lifting, setLifting] = useState(false);
 	const [picked, setPicked] = useState<number>();
@@ -109,7 +113,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		heading.current?.closest('.conversation-layout')?.scrollTo({ top: 0 });
 		// Flipping to another question keeps focus on the button pressed; coming back lands on Start.
 		if (screen === 'library') { if (!flipping.current) document.getElementById(`discovery-topic-${entry.id}`)?.focus({ preventScroll: true }); flipping.current = false; }
-		else if (screen === 'place') field.current?.focus({ preventScroll: true });
+		else if (screen === 'place' || screen === 'use') field.current?.focus({ preventScroll: true });
 		else heading.current?.focus({ preventScroll: true });
 	}, [screen, entry]);
 
@@ -133,6 +137,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			run.current += 1;
 			setAnswers([]);
 			setDraft('');
+			setUse('');
 		}
 		setEntry(topic);
 		setLifting(false);
@@ -157,7 +162,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		});
 		hold.current = setTimeout(() => {
 			setLifting(false);
-			if (index + 1 >= entry.questions.length) setScreen('result');
+			if (index + 1 >= entry.questions.length) setScreen('use');
 			// Answers stack up under the trail, so on a short screen the next writing field can fall below the fold.
 			else requestAnimationFrame(() => { const page = field.current?.closest('.conversation-layout'); page?.scrollTo({ top: page.scrollHeight }); });
 		}, holdMs);
@@ -325,6 +330,38 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		);
 	}
 
+	// One optional question after placement, in the same form: where the learner will use this map (map-use.ts).
+	if (screen === 'use') {
+		return (
+			<section className="discovery discovery-place" aria-labelledby="discovery-title">
+				{back}
+				<h1 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-context">{entry.hook}</h1>
+				<Trail entry={entry} answers={answers} />
+				<form className="discovery-ask" onSubmit={(event) => { event.preventDefault(); go('result'); }}>
+					<p className="discovery-question" id="discovery-question">Where will you use this?</p>
+					<div className="discovery-answer">
+						<label className="sr-only" htmlFor="discovery-answer">Where you will use it</label>
+						<textarea ref={field} id="discovery-answer" name="use" rows={2} autoComplete="off" placeholder="Your job, a class, a project"
+							maxLength={mapUseLimit} aria-describedby="discovery-question discovery-use-note" value={use}
+							onChange={(event) => setUse(event.target.value)}
+							onKeyDown={(event) => {
+								if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) event.currentTarget.form?.requestSubmit();
+							}} />
+						<div className="discovery-answer-actions">
+							<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => { setUse(''); go('result'); }}>Skip</Button>
+							<div className="composer-send">
+								<Button size="icon" type="submit" aria-label="Send" disabled={!use.trim()} data-empty={use.trim() ? undefined : ''}>
+									{sendIcon}
+								</Button>
+							</div>
+						</div>
+					</div>
+					<p className="discovery-note discovery-use-note" id="discovery-use-note">Optional. Socratink sets its examples there.</p>
+				</form>
+			</section>
+		);
+	}
+
 	const reading = answers.some((answer) => answer.mark === 'pending');
 	const marks = answers.map((answer) => answer.mark as PlacementMark);
 	const start = picked ?? suggestedStart(reading ? [] : marks, entry.rooms.length);
@@ -345,7 +382,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					<InkKey pendingLabel="Opening" successLabel="Open"
 						onAction={async () => {
 							setBegin('starting');
-							const opened = await onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said);
+							const opened = await onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said, use.trim() || undefined);
 							if (!opened) { setBegin('failed'); throw new Error('not opened'); }
 						}}>
 						{`Begin with ${room.title}`}

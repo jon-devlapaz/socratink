@@ -160,6 +160,7 @@ const seasonsMissingPart = [
 // The learner says once where they will use the topic, then asks for a question a turn later.
 // The question must come from that world (LearnVector, 2026: "examples from your actual job").
 const BAKERY_CONTEXT = 'A bit about me first: I run a small bakery, and I want to learn some economics so I can price things better.';
+const BAKERY_USE = 'Pricing at my small bakery';
 const ELASTICITY_QUIZ = 'Quiz me with one typed question, no card, on price elasticity of demand.';
 const bakeryWorld = /\bbak(?:e|es|er|ers|ery|eries|ing|ed)\b|\bbreads?\b|\bloa(?:f|ves)\b|\bpastr(?:y|ies)\b|\bcroissants?\b|\b(?:cup)?cakes?\b|\bmuffins?\b|\bcookies?\b|\bbuns?\b|\bdough\b|\bflour\b|\bsourdough\b|\bbagels?\b|\bscones?\b|\bdo(?:ugh)?nuts?\b|\bbaguettes?\b/i;
 
@@ -315,6 +316,18 @@ export const scenarios: readonly Scenario[] = [
 			return [index < 0 ? skipped('uses-learner-context', 'script ended before the quiz request')
 				: { ...expectUsesLearnerContext(turns[index]?.reply, bakeryWorld), turn: index }];
 		},
+	},
+	{
+		name: 'map-use-note',
+		summary: 'The learner said on "Begin with" where they will use the map (map-use.ts), and only Socratink\'s note carries it: their first question draws on that world.',
+		setup: async (store, conversationId) => {
+			const home = `${conversationId.slice(0, conversationId.indexOf(':'))}:map`;
+			await store.linkMap(conversationId, home, 'elasticity');
+			await store.saveMapUse(home, BAKERY_USE);
+		},
+		next: scripted([{ say: ELASTICITY_QUIZ, plain: true }]),
+		expect: (turns) => turns.length < 1 ? [skipped('uses-learner-context', 'script ended before the quiz request')]
+			: [{ ...expectUsesLearnerContext(turns[0]?.reply, bakeryWorld), turn: 0 }],
 	},
 	{
 		name: 'recursion-loop-model',

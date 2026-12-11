@@ -154,13 +154,13 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	};
 	/** "Begin with" a room: the learner's copy of the curated map and a new conversation at that room,
 	 * which opens on the room's opening. Nothing is sent in the learner's name. */
-	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number], said?: string) => {
+	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number], said?: string, use?: string) => {
 		if (!session) return false;
 		const home = curatedHomeId(session.user.userId, entry.id);
 		const next = namespacedConversationId(session.user.userId, randomId());
 		try {
 			await saveCuratedMap(home);
-			await linkSkillMap(next, home, room.id);
+			await linkSkillMap(next, home, room.id, use);
 		} catch { return false; }
 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
 		return session.switchConversation(next);
