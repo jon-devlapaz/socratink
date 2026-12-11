@@ -447,3 +447,47 @@ describe('deriveMap: room states', () => {
 		assert.deepEqual(state.trail.map((visit) => visit.roomId), ['base-case']);
 	});
 });
+
+describe('deriveMap: what is left to clear a room', () => {
+	const toClear = (checks, id = 'base-case', overrides = {}) => room(deriveMap(map(overrides), checks, []), id).toClear;
+	const steps = (state) => state.steps.map(({ step, done }) => `${step}${done ? '' : ' (not yet)'}`);
+
+	it('names the rules that clear a room, met or not, and is absent once the room clears', () => {
+		assert.deepEqual(steps(toClear([])), ['own (not yet)', 'recall (not yet)', 'laterDay (not yet)']);
+		assert.deepEqual(steps(toClear([check('base-case', 1, { aided: true })])), ['own (not yet)', 'recall (not yet)', 'laterDay (not yet)'],
+			'an answer with help meets no rule');
+		assert.deepEqual(steps(toClear([check('base-case', 1, { kind: 'apply', unprompted: false })])), ['own', 'recall (not yet)', 'laterDay (not yet)']);
+		const sameDay = [check('base-case', 1), { ...check('base-case', 2), at: new Date(Date.UTC(2026, 10, 30, 5)).toISOString() }];
+		assert.deepEqual(steps(toClear(sameDay)), ['own', 'recall', 'laterDay (not yet)'], 'two answers in one sitting are not a later day');
+		assert.equal(toClear([check('base-case', 1), check('base-case', 2), check('base-case', 3), check('base-case', 4)]), undefined);
+	});
+
+	it('with every rule met, counts the right answers left: each raises the room one step', () => {
+		assert.deepEqual(toClear([check('base-case', 1), check('base-case', 2)]),
+			{ steps: [{ step: 'own', done: true }, { step: 'recall', done: true }, { step: 'laterDay', done: true }], answersLeft: 2 });
+		assert.equal(toClear([check('base-case', 1), check('base-case', 2), check('base-case', 3)]).answersLeft, 1);
+		assert.deepEqual(steps(toClear([check('base-case', 1, { kind: 'placement' })])), ['own (not yet)', 'recall (not yet)', 'laterDay (not yet)'],
+			'a placement sets a start, and meets no rule');
+	});
+
+	it('a failed review without help starts the rules again, as it does the counting', () => {
+		const missed = [check('base-case', 1), check('base-case', 2), check('base-case', 3, { result: 'wrong' })];
+		assert.deepEqual(steps(toClear(missed)), ['own (not yet)', 'recall (not yet)', 'laterDay (not yet)']);
+	});
+
+	it('a room with its answers, behind an uncleared door, waits on the rooms before it', () => {
+		const early = [1, 2, 3, 4].map((turn) => check('recursive-step', turn, { early: true }));
+		assert.equal(toClear(early, 'recursive-step').waitsOnDoors, true);
+	});
+
+	it('a target of 5 adds defending and teaching it back', () => {
+		assert.deepEqual(steps(toClear([check('base-case', 1, { kind: 'defend' })], 'base-case', { targetLevel: 5 })),
+			['own', 'recall', 'laterDay (not yet)', 'defend', 'teach (not yet)']);
+	});
+
+	it('the goal room counts its final check: one right answer for each room', () => {
+		const final = (turn, covers, fields = {}) => check('write-recursion', turn, { kind: 'final', covers, ...fields });
+		assert.deepEqual(toClear([], 'write-recursion'), { finals: { right: 0, of: 4 } });
+		assert.deepEqual(toClear([final(1, 'base-case'), final(2, 'call-stack', { result: 'wrong' })], 'write-recursion'), { finals: { right: 1, of: 4 } });
+	});
+});
