@@ -189,19 +189,20 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	background: radial-gradient(circle, var(--quiet) 0.6px, transparent 1px) center top / 3px 5px repeat-y;
 }
 
-/* Walked: once a room has an answer, its stretch of path inks in toward the next room. */
+/* Walked: the goal is on top, so once a room has an answer, the stretch of path above it inks in,
+ * climbing toward the next room. */
 .discovery-trail > li:not(:last-child) > .discovery-room::after {
 	background: var(--ink);
-	transform-origin: top;
+	transform-origin: bottom;
 	scale: 1 0;
 	transition: scale 420ms var(--ease-out);
 }
 
-.discovery-trail > li:not(:last-child) > .discovery-room:has([data-mark])::after {
+.discovery-trail > li:not(:last-child):has(+ li [data-mark]) > .discovery-room::after {
 	scale: 1 1;
 }
 
-/* The answered stretch ends where "Not checked yet" begins; the path does not run through words. */
+/* The path breaks where "You answered" begins; it does not run through words. */
 .discovery-trail > li:has(+ li > .discovery-divider) > .discovery-room::before,
 .discovery-trail > li:has(+ li > .discovery-divider) > .discovery-room::after {
 	content: none;
