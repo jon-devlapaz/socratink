@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
-import { fetchSkillMap, updateMap } from './client/skill-map.ts';
+import { roomWords, type JournalView } from '../learning/journal-view.ts';
+import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
 import { doorPath, layoutMap, legendKeys, type LegendKey } from './skill-map-layout.ts';
 import { MapSwitcher } from './map-switcher.tsx';
@@ -20,8 +21,8 @@ type SkillMapProps = { open: boolean; conversationId: string; onClose: () => voi
 	onSwitch?: (id: string) => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
 	onPractice?: (map: MapView, room: Room) => Promise<boolean>;
-	/** Opens the learner's own words in this room (the journal, #395). */
-	onWords?: (roomId: string) => void };
+	/** Opens the learner's own words (the journal, #395): one room's, or every room's with no id. Set only while the journal is on. */
+	onWords?: (roomId?: string) => void };
 
 export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onSwitch, onPractice, onWords }: SkillMapProps) {
 	return (
@@ -52,6 +53,15 @@ function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onPractice, o
 		);
 		return () => { current = false; };
 	}, [conversationId, attempt]);
+	/** The learner's words, read beside the map so a room shows them in place. The map never waits on them. */
+	const [journal, setJournal] = useState<JournalView>();
+	const wordsOn = Boolean(onWords);
+	useEffect(() => {
+		if (!wordsOn) return;
+		let current = true;
+		void fetchJournal(conversationId).then((read) => { if (current) setJournal(read && read !== 'off' ? read : undefined); }, () => undefined);
+		return () => { current = false; };
+	}, [conversationId, attempt, wordsOn]);
 	const map = state.kind === 'loaded' ? state.map : undefined;
 	const chosen = map?.rooms.find((room) => room.id === (selected ?? startRoom(map, Date.now())));
 	const [news, setNews] = useState('');
@@ -120,7 +130,7 @@ function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onPractice, o
 			{/* The next step first (Sal Khan lens review, 2026-12-11): the room and its Practice key, then the drawing. */}
 			{map && chosen && (
 				<div ref={details} className="skill-map-next">
-					<RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} />
+					<RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} journal={journal} />
 				</div>
 			)}
 			{map && (
@@ -135,6 +145,9 @@ function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onPractice, o
 			{/* The page's foot: other maps when the title cannot switch, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
 			<div className="skill-map-foot">
 				{onMaps && !onSwitch && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
+				{onWords && journal && (journal.rooms.length > 0 || journal.other.length > 0) && (
+					<button type="button" className="skill-map-all" id="skill-map-journal" onClick={() => onWords()}>All your words</button>
+				)}
 				{map?.id && (
 					<MapTools title={title} busy={busy}
 						onRename={(name) => void change(() => updateMap(map.id!, { title: name }), 'Name saved.')}
@@ -275,8 +288,8 @@ export function roomLabel(room: Room, due = false): string {
 		.filter(Boolean).join(', ');
 }
 
-export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'];
-	onWords?: SkillMapProps['onWords'] }) {
+export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'];
+	onWords?: SkillMapProps['onWords']; journal?: JournalView }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const due = dueRooms(map, Date.now()).includes(room);
 	const needs = map.doors.filter((door) => door.to === room.id)
@@ -285,7 +298,9 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 	const after = !room.here && (room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0);
 	const marks = room.marks ?? [];
 	const canPractice = Boolean(onPractice) && (room.state !== 'cleared' || due);
-	const words = Boolean(onWords) && marks.length > 0;
+	const said = journal && roomWords(journal, room.id);
+	const words = Boolean(onWords) && marks.length > 0 && said?.kind !== 'due'
+		&& (said?.kind !== 'shown' || said.more || room.state === 'cleared');
 	// The goal's final check starts once every other room is cleared: until then "Comes after" says so.
 	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
 	return (
@@ -344,6 +359,7 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 					</div>
 				)}
 			</dl>
+			{said && <RoomWordsShown said={said} />}
 			{(canPractice || words) && (
 				<div className="skill-map-practice">
 					{canPractice && (
@@ -355,13 +371,28 @@ export function RoomDetails({ map, room, onPractice, onWords }: { map: MapView; 
 						</Button>
 					)}
 					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
-						{room.state === 'cleared' ? 'Your words and share' : 'Your words'}</button>}
+						{room.state === 'cleared' ? 'Your words and share' : said?.kind === 'shown' ? 'All your words here' : 'Your words'}</button>}
 					{canPractice && <p className="skill-map-quiet">{practice === 'failed'
 						? 'The room could not open. Check your connection and try again.'
 						: 'New conversation. It counts on this map.'}</p>}
 				</div>
 			)}
 		</section>
+	);
+}
+
+/** The learner's own words in the room, in place: their writing is the text, the label stays small. */
+function RoomWordsShown({ said }: { said: NonNullable<ReturnType<typeof roomWords>> }) {
+	if (said.kind === 'due') return <p className="skill-map-quiet" id="skill-map-words-due">Try this room from memory first. Your words here show again after.</p>;
+	return (
+		<div className="skill-map-said" id="skill-map-said" role="group" aria-label="Your words in this room">
+			{said.shown.map(({ label, words, at }) => (
+				<figure key={label}>
+					<figcaption>{label === 'Latest' ? 'Your latest words' : label}{at && <> · <time dateTime={at}>{usedLabel(at)}</time></>}</figcaption>
+					<blockquote>{words}</blockquote>
+				</figure>
+			))}
+		</div>
 	);
 }
 

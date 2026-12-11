@@ -559,6 +559,41 @@
 	color: var(--tutor-help);
 }
 
+/* The learner's own words in the room: their writing is the text, the caption stays small (one map page, PR 5). */
+.skill-map-said {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	gap: 0.75rem;
+	padding-top: 1rem;
+}
+
+.skill-map-said figure {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	margin: 0;
+	padding: 0.85rem 1rem;
+	background: var(--paper-2);
+	border-radius: 6px;
+}
+
+.skill-map-said figcaption {
+	color: var(--quiet);
+	font-size: 0.8rem;
+}
+
+.skill-map-said blockquote {
+	margin: 0;
+	font-size: 0.95rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+#skill-map-words-due {
+	padding-top: 1rem;
+}
+
 /* The one action sits apart from the facts above it. */
 .skill-map-practice {
 	display: flex;
