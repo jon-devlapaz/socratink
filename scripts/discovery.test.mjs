@@ -452,6 +452,24 @@ test('"Start at the beginning" skips the questions and suggests the first room',
 	await expect(page.locator('#chat')).toBeVisible();
 });
 
+test('Start over leaves a room the learner has not answered and goes back to the library', async (t) => {
+	// Found on prod (critique, 2026-12-11): with nothing to lose, Start over did nothing, so a learner who
+	// opened the wrong room had no way back to the library before answering.
+	const { page } = await openApp(t, { viewport: { width: 1280, height: 900 } });
+	await openTopic(page, /calling itself/);
+	await page.getByRole('button', { name: 'Start at the beginning' }).click();
+	await page.getByRole('button', { name: /^Begin with Base case/ }).click();
+	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
+	await expect(page.locator('#room-opening-question')).toBeVisible();
+	const before = await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey);
+	await page.locator('#menu-trigger').click();
+	await Promise.all([page.waitForEvent('load'), page.locator('#start-over').click()]);
+	await expect(page.locator('.discovery-card', { hasText: /calling itself/ })).toBeVisible();
+	assert.equal(await page.getByRole('region', { name: 'Room: Base case' }).count(), 0);
+	assert.notEqual(await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey), before);
+	assert.equal(await page.locator('#start-over-dialog').count(), 0);
+});
+
 for (const [name, options] of [['the library does not answer', { library: 'hangs' }], ['the session does not start', { session: 'hangs' }]]) {
 	test(`a returning learner sees the plain Home, not a blank page, when ${name}`, async (t) => {
 		const { page } = await openApp(t, { remembered: true, ...options });
