@@ -348,6 +348,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						if (layer !== 'maps' && layer !== 'journal') restoreFocus();
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
+					onSwitch={mapsOn ? setListedMap : undefined}
 					onPractice={practice}
 					onWords={(roomId) => {
 						setJournalRoom(roomId);

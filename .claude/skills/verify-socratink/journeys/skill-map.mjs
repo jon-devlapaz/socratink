@@ -94,7 +94,10 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 			await tab.locator('#menu-trigger').click();
 			await tab.locator('#map-trigger').click();
 			await tab.locator('#maps-dialog, #skill-map-dialog').first().waitFor();
-			if (await tab.locator('#skill-map-dialog').count()) await tab.locator('#skill-map-all').click();
+			if (await tab.locator('#skill-map-dialog').count()) {
+				await tab.locator('#skill-map-switch').click();
+				await tab.locator('#skill-map-all').click();
+			}
 			await maps.locator('#maps-list, #maps-empty').first().waitFor();
 			await tab.waitForTimeout(400);
 		};

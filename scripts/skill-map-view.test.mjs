@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, startRoom } from '../src/learning/skill-map-view.ts';
+import { evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, startRoom } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -437,4 +437,12 @@ test('Library preview: the goal on top, the far rooms as one fogged count, the f
 	assert.deepEqual([goal.id, hidden, ...first.map((room) => room.id)], ['goal', 3, 'c', 'b', 'a']);
 	const short = previewRooms([{ id: 'a' }, { id: 'goal', goal: true }]);
 	assert.deepEqual([short.goal.id, short.hidden, ...short.first.map((room) => room.id)], ['goal', 0, 'a'], 'no "0 more rooms" line');
+});
+
+test('Map switcher: the maps in use, without the one already open, and never an archived map', () => {
+	const row = (id, fields = {}) => ({ id, title: id, cleared: 0, rooms: 4, due: [], lastActiveAt: '2026-12-01T00:00:00.000Z',
+		shape: { rooms: [], doors: [] }, ...fields });
+	const maps = [row('open'), row('joins'), row('old', { archived: true }), row('agents')];
+	assert.deepEqual(otherMaps(maps, 'open').map((map) => map.id), ['joins', 'agents']);
+	assert.deepEqual(otherMaps(maps, undefined).map((map) => map.id), ['open', 'joins', 'agents'], 'a map not yet saved hides nothing');
 });

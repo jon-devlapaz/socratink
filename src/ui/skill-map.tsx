@@ -5,6 +5,7 @@ import { dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, m
 import { fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
 import { doorPath, layoutMap, legendKeys, type LegendKey } from './skill-map-layout.ts';
+import { MapSwitcher } from './map-switcher.tsx';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
@@ -15,24 +16,31 @@ const rowHeight = 112;
 type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void;
 	/** Opens the list of every map; set only while skill maps are on. */
 	onMaps?: () => void;
+	/** Opens another of the learner's maps on this page, from the title's switcher. */
+	onSwitch?: (id: string) => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
 	onPractice?: (map: MapView, room: Room) => Promise<boolean>;
 	/** Opens the learner's own words in this room (the journal, #395). */
 	onWords?: (roomId: string) => void };
 
-export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onPractice, onWords }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onSwitch, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
-				// Escape in the name field cancels the rename (the form handles it) instead of closing the page.
-				onEscapeKeyDown={(event) => { if (document.activeElement?.id === 'skill-map-name') event.preventDefault(); }}>
-				<SkillMapPage conversationId={conversationId} onClose={onClose} onMaps={onMaps} onPractice={onPractice} onWords={onWords} />
+				// Escape in the name field cancels the rename (the form handles it), and Escape with the map switcher
+				// open closes the switcher (it handles it), instead of closing the page.
+				onEscapeKeyDown={(event) => {
+					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher')) event.preventDefault();
+				}}>
+				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
+				<SkillMapPage key={conversationId} conversationId={conversationId} onClose={onClose} onMaps={onMaps} onSwitch={onSwitch}
+					onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onPractice' | 'onWords'>) {
+function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onSwitch' | 'onPractice' | 'onWords'>) {
 	const [state, setState] = useState<MapState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const [selected, setSelected] = useState<string>();
@@ -75,6 +83,7 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 		}
 	};
 	const title = map ? mapTitle(map) : 'Your map';
+	const close = <Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>;
 	/** The room's details sit above the drawing, so a room tapped below brings them into view. */
 	const details = useRef<HTMLDivElement>(null);
 	const pick = (id: string) => {
@@ -85,8 +94,17 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 	return (
 		<div className="skill-map-page">
 			<div className="skill-map-head">
-				<DialogTitle>{title}</DialogTitle>
-				<Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
+				{onMaps && onSwitch ? (
+					<MapSwitcher title={title} openId={map?.id} onMaps={onMaps}
+						onSwitch={(id) => { onSwitch(id); requestAnimationFrame(() => document.getElementById('skill-map-switch')?.focus()); }}>
+						{close}
+					</MapSwitcher>
+				) : (
+					<>
+						<DialogTitle>{title}</DialogTitle>
+						{close}
+					</>
+				)}
 			</div>
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
 				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
@@ -114,9 +132,9 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 						: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>
 				</>
 			)}
-			{/* The page's foot: other maps, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
+			{/* The page's foot: other maps when the title cannot switch, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
 			<div className="skill-map-foot">
-				{onMaps && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
+				{onMaps && !onSwitch && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
 				{map?.id && (
 					<MapTools title={title} busy={busy}
 						onRename={(name) => void change(() => updateMap(map.id!, { title: name }), 'Name saved.')}
