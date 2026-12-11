@@ -94,7 +94,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await settle();
 			await shot(tab, `${size}-3b-started`);
 			// The learner's copy is on the map page under its library name, and the title's switcher leads back to the library.
-			await tab.locator('.map-rail, .map-strip').first().waitFor(); // the map is found, so Map opens it
+			await tab.locator('.map-rail, .map-strip').filter({ visible: true }).first().waitFor(); // the map is found, so Map opens it (rail on a desk, strip on a phone)
 			await tab.locator('#menu-trigger').click();
 			await tab.locator('#map-trigger').click();
 			await openMapPage();
