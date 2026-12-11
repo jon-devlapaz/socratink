@@ -2,7 +2,8 @@
 // Feature: share a cleared room (2026-12-08, Jon: "share on LinkedIn or X when a person clears a room").
 // A map with one cleared room (four own answers, the last a day and a half after the first) and one open
 // room is seeded. The learner opens the cleared room's words: a share field holds their latest own answer,
-// they edit it, and Post on X opens X with exactly their edited text. An open room offers no share.
+// they edit it, and Post on X opens X with exactly their edited text. An open room shows its one answer in place
+// on the map (one map page, 2026-12-11) and offers no share; All your words at the map's foot opens every room.
 // Checked at 1440 and 390, light and dark. The share links leave the app, so the run blocks them and reads
 // the address the browser asked for.
 import assert from 'node:assert/strict';
@@ -91,25 +92,34 @@ await journey('share-room', async ({ state, newLearner, record, shot }) => {
 			const long = await journal.locator('#journal-share-long').textContent();
 			await shot(tab, `${size}-3-too-long-for-x`);
 
-			// Second view: the open room's words have no share.
+			// Second view: the open room shows its one answer on the map itself, with no share and no second page.
 			await tab.keyboard.press('Escape');
 			await journal.waitFor({ state: 'detached' });
 			await openMap();
 			await map.getByRole('button', { name: /^Keys/u }).click();
-			const openWords = (await map.locator('#skill-map-words').textContent()).trim();
-			await map.locator('#skill-map-words').click();
+			const said = map.locator('#skill-map-said');
+			await said.waitFor();
+			const openSaid = (await said.locator('blockquote').allTextContents()).map((text) => text.trim());
+			const openWords = await map.locator('#skill-map-words').count();
+			await said.scrollIntoViewIfNeeded();
+			await shot(tab, `${size}-4-open-room-words-in-place`);
+			const mapNoFocusCue = await controlsWithoutFocusCue(tab, '#skill-map-dialog');
+			await map.locator('#skill-map-journal').click();
 			await journal.locator('.journal-entry').first().waitFor();
 			const openShare = await journal.locator('.journal-share').count();
-			await shot(tab, `${size}-4-open-room-no-share`);
+			const allRooms = await journal.locator('.journal-room > h3').allTextContents();
 
-			record(size, { noFocusCue, wordsLabel, draft, href, opened, long, openWords, openShare });
+			record(size, { noFocusCue, wordsLabel, draft, href, opened, long, openSaid, openWords, mapNoFocusCue, openShare, allRooms });
 			assert.deepEqual(noFocusCue, [], 'every share control shows keyboard focus');
 			assert.equal(wordsLabel, 'Your words and share');
 			assert.equal(draft, 'Rows and columns, in my own words:\n\nA row is one record; its columns say what we know about it.');
 			assert.equal(opened, `https://x.com/intent/post?text=${encodeURIComponent(edited)}`, 'X opens with the edited words, nothing added');
 			assert.match(long, /300 of 280/u);
-			assert.equal(openWords, 'Your words');
-			assert.equal(openShare, 0, 'a room not cleared offers no share');
+			assert.deepEqual(openSaid, ['A key is the column that names each row.'], 'the open room shows its answer in place');
+			assert.equal(openWords, 0, 'one answer already shows, so the room offers no second page');
+			assert.deepEqual(mapNoFocusCue, [], 'every map control shows keyboard focus');
+			assert.equal(openShare, 0, 'every room\'s words offer no share; sharing starts from a cleared room');
+			assert.deepEqual(allRooms, ['Rows and columns', 'Keys'], 'All your words opens every room');
 		}
 	}
 });
