@@ -17,7 +17,7 @@ import { sendPlacement } from './client/discovery.ts';
  * other topic. Shown only while the conversation is empty (discovery.css). */
 
 type Room = LibraryEntry['rooms'][number];
-type Screen = 'library' | 'preview' | 'place' | 'use' | 'result';
+type Screen = 'library' | 'preview' | 'place' | 'result';
 /** `said` is empty when the learner pressed "I don't know yet". */
 type Answer = { said: string; mark: PlacementMark | 'pending' };
 
@@ -67,7 +67,8 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 	const [entry, setEntry] = useState(() => sent ?? library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!);
 	const [answers, setAnswers] = useState<Answer[]>([]);
 	const [draft, setDraft] = useState('');
-	/** Where the learner will use this map: one optional line on the result screen, kept with the map (map-use.ts). */
+	/** Where the learner will use this map: one optional line on the preview, kept with the map (map-use.ts). It is asked
+	 * before any teaching, so the tutor sets its examples there from the first turn (PEDAGOGY.md rule 7). */
 	const [use, setUse] = useState('');
 	/** The answer just sent is landing on its room; the next question waits for it. */
 	const [lifting, setLifting] = useState(false);
@@ -118,7 +119,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		heading.current?.closest('.conversation-layout')?.scrollTo({ top: 0 });
 		// Flipping to another question keeps focus on the button pressed; coming back lands on Start.
 		if (screen === 'library') { if (!flipping.current) document.getElementById(`discovery-topic-${entry.id}`)?.focus({ preventScroll: true }); flipping.current = false; }
-		else if (screen === 'place' || screen === 'use') field.current?.focus({ preventScroll: true });
+		else if (screen === 'place') field.current?.focus({ preventScroll: true });
 		else {
 			// A map sent from another page mounts before the page shows Home (chat-surface sets conversation-empty),
 			// and a hidden heading takes no focus, so wait for it to show, unless the learner has moved focus by then.
@@ -180,10 +181,19 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		});
 		hold.current = setTimeout(() => {
 			setLifting(false);
-			if (index + 1 >= entry.questions.length) setScreen('use');
+			if (index + 1 >= entry.questions.length) setScreen('result');
 			// Answers stack up under the trail, so on a short screen the next writing field can fall below the fold.
 			else requestAnimationFrame(() => { const page = field.current?.closest('.conversation-layout'); page?.scrollTo({ top: page.scrollHeight }); });
 		}, holdMs);
+	};
+	/** "Start at the beginning" opens the first room at once: two presses from the card to the first question.
+	 * Placement stays the main way in, before any teaching (placement.ts grades every answer as unaided). */
+	const startHere = async () => {
+		if (begin === 'starting') return;
+		const room = entry.rooms[0]!;
+		setBegin('starting');
+		const opened = await onBegin(entry, room, answers[0]?.said, use.trim() || undefined);
+		if (!opened) setBegin('failed');
 	};
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
@@ -299,6 +309,14 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
 				<Trail entry={entry} answers={answers} />
 				<p className="discovery-source">From {entry.source}</p>
+				<div className="discovery-use">
+					<p className="discovery-use-label">
+						<label htmlFor="discovery-use">Where will you use this?</label>{' '}
+						<span id="discovery-use-note">Optional. Socratink sets its examples there.</span>
+					</p>
+					<input id="discovery-use" name="use" type="text" autoComplete="off" placeholder="Your job, a class, a project"
+						maxLength={mapUseLimit} aria-describedby="discovery-use-note" value={use} onChange={(event) => setUse(event.target.value)} />
+				</div>
 				<div className="discovery-actions">
 					<Button className="discovery-primary" type="button" onClick={() => go(placed ? 'result' : 'place')}>
 						{placed ? 'See where I stand' : answers.length ? 'Carry on' : 'Find where I stand'}
@@ -306,7 +324,11 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					<p className="discovery-note">
 						{answers.length ? `Your ${answers.length === 1 ? 'answer is' : 'answers are'} kept.` : `${counts[entry.questions.length]} short questions. A guess is a fine answer.`}
 					</p>
-					<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => go('result', entry, 0)}>Start at the beginning</Button>
+					<Button variant="ghost" className="discovery-quiet" type="button" aria-busy={begin === 'starting' || undefined}
+						aria-disabled={begin === 'starting' || undefined} onClick={() => { void startHere(); }}>
+						{begin === 'starting' ? 'Opening…' : 'Start at the beginning'}
+					</Button>
+					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
 			</section>
 		);
@@ -343,38 +365,6 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 							</div>
 						</div>
 					</div>
-				</form>
-			</section>
-		);
-	}
-
-	// One optional question after placement, in the same form: where the learner will use this map (map-use.ts).
-	if (screen === 'use') {
-		return (
-			<section className="discovery discovery-place" aria-labelledby="discovery-title">
-				{back}
-				<h1 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-context">{entry.hook}</h1>
-				<Trail entry={entry} answers={answers} />
-				<form className="discovery-ask" onSubmit={(event) => { event.preventDefault(); go('result'); }}>
-					<p className="discovery-question" id="discovery-question">Where will you use this?</p>
-					<div className="discovery-answer">
-						<label className="sr-only" htmlFor="discovery-answer">Where you will use it</label>
-						<textarea ref={field} id="discovery-answer" name="use" rows={2} autoComplete="off" placeholder="Your job, a class, a project"
-							maxLength={mapUseLimit} aria-describedby="discovery-question discovery-use-note" value={use}
-							onChange={(event) => setUse(event.target.value)}
-							onKeyDown={(event) => {
-								if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) event.currentTarget.form?.requestSubmit();
-							}} />
-						<div className="discovery-answer-actions">
-							<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => { setUse(''); go('result'); }}>Skip</Button>
-							<div className="composer-send">
-								<Button size="icon" type="submit" aria-label="Send" disabled={!use.trim()} data-empty={use.trim() ? undefined : ''}>
-									{sendIcon}
-								</Button>
-							</div>
-						</div>
-					</div>
-					<p className="discovery-note discovery-use-note" id="discovery-use-note">Optional. Socratink sets its examples there.</p>
 				</form>
 			</section>
 		);

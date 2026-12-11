@@ -383,9 +383,47 @@ li:first-child > .discovery-divider {
 	padding-inline: var(--conversation-text-inset);
 }
 
-/* The optional question after placement: its note sits under the writing field, on the text inset. */
-.discovery-use-note {
-	margin: 0.5rem 0 0;
+/* One optional line on the preview, under the map: where the learner will use it. Quiet words on the
+ * text inset, then the same paper box as the placement field. */
+.discovery-use {
+	margin-top: 1.25rem;
+}
+
+.discovery-use-label {
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	line-height: 1.4;
+}
+
+.discovery-use-label label {
+	color: var(--ink);
+}
+
+.discovery-use input {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 2.75rem;
+	margin-top: 0.5rem;
+	padding: 0 calc(var(--conversation-text-inset) - 1px);
+	border: 1px solid var(--rule);
+	border-radius: 0.6rem;
+	color: var(--ink);
+	background: var(--paper);
+	font-size: 1rem;
+	line-height: 1.5;
+	caret-color: var(--accent);
+	outline: none;
+}
+
+.discovery-use input::placeholder {
+	color: var(--muted);
+}
+
+.discovery-use input:focus-visible {
+	border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
 /* A long course title stays a caption: two lines at most. */

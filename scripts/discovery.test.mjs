@@ -369,11 +369,8 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await answer.press('Control+Enter');
 	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
-	// The optional question after placement is one press to pass.
-	await expect(page.locator('#discovery-question')).toHaveText('Where will you use this?');
-	await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-	await page.getByRole('button', { name: 'Skip' }).click();
 
+	// The third answer goes straight to the result: no screen stands between placement and Begin.
 	// The third grade failed: that room is not checked, and the learner still gets a result.
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case looks solid. Recursive step is half there.');
 	assert.deepEqual(posts.map(({ id, action, body }) => ({ id, action, body })), [
@@ -452,13 +449,16 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 test('a room the learner did not know opens saying so; a question that does not load can be asked for again', async (t) => {
 	const { page, posts } = await openApp(t, { openingFails: 1, grade: () => ({ json: { mark: 'new' } }) });
 	await openTopic(page, /How can a function solve a problem/);
+	// One optional line on the preview, before any teaching: where the learner will use this map goes with the link,
+	// so every room's tutor reads it from the first turn (PEDAGOGY.md rule 7).
+	const use = page.getByRole('textbox', { name: 'Where will you use this?' });
+	await expect(use).toHaveAccessibleDescription('Optional. Socratink sets its examples there.');
+	assert.equal(await use.getAttribute('maxlength'), '200');
+	assert.equal(await use.evaluate((input) => getComputedStyle(input).fontSize), '16px');
+	await use.fill('  Pricing at my bakery ');
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'I don’t know yet' }).click();
-	// One optional question after placement: where the learner will use this map goes with the link, so every room's tutor reads it.
-	await expect(page.locator('#discovery-question')).toHaveText('Where will you use this?');
-	await expect(page.getByRole('textbox', { name: 'Where you will use it' })).toBeFocused();
-	await page.getByRole('textbox', { name: 'Where you will use it' }).fill('  Pricing at my bakery ');
-	await page.getByRole('button', { name: 'Send', exact: true }).click();
+	assert.equal(await page.getByText('Where will you use this?').count(), 0, 'placement goes straight to the result');
 	await page.getByRole('button', { name: 'Begin with Base case' }).click();
 	const opening = page.getByRole('region', { name: 'Room: Base case' });
 	await expect(opening).toBeVisible();
@@ -474,17 +474,47 @@ test('a room the learner did not know opens saying so; a question that does not 
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('"Start at the beginning" skips the questions and suggests the first room', async (t) => {
-	const { page, posts } = await openApp(t, { viewport: { width: 1280, height: 900 } });
-	await openTopic(page, /Is the right act/);
-	await page.getByRole('button', { name: 'Start at the beginning' }).click();
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Start at the beginning.');
-	await expect(page.getByRole('radio', { name: /^Judging by consequences/ })).toBeChecked();
-	assert.deepEqual(posts, []);
+test('"Start at the beginning" opens the first room at once: two presses from the card to its question', async (t) => {
+	const { page, posts } = await openApp(t, { linkAfterMs: 400 });
+	await openTopic(page, /How can a function solve a problem/);
+	await page.getByRole('textbox', { name: 'Where will you use this?' }).fill('A coding interview');
+	const start = page.getByRole('button', { name: 'Start at the beginning' });
+	await start.click();
+	// While the room opens the press says so.
+	await expect(page.getByRole('button', { name: 'Opening…' })).toHaveAttribute('aria-busy', 'true');
+	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
+	await expect(page.locator('#room-opening-question')).toHaveText(recursion.checks.get('base-case')[1].prompt);
+	assert.equal(await page.getByRole('heading', { level: 1, name: 'Start at the beginning.' }).count(), 0, 'no result screen on the way');
+	assert.deepEqual(posts.map(({ id, action, body }) => ({ id, action, body })), [
+		{ id: home, action: 'placement', body: {} },
+		{ id: posts[1].id, action: 'map/link', body: { from: home, roomId: 'base-case', use: 'A coding interview' } }]);
+	await expect(page.locator('#message')).toHaveValue('');
+});
+
+test('"Start at the beginning" keeps an answer the learner already gave to the first room', async (t) => {
+	const { page } = await openApp(t, { grade: () => ({ json: { mark: 'solid' } }) });
+	await openTopic(page, /How can a function solve a problem/);
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await page.getByRole('textbox', { name: 'Your answer' }).fill('It stops at n == 0.');
+	await page.getByRole('button', { name: 'Send answer' }).click();
+	await expect(page.getByText(/factorial of 5/)).toBeVisible();
 	await page.getByRole('button', { name: 'Back' }).click();
-	await page.getByRole('button', { name: 'All questions' }).click();
-	await expect(page.locator('.discovery-card', { hasText: /Is the right act/ })).toBeFocused();
-	await expect(page.locator('#chat')).toBeVisible();
+	await page.getByRole('button', { name: 'Start at the beginning' }).click();
+	await expect(page.getByRole('region', { name: 'Room: Base case' })).toContainText('“It stops at n == 0.”');
+});
+
+test('a "Start at the beginning" that does not open says so, and a second press tries again', async (t) => {
+	const { page, context } = await openApp(t);
+	await openTopic(page, /How can a function solve a problem/);
+	let fail = true;
+	await context.route('**/*', (route, request) => fail && request.method() === 'POST' && request.url().includes('/map/link')
+		? route.fulfill({ status: 500, json: {} }) : route.fallback());
+	await page.getByRole('button', { name: 'Start at the beginning' }).click();
+	await expect(page.getByRole('alert')).toHaveText('That did not start. Check your connection and try again.');
+	await expect(page.getByRole('button', { name: 'Start at the beginning' })).toBeVisible();
+	fail = false;
+	await page.getByRole('button', { name: 'Start at the beginning' }).click();
+	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
 });
 
 test('Start over leaves a room the learner has not answered and goes back to the library', async (t) => {
@@ -493,7 +523,6 @@ test('Start over leaves a room the learner has not answered and goes back to the
 	const { page } = await openApp(t, { viewport: { width: 1280, height: 900 } });
 	await openTopic(page, /calling itself/);
 	await page.getByRole('button', { name: 'Start at the beginning' }).click();
-	await page.getByRole('button', { name: /^Begin with Base case/ }).click();
 	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
 	await expect(page.locator('#room-opening-question')).toBeVisible();
 	const before = await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey);
@@ -601,7 +630,6 @@ test('keyboard focus stays on the result headline when the grades land', async (
 		await expect(page.getByText(question)).toBeVisible();
 		await page.getByRole('button', { name: 'I don’t know yet' }).click();
 	}
-	await page.getByRole('button', { name: 'Skip' }).click();
 	const headline = page.getByRole('heading', { level: 1 });
 	await expect(headline).toHaveText('Reading your answers…');
 	await expect(headline).toBeFocused();
@@ -635,17 +663,10 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
 	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
-	await page.getByRole('button', { name: 'Skip' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case, Recursive step and Call stack look solid. On to what comes next.');
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'See where I stand' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case, Recursive step and Call stack look solid. On to what comes next.');
-	// "Start at the beginning" keeps the answers too, and begins in the first room.
-	await page.getByRole('button', { name: 'Back' }).click();
-	await page.getByRole('button', { name: 'Start at the beginning' }).click();
-	await expect(page.getByRole('radio', { name: /^Base case/ })).toBeChecked();
-	await expect(page.getByText('“It stops at n == 0.”')).toBeVisible();
-
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'All questions' }).click();
 	await openTopic(page, /Why can a positive test/);

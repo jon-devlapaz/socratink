@@ -76,7 +76,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await shot(tab, `${size}-1-empty-with-library`);
 			facts.cuesMissing = await controlsWithoutFocusCue(tab, '#maps-dialog');
 			// A library map opens on Home's question card, the one way into the library (map consolidation PR 6,
-			// 2026-12-11): the learner finds where they stand there, or starts at the beginning, and Begin makes their copy.
+			// 2026-12-11): the learner finds where they stand there, or starts at the beginning, and either makes their copy.
 			await Promise.all([tab.waitForNavigation(), maps.getByRole('button', { name: /^What turns a language model/ }).click()]);
 			const homeMap = tab.locator('.discovery-preview');
 			await homeMap.waitFor();
@@ -84,8 +84,8 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			facts.homeMap = await homeMap.locator('h1').textContent();
 			facts.homeMapActions = await homeMap.locator('.discovery-actions button').allTextContents();
 			await shot(tab, `${size}-2-library-on-home`);
-			await homeMap.getByRole('button', { name: 'Start at the beginning' }).click();
-			await Promise.all([tab.waitForNavigation(), tab.getByRole('button', { name: 'Begin with The agent loop' }).click()]);
+			// Start at the beginning opens the first room at once: two presses from the card to its question.
+			await Promise.all([tab.waitForNavigation(), homeMap.getByRole('button', { name: 'Start at the beginning' }).click()]);
 			await tab.locator('.room-opening-question').waitFor();
 			facts.started = await tab.locator('.room-opening').textContent();
 			// The first visit to a room assigns its reading: a real text, opened in a new tab (Jon 2026-12-08).
