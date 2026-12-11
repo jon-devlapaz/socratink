@@ -86,6 +86,11 @@ export function LoginPage() {
 								</Button>
 							)}
 						</div>
+						{(providers?.google || providers?.github) && (
+							<p className="login-privacy" id="login-privacy">
+								Socratink keeps only your email address from {providers.google && providers.github ? 'Google or GitHub' : providers.google ? 'Google' : 'GitHub'}, and can't post anything for you.
+							</p>
+						)}
 						<Button asChild variant="link" className="login-guest">
 							<a href="/">Keep going as a guest</a>
 						</Button>

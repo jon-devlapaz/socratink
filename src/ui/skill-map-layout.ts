@@ -33,3 +33,34 @@ export function layoutMap(view: { rooms: readonly { id: string }[]; doors: MapVi
 	}
 	return { rows: top + 1, rooms: placed.sort((a, b) => a.row - b.row || a.x - b.x) };
 }
+
+/** A door as a curve that leaves its room straight up and comes into the next room straight from below. The last
+ * stretch runs up under the room's name, where the name's paper hides it, so a door never cuts across a name (screen
+ * critique fix 5). `x` is 0 to 100 across the width, `y` is pixels down. */
+export function doorPath(from: { x: number; y: number }, to: { x: number; y: number }): string {
+	const middle = (from.y + to.y) / 2;
+	return `M ${from.x} ${from.y} C ${from.x} ${middle} ${to.x} ${middle} ${to.x} ${to.y}`;
+}
+
+export type LegendKey = 'here' | 'due' | 'open' | 'cleared' | 'later' | 'fogged' | 'help' | 'trail';
+
+type LegendRoom = { id: string; state: 'cleared' | 'open' | 'later' | 'fogged'; here: boolean; visited: boolean; helped: boolean; title?: string };
+
+/** The marks this map draws, and only those, in the order a learner reads the map: where they are, what to do next,
+ * then what is done and what waits (screen critique fix 6). A key for a mark the map does not show is one more thing to read. */
+export function legendKeys(view: { rooms: readonly LegendRoom[]; doors: MapView['doors'] }, due: ReadonlySet<string>): LegendKey[] {
+	const byId = new Map(view.rooms.map((room) => [room.id, room]));
+	// The room the learner is in draws as the bullseye, not as its open or later ring.
+	const drawn = (state: LegendRoom['state']) => view.rooms.some((room) => room.state === state && !(room.here && state !== 'cleared'));
+	const shown: Record<LegendKey, boolean> = {
+		here: view.rooms.some((room) => room.here && room.state !== 'cleared'),
+		due: view.rooms.some((room) => due.has(room.id)),
+		open: drawn('open'),
+		cleared: drawn('cleared'),
+		later: drawn('later'),
+		fogged: drawn('fogged'),
+		help: view.rooms.some((room) => room.helped && room.title !== undefined),
+		trail: view.doors.some((door) => byId.get(door.from)?.visited && byId.get(door.to)?.visited && byId.get(door.to)?.state !== 'fogged'),
+	};
+	return (Object.keys(shown) as LegendKey[]).filter((key) => shown[key]);
+}

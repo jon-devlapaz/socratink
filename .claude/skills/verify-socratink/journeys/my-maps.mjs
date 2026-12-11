@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Feature: my-maps. Origin: Jon 2026-12-07, "a way to manage my maps" and a library to add them from;
-// design picked on the canvas: rooms ready to check first, a shelf of constellation covers, a close-up on tap.
-// Your maps leads with the room that has waited longest for a check, shows each map as its own cover,
-// opens a map up close to rename or archive it (nothing is deleted) and restores it. The library shelf
-// previews a curated map and adds the learner's own copy.
-// A map with no answers yet starts at its first room from up close, on the room's assigned reading, and the map page carries the shelf's name.
+// design picked on the canvas: rooms ready to check first, a shelf of constellation covers.
+// Your maps leads with the room that has waited longest for a check, shows each map as its own cover, and
+// restores an archived map. A cover opens the map page itself, where the learner renames or archives the map
+// (nothing is deleted); the close-up that did this before was a second map page (map consolidation, Jon
+// 2026-12-11: "The maps and the views of the maps need to be consolidated"). The library shelf previews a
+// curated map and adds the learner's own copy, which opens on its map page.
+// A map with no answers yet starts at its first room from the map page, on the room's assigned reading, and the map page carries the shelf's name.
 // Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390 and 1440, light and dark.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -41,6 +43,15 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		const tab = await learner.newTab();
 		await tab.locator('#message').waitFor();
 		const maps = tab.locator('#maps-dialog');
+		const dialog = tab.locator('#skill-map-dialog');
+		const mapTitle = dialog.locator('[data-slot=dialog-title]');
+		const openMapPage = async () => {
+			await dialog.locator('.skill-map-graph').waitFor();
+			await settle();
+		};
+		const manage = async () => {
+			if (await dialog.locator('#skill-map-tools').getAttribute('aria-expanded') !== 'true') await dialog.locator('#skill-map-tools').click();
+		};
 		const settle = () => tab.waitForTimeout(400); // pages fade in
 		const openYourMaps = async () => {
 			await tab.locator('#menu-trigger').click();
@@ -54,14 +65,14 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		};
 		const library = await tab.evaluate(() => fetch('/api/library').then((response) => response.ok));
 		assert.equal(library, true, 'the library is always on');
-		const facts = { library };
+		const facts = { library, mapCuesMissing: [] };
 		if (library) {
 			await openYourMaps();
 			facts.empty = await maps.locator('#maps-empty').textContent();
 			facts.offered = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
 			await shot(tab, `${size}-1-empty-with-library`);
 			facts.cuesMissing = await controlsWithoutFocusCue(tab, '#maps-dialog');
-			// Preview, then add: the learner's own copy opens up close and leaves the library shelf.
+			// Preview, then add: the learner's own copy opens on its map page and leaves the library shelf.
 			await maps.getByRole('button', { name: /^What turns a language model/ }).click();
 			await maps.getByRole('button', { name: 'Add to my maps' }).waitFor();
 			await settle();
@@ -71,20 +82,22 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await shot(tab, `${size}-2-preview`);
 			await assertAccessible(tab, `${size} library preview`);
 			await maps.getByRole('button', { name: 'Add to my maps' }).click();
-			await maps.locator('#maps-closeup-title').waitFor();
-			facts.news = await maps.locator('#maps-news').textContent();
-			facts.addedTitle = await maps.locator('#maps-closeup-title').textContent();
-			facts.addedFocus = await tab.evaluate(() => document.activeElement?.id);
-			facts.added = await maps.locator('.maps-closeup').textContent();
-			await shot(tab, `${size}-3-added-closeup`);
-			facts.cuesMissing.push(...await controlsWithoutFocusCue(tab, '#maps-dialog'));
-			await maps.getByRole('button', { name: 'All maps' }).click();
+			await openMapPage();
+			facts.yourMapsAfterAdd = await maps.count();
+			facts.addedTitle = await mapTitle.textContent();
+			facts.addedFocusInPage = await tab.evaluate(() => document.querySelector('#skill-map-dialog')?.contains(document.activeElement) ?? false);
+			facts.addedSummary = await dialog.locator('#skill-map-summary').textContent();
+			await shot(tab, `${size}-3-added-map`);
+			facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));
+			await dialog.locator('#skill-map-all').click();
 			await maps.locator('#maps-list').waitFor();
 			facts.offeredAfter = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
-			// Up close again, Start opens a conversation on the map's first room.
+			// Its cover opens the map page, and Practice opens a conversation on the map's first room.
 			await maps.locator(`#maps-list li[data-map$=":curated-ai-agents"] .maps-book`).click();
-			await maps.getByRole('button', { name: 'Start with The agent loop' }).click();
-			await maps.waitFor({ state: 'detached' });
+			await openMapPage();
+			facts.coverOpens = await mapTitle.textContent();
+			await dialog.getByRole('button', { name: 'Practice this room' }).click();
+			await dialog.waitFor({ state: 'detached' });
 			await tab.locator('.room-opening-question').waitFor();
 			facts.started = await tab.locator('.room-opening').textContent();
 			// The first visit to a room assigns its reading: a real text, opened in a new tab (Jon 2026-12-08).
@@ -105,41 +118,52 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		await shot(tab, `${size}-4-shelf`);
 		await assertAccessible(tab, `${size} shelf`);
 
-		// Up close: rename.
+		// The cover opens the map page, where Manage map renames it.
 		await maps.locator('#maps-list li[data-map$=":earlier"] .maps-book').click();
-		await maps.locator('#maps-closeup-title').waitFor();
-		await settle();
-		facts.closeUp = await maps.locator('.maps-closeup').textContent();
-		await shot(tab, `${size}-5-closeup`);
-		await assertAccessible(tab, `${size} close-up`);
+		await openMapPage();
+		facts.earlierTitle = await mapTitle.textContent();
+		facts.earlierSummary = await dialog.locator('#skill-map-summary').textContent();
+		await shot(tab, `${size}-5-cover-opens-map`);
+		await assertAccessible(tab, `${size} map from a cover`);
 		// Escape in the name field cancels the rename and keeps the page open.
-		await maps.getByRole('button', { name: 'Rename' }).click();
-		await maps.locator('#maps-name').fill('Not this');
+		await manage();
+		await dialog.getByRole('button', { name: 'Rename' }).click();
+		await dialog.locator('#skill-map-name').fill('Not this');
 		await tab.keyboard.press('Escape');
-		await maps.locator('#maps-name').waitFor({ state: 'detached' });
-		facts.escapeKeepsPage = await maps.isVisible();
+		await dialog.locator('#skill-map-name').waitFor({ state: 'detached' });
+		facts.escapeKeepsPage = await dialog.isVisible();
 		facts.escapeFocus = await tab.evaluate(() => document.activeElement?.textContent);
-		facts.escapeTitle = await maps.locator('#maps-closeup-title').textContent();
-		await maps.getByRole('button', { name: 'Rename' }).click();
-		await maps.locator('#maps-name').fill('Joins, my way');
-		await maps.getByRole('button', { name: 'Save' }).click();
-		await maps.locator('#maps-closeup-title', { hasText: 'Joins, my way' }).waitFor();
+		facts.escapeTitle = await mapTitle.textContent();
+		await dialog.getByRole('button', { name: 'Rename' }).click();
+		await dialog.locator('#skill-map-name').fill('Joins, my way');
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await mapTitle.filter({ hasText: 'Joins, my way' }).waitFor();
 
-		// Archive, then Undo: one tap takes it back.
-		await maps.getByRole('button', { name: 'Archive' }).click();
-		await maps.getByRole('button', { name: 'Undo' }).click();
-		await maps.locator('#maps-list li[data-map$=":earlier"]').waitFor();
-		facts.undoNews = await maps.locator('#maps-news').textContent();
+		// Archive, then Undo: one tap takes it back, and focus follows each change.
+		await manage();
+		await dialog.getByRole('button', { name: 'Archive' }).click();
+		await dialog.locator('#skill-map-undo:focus').waitFor();
+		await dialog.locator('#skill-map-undo').click();
+		await dialog.locator('#skill-map-news', { hasText: 'back on your shelf' }).waitFor();
+		facts.undoNews = await dialog.locator('#skill-map-news').textContent();
+		facts.undoFocus = await tab.evaluate(() => document.activeElement?.id);
+		await tab.keyboard.press('Escape');
+		await dialog.waitFor({ state: 'detached' });
+		await openYourMaps();
 		facts.archivedAfterUndo = await maps.locator('#maps-archived').count();
 
-		// Archive: back to the shelf, the map under Archived and out of Ready to check.
+		// Archive: the map moves under Archived on the shelf and out of Ready to check.
 		await maps.locator('#maps-list li[data-map$=":earlier"] .maps-book').click();
-		await maps.locator('#maps-closeup-title').waitFor();
-		await maps.getByRole('button', { name: 'Archive' }).click();
+		await openMapPage();
+		await manage();
+		await dialog.getByRole('button', { name: 'Archive' }).click();
+		await dialog.locator('#skill-map-news', { hasText: 'Archived' }).waitFor();
+		facts.archiveNews = await dialog.locator('#skill-map-news').textContent();
+		await dialog.locator('#skill-map-all').click();
 		await maps.locator('#maps-archived').waitFor();
+		await settle();
 		facts.archived = await maps.locator('#maps-archived .maps-title').allTextContents();
 		facts.readyWhileArchived = await maps.locator('#maps-ready').count();
-		facts.archiveNews = await maps.locator('#maps-news').textContent();
 		await shot(tab, `${size}-6-archived`);
 		await assertAccessible(tab, `${size} archived`);
 
@@ -154,12 +178,11 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 
 		// Check opens the map on the room that is ready.
 		await maps.getByRole('button', { name: 'Check Rows and columns' }).click();
-		const dialog = tab.locator('#skill-map-dialog');
-		await dialog.locator('.skill-map-graph').waitFor();
-		await settle();
+		await openMapPage();
 		facts.checkOpens = await dialog.locator('.skill-map-kicker').first().textContent();
-		facts.mapPageTitle = await dialog.locator('[data-slot=dialog-title]').textContent();
-		facts.mapCuesMissing = await controlsWithoutFocusCue(tab, '#skill-map-dialog');
+		facts.mapPageTitle = await mapTitle.textContent();
+		await manage();
+		facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));
 		await shot(tab, `${size}-7-check-opens-map`);
 		await tab.keyboard.press('Escape');
 
@@ -182,12 +205,13 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
 			assert.match(facts.preview, /What turns a language model into an agent.*Design an agentGoal/u, 'the question, the rooms and the goal');
 			assert.equal(facts.previewOverflow, 0, 'the preview page does not scroll sideways');
-			assert.equal(facts.news, 'Engineering AI agents is on your shelf.');
+			assert.equal(facts.yourMapsAfterAdd, 0, 'Add opens the map page itself, not a second page inside Your maps');
 			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
-			assert.equal(facts.addedFocus, 'maps-closeup-title', 'focus moves to the new page');
+			assert.equal(facts.addedFocusInPage, true, 'focus moves to the new page');
+			assert.equal(facts.addedSummary, 'Start with The agent loop.', 'a new map starts at its first room');
 			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'an added map leaves the library shelf');
-			assert.match(facts.added, /8 rooms\. Not started yet\.(?:Start with The agent loop)+Open map/u, 'a new map starts at its first room');
-			assert.match(facts.started, /^The agent loop/u, 'Start opens the first room');
+			assert.equal(facts.coverOpens, 'Engineering AI agents', 'a cover opens its map page');
+			assert.match(facts.started, /^The agent loop/u, 'Practice on a new map opens the first room');
 			assert.deepEqual(facts.reading, { text: 'Building effective agents', href: 'https://www.anthropic.com/engineering/building-effective-agents', target: '_blank' },
 				'the first room opens on its assigned reading');
 			assert.match(facts.started, /Read it once, alone\. Then close it and answer from memory\./u);
@@ -196,11 +220,13 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		assert.match(facts.ready, /^Rows and columns.*· without help.*Check$/u, 'the room that waited longest leads');
 		assert.deepEqual(facts.shelf.find(([title]) => title === 'Join two tables'), ['Join two tables', '4 rooms']);
 		assert.equal(facts.dueRing, 1, 'the cover rings the room that is ready');
-		assert.match(facts.closeUp, /Join two tables4 rooms\. Rows and columns is ready to check, without help\.Check Rows and columnsOpen mapRenameArchive/u);
+		assert.equal(facts.earlierTitle, 'Join two tables', 'a cover opens its own map');
+	assert.match(facts.earlierSummary, /Rows and columns/u, 'the map page names the room that is ready');
 		assert.equal(facts.escapeKeepsPage, true, 'Escape in the name field does not close Your maps');
 		assert.equal(facts.escapeFocus, 'Rename', 'focus returns to Rename');
 		assert.equal(facts.escapeTitle, 'Join two tables', 'the name is unchanged');
 		assert.equal(facts.undoNews, 'Joins, my way is back on your shelf.');
+	assert.equal(facts.undoFocus, 'skill-map-tools', 'after Undo, focus returns to Manage map');
 		assert.equal(facts.archivedAfterUndo, 0);
 		assert.ok(facts.archived.includes('Joins, my way'), 'archived under its new name');
 		assert.equal(facts.readyWhileArchived, 0, 'an archived map asks for no check');

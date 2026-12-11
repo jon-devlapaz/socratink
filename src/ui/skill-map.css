@@ -101,8 +101,10 @@
 }
 
 .skill-map-door {
+	fill: none;
 	stroke: color-mix(in srgb, var(--ink) 30%, transparent);
 	stroke-width: 1;
+	stroke-linecap: round;
 }
 
 .skill-map-door.is-fog {
@@ -286,13 +288,14 @@
 	box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--accent);
 }
 
+/* The room in play leads the page, above the drawing: the next step first (2026-12-11). */
 .skill-map-details {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: 0.6rem;
-	padding-top: 1.25rem;
-	border-top: 1px solid var(--rule);
+	padding-block: 0.5rem 1.25rem;
+	border-bottom: 1px solid var(--rule);
 }
 
 .skill-map-details p,
@@ -416,7 +419,6 @@
 	flex-wrap: wrap;
 	gap: 0.5rem 1.1rem;
 	margin: 0 0 0.5rem;
-	font-size: 0.8rem;
 	padding: 0;
 	list-style: none;
 	color: var(--muted);
@@ -429,9 +431,10 @@
 	gap: 0.4rem;
 }
 
+/* 16px, so a dashed ring (suggested later) and a dotted one (unexplored) still read as different at key size. */
 .skill-map-legend .skill-map-node {
-	width: 14px;
-	height: 14px;
+	width: 16px;
+	height: 16px;
 }
 
 .skill-map-legend [data-room='cleared'] .skill-map-node::after {
@@ -446,7 +449,7 @@
 .skill-map-legend [data-here] .skill-map-node::after {
 	content: '';
 	position: absolute;
-	inset: 3px;
+	inset: 3.5px;
 	border-radius: 50%;
 	background: var(--ink);
 }
@@ -481,5 +484,54 @@
 
 	.brand-mark[data-new-map] {
 		animation: none;
+	}
+}
+
+/* The page's foot: All your maps, then the map's own tools, one quiet key opening Rename and Archive in a row. */
+.skill-map-foot {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--rule);
+}
+
+.skill-map-foot .maps-news-row {
+	align-self: stretch;
+}
+
+.skill-map-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 0.25rem;
+}
+
+.skill-map-tool-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.5rem;
+	animation: skill-map-tools-in 160ms var(--ease-out) both;
+}
+
+@keyframes skill-map-tools-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skill-map-tool-row {
+		animation-name: skill-map-tools-fade;
+	}
+
+	@keyframes skill-map-tools-fade {
+		from {
+			opacity: 0;
+		}
 	}
 }
