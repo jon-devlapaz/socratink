@@ -75,49 +75,63 @@ function SkillMapPage({ conversationId, onClose, onMaps, onPractice, onWords }: 
 		}
 	};
 	const title = map ? mapTitle(map) : 'Your map';
+	/** The room's details sit above the drawing, so a room tapped below brings them into view. */
+	const details = useRef<HTMLDivElement>(null);
+	const pick = (id: string) => {
+		setSelected(id);
+		const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		requestAnimationFrame(() => details.current?.scrollIntoView?.({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }));
+	};
 	return (
 		<div className="skill-map-page">
 			<div className="skill-map-head">
 				<DialogTitle>{title}</DialogTitle>
 				<Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
 			</div>
-			{/* The map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
-			{map?.id && (
-				<MapTools title={title} busy={busy}
-					onRename={(name) => void change(() => updateMap(map.id!, { title: name }), 'Name saved.')}
-					onArchive={() => void change(() => updateMap(map.id!, { archived: true }), `${title} moved to Archived. Your answers are kept.`, true, 'skill-map-undo')} />
-			)}
-			<div className="maps-news-row">
-				<p id="skill-map-news" className="maps-news" role="status">{news}</p>
-				{undo && map?.id && (
-					<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
-						onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back on your shelf.`, false, 'skill-map-tools')}>
-						Undo
-					</Button>
-				)}
-			</div>
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
 				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
 					? 'Your map appears after the tutor learns where you stand.'
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
-			{map && <p className="skill-map-note">{map.course
-				? `Rooms from ${map.course}. They open as you answer.`
-				: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>}
-			{onMaps && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
 					Try again
 				</Button>
 			)}
+			{/* The next step first (Sal Khan lens review, 2026-12-11): the room and its Practice key, then the drawing. */}
+			{map && chosen && (
+				<div ref={details} className="skill-map-next">
+					<RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} />
+				</div>
+			)}
 			{map && (
 				<>
-					<MapGraph map={map} selected={chosen?.id} onSelect={setSelected} />
+					<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
 					<Legend />
-					{chosen && <RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} />}
+					<p className="skill-map-note">{map.course
+						? `Rooms from ${map.course}. They open as you answer.`
+						: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>
 				</>
 			)}
+			{/* The page's foot: other maps, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
+			<div className="skill-map-foot">
+				{onMaps && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
+				{map?.id && (
+					<MapTools title={title} busy={busy}
+						onRename={(name) => void change(() => updateMap(map.id!, { title: name }), 'Name saved.')}
+						onArchive={() => void change(() => updateMap(map.id!, { archived: true }), `${title} moved to Archived. Your answers are kept.`, true, 'skill-map-undo')} />
+				)}
+				<div className="maps-news-row">
+					<p id="skill-map-news" className="maps-news" role="status">{news}</p>
+					{undo && map?.id && (
+						<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
+							onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back on your shelf.`, false, 'skill-map-tools')}>
+							Undo
+						</Button>
+					)}
+				</div>
+			</div>
 		</div>
 	);
 }
@@ -174,17 +188,11 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
 	const y = (row: number) => row * rowHeight + 28;
 	const height = layout.rows * rowHeight;
-	const graph = useRef<HTMLDivElement>(null);
 	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
-	// The map opens at its goal, so on a short screen "You are here" sat below the fold (UX dogfood item 8).
-	// Bring the room it opens on into view once, without motion: opening the map is the learner's own action.
-	useEffect(() => {
-		const here = graph.current?.querySelector<HTMLElement>('[data-due]') ?? graph.current?.querySelector<HTMLElement>('[data-here]');
-		const box = here?.getBoundingClientRect();
-		if (here && box && (box.top < 0 || box.bottom > window.innerHeight)) here.scrollIntoView?.({ block: 'center' });
-	}, []);
+	// The map used to open scrolled down to "You are here" (UX dogfood item 8). The room it opens on now leads
+	// the page, above the drawing (2026-12-11), so the page opens at its top.
 	return (
-		<div className="skill-map-graph" ref={graph} style={{ height }}>
+		<div className="skill-map-graph" style={{ height }}>
 			<svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
 				{map.doors.map((door) => {
 					const from = at.get(door.from)!;

@@ -286,13 +286,14 @@
 	box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--accent);
 }
 
+/* The room in play leads the page, above the drawing: the next step first (2026-12-11). */
 .skill-map-details {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: 0.6rem;
-	padding-top: 1.25rem;
-	border-top: 1px solid var(--rule);
+	padding-block: 0.5rem 1.25rem;
+	border-bottom: 1px solid var(--rule);
 }
 
 .skill-map-details p,
@@ -484,7 +485,20 @@
 	}
 }
 
-/* The map's own tools: one quiet key under the title, opening Rename and Archive in a row. */
+/* The page's foot: All your maps, then the map's own tools, one quiet key opening Rename and Archive in a row. */
+.skill-map-foot {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--rule);
+}
+
+.skill-map-foot .maps-news-row {
+	align-self: stretch;
+}
+
 .skill-map-tools {
 	display: flex;
 	flex-wrap: wrap;
