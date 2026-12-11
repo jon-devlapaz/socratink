@@ -164,6 +164,9 @@ test('the map opens on a room that is due for a check, else on the room the lear
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', result: 'wrong' }]));
 	assert.equal(startRoom(view, Date.UTC(2026, 10, 30, 13)), 'call-stack', 'nothing due: here');
 	assert.equal(startRoom(view, Date.UTC(2026, 11, 1, 1)), 'base-case', 'base-case is due, though the learner is in call-stack');
+	// A map with no answers yet opens on its first open room, the room the shelf's "Start with" named before
+	// the map page took it over (map consolidation, 2026-12-11).
+	assert.equal(startRoom(mapView(map, []), 0), 'base-case');
 });
 
 test('POST :id/map/link starts a new conversation on a room of the learner\'s map, and GET shows that map', async () => {
@@ -224,6 +227,8 @@ test('a conversation begun at a room of a curated map is in that room until it h
 		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack'], 'the map\'s own conversation is unchanged');
 		// The map page carries the shelf's name: the library topic, then the learner's own (My maps dogfood, 2026-12-08).
 		assert.deepEqual([mapTitle(await get(begun)), (await get(begun)).course], ['Recursion', 'Harvard CS50x']);
+		// Both conversations name the map's own id, so the map page can rename or archive the map from either.
+		assert.deepEqual([(await get(begun)).id, (await get(home)).id], [home, home]);
 		await store.saveMapName(home, { title: 'Recursion for my exam', archived: false });
 		assert.equal(mapTitle(await get(begun)), 'Recursion for my exam');
 	} finally {
