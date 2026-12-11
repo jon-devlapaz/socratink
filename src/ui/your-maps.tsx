@@ -4,7 +4,7 @@ import { InkKey } from './ink-key.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { mapProgress, myMapsParts, readyToCheck, roomCount, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
+import { mapProgress, myMapsParts, previewRooms, readyToCheck, roomCount, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
 import { saveCuratedMap } from './client/discovery.ts';
 import { fetchMapList, readLibrary, updateMap } from './client/skill-map.ts';
 import { layoutMap } from './skill-map-layout.ts';
@@ -215,9 +215,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 
 function LibraryPreview({ entry, heading, onBack, onAdd }: { entry: LibraryEntry; heading: Heading;
 	onBack: () => void; onAdd: () => Promise<void> }) {
-	const shown = 3;
-	const goal = entry.rooms.find((room) => room.goal);
-	const rest = entry.rooms.filter((room) => !room.goal);
+	const { goal, hidden, first } = previewRooms(entry.rooms);
 	return (
 		<div className="maps-closeup maps-preview">
 			<div className="maps-closeup-bar">
@@ -229,9 +227,9 @@ function LibraryPreview({ entry, heading, onBack, onAdd }: { entry: LibraryEntry
 			<h3 ref={heading} tabIndex={-1} className="maps-closeup-title">{entry.topic}</h3>
 			<p className="maps-question-hook maps-preview-hook">{entry.hook}</p>
 			<ol className="maps-rooms" aria-label="Rooms">
-				{rest.slice(0, shown).map((room) => <li key={room.id}><span className="maps-dot" aria-hidden="true" />{room.title}</li>)}
-				{rest.length > shown && <li className="maps-quiet"><span className="maps-dot" data-fog aria-hidden="true" />{rest.length - shown} more {rest.length - shown === 1 ? 'room' : 'rooms'}</li>}
 				{goal && <li data-goal><span className="maps-dot" data-goal aria-hidden="true" />{goal.title}<span className="maps-goal">Goal</span></li>}
+				{hidden > 0 && <li className="maps-quiet"><span className="maps-dot" data-fog aria-hidden="true" />{hidden} more {hidden === 1 ? 'room' : 'rooms'}</li>}
+				{first.map((room) => <li key={room.id}><span className="maps-dot" aria-hidden="true" />{room.title}</li>)}
 			</ol>
 			<p className="maps-quiet">You get your own copy. Your answers stay yours if the library changes.</p>
 			<InkKey className="maps-ink" pendingLabel="Adding" successLabel="Added" onAction={onAdd}>Add to my maps</InkKey>
