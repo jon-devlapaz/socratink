@@ -10,7 +10,7 @@ import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId, writeSessionCookie } from '../src/server/session.ts';
 import { mountMapListRoute, mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { layoutMap } from '../src/ui/skill-map-layout.ts';
+import { doorPath, layoutMap, legendKeys } from '../src/ui/skill-map-layout.ts';
 
 // base-case and call-stack -> recursive-step -> write-recursion (goal); trace-tree hangs off recursive-step too.
 const drawn = drawMap({
@@ -110,6 +110,26 @@ test('the layout puts the goal alone on top and foundations on the bottom row', 
 	assert.deepEqual(row, { 'write-recursion': 0, 'trace-tree': 1, 'recursive-step': 2, 'base-case': 3, 'call-stack': 3 });
 	const bottom = layout.rooms.filter((each) => each.row === 3).map((each) => each.x);
 	assert.ok(bottom.every((x) => x > 0 && x < 100) && bottom[0] < bottom[1], 'two rooms share a row, spread across it');
+});
+
+test('a door leaves its room straight up and comes into the next room straight from below, so it never cuts across a name', () => {
+	// Control points share x with the ends: the curve is vertical where it meets a room, under that room's name.
+	assert.equal(doorPath({ x: 25, y: 252 }, { x: 50, y: 28 }), 'M 25 252 C 25 140 50 140 50 28');
+});
+
+test('the legend keys only the marks the map draws, where you are first', () => {
+	const room = (id, state, extra = {}) => ({ id, state, here: false, visited: false, helped: false, title: id, ...extra });
+	const doors = [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'd' }];
+	// A new map: one open door, the rest waiting. No Here, Cleared, help or trail yet.
+	assert.deepEqual(legendKeys({ rooms: [room('a', 'open'), room('b', 'later'), room('c', 'fogged', { title: undefined }), room('d', 'later')], doors }, new Set()),
+		['open', 'later', 'fogged']);
+	// The room the learner is in draws as the bullseye, so it is no key for "open".
+	assert.deepEqual(legendKeys({ rooms: [room('a', 'open', { here: true }), room('b', 'later'), room('c', 'later'), room('d', 'later')], doors }, new Set()),
+		['here', 'later']);
+	// Further on: every mark is drawn, so every key shows, in reading order.
+	assert.deepEqual(legendKeys({ rooms: [room('a', 'cleared', { visited: true }), room('b', 'open', { visited: true, here: true, helped: true }),
+		room('c', 'open'), room('d', 'fogged', { title: undefined })], doors }, new Set(['a'])),
+	['here', 'due', 'open', 'cleared', 'fogged', 'help', 'trail']);
 });
 
 test('GET :id/map returns null with judging off or before a map, and the view after', async () => {
