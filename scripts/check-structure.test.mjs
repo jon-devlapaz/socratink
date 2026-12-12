@@ -135,3 +135,25 @@ test('button-focus-cue names a button selector with no :focus-visible cue, and p
 	assert.match(missing[0], /\[button-focus-cue\] styles \.maps-primary, #settings-close as a button/);
 	assert.deepEqual(findProblems([{ file: 'src/ui/buttons.css', text: buttons }, styles('.maps-primary, #settings-close')]), []);
 });
+
+test('help decisions reject raw reads, including new reads in writers and the audit', () => {
+	for (const file of ['src/ui/status.tsx', 'api/foo.ts', 'src/learning/skill-map.ts', 'src/server/skill-map-judge.ts',
+		'src/learning/skill-map-grader.ts', 'src/learning/taught-then-right.ts']) {
+		for (const text of ['returnValue(check.aided)', 'const value = check?.seenHelp;', "check['aided']", 'const { seenHelp: value } = check;']) {
+			const problems = findProblems([{ file, text }]);
+			assert.equal(problems.length, 1, `${file}: ${text}`);
+			assert.match(problems[0], /helpOf/);
+		}
+	}
+});
+
+test('help decisions allow the owner, writing fields, comments and the raw audit only', () => {
+	const audit = 'const seen = check.seenHelp ?? check.aided;';
+	const file = 'src/learning/taught-then-right.ts';
+	assert.deepEqual(findProblems([
+		{ file: 'src/learning/help.ts', text: 'check.aided || check.seenHelp' },
+		{ file: 'src/learning/other.ts', text: 'const check = { aided: false }; // check.seenHelp' },
+		{ file, text: audit },
+	]), []);
+	assert.equal(findProblems([{ file, text: `${audit} const bypass = check.aided;` }]).length, 1);
+});

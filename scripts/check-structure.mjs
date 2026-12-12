@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { parseSync } from 'vite';
 
 const DDL = /\bCREATE\s+(?:UNIQUE\s+)?(?:TABLE|SCHEMA|INDEX)\b/;
 const POSTGRES = /from 'pg'|\bAuthPgClient\b|\$1\b/;
@@ -57,7 +58,36 @@ function unexplainedKnipIgnore(text) {
 		.some((entry) => !Object.hasOwn(knipIgnoreReasons, entry));
 }
 
+// Exempt only the existing writer expressions and the independent audit, not their files.
+const forwardSeen = '...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp })';
+const helpExceptions = {
+	'src/learning/skill-map.ts': ['const aided = check.aided || helpedRooms.some', forwardSeen],
+	'src/learning/skill-map-grader.ts': [forwardSeen],
+	'src/server/skill-map-judge.ts': ['seenHelp: question.seenHelp'],
+	'src/learning/taught-then-right.ts': ['check.seenHelp ?? check.aided'],
+};
+
+function readsRawHelp(text, files, file) {
+	if (!/\b(?:aided|seenHelp)\b/.test(text)) return false;
+	// Mask each exception once. A second use, even on the same line, is a new reader.
+	for (const allowed of helpExceptions[file] ?? []) text = text.replace(allowed, (match) => match.replace(/\.(?:aided|seenHelp)\b/g, '.allowed'));
+	const signal = (key, computed) => ['aided', 'seenHelp'].includes(computed ? key.value : key.name ?? key.value);
+	function reads(node) {
+		if (!node || typeof node !== 'object') return false;
+		if (node.type === 'MemberExpression' && signal(node.property, node.computed)) return true;
+		if (node.type === 'ObjectPattern' && node.properties.some((p) => p.key && signal(p.key, p.computed))) return true;
+		return Object.values(node).some(reads);
+	}
+	return reads(parseSync(file, text).program);
+}
+
 export const rules = [
+	{
+		name: 'help-decision',
+		applies: (file) => /^(src|api)\/.*\.[cm]?[jt]sx?$/.test(file) && file !== 'src/learning/help.ts',
+		check: readsRawHelp,
+		fix: 'reads raw assistance signals. Use helpOf() or helpedFor() in src/learning/help.ts instead.',
+	},
 	{
 		name: 'postgres-setup-retries',
 		applies: (file) => /^(src|api)\/.*\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && file !== 'src/server/setup-once.ts',
@@ -116,7 +146,7 @@ export const rules = [
 export function findProblems(files) {
 	return files.flatMap(({ file, text }) => rules.filter((rule) => rule.applies(file)).flatMap((rule) => {
 		// A check returns true, or the names it found; some read the other files too.
-		const found = rule.check(text, files);
+		const found = rule.check(text, files, file);
 		if (!found || found.length === 0) return [];
 		return [`${file}: [${rule.name}] ${typeof rule.fix === 'function' ? rule.fix(found) : rule.fix}`];
 	}));

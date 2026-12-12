@@ -1,3 +1,4 @@
+import { helpedFor } from './help.ts';
 import { nextCheckAt } from './check-schedule.ts';
 import { deriveMap, latestJudgments, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
@@ -101,7 +102,7 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 }
 
 export function markOf(check: Check): Mark {
-	if (check.aided) return 'helped';
+	if (helpedFor('mark', check)) return 'helped';
 	return check.result === 'correct' ? 'own' : check.result === 'partial' ? 'partly' : 'notYet';
 }
 
