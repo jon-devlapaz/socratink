@@ -30,11 +30,11 @@ html[data-type-size='small'] {
 	transition-timing-function: var(--ease-out), var(--ease-out), cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* The conversation fades in without moving. A lift here played on every load and every new room, so a
+ * learner reaching for the question saw it rise 13px under their thumb (phone audit, 2026-12-12). */
 @starting-style {
 	.active-node {
 		opacity: 0;
-		translate: 0 18px;
-		scale: 0.98;
 	}
 }
 

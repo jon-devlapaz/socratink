@@ -261,7 +261,9 @@ p {
 	align-items: center;
 	overflow: hidden;
 	padding: max(var(--stage-top), 6vh) 1.5rem calc(var(--dock-closed) + var(--composer-grow, 0px) + 1.25rem);
-	transition-property: padding-bottom, padding-top;
+	/* Only the composer side eases. The top snaps: easing it slid the question 40px down as a conversation
+	 * left Home or the map strip arrived (phone audit, 2026-12-12). */
+	transition-property: padding-bottom;
 	transition-duration: 320ms;
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
