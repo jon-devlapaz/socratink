@@ -128,7 +128,8 @@ test('a returning learner reopens a room and nothing moves as the page finishes 
 
 	const release = holdFonts();
 	await page.addInitScript(watchFrames);
-	await page.reload();
+	// The load event waits for the held fonts, so wait only for the reload to start.
+	await page.reload({ waitUntil: 'commit' });
 	await page.waitForFunction(() => window.reloadFrames?.length >= 3);
 	release();
 	await page.waitForTimeout(1700);
