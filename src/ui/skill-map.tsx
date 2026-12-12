@@ -96,7 +96,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 		}
 	};
 	const title = map ? mapTitle(map) : 'Your map';
-	const close = <Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>;
+	const close = <Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Done</Button>;
 	/** The room's details sit above the drawing, so a room tapped below brings them into view. */
 	const details = useRef<HTMLDivElement>(null);
 	const pick = (id: string) => {
@@ -147,9 +147,9 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 			)}
 			{/* The page's foot: other maps when the title cannot switch, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
 			<div className="skill-map-foot">
-				{onMaps && !onSwitch && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>}
+				{onMaps && !onSwitch && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>Your maps</button>}
 				{onWords && journal && (journal.rooms.length > 0 || journal.other.length > 0) && (
-					<button type="button" className="skill-map-all" id="skill-map-journal" onClick={() => onWords()}>All your words</button>
+					<button type="button" className="skill-map-all" id="skill-map-journal" onClick={() => onWords()}>Your words</button>
 				)}
 				{map?.id && (
 					<MapTools title={title} busy={busy}
@@ -374,7 +374,7 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 						</Button>
 					)}
 					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
-						{room.state === 'cleared' ? 'Your words and share' : said?.kind === 'shown' ? 'All your words here' : 'Your words'}</button>}
+						{room.state === 'cleared' ? 'Your words and share' : said?.kind === 'shown' ? 'Your words here' : 'Your words'}</button>}
 					{canPractice && <p className="skill-map-quiet">{practice === 'failed'
 						? 'The room could not open. Check your connection and try again.'
 						: 'New conversation. It counts on this map.'}</p>}

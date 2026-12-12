@@ -75,7 +75,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 		<div className="history-page">
 			<div className="history-head">
 				<DialogTitle>Your maps</DialogTitle>
-				<Button id="maps-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
+				<Button id="maps-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
 			</div>
 			<div className="maps-news-row">
 				<p id="maps-news" className="maps-news" role="status">{news}</p>

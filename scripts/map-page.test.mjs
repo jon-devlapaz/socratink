@@ -149,7 +149,7 @@ test('a cover on the shelf opens the map page itself, with no smaller page in be
 	await openMap(page);
 	// The map title opens the switcher; its last line goes to the whole shelf.
 	await page.locator('#skill-map-switch').click();
-	await page.getByRole('button', { name: 'All your maps' }).click();
+	await page.getByRole('button', { name: 'Your maps' }).click();
 	await expect(page.locator('#maps-dialog')).toBeVisible();
 	await page.locator('.maps-book', { hasText: 'Recursion' }).click();
 	await expect(page.locator('#skill-map-dialog')).toBeVisible();
@@ -235,7 +235,7 @@ test('on a phone, Check this room opens only the memory prompt and an editable d
 
 async function openShelf(page) {
 	await page.locator('#skill-map-switch').click();
-	await page.getByRole('button', { name: 'All your maps' }).click();
+	await page.getByRole('button', { name: 'Your maps' }).click();
 }
 
 test('the offered check opens the oldest due room and waits for consent before linking it', async (t) => {

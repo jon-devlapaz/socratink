@@ -681,7 +681,7 @@
 	}
 }
 
-/* The page's foot: All your maps, then the map's own tools, one quiet key opening Rename and Archive in a row. */
+/* The page's foot: Your maps, then the map's own tools, one quiet key opening Rename and Archive in a row. */
 .skill-map-foot {
 	display: flex;
 	flex-direction: column;

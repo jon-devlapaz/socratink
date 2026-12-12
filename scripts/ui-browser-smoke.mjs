@@ -572,7 +572,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			}), true);
 			assert.equal(await page.locator('#history-guest').count(), 0);
 			await page.screenshot({ path: `${out}/history-empty-${colorScheme}-${width}.png` });
-			await page.getByRole('button', { name: 'Close', exact: true }).click();
+			await page.getByRole('button', { name: 'Done', exact: true }).click();
 			await page.waitForFunction(() => document.activeElement.id === 'menu-trigger');
 
 			const emptyId = await storedId();

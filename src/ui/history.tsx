@@ -11,7 +11,6 @@ type HistoryProps = {
 	open: boolean;
 	navigationError?: string;
 	currentId: string;
-	hasConversation: boolean;
 	registered: boolean;
 	onStart: () => void;
 	onClose: () => void;
@@ -20,7 +19,7 @@ type HistoryProps = {
 };
 
 export function HistoryDialog({
-	open, currentId, hasConversation, registered, onStart, onClose, onCloseFocus, onSelect, navigationError,
+	open, currentId, registered, onStart, onClose, onCloseFocus, onSelect, navigationError,
 }: HistoryProps) {
 	return (
 		<Dialog
@@ -39,7 +38,6 @@ export function HistoryDialog({
 				{navigationError && <p role="alert">{navigationError}</p>}
 				<HistoryList
 					currentId={currentId}
-					hasConversation={hasConversation}
 					registered={registered}
 					onStart={onStart}
 					onSelect={(id) => (id === currentId ? onClose() : onSelect(id))}
@@ -51,13 +49,12 @@ export function HistoryDialog({
 }
 
 function HistoryList({
-	hasConversation,
 	registered,
 	onStart,
 	currentId,
 	onSelect,
 	onClose,
-}: Pick<HistoryProps, 'currentId' | 'hasConversation' | 'registered' | 'onStart' | 'onSelect' | 'onClose'>) {
+}: Pick<HistoryProps, 'currentId' | 'registered' | 'onStart' | 'onSelect' | 'onClose'>) {
 	const [state, setState] = useState<HistoryState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const retry = useRef<HTMLButtonElement>(null);
@@ -84,7 +81,7 @@ function HistoryList({
 			<div className="history-head">
 				<DialogTitle>{empty ? 'No conversations yet' : 'History'}</DialogTitle>
 				<Button id="history-close" type="button" variant="secondary" onClick={onClose}>
-					{hasConversation ? 'Back to conversation' : 'Close'}
+					Done
 				</Button>
 			</div>
 			<DialogDescription id={empty ? 'history-empty' : undefined} className="history-note">

@@ -63,7 +63,7 @@ export function MapSwitcher({ title, openId, onSwitch, onMaps, onLibrary, childr
 							</ul>
 						))}
 					{onLibrary && <button type="button" className="skill-map-all" id="skill-map-library" onClick={onLibrary}>Add from the library</button>}
-					<button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>All your maps</button>
+					<button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>Your maps</button>
 				</nav>
 			)}
 		</>

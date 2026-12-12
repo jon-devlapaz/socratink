@@ -111,7 +111,7 @@ test('History through the production caller and chat surface', async (t) => {
 						await caseTest.test('one primary start action', () => assertStart(query('#history-dialog')));
 					}
 					assertEmpty(query('#history-dialog'));
-					assert.equal(query('#history-close').textContent, scenario === 'legacy' ? 'Back to conversation' : 'Close');
+					assert.equal(query('#history-close').textContent, 'Done');
 					if (scenario === 'registered') assert.equal(query('#history-guest'), null);
 					else {
 						assert.equal(query('#history-guest a').getAttribute('href'), '/login.html');

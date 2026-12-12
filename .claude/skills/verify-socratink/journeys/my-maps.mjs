@@ -192,7 +192,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		await shot(tab, `${size}-7-check-opens-map`);
 
 		// The title is a switcher (map consolidation PR 4): it lists the other maps in use and opens one in place.
-		// Escape closes the list and keeps the page; the shelf stays one tap further, under All your maps.
+		// Escape closes the list and keeps the page; the shelf stays one tap further, under Your maps.
 		await dialog.locator('#skill-map-switch').click();
 		await dialog.locator('#skill-map-switcher .skill-map-switch-list, #skill-map-switcher > p:not([role=status])').first().waitFor();
 		facts.switcherOthers = await dialog.locator('#skill-map-switcher .skill-map-switch-name').allTextContents();
