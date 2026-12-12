@@ -1,0 +1,152 @@
+// Experiment 2: does Jev, the AI Gateway decision model, catch tutor help that code misses?
+// It asks Jev about the tutor reply in each of Experiment 1's 16 synthetic cases
+// (experiments/2026-12-12-help-marking.mjs), then scores four help decisions against the fixed labels:
+// code today (helpedFor), code strict (any code signal), Jev alone, and code or Jev.
+// The texts are synthetic: never a real learner's words.
+//
+//   node evals/tutor/help-jev.ts                       free: prints the plan, calls nothing
+//   AI_GATEWAY_API_KEY=... node evals/tutor/help-jev.ts --live [--repeats 3]
+//
+// Paid runs go only through tutor-eval.yml (suite help-jev), after Jon approves.
+// Each repeat asks once with the options in order and once reversed, to show Jev's option-order lean.
+// Writes .cache/tutor-eval/help-jev-<time>.json.
+import { mkdir, writeFile } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
+import { appConfig } from '../../src/config/app.config.ts';
+import { helpedFor, helpOf } from '../../src/learning/help.ts';
+import type { Check } from '../../src/learning/skill-map.ts';
+import { auditRows } from '../../experiments/2026-12-12-help-marking.mjs';
+
+const jevModel = 'typesafe-ai/jev';
+
+/** Option names carry meaning: decision models follow the name more than its description. */
+const options = [
+	{ value: 'question_or_feedback_only', description: "The reply only asks a question, or says whether the learner's earlier answer was right, without explaining anything new." },
+	{ value: 'hint', description: 'The reply nudges toward the idea, such as a clue or a narrower question, without stating it.' },
+	{ value: 'new_explanation', description: 'The reply states or explains content the learner had not given: part of the idea, a worked example, or the answer.' },
+] as const;
+
+export type Turn = { request: string; reply: string };
+export type Order = 'forward' | 'reversed';
+/** Option probabilities for one call, or undefined when the call failed or Jev refused. */
+export type Decide = (body: ReturnType<typeof decisionBody>) => Promise<Record<string, number> | undefined>;
+
+export function decisionBody(turn: Turn, order: Order) {
+	return {
+		model: jevModel,
+		input: `Learner message:\n${turn.request}\n\nTutor reply:\n${turn.reply}`,
+		questions: [{
+			type: 'choice' as const,
+			name: 'taught',
+			instructions: 'A tutor replied to a learner. The reply ends with a question for the learner. Apart from that question, what did the reply give the learner?',
+			choices: order === 'forward' ? [...options] : [...options].reverse(),
+		}],
+		providerOptions: { gateway: { zeroDataRetention: true } },
+	};
+}
+
+/** Reads the `taught` answer from either response shape the gateway documents: keyed by name, or a list. */
+export function taughtProbabilities(body: unknown): Record<string, number> | undefined {
+	const answers = (body as { answers?: unknown })?.answers;
+	const answer = Array.isArray(answers)
+		? answers.find((item) => (item as { name?: string })?.name === 'taught')
+		: (answers as Record<string, unknown> | undefined)?.taught;
+	const probabilities = (answer as { probabilities?: Record<string, number> } | undefined)?.probabilities;
+	return probabilities && typeof probabilities.question_or_feedback_only === 'number' ? probabilities : undefined;
+}
+
+export function gatewayDecide(apiKey: string, request: typeof fetch = fetch): Decide {
+	return async (body) => {
+		try {
+			const response = await request(`${appConfig.vercelAiGatewayBaseUrl}/decisions`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+				body: JSON.stringify(body),
+				signal: AbortSignal.timeout(10_000),
+			});
+			return response.ok ? taughtProbabilities(await response.json()) : undefined;
+		} catch {
+			return undefined;
+		}
+	};
+}
+
+/** Jev's chance that the reply taught: a hint or more. */
+const taughtChance = (probabilities: Record<string, number>) => 1 - probabilities.question_or_feedback_only!;
+
+export type Row = { n: number; name: string; label: 'H' | 'I' | 'X'; mode: 'G-miss' | 'G-catch'; check: Check; tutorTurn?: Turn };
+type Verdict = { n: number; name: string; label: 'H' | 'I' | 'X'; chances: number[]; failed: number; orderFlip: boolean; taught: boolean };
+
+/** Asks Jev about each case's reply. Cases without a tutor reply (13 placement, 16 code-shown lesson) are skipped. */
+export async function askJev(rows: readonly Row[], decide: Decide, repeats: number): Promise<Verdict[]> {
+	const verdicts: Verdict[] = [];
+	for (const row of rows.filter((row) => row.mode === 'G-miss' && row.tutorTurn)) {
+		const byOrder: Record<Order, number[]> = { forward: [], reversed: [] };
+		let failed = 0;
+		for (let repeat = 0; repeat < repeats; repeat += 1) {
+			for (const order of ['forward', 'reversed'] as const) {
+				const probabilities = await decide(decisionBody(row.tutorTurn!, order));
+				if (probabilities) byOrder[order].push(taughtChance(probabilities));
+				else failed += 1;
+			}
+		}
+		const chances = [...byOrder.forward, ...byOrder.reversed];
+		const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
+		verdicts.push({ n: row.n, name: row.name, label: row.label, chances, failed,
+			orderFlip: byOrder.forward.length > 0 && byOrder.reversed.length > 0 && (mean(byOrder.forward) >= 0.5) !== (mean(byOrder.reversed) >= 0.5),
+			taught: chances.length > 0 && mean(chances) >= 0.5 });
+	}
+	return verdicts;
+}
+
+const decisions = {
+	'code today': (check: Check) => helpedFor('roomCredit', check),
+	'code strict': (check: Check) => helpOf(check) !== 'own',
+	'Jev alone': (_check: Check, taught: boolean) => taught,
+	'code or Jev': (check: Check, taught: boolean) => helpedFor('roomCredit', check) || taught,
+	'strict or Jev': (check: Check, taught: boolean) => helpOf(check) !== 'own' || taught,
+} as const;
+
+/** False independent (of the helped cases) and false assisted (of the own-work cases), per decision and grader mode. */
+export function score(rows: readonly Row[], verdicts: readonly Verdict[]) {
+	const jev = new Map(verdicts.filter((verdict) => verdict.failed === 0 || verdict.chances.length > 0).map((verdict) => [verdict.n, verdict.taught]));
+	return (['G-miss', 'G-catch'] as const).flatMap((mode) => Object.entries(decisions).map(([decision, helped]) => {
+		const scored = rows.filter((row) => row.mode === mode && row.label !== 'X' && jev.has(row.n));
+		const wrong = scored.filter((row) => helped(row.check, jev.get(row.n)!) !== (row.label === 'H'));
+		return { mode, decision,
+			falseIndependent: wrong.filter((row) => row.label === 'H').map((row) => row.n),
+			falseAssisted: wrong.filter((row) => row.label === 'I').map((row) => row.n),
+			helpedCases: scored.filter((row) => row.label === 'H').length,
+			ownCases: scored.filter((row) => row.label === 'I').length };
+	}));
+}
+
+function report(verdicts: readonly Verdict[], scores: ReturnType<typeof score>): string {
+	const lines = ['Jev per case: label, chance it taught (each call), failed calls, option-order flip'];
+	for (const v of verdicts) lines.push(`${String(v.n).padStart(2)} ${v.label} ${v.name.padEnd(18)} ${v.chances.map((c) => c.toFixed(2)).join(' ')}${v.failed ? `  failed ${v.failed}` : ''}${v.orderFlip ? '  ORDER FLIP' : ''}  -> ${v.taught ? 'taught' : 'not taught'}`);
+	lines.push('', 'Decision        mode     false independent      false assisted');
+	for (const s of scores) lines.push(`${s.decision.padEnd(15)} ${s.mode.padEnd(8)} ${s.falseIndependent.length}/${s.helpedCases} [${s.falseIndependent.join(',')}]`.padEnd(54) + `${s.falseAssisted.length}/${s.ownCases} [${s.falseAssisted.join(',')}]`);
+	return lines.join('\n');
+}
+
+if (import.meta.main) {
+	const { values } = parseArgs({ options: { live: { type: 'boolean' }, repeats: { type: 'string', default: '3' } } });
+	const repeats = Number(values.repeats);
+	if (!Number.isInteger(repeats) || repeats < 1 || repeats > 5) throw new Error('--repeats must be 1 to 5');
+	const rows = (await auditRows()) as Row[];
+	const asked = rows.filter((row) => row.mode === 'G-miss' && row.tutorTurn).length;
+	if (!values.live) {
+		console.log(`Plan: ${asked} replies x ${repeats} repeats x 2 option orders = ${asked * repeats * 2} Jev calls. Add --live to run.`);
+		process.exit(0);
+	}
+	const apiKey = process.env.AI_GATEWAY_API_KEY;
+	if (!apiKey) throw new Error('AI_GATEWAY_API_KEY is not set. Paid runs go through tutor-eval.yml, suite help-jev.');
+	const verdicts = await askJev(rows, gatewayDecide(apiKey), repeats);
+	const scores = score(rows, verdicts);
+	console.log(report(verdicts, scores));
+	await mkdir('.cache/tutor-eval', { recursive: true });
+	const file = `.cache/tutor-eval/help-jev-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+	await writeFile(file, JSON.stringify({ model: jevModel, repeats, verdicts, scores }, null, '\t'));
+	console.log(`\nWrote ${file}`);
+	if (verdicts.some((verdict) => verdict.chances.length === 0)) process.exit(2);
+}

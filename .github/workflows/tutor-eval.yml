@@ -11,6 +11,8 @@ name: Tutor eval
 # 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used. With suite
 # gauntlet-questions it runs evals/tutor/gauntlet-questions.ts on Sol (OPENAI_API_KEY, about 350 calls) and
 # uploads the results JSON and the blind-read sheet; `compare`, `only`, `runs` and `tutor` are not used.
+# With suite help-jev it runs evals/tutor/help-jev.ts: Jev (typesafe-ai/jev, AI Gateway, zero data retention)
+# reads the tutor reply in each synthetic case of Experiment 1, about 84 calls; `runs` sets the repeats.
 # The tutor suite runs the production tutor, Sol (gpt-6.2-sol, Responses API, low effort), with the
 # OPENAI_API_KEY secret, unless `tutor` is gateway or claude (claude-sonnet-5-5 at low effort, with
 # the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the
@@ -33,7 +35,7 @@ on:
       suite:
         description: Which eval to run
         type: choice
-        options: [tutor, skill-map-gold, skill-map-early, gauntlet-questions]
+        options: [tutor, skill-map-gold, skill-map-early, gauntlet-questions, help-jev]
         default: tutor
       ref:
         description: Branch, tag or commit to evaluate
@@ -262,6 +264,19 @@ jobs:
           cp .cache/tutor-eval/gauntlet-questions-*.json ../results/gauntlet-questions.json
           cp .cache/tutor-eval/gauntlet-blind-read-*.md ../results/gauntlet-blind-read.md
           node -e "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync('../results/gauntlet-questions.json','utf8')).totals))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run the help decision test with Jev on the ref under test
+        if: inputs.suite == 'help-jev'
+        shell: bash
+        working-directory: candidate
+        env:
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          EVAL_RUNS: ${{ inputs.runs }}
+        run: |
+          set -euo pipefail
+          node evals/tutor/help-jev.ts --live --repeats "$EVAL_RUNS" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p ../results
+          cp "$(ls -t .cache/tutor-eval/help-jev-*.json | head -1)" ../results/help-jev.json
 
       - name: Summarize the gold set
         if: always() && inputs.suite == 'skill-map-gold'
