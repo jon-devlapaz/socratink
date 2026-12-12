@@ -21,6 +21,11 @@ test('the monitor names only the app failure categories', () => {
 	assert.deepEqual(failureCategories, [...appCategories]);
 });
 
+test('a failed due lookup names the failure without exporting learner data', async (t) => {
+	const result = await monitor(t, [row([failure('due_lookup_failed')])]);
+	assert.deepEqual(result.failures, { [lastBucket]: { due_lookup_failed: 1 } });
+});
+
 test('a lost History write fails the run, and a repeated send is named without failing it', async (t) => {
 	const result = await monitor(t, [row([failure('conversation_index_failed'), failure('repeated_send'), failure('repeated_send')])]);
 	assert.deepEqual(result, { counts: { ...zero, runtimeErrors: 1 }, exitCode: 1, readFailureReasons: [],

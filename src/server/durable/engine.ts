@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
+import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
@@ -39,9 +39,9 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
 	let closed = false;
-	function report(category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden', detail: FailureDetail) {
+	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
 		bestEffort(() => options.report?.(category, detail));
-	}
+	};
 	async function snapshot(id: string): Promise<Snapshot> {
 		const reader = await manager.read(id);
 		try { return await readSnapshot(reader); } finally { await reader.close(context); }
@@ -203,6 +203,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				if (repeated) report('repeated_send', { conversationId: id, submissionId: last.id });
 				return String(submissionId);
 			} catch (error) {
+				if (error instanceof DueLookupError) report('due_lookup_failed', { conversationId: id });
 				if (!owner.done) { await owner.stop(); active.delete(id); }
 				throw error;
 			}

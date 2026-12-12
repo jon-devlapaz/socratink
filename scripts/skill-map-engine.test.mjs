@@ -160,8 +160,10 @@ test('a failed or timed-out due lookup admits no request; a retry still starts f
 		const home = curatedHomeId(owners[0], 'recursion');
 		const store = createSqliteSkillMapStore(':memory:');
 		const app = new Hono();
+		const failures = [];
+		const report = (category, detail) => failures.push({ category, detail });
 		let fault;
-		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: { ...store,
+		const engine = await openEngine({ ...options, curatedMaps: true, report, skillMap: { ...store,
 			mapChecks(...args) {
 				const read = fault;
 				fault = undefined;
@@ -187,12 +189,14 @@ test('a failed or timed-out due lookup admits no request; a retry still starts f
 				assert.deepEqual((await engine.snapshot(id)).submissions, []);
 				assert.equal((await opening()).move, 'due');
 			}
+			assert.deepEqual(failures, Array(2).fill({ category: 'due_lookup_failed', detail: { conversationId: id } }));
 			assert.equal((await send()).status, 202);
 			for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
 			await settle();
 			assert.equal((await engine.snapshot(id)).submissions[0].outcome, 'completed');
 			assert.equal((await engine.snapshot(id)).submissions[0].step?.kind, 'due-check');
 			assert.equal(requests.judge, 0);
+			assert.equal(failures.length, 2, 'no failure on the successful retry');
 			assert.deepEqual(await store.checks(id, owners), []);
 		} finally { await engine.close(); await store.close(); }
 	}));
