@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { findProblems } from './check-shape.mjs';
+
+test('a corner must use a radius token, 50%, 0 or inherit', () => {
+	assert.deepEqual(findProblems('a.css', '.a { border-radius: var(--radius-card); }\n.b { border-radius: 50%; }\n.c { border-radius: 0; }'), []);
+	assert.deepEqual(findProblems('a.css', '.a { border-radius: var(--radius-card) var(--radius-card) 0 0; }'), []);
+	assert.match(findProblems('a.css', '.a {\n\tborder-radius: 1rem;\n}')[0], /a\.css:2: border-radius 1rem/);
+	assert.equal(findProblems('a.css', '.a { border-top-left-radius: 7px; }').length, 1);
+	assert.equal(findProblems('a.css', '.a { border-radius: var(--other); }').length, 1);
+});
+
+test('a drawn shape keeps its own corners with a free-shape: comment', () => {
+	assert.deepEqual(findProblems('a.css', '.stone {\n\t/* free-shape: a hand-drawn stone */\n\tborder-radius: 47% 53% / 56% 44%;\n}'), []);
+});
+
+test('teal marks only a due room and keyboard focus', () => {
+	const ok = [
+		'.k:focus-visible { outline: 2px solid var(--accent); }',
+		'[data-due] .node { box-shadow: 0 0 0 4px var(--accent); }',
+		'.skill-map-due { color: var(--accent); }',
+		'::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }',
+		'#list button[aria-current=\'true\'] { background: var(--accent); }',
+		'textarea { caret-color: var(--accent); }',
+		'@media (hover: hover) { .x:is(.a,\n.b):focus-visible { outline: 2px solid var(--accent); } }',
+	];
+	for (const css of ok) assert.deepEqual(findProblems('a.css', css), [], css);
+	assert.match(findProblems('a.css', '[data-room=\'open\'] .node {\n\tborder: 2px solid var(--accent);\n}')[0], /a\.css:2: teal outside/);
+	assert.equal(findProblems('a.css', '.here { color: var(--accent); }').length, 1);
+	assert.equal(findProblems('a.css', '/* .x:focus-visible { } */ .here { color: var(--accent); }').length, 1);
+});
+
+test('a brand-accent: comment keeps a teal use that is neither due nor focus', () => {
+	assert.deepEqual(findProblems('a.css', '.mark:hover {\n\t/* brand-accent: the brand dot */\n\tbackground: var(--accent);\n}'), []);
+});
