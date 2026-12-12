@@ -44,7 +44,11 @@ async function openApp(t) {
 			return route.fulfill({ json: { map: map.answer } });
 		}
 		if (rest.length) return route.fulfill({ status: 404, json: {} });
-		return route.fulfill({ json: { v: 1, conversationId: id, messages: [], settlements: [] } });
+		// One finished exchange, so the conversation shows instead of Home (an empty one lays out without the stage's top).
+		return route.fulfill({ json: { v: 1, conversationId: id, settlements: [{ submissionId: 's1', outcome: 'completed' }], messages: [
+			{ role: 'user', display: 'visible', submissionId: 's1', parts: [{ type: 'text', text: 'A function calls itself with n - 1.', state: 'done' }] },
+			{ role: 'assistant', display: 'visible', submissionId: 's1', parts: [{ type: 'text', text: 'What must it check first?', state: 'done' }] },
+		] } });
 	});
 	const page = await context.newPage();
 	page.setDefaultTimeout(10_000);
@@ -61,8 +65,9 @@ async function openApp(t) {
 
 /** Where the conversation starts: the top of the stage's content, after any slide has settled. */
 async function conversationTop(page) {
+	await page.getByText('What must it check first?').waitFor();
 	await page.waitForTimeout(400);
-	return page.locator('.stage').first().evaluate((stage) => getComputedStyle(stage).paddingTop);
+	return page.locator('.stage').first().evaluate((stage) => Number.parseFloat(getComputedStyle(stage).paddingTop));
 }
 
 test('a conversation with a map does not move when the strip arrives', async (t) => {
@@ -70,6 +75,7 @@ test('a conversation with a map does not move when the strip arrives', async (t)
 	await page.goto(origin);
 	await page.locator('.map-strip').waitFor();
 	const withStrip = await conversationTop(page);
+	assert.ok(withStrip > 0, 'the conversation shows, with the stage top in use');
 
 	const release = hold();
 	await page.reload();
@@ -91,6 +97,6 @@ test('a conversation whose map is gone gives the strip room back', async (t) => 
 	await page.reload();
 	await page.locator('#message:enabled').waitFor();
 	await page.waitForFunction(() => !document.documentElement.dataset.mapStrip);
-	assert.notEqual(await conversationTop(page), withStrip);
+	assert.ok(await conversationTop(page) < withStrip, 'the strip room is given back');
 	assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.mapStripStorageKey), null);
 });
