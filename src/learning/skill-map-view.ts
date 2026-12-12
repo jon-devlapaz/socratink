@@ -150,10 +150,11 @@ export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 
 /** The room the map page opens on: a room due for a check before the room the learner is in, because
  * the spaced check is what the map is for when a learner comes back (critique 2026-12-06). */
-export function startRoom(view: MapView, now: number): string | undefined {
+export function startRoom(view: MapView, now: number, offeredRoomId?: string): string | undefined {
 	// A map with no answers yet has no room in play: it opens on its first open room, where the learner can begin.
 	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title);
-	return dueRooms(view, now)[0]?.id ?? view.rooms.find((room) => room.here)?.id ?? first?.id;
+	const due = dueRooms(view, now);
+	return due.find((room) => room.id === offeredRoomId)?.id ?? due[0]?.id ?? view.rooms.find((room) => room.here)?.id ?? first?.id;
 }
 
 /** One line under the title. A room due for a check leads, because trying to recall beats rereading.

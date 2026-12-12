@@ -61,7 +61,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
-	const [listedMap, setListedMap] = useState<string>();
+	const [listedMap, setListedMap] = useState<{ id: string; offeredRoomId?: string }>();
 	/** The journal shows one room when opened from that room on the map. */
 	const [journalRoom, setJournalRoom] = useState<string>();
 	// A map the learner has not opened yet gets a quiet teal ring on the ink dot, until they open it.
@@ -139,6 +139,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setLayer(page);
 	};
 	const openMap = () => {
+		setListedMap(undefined);
 		setMapSeen(true);
 		markMapSeen(session?.conversationId);
 		openDialog('map');
@@ -150,7 +151,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const practice = async (view: MapView, room: MapView['rooms'][number]) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
-		try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
+		try { await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id); } catch { return false; }
 		seedRoomPractice(next, view, room, Date.now());
 		return session.switchConversation(next);
 	};
@@ -339,8 +340,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					onLibrary={toLibrary}
 					onClose={closeDialog}
 					onCloseFocus={() => { if (layer !== 'map') restoreFocus(); }}
-					onSelect={(id) => {
-						setListedMap(id);
+					onSelect={(id, offeredRoomId) => {
+						setListedMap({ id, offeredRoomId });
 						setLayer('map');
 					}}
 				/>
@@ -348,14 +349,15 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			{session && (hasMap || listedMap) && (
 				<SkillMapDialog
 					open={layer === 'map'}
-					conversationId={listedMap ?? session.conversationId}
+					offeredRoomId={listedMap?.offeredRoomId}
+					conversationId={listedMap?.id ?? session.conversationId}
 					onClose={closeDialog}
 					onCloseFocus={() => {
 						if (layer !== 'journal') setListedMap(undefined);
 						if (layer !== 'maps' && layer !== 'journal') restoreFocus();
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
-					onSwitch={mapsOn ? setListedMap : undefined}
+					onSwitch={mapsOn ? (id) => setListedMap({ id }) : undefined}
 					// Home fetches the library itself, so the switcher needs only the flag: a room conversation never fetches it.
 					onLibrary={session.user.library ? () => toLibrary() : undefined}
 					onPractice={practice}
@@ -368,7 +370,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			{session && (hasMap || listedMap) && (
 				<JournalDialog
 					open={layer === 'journal'}
-					conversationId={listedMap ?? session.conversationId}
+					conversationId={listedMap?.id ?? session.conversationId}
 					roomId={journalRoom}
 					onAllRooms={() => setJournalRoom(undefined)}
 					onClose={closeDialog}
@@ -378,7 +380,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						restoreFocus();
 					}}
 					onPractice={async (roomId) => {
-						const view = await fetchSkillMap(listedMap ?? session.conversationId).catch(() => undefined);
+						const view = await fetchSkillMap(listedMap?.id ?? session.conversationId).catch(() => undefined);
 						const room = view && view !== 'off' ? view.rooms.find((each) => each.id === roomId) : undefined;
 						return view && view !== 'off' && room ? practice(view, room) : false;
 					}}

@@ -93,7 +93,7 @@ async function openApp(t, { viewport = { width: 390, height: 844 }, due } = {}) 
 	t.after(() => assert.deepEqual(errors, []));
 	await page.goto(origin);
 	await expect(page.locator('#message')).toBeEnabled();
-	return { page, patches, posts };
+	return { page, patches, posts, view };
 }
 
 async function openMap(page) {
@@ -194,21 +194,28 @@ test('on a phone the map page opens on the next step, with the map\'s tools at t
 	await expect(page.locator('.skill-map-details h3')).toBeInViewport();
 });
 
-test('on a phone, Check this room opens only the memory prompt and an editable draft', async (t) => {
+async function placedRooms(t, rooms = ['base-case']) {
 	const store = createSqliteSkillMapStore(':memory:');
 	t.after(() => store.close());
 	const app = new Hono();
 	const now = new Date();
-	let clock = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+	let clock = now;
 	mountPlacementRoute(app, { store, now: () => clock, modelFor: async () => ({ model: 'test', complete: async () => '' }) });
-	const placement = await app.request(`/${encodeURIComponent(home)}/placement`, {
-		method: 'POST', headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ roomId: 'base-case', dontKnow: true }),
-	});
-	assert.equal(placement.status, 200);
+	for (const [index, roomId] of rooms.entries()) {
+		clock = new Date(now.getTime() - (48 + 24 * index) * 60 * 60 * 1000);
+		const placement = await app.request(`/${encodeURIComponent(home)}/placement`, {
+			method: 'POST', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ roomId, dontKnow: true }),
+		});
+		assert.equal(placement.status, 200);
+	}
 	clock = now;
 	const checks = await store.mapChecks(home, [userId]);
-	const { page, posts } = await openApp(t, { due: { app, store, checks } });
+	return { app, store, checks };
+}
+
+test('on a phone, Check this room opens only the memory prompt and an editable draft', async (t) => {
+	const { page, posts } = await openApp(t, { due: await placedRooms(t) });
 	await openMap(page);
 	await page.getByRole('button', { name: 'Check this room', exact: true }).click();
 	await expect(page.locator('#skill-map-dialog')).toHaveCount(0);
@@ -224,4 +231,60 @@ test('on a phone, Check this room opens only the memory prompt and an editable d
 	await draft.fill('Quiz me on the base case.');
 	await expect(draft).toHaveValue('Quiz me on the base case.');
 	assert.equal(posts.filter((post) => post.action === '').length, 0, 'no message is sent for the learner');
+});
+
+async function openShelf(page) {
+	await page.locator('#skill-map-switch').click();
+	await page.getByRole('button', { name: 'All your maps' }).click();
+}
+
+test('the offered check opens the oldest due room and waits for consent before linking it', async (t) => {
+	const { page, posts } = await openApp(t, { due: await placedRooms(t, ['base-case', 'recursive-step']) });
+	await openMap(page);
+	await openShelf(page);
+	await page.getByRole('button', { name: 'Check Recursive step' }).click();
+	const heading = page.locator('.skill-map-details h3');
+	await expect(heading).toHaveText('Recursive step');
+	assert.deepEqual(posts, []);
+	await page.getByRole('button', { name: 'Check this room' }).click();
+	await expect(page.locator('#skill-map-dialog')).toHaveCount(0);
+	assert.deepEqual(posts.find((post) => post.action === 'map/link')?.body, { from: home, roomId: 'recursive-step' });
+	await expect(page.getByRole('region', { name: 'Room: Recursive step' })).toHaveAttribute('aria-busy', 'false');
+	await expect(page.locator('#message')).toHaveValue('Ask me a question about this room.');
+	assert.equal(posts.filter((post) => post.action === '').length, 0);
+});
+
+test('the offered check survives a failed map read but not a normal cover open', async (t) => {
+	const { page, posts } = await openApp(t, { due: await placedRooms(t, ['base-case', 'recursive-step']) });
+	await openMap(page);
+	await openShelf(page);
+	await page.route(`**/${encodeURIComponent(home)}/map`, (route) => route.abort('internetdisconnected'), { times: 1 });
+	await page.locator('#maps-ready button').click();
+	await expect(page.locator('#skill-map-summary')).toContainText('could not load');
+	await page.locator('.skill-map-retry').click();
+	const heading = page.locator('.skill-map-details h3');
+	await expect(heading).toHaveText('Recursive step');
+	await openShelf(page);
+	await page.locator('.maps-book').click();
+	await expect(heading).toHaveText('Base case');
+	assert.deepEqual(posts, []);
+});
+
+test('switching maps drops the offered check even when both maps use the same room IDs', async (t) => {
+	const { page, view, posts } = await openApp(t, { due: await placedRooms(t, ['base-case', 'recursive-step']) });
+	await openMap(page);
+	await openShelf(page);
+	await page.locator('#maps-ready button').click();
+	const heading = page.locator('.skill-map-details h3');
+	await expect(heading).toHaveText('Recursive step');
+
+	const other = { ...view(), id: `${userId}:other`, title: 'Other map' };
+	const listing = { ...listingOf(other, Date.now()), id: other.id, title: other.title, lastActiveAt: new Date().toISOString() };
+	await page.route(`**${appConfig.mapsPath}`, (route) => route.fulfill({ json: { maps: [listing] } }));
+	await page.route(`**/${encodeURIComponent(other.id)}/map`, (route) => route.fulfill({ json: { map: other } }));
+	await page.locator('#skill-map-switch').click();
+	await page.locator('.skill-map-switch-map').click();
+	await expect(page.locator('#skill-map-switch')).toHaveText(other.title);
+	await expect(heading).toHaveText('Base case');
+	assert.deepEqual(posts, []);
 });

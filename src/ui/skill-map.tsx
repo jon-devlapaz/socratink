@@ -14,7 +14,7 @@ type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: 
 const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested later', fogged: 'Unexplored' } as const;
 const rowHeight = 112;
 
-type SkillMapProps = { open: boolean; conversationId: string; onClose: () => void; onCloseFocus: () => void;
+type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: string; onClose: () => void; onCloseFocus: () => void;
 	/** Opens the list of every map; set only while skill maps are on. */
 	onMaps?: () => void;
 	/** Opens another of the learner's maps on this page, from the title's switcher. */
@@ -26,7 +26,7 @@ type SkillMapProps = { open: boolean; conversationId: string; onClose: () => voi
 	/** Opens the learner's own words (the journal, #395): one room's, or every room's with no id. Set only while the journal is on. */
 	onWords?: (roomId?: string) => void };
 
-export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, onMaps, onSwitch, onLibrary, onPractice, onWords }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, offeredRoomId, onClose, onCloseFocus, onMaps, onSwitch, onLibrary, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
@@ -36,14 +36,14 @@ export function SkillMapDialog({ open, conversationId, onClose, onCloseFocus, on
 					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher')) event.preventDefault();
 				}}>
 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
-				<SkillMapPage key={conversationId} conversationId={conversationId} onClose={onClose} onMaps={onMaps} onSwitch={onSwitch}
+				<SkillMapPage key={conversationId} conversationId={conversationId} offeredRoomId={offeredRoomId} onClose={onClose} onMaps={onMaps} onSwitch={onSwitch}
 					onLibrary={onLibrary} onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onLibrary, onPractice, onWords }: Pick<SkillMapProps, 'conversationId' | 'onClose' | 'onMaps' | 'onSwitch' | 'onLibrary' | 'onPractice' | 'onWords'>) {
+function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch, onLibrary, onPractice, onWords }: Omit<SkillMapProps, 'open' | 'onCloseFocus'>) {
 	const [state, setState] = useState<MapState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const [selected, setSelected] = useState<string>();
@@ -65,7 +65,8 @@ function SkillMapPage({ conversationId, onClose, onMaps, onSwitch, onLibrary, on
 		return () => { current = false; };
 	}, [conversationId, attempt, wordsOn]);
 	const map = state.kind === 'loaded' ? state.map : undefined;
-	const chosen = map?.rooms.find((room) => room.id === (selected ?? startRoom(map, Date.now())));
+	const chosenId = selected ?? (map && startRoom(map, Date.now(), map.id === conversationId ? offeredRoomId : undefined));
+	const chosen = map?.rooms.find((room) => room.id === chosenId);
 	const [news, setNews] = useState('');
 	/** Archiving is one tap, so the news line offers to take it back. */
 	const [undo, setUndo] = useState(false);

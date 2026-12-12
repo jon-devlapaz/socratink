@@ -184,6 +184,11 @@ test('the map opens on a room that is due for a check, else on the room the lear
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', result: 'wrong' }]));
 	assert.equal(startRoom(view, Date.UTC(2026, 10, 30, 13)), 'call-stack', 'nothing due: here');
 	assert.equal(startRoom(view, Date.UTC(2026, 11, 1, 1)), 'base-case', 'base-case is due, though the learner is in call-stack');
+	const bothDue = Date.UTC(2026, 11, 2);
+	assert.equal(startRoom(view, bothDue), 'base-case', 'normal opens use map order');
+	assert.equal(startRoom(view, bothDue, 'call-stack'), 'call-stack', 'the offered room is still due');
+	assert.equal(startRoom(view, bothDue, 'missing'), 'base-case');
+	assert.equal(startRoom(view, Date.UTC(2026, 11, 1, 1), 'call-stack'), 'base-case', 'the offered room is not due');
 	// A map with no answers yet opens on its first open room, the room the shelf's "Start with" named before
 	// the map page took it over (map consolidation, 2026-12-11).
 	assert.equal(startRoom(mapView(map, []), 0), 'base-case');

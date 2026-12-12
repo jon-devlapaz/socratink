@@ -10,7 +10,7 @@ import { layoutMap } from './skill-map-layout.ts';
 type MapsState = { kind: 'loading' | 'error' } | { kind: 'loaded'; maps: MapListing[] };
 type Heading = RefObject<HTMLHeadingElement | null>;
 
-type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string) => void;
+type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string, offeredRoomId?: string) => void;
 	/** Opens Home on a library map's question card, the one way into the library. False when it could not. */
 	onLibrary: (topicId: string) => boolean };
 
@@ -104,7 +104,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 type Parts = ReturnType<typeof myMapsParts<LibraryEntry>>;
 
 function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { parts: Parts; library: boolean; heading: Heading;
-	busy: boolean; onOpen: (id: string) => void; onEntry: (id: string) => void; onRestore: (map: MapListing) => void }) {
+	busy: boolean; onOpen: YourMapsProps['onSelect']; onEntry: (id: string) => void; onRestore: (map: MapListing) => void }) {
 	const ready = readyToCheck(parts.active);
 	const first = ready[0];
 	const firstMap = first && parts.active.find((map) => map.id === first.mapId);
@@ -127,7 +127,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 							<p className="maps-quiet">{first.mapTitle} · without help</p>
 							{ready[1] && <p className="maps-quiet">Next: {ready[1].title}</p>}
 						</div>
-						<Button type="button" className="maps-primary" aria-label={`Check ${first.title}`} onClick={() => onOpen(first.mapId)}>Check</Button>
+						<Button type="button" className="maps-primary" aria-label={`Check ${first.title}`} onClick={() => onOpen(first.mapId, first.id)}>Check</Button>
 					</div>
 				</section>
 			)}
