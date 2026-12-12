@@ -191,3 +191,35 @@ test('a conversation begun at a room gets its opening from code; any other conve
 	assert.equal(opening.question, recursion.checks.get(first.id)[1].prompt);
 	assert.equal((await app.request(`/${encodeURIComponent(`${owner}:plain`)}/opening`)).status, 404);
 });
+
+test('a due room returns a neutral start instead of a lesson, reading or second question; history keeps its first step', async (t) => {
+	let now = new Date('2026-12-08T12:00:00Z');
+	const histories = new Map();
+	const { store, app, post } = await open(t, async () => '{"result":"partial"}', {
+		now: () => now, snapshot: async (id) => ({ submissions: histories.get(id) ?? [] }),
+	});
+	for (const [topic, roomId, material] of [['recursion', 'base-case', 'lesson'], ['utilitarianism', 'consequences', 'reading']]) {
+		now = new Date('2026-12-08T12:00:00Z');
+		const from = curatedHomeId(owner, topic);
+		await post(from, { roomId, answer: 'An incomplete answer.' });
+		const id = `${owner}:${roomId}`;
+		await store.linkMap(id, from, roomId);
+		const get = async () => {
+			const response = await app.request(`/${encodeURIComponent(id)}/opening`);
+			assert.equal(response.status, 200, 'a missing opening can send the learner Home');
+			return (await response.json()).opening;
+		};
+		const ordinary = await get();
+		assert.ok(ordinary[material] && ordinary.question);
+		now = new Date('2026-12-09T12:00:00Z');
+		const step = await dueCheckStep(store, id, now);
+		const neutral = { move: 'due', roomTitle: step.title };
+		assert.deepEqual(await get(), neutral);
+		histories.set(id, [{ step: { kind: 'room-start', ...ordinary, keyIdeas: ['private'] } }]);
+		assert.deepEqual(await get(), ordinary, 'a later due date cannot replace the original opening');
+		histories.set(id, [{ step }]);
+		await post(from, { roomId, answer: 'A later answer resets the due date.' });
+		assert.equal(await dueCheckStep(store, id, now), undefined);
+		assert.deepEqual(await get(), neutral, 'a later answer cannot add a lesson to a due start');
+	}
+});

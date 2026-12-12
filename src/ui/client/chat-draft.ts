@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { dueRooms, practiceOpener, type MapView } from '../../learning/skill-map-view.ts';
 
 const signInReturnKey = 'socratink-sign-in-return';
 
@@ -56,11 +57,21 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 }
 
 /** Puts text in a conversation's composer for when this tab reloads into it. */
-export function seedChatDraft(conversationId: string, text: string) {
+function seedChatDraft(conversationId: string, text: string) {
 	try {
 		sessionStorage.setItem(`socratink-chat-draft:${conversationId}`, text);
 	} catch {
 	}
+}
+
+/** Keep a due room on screen while its opening loads, without seeding the goal or an answer. */
+export function seedRoomPractice(id: string, view: MapView, room: MapView['rooms'][number], now: number) {
+	if (room.title && dueRooms(view, now).includes(room)) {
+		markRoomStart(id, { roomTitle: room.title, canDo: '' });
+		seedChatDraft(id, 'Ask me a question about this room.');
+	} else if (room.title && room.canDo && !view.rooms.some((each) => each.visited)) {
+		markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
+	} else seedChatDraft(id, practiceOpener(view, room));
 }
 
 const roomStartKey = (conversationId: string) => `socratink-room-start:${conversationId}`;

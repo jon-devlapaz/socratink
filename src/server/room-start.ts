@@ -1,6 +1,8 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, placementRooms, type Reading } from '../learning/curated-maps.ts';
 import type { Step } from '../learning/step.ts';
+import { dueCheckStep } from './due-check.ts';
+import type { Engine } from './durable/contract.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** What a room begun from a curated map shows before the learner says anything (room-opening.tsx).
@@ -50,10 +52,27 @@ async function findOpening(store: SkillMapStore, conversationId: string): Promis
 		}) };
 }
 
-/** The opening the learner sees in a conversation begun at a curated room, or none for any other conversation. */
+export type ConversationOpening = RoomOpening | { move: 'due'; roomTitle: string };
+
+/** Before the first request, use the same decision as the engine. Afterwards the stored step,
+ * not today's schedule, says what opened the conversation. Never send the tutor's answer key. */
+export async function conversationOpening(store: SkillMapStore, conversationId: string,
+	options: { snapshot?: Engine['snapshot']; now?: () => Date } = {}): Promise<ConversationOpening | undefined> {
+	const owner = userIdFromConversationId(conversationId);
+	if (!owner || !await store.linkedRoom(conversationId, [owner])) return undefined;
+	const first = (await options.snapshot?.(conversationId))?.submissions[0];
+	const step = first ? first.step : await dueCheckStep(store, conversationId, options.now?.());
+	if (step?.kind === 'due-check') return { move: 'due', roomTitle: step.title };
+	return step?.kind === 'room-start' ? publicOpening(step) : roomOpening(store, conversationId);
+}
+
+/** The authored study question without the private grading key. */
 export async function roomOpening(store: SkillMapStore, conversationId: string): Promise<RoomOpening | undefined> {
 	const found = await findOpening(store, conversationId);
-	if (!found) return undefined;
+	return found && publicOpening(found);
+}
+
+function publicOpening(found: RoomOpening): RoomOpening {
 	const { roomTitle, canDo, move, lesson, reading, question } = found;
 	return { roomTitle, canDo, move, ...(lesson ? { lesson } : {}), ...(reading ? { reading } : {}), question };
 }

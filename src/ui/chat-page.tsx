@@ -16,8 +16,8 @@ import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { mapNews, practiceOpener, type MapNews, type MapView } from '../learning/skill-map-view.ts';
-import { markRoomStart, seedChatDraft } from './client/chat-draft.ts';
+import { mapNews, type MapNews, type MapView } from '../learning/skill-map-view.ts';
+import { markRoomStart, seedRoomPractice } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
@@ -151,9 +151,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
 		try { await linkSkillMap(next, listedMap ?? session.conversationId, room.id); } catch { return false; }
-		const fresh = !view.rooms.some((each) => each.visited);
-		if (fresh && room.title && room.canDo) markRoomStart(next, { roomTitle: room.title, canDo: room.canDo });
-		else seedChatDraft(next, practiceOpener(view, room));
+		seedRoomPractice(next, view, room, Date.now());
 		return session.switchConversation(next);
 	};
 	/** "Begin with" a room: the learner's copy of the curated map and a new conversation at that room,

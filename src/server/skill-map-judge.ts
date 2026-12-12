@@ -44,6 +44,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 	const submission = snapshot.submissions[index];
 	if (!owner || submission?.outcome !== 'completed') return {};
+	// A due check starts with a request for a question, not an answer to the curated opening.
+	if (index === 0 && submission.step?.kind === 'due-check') return { grade: 'skipped' };
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);

@@ -24,7 +24,7 @@ import {
 import { mountChatDraft, openQuestionDraft, roomStart } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { RoomOpening } from './room-opening.tsx';
-import type { RoomOpening as Opening } from '../server/room-start.ts';
+import type { ConversationOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
 import { mountSoundCues } from './sound-cues.ts';
 import { attachTranscriptScroll } from './transcript-scroll.ts';
@@ -303,7 +303,7 @@ export function mountChatSurface(options: Readonly<{
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
 			document.body.classList.toggle('conversation-empty', nothingSaidYet && !room);
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
-			input.placeholder = opensRoom && nothingSaidYet ? 'Your answer'
+			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? 'Ask for a check' : 'Your answer')
 				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();
