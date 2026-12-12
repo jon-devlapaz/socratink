@@ -103,8 +103,11 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	transition: opacity 150ms var(--ease-out);
 }
 
+/* Three breaths as the tutor starts, then still: the header is on screen all the time, and the Thinking
+ * line in the conversation shows the work goes on. */
 .brand-lockup.is-working .brand-mark {
-	animation: brand-breathe 1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+	/* long-motion: three breaths when work starts, not a loop */
+	animation: brand-breathe 1.2s cubic-bezier(0.45, 0, 0.55, 1) 3;
 }
 
 @keyframes brand-breathe {
@@ -293,6 +296,10 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	.menu-handle::after,
 	.brand-mark {
 		transition: none;
+	}
+
+	.brand-lockup.is-working .brand-mark {
+		animation: none;
 	}
 
 	html:has(.menu-panel[data-state='open']) .app-canvas {

@@ -99,7 +99,7 @@
 }
 
 /* The way between rooms: faint, and ink once the learner has walked it. A cleared room draws its
- * line in over 400ms, so progress lands as a moment, not a number. */
+ * line in over 300ms, so progress lands as a moment, not a number. */
 .map-rail-room:not(:last-child)::before {
 	content: '';
 	position: absolute;
@@ -107,7 +107,7 @@
 	top: 16px;
 	bottom: 2px;
 	border-left: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
-	transition: border-color 400ms var(--ease-out);
+	transition: border-color 300ms var(--ease-out);
 }
 
 .map-rail-room:is([data-room='cleared'], [data-checked]):not(:last-child)::before {
@@ -118,7 +118,7 @@
 	width: 14px;
 	height: 14px;
 	margin-top: 1px;
-	transition: background-color 400ms var(--ease-out), border-color 400ms var(--ease-out);
+	transition: background-color 300ms var(--ease-out), border-color 300ms var(--ease-out);
 }
 
 .map-rail [data-room='cleared'] .skill-map-node::after {
@@ -240,7 +240,7 @@
 	height: 8px;
 	border-radius: 50%;
 	border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
-	transition: background-color 400ms var(--ease-out), border-color 400ms var(--ease-out);
+	transition: background-color 300ms var(--ease-out), border-color 300ms var(--ease-out);
 }
 
 .map-strip-pips > [data-room='cleared'] {

@@ -196,7 +196,7 @@
 }
 
 .maps-book .maps-cover {
-	transition: scale 500ms var(--spring-pop), box-shadow 150ms var(--ease-out);
+	transition: scale 300ms var(--spring-pop), box-shadow 150ms var(--ease-out);
 }
 
 .maps-book:active .maps-cover {
@@ -242,7 +242,7 @@
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
-	transition: scale 500ms var(--spring-pop), background-color 150ms var(--ease-out);
+	transition: scale 300ms var(--spring-pop), background-color 150ms var(--ease-out);
 }
 
 .maps-question:active {

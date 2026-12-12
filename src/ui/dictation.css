@@ -52,10 +52,12 @@
 }
 
 .dictation-status[data-state='listening'] .dictation-pulse {
+	/* long-motion: the pulse shows the microphone is listening, for as long as it listens */
 	animation: dictation-pulse 1.2s var(--ease-out) infinite;
 }
 
 .dictation-status[data-state='listening'] .dictation-bars span {
+	/* long-motion: the bars move only while the microphone listens */
 	animation: dictation-wave 900ms ease-in-out infinite alternate;
 }
 

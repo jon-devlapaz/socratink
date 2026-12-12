@@ -30,7 +30,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 .conversation-empty.discovery-on .discovery {
 	display: block;
 	width: min(580px, 100%);
-	animation: discovery-in 240ms var(--ease-out) both;
 }
 
 .conversation-empty.discovery-on .discovery-library {
@@ -195,7 +194,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	background: var(--ink);
 	transform-origin: bottom;
 	scale: 1 0;
-	transition: scale 420ms var(--ease-out);
+	transition: scale 300ms var(--ease-out);
 }
 
 .discovery-trail > li:not(:last-child):has(+ li [data-mark]) > .discovery-room::after {
@@ -253,7 +252,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 /* A mark lands when its grade arrives: full for solid, half for partly, open for new, as on the map page. */
 .discovery-mark[data-mark] {
 	border-color: var(--ink);
-	animation: discovery-mark-in 500ms var(--spring-pop) both;
+	animation: discovery-mark-in 300ms var(--spring-pop) both;
 }
 
 .discovery-mark[data-mark='solid'] {
@@ -269,6 +268,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-mark[data-mark='pending'] {
+	/* long-motion: the mark breathes while the grade is checked, so a slow grade still shows life */
 	animation: discovery-pending 900ms ease-in-out infinite alternate;
 }
 
@@ -291,7 +291,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	font: 400 calc(1.125rem * var(--type-scale, 1)) / 1.4 var(--font-serif);
 	text-decoration-thickness: 1px;
 	text-underline-offset: 0.2em;
-	transition: filter 420ms var(--ease-out), opacity 420ms var(--ease-out);
+	transition: filter 250ms var(--ease-out), opacity 250ms var(--ease-out);
 }
 
 /* Rooms with no answer are named in graphite; on the result they still pass AA, since each is a choice. */
@@ -638,7 +638,6 @@ li:first-child > .discovery-divider {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.conversation-empty.discovery-on .discovery,
 	.discovery-result h1 > span,
 	.discovery-question,
 	.discovery-said,
