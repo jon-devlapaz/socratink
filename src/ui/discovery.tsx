@@ -7,6 +7,7 @@ import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, t
 import { appConfig } from '../config/app.config.ts';
 import { mapUseLimit } from '../learning/map-use.ts';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
+import { useBackSteps } from './client/back-steps.ts';
 import { sendPlacement } from './client/discovery.ts';
 
 /** Home with the library: pick a question, see its map, find where you
@@ -165,6 +166,9 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		setNews('');
 		setScreen(next);
 	};
+
+	// Browser Back does what the screen's own Back does, and leaves Socratink only from the cards.
+	useBackSteps(screen === 'library' ? 0 : screen === 'preview' ? 1 : 2, () => go(screen === 'preview' ? 'library' : 'preview'));
 
 	const record = (said?: string) => {
 		if (lifting || answers.length >= entry.questions.length) return;

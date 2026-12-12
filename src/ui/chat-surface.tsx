@@ -21,6 +21,7 @@ import {
 	announceChatTurnSettled,
 	watchChatTurnSettled,
 } from './client/conversation.ts';
+import { unwindBackSteps } from './client/back-steps.ts';
 import { mountChatDraft, openQuestionDraft, roomStart } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { RoomOpening } from './room-opening.tsx';
@@ -341,7 +342,7 @@ export function mountChatSurface(options: Readonly<{
 	watchChatConversationReset(() => {
 		cardDraft.clear();
 		draft.clear();
-		location.reload();
+		unwindBackSteps(() => location.reload());
 	}, () => { storageNotice.textContent = conversationSwitchGuidance; });
 	// Another tab's turn settled: an idle tab shows it. A busy tab keeps its own state.
 	let settledElsewhere = false;
