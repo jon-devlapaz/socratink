@@ -3,7 +3,7 @@ import test from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { gradePlacement } from '../src/learning/placement.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
-import { drawMap } from '../src/learning/skill-map.ts';
+import { deriveMap, drawMap } from '../src/learning/skill-map.ts';
 import { stepNote } from '../src/learning/step.ts';
 import { roomOpening, roomStartStep } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -106,7 +106,7 @@ test('the first answer in a begun room is graded against its opening, as help wh
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const store = await placed({ 'base-case': { result: 'dontKnow' }, 'recursive-step': { result: 'partial' }, 'call-stack': { result: 'correct' } });
 	try {
-		for (const [n, roomId, helped] of [[1, 'base-case', true], [2, 'call-stack', false]]) {
+		for (const [n, roomId, helped] of [[1, 'base-case', true], [2, 'call-stack', false], [3, 'recursive-step', true]]) {
 			await begin(store, roomId, n);
 			const id = `${owner}:room-${n}`;
 			const prompts = [];
@@ -119,6 +119,11 @@ test('the first answer in a begun room is graded against its opening, as help wh
 			const [check] = await store.checks(id, [owner]);
 			assert.equal(check.roomId, roomId);
 			assert.equal(check.seenHelp, helped, helped ? 'an answer under the lesson is help' : 'a bare question is the learner\'s own work');
+			const state = deriveMap(curated.map, await store.mapChecks(home, [owner]), []);
+			const room = state.rooms.find((room) => room.id === roomId);
+			const independent = room.toClear.steps.filter(({ step }) => step === 'own' || step === 'recall');
+			assert.deepEqual(independent.map(({ done }) => done), [!helped, !helped], roomId);
+			assert.equal(check.aided, helped);
 		}
 		// Any other conversation's first message still answers nothing.
 		const other = `${owner}:plain`;
@@ -183,6 +188,7 @@ test('the answer under a reading is help; a later visit to the room shows no rea
 		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: first, snapshot, submissionId: 'a' }), { grade: 'recorded' });
 		const [check] = await store.checks(first, [owner]);
 		assert.equal(check.seenHelp, true, 'an answer from memory of the reading is help, not unaided work');
+		assert.equal(check.aided, true, 'the reading counts even when the opening move is ask');
 		assert.ok((await roomOpening(store, first)).reading, 'the room that showed it keeps showing it');
 		const later = `${owner}:util-2`;
 		await store.linkMap(later, utilHome, 'rights-objection');
