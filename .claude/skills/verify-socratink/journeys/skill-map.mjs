@@ -4,7 +4,7 @@
 // cleared, open, suggested-later and unexplored rooms, help marks and room details. The map and
 // checks are seeded straight into the
 // run's database, so the page is checked apart from the judge's accuracy.
-// Saved maps, slice A: the menu's Map orb, or the map page's "All your maps", lists every map the learner owns and opens any of them.
+// Saved maps, slice A: the menu's Map orb, or the map page's "Your maps", lists every map the learner owns and opens any of them.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';

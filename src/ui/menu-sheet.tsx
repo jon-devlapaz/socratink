@@ -218,7 +218,7 @@ export function MenuActions({
 						<svg viewBox="0 0 24 24" aria-hidden="true">
 							<path d="M6 4.5h10.5a1.5 1.5 0 0 1 1.5 1.5v13.5H7.5A1.5 1.5 0 0 1 6 18zM6 18a1.5 1.5 0 0 1 1.5-1.5H18M9.5 8.5h5M9.5 11.5h3" />
 						</svg>
-						Journal
+						Your words
 					</Button>
 				)}
 			</nav>
