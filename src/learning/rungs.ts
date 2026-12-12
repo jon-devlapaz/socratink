@@ -1,3 +1,4 @@
+import { helpedFor } from './help.ts';
 import { latestJudgments, type Check } from './skill-map.ts';
 
 /** How far up the spaced-check ladder each room got, counted from stored checks. Read-only: nothing here
@@ -28,7 +29,7 @@ const sameSittingMs = 12 * 60 * 60 * 1000;
 
 type Answer = Pick<Check, 'at' | 'result' | 'aided' | 'seenHelp' | 'kind' | 'response' | 'reasoned'>;
 
-const helped = (answer: Answer) => answer.aided || answer.seenHelp === true;
+const helped = (answer: Answer) => helpedFor('schedule', answer);
 /** An answer that can be a rep: the learner's own words, not a placement question or a bare card pick. */
 const canBeRep = (answer: Answer) => answer.kind !== 'placement' && (answer.response === 'free' || answer.reasoned === true);
 

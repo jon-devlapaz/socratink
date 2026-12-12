@@ -1,3 +1,4 @@
+import { helpedFor } from './help.ts';
 import * as v from 'valibot';
 
 /** The typed skill map (#290 stage 1, slice 1). The tutor proposes a map and judges
@@ -233,9 +234,10 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		if (prematureFinal) continue;
 		if (!trail.some((visit) => visit.roomId === check.roomId)) trail.push({ roomId: check.roomId, early: check.early });
 		here = check.roomId;
-		if (check.aided) room.helped = true;
+		const helped = helpedFor('roomCredit', check);
+		if (helped) room.helped = true;
 		noteMisconception(room, check);
-		const unhelped = !check.aided && check.kind !== 'placement' && !stillHelped(help, effective, check);
+		const unhelped = !helped && check.kind !== 'placement' && !stillHelped(help, effective, check);
 		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
 		if (counts) room.lastChecked = check.at;
 		if (check.kind === 'final') room.finals.set(check.covers!, counts && check.result === 'correct');
@@ -258,7 +260,7 @@ const recognitionOnly = 2;
 function step(room: Progress, check: Check, counts: boolean, unhelped: boolean): void {
 	if (check.kind === 'placement') {
 		// A diagnostic answer given right after the tutor explained the idea shows recognition, not a start at 3.
-		const placed = check.aided ? Math.min(placementLevel[check.result], recognitionOnly) : placementLevel[check.result];
+		const placed = helpedFor('roomCredit', check) ? Math.min(placementLevel[check.result], recognitionOnly) : placementLevel[check.result];
 		room.level = Math.max(room.level, placed) as Level;
 		return;
 	}
@@ -325,7 +327,7 @@ function noteMisconception(room: Progress, check: Check): void {
 	if (check.result !== 'correct') {
 		if (check.misconception) room.misconception = check.misconception;
 		if (check.result === 'wrong' && check.confidence === 'sure') room.confidentError = true;
-	} else if (!check.aided) {
+	} else if (!helpedFor('roomCredit', check)) {
 		room.misconception = undefined;
 		room.confidentError = false;
 	}
@@ -373,7 +375,7 @@ export function latestJudgments(checks: readonly Check[]): Check[] {
 function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[]): RoomReveal[] {
 	return [...reveals.filter((reveal) => reveal.roomId !== undefined),
 		...checks.flatMap((check) => check.helpRoomId === undefined ? [] : [{ roomId: check.helpRoomId, turn: check.turn - 1 }]),
-		...checks.filter((check) => check.aided).flatMap((check) => [check.roomId, ...(check.covers ? [check.covers] : [])]
+		...checks.filter((check) => helpedFor('roomCredit', check)).flatMap((check) => [check.roomId, ...(check.covers ? [check.covers] : [])]
 			.map((roomId) => ({ roomId, turn: check.turn - 1 })))];
 }
 
