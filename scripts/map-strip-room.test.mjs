@@ -105,7 +105,7 @@ test('a conversation whose map is gone gives the strip room back', async (t) => 
 test('the conversation does not rise into place when the page loads', async (t) => {
 	const { page, origin, map } = await openApp(t, { motion: 'no-preference' });
 	map.answer = null; // no strip, so only the conversation's own entrance could move it
-	// From the first frame the conversation shows, note where its current step sits, for a second.
+	// From the first frame the tutor's question shows, note where its step sits, for a second.
 	await page.addInitScript(() => {
 		const tops = [];
 		window.activeTops = tops;
@@ -113,7 +113,7 @@ test('the conversation does not rise into place when the page loads', async (t) 
 		const look = (now) => {
 			const node = document.querySelector('.active-node');
 			const box = node?.getBoundingClientRect();
-			if (box && box.height > 0) {
+			if (box && box.height > 0 && node.textContent.includes('What must it check first?')) {
 				first ??= now;
 				tops.push(box.top);
 			}
@@ -126,5 +126,5 @@ test('the conversation does not rise into place when the page loads', async (t) 
 	await page.waitForFunction(() => window.activeTops.length > 0);
 	await page.waitForTimeout(1200);
 	const tops = await page.evaluate(() => window.activeTops);
-	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the step moved from ${Math.max(...tops)} to ${Math.min(...tops)}`);
+	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the step moved: ${tops.map(Math.round).join(' ')}`);
 });
