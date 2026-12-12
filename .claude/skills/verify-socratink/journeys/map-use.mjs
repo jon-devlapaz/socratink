@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Feature: map-use. Origin: Jon 2026-12-11, "do it" on the LearnVector follow-up: ask once where the learner
 // will use a map, keep it with the map, and give it to the tutor so examples come from their world.
-// After placement the learner meets one optional question, types where they will use the map, and begins a room.
+// The question is one optional line on the map's preview, before any teaching (PEDAGOGY.md rule 7); the learner
+// types where they will use the map, finds where they stand, and begins a room.
 // The words are kept on the map (the run's database), and the tutor's first reply names them, which the scripted
-// model does only when Socratink's note carries them. A second learner presses Skip and the tutor gets no note.
+// model does only when Socratink's note carries them. A second learner leaves the line empty and the tutor gets no note.
 // Checked at 390 and 1440, light and dark. A scripted pass proves the path, not the real tutor's wording.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -30,25 +31,24 @@ await journey('map-use', async ({ state, newLearner, record, shot }) => {
 		await tab.locator('.discovery-card:visible').first().waitFor();
 		while (await card.count() === 0) await tab.getByRole('button', { name: 'Next card' }).click();
 		await card.click();
-		await tab.getByRole('button', { name: 'Find where I stand' }).click();
-		for (let n = 0; n < 3; n += 1) {
-			await tab.locator('.discovery-question:not([data-leaving])').waitFor();
-			await tab.getByRole('button', { name: 'I don’t know yet' }).click();
-		}
-		const question = tab.locator('#discovery-question');
-		await question.filter({ hasText: 'Where will you use this?' }).waitFor();
-		const field = tab.getByRole('textbox', { name: 'Where you will use it' });
-		assert.equal(await field.evaluate((element) => element === document.activeElement), true, 'the caret waits in the field');
+		const field = tab.getByRole('textbox', { name: 'Where will you use this?' });
+		await field.waitFor();
 		await tab.waitForTimeout(300);
 		await shot(tab, `${size}-1-ask`);
 		await assertAccessible(tab, '.discovery');
-		const skipBox = await tab.getByRole('button', { name: 'Skip' }).boundingBox();
-		assert.ok(skipBox.height >= 44, 'Skip is a full touch target');
-		if (skip) await tab.getByRole('button', { name: 'Skip' }).click();
-		else {
+		const fieldBox = await field.boundingBox();
+		assert.ok(fieldBox.height >= 44, 'the line is a full touch target');
+		const find = tab.getByRole('button', { name: 'Find where I stand' });
+		const findBox = await find.boundingBox();
+		assert.ok(findBox.y + findBox.height <= viewport.height, 'Find where I stand stays in view with the line above it');
+		if (!skip) {
 			await field.fill(use);
 			await shot(tab, `${size}-2-typed`);
-			await tab.getByRole('button', { name: 'Send', exact: true }).click();
+		}
+		await find.click();
+		for (let n = 0; n < 3; n += 1) {
+			await tab.locator('.discovery-question:not([data-leaving])').waitFor();
+			await tab.getByRole('button', { name: 'I don’t know yet' }).click();
 		}
 		const begin = tab.getByRole('button', { name: /^Begin with/ });
 		await begin.waitFor();
@@ -64,7 +64,7 @@ await journey('map-use', async ({ state, newLearner, record, shot }) => {
 		const kept = await storedUse(state, userId);
 		record(size, { skipped: skip, kept: kept ?? null, reply: reply.slice(0, 160) });
 		if (skip) {
-			assert.equal(kept, undefined, 'Skip keeps nothing');
+			assert.equal(kept, undefined, 'an empty line keeps nothing');
 			assert.ok(!reply.includes('Take it to'), 'no note reaches the tutor');
 		} else {
 			assert.equal(kept, use, 'the words are kept with the map');
