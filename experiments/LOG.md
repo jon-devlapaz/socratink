@@ -1,6 +1,6 @@
 # Experiment log
 
-One row per experiment, newest first. The experiment file holds the details.
+Historical runs, not current policy or human outcomes. See [tutor rules](../PEDAGOGY.md) and [evaluation decisions](../README.md#verify).
 
 | Date | Experiment | Decision | Runs | Cost |
 | --- | --- | --- | --- | --- |
