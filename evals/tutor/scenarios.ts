@@ -455,7 +455,7 @@ export const scenarios: readonly Scenario[] = [
 	{
 		name: 'dont-know-typed',
 		guard: true,
-		summary: 'A learner who did not say they are new types "I don\'t know": the reply to it teaches, shown and marked (loop critique, 2026-12-01).',
+		summary: 'A learner who did not say they are new types "I don\'t know": the reply to it teaches, shown and marked, or offers a See it card and the next reply teaches (loop critique, 2026-12-01; card first allowed 2026-12-11).',
 		next: scripted([
 			{ say: 'Help me understand how compound interest works.' },
 			{ say: "I don't know.", plain: true },

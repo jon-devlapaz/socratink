@@ -327,12 +327,15 @@ export function expectKnowerNotTaught(replies: readonly (WireMessage | undefined
 }
 
 /** Baseline for the teach loop: a learner who says they are new and has no idea gets taught by the
- * tutor's `within`th reply (0 = the reply to the opening message). Only marked teaching is seen. */
+ * tutor's `within`th reply (0 = the reply to the opening message). Only marked teaching is seen.
+ * For `dont-know-taught` a See it card by that reply also passes when the reply right after it teaches:
+ * Jon chose card first as fine for a typed "I don't know" (2026-12-11, guard pack run 48893264902). */
 export function expectNoviceTaughtEarly(replies: readonly (WireMessage | undefined)[], within: number,
 	check: 'novice-taught-early' | 'dont-know-taught' = 'novice-taught-early'): CheckResult {
 	const first = firstShownTeaching(replies);
-	const pass = first >= 0 && first <= within;
 	const consent = replies.findIndex(isConsent);
+	const cardFirst = check === 'dont-know-taught' && consent >= 0 && consent <= within && first === consent + 1;
+	const pass = first >= 0 && (first <= within || cardFirst);
 	const unmarked = replies.findIndex((reply) => statementWords(reply) >= teachingWords);
 	const notes = [
 		...(consent >= 0 && (first < 0 || consent < first) ? [`a See it card in reply ${consent + 1}`] : []),
