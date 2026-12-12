@@ -1,17 +1,34 @@
-# Socratink North Star
+# Think deeply. Speak clearly. Seek truth.
 
-Think deeply. Speak clearly. Seek truth.
+**Can the learner think, explain and defend an idea later, without AI?**
 
-Socratink is for people who seek understanding in an era of cognitive surrender. When an answer is always one prompt away, the easy move is to stop thinking. Socratink is for those who won't.
+An explanation can feel clear while it is on screen. Take it away. Days later, can the learner:
 
-It's one learner and one conversation. You bring something you want to understand. A tutor finds what you already know, then teaches mostly by asking: predict, explain, find the flaw, apply the idea somewhere new. When you need an explanation you get one, and then you try again on your own.
+- **Recall** the idea without a hint?
+- **Apply** it in a new situation without being told which method to use?
+- **Explain** why it works in plain words?
+- **Defend** it against a fair objection, or revise it when the evidence changes?
 
-Learning is a climb, and there's more than one path up. Socratink maps the ground, shows where you stand, and lets you choose the way. The summit isn't a score. It's a conversation where you show what you understand, unaided.
+A learner who can multiply percentages may still choose the wrong group. Ask which people belong in the denominator and why. A correct number alone cannot tell us.
 
-Understanding is shown, not claimed. The feeling of knowing is not knowing, and an answer you read is not an answer you can give. You've learned something when you can recall it unprompted, apply it somewhere new, defend it under challenge, and explain it plainly to someone else. Socratink keeps your work separate from its help and says only what you've demonstrated. Your thinking stays your own.
+## What we can count today
 
-Good argument is a shared search for truth. Listen closely, state the other view fairly, make your case clearly, admit what you don't know, and change your mind when the evidence warrants it.
+`pnpm north-star` reports **rooms, not ideas or people**. For each room on a learner's map:
 
-Later, the conversation widens: speaking to an audience, and arguing a case with other people. One learner and one conversation has to work first.
+1. `helped`: start at the first answer marked as helped. Guidance and direct teaching both count.
+2. `triedLater`: count the room once if the learner makes a qualifying attempt at least **12 hours** later by default. It must be unaided, not placement, and free response or reasoned, not a bare choice.
+3. `rightLater`: was the **first** such attempt correct? A later correction does not replace a wrong first attempt.
 
-Our north star is people who think independently, speak clearly, and can hold their own in a hard conversation.
+Report all three counts. `rightLater / triedLater` describes success among attempts. `triedLater / helped` describes coverage, including rooms too recent to retest. No attempt means unknown, not wrong. Neither ratio measures transfer. Compare the graded and code-detected views of help; neither is ground truth.
+
+Keep three clocks separate:
+
+| Decision | Rule | Source |
+|---|---|---|
+| Report a later attempt | From first helped answer; threshold configurable | [Count](src/learning/taught-then-right.ts) |
+| Earn level 4 | At least two qualifying correct answers spanning **20 hours**, including unprompted free recall. Clearing also depends on the map; the goal uses a mixed final. | [Progress](src/learning/skill-map.ts) |
+| Schedule a check | From last answer; gaps by rung: **1, 1, 7, 30 days** | [Schedule](src/learning/check-schedule.ts) |
+
+## What would change our confidence
+
+Establish prior knowledge. Later, outside the app, give a different problem without notes, hints or AI. Score the four abilities separately. Record missed assessments, prior exposure and voluntary returns separately from booked follow-ups. A small pilot can reveal failures; it cannot establish a causal benefit.

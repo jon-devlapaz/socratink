@@ -1,10 +1,9 @@
 # Socratink
 
-Socratink is a single-learner AI conversation that runs on
+Socratink helps one learner practice explaining an idea without AI later. It runs on
 [Pi Durable](https://github.com/earendil-works/pi/tree/main/packages/durable).
-It supports open dialogue, structured
-question cards, and records of assistance. See the [North Star](NORTH-STAR.md)
-for the intended direction and [Pedagogy](PEDAGOGY.md) for how it teaches.
+
+[Product and scope](PRODUCT.md) · [Learning and measurement](NORTH-STAR.md) · [Tutor rules](PEDAGOGY.md) · [Interface](DESIGN.md)
 
 ## Run locally
 
@@ -65,24 +64,30 @@ the setting replaced), but the app no longer offers that pick: the Tutor A/B row
 confused learners and was removed (Impeccable critique fix 10). Each `socratink_turn` line names the model used.
 Each `socratink_turn` log line carries the turn's token counts.
 
-Skill map judging (#290) is always on: once the tutor shows
-its first skill map after the diagnostic (or after the learner's fourth reply, if
-it never does), an extra model call drafts the map, and
-after that one extra call grades each answer. Once a map
-exists, the header shows a Map button that opens the learner's map. A room's
-**Practice in a new conversation** starts a new conversation linked to the same map, and its
-answers count there (`socratink_map_links`). The course map library is always on too (Your maps, Home).
+A practice conversation links to its home map. A separate model call can
+[grade an answer](src/server/skill-map-judge.ts); code applies the evidence
+rules. Do not infer a grade from a successful chat response.
 
-`pnpm north-star` counts, from the stored checks, the rooms where a learner got help and
-how many of those they later got right with no help (`--since <date>`, `--later-hours <n>`,
-default 12). It only reads, and prints counts with a short hash per learner. The counts
-trust the map grader.
+`pnpm north-star` reads stored checks and prints counts by learner hash.
+See [what the counts mean](NORTH-STAR.md). `--since <date>` filters the inputs
+before counting. `--later-hours <n>` changes reporting, not clearance or scheduling.
 
 Use private database connectivity. Local checks do not validate deployed
 identity settings, external providers, multi-instance hosting, or suitability
 for a particular learner population.
 
 ## Verify
+
+Reproduce a failure before changing one thing. Decide what must improve and what
+must not regress. Compare the same cases before and after. Keep the baseline if
+results are inconclusive. For learning evidence, test the safe failure path too:
+missing or slow reads, interruption, retry and reload where applicable. Check
+both false credit and lost legitimate credit. Do not spend a turn or invent a
+grade when a prerequisite fails before admission.
+
+Use deterministic tests for records, browser replays for journeys and paired
+evals for tutor behavior. Simulated students generate hypotheses. Only independent
+human assessments can show what people retained. See [experiment history](experiments/LOG.md).
 
 ```sh
 pnpm check
@@ -138,7 +143,7 @@ scripted buggy tutor and passes a policy-following one, with a fake model.
 The checks are text heuristics over synthetic runs: a pass does not establish
 teaching quality or learning effectiveness.
 
-**Run a paid eval in GitHub (the usual way).** Push the branch, then:
+**Paid evals:** first commit the [experiment plan](experiments/TEMPLATE.md) and get Jon’s approval. On the pushed branch, run:
 
 ```sh
 pnpm eval:tutor:ci --compare main

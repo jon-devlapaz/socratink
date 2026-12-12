@@ -35,19 +35,17 @@ under a question on the question’s left edge. The header shares the landing pa
 
 ## Reading and writing
 
-On the opening page, place a heading and a short invitation above the writing
-field, in the upper part of a tall screen. Ask a question, not a slogan. The three
-starters sit below it, one or two words each; the full phrase goes in the draft. Keep the
-words close together and the writing field close to its starters, with a wider
-gap between the two groups. Choosing one puts words in the draft
-and returns focus to the field. The learner decides when to send.
+Lead with a question, not a slogan. Let the learner choose a map or name a topic.
+Keep the first action reachable on a phone. A draft is editable; only the learner sends it.
 
 Give a question a fine rule above and below it. Set the choices in rows with
 a divider between them. Mark help with a label such as “Hint from Socratink”
 and a 2px rule in the margin. Use ochre for both. Set the explanation in
 ordinary text ink and align it with the label and the question below.
 
-Once a conversation has a map, keep it in view. From 70rem wide, set it as a quiet rail in the left margin, aligned with the wordmark: the goal in Newsreader, then each room with the map page's marks. Marks carry state; only named rooms and the latest change ("Cleared", "Last answer: with help") are words, set under their own room. No count. Below that width, give it one strip under the header: the room, a pip per room and a chevron. Each is one button that opens the full map.
+Keep the current map visible. Use a left rail from 70rem and a strip below the header
+on smaller screens. Both open the full map. Show due work for this map without
+hiding fresh feedback. The count is a reminder of available checks, not a score.
 
 Use the bookmark beside “Earlier steps” to reopen earlier work. In History,
 give each conversation a row with a fine divider. On sign-in, place the
@@ -69,7 +67,7 @@ For an async commit that opens or keeps something (Begin with a room, Start
 with a room), use the liquid ink key: its arrow is a droplet
 that melts in on press and stays. One per screen, never for instant
 navigation or a repeated Send.
-In Settings, the pick in a set of choices (appearance, text size, tutor) is an
+In Settings, the pick in a set of choices (appearance, text size) is an
 ink lens that travels to the new pick. Glass is only for a thing you press: no
 glass on badges, cards or help. Keys are always tinted, never clear.
 [Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
