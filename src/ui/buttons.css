@@ -8,7 +8,7 @@
 :root {
 	--key-h: 2.5rem;
 	--key-h-sm: 2.25rem;
-	--key-radius: 999px;
+	--key-radius: var(--radius-pill);
 	--key-travel: 2px;
 	--key-font: 0.9375rem;
 	--card-face: var(--paper);

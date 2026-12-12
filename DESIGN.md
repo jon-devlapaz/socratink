@@ -19,6 +19,9 @@ Reserve verdigris teal for a room that is due and for keyboard focus.
 In History, a light teal wash and the words “Open now” identify the current
 conversation. Never mark a row or box with a bar down one side. Use red for an
 error, and red letters on the card that ends a conversation.
+Round every corner from one scale: `--radius-sm` (6px) for small parts,
+`--radius-card` (12px) for cards and sheets, and `--radius-pill` for keys and
+chips. Circles stay round. `pnpm check:shape` holds both rules.
 
 ## Type and margins
 
