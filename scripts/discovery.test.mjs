@@ -358,13 +358,13 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 
 	await answer.fill('It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.');
 	await send.click();
-	// During the hold the answered question leaves and the field takes no words: none land on the next question.
-	await expect(page.locator('.discovery-question')).toHaveAttribute('data-leaving', 'true');
+	// During the hold the answered question stays, dimmed, and the field takes no words: none land on the next question.
+	await expect(page.locator('.discovery-question')).toHaveAttribute('data-checking', 'true');
 	await expect(answer).toBeFocused();
 	await page.keyboard.type('late words');
 	await expect(page.getByText('“It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.”')).toBeVisible();
 	await expect(page.getByText(/factorial of 5/)).toBeVisible();
-	await expect(page.locator('.discovery-question')).not.toHaveAttribute('data-leaving');
+	await expect(page.locator('.discovery-question')).not.toHaveAttribute('data-checking');
 	await expect(answer).toHaveValue('');
 	await expect(answer).toBeEditable();
 	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'near', 'clear']);
@@ -633,6 +633,15 @@ test('while an answer is checked, its question and the answer stay on screen wit
 	await expect(answer).toHaveValue('');
 	await expect(answer).toBeEditable();
 	await expect(page.getByText('Checking your answer')).toBeHidden();
+
+	// Back during the hold leaves no sent answer waiting in the field for the next question.
+	await answer.fill('5! is 5 times 4!.');
+	await page.getByRole('button', { name: 'Send answer' }).click();
+	await expect(page.getByText('Checking your answer')).toBeVisible();
+	await page.getByRole('button', { name: 'Back' }).click();
+	await page.getByRole('button', { name: 'Carry on' }).click();
+	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
+	await expect(answer).toHaveValue('');
 });
 
 test('on a phone, long answers never push the next writing field off the screen', async (t) => {

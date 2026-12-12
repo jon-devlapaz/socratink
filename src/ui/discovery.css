@@ -473,14 +473,26 @@ li:first-child > .discovery-divider {
 	border-block: 1px solid var(--rule);
 	font: 400 calc(1.4375rem * var(--type-scale, 1)) / 1.35 var(--font-serif);
 	text-wrap: pretty;
-	transition: opacity 120ms var(--ease-out), filter 120ms var(--ease-out);
+	transition: opacity 120ms var(--ease-out);
 	animation: discovery-in 200ms var(--ease-out);
 }
 
-/* The answered question leaves while its room clears; the next one arrives after the hold. */
-.discovery-question[data-leaving] {
-	opacity: 0;
-	filter: blur(4px);
+/* While an answer is read, its question and the answer stay, dimmed, so the learner sees what is being
+ * checked (phone audit, 2026-12-12); the next question arrives after the hold. */
+.discovery-question[data-checking],
+.discovery-answer[data-checking] textarea {
+	opacity: 0.55;
+}
+
+.discovery-checking {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	margin: 0;
+	padding-inline: 1rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+	animation: discovery-fade 200ms var(--ease-out);
 }
 
 /* The same paper box as the composer. */
@@ -510,6 +522,7 @@ li:first-child > .discovery-divider {
 	line-height: 1.5;
 	caret-color: var(--accent);
 	outline: none;
+	transition: opacity 120ms var(--ease-out);
 }
 
 .discovery-answer textarea::placeholder {
@@ -640,6 +653,7 @@ li:first-child > .discovery-divider {
 @media (prefers-reduced-motion: reduce) {
 	.discovery-result h1 > span,
 	.discovery-question,
+	.discovery-checking,
 	.discovery-said,
 	.discovery-here,
 	.discovery-mark[data-mark] {
@@ -653,10 +667,6 @@ li:first-child > .discovery-divider {
 
 	.discovery-room-title {
 		transition: opacity 200ms linear;
-	}
-
-	.discovery-question[data-leaving] {
-		filter: none;
 	}
 
 	.discovery-pick,
