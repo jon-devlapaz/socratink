@@ -1,5 +1,5 @@
-/* The learner's skill map (#290 slice 2): paper and ink, hairline doors, teal for a door
- * the learner can walk through, ochre for help. States differ by fill, outline and dash,
+/* The learner's skill map (#290 slice 2): paper and ink, hairline doors, ink for a door
+ * the learner can walk through, teal only for a room ready to check, ochre for help. States differ by fill, outline and dash,
  * never by colour alone. */
 
 #skill-map-dialog {
@@ -443,7 +443,10 @@
 	font-size: 0.85rem;
 }
 
-.skill-map-details[data-room='open'] .skill-map-kicker,
+.skill-map-details[data-room='open'] .skill-map-kicker {
+	color: var(--ink);
+}
+
 .skill-map-kicker[data-due] {
 	color: var(--accent);
 }

@@ -27,7 +27,7 @@
 }
 
 /* The map arrives mid-conversation, often while the learner looks elsewhere (UX dogfood item 7).
- * It settles in once, with one teal line, instead of appearing in silence. */
+ * It settles in once, with one line, instead of appearing in silence. */
 .map-rail,
 .map-strip {
 	transition: opacity 300ms var(--ease-out), translate 300ms var(--ease-out);

@@ -219,7 +219,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	transition: opacity 120ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
-/* The room to begin in: a soft teal wash on a rounded row, no edge rule (DESIGN.md). */
+/* The room to begin in: a soft ink wash on a rounded row, no edge rule (DESIGN.md). */
 /* The radio covers its row for the pointer, the keyboard and screen readers; the row is what the eye reads. */
 .discovery-radio {
 	position: absolute;

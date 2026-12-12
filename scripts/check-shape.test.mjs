@@ -27,6 +27,8 @@ test('teal marks only a due room and keyboard focus', () => {
 	for (const css of ok) assert.deepEqual(findProblems('a.css', css), [], css);
 	assert.match(findProblems('a.css', '[data-room=\'open\'] .node {\n\tborder: 2px solid var(--accent);\n}')[0], /a\.css:2: teal outside/);
 	assert.equal(findProblems('a.css', '.here { color: var(--accent); }').length, 1);
+	// A due selector in the list does not cover its neighbour: an open room must not ride along.
+	assert.equal(findProblems('a.css', '.d[data-room=\'open\'] .kicker,\n.kicker[data-due] { color: var(--accent); }').length, 1);
 	assert.equal(findProblems('a.css', '/* .x:focus-visible { } */ .here { color: var(--accent); }').length, 1);
 });
 
