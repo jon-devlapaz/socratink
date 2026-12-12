@@ -8,7 +8,7 @@ import { revealDataName, revealToolName } from '../reveal.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
-import { roomOpening } from './room-start.ts';
+import { findOpening } from './room-start.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -83,7 +83,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const replied = previous && replyTo(previous.id);
 	// A room begun from a curated map opens on a question code showed (room-start.ts), so its first
 	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
-	const opening = !replied && index === 0 && linked ? await roomOpening(store, conversationId) : undefined;
+	const opening = !replied && index === 0 && linked ? await findOpening(store, conversationId, home) : undefined;
 	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
@@ -95,7 +95,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
-		seenHelp: question.seenHelp });
+		target: opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }, seenHelp: question.seenHelp });
 	if (!graded.ok) return { grade: 'failed' };
 	if ('skipped' in graded) return { grade: 'skipped' };
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
