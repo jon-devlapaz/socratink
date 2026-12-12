@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { auditRows } from '../../experiments/2026-12-12-help-marking.mjs';
-import { askJev, decisionBody, gatewayDecide, score, taughtProbabilities, type Decide, type Row } from './help-jev.ts';
+import { askJev, decisionBody, gatewayDecide, typesafeDecide, score, taughtProbabilities, type Decide, type Row } from './help-jev.ts';
 
 const rows = (await auditRows()) as Row[];
 const taught = { question_or_feedback_only: 0.1, hint: 0.2, new_explanation: 0.7 };
@@ -46,4 +46,24 @@ test('both documented answer shapes are read, and anything else is a failure', a
 	const odd = (async () => new Response('{"answers":[{"name":"assisted","type":"refusal"}]}')) as typeof fetch;
 	assert.equal(await gatewayDecide('k', odd, (r) => reasons.push(r))(decisionBody({ request: 'q', reply: 'r' }, 'forward')), undefined);
 	assert.deepEqual(reasons, ['HTTP 401: {"error":"bad key"}', 'unreadable answer: {"answers":[{"name":"assisted","type":"refusal"}]}'], 'a failed run says why');
+});
+
+test('the Typesafe route sends the same question in its own shape, options in order, and reads its answer', async () => {
+	let sent: { url: string; body: Record<string, unknown> } | undefined;
+	const request = (async (url: string, init: RequestInit) => {
+		sent = { url, body: JSON.parse(String(init.body)) };
+		return new Response(JSON.stringify({ model: 'jev-1.14.0', answers: { assisted: { type: 'choice', choice: 'hint', probabilities: { question_or_feedback_only: 0.2, hint: 0.7, new_explanation: 0.1 } } } }));
+	}) as unknown as typeof fetch;
+	const body = decisionBody({ request: 'q', reply: 'r' }, 'reversed');
+	assert.deepEqual(await typesafeDecide('k', request)(body), { question_or_feedback_only: 0.2, hint: 0.7, new_explanation: 0.1 });
+	assert.equal(sent?.url, 'https://api.typesafe.ai/v1/systemone');
+	assert.equal(sent?.body.model, 'jev-latest');
+	assert.equal(sent?.body.state, body.input);
+	const question = (sent?.body.questions as Record<string, { type: string; criteria: Record<string, string> }>).assisted!;
+	assert.equal(question.type, 'choice');
+	assert.deepEqual(Object.keys(question.criteria), ['new_explanation', 'hint', 'question_or_feedback_only'], 'the reversed order reaches Jev');
+	const reasons: string[] = [];
+	const denied = (async () => new Response('{"error":"bad key"}', { status: 401 })) as typeof fetch;
+	assert.equal(await typesafeDecide('k', denied, (r) => reasons.push(r))(body), undefined);
+	assert.deepEqual(reasons, ['HTTP 401: {"error":"bad key"}']);
 });

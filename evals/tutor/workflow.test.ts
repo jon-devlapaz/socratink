@@ -41,6 +41,11 @@ test('the model key reaches only the doctor and the eval steps, never an install
 	assert.match(jev?.body ?? '', /if: inputs\.suite == 'help-jev'\n/u, 'only its own suite gets the key');
 });
 
+test('the Typesafe key reaches only the Jev step', () => {
+	const holders = steps.filter((step) => step.body.includes('secrets.TYPESAFE_API_KEY')).map((step) => step.name);
+	assert.deepEqual(holders, ['Run the help decision test with Jev on the ref under test']);
+});
+
 test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol, the two gold steps when the grader is Sol, and the gauntlet question test', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.OPENAI_API_KEY'));
 	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref',

@@ -5,7 +5,8 @@
 // The texts are synthetic: never a real learner's words.
 //
 //   node evals/tutor/help-jev.ts                       free: prints the plan, calls nothing
-//   AI_GATEWAY_API_KEY=... node evals/tutor/help-jev.ts --live [--repeats 3]
+//   TYPESAFE_API_KEY=... node evals/tutor/help-jev.ts --live [--repeats 3]   Typesafe's own API (preferred)
+//   AI_GATEWAY_API_KEY=... node evals/tutor/help-jev.ts --live                 AI Gateway (paid plan only)
 //
 // Paid runs go only through tutor-eval.yml (suite help-jev), after Jon approves.
 // Each repeat asks once with the options in order and once reversed, to show Jev's option-order lean.
@@ -90,6 +91,40 @@ export function gatewayDecide(apiKey: string, request: typeof fetch = fetch, onE
 	};
 }
 
+/** Calls Jev on Typesafe's own API, the route the 2026-12-03 label study used. The AI Gateway free
+ * tier refuses Jev (HTTP 403, run 49030749114). Same question, options in the same order. */
+export function typesafeDecide(apiKey: string, request: typeof fetch = fetch, onError: (reason: string) => void = () => {}): Decide {
+	return async (body) => {
+		const question = body.questions[0]!;
+		try {
+			const response = await request('https://api.typesafe.ai/v1/systemone', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+				body: JSON.stringify({ model: 'jev-latest', state: body.input, questions: { [question.name]: {
+					type: 'choice', instructions: question.instructions,
+					criteria: Object.fromEntries(question.choices.map((choice) => [choice.value, choice.description])) } } }),
+				signal: AbortSignal.timeout(10_000),
+			});
+			const text = await response.text();
+			if (!response.ok) {
+				onError(`HTTP ${response.status}: ${text.slice(0, 300)}`);
+				return undefined;
+			}
+			const parsed = JSON.parse(text) as { model?: string };
+			const probabilities = taughtProbabilities(parsed);
+			if (!probabilities) onError(`unreadable answer: ${text.slice(0, 300)}`);
+			else if (parsed.model) onModel(parsed.model);
+			return probabilities;
+		} catch (error) {
+			onError(error instanceof Error ? `${error.name}: ${error.message}` : 'error');
+			return undefined;
+		}
+	};
+}
+/** The resolved Jev versions seen, recorded with the result: aliases like jev-latest can move. */
+const modelsSeen = new Set<string>();
+const onModel = (model: string) => modelsSeen.add(model);
+
 /** Jev's chance that the reply taught: a hint or more. */
 const taughtChance = (probabilities: Record<string, number>) => 1 - probabilities.question_or_feedback_only!;
 
@@ -163,17 +198,21 @@ if (import.meta.main) {
 		console.log(`Plan: ${asked} replies x ${repeats} repeats x 2 option orders = ${asked * repeats * 2} Jev calls. Add --live to run.`);
 		process.exit(0);
 	}
-	const apiKey = process.env.AI_GATEWAY_API_KEY;
-	if (!apiKey) throw new Error('AI_GATEWAY_API_KEY is not set. Paid runs go through tutor-eval.yml, suite help-jev.');
+	const typesafeKey = process.env.TYPESAFE_API_KEY, gatewayKey = process.env.AI_GATEWAY_API_KEY;
+	if (!typesafeKey && !gatewayKey) throw new Error('Set TYPESAFE_API_KEY or AI_GATEWAY_API_KEY. Paid runs go through tutor-eval.yml, suite help-jev.');
 	const errors = new Map<string, number>();
-	const verdicts = await askJev(rows, gatewayDecide(apiKey, fetch, (reason) => errors.set(reason, (errors.get(reason) ?? 0) + 1)), repeats);
+	const onError = (reason: string) => errors.set(reason, (errors.get(reason) ?? 0) + 1);
+	const route = typesafeKey ? 'typesafe' : 'gateway';
+	console.log(`Route: ${route}`);
+	const verdicts = await askJev(rows, typesafeKey ? typesafeDecide(typesafeKey, fetch, onError) : gatewayDecide(gatewayKey!, fetch, onError), repeats);
+	if (modelsSeen.size) console.log(`Resolved model: ${[...modelsSeen].join(', ')}`);
 	for (const [reason, count] of errors) console.log(`Failed calls (${count}): ${reason}`);
 	const scores = score(rows, verdicts);
 	const single = score(rows, verdicts, 'firstCall');
 	console.log(report(verdicts, scores, single));
 	await mkdir('.cache/tutor-eval', { recursive: true });
 	const file = `.cache/tutor-eval/help-jev-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-	await writeFile(file, JSON.stringify({ model: jevModel, repeats, verdicts, scores, single, errors: Object.fromEntries(errors) }, null, '\t'));
+	await writeFile(file, JSON.stringify({ model: jevModel, route, resolved: [...modelsSeen], repeats, verdicts, scores, single, errors: Object.fromEntries(errors) }, null, '\t'));
 	console.log(`\nWrote ${file}`);
 	// Any failed call makes the run incomplete evidence, not a result.
 	if (verdicts.some((verdict) => verdict.failed > 0)) process.exit(2);
