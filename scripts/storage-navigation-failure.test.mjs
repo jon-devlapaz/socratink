@@ -85,7 +85,8 @@ async function run(t, mode, action) {
 		await page.locator('#message').fill(draft);
 		const beforeRequests = requests.length;
 		let reloads = 0;
-		page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) reloads++; });
+		// A reload loads a new document. Back steps add history entries in the same document (back-steps.ts), so they do not count.
+		page.on('domcontentloaded', () => { reloads++; });
 		await page.locator('#menu-trigger').click();
 		if (action === 'start') {
 			await page.locator('#start-over').click();

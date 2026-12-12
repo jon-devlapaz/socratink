@@ -62,9 +62,8 @@ export async function startOverBrowser(t, { history = 'empty', blockedStorage = 
 		await page.waitForFunction(() => document.querySelector('#message')?.disabled === false);
 		if (history === 'card') await page.locator('#active-turn .questionnaire').waitFor();
 		pages.push(page);
-		page.on('framenavigated', (frame) => {
-			if (frame === page.mainFrame()) navigations.push(page);
-		});
+		// A reload loads a new document. Back steps add history entries in the same document (back-steps.ts), so they do not count.
+		page.on('domcontentloaded', () => navigations.push(page));
 		return page;
 	}
 	const id = (page) => page.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));

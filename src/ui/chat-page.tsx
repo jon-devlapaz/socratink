@@ -19,6 +19,7 @@ import { curatedHomeId } from '../learning/placement-view.ts';
 import { mapNews, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedRoomPractice } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
+import { useBackSteps } from './client/back-steps.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
@@ -145,6 +146,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		openDialog('map');
 	};
 	const closeDialog = () => setLayer(undefined);
+	// Browser Back closes the open sheet or dialog instead of leaving Socratink.
+	useBackSteps(layer ? 1 : 0, closeDialog);
 	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. A map with
 	 * no answers yet opens on the room itself instead, as "Begin with" does on Home, so nothing waits in the
 	 * learner's name (the shelf's "Start with" did this before the map page took it over, 2026-12-11). */

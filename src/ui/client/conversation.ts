@@ -7,6 +7,7 @@ import {
 	type WireSnapshot,
 } from '../../config/chat-wire.ts';
 import { appConfig } from '../../config/app.config.ts';
+import { unwindBackSteps } from './back-steps.ts';
 import { guestTurnLimit } from '../../config/guest-turns.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
@@ -146,7 +147,7 @@ export function switchChatConversation(conversationId: string, onReady: () => vo
 	if (!saveConversationSelection(conversationId)) return false;
 	writeBrowserStorage(appConfig.chatConversationResetKey, conversationId);
 	onReady();
-	location.reload();
+	unwindBackSteps(() => location.reload());
 	return true;
 }
 
