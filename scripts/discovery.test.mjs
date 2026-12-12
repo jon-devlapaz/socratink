@@ -608,6 +608,33 @@ test('History opens as a page on paper: a fade with no zoom and no dark overlay'
 	assert.equal(await page.locator('[data-slot="dialog-overlay"]').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
 });
 
+test('while an answer is checked, its question and the answer stay on screen with one quiet line', async (t) => {
+	// Phone audit, 2026-12-12: during the hold the question vanished and the field emptied, so a learner
+	// looking at the foot of a phone saw a blank box and a dashed key, with no sign the answer was being read.
+	let release;
+	const graded = new Promise((resolve) => { release = resolve; });
+	const { page } = await openApp(t, { grade: async () => { await graded; return { json: { mark: 'solid' } }; } });
+	t.after(() => release());
+	await openTopic(page, /How can a function solve a problem/);
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	const answer = page.getByRole('textbox', { name: 'Your answer' });
+	const said = 'It checks for n == 0 and stops there.';
+	await answer.fill(said);
+	await page.getByRole('button', { name: 'Send answer' }).click();
+	const question = page.locator('.discovery-question');
+	await expect(page.getByText('Checking your answer')).toBeVisible();
+	await expect(question).toHaveText(/What must it check first/);
+	await expect.poll(() => question.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeGreaterThanOrEqual(0.4);
+	assert.equal(await question.evaluate((element) => getComputedStyle(element).filter), 'none', 'no blurred words');
+	await expect(answer).toHaveValue(said);
+	await expect(answer).not.toBeEditable();
+	// After the hold the next question takes the field, empty, and the line goes.
+	await expect(page.getByText(/factorial of 5/)).toBeVisible();
+	await expect(answer).toHaveValue('');
+	await expect(answer).toBeEditable();
+	await expect(page.getByText('Checking your answer')).toBeHidden();
+});
+
 test('on a phone, long answers never push the next writing field off the screen', async (t) => {
 	const { page } = await openApp(t);
 	await openTopic(page, /Why can a positive test/);
