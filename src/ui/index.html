@@ -36,6 +36,11 @@
 			try {
 				if (localStorage.getItem('%SOCRATINK_LIBRARY_STORAGE_KEY%') !== '') document.documentElement.dataset.library = 'on';
 			} catch {}
+			// A conversation last seen with a map holds the map strip's room, so the strip never pushes it down.
+			try {
+				var withMap = localStorage.getItem('%SOCRATINK_MAP_STRIP_STORAGE_KEY%');
+				if (withMap && withMap === localStorage.getItem('%SOCRATINK_CHAT_CONVERSATION_STORAGE_KEY%')) document.documentElement.dataset.mapStrip = 'on';
+			} catch {}
 		</script>
 	</head>
 	<body class="conversation-empty">

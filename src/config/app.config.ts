@@ -12,6 +12,8 @@ export const appConfig = {
 	themeStorageKey: 'socratink-theme',
 	typeSizeStorageKey: 'socratink-type-size',
 	libraryStorageKey: 'socratink-library',
+	/** The conversation last seen with a map, so a phone keeps the map strip's room from first paint (index.html). */
+	mapStripStorageKey: 'socratink-map-strip',
 	gauntletVoiceStorageKey: 'socratink-gauntlet-voice',
 	homeCardStorageKey: 'socratink-home-card',
 	/** Set by a page that sends the learner to one library card; Home opens on that card's map once. */

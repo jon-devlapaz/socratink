@@ -21,6 +21,18 @@ export async function linkSkillMap(conversationId: string, from: string, roomId:
 		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId, ...(use ? { use } : {}) }),
 	});
 	if (!response.ok) throw new Error(`The room could not open (${response.status}).`);
+	rememberMapStrip(conversationId, true);
+}
+
+/** Keeps whether `conversationId` has a map, so the next load of it holds the map strip's room before the map
+ * arrives (index.html sets `data-map-strip`; map-rail.css). Without it the strip pushed the conversation down
+ * 47px on a phone (phone audit, 2026-12-12). No map gives the held room back at once. */
+export function rememberMapStrip(conversationId: string, hasMap: boolean) {
+	if (!hasMap) delete document.documentElement.dataset.mapStrip;
+	try {
+		if (hasMap) localStorage.setItem(appConfig.mapStripStorageKey, conversationId);
+		else if (localStorage.getItem(appConfig.mapStripStorageKey) === conversationId) localStorage.removeItem(appConfig.mapStripStorageKey);
+	} catch {}
 }
 
 /** Every map this learner owns, latest activity first. Throws when the list cannot be read. */
