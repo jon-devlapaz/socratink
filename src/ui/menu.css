@@ -75,11 +75,12 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	max-width: 72rem;
 	height: var(--header-row-height);
 	margin-inline: auto;
-	padding-inline: 1rem;
+	/* Landscape on a notched phone: keep the brand and Settings out from under the notch. */
+	padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
 }
 
 @media (min-width: 640px) {
-	.app-header-row { padding-inline: 2rem; }
+	.app-header-row { padding-inline: max(2rem, env(safe-area-inset-left)) max(2rem, env(safe-area-inset-right)); }
 }
 
 .brand-lockup {

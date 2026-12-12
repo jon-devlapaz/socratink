@@ -304,6 +304,8 @@
 	background: var(--paper-2);
 	color: var(--ink);
 	font: inherit;
+	/* At least 16px, so iPhone Safari does not zoom in while a map is renamed. */
+	font-size: max(16px, 1em);
 }
 
 .maps-name:focus-visible {

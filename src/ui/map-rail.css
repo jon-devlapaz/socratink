@@ -178,7 +178,7 @@
 		max-width: 72rem;
 		min-height: 2.75rem;
 		margin-inline: auto;
-		padding: 0 1rem;
+		padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
 		border: 0;
 		border-top: 1px solid var(--rule);
 		background: transparent;
@@ -191,7 +191,7 @@
 }
 
 @media (min-width: 640px) and (max-width: 69.99rem) {
-	.map-strip { padding-inline: 2rem; }
+	.map-strip { padding-inline: max(2rem, env(safe-area-inset-left)) max(2rem, env(safe-area-inset-right)); }
 }
 
 .map-strip:focus-visible {

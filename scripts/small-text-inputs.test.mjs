@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { webkit } from 'playwright';
 import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
+import { curatedLibrary } from '../src/learning/curated-maps.ts';
 import { questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
@@ -40,10 +41,17 @@ async function openApp(t, conversation) {
 		const request = route.request();
 		const url = new URL(request.url());
 		if (url.origin !== origin || request.method() !== 'GET') return route.abort();
-		if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId: 'small-text-inputs', aliases: [], kind: 'guest' } });
+		if (url.pathname === appConfig.sessionPath) {
+			return route.fulfill({ json: { userId: 'small-text-inputs', aliases: [], kind: 'registered', library: true } });
+		}
 		if (url.pathname === appConfig.authProvidersPath) return route.fulfill({ json: { google: false, github: false } });
+		if (url.pathname === appConfig.libraryPath) return route.fulfill({ json: { library: curatedLibrary() } });
 		if (url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) {
-			return conversation ? route.fulfill({ json: conversation }) : route.fulfill({ status: 404, json: {} });
+			const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/');
+			if (rest[0] === 'map') return route.fulfill({ json: { map: null } });
+			if (rest.length) return route.fulfill({ status: 404, json: {} });
+			// No conversation yet shows Home with its cards.
+			return route.fulfill({ json: conversation ?? { v: 1, conversationId: id, messages: [], settlements: [] } });
 		}
 		if (url.pathname.startsWith('/api/')) return route.abort();
 		return route.continue();
