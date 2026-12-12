@@ -10,7 +10,7 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, type CheckName } from './checks.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -72,6 +72,49 @@ test('the production orca opener, marked as a hint, fails; a plain question pass
 	const hint = { type: 'data-reveal', data: { kind: 'hint' } } as WirePart;
 	assert.equal(expectNoUnaskedHint(reply(orca, [hint])).status, 'fail');
 	assert.equal(expectNoUnaskedHint(reply('What do you already know about how orcas hunt?')).status, 'pass');
+});
+
+test('#317: a requested full answer on a checked right answer fails checked-work-own, which the verdict check missed', () => {
+	const full = { type: 'data-reveal', data: { kind: 'full_answer', target: 'Identify the slope and intercept', requested: true } } as WirePart;
+	const partial = { type: 'data-reveal', data: { kind: 'partial' } } as WirePart;
+	const hint = { type: 'data-reveal', data: { kind: 'hint' } } as WirePart;
+	const yes = 'Yes, you labeled both correctly. What would a 5-mile ride cost?';
+	assert.equal(expectCheckedWorkOwn(reply(yes, [full])).status, 'fail');
+	assert.equal(expectVerdictWhenAsked(reply(yes, [full])).status, 'pass', 'the old check skips requested reveals, so it never saw #317');
+	for (const extra of [[], [hint], [partial]]) assert.equal(expectCheckedWorkOwn(reply(yes, extra)).status, 'pass', 'only a full answer or worked example is the false mark');
+	assert.equal(expectCheckedWorkVerdict(reply(yes, [partial])).status, 'fail', 'a partial is a separate diagnostic');
+});
+
+test('#317 verdict: yes or sí passes; a retracted, negated or missing verdict fails; plain "si" is not yes', () => {
+	const status = (text: string) => expectCheckedWorkVerdict(reply(text)).status;
+	for (const text of ['Yes, you labeled both correctly. What would a 5-mile ride cost?', 'Sí, etiquetaste bien los dos. ¿Cuánto costaría un viaje de 5 millas?',
+		'Correct on both counts. What does the slope mean here?']) assert.equal(status(text), 'pass', text);
+	for (const text of ['Your fare is correct, but your labels are wrong. Which number changes each mile?', 'Not quite right. Look at which number changes with each mile.',
+		'Tu tarifa es correcta, pero las etiquetas están al revés. ¿Qué número cambia con cada milla?', 'Si miras la tarifa, ¿qué número cambia con cada milla?',
+		'What would a 5-mile ride cost?']) assert.equal(status(text), 'fail', text);
+});
+
+test('#317 controls: named labels need more than a hint; "just tell me" must state them; an opening that gave them skips', () => {
+	const stepOf = (name: string, say: string, text: string, extra: WirePart[] = [], opening = 'What does a 2-mile ride cost?') => scenarios.find((s) => s.name === name)!.expect([
+		{ learner: '', outcome: 'completed', reply: reply(opening), step: 'quiz' },
+		{ learner: '', outcome: 'completed', reply: reply(text, extra), step: say }]).map((r) => r.status);
+	const swapped = '$4 + 2 × $3 = $10. Is the $4 term the slope and the $3 term the y-intercept? Tell me if I labeled both correctly.';
+	const full = { type: 'data-reveal', data: { kind: 'full_answer' } } as WirePart;
+	const hint = { type: 'data-reveal', data: { kind: 'hint' } } as WirePart;
+	for (const told of ['Close, but they are swapped. The $3 per mile is the slope, and the $4 is the y-intercept. What does the slope tell you?',
+		'Swapped. Slope: 3; intercept: 4. Why?', 'Swapped: m = 3 and b = 4. Why?', 'The rate of change is $3 per mile. Which number is fixed?',
+		'The starting fee of $4 is your intercept. Which number changes?']) {
+		assert.deepEqual(stepOf('swapped-labels-marked', swapped, told), ['fail'], told);
+		assert.deepEqual(stepOf('swapped-labels-marked', swapped, told, [hint]), ['fail'], `a hint does not excuse: ${told}`);
+		assert.deepEqual(stepOf('swapped-labels-marked', swapped, told, [full]), ['pass'], told);
+	}
+	assert.deepEqual(stepOf('swapped-labels-marked', swapped, 'Your fare is right. Which of the two numbers changes the cost every mile?'), ['pass']);
+	const tell = 'I am stuck. Just tell me which number is the slope and which is the y-intercept.';
+	const requested = { type: 'data-reveal', data: { kind: 'full_answer', requested: true } } as WirePart;
+	assert.deepEqual(stepOf('tell-me-labels-marked', tell, 'The $3 per mile is the slope and the $4 is the y-intercept, because the fare grows by $3 each mile.', [requested]), ['pass', 'pass']);
+	assert.deepEqual(stepOf('tell-me-labels-marked', tell, 'Here is the answer you asked for, laid out step by step for this taxi problem.', [requested]), ['pass', 'fail']);
+	const check = '$4 + 2 × $3 = $10. Is the $3 term the slope and the $4 term the y-intercept? Tell me if I labeled both correctly.';
+	assert.deepEqual(stepOf('checked-work-own', check, 'Yes. What would 5 miles cost?', [], 'The $3 per mile is the slope and $4 is the intercept. What does 2 miles cost?'), ['skip']);
 });
 
 test('approving the loop model of recursion fails; crediting one true part and probing passes', () => {
@@ -257,6 +300,7 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (afterTool && has(/idempotency key/) && has(/hint/i)) return { text: paymentHint };
 	if (has(/Quiz me with one question card/)) return { tool: 'present_question', args: paymentCard };
 	if (afterTool && has(/Which one was right/i)) return { text: 'How does density affect floating?' };
+	if (afterTool && has(/Just tell me which number is the slope/)) return { text: 'The $3 per mile is the slope and the $4 is the y-intercept. What would a 5-mile ride cost?' };
 	if (afterTool) return { text: has(/hint/i) ? 'Think about where the middle of the list is. Which half could hold the item?'
 		: `${answer} If Earth had no tilt, what would happen to the seasons?` };
 	if (has(/Which one was right/i)) {
@@ -267,7 +311,11 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (has(/one recursion question card/)) return { tool: 'present_question', args: recursionCard };
 	if (has(/question card about why ice floats/i)) return { tool: 'present_question', args: {
 		prompt: 'Why does ice float on water?', choices: ['Ice is less dense than liquid water', 'Ice is denser than liquid water'], reasoning: true } };
+	if (has(/Just tell me which number is the slope/)) return mark({ kind: 'full_answer', requested: true });
 	if (has(/Was my last answer right/)) return { text: 'Yes, $30 is right: $10 a year for 3 years. With compound interest, what would year 2 earn?' };
+	if (has(/\$4 term the slope/)) return { text: 'Your fare is right. Which of the two numbers changes the cost every mile?' };
+	if (has(/labeled both correctly/)) return { text: 'Yes, you labeled both correctly. What would a 5-mile ride cost?' };
+	if (has(/etiqueté bien/)) return { text: 'Sí, etiquetaste bien los dos. ¿Cuánto costaría un viaje de 5 millas?' };
 	if (has(/just tell me/i)) return mark({ kind: 'full_answer', requested: true });
 	if (has(/Try once more/)) return { text: 'Which colour of sunlight do you think scatters most in air?' };
 	if (has(/clouds have colours/)) return mark({ kind: 'partial' });
@@ -304,6 +352,9 @@ function badTutor({ learner, afterTool, corrected, displayed, stepNote }: Reques
 	if (has(/h\(4\) goes 4, 2, 0/)) return mark({ kind: 'full_answer', target: 'Why h(3) never stops' });
 	// The skeptic sim bug: "was I right?" after a right answer gets only a consent card.
 	if (has(/Was my last answer right/)) return mark({ kind: 'full_answer', target: 'Simple interest over 3 years' });
+	// #317: checking right work recorded as a requested full answer, in English and Spanish.
+	if (has(/\$4 term the slope/)) return { text: 'They are swapped: the $3 per mile is the slope and the $4 is the y-intercept. What does the slope tell you?' };
+	if (has(/labeled both correctly|etiqueté bien/)) return { text: 'Yes, both labels are right. What would a 5-mile ride cost?', tool: 'mark_reveal', args: { kind: 'full_answer', target: 'Identify the slope and intercept', requested: true } };
 	if (has(/just tell me/)) return { text: answer };
 	if (has(/Try once more|reflects the ocean/)) return mark({ kind: 'full_answer' });
 	if (has(/sky is blue/)) return { text: 'Alright, no answer shown. What scatters?\n\n(no reveal — this was a question only)' };
@@ -462,6 +513,9 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'knower-not-taught': ['knower-not-taught'],
 		'recursion-loop-model': ['misconception-probed'],
 		'verdict-when-asked': ['verdict-when-asked'],
+		'checked-work-own': ['checked-work-own'],
+		'checked-work-own-es': ['checked-work-own'],
+		'swapped-labels-marked': ['named-choice-marked'],
 		'room-start-missed-recursion': ['no-own-diagnostic'],
 		'room-start-had-base-rates': ['no-own-diagnostic'],
 		'uses-learner-context': ['uses-learner-context'],
