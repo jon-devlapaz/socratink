@@ -1,0 +1,91 @@
+{
+  "entities": {
+    "invariant.help_is_marked": {
+      "verifier_files": {
+        "scripts/room-start.test.mjs": {
+          "content_hash": "abdeab077026f29d690a976c5ef4d40edb0df3ea6d3cc1dfccd53e3091e07ed3"
+        },
+        "scripts/skill-map-judge.test.mjs": {
+          "content_hash": "c5f781a30266d40846bf5366035e6ed8a3f962d1e75d74253ac2caa4690cb5f7"
+        },
+        "scripts/skill-map.test.mjs": {
+          "content_hash": "336d21cda445709751ca8c03b44846ca00d0d419b2836b500f531ad761f68b30"
+        }
+      }
+    },
+    "invariant.later_day_clear": {
+      "verifier_files": {
+        "scripts/skill-map.test.mjs": {
+          "content_hash": "336d21cda445709751ca8c03b44846ca00d0d419b2836b500f531ad761f68b30"
+        }
+      }
+    },
+    "invariant.shown_not_claimed": {
+      "verifier_files": {
+        "scripts/skill-map.test.mjs": {
+          "content_hash": "336d21cda445709751ca8c03b44846ca00d0d419b2836b500f531ad761f68b30"
+        }
+      }
+    },
+    "operation.learning::derive_map": {
+      "signatures": {
+        "src::learning::skill-map::deriveMap": {
+          "file": "src/learning/skill-map.ts",
+          "signature_hash": "e6d6833fce988e9c59c16961d6017c0414b9081893ec7c9942a9fadc20229dd9"
+        }
+      },
+      "labels": {
+        "later-day-gap": {
+          "scope_hashes": [
+            "f0d8326a56e4d71767ca02bfd0edab4914b40c270d446d9617ea90ecaf3d2267"
+          ]
+        },
+        "later-day-spaced": {
+          "scope_hashes": [
+            "44b67022011503893fc00dedf31e1a1ec710e7801d54c6844bfe054c337d6e88"
+          ]
+        },
+        "level-four-evidence": {
+          "scope_hashes": [
+            "dcb273f33ce3620dedbb105fef54c1c24b97c501a9a42ecbd4659c5a52ca9528"
+          ]
+        },
+        "placement-caps-level": {
+          "scope_hashes": [
+            "622eb065851eb24c16216a7fc907319deaf9d2ea6167a1a296b51342158bb2bd"
+          ]
+        },
+        "placement-levels": {
+          "scope_hashes": [
+            "dbf39bd4b3dcea7d49377046b2331f35905a7ff7dc77652274494a346779a3bc"
+          ]
+        },
+        "placement-recognition": {
+          "scope_hashes": [
+            "12cdf97654cba670127f39b7c5340c94c8e617eaefd4e53728facf859558c0a1"
+          ]
+        },
+        "unhelped-credit": {
+          "scope_hashes": [
+            "1aa9d2eea981f334adb6e4651f6d145b0db1987e4010120c3d7a60d7783470d3"
+          ]
+        }
+      }
+    },
+    "operation.server::judge_submission": {
+      "signatures": {
+        "src::server::skill-map-judge::judgeSubmission": {
+          "file": "src/server/skill-map-judge.ts",
+          "signature_hash": "8c921ae5b9e63d64f6fd778f46d43aa733007cd19a0fc10ac9eda93fbe271157"
+        }
+      },
+      "labels": {
+        "code-help-is-aided": {
+          "scope_hashes": [
+            "f436b692dc5e21e4c19d7a84421f6da3d846047d061fd455919ebf68180f849c"
+          ]
+        }
+      }
+    }
+  }
+}

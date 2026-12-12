@@ -235,6 +235,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		here = check.roomId;
 		if (check.aided) room.helped = true;
 		noteMisconception(room, check);
+		// @ael-label unhelped-credit
 		const unhelped = !check.aided && check.kind !== 'placement' && !stillHelped(help, effective, check);
 		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
 		if (counts) room.lastChecked = check.at;
@@ -250,11 +251,14 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		clearedCount: rooms.filter((room) => room.cleared).length };
 }
 
+// @ael-label placement-levels
 const placementLevel = { wrong: 1, partial: 2, correct: 3 } as const;
+// @ael-label placement-recognition
 const recognitionOnly = 2;
 
 /** Level evidence (#290). Levels move one step toward what the evidence supports;
  * placement sets a starting level of at most 3 and a failed review lowers one step. */
+// @ael-label placement-caps-level
 function step(room: Progress, check: Check, counts: boolean, unhelped: boolean): void {
 	if (check.kind === 'placement') {
 		// A diagnostic answer given right after the tutor explained the idea shows recognition, not a start at 3.
@@ -298,8 +302,10 @@ export const spacedClearMs = 12 * 60 * 60 * 1000;
  * check on a later day, so a room reaches level 4, and clears, only on counting right answers at least
  * this far apart. Twelve hours let an evening answer and the next morning's clear a room; twenty hours
  * need a later day, with slack for a learner who comes back a few hours earlier than the day before. */
+// @ael-label later-day-gap
 const laterDayMs = 20 * 60 * 60 * 1000;
 
+// @ael-label level-four-evidence
 function supportedByCorrect(room: Progress): Level {
 	const independent = room.counted.length >= 2
 		&& room.counted.some((check) => check.unprompted && check.response === 'free');
@@ -309,6 +315,7 @@ function supportedByCorrect(room: Progress): Level {
 	return teaches && room.level >= 4 ? 5 : 4;
 }
 
+// @ael-label later-day-spaced
 function spaced(checks: readonly Check[]): boolean {
 	const times = checks.map((check) => Date.parse(check.at));
 	return Math.max(...times) - Math.min(...times) >= laterDayMs;
