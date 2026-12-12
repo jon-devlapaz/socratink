@@ -40,6 +40,8 @@ const htmlConstants: Record<string, string> = {
 	THEME_STORAGE_KEY: appConfig.themeStorageKey,
 	TYPE_SIZE_STORAGE_KEY: appConfig.typeSizeStorageKey,
 	LIBRARY_STORAGE_KEY: appConfig.libraryStorageKey,
+	MAP_STRIP_STORAGE_KEY: appConfig.mapStripStorageKey,
+	CHAT_CONVERSATION_STORAGE_KEY: appConfig.chatConversationStorageKey,
 };
 
 export default defineConfig({

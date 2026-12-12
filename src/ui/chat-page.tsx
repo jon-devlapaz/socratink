@@ -21,7 +21,7 @@ import { markRoomStart, seedRoomPractice } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { randomId } from './client/random-id.ts';
-import { fetchSkillMap, linkSkillMap } from './client/skill-map.ts';
+import { fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
@@ -115,6 +115,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		const look = () => fetchSkillMap(session.conversationId).then((found) => {
 			if (!active) return;
 			if (found !== 'off') setMapsOn(true);
+			rememberMapStrip(session.conversationId, Boolean(found && found !== 'off'));
 			if (found && found !== 'off' && map === 'none') setMapSeen(mapWasSeen(session.conversationId));
 			if (found && found !== 'off') setRailMap((before) => {
 				if (before && JSON.stringify(before.view) === JSON.stringify(found)) return before;
