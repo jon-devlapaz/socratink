@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { gradePlacement } from '../src/learning/placement.ts';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { roomOpening } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 
@@ -297,4 +301,65 @@ test('a long confirmation of a right answer does not count as help; a long corre
 	};
 	assert.equal(await after('correct'), false, 'confirming a right answer is not help, so the due-check ladder keeps its rung');
 	assert.equal(await after('wrong'), true, 'after a miss the opening paragraph is a correction, which is help');
+});
+
+// Test accuracy asks for two counts after placement. A free grader can choose Counting cases instead.
+async function accuracyRoom(t) {
+	const store = createSqliteSkillMapStore(':memory:');
+	t.after(() => store.close());
+	const home = curatedHomeId(owners[0], 'base-rates');
+	const { map, checks } = curatedAtHome(home);
+	const roomId = 'test-accuracy';
+	await store.saveMap(home, map);
+	await store.recordCheck(home, await gradePlacement(async () => assert.fail('blank placement'),
+		{ map, checks: [], roomId, check: checks.get(roomId)[0], at: '2026-12-11T12:00:00.000Z' }));
+	await store.linkMap(id, home, roomId);
+	return { store, check: checks.get(roomId)[1], later: checks.get('counting-cases')[0].prompt };
+}
+const counts = '20 healthy people and 45 sick people.';
+const countingGrade = { roomId: 'counting-cases', kind: 'apply', unprompted: true, aided: false, result: 'wrong' };
+
+test('a curated opening retries the entire grade against its private target; later questions grade freely', async (t) => {
+	const { store, check, later } = await accuracyRoom(t);
+	const opening = await roomOpening(store, id);
+	assert.equal(opening.question, check.prompt);
+	assert.ok(!('roomId' in opening) && !('keyIdeas' in opening));
+	const prompts = [];
+	const model = { complete: async (prompt) => {
+		prompts.push(prompt);
+		return JSON.stringify(prompts.length === 2 ? { ...countingGrade, roomId: 'test-accuracy', result: 'correct' } : countingGrade);
+	} };
+	const state = snapshot([counts, later], ['116 positives.']);
+	assert.deepEqual(await judge(store, model, state, '1'), { grade: 'recorded' });
+	assert.deepEqual((await store.checks(id, owners)).map(c => [c.roomId, c.result, c.seenHelp]), [['test-accuracy', 'correct', true]]);
+	assert.equal(prompts.length, 2);
+	for (const prompt of prompts) {
+		assert.match(prompt, /test-accuracy/);
+		assert.doesNotMatch(prompt, /counting-cases/);
+		for (const idea of check.keyIdeas) assert.ok(prompt.includes(idea));
+	}
+	assert.match(prompts[1], /rejected: .*test-accuracy/);
+	assert.deepEqual(await judge(store, model, state, '2'), { grade: 'recorded' });
+	assert.equal(prompts.length, 3);
+	assert.ok(prompts[2].includes(later) && !prompts[2].includes(check.keyIdeas[0]));
+	assert.equal((await store.checks(id, owners)).find(c => c.submissionId === '2').roomId, 'counting-cases');
+});
+
+test('two off-target grades for an opening fail without writing either grade', async (t) => {
+	const { store } = await accuracyRoom(t);
+	const model = fakeModel(mapReply, JSON.stringify(countingGrade));
+	assert.deepEqual(await judge(store, model, snapshot([counts]), '1'), { grade: 'failed' });
+	assert.equal(model.prompts.length, 2);
+	assert.deepEqual(await store.checks(id, owners), []);
+});
+
+test('a curated opening skips non-answers and asks the grader to skip unrelated answers', async (t) => {
+	const { store } = await accuracyRoom(t);
+	const model = fakeModel(mapReply, '{"skip":true}');
+	assert.deepEqual(await judge(store, model, snapshot(['ok thanks']), '1'), { grade: 'skipped' });
+	assert.equal(model.prompts.length, 0);
+	assert.deepEqual(await judge(store, model, snapshot(['A base rate is how common a disease is before testing.']), '1'), { grade: 'skipped' });
+	assert.equal(model.prompts.length, 1);
+	assert.match(model.prompts[0], /unrelated.*"skip": true/i);
+	assert.deepEqual(await store.checks(id, owners), []);
 });
