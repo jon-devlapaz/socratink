@@ -159,6 +159,8 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			setDraft('');
 			setUse('');
 		}
+		// A sent answer shown through the hold is not a draft: it must not wait in the field for the next question.
+		if (lifting) setDraft('');
 		setEntry(topic);
 		setLifting(false);
 		setPicked(room);
@@ -176,14 +178,17 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 		const token = run.current;
 		const room = entry.rooms[index]!;
 		setAnswers((all) => [...all, { said: said ?? '', mark: 'pending' }]);
-		setDraft('');
+		// A typed answer stays in the field through the hold, read-only, so the learner sees what is being read.
+		if (!said) setDraft('');
 		setLifting(true);
+		setNews('Checking your answer.');
 		void sendPlacement(curatedHomeId(userId, entry.id), room.id, said).then((mark) => {
 			if (run.current !== token) return;
 			setAnswers((all) => all.map((answer, each) => each === index ? { ...answer, mark } : answer));
 			setNews(`${room.title}: ${placementMarkWords[mark]}.`);
 		});
 		hold.current = setTimeout(() => {
+			setDraft('');
 			setLifting(false);
 			if (index + 1 >= entry.questions.length) setScreen('result');
 			// Answers stack up under the trail, so on a short screen the next writing field can fall below the fold.
@@ -347,8 +352,8 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 				<Trail entry={entry} answers={answers} fogFrom={step} />
 				<p className="sr-only" role="status">{news}</p>
 				<form className="discovery-ask" onSubmit={submit}>
-					<p key={step} className="discovery-question" id="discovery-question" data-leaving={lifting || undefined}>{entry.questions[step]!.prompt}</p>
-					<div className="discovery-answer">
+					<p key={step} className="discovery-question" id="discovery-question" data-checking={lifting || undefined}>{entry.questions[step]!.prompt}</p>
+					<div className="discovery-answer" data-checking={lifting || undefined}>
 						<label className="sr-only" htmlFor="discovery-answer">Your answer</label>
 						<textarea ref={field} id="discovery-answer" name="answer" rows={2} autoComplete="off" placeholder="Your best guess"
 							maxLength={maxAnswer} readOnly={lifting}
@@ -357,10 +362,15 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 								if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) event.currentTarget.form?.requestSubmit();
 							}} />
 						<div className="discovery-answer-actions">
-							<Button variant="ghost" className="discovery-quiet" type="button" disabled={lifting}
-								onClick={() => { record(); field.current?.focus({ preventScroll: true }); }}>
-								I don’t know yet
-							</Button>
+							{/* While the answer is read, its key gives way to one quiet line; the status above says it to a screen reader. */}
+							{lifting
+								? <p className="discovery-checking" aria-hidden="true">Checking your answer</p>
+								: (
+									<Button variant="ghost" className="discovery-quiet" type="button"
+										onClick={() => { record(); field.current?.focus({ preventScroll: true }); }}>
+										I don’t know yet
+									</Button>
+								)}
 							<div className="composer-send">
 								<Button size="icon" type="submit" aria-label="Send answer" disabled={lifting || !draft.trim()}
 									data-empty={draft.trim() ? undefined : ''}>
