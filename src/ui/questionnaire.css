@@ -176,7 +176,8 @@
 	color: var(--ink);
 	background: var(--chip);
 	font: inherit;
-	font-size: calc(1rem * var(--type-scale, 1));
+	/* 16px is the floor: iPhone Safari zooms into a smaller field, and Small text scales this to 13.76px. */
+	font-size: max(16px, calc(1rem * var(--type-scale, 1)));
 	line-height: 1.45;
 	min-height: calc(2lh + 1.4rem + 2px);
 	max-height: 12lh;

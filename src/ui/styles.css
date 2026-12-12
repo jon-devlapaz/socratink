@@ -260,7 +260,7 @@ p {
 	flex-direction: column;
 	align-items: center;
 	overflow: hidden;
-	padding: max(var(--stage-top), 6vh) 1.5rem calc(var(--dock-closed) + var(--composer-grow, 0px) + 1.25rem);
+	padding: max(var(--stage-top), 6vh) max(1.5rem, env(safe-area-inset-right)) calc(var(--dock-closed) + var(--composer-grow, 0px) + 1.25rem) max(1.5rem, env(safe-area-inset-left));
 	/* Only the composer side eases. The top snaps: easing it slid the question 40px down as a conversation
 	 * left Home or the map strip arrived (phone audit, 2026-12-12). */
 	transition-property: padding-bottom;

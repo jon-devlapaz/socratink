@@ -14,7 +14,8 @@ body.not-found-page {
 	flex-direction: column;
 	align-items: flex-start;
 	justify-content: center;
-	padding: 4rem max(1.75rem, calc((100vw - 36rem) / 2));
+	padding: 4rem max(1.75rem, calc((100vw - 36rem) / 2), env(safe-area-inset-right)) 4rem
+		max(1.75rem, calc((100vw - 36rem) / 2), env(safe-area-inset-left));
 }
 
 .not-found-wordmark {
