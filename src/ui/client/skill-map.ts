@@ -49,7 +49,7 @@ export async function fetchJournal(conversationId: string): Promise<JournalView 
 	const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/journal`,
 		{ cache: 'no-store', credentials: 'same-origin' });
 	const body = response.ok ? await response.json().catch(() => undefined) as { journal?: JournalView | null; off?: boolean } | undefined : undefined;
-	if (!body || body.journal === undefined) throw new Error(`Your journal could not load (${response.status}).`);
+	if (!body || body.journal === undefined) throw new Error(`Your words could not load (${response.status}).`);
 	return body.off === true ? 'off' : body.journal;
 }
 

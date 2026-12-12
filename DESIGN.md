@@ -72,6 +72,11 @@ ink lens that travels to the new pick. Glass is only for a thing you press: no
 glass on badges, cards or help. Keys are always tinted, never clear.
 [Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
 
+Give each thing one name everywhere: the menu, the map and the page title.
+The learner's answers are Your words, and the shelf of maps is Your maps.
+Every sheet closes with Done in its header. A form's own Close, beside Send,
+stays.
+
 Give each control a touch target at least 44px high. Make the whole choice label
 selectable. Keep keyboard and reading order together. Keyboard focus draws a
 2px teal line around a key. Words and links that are not keys underline, and

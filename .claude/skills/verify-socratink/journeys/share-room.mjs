@@ -3,7 +3,7 @@
 // A map with one cleared room (four own answers, the last a day and a half after the first) and one open
 // room is seeded. The learner opens the cleared room's words: a share field holds their latest own answer,
 // they edit it, and Post on X opens X with exactly their edited text. An open room shows its one answer in place
-// on the map (one map page, 2026-12-11) and offers no share; All your words at the map's foot opens every room.
+// on the map (one map page, 2026-12-11) and offers no share; Your words at the map's foot opens every room.
 // Checked at 1440 and 390, light and dark. The share links leave the app, so the run blocks them and reads
 // the address the browser asked for.
 import assert from 'node:assert/strict';
@@ -119,7 +119,7 @@ await journey('share-room', async ({ state, newLearner, record, shot }) => {
 			assert.equal(openWords, 0, 'one answer already shows, so the room offers no second page');
 			assert.deepEqual(mapNoFocusCue, [], 'every map control shows keyboard focus');
 			assert.equal(openShare, 0, 'every room\'s words offer no share; sharing starts from a cleared room');
-			assert.deepEqual(allRooms, ['Rows and columns', 'Keys'], 'All your words opens every room');
+			assert.deepEqual(allRooms, ['Rows and columns', 'Keys'], 'Your words opens every room');
 		}
 	}
 });

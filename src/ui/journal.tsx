@@ -53,15 +53,15 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 		<div className="journal-page">
 			<div className="skill-map-head">
 				<DialogTitle>{one ? one.title : 'Your words'}</DialogTitle>
-				<Button id="journal-close" type="button" variant="secondary" onClick={onClose}>Back to conversation</Button>
+				<Button id="journal-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
 			</div>
 			<DialogDescription className="skill-map-note" id="journal-summary">
 				{state.kind === 'loading' ? 'Loading…'
-					: state.kind === 'error' ? 'Your journal could not load. Check your connection and try again.'
+					: state.kind === 'error' ? 'Your words could not load. Check your connection and try again.'
 						: state.kind === 'none' || empty ? 'What you write appears here, room by room, once the tutor has drawn your map.'
 							: one ? `Your words in this room, on your map for ${journal!.title}.` : `Everything you wrote on your map for ${journal!.title}, room by room.`}
 			</DialogDescription>
-			{roomId && <button type="button" className="skill-map-all" id="journal-all" onClick={onAllRooms}>All your words</button>}
+			{roomId && <button type="button" className="skill-map-all" id="journal-all" onClick={onAllRooms}>All rooms</button>}
 			{state.kind === 'error' && (
 				<Button ref={retry} type="button" variant="secondary" className="skill-map-retry" id="journal-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
