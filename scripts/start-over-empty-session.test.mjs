@@ -56,9 +56,8 @@ async function emptyTabs(t) {
 		page.on('pageerror', (error) => errors.push(error.message));
 		await page.goto(origin);
 		await page.waitForFunction(() => document.querySelector('#message')?.disabled === false);
-		page.on('framenavigated', (frame) => {
-			if (frame === page.mainFrame()) navigations.push(index);
-		});
+		// A reload loads a new document. Back steps add history entries in the same document (back-steps.ts), so they do not count.
+		page.on('domcontentloaded', () => navigations.push(index));
 		pages.push(page);
 	}
 	const ids = () => Promise.all(pages.map((page) => page.evaluate(() =>
