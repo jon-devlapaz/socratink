@@ -2,7 +2,7 @@ const project = 'prj_RRYb5o7zx5CaHbmCAYzzDY8bb33Q', team = 'team_bOdbOHK6yluaErC
 
 // The app's fixed failure categories (src/server/logging.ts). Only these words leave a log line.
 export const failureCategories = ['submission_failed', 'submission_recovery', 'request_failed', 'conversation_index_failed',
-	'probe_failed', 'repeated_send', 'tool_text_hidden'];
+	'probe_failed', 'repeated_send', 'tool_text_hidden', 'due_lookup_failed'];
 
 // A signal is counted for error analysis, but it is not an outage, so it never fails the run.
 const signalCategories = ['repeated_send', 'tool_text_hidden'];

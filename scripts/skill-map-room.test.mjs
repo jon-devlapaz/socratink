@@ -69,3 +69,41 @@ test('room details list what is left to clear the room, each rule marked done or
 	assert.equal(details(plain, plain.rooms.find((room) => room.id === 'write-recursion')).getElementById('skill-map-to-clear'), null,
 		'the goal room shows no checklist until it is open');
 });
+
+test('a due opening stays in the room and asks for a request, not a fixed answer', async (t) => {
+	const { fetchOpening } = await import('../src/ui/client/discovery.ts');
+	const { RoomOpening } = await import('../src/ui/room-opening.tsx');
+	const opening = { move: 'due', roomTitle: 'Base case' };
+	t.mock.method(globalThis, 'fetch', async () => Response.json({ opening }));
+	assert.deepEqual(await fetchOpening('learner:practice'), opening);
+	const html = renderToStaticMarkup(createElement(RoomOpening, { room: opening, opening, said: 'Old answer' }));
+	const doc = new JSDOM(html).window.document;
+	assert.match(doc.body.textContent, /send.*check/i);
+	assert.doesNotMatch(doc.body.textContent, /Old answer|By the end/);
+	assert.equal(doc.querySelector('#room-opening-question'), null);
+});
+
+test('Check this room seeds an editable request without the goal and keeps Home hidden while loading', async (t) => {
+	const { seedRoomPractice, mountChatDraft, roomStart } = await import('../src/ui/client/chat-draft.ts');
+	const { window } = new JSDOM('<textarea></textarea>', { url: 'https://example.test' });
+	for (const key of ['sessionStorage', 'localStorage']) {
+		const before = Object.getOwnPropertyDescriptor(globalThis, key);
+		Object.defineProperty(globalThis, key, { configurable: true, value: window[key] });
+		t.after(() => { if (before) Object.defineProperty(globalThis, key, before); else delete globalThis[key]; });
+	}
+	t.mock.method(performance, 'getEntriesByType', () => [{ type: 'reload' }]);
+	const room = { ...plain.rooms[0], visited: true, nextCheckAt: '2026-12-10T00:00:00Z' };
+	const view = { ...plain, rooms: [room] };
+	const input = window.document.querySelector('textarea');
+	seedRoomPractice('due', view, room, Date.parse(room.nextCheckAt));
+	assert.deepEqual(roomStart('due'), { roomTitle: room.title, canDo: '' });
+	mountChatDraft(input, 'due');
+	assert.equal(input.value, 'Ask me a question about this room.');
+	input.value = 'Ask me now.';
+	input.dispatchEvent(new window.Event('input'));
+	assert.equal(window.sessionStorage.getItem('socratink-chat-draft:due'), input.value);
+	seedRoomPractice('ordinary', view, room, Date.parse(room.nextCheckAt) - 1);
+	mountChatDraft(input, 'ordinary');
+	assert.match(input.value, /By the end I want to name when a recursion stops/);
+	assert.equal(roomStart('ordinary'), undefined);
+});

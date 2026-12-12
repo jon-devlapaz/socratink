@@ -1,7 +1,7 @@
 import { appConfig } from '../../config/app.config.ts';
 import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { PlacementMark } from '../../learning/placement-view.ts';
-import type { RoomOpening } from '../../server/room-start.ts';
+import type { ConversationOpening } from '../../server/room-start.ts';
 import { removeBrowserStorage, writeBrowserStorage } from './browser-storage.ts';
 
 /** Home waits this long for the library, then shows as it is without one. */
@@ -69,13 +69,14 @@ export async function saveCuratedMap(homeId: string): Promise<void> {
 
 /** The opening of a conversation begun at a curated room; `none` when it has none (or the library is off);
  * `failed` when the server did not answer. */
-export async function fetchOpening(conversationId: string): Promise<RoomOpening | 'none' | 'failed'> {
+export async function fetchOpening(conversationId: string): Promise<ConversationOpening | 'none' | 'failed'> {
 	try {
 		const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/opening`,
 			{ cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) });
 		if (response.status === 404) return 'none';
-		const body = response.ok ? await response.json() as { opening?: RoomOpening } : undefined;
-		return body?.opening?.question ? body.opening : 'failed';
+		const body = response.ok ? await response.json() as { opening?: ConversationOpening } : undefined;
+		const opening = body?.opening;
+		return opening && (opening.move === 'due' ? opening.roomTitle : opening.question) ? opening : 'failed';
 	} catch {
 		return 'failed';
 	}

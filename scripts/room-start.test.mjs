@@ -222,3 +222,36 @@ test('the tutor judges the first answer in a begun room against its key ideas, n
 		assert.ok(!JSON.stringify(opening).includes('99 false positives'));
 	} finally { await store.close(); }
 });
+
+test('the due request is not an answer; the next submission answers the tutor without opening help', async (t) => {
+	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
+	const { dueCheckStep } = await import('../src/server/due-check.ts');
+	const store = await placed({ 'base-case': { result: 'dontKnow' } });
+	t.after(() => store.close());
+	const id = `${owner}:due`;
+	await store.linkMap(id, home, 'base-case');
+	const now = new Date('2026-12-07T20:00:00Z');
+	const step = await dueCheckStep(store, id, now);
+	assert.equal(step.kind, 'due-check');
+	const question = 'When does a recursive countdown stop?';
+	const snapshot = { submissions: [{ id: 'request', text: 'I am ready for a check on this room from memory.', outcome: 'completed', step }],
+		messages: [{ role: 'assistant', submissionId: 'request', text: question }] };
+	const prompts = [];
+	const complete = async (prompt) => {
+		prompts.push(prompt);
+		return JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+	};
+	const judge = (submissionId) => judgeSubmission({ store, complete, conversationId: id, snapshot, submissionId, now });
+	const lookup = t.mock.method(store, 'linkedRoom');
+	assert.deepEqual(await judge('request'), { grade: 'skipped' });
+	assert.equal(lookup.mock.callCount(), 0, 'skip before looking up the curated opening');
+	assert.equal(prompts.length, 0);
+	assert.deepEqual(await store.checks(id, [owner]), []);
+	snapshot.submissions.push({ id: 'answer', text: 'It stops when the count reaches zero.', outcome: 'completed' });
+	assert.deepEqual(await judge('answer'), { grade: 'recorded' });
+	assert.equal(prompts.length, 1);
+	assert.ok(prompts[0].includes(question));
+	const [check] = await store.checks(id, [owner]);
+	assert.equal(check.submissionId, 'answer');
+	assert.equal(check.seenHelp, false);
+});
