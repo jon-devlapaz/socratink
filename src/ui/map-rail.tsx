@@ -40,7 +40,7 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 		<>
 			<button type="button" className="map-rail" onClick={onOpen} aria-label={spoken}>
 				<span className="map-rail-title" aria-hidden="true">{mapTitle(map)}</span>
-				{notice && <span className="map-rail-ready" aria-hidden="true">{notice}</span>}
+				{notice && <span className="map-rail-ready" data-due={cue ? true : undefined} aria-hidden="true">{notice}</span>}
 				<span className="map-rail-rooms" aria-hidden="true">
 					{rooms.map((room) => (
 						<span key={room.id} className="map-rail-room" data-room={room.state} data-here={room.here || undefined}

@@ -8,7 +8,7 @@
 	overflow: auto;
 	padding: clamp(1rem, 4vw, 1.75rem);
 	border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-	border-radius: 1rem;
+	border-radius: var(--radius-card);
 	background: var(--paper);
 	color: var(--ink);
 	box-shadow: var(--panel-shadow);
@@ -48,7 +48,7 @@
 	font: inherit;
 	color: var(--ink);
 	border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
-	border-radius: 0.5rem;
+	border-radius: var(--radius-sm);
 	background: var(--paper);
 	padding: 0.5rem 0.7rem;
 }

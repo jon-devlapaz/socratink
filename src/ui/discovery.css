@@ -214,12 +214,12 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 .discovery-pick {
 	--room-pad: 0.5625rem;
 	min-height: 44px;
-	border-radius: 0.75rem;
+	border-radius: var(--radius-card);
 	cursor: pointer;
 	transition: opacity 120ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
-/* The room to begin in: a soft teal wash on a rounded row, no edge rule (DESIGN.md). */
+/* The room to begin in: a soft ink wash on a rounded row, no edge rule (DESIGN.md). */
 /* The radio covers its row for the pointer, the keyboard and screen readers; the row is what the eye reads. */
 .discovery-radio {
 	position: absolute;
@@ -232,7 +232,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-pick:has(:checked) {
-	background-color: color-mix(in srgb, var(--accent) 9%, var(--paper));
+	background-color: color-mix(in srgb, var(--ink) 6%, var(--paper));
 }
 
 .discovery-mark {
@@ -246,6 +246,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-mark[data-goal] {
+	/* free-shape: the goal is a square beside the round room marks, as on the map. */
 	border-radius: 1px;
 }
 
@@ -319,7 +320,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 .discovery-here {
 	flex: none;
 	margin-inline-start: auto;
-	color: var(--accent);
+	color: var(--ink);
 	font-size: calc(0.8125rem * var(--type-scale, 1));
 	animation: discovery-in 200ms var(--ease-out) both;
 }
@@ -413,7 +414,7 @@ li:first-child > .discovery-divider {
 	margin-top: 0.5rem;
 	padding: 0 calc(var(--conversation-text-inset) - 1px);
 	border: 1px solid var(--rule);
-	border-radius: 0.6rem;
+	border-radius: var(--radius-card);
 	color: var(--ink);
 	background: var(--paper);
 	font-size: 1rem;
@@ -499,7 +500,7 @@ li:first-child > .discovery-divider {
 .discovery-answer {
 	margin-top: 1rem;
 	border: 1px solid var(--rule);
-	border-radius: 0.6rem;
+	border-radius: var(--radius-card);
 	background: var(--paper);
 }
 

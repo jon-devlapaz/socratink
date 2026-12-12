@@ -24,7 +24,7 @@
 	position: absolute;
 	width: var(--grab-bar-width);
 	height: var(--grab-bar-height);
-	border-radius: 1rem;
+	border-radius: var(--radius-card);
 	background: var(--muted);
 	opacity: 0.7;
 	pointer-events: none;
@@ -140,6 +140,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 
 @media (hover: hover) {
 	.brand-lockup:hover .brand-mark {
+		/* brand-accent: the brand dot answers the pointer, as on the sign-in page. */
 		background: var(--accent);
 	}
 
@@ -269,7 +270,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 
 html:has(.menu-panel[data-state='open']) .app-canvas {
 	overflow: hidden;
-	border-radius: 8px;
+	border-radius: var(--radius-card);
 	transform: scale(calc((100vw - 26px) / 100vw));
 }
 
@@ -328,7 +329,7 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	overflow-y: auto;
 	padding: clamp(0.5rem, 4vw, 1.75rem);
 	border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-	border-radius: 1rem;
+	border-radius: var(--radius-card);
 	background: var(--paper);
 	color: var(--ink);
 	box-shadow: var(--panel-shadow);

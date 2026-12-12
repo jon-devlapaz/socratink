@@ -62,6 +62,6 @@ body.not-found-page {
 
 @media (hover: hover) and (pointer: fine) {
 	.not-found a:hover {
-		color: var(--accent);
+		text-decoration-thickness: 2px;
 	}
 }
