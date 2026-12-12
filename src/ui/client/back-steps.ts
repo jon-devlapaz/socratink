@@ -27,8 +27,8 @@ function listen() {
 	listening = true;
 	// After a reload the entries of steps that were open are stale. The entry the page loaded on is the base,
 	// and Back from it skips the stale entries below.
-	if (levelOf(history.state)) history.replaceState({ ...history.state, [levelKey]: 0 }, '');
-	addEventListener('popstate', (event) => {
+	if (levelOf(window.history.state)) window.history.replaceState({ ...window.history.state, [levelKey]: 0 }, '');
+	window.addEventListener('popstate', (event) => {
 		if (ignore > 0) { ignore -= 1; return; }
 		if (afterUnwind) {
 			const run = afterUnwind;
@@ -37,7 +37,7 @@ function listen() {
 			return;
 		}
 		const level = levelOf(event.state);
-		if (level > stack.length) { history.go(stack.length - level); return; }
+		if (level > stack.length) { window.history.go(stack.length - level); return; }
 		while (stack.length > level) {
 			const owner = stack.pop()!;
 			owner.count -= 1;
@@ -51,7 +51,7 @@ function sync(owner: Owner, depth: number) {
 	while (owner.count < depth) {
 		stack.push(owner);
 		owner.count += 1;
-		history.pushState({ ...history.state, [levelKey]: stack.length }, '');
+		window.history.pushState({ ...window.history.state, [levelKey]: stack.length }, '');
 	}
 	if (owner.count <= depth) return;
 	const extra = owner.count - depth;
@@ -59,13 +59,13 @@ function sync(owner: Owner, depth: number) {
 	if (stack.slice(-extra).every((each) => each === owner)) {
 		stack.splice(-extra);
 		ignore += 1;
-		history.go(-extra);
+		window.history.go(-extra);
 		return;
 	}
 	// Another step opened on top: the entries stay, and Back on one of them moves straight on.
 	for (let index = stack.length - 1, left = extra; index >= 0 && left > 0; index -= 1) {
 		if (stack[index] !== owner) continue;
-		stack[index] = { back: () => history.back(), count: 0 };
+		stack[index] = { back: () => window.history.back(), count: 0 };
 		left -= 1;
 	}
 }
@@ -86,5 +86,5 @@ export function unwindBackSteps(next: () => void) {
 	for (const owner of stack) owner.count = 0;
 	const steps = stack.splice(0).length;
 	afterUnwind = next;
-	history.go(-steps);
+	window.history.go(-steps);
 }
