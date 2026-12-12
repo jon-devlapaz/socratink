@@ -11,11 +11,12 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // On a phone the map strip sits under the header and the conversation starts below it. The strip arrives with
 // the map, after the conversation, so a return visit pushed the conversation down 47px (phone audit, 2026-12-12:
 // "Come back to a lesson and tap the right thing"). Failure cases: the conversation moves when the strip
-// arrives; a conversation whose map is gone keeps an empty band under the header.
+// arrives; a conversation whose map is gone keeps an empty band under the header; the conversation rises into
+// place on every load (a 13px rise was still seen in a new room after the strip fix, 2026-12-12).
 const userId = 'map-strip-room-test';
 const view = { ...mapView(curatedFor('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
 
-async function openApp(t) {
+async function openApp(t, { motion = 'reduce' } = {}) {
 	const server = await createServer({
 		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
 		envDir: false,
@@ -28,7 +29,7 @@ async function openApp(t) {
 	await listenOnFreePort(server);
 	browser = await chromium.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: motion, serviceWorkers: 'block' });
 	// The map answer: the map, none, or held until `release` runs.
 	const map = { answer: view, held: undefined };
 	await context.route('**/*', async (route) => {
@@ -99,4 +100,31 @@ test('a conversation whose map is gone gives the strip room back', async (t) => 
 	await page.waitForFunction(() => !document.documentElement.dataset.mapStrip);
 	assert.ok(await conversationTop(page) < withStrip, 'the strip room is given back');
 	assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.mapStripStorageKey), null);
+});
+
+test('the conversation does not rise into place when the page loads', async (t) => {
+	const { page, origin, map } = await openApp(t, { motion: 'no-preference' });
+	map.answer = null; // no strip, so only the conversation's own entrance could move it
+	// From the first frame the conversation shows, note where its current step sits, for a second.
+	await page.addInitScript(() => {
+		const tops = [];
+		window.activeTops = tops;
+		let first;
+		const look = (now) => {
+			const node = document.querySelector('.active-node');
+			const box = node?.getBoundingClientRect();
+			if (box && box.height > 0) {
+				first ??= now;
+				tops.push(box.top);
+			}
+			if (first === undefined || now - first < 1000) requestAnimationFrame(look);
+		};
+		requestAnimationFrame(look);
+	});
+	await page.goto(origin);
+	await page.getByText('What must it check first?').waitFor();
+	await page.waitForFunction(() => window.activeTops.length > 0);
+	await page.waitForTimeout(1200);
+	const tops = await page.evaluate(() => window.activeTops);
+	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the step moved from ${Math.max(...tops)} to ${Math.min(...tops)}`);
 });
