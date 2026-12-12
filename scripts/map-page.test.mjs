@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { Hono } from 'hono';
 import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
+import { mountPlacementRoute } from '../src/server/placement-route.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
 // The map page and "Your maps" in a real browser, with the server's routes scripted (map consolidation,
@@ -19,7 +22,7 @@ const userId = 'map-page-test';
 const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
-async function openApp(t, { viewport = { width: 390, height: 844 } } = {}) {
+async function openApp(t, { viewport = { width: 390, height: 844 }, due } = {}) {
 	const server = await createServer({
 		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
 		envDir: false,
@@ -37,7 +40,7 @@ async function openApp(t, { viewport = { width: 390, height: 844 } } = {}) {
 	const patches = [];
 	const posts = [];
 	const linked = new Map();
-	const view = () => ({ ...mapView(recursion.map, []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x' });
+	const view = () => ({ ...mapView(recursion.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x' });
 	await context.route('**/*', async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());
@@ -61,12 +64,20 @@ async function openApp(t, { viewport = { width: 390, height: 844 } } = {}) {
 		if (request.method() === 'POST') {
 			const body = request.postDataJSON();
 			posts.push({ id, action, body });
-			if (action === 'map/link') linked.set(id, body.roomId);
+			if (action === 'map/link') {
+				// The scripted map above always serves the curated home, even for the current conversation.
+				if (due) await due.store.linkMap(id, home, body.roomId);
+				else linked.set(id, body.roomId);
+			}
 			return route.fulfill({ json: { linked: true } });
 		}
 		if (action === 'map') return route.fulfill({ json: { map: view() } });
 		// The server's opening for a begun room (room-start.ts).
 		if (action === 'opening') {
+			if (due) {
+				const response = await due.app.request(`/${encodeURIComponent(id)}/opening`);
+				return route.fulfill({ status: response.status, json: await response.json() });
+			}
 			const room = recursion.map.rooms.find((entry) => entry.id === linked.get(id));
 			if (!room) return route.fulfill({ status: 404, json: {} });
 			return route.fulfill({ json: { opening: { roomTitle: room.title, canDo: room.canDo, move: 'finish',
@@ -181,4 +192,36 @@ test('on a phone the map page opens on the next step, with the map\'s tools at t
 	await page.getByRole('button', { name: /^Write a recursion, goal/ }).click();
 	await expect(page.locator('.skill-map-details h3')).toHaveText('Write a recursion');
 	await expect(page.locator('.skill-map-details h3')).toBeInViewport();
+});
+
+test('on a phone, Check this room opens only the memory prompt and an editable draft', async (t) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	t.after(() => store.close());
+	const app = new Hono();
+	const now = new Date();
+	let clock = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+	mountPlacementRoute(app, { store, now: () => clock, modelFor: async () => ({ model: 'test', complete: async () => '' }) });
+	const placement = await app.request(`/${encodeURIComponent(home)}/placement`, {
+		method: 'POST', headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ roomId: 'base-case', dontKnow: true }),
+	});
+	assert.equal(placement.status, 200);
+	clock = now;
+	const checks = await store.mapChecks(home, [userId]);
+	const { page, posts } = await openApp(t, { due: { app, store, checks } });
+	await openMap(page);
+	await page.getByRole('button', { name: 'Check this room', exact: true }).click();
+	await expect(page.locator('#skill-map-dialog')).toHaveCount(0);
+	const room = page.getByRole('region', { name: 'Room: Base case', exact: true });
+	await expect(room).toHaveAttribute('aria-busy', 'false');
+	await expect(room.locator('.room-opening-question')).toBeVisible();
+	assert.equal(posts.find((post) => post.action === 'map/link')?.body.roomId, 'base-case');
+	await expect(page.locator('.room-opening-question')).toHaveText('Send a message to start your check from memory.');
+	await expect(page.locator('.room-opening-lesson, .room-opening-goal, #room-opening-question')).toHaveCount(0);
+	const draft = page.locator('#message');
+	await expect(draft).toHaveValue('Ask me a question about this room.');
+	await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeEnabled();
+	await draft.fill('Quiz me on the base case.');
+	await expect(draft).toHaveValue('Quiz me on the base case.');
+	assert.equal(posts.filter((post) => post.action === '').length, 0, 'no message is sent for the learner');
 });

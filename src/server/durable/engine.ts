@@ -21,6 +21,10 @@ import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
+export class DueLookupError extends Error {
+	constructor() { super('Your map could not be checked. Please try again.'); }
+}
+
 export class DurableBusyError extends Error {
 	constructor() { super('This conversation is busy.'); this.name = 'DurableBusyError'; }
 }
@@ -300,10 +304,17 @@ function bestEffort(hook: () => void) {
 
 const openingStepMs = 2_000;
 
-/** A due map check (due-check.ts) or, with curated maps on, the begun room's placement result (room-start.ts) or a curated topic's first question (curated-start.ts) opens the conversation. It runs while the conversation is claimed, so it is
- * bounded, and a slow or failed map read starts the conversation as it would without one. */
+/** A missing due decision is not a decision that nothing is due. Do not admit a request
+ * that could be graded as a lesson answer. Keep the optional study lookup best effort. */
 async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean): Promise<Step | undefined> {
-	return bounded((async () => await dueCheckStep(store, id) ?? (curated ? await roomStartStep(store, id) ?? await curatedStartStep(store, id, text) : undefined))());
+	let checked = false;
+	const step = await bounded((async () => {
+		const due = await dueCheckStep(store, id);
+		checked = true;
+		return due ?? (curated ? await roomStartStep(store, id) ?? await curatedStartStep(store, id, text) : undefined);
+	})());
+	if (!checked) throw new DueLookupError();
+	return step;
 }
 
 /** A map read while the conversation is claimed: a slow or failed read gives nothing, and the turn goes on without it. */
