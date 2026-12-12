@@ -23,8 +23,8 @@ test('maps off: no Map orb', () => {
 	assert.deepEqual(orbs({ onFeedback() {} }), ['History', 'Feedback', 'New topic']);
 });
 
-test('a map here adds Journal last, so the other orbs keep their places', () => {
-	assert.deepEqual(orbs({ onMap() {}, onMaps() {}, onJournal() {}, onFeedback() {} }), ['History', 'Map', 'Feedback', 'New topic', 'Journal']);
+test('a map here adds Your words last, so the other orbs keep their places', () => {
+	assert.deepEqual(orbs({ onMap() {}, onMaps() {}, onJournal() {}, onFeedback() {} }), ['History', 'Map', 'Feedback', 'New topic', 'Your words']);
 });
 
 // Impeccable critique fix 4: Start over came first, so opening the menu put focus on the one orb that closes
@@ -41,7 +41,7 @@ test('New topic comes after every everyday orb, never first', () => {
 test('maps on: the Gauntlet orb links to its page, before New topic, and the others keep their places', () => {
 	const props = { onMap() {}, onMaps() {}, onFeedback() {}, gauntletHref: '/gauntlet?topic=opportunity-cost' };
 	assert.deepEqual(orbs(props), ['History', 'Map', 'Feedback', 'Gauntlet', 'New topic']);
-	assert.deepEqual(orbs({ ...props, onJournal() {} }), ['History', 'Map', 'Feedback', 'Gauntlet', 'New topic', 'Journal']);
+	assert.deepEqual(orbs({ ...props, onJournal() {} }), ['History', 'Map', 'Feedback', 'Gauntlet', 'New topic', 'Your words']);
 	const doc = new JSDOM(`<body>${renderToStaticMarkup(createElement(MenuActions, { ...base, ...props }))}</body>`).window.document;
 	assert.equal(doc.querySelector('#gauntlet-trigger')?.getAttribute('href'), '/gauntlet?topic=opportunity-cost');
 });

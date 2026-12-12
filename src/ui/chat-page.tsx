@@ -287,7 +287,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				<HistoryDialog
 					open={layer === 'history'}
 					currentId={session.conversationId}
-					hasConversation={session.hasConversation()}
 					registered={session.user.kind === 'registered'}
 					onStart={() => {
 						focusHistoryComposer.current = true;

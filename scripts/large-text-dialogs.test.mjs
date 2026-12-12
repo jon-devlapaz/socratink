@@ -175,7 +175,7 @@ test('32 px browser font: History return stays visible and works', async t => {
 		await page.locator('#menu-trigger').click();
 		await page.locator('#history-trigger').click();
 		await page.getByText('Synthetic tides', { exact: true }).waitFor();
-		assert.equal(await page.locator('#history-close').innerText(), 'Back to conversation');
+		assert.equal(await page.locator('#history-close').innerText(), 'Done');
 		await contained(page, '#history-close', '#history-dialog');
 		await reachable(page, '#history-close', '#history-dialog');
 		assert.ok(await page.evaluate(() => [document.documentElement, document.querySelector('#history-dialog')].every(e => e.scrollWidth <= e.clientWidth)), 'no horizontal scrolling');
