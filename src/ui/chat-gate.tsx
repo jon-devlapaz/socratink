@@ -17,10 +17,10 @@ export function AuthGateCard({ providers, reason = 'typed' }: { providers: AuthP
 			<p className="chat-gate-message">{gateMessage[reason]}</p>
 			<div className="chat-gate-actions">
 				{providers.google && <Button asChild variant="outline" className="chat-gate-btn chat-gate-google">
-					<a href="/api/auth/google/login" onClick={keepDraftsForSignIn}>Continue with Google</a>
+					<a href="/api/auth/google/login" onClick={() => keepDraftsForSignIn()}>Continue with Google</a>
 				</Button>}
 				{providers.github && <Button asChild variant="outline" className="chat-gate-btn chat-gate-github">
-					<a href="/api/auth/github/login" onClick={keepDraftsForSignIn}>Continue with GitHub</a>
+					<a href="/api/auth/github/login" onClick={() => keepDraftsForSignIn()}>Continue with GitHub</a>
 				</Button>}
 			</div>
 		</Card>
