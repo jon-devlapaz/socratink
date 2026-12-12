@@ -1,4 +1,5 @@
-import { mapTitle, type MapNews, type MapView } from '../learning/skill-map-view.ts';
+import { useEffect, useState } from 'react';
+import { dueRooms, mapTitle, roomCount, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { layoutMap } from './skill-map-layout.ts';
 
 /** `ready` marks a map the learner has not opened yet. On the strip, room news takes the line back. */
@@ -9,8 +10,21 @@ const readyWords = 'Your map is ready';
 /** The learner's map kept in view beside the conversation, so the chat reads as a step on a path,
  * not a chat log (2026-12-03 "looks like ChatGPT" review). Wide screens get a rail in the left
  * margin; narrower ones a strip under the header. Each is one button that opens the full map.
- * Words are few on purpose: marks carry state, and only named rooms and the latest change are text. */
+ * The check count belongs to this map, not the whole shelf. */
 export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
+	// Chat keeps the same news object until another answer lands. On return, refresh the clock
+	// even if the map has not changed, and let a due check take the strip back from old news.
+	const [lastReturn, setLastReturn] = useState<{ news?: MapNews }>();
+	useEffect(() => {
+		const refresh = () => {
+			if (document.visibilityState === 'visible') setLastReturn({ news });
+		};
+		document.addEventListener('visibilitychange', refresh);
+		return () => document.removeEventListener('visibilitychange', refresh);
+	}, [news]);
+	const due = dueRooms(map, Date.now()).length;
+	const cue = due ? `${roomCount(due)} ready to check` : undefined;
+	const notice = cue ?? (ready ? readyWords : undefined);
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
 	const rooms = layoutMap(map).rooms.map((place) => byId.get(place.id)!);
 	const here = map.rooms.find((room) => room.here);
@@ -18,14 +32,15 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 	// The strip names the room in work. News from another room (the grader filed an answer there) stays
 	// on the rail and the map page, so the one line never reads as "you are in the last room".
 	const stripRoom = here ?? newsRoom;
-	const stripNews = newsRoom && newsRoom === stripRoom ? news : undefined;
-	const spoken = `${ready ? `${readyWords}. ` : ''}Open your full map.${map.clearedCount === 0 ? '' : ` ${map.clearedCount} of ${map.rooms.length} rooms cleared.`}`
+	const stripNews = newsRoom && newsRoom === stripRoom && (!cue || news !== lastReturn?.news) ? news : undefined;
+	const spoken = `${ready ? `${readyWords}. ` : ''}Open your full map.${cue ? ` ${cue}.` : ''}`
+		+ `${map.clearedCount === 0 ? '' : ` ${map.clearedCount} of ${map.rooms.length} rooms cleared.`}`
 		+ `${here?.title ? ` You are in ${here.title}.` : ''}${newsRoom?.title ? ` ${newsRoom.title}: ${news!.text}.` : ''}`;
 	return (
 		<>
 			<button type="button" className="map-rail" onClick={onOpen} aria-label={spoken}>
 				<span className="map-rail-title" aria-hidden="true">{mapTitle(map)}</span>
-				{ready && <span className="map-rail-ready" aria-hidden="true">{readyWords}</span>}
+				{notice && <span className="map-rail-ready" aria-hidden="true">{notice}</span>}
 				<span className="map-rail-rooms" aria-hidden="true">
 					{rooms.map((room) => (
 						<span key={room.id} className="map-rail-room" data-room={room.state} data-here={room.here || undefined}
@@ -44,7 +59,7 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 			</button>
 			<button type="button" className="map-strip" onClick={onOpen} aria-label={spoken}>
 				<span className="map-strip-text" aria-hidden="true">
-					{ready && !stripNews ? <span className="map-strip-ready">{readyWords}</span>
+					{notice && !stripNews ? <span className="map-strip-ready" data-due={cue ? true : undefined}>{notice}</span>
 						: <span className="map-strip-room">{stripRoom?.title ?? mapTitle(map)}</span>}
 					{stripNews && <span key={stripNews.text} className="map-strip-news">{stripNews.text.replace(/^Last answer: /u, '')}</span>}
 				</span>
