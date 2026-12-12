@@ -61,6 +61,7 @@ async function fixture(t, width = 390, javaScriptEnabled = true) {
 				settlements: [{ submissionId: 'saved-turn', outcome: 'completed' }],
 			} });
 		}
+		if (url.pathname === '/api/conversations') return route.fulfill({ json: { conversations: [] } });
 		if (url.pathname.startsWith('/api/')) return route.abort();
 		return route.continue();
 	});
@@ -129,6 +130,38 @@ test('a completed sign-in returns the unsent message once', async t => {
 	await expect(page.locator('#message')).toBeEnabled();
 	await expect(page.locator('#message')).toHaveValue('');
 });
+
+// Phone audit PR 8 (2026-12-12): sign-in from a sheet lands back on that sheet, not on the bare chat.
+for (const from of ['Settings', 'History']) {
+	test(`a completed sign-in from ${from} lands back on ${from} with the unsent message`, async t => {
+		const { page } = await fixture(t);
+		await page.route(`${origin}/api/auth/google/login`, route => route.fulfill({ status: 302, headers: { location: '/' } }));
+		await page.goto(origin);
+		await expect(page.locator('#message')).toBeEnabled();
+		await page.locator('#message').fill(unsentText);
+		if (from === 'Settings') await page.locator('#settings-trigger').click();
+		else {
+			await page.locator('#menu-trigger').click();
+			await page.locator('#menu-dialog').getByRole('button', { name: 'History', exact: true }).click();
+		}
+		const sheet = page.getByRole('dialog');
+		await sheet.getByRole('link', { name: 'Sign in', exact: true }).click();
+		await expect(page).toHaveURL(`${origin}/login.html`);
+		await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+		await expect(page).toHaveURL(`${origin}/`);
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+		await expect(page.locator('#message')).toHaveValue(unsentText);
+		// Back closes the sheet and stays in the app, as for a sheet the learner opened.
+		await page.goBack();
+		await expect(sheet).toBeHidden();
+		await expect(page).toHaveURL(`${origin}/`);
+		// A later visit is not a return from sign-in, so no sheet opens.
+		await page.goto(origin);
+		await expect(page.locator('#message')).toBeEnabled();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	});
+}
 
 test('sign-in controls fit phone and desktop with enlarged text in both themes', async t => {
 	for (const width of [390, 1280]) {
