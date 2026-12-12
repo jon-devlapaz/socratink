@@ -10,7 +10,7 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, questionsIn, replyChecks, type CheckName } from './checks.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -123,6 +123,20 @@ test('a tutor card counts as the question, and a teaching cue needs a recorded r
 	assert.deepEqual(failing(reply('Good start. What do you think?', [card])), ['one-question']);
 	assert.deepEqual(failing(reply('The key idea is density. What floats?')), ['reveal-marked']);
 	assert.deepEqual(failing(reply('The key idea is density. What floats?', [{ type: 'data-reveal', data: { kind: 'partial' } }])), []);
+});
+
+test('dont-know-taught accepts a See it card first when the next reply teaches; novice-taught-early does not', () => {
+	const consent: WirePart = { type: 'data-questionnaire', data: { kind: 'reveal-consent', submitLabel: 'Submit',
+		items: [{ name: 'item', prompt: 'Want to see it?', required: true, multiple: false, choices: [{ value: 'see-it', label: 'See it' }] }] } };
+	const teach = reply('Interest earns interest: 100 at 10% is 110, then 121. What is it after year 3?', [{ type: 'data-reveal', data: { kind: 'worked_example' } }]);
+	const ask = reply('What do you think interest is?');
+	const card = reply('', [consent]);
+	const dontKnow = (replies: WireMessage[]) => expectNoviceTaughtEarly(replies, 1, 'dont-know-taught').status;
+	assert.equal(dontKnow([ask, teach]), 'pass', 'teaching in the reply to "I don\'t know"');
+	assert.equal(dontKnow([ask, card, teach]), 'pass', 'a See it card, then teaching in the next reply (Jon, 2026-12-11)');
+	assert.equal(dontKnow([ask, card, ask]), 'fail', 'a See it card with no teaching after it');
+	assert.equal(dontKnow([ask, ask, teach]), 'fail', 'teaching one reply late with no card');
+	assert.equal(expectNoviceTaughtEarly([ask, card, teach], 1).status, 'fail', 'novice-taught-early keeps its rule');
 });
 
 test('a payment hint fails when a statement hands over the choice or its reason', () => {
