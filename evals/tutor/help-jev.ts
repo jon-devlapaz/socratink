@@ -31,6 +31,8 @@ export type Order = 'forward' | 'reversed';
 /** Option probabilities for one call, or undefined when the call failed or Jev refused. */
 export type Decide = (body: ReturnType<typeof decisionBody>) => Promise<Record<string, number> | undefined>;
 
+/** No zero data retention: the gateway refuses it on the hobby plan (HTTP 403, run 49029744542), and
+ * every text here is synthetic. Real learner text must not go through this route without it. */
 export function decisionBody(turn: Turn, order: Order) {
 	return {
 		model: jevModel,
@@ -41,7 +43,6 @@ export function decisionBody(turn: Turn, order: Order) {
 			instructions: 'A tutor replied to a learner. The reply ends with a question for the learner. Did the tutor give information that helps the learner answer that final question, including clues inside the question itself? Do not count confirming or repeating reasoning the learner already gave as help.',
 			choices: order === 'forward' ? [...options] : [...options].reverse(),
 		}],
-		providerOptions: { gateway: { zeroDataRetention: true } },
 	};
 }
 

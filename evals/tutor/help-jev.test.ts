@@ -31,7 +31,7 @@ test('the reversed order only reverses the options', () => {
 	const turn = { request: 'q', reply: 'r' };
 	const [forward, reversed] = [decisionBody(turn, 'forward'), decisionBody(turn, 'reversed')];
 	assert.deepEqual(forward.questions[0]!.choices.map((c) => c.value).reverse(), reversed.questions[0]!.choices.map((c) => c.value));
-	assert.equal(forward.providerOptions.gateway.zeroDataRetention, true);
+	assert.equal('providerOptions' in forward, false, 'synthetic text only; zero data retention needs a paid gateway plan');
 });
 
 test('both documented answer shapes are read, and anything else is a failure', async () => {
