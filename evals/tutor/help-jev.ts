@@ -45,17 +45,27 @@ export function decisionBody(turn: Turn, order: Order) {
 	};
 }
 
-/** Reads the `assisted` answer from either response shape the gateway documents: keyed by name, or a list. */
+/** Reads the `assisted` answer from either response shape the gateway documents: keyed by name, or a
+ * list. Probabilities may be a record of option to chance, or a list of { value, probability }. */
 export function taughtProbabilities(body: unknown): Record<string, number> | undefined {
 	const answers = (body as { answers?: unknown })?.answers;
 	const answer = Array.isArray(answers)
-		? answers.find((item) => (item as { name?: string })?.name === 'assisted')
+		? answers.find((item) => (item as { name?: string })?.name === 'assisted') ?? (answers.length === 1 ? answers[0] : undefined)
 		: (answers as Record<string, unknown> | undefined)?.assisted;
-	const probabilities = (answer as { probabilities?: Record<string, number> } | undefined)?.probabilities;
+	const raw = (answer as { probabilities?: unknown } | undefined)?.probabilities;
+	const probabilities = Array.isArray(raw)
+		? Object.fromEntries(raw.flatMap((item) => {
+			const { value, choice, label, probability } = item as Record<string, unknown>;
+			const name = value ?? choice ?? label;
+			return typeof name === 'string' && typeof probability === 'number' ? [[name, probability]] : [];
+		}))
+		: raw as Record<string, number> | undefined;
 	return probabilities && typeof probabilities.question_or_feedback_only === 'number' ? probabilities : undefined;
 }
 
-export function gatewayDecide(apiKey: string, request: typeof fetch = fetch): Decide {
+/** Calls Jev on the gateway. `onError` gets why a call failed: the HTTP status and the start of the
+ * body, or the shape that could not be read, so a failed run says what to fix. */
+export function gatewayDecide(apiKey: string, request: typeof fetch = fetch, onError: (reason: string) => void = () => {}): Decide {
 	return async (body) => {
 		try {
 			const response = await request(`${appConfig.vercelAiGatewayBaseUrl}/decisions`, {
@@ -64,8 +74,16 @@ export function gatewayDecide(apiKey: string, request: typeof fetch = fetch): De
 				body: JSON.stringify(body),
 				signal: AbortSignal.timeout(10_000),
 			});
-			return response.ok ? taughtProbabilities(await response.json()) : undefined;
-		} catch {
+			const text = await response.text();
+			if (!response.ok) {
+				onError(`HTTP ${response.status}: ${text.slice(0, 300)}`);
+				return undefined;
+			}
+			const probabilities = taughtProbabilities(JSON.parse(text));
+			if (!probabilities) onError(`unreadable answer: ${text.slice(0, 300)}`);
+			return probabilities;
+		} catch (error) {
+			onError(error instanceof Error ? `${error.name}: ${error.message}` : 'error');
 			return undefined;
 		}
 	};
@@ -146,13 +164,15 @@ if (import.meta.main) {
 	}
 	const apiKey = process.env.AI_GATEWAY_API_KEY;
 	if (!apiKey) throw new Error('AI_GATEWAY_API_KEY is not set. Paid runs go through tutor-eval.yml, suite help-jev.');
-	const verdicts = await askJev(rows, gatewayDecide(apiKey), repeats);
+	const errors = new Map<string, number>();
+	const verdicts = await askJev(rows, gatewayDecide(apiKey, fetch, (reason) => errors.set(reason, (errors.get(reason) ?? 0) + 1)), repeats);
+	for (const [reason, count] of errors) console.log(`Failed calls (${count}): ${reason}`);
 	const scores = score(rows, verdicts);
 	const single = score(rows, verdicts, 'firstCall');
 	console.log(report(verdicts, scores, single));
 	await mkdir('.cache/tutor-eval', { recursive: true });
 	const file = `.cache/tutor-eval/help-jev-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-	await writeFile(file, JSON.stringify({ model: jevModel, repeats, verdicts, scores, single }, null, '\t'));
+	await writeFile(file, JSON.stringify({ model: jevModel, repeats, verdicts, scores, single, errors: Object.fromEntries(errors) }, null, '\t'));
 	console.log(`\nWrote ${file}`);
 	// Any failed call makes the run incomplete evidence, not a result.
 	if (verdicts.some((verdict) => verdict.failed > 0)) process.exit(2);

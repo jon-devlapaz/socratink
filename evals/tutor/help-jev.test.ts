@@ -38,6 +38,12 @@ test('both documented answer shapes are read, and anything else is a failure', a
 	assert.deepEqual(taughtProbabilities({ answers: { assisted: { probabilities: taught } } }), taught);
 	assert.deepEqual(taughtProbabilities({ answers: [{ name: 'assisted', probabilities: taught }] }), taught);
 	assert.equal(taughtProbabilities({ answers: { assisted: { type: 'refusal' } } }), undefined);
-	const http500 = (async () => new Response('', { status: 500 })) as typeof fetch;
-	assert.equal(await gatewayDecide('k', http500)(decisionBody({ request: 'q', reply: 'r' }, 'forward')), undefined);
+	assert.deepEqual(taughtProbabilities({ answers: [{ type: 'choice', name: 'assisted', choice: 'hint', probabilities: [{ value: 'question_or_feedback_only', probability: 0.1 }, { value: 'hint', probability: 0.9 }] }] }),
+		{ question_or_feedback_only: 0.1, hint: 0.9 });
+	const reasons: string[] = [];
+	const http401 = (async () => new Response('{"error":"bad key"}', { status: 401 })) as typeof fetch;
+	assert.equal(await gatewayDecide('k', http401, (r) => reasons.push(r))(decisionBody({ request: 'q', reply: 'r' }, 'forward')), undefined);
+	const odd = (async () => new Response('{"answers":[{"name":"assisted","type":"refusal"}]}')) as typeof fetch;
+	assert.equal(await gatewayDecide('k', odd, (r) => reasons.push(r))(decisionBody({ request: 'q', reply: 'r' }, 'forward')), undefined);
+	assert.deepEqual(reasons, ['HTTP 401: {"error":"bad key"}', 'unreadable answer: {"answers":[{"name":"assisted","type":"refusal"}]}'], 'a failed run says why');
 });
