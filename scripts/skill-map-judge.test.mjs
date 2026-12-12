@@ -297,6 +297,7 @@ test('a long confirmation of a right answer does not count as help; a long corre
 		await judge(store, model, snapshot(opener, diagnostic, ['It stops at 1.', confirm], ['It returns 2.', 'Good. Next?']), '4');
 		const [check] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
 		await store.close();
+		assert.equal(check.aided, false, 'feedback length alone cannot override the grade');
 		return check.seenHelp;
 	};
 	assert.equal(await after('correct'), false, 'confirming a right answer is not help, so the due-check ladder keeps its rung');
