@@ -35,7 +35,10 @@ test('no workflow expression is pasted into shell text; inputs arrive as environ
 test('the model key reaches only the doctor and the eval steps, never an install', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.AI_GATEWAY_API_KEY')).map((step) => step.name);
 	assert.deepEqual(holders, ['Check the model route (doctor)', 'Run the eval on the ref under test', 'Run the eval on the comparison ref',
-		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test']);
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test',
+		'Run the help decision test with Jev on the ref under test']);
+	const jev = steps.find((step) => step.name.includes('with Jev'));
+	assert.match(jev?.body ?? '', /if: inputs\.suite == 'help-jev'\n/u, 'only its own suite gets the key');
 });
 
 test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol, the two gold steps when the grader is Sol, and the gauntlet question test', () => {

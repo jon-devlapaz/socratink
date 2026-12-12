@@ -86,6 +86,8 @@ async function run([n, name, label, statement, kind, request, requested], mode) 
 			await store.recordCheck(home, record);
 		};
 		const words = n === 12 ? "I don't know" : n === 13 ? priorAnswer : answer;
+		/** The learner message and tutor reply before the graded answer, for judges that read the reply. */
+		let tutorTurn;
 		const reply = statement.trimEnd() ? statement + (statement.endsWith('\n') ? '' : ' ') + exercise.prompt : exercise.prompt;
 		if (n <= 4) assert.equal(statementWords(reply), [20, 59, 60, 61][n - 1]);
 		if (n === 6) assert.ok(statementWords(reply) < 40);
@@ -130,6 +132,7 @@ async function run([n, name, label, statement, kind, request, requested], mode) 
 					turns.unshift(['Ask me a question.', n === 14 ? 'What is the sum of [2, 3]?' : placement.prompt]);
 					await grade(snapshot(...turns.slice(0, 2)), '2', true);
 				}
+				tutorTurn = { request: turns.at(-2)[0], reply };
 				await grade(snapshot(...turns), String(turns.length));
 			}
 		}
@@ -139,7 +142,7 @@ async function run([n, name, label, statement, kind, request, requested], mode) 
 		assert.equal(check.result, n === 12 ? 'wrong' : 'correct');
 		assert.equal(check.at, at);
 		if (n === 12) assert.equal(check.dontKnow, true);
-		return { n, name, label, mode, check, words, stored };
+		return { n, name, label, mode, check, words, stored, tutorTurn };
 	} finally {
 		await store.close();
 	}
