@@ -119,6 +119,7 @@ body.gauntlet-page {
 }
 
 .gauntlet-orb.is-speaking {
+	/* long-motion: the orb moves only while it speaks */
 	animation: gauntlet-speak 1.6s var(--ease-out) infinite alternate;
 }
 
@@ -146,6 +147,7 @@ body.gauntlet-page {
 
 /* Checking breathes like a pending placement mark, so a slow grade still shows life. */
 .gauntlet-checking {
+	/* long-motion: shows a slow grade is still being checked */
 	animation: gauntlet-pending 900ms ease-in-out infinite alternate;
 }
 

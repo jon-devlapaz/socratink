@@ -311,7 +311,7 @@ body.conversation-empty.discovery-on:not(.discovery-deep) .dock {
  * shadow fade over the same slide, not at its start. */
 body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep) .dock {
 	transition-property: transform, background-color, box-shadow, opacity, visibility;
-	transition-duration: 320ms, 320ms, 320ms, 240ms, 240ms;
+	transition-duration: 300ms, 300ms, 300ms, 240ms, 240ms;
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1), var(--ease-out), var(--ease-out);
 }
 

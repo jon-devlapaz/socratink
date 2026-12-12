@@ -264,7 +264,7 @@ p {
 	/* Only the composer side eases. The top snaps: easing it slid the question 40px down as a conversation
 	 * left Home or the map strip arrived (phone audit, 2026-12-12). */
 	transition-property: padding-bottom;
-	transition-duration: 320ms;
+	transition-duration: 300ms;
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -308,7 +308,7 @@ p {
 	padding: 0 max(1.5rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom));
 	background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--paper) 78%, transparent) 28%);
 	transition-property: transform, opacity, visibility;
-	transition-duration: 320ms, 240ms, 240ms;
+	transition-duration: 300ms, 240ms, 240ms;
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1), var(--ease-out), var(--ease-out);
 }
 
@@ -420,7 +420,7 @@ body.questionnaire-active .stage {
 	opacity: 1;
 	filter: blur(0);
 	scale: 1;
-	transition: opacity 200ms var(--ease-out) 60ms, filter 260ms var(--ease-out) 60ms, scale 500ms var(--spring-pop) 60ms;
+	transition: opacity 200ms var(--ease-out) 60ms, filter 260ms var(--ease-out) 60ms, scale 300ms var(--spring-pop) 60ms;
 }
 
 /* While the learner speaks, the voice cue (dictation.css) says how to send, so the key hint steps back. */
@@ -436,7 +436,7 @@ body.questionnaire-active .stage {
 	color: inherit;
 	font-size: 1rem;
 	transform: translateY(1px);
-	transition: filter 220ms var(--ease-out), scale 500ms var(--spring-pop);
+	transition: filter 220ms var(--ease-out), scale 300ms var(--spring-pop);
 }
 
 /* While the tutor has the turn, the arrow sinks and softens. It pops back when the learner may write. */

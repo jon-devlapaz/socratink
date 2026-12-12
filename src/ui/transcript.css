@@ -25,17 +25,9 @@ html[data-type-size='small'] {
 	border-radius: 0;
 	background: transparent;
 	box-shadow: none;
-	transition-property: box-shadow, opacity, translate, scale;
-	transition-duration: 150ms, 420ms, 520ms, 520ms;
-	transition-timing-function: var(--ease-out), var(--ease-out), cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1);
-}
-
-/* The conversation fades in without moving. A lift here played on every load and every new room, so a
- * learner reaching for the question saw it rise 13px under their thumb (phone audit, 2026-12-12). */
-@starting-style {
-	.active-node {
-		opacity: 0;
-	}
+	/* No entrance: a learner opens the conversation many times a day, so it is simply there (phone audit,
+	 * 2026-12-12). A lift here once made the question rise 13px under their thumb. */
+	transition: box-shadow 150ms var(--ease-out);
 }
 
 .active-node::before {

@@ -9,7 +9,7 @@ export const appearancePicks = ['light', 'dark', 'system'] as const satisfies re
 
 const paperLight = '#fffcf0';
 const paperDark = '#100f0f';
-const revealMs = 400;
+const revealMs = 300;
 
 function storedAppearance(): Appearance | null {
 	const value = readBrowserStorage(appConfig.themeStorageKey).value;
