@@ -159,6 +159,7 @@ body.login-page {
 
 @media (hover: hover) {
 	.login-wordmark:hover .login-mark {
+		/* brand-accent: the brand dot answers the pointer, as in the app header. */
 		background: var(--accent);
 	}
 }

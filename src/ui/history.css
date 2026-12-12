@@ -91,7 +91,7 @@
 	min-height: 44px;
 	height: auto;
 	white-space: normal;
-	border-radius: 0.75rem;
+	border-radius: var(--radius-card);
 	padding: 0.85rem 0.75rem;
 	font: inherit;
 	text-align: start;

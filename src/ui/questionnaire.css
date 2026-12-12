@@ -122,7 +122,7 @@
 }
 
 .questionnaire-choice [data-choice-for][role="checkbox"] {
-	border-radius: 3px;
+	border-radius: var(--radius-sm);
 }
 
 .questionnaire-choice [data-choice-for][data-state="checked"] {
@@ -171,7 +171,7 @@
 .questionnaire-freeform-label textarea {
 	width: 100%;
 	border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
-	border-radius: 10px;
+	border-radius: var(--radius-card);
 	padding: 0.7rem 0.8rem;
 	color: var(--ink);
 	background: var(--chip);
