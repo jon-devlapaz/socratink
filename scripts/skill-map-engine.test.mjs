@@ -149,3 +149,54 @@ test('a skill map log line names the hashed session, submission and outcome, nev
 	assert.deepEqual(judged, { event: 'socratink_skill_map', session: turned.session, submission: '7', grade: 'skipped' });
 	assert.equal(lines[0].includes('guest-user'), false);
 });
+
+test('a failed or timed-out due lookup admits no request; a retry still starts from memory', async () => fixture(
+	() => JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }),
+	async ({ options, requests, settle }) => {
+		const { Hono } = await import('hono');
+		const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
+		const { mountPlacementRoute } = await import('../src/server/placement-route.ts');
+		const { curatedHomeId } = await import('../src/learning/placement-view.ts');
+		const home = curatedHomeId(owners[0], 'recursion');
+		const store = createSqliteSkillMapStore(':memory:');
+		const app = new Hono();
+		const failures = [];
+		const report = (category, detail) => failures.push({ category, detail });
+		let fault;
+		const engine = await openEngine({ ...options, curatedMaps: true, report, skillMap: { ...store,
+			mapChecks(...args) {
+				const read = fault;
+				fault = undefined;
+				return read ? read() : store.mapChecks(...args);
+			},
+		} });
+		try {
+			let now = new Date(Date.now() - 48 * 3_600_000);
+			mountPlacementRoute(app, { store, snapshot: engine.snapshot, now: () => now, modelFor: async () => ({}) });
+			mountBrowserBridge(app, engine, async () => undefined);
+			const post = (path, message) => app.request(`/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
+			await post(`${home}/placement`, { roomId: 'base-case', dontKnow: true });
+			await store.linkMap(id, home, 'base-case');
+			now = new Date();
+			const opening = async () => (await (await app.request(`/${id}/opening`)).json()).opening;
+			assert.equal((await opening()).move, 'due');
+			const send = () => post(id, { kind: 'user', body: 'Please give me a question for this check.' });
+			for (const fail of [() => new Promise(() => {}), async () => { throw new Error('map offline'); }]) {
+				fault = fail;
+				const response = await send();
+				assert.equal(response.status, 503);
+				assert.match((await response.json()).error.message, /try again/i);
+				assert.deepEqual((await engine.snapshot(id)).submissions, []);
+				assert.equal((await opening()).move, 'due');
+			}
+			assert.deepEqual(failures, Array(2).fill({ category: 'due_lookup_failed', detail: { conversationId: id } }));
+			assert.equal((await send()).status, 202);
+			for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
+			await settle();
+			assert.equal((await engine.snapshot(id)).submissions[0].outcome, 'completed');
+			assert.equal((await engine.snapshot(id)).submissions[0].step?.kind, 'due-check');
+			assert.equal(requests.judge, 0);
+			assert.equal(failures.length, 2, 'no failure on the successful retry');
+			assert.deepEqual(await store.checks(id, owners), []);
+		} finally { await engine.close(); await store.close(); }
+	}));

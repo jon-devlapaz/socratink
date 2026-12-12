@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { goalLine } from '../learning/placement-view.ts';
-import type { RoomOpening as Opening } from '../server/room-start.ts';
+import type { ConversationOpening as Opening } from '../server/room-start.ts';
 
 /** What a room begun from the library shows before the learner says anything. Code wrote all of it
  * (room-start.ts): the room, what they will be able to do, their own placement answer, a short lesson
@@ -8,14 +8,17 @@ import type { RoomOpening as Opening } from '../server/room-start.ts';
  * Nothing here speaks in the learner's name.
  * `opening` is undefined for the moment the question is still on its way: the room shows at once. */
 export function RoomOpening({ room, opening, said, skipped, earlier = false, failed = false, onRetry }: {
-	room: { roomTitle: string; canDo: string }; opening?: Opening; said?: string; skipped?: boolean; earlier?: boolean;
+	room: { roomTitle: string; canDo?: string }; opening?: Opening; said?: string; skipped?: boolean; earlier?: boolean;
 	/** The server did not answer: the question cannot show, so say so and offer to ask again. */
 	failed?: boolean; onRetry?: () => void;
 }) {
-	const body = <>
+	const body = opening?.move === 'due' ? <>
+		<p className="room-opening-room">{room.roomTitle}</p>
+		<p className="room-opening-question">{earlier ? 'Check from memory' : 'Send a message to start your check from memory.'}</p>
+	</> : <>
 		<header className="room-opening-head">
 			<p className="room-opening-room">{room.roomTitle}</p>
-			<p className="room-opening-goal">{goalLine(room.canDo)}</p>
+			{room.canDo && <p className="room-opening-goal">{goalLine(room.canDo)}</p>}
 		</header>
 		{said ? <figure className="room-opening-said">
 			<figcaption>You wrote</figcaption>

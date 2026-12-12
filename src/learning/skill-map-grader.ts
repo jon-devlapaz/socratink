@@ -9,6 +9,8 @@ import { drawMap, recordCheck, type Check, type CheckSource, type RoomReveal, ty
 export type Complete = (prompt: string) => Promise<string>;
 export type GradeContext = {
 	map: SkillMap; checks: readonly Check[]; reveals: readonly RoomReveal[];
+	/** Only a curated opening has an authored target. */
+	target?: { roomId: string; keyIdeas: readonly string[] };
 	/** The tutor message the learner answered. */
 	question: string; answer: string; submissionId: string; callId: string; turn: number; at: string;
 	/** The learner pressed the card's I don't know. A typed "I don't know" is found from the answer itself. */
@@ -23,7 +25,7 @@ export type GradeContext = {
 
 /** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
  * gradeAnswer changes how answers are judged; a test pins the prompt to this version. */
-export const graderVersion = 'grade-2026-12-08';
+export const graderVersion = 'grade-2026-12-11';
 /** Names the map drafter's prompt on the placement checks it makes, as graderVersion does for grades. */
 export const drafterVersion = 'draft-2026-12-06';
 
@@ -65,13 +67,18 @@ export function fenced(text: string): string {
 }
 
 /** `revealed`: the tutor marked its message as a reveal, so the grader also names the room that help is about. */
-export function graderPrompt(map: SkillMap, question: string, answer: string, revealed = false): string {
+export function graderPrompt(map: SkillMap, question: string, answer: string, revealed = false, target?: GradeContext['target']): string {
 	const card = answer.startsWith(questionnaireAnswerPrefix);
+	const rooms = target ? map.rooms.filter((room) => room.id === target.roomId) : map.rooms;
 	return `You grade one learner answer for a tutoring app. Reply with one JSON object and nothing else.
 If the learner's message does not try to answer a question about the subject (a greeting, a request, a question of their own, a choice of topic), reply {"skip": true}.
 
 Skill map rooms (id: title. what the learner can do there):
-${map.rooms.map((room) => `- ${room.id}: ${room.title}. ${room.canDo}`).join('\n')}
+${rooms.map((room) => `- ${room.id}: ${room.title}. ${room.canDo}`).join('\n')}${target ? `
+
+Grade only the opening question for this room against these key ideas. Accept equivalent wording and reasoning.
+${target.keyIdeas.map((idea) => `- ${idea}`).join('\n')}
+For an unrelated response, even a correct answer to another question, reply {"skip": true}. Grade incorrect attempts and "I don't know" as attempts.` : ''}
 
 Tutor's message:
 """
@@ -86,7 +93,7 @@ ${fenced(answer)}
 The tutor's message often opens with feedback on the learner's previous answer, then asks a new question. Judge the learner's answer against that new question.
 
 Fields:
-- roomId: the id of the one room the answer is about.
+- roomId: ${target ? `must be "${target.roomId}".` : 'the id of the one room the answer is about.'}
 - kind: recall (states a fact or definition), explain (says why or how), apply (uses the idea on a case), predict (says what will happen), defend (argues for a choice) or teach_back (explains it as if teaching).
 - unprompted: true unless the tutor's message already named the idea the answer gives.
 - aided: true if the tutor's message gave a hint, a worked example or the answer for the new question, or explained or corrected an idea the new question asks about. Feedback that only confirms or restates what the learner already got right is not help.
@@ -111,7 +118,7 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 	if (isNonAnswer(context.answer, { askedHint: context.askedHint })) return { ok: true, skipped: true, attempts: 0 };
 	const questionTurn = context.turn - 1;
 	const revealed = context.reveals.some((reveal) => reveal.turn === questionTurn && reveal.roomId === undefined);
-	const prompt = graderPrompt(context.map, context.question, context.answer, revealed);
+	const prompt = graderPrompt(context.map, context.question, context.answer, revealed, context.target);
 	const response = context.answer.startsWith(questionnaireAnswerPrefix) ? 'card' : 'free';
 	const dontKnow = context.dontKnow === true || saysDontKnow(context.answer);
 	let problems: string[] = [];
@@ -126,6 +133,10 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 		if ((parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
 		// Code knows "I don't know" better than the model: it is wrong, names no misconception, and never lowers a level.
 		const { helpRoomId, ...input }: Record<string, unknown> = { ...parsed, response };
+		if (context.target && input.roomId !== context.target.roomId) {
+			problems = [`Grade the answer again against the key ideas for ${context.target.roomId}. Return that roomId or skip an unrelated response.`];
+			continue;
+		}
 		if (revealed && typeof helpRoomId !== 'string') {
 			problems = ['helpRoomId must name the room the tutor\'s help was about.'];
 			continue;

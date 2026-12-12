@@ -26,7 +26,7 @@ const chat = new Hono();
 
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId));
 mountJournalRoute(chat, skillMap, engine);
-mountPlacementRoute(chat, { store: skillMap, modelFor: async (id, tutor) => {
+mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	return { complete: completeWith(config), model: config.modelId };
 } });

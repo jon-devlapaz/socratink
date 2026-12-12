@@ -72,8 +72,10 @@ describe('skill map grader', () => {
 	it('pins the prompt to its version: change graderVersion with any change to the prompt', () => {
 		const prompt = graderPrompt(map, '{question}', '{answer}') + graderPrompt(map, '{question}', `${questionnaireAnswerPrefix}{answer}`)
 			+ graderPrompt(map, '{question}', '{answer}', true);
-		const digest = createHash('sha256').update(prompt).digest('hex').slice(0, 12);
-		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-08', digest: 'e2f3de4cb620' });
+		assert.equal(createHash('sha256').update(prompt).digest('hex').slice(0, 12), 'e2f3de4cb620', 'free grading is unchanged');
+		const opening = graderPrompt(map, '{question}', '{answer}', false, { roomId: 'base-case', keyIdeas: ['{idea}'] });
+		const digest = createHash('sha256').update(prompt + opening).digest('hex').slice(0, 12);
+		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-11', digest: '7c511c71aa55' });
 	});
 
 	it('reads a JSON object inside a fenced reply', () => {

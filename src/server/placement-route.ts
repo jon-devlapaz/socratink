@@ -7,7 +7,8 @@ import { curatedAtHome, curatedLibrary, placementRooms, type Curated } from '../
 import { gradePlacement, placementMark } from '../learning/placement.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
 import type { SkillMap } from '../learning/skill-map.ts';
-import { roomOpening } from './room-start.ts';
+import type { Engine } from './durable/contract.ts';
+import { conversationOpening } from './room-start.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 
 /** The library and placement for curated maps (always on since 2026-12-08). Code owns placement: the
@@ -27,6 +28,7 @@ type PlacementOptions = {
 	/** The model that would answer in this conversation, for the tutor the learner picked: learner text goes nowhere else. */
 	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete; model: string }>;
 	gradeWithinMs?: number;
+	snapshot?: Engine['snapshot'];
 	now?: () => Date;
 };
 
@@ -37,11 +39,11 @@ type PlacementOptions = {
  * the learner goes on all the same. The chat router's session check has confirmed `:id` is this learner's. */
 export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 	const { store } = options;
-	/** `GET <chat path>/:id/opening`: what a conversation begun at a curated room shows before the learner
+	/** `GET <chat path>/:id/opening`: what a due check or a curated room shows before the learner
 	 * says anything (room-start.ts). 404 for any other conversation. */
 	app.get('/:id/opening', async (c) => {
 		c.header('Cache-Control', 'no-store');
-		const opening = await roomOpening(store, c.req.param('id'));
+		const opening = await conversationOpening(store, c.req.param('id'), options);
 		return opening ? c.json({ opening }) : c.json({ error: { type: 'not-found', message: 'This conversation has no room opening.' } }, 404);
 	});
 	app.post('/:id/placement', async (c) => {

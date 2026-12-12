@@ -8,7 +8,7 @@ import { revealDataName, revealToolName } from '../reveal.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
-import { roomOpening } from './room-start.ts';
+import { findOpening } from './room-start.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -44,6 +44,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 	const submission = snapshot.submissions[index];
 	if (!owner || submission?.outcome !== 'completed') return {};
+	// A due check starts with a request for a question, not an answer to the curated opening.
+	if (index === 0 && submission.step?.kind === 'due-check') return { grade: 'skipped' };
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
@@ -83,7 +85,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const replied = previous && replyTo(previous.id);
 	// A room begun from a curated map opens on a question code showed (room-start.ts), so its first
 	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
-	const opening = !replied && index === 0 && linked ? await roomOpening(store, conversationId) : undefined;
+	const opening = !replied && index === 0 && linked ? await findOpening(store, conversationId, home) : undefined;
 	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
@@ -95,10 +97,11 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
-		seenHelp: question.seenHelp });
+		target: opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }, seenHelp: question.seenHelp });
 	if (!graded.ok) return { grade: 'failed' };
 	if ('skipped' in graded) return { grade: 'skipped' };
-	await store.recordCheck(conversationId, graded.check);
+	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
+	await store.recordCheck(conversationId, aboveQuestion ? { ...graded.check, aided: true } : graded.check);
 	return { grade: 'recorded' };
 }
 

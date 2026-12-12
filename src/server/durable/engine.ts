@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type FailureDetail, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
+import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
@@ -21,6 +21,10 @@ import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
+export class DueLookupError extends Error {
+	constructor() { super('Your map could not be checked. Please try again.'); }
+}
+
 export class DurableBusyError extends Error {
 	constructor() { super('This conversation is busy.'); this.name = 'DurableBusyError'; }
 }
@@ -35,9 +39,9 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
 	let closed = false;
-	function report(category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden', detail: FailureDetail) {
+	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
 		bestEffort(() => options.report?.(category, detail));
-	}
+	};
 	async function snapshot(id: string): Promise<Snapshot> {
 		const reader = await manager.read(id);
 		try { return await readSnapshot(reader); } finally { await reader.close(context); }
@@ -199,6 +203,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				if (repeated) report('repeated_send', { conversationId: id, submissionId: last.id });
 				return String(submissionId);
 			} catch (error) {
+				if (error instanceof DueLookupError) report('due_lookup_failed', { conversationId: id });
 				if (!owner.done) { await owner.stop(); active.delete(id); }
 				throw error;
 			}
@@ -300,10 +305,17 @@ function bestEffort(hook: () => void) {
 
 const openingStepMs = 2_000;
 
-/** A due map check (due-check.ts) or, with curated maps on, the begun room's placement result (room-start.ts) or a curated topic's first question (curated-start.ts) opens the conversation. It runs while the conversation is claimed, so it is
- * bounded, and a slow or failed map read starts the conversation as it would without one. */
+/** A missing due decision is not a decision that nothing is due. Do not admit a request
+ * that could be graded as a lesson answer. Keep the optional study lookup best effort. */
 async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean): Promise<Step | undefined> {
-	return bounded((async () => await dueCheckStep(store, id) ?? (curated ? await roomStartStep(store, id) ?? await curatedStartStep(store, id, text) : undefined))());
+	let checked = false;
+	const step = await bounded((async () => {
+		const due = await dueCheckStep(store, id);
+		checked = true;
+		return due ?? (curated ? await roomStartStep(store, id) ?? await curatedStartStep(store, id, text) : undefined);
+	})());
+	if (!checked) throw new DueLookupError();
+	return step;
 }
 
 /** A map read while the conversation is claimed: a slow or failed read gives nothing, and the turn goes on without it. */
