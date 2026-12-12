@@ -622,7 +622,7 @@ test('while an answer is checked, its question and the answer stay on screen wit
 	await answer.fill(said);
 	await page.getByRole('button', { name: 'Send answer' }).click();
 	const question = page.locator('.discovery-question');
-	await expect(page.getByText('Checking your answer')).toBeVisible();
+	await expect(page.getByText('Checking your answer', { exact: true })).toBeVisible();
 	await expect(question).toHaveText(/What must it check first/);
 	await expect.poll(() => question.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeGreaterThanOrEqual(0.4);
 	assert.equal(await question.evaluate((element) => getComputedStyle(element).filter), 'none', 'no blurred words');
@@ -632,12 +632,12 @@ test('while an answer is checked, its question and the answer stay on screen wit
 	await expect(page.getByText(/factorial of 5/)).toBeVisible();
 	await expect(answer).toHaveValue('');
 	await expect(answer).toBeEditable();
-	await expect(page.getByText('Checking your answer')).toBeHidden();
+	await expect(page.getByText('Checking your answer', { exact: true })).toBeHidden();
 
 	// Back during the hold leaves no sent answer waiting in the field for the next question.
 	await answer.fill('5! is 5 times 4!.');
 	await page.getByRole('button', { name: 'Send answer' }).click();
-	await expect(page.getByText('Checking your answer')).toBeVisible();
+	await expect(page.getByText('Checking your answer', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Back' }).click();
 	await page.getByRole('button', { name: 'Carry on' }).click();
 	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
