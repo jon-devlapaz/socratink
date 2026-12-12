@@ -195,7 +195,7 @@
 	outline: none;
 }
 
-.map-strip:focus-visible .map-strip-room {
+.map-strip:focus-visible :is(.map-strip-room, .map-strip-ready) {
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
 }
@@ -224,6 +224,11 @@
 	display: flex;
 	flex: none;
 	gap: 4px;
+}
+
+/* On a narrow phone, keep the full notice rather than truncate it beside ten pips. */
+@media (max-width: 24rem) {
+	.map-strip-text:has([data-due]) + .map-strip-pips { display: none; }
 }
 
 .map-strip-pips > span {

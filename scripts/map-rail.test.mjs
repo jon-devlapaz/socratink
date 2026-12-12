@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { drawMap } from '../src/learning/skill-map.ts';
@@ -64,4 +65,65 @@ test('the strip names the room in work, and news from another room stays on the 
 	assert.equal(doc.querySelector('.map-strip-news'), null);
 	const here = renderToStaticMarkup(createElement(MapRail, { map: inGravity, onOpen() {}, news: { roomId: 'gravity', text: 'Last answer: on your own' } }));
 	assert.equal(new JSDOM(`<body>${here}</body>`).window.document.querySelector('.map-strip-news')?.textContent, 'on your own');
+});
+
+const past = '2020-01-01T00:00:00Z';
+const future = '2100-01-01T00:00:00Z';
+function scheduled(...dates) {
+	const map = mapView(drawn.value, [], 'gravity');
+	return { ...map, rooms: map.rooms.map((room, i) => ({ ...room, nextCheckAt: dates[i] })) };
+}
+
+function checkCue(doc, words) {
+	for (const selector of ['.map-rail', '.map-strip']) {
+		const button = doc.querySelector(selector);
+		assert.ok(button.textContent.includes(words), selector);
+		assert.ok(button.getAttribute('aria-label').includes(words), `${selector} accessible name`);
+	}
+}
+
+test('the map button counts only due rooms, including when the map is new', () => {
+	checkCue(render({ map: scheduled(past, future) }), '1 room ready to check');
+	checkCue(render({ map: scheduled(past, past), ready: true }), '2 rooms ready to check');
+	const doc = render({ map: scheduled('bad date', future) });
+	assert.doesNotMatch(doc.body.innerHTML, /ready to check/i);
+	assert.equal(doc.querySelector('.map-strip-room').textContent, 'Gravity');
+});
+
+test('current feedback keeps the phone line while the rail and both labels give the count', () => {
+	const doc = render({ map: scheduled(future, past), news: { roomId: 'gravity', text: 'Last answer: with help' } });
+	assert.equal(doc.querySelector('.map-strip-news').textContent, 'with help');
+	assert.doesNotMatch(doc.querySelector('.map-strip').textContent, /ready to check/);
+	assert.match(doc.querySelector('.map-rail').textContent, /1 room ready to check/);
+	for (const button of doc.querySelectorAll('button')) assert.match(button.ariaLabel, /1 room ready to check/);
+});
+
+test('returning to an unchanged map replaces old phone news with newly due checks until fresh feedback', (t) => {
+	const { window } = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true });
+	const { document } = window;
+	Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
+	const root = createRoot(document.querySelector('#root'));
+	t.after(() => {
+		act(() => root.unmount());
+		window.close();
+		delete globalThis.window;
+		delete globalThis.document;
+		delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+	});
+	const map = scheduled(future, past);
+	const update = (text) => act(() => root.render(createElement(MapRail, { map, news: { roomId: 'gravity', text }, onOpen: assert.fail })));
+	const clock = t.mock.method(Date, 'now', () => Date.parse(past) - 86400000);
+	update('Last answer: with help');
+	assert.doesNotMatch(document.body.innerHTML, /ready to check/);
+	clock.mock.mockImplementation(() => Date.parse(past));
+	const visibility = (state) => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+		act(() => { document.dispatchEvent(new window.Event('visibilitychange')); });
+	};
+	visibility('hidden');
+	assert.doesNotMatch(document.body.innerHTML, /ready to check/);
+	visibility('visible');
+	checkCue(document, '1 room ready to check');
+	update('Last answer: on your own');
+	assert.equal(document.querySelector('.map-strip-news').textContent, 'on your own');
 });
