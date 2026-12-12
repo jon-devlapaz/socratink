@@ -302,13 +302,14 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 /* Fog hides a room's name behind a plain stand-in ("Room 3"), since the name would hint at the answer.
- * It lifts when the learner's answer to the room is recorded, and the name arrives as the trail inks in. */
+ * It lifts when the learner's answer to the room is recorded: the name arrives in 200ms, the same entrance as the
+ * learner's words under it, so the two land as one state change (UI motion stays under 300ms). */
 .discovery-room[data-fog] .discovery-room-title {
 	opacity: 0.35;
 }
 
 .discovery-place .discovery-room:not([data-fog]) .discovery-room-title {
-	animation: discovery-in 420ms var(--ease-out);
+	animation: discovery-in 200ms var(--ease-out);
 }
 
 .discovery-room[data-fog='near'] .discovery-room-title {
@@ -624,6 +625,12 @@ li:first-child > .discovery-divider {
 	}
 }
 
+@keyframes discovery-fade {
+	from {
+		opacity: 0;
+	}
+}
+
 @keyframes discovery-pending {
 	from {
 		opacity: 0.25;
@@ -636,9 +643,13 @@ li:first-child > .discovery-divider {
 	.discovery-question,
 	.discovery-said,
 	.discovery-here,
-	.discovery-place .discovery-room-title,
 	.discovery-mark[data-mark] {
 		animation: none;
+	}
+
+	/* Gentler, not none: the revealed name still fades in, with no blur. */
+	.discovery-place .discovery-room:not([data-fog]) .discovery-room-title {
+		animation: discovery-fade 200ms linear;
 	}
 
 	.discovery-room-title {
