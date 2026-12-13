@@ -379,7 +379,8 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	text-align: right;
 }
 
-.thinking-label {
+/* Beats `.turn > p`, so the status line stays smaller than the conversation. */
+.turn.pending > .thinking-label {
 	margin: 0;
 	color: var(--quiet);
 	font-size: calc(0.8rem * var(--type-scale));

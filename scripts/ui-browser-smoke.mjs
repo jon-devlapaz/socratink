@@ -783,6 +783,44 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
 	});
 
+	// Stop sits in the composer (#495), so it must be reachable on every way a reply starts, not only a typed
+	// message: a card answer, a hint and the last guest turn. A reload mid-reply shows Recheck instead
+	// (durable-browser-smoke.mjs).
+	for (const start of ['card', 'hint', 'last-guest-turn']) {
+		await check(`stop-reachable-after-${start}`, async (page, fixture) => {
+			fixture.mode = 'cancel';
+			fixture.card = start === 'card' || start === 'hint';
+			if (start === 'last-guest-turn') { fixture.userKind = 'guest'; fixture.guestTurns = guestTurnLimit; }
+			await page.setViewportSize({ width: 390, height: 844 });
+			await page.goto(origin);
+			if (start === 'card') {
+				const card = page.getByRole('form', { name: 'Questions' });
+				await card.getByRole('radio', { name: /Check/ }).check();
+				await card.getByRole('button', { name: 'Submit', exact: true }).click();
+			} else if (start === 'hint') {
+				await page.getByRole('button', { name: 'Hint', exact: true }).click();
+			} else {
+				await send(page, 'Stop this reply');
+			}
+			await page.locator('.turn.pending').waitFor();
+			const stop = page.locator('.composer-send').getByRole('button', { name: 'Cancel', exact: true });
+			await expect(stop).toBeVisible();
+			await expect(stop).toBeEnabled();
+			// Focus on Stop is not writing: the Send shortcut stays hidden while a reply runs.
+			await stop.focus();
+			await expect.poll(() => page.locator('.composer-hint').evaluate((hint) => getComputedStyle(hint).opacity)).toBe('0');
+			// The status line reads smaller than the conversation.
+			const sizes = await page.evaluate(() => ({
+				thinking: parseFloat(getComputedStyle(document.querySelector('.thinking-label')).fontSize),
+				body: parseFloat(getComputedStyle(document.querySelector('#message')).fontSize),
+			}));
+			assert.ok(sizes.thinking < sizes.body, `Thinking (${sizes.thinking}px) is smaller than the writing (${sizes.body}px)`);
+			await stop.click();
+			await page.getByText('You stopped this reply.', { exact: true }).waitFor();
+			assert.equal(fixture.aborts, 1);
+		});
+	}
+
 	await check('stored-model-preference-is-ignored', async (page, fixture) => {
 		await page.addInitScript(() => localStorage.setItem('socratink-chat-model', 'openai/gpt-5-nano'));
 		await page.goto(origin);
@@ -902,7 +940,7 @@ function createServices(origin, session) {
 				return json({ submissionId }, 202, fixture.guestTurns === undefined ? {} : { 'X-Socratink-Guest-Turns': String(fixture.guestTurns++) });
 			}
 			if (!url.pathname.endsWith('/events')) {
-				if (fixture.mode === 'guest-limit') return json({ messages: [{
+				if (fixture.mode === 'guest-limit' || fixture.card) return json({ messages: [{
 					role: 'assistant', display: 'visible', submissionId: 'guest-card', parts: [
 						{ type: 'text', text: 'What would you check?' },
 						...(fixture.showGuestQuestion ? [{ type: 'data-questionnaire', data: { kind: 'question', submitLabel: 'Submit', items: [{
