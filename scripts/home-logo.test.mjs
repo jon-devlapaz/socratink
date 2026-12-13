@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { menuHarness } from './menu-browser-harness.mjs';
 import { startOverBrowser } from './start-over-browser.mjs';
 
 // Jon 2026-12-13: the logo goes Home, and the menu has its own button beside Settings.
@@ -63,4 +64,21 @@ test('with unsent text the logo asks first, and Keep keeps the draft', async (t)
 	await dialog.getByRole('button', { name: 'Go to Home', exact: true }).click();
 	await reload;
 	assert.notEqual(await id(page), before);
+});
+
+test("on a card's map the logo goes back to the question cards and keeps the composer draft", async (t) => {
+	const harness = await menuHarness();
+	t.after(() => harness.close());
+	const page = await harness.page(t, 500, { library: true });
+	const before = await id(page);
+	const cards = page.getByRole('list', { name: 'Questions', exact: true });
+	await cards.getByRole('button').first().click();
+	await page.getByRole('button', { name: 'All questions', exact: true }).waitFor();
+	await page.locator('#message').fill('My own topic, not sent.');
+	await page.locator('#home-trigger').click();
+	await cards.waitFor();
+	assert.equal(await page.getByRole('button', { name: 'All questions', exact: true }).count(), 0);
+	assert.equal(await page.getByRole('dialog').count(), 0, 'Home itself needs no question');
+	assert.equal(await page.locator('#message').inputValue(), 'My own topic, not sent.');
+	assert.equal(await id(page), before);
 });

@@ -74,6 +74,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const menuTrigger = useRef<HTMLButtonElement>(null);
 	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
 	const [leaveFrom, setLeaveFrom] = useState<'home' | 'new-topic'>('new-topic');
+	/** Counts the logo's taps on a blank Home: each one brings Home back to its question cards. */
+	const [homeVisit, setHomeVisit] = useState(0);
 	const settingsTrigger = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
@@ -211,9 +213,11 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setStartOverDescription(description);
 		openDialog('start-over');
 	};
-	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, as New topic does, it waits. */
+	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, as New topic does, it waits. On Home itself
+	 * (a card's map or placement included) it goes back to the question cards; a draft in the composer stays. */
 	const goHome = () => {
-		if (startOverDisabled) return;
+		if (!session || startOverDisabled) return;
+		if (!session.hasConversation() && !session.showsRoom()) { setHomeVisit((visit) => visit + 1); return; }
 		leaveConversation('home');
 	};
 	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
@@ -291,7 +295,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<ConversationLayout {...content}
-						discovery={session && library.length > 0 ? <Discovery library={library} userId={session.user.userId} onBegin={begin} /> : undefined} />
+						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} userId={session.user.userId} onBegin={begin} /> : undefined} />
 				</OpenSkillMap.Provider>
 			</div>
 			<MenuSheet
