@@ -1,6 +1,6 @@
 import {
 	createAssistantMessageEventStream, createModels, createProvider,
-	type Api, type AssistantMessage, type AssistantMessageEventStream, type Message,
+	type Api, type AssistantMessage, type AssistantMessageEventStream, type Context, type Message,
 	type Model, type SimpleStreamOptions, type StreamOptions,
 } from '@earendil-works/pi-ai';
 import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messages.lazy';
@@ -12,17 +12,21 @@ import { appConfig } from '../../config/app.config.ts';
 import { modelRouteFromMetadata, routingFromHeaders, type ModelRouteRecord } from '../../config/model-route.ts';
 import type { ReasoningEffort } from '../../config/chat-model.ts';
 import type { EngineOptions, ModelConfig, ModelSelection, TurnTokens } from './contract.ts';
+import { startCall } from '../trace-calls.ts';
 
 export const modelRef = { provider: 'socratink', modelId: 'selected' };
 type RoutedMessage = AssistantMessage & { socratinkRoute?: ModelRouteRecord };
 
 /** Each conversation owns its resolver; keys never enter model history.
  * onResolved sees each resolved config, for logs; it must not keep the key.
- * onTokens sees the token counts of each finished model call. */
+ * onTokens sees the token counts of each finished model call.
+ * With options.trace, each call writes its request and reply to the trace store under the learner turn
+ * that submissionId names. */
 export function conversationModels(options: EngineOptions, conversationId: string,
 	selection: () => Promise<ModelSelection | undefined>, onResolved?: (config: ModelConfig) => void,
-	onTokens?: (tokens: TurnTokens) => void) {
+	onTokens?: (tokens: TurnTokens) => void, submissionId?: () => string | undefined) {
 	const models = createModels();
+	const traceStore = options.trace;
 	let current: { config: ModelConfig; model: OperatorModel } | undefined;
 	const catalogModel = openaiProvider().getModels().find((model) => model.id === 'gpt-5-nano');
 	if (!catalogModel) throw new Error('The installed Pi catalog lacks the bootstrap model.');
@@ -55,7 +59,9 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 				await request?.onResponse?.(response, model);
 			},
 		};
-		return { selected, options, route: (message: AssistantMessage) => {
+		const traced = (context: Context) => traceStore ? startCall({ store: traceStore, conversationId, operation: 'tutor',
+			...(submissionId?.() ? { submissionId: submissionId()! } : {}) }, selected.config, context) : undefined;
+		return { selected, options, traced, route: (message: AssistantMessage) => {
 			// pi-ai records the chunk's model only when it differs from the request, so a
 			// reply with no other source came from the model that was asked for.
 			const routedModel = route?.routedModel ?? message.responseModel?.trim()
@@ -74,11 +80,13 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 		api: {
 			stream: (_model, context, request) => {
 				const resolved = requestOptions(request);
-				return withRoute(operatorApi(resolved.selected.model).stream(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens);
+				return withRoute(operatorApi(resolved.selected.model).stream(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens,
+					resolved.traced(context));
 			},
 			streamSimple: (_model, context, request) => {
 				const resolved = requestOptions(request);
-				return withRoute(operatorApi(resolved.selected.model).streamSimple(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens);
+				return withRoute(operatorApi(resolved.selected.model).streamSimple(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens,
+					resolved.traced(context));
 			},
 		},
 	}));
@@ -147,7 +155,7 @@ export function messageRoute(message: Message): ModelRouteRecord | undefined {
 }
 
 function withRoute(source: AssistantMessageEventStream, route: (message: AssistantMessage) => ModelRouteRecord | undefined, apiKey: string | undefined,
-	onTokens?: (tokens: TurnTokens) => void) {
+	onTokens?: (tokens: TurnTokens) => void, traced?: Promise<(message: AssistantMessage) => Promise<void>>) {
 	const output = createAssistantMessageEventStream();
 	const redact = credentialRedactor(apiKey);
 	const annotate = (message: AssistantMessage): RoutedMessage => {
@@ -175,7 +183,10 @@ function withRoute(source: AssistantMessageEventStream, route: (message: Assista
 			try { onTokens?.({ input: used.input, output: used.output, cacheRead: used.cacheRead, cacheWrite: used.cacheWrite, reasoning: used.reasoning ?? 0 }); }
 			catch { /* A log callback never fails the reply. */ }
 		}
-		output.end(annotate(result));
+		const ended = annotate(result);
+		// The reply ends only after its trace row is written, so a stopping function cannot drop it.
+		await (await traced)?.(ended);
+		output.end(ended);
 	})();
 	return output;
 }

@@ -16,6 +16,7 @@ import {
 	createRateLimiter,
 } from './server/rate-limit.ts';
 import { mountSessionRoutes } from './server/session.ts';
+import { getTraceStore } from './server/trace-store.ts';
 import { mountFeedbackRoute } from './server/feedback-route.ts';
 import { reportFailure } from './server/logging.ts';
 import { mountMapListRoute } from './server/skill-map-route.ts';
@@ -47,7 +48,8 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 			? context.json({ status: 'ok', inference: status.route })
 			: context.json({ status: 'unconfigured', inference: 'unconfigured' }, 503);
 	});
-	mountSessionRoutes(app, { secret: sessionSecret, authDb, tutorChoice: () => inference.hasBaseline?.() === true, library: mountLibrary !== undefined });
+	mountSessionRoutes(app, { secret: sessionSecret, authDb, tutorChoice: () => inference.hasBaseline?.() === true, library: mountLibrary !== undefined,
+		invites: { recordInvite: (code, userId) => getTraceStore().recordInvite(code, userId) } });
 	mountFeedbackRoute(app, { secret: sessionSecret, authDb });
 	if (authConfig) {
 		mountOAuthRoutes(app, {

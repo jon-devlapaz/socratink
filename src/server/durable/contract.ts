@@ -5,6 +5,7 @@ import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import type { Judged } from '../skill-map-judge.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
 import type { Step } from '../../learning/step.ts';
+import type { TraceStore } from '../trace-store.ts';
 
 export const inputKind = 'socratink.input';
 
@@ -58,6 +59,8 @@ export type EngineOptions = {
 	curatedMaps?: boolean;
 	/** What judging did with one turn: a map drawn or skipped, a grade stored, skipped or failed. */
 	logJudged?: (record: JudgeRecord) => void;
+	/** When set, every model call (tutor and judging) and every judging outcome is written here (trace-store.ts). */
+	trace?: TraceStore;
 };
 /** Outcomes only: never learner text, map content or the grade itself. `turn` is the submission's place. */
 export type JudgeRecord = { conversationId: string; submissionId: string; turn: number; judged: Judged | { error: true } };

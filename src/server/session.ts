@@ -12,6 +12,7 @@ import {
 } from '../config/session.ts';
 import { appConfig } from '../config/app.config.ts';
 import type { AuthDb } from './auth-db.ts';
+import { inviteCodePattern, type TraceStore } from './trace-store.ts';
 
 export const unauthorizedSessionError = {
 	type: 'unauthorized',
@@ -22,7 +23,10 @@ type SessionEnv = { Variables: { socratinkSession?: SessionCookie | null } };
 
 /** `tutorChoice` is true when two tutors are set up side by side, so Settings offers the pick.
  * `library` is true when the curated map library is on, so Home asks for it (discovery start). */
-export function mountSessionRoutes(app: Hono, options: { secret: string; authDb: AuthDb; tutorChoice?: () => boolean; library?: boolean }): void {
+/** `invites` records which learner opened a study invite link (`/?invite=<code>`), so the facilitator
+ * can read that learner's sessions back by code. Without it the invite route answers 404. */
+export function mountSessionRoutes(app: Hono, options: { secret: string; authDb: AuthDb; tutorChoice?: () => boolean; library?: boolean;
+	invites?: Pick<TraceStore, 'recordInvite'> }): void {
 	const choice = () => ({ ...(options.tutorChoice?.() ? { tutorChoice: true } : {}), ...(options.library ? { library: true } : {}) });
 	app.get(appConfig.sessionPath, async (context) => {
 		const session = await readSession(context, options.secret, options.authDb);
@@ -40,6 +44,16 @@ export function mountSessionRoutes(app: Hono, options: { secret: string; authDb:
 			return context.json({ error: unauthorizedSessionError }, 401);
 		}
 		return context.json({ userId, aliases, kind: session.kind, ...choice() });
+	});
+	app.post(`${appConfig.sessionPath}/invite`, async (context) => {
+		if (!options.invites) return context.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
+		const session = await readSession(context, options.secret, options.authDb);
+		if (!session) return context.json({ error: unauthorizedSessionError }, 401);
+		const body = await context.req.json().catch(() => undefined) as { code?: unknown } | undefined;
+		const code = typeof body?.code === 'string' ? body.code : '';
+		if (!inviteCodePattern.test(code)) return context.json({ error: { type: 'invalid_invite', message: 'That invite code is not valid.' } }, 400);
+		await options.invites.recordInvite(code, session.userId);
+		return context.body(null, 204);
 	});
 	app.get(`${appConfig.sessionPath}/logout`, (context) => {
 		clearSessionCookie(context, process.env);

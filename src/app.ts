@@ -14,6 +14,7 @@ import { mountLibraryRoute, mountPlacementRoute } from './server/placement-route
 import { completeWith } from './server/skill-map-judge.ts';
 import { mountSkillMapRoute } from './server/skill-map-route.ts';
 import { createSkillMapStore } from './server/skill-map-store.ts';
+import { getTraceStore } from './server/trace-store.ts';
 
 const target = resolveDatabaseTarget(process.env);
 const inference = createInference({ operator: () => resolveChatModel(process.env), baseline: () => resolveBaselineModel(process.env) });
@@ -21,17 +22,20 @@ const inference = createInference({ operator: () => resolveChatModel(process.env
 // costs extra model calls (#290 slice 2). Home lists the curated maps and code asks their placement questions
 // (placement-route.ts); a typed first message that names one starts on its map.
 const skillMap = createSkillMapStore(target);
-const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps: true });
+// Every model call and judging outcome goes to socratink_events (trace-store.ts), so each learner's session can be read back whole.
+const trace = getTraceStore();
+const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps: true, trace });
 const chat = new Hono();
 
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId));
 mountJournalRoute(chat, skillMap, engine);
 mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
-	return { complete: completeWith(config), model: config.modelId };
+	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };
 } });
 // The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).
-mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor))) }) });
+mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)),
+	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
 mountBrowserBridge(chat, engine, inference.selection);
 
 export default createApp(chat, inference, skillMap, mountLibraryRoute);

@@ -72,6 +72,14 @@ rules. Do not infer a grade from a successful chat response.
 See [what the counts mean](NORTH-STAR.md). `--since <date>` filters the inputs
 before counting. `--later-hours <n>` changes reporting, not clearance or scheduling.
 
+Every model call (tutor, map, grade, placement, gauntlet) writes a start and an end row to
+`socratink_events`, with the whole request and reply and OpenTelemetry GenAI attribute names;
+judging outcomes, skips included, get a row too ([trace-store.ts](src/server/trace-store.ts)).
+A start with no end is a call that was cut off. For a study, give each participant a link
+`/?invite=<code>` with an opaque code (`node -e "console.log(crypto.randomUUID())"`); keep which
+code is which participant outside the app. `node scripts/trace-export.mjs <code>` prints that
+learner's conversations, grades and events (read-only; output holds learner text).
+
 Use private database connectivity. Local checks do not validate deployed
 identity settings, external providers, multi-instance hosting, or suitability
 for a particular learner population.

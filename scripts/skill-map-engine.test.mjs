@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { openEngine } from '../src/server/durable/engine.ts';
+import { DatabaseSync } from 'node:sqlite';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { createSqliteTraceStore, traceRow } from '../src/server/trace-store.ts';
 
 const id = 'learner-engine:one';
 const owners = ['learner-engine'];
@@ -89,6 +91,35 @@ test('with a store, the tutor\'s first skill map draws a map and later answers a
 			const learnerSaw = (await engine.snapshot(id)).messages.filter((m) => m.role === 'assistant').map((m) => m.text);
 			assert.deepEqual(learnerSaw, ['What makes a recursion stop?', tutorMap, 'What makes a recursion stop?'], 'judging adds nothing the learner sees');
 		} finally { await engine.close(); await store.close(); }
+	}));
+
+test('with a trace store, every map and grade call keeps its prompt and raw reply, and each judged turn its outcome', async () => fixture(
+	(prompt) => prompt.startsWith('You plan') ? mapReply
+		: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+	async ({ options, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const directory = await mkdtemp(join(tmpdir(), 'socratink-judge-trace-'));
+		const trace = createSqliteTraceStore(join(directory, 'trace.db'));
+		const engine = await openEngine({ ...options, skillMap: store, trace });
+		try {
+			await turn(engine, settle, 'I want to learn recursion.');
+			await turn(engine, settle, 'It stops at some point.');
+			const answered = await turn(engine, settle, 'It just stops after enough runs.');
+			const database = new DatabaseSync(join(directory, 'trace.db'), { readOnly: true });
+			const rows = database.prepare('SELECT * FROM socratink_events ORDER BY rowid').all().map(traceRow);
+			database.close();
+			const spans = new Set(rows.filter((row) => row.attributes['socratink.operation'] === 'skill_map').map((row) => row.spanId));
+			const judging = rows.filter((row) => spans.has(row.spanId));
+			assert.deepEqual(judging.map((row) => row.name), ['gen_ai.start', 'gen_ai.end', 'gen_ai.start', 'gen_ai.end'], 'the map call and the grade call');
+			const gradeEnd = judging.at(-1);
+			assert.equal(gradeEnd.submissionId, answered);
+			assert.match(JSON.stringify(gradeEnd.attributes['gen_ai.output.messages']), /base-case/u, 'the raw grader reply is kept');
+			assert.match(JSON.stringify(judging.at(-2).attributes['gen_ai.input.messages']), /It just stops after enough runs/u);
+			assert.deepEqual(rows.filter((row) => row.name === 'socratink.judge').map((row) => row.attributes),
+				[{ map: 'waiting' }, { map: 'drawn' }, { grade: 'recorded' }]);
+			const tutorTurn = rows.find((row) => row.attributes['socratink.operation'] === 'tutor' && row.submissionId === answered);
+			assert.equal(tutorTurn.traceId, gradeEnd.traceId, 'a turn\'s tutor call and grade call share one trace');
+		} finally { await engine.close(); await store.close(); await trace.close(); await rm(directory, { recursive: true, force: true }); }
 	}));
 
 // LearnVector idea (2026-12-11): the tutor uses a learner's world 10/10 when the learner says it in chat,

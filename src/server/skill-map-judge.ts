@@ -8,6 +8,7 @@ import { revealDataName, revealToolName } from '../reveal.ts';
 import type { QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
+import { startCall, type CallScope } from './trace-calls.ts';
 import { findOpening } from './room-start.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
@@ -138,12 +139,14 @@ function questionOf(message: ProductMessage): string {
 	return [message.text, ...(item ? [item.prompt, ...item.choices.map((choice) => `- ${choice.label}`)] : [])].join('\n');
 }
 
-/** One plain completion on the conversation's model, for the map and grade calls. */
-export function completeWith(config: ModelConfig): Complete {
+/** One plain completion on the conversation's model, for the map and grade calls. With a trace scope,
+ * each call's prompt and raw reply are written to the trace store, failures included. */
+export function completeWith(config: ModelConfig, trace?: CallScope): Complete {
 	return async (prompt) => {
-		const reply = await operatorComplete(config,
-			normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
-			{ signal: AbortSignal.timeout(60_000) });
+		const context = normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] });
+		const end = trace ? await startCall(trace, config, context) : undefined;
+		const reply = await operatorComplete(config, context, { signal: AbortSignal.timeout(60_000) });
+		await end?.(reply);
 		// The provider's reason, never the prompt: the app logs only that a judge call failed.
 		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
 			throw new Error(`The skill map call did not complete (${reply.stopReason}: ${reply.errorMessage ?? 'no reason given'}).`);
