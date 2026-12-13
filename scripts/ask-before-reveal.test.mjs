@@ -302,6 +302,7 @@ for (const kind of ['hint', 'partial']) test(`${kind} arrives without a consent 
 	});
 	assert.equal(liveHint, true, 'the hint is visible before settlement without a choice');
 	assert.equal(questionnaireFromParts(reply.parts), undefined);
-	assert.equal(reply.parts.find((p) => p.type === 'text').text, `${beforeMark}\n\nConsider the units.`);
+	// Settled, the hint shows before the question, so the reply still ends on the question (#163).
+	assert.equal(reply.parts.find((p) => p.type === 'text').text, `Consider the units. ${beforeMark}`);
 	assert.deepEqual(reply.parts.find((p) => p.type === 'data-reveal').data, { kind });
 }));

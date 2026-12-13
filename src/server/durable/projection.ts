@@ -5,7 +5,7 @@ import type { InputData, ProductMessage, ProductTool, Snapshot } from './contrac
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
+import { asksForNoText, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { revealToolName } from '../../reveal.ts';
 import { withRevealConsent } from './reveal-consent.ts';
@@ -44,9 +44,12 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
 	labelCardHelp(snapshot);
+	const settled = new Set(snapshot.submissions.filter((entry) => entry.outcome).map((entry) => entry.id));
 	for (const message of snapshot.messages) {
 		if (hintCards.has(message.submissionId)) continue;
 		if (message.role === 'assistant' && message.data?.questionnaire?.length) message.text = withoutQuestionBesideCard(message.text);
+		// Only once settled: a live reply only appends, so moving text while it streams would repeat it.
+		else if (message.role === 'assistant' && settled.has(message.submissionId)) message.text = instructionBeforeQuestion(message.text);
 	}
 	const projected = withRevealConsent(snapshot, consentRequired);
 	withoutRestoredQuestion(projected, hintCards);

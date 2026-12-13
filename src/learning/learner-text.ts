@@ -6,7 +6,8 @@
  * text (#164), a question asked beside the card that already asks it
  * (#163), and a reply that opens on any tool input written as JSON text
  * (eval runs 45948005835, 45984402183), and a mark_reveal input written
- * after prose (eval run 48467513487). check:structure keeps these rules here. */
+ * after prose (eval run 48467513487), and an instruction after the question
+ * (guard runs 2026-12-11 and 49041744584). check:structure keeps these rules here. */
 
 import { presentQuestionJson } from '../questionnaire.ts';
 import { markRevealRetryBodies } from './mark-reveal.ts';
@@ -132,6 +133,29 @@ export function withoutQuestionBesideCard(text: string): string {
 }
 
 const endingQuestion = /\?["'”’)*_]*$/u;
+
+// Instructions a tutor tacks on after its question: "Explain your prediction.",
+// "Show how you found it.", "Guessing is fine." The policy puts them before it.
+const instructionStart = /^[*_(]*(?:explain|show|tell|describe|walk|take|give|think|try|use|say|write|justify|include|name|predict|guess|answer|pick|choose|share|focus|look|start|consider|remember|keep|be|explica|muestra|di|describe|piensa|intenta|usa|justifica|elige|escribe|cuéntame|dime)\b/iu;
+const permissionNote = /\b(?:is|are) (?:fine|ok(?:ay)?|enough|welcome)\b|\b(?:está bien|basta)\b/iu;
+
+/** A settled reply that puts a short instruction after its question shows the
+ * instruction before the question instead, so the learner's last line is the
+ * question (ends-on-question, #163). Text after the question that is not a
+ * short instruction stays where it is. */
+export function instructionBeforeQuestion(text: string): string {
+	const last = /\?["'”’)*_]*(?=[^?]*$)/u.exec(text);
+	if (!last) return text;
+	const head = text.slice(0, last.index + last[0].length);
+	const tail = text.slice(head.length).trim();
+	if (!tail || tail.length > 120 || /[`\n#>|]|^\s*(?:[-+]|\d+[.)])\s/u.test(tail)) return text;
+	const sentences = tail.match(/[^.!]+[.!]*/gu)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
+	if (!sentences.length || sentences.length > 2 || tail.split(/\s+/u).length > 15
+		|| !sentences.every((sentence) => instructionStart.test(sentence) || permissionNote.test(sentence))) return text;
+	let start = 0;
+	for (const match of head.slice(0, last.index).matchAll(/[.!?]["'”’)*_]*[ \t]+|\n/gu)) start = match.index + match[0].length;
+	return `${head.slice(0, start)}${tail} ${head.slice(start).trimStart()}`;
+}
 
 /** Whether a correction told the tutor to write no text. Whatever text it
  * writes after one is addressed to the correction, never to the learner. */

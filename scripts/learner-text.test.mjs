@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replyFrom } from '../src/config/chat-wire.ts';
-import { hidesToolCallJson, learnerVisibleText, splitReasoning, withoutQuestionBesideCard } from '../src/learning/learner-text.ts';
+import { hidesToolCallJson, instructionBeforeQuestion, learnerVisibleText, splitReasoning, withoutQuestionBesideCard } from '../src/learning/learner-text.ts';
 import { initialProgress, progressEvents } from '../src/server/durable/browser-events.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
 import { displayedAssistantTurn } from '../src/ui/chat-turns.ts';
@@ -74,4 +74,31 @@ test('text beside a question card drops the questions it ends on and keeps the f
 		['', ''],
 	];
 	for (const [text, expected] of cases) assert.equal(withoutQuestionBesideCard(text), expected, text);
+});
+
+test('a settled reply shows a short instruction before its question, never after it', () => {
+	const moved = [
+		// Guard run 49041744584, paired run 49037084538 and the 2026-12-11 guard run.
+		['Good idea. Imagine the slope doubles. What happens to the fare? Explain your prediction.', 'Good idea. Imagine the slope doubles. Explain your prediction. What happens to the fare?'],
+		['Correct: $10. Another taxi charges $11 for 2 miles. What is its y-intercept? Show how you found it.', 'Correct: $10. Another taxi charges $11 for 2 miles. Show how you found it. What is its y-intercept?'],
+		['Close.\n\n**What happens next?**\n\nExplain your reasoning.', 'Close.\n\nExplain your reasoning. **What happens next?**'],
+		['What do you predict? Take your best guess.', 'Take your best guess. What do you predict?'],
+		['What would you expect? A guess is fine.', 'A guess is fine. What would you expect?'],
+		['Bien. ¿Qué pasa con la pendiente? Explica tu razonamiento.', 'Bien. Explica tu razonamiento. ¿Qué pasa con la pendiente?'],
+	];
+	for (const [text, expected] of moved) {
+		const shown = instructionBeforeQuestion(text);
+		assert.equal(shown, expected, text);
+		assert.match(shown, /\?[*_]*$/u, 'the last line is the question');
+		assert.equal(instructionBeforeQuestion(shown), shown, 'moving twice changes nothing');
+	}
+	const kept = [
+		'What do you notice?',
+		'Why does ice float? It is less dense than water.',
+		'No question here. Explain it.',
+		'What happens next? Explain your reasoning, then compare it with what you said about friction in the first example we looked at together.',
+		'What happens? Explain:\n\n- the slope\n- the intercept',
+		'',
+	];
+	for (const text of kept) assert.equal(instructionBeforeQuestion(text), text, text);
 });

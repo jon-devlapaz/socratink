@@ -304,6 +304,20 @@ test('a literal "(no text)" reply, written after a mark check, never shows', asy
 	} finally { await engine.close(); }
 }));
 
+test('a reply that ends on an instruction after its question settles with the question last (#163)', async () => fixture(async ({ responses, options }) => {
+	const engine = await openEngine(options);
+	try {
+		await engine.submit('learner:trailing', 'Hello.');
+		await until(async () => responses.length, (count) => count === 1);
+		chunk(responses[0], { content: 'Imagine the fee doubles. What happens to the graph?' });
+		const live = await until(() => engine.snapshot('learner:trailing'), (value) => value.messages.at(-1)?.text?.endsWith('graph?'));
+		assert.equal(live.submissions[0].outcome, undefined);
+		finish(responses[0], ' Explain your prediction.');
+		const settled = await until(() => engine.snapshot('learner:trailing'), (value) => value.submissions[0]?.outcome === 'completed');
+		assert.equal(settled.messages.at(-1).text, 'Imagine the fee doubles. Explain your prediction. What happens to the graph?');
+	} finally { await engine.close(); }
+}));
+
 test('a card written as JSON text is retried as a real card and never shows as text (#164)', async () => fixture(async ({ responses, options }) => {
 	const background = [];
 	const engine = await openEngine({ ...options, keepAlive: (work) => background.push(work) });
