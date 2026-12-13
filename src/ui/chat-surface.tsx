@@ -115,9 +115,20 @@ export function mountChatSurface(options: Readonly<{
 	const mark = roomStart(conversation.id);
 	let opening: Opening | 'none' | 'failed' | undefined;
 	const roomShown = () => typeof opening === 'object' ? opening : opening === 'none' ? undefined : mark;
+	// A short room rests on the composer, so a room shown before its lesson and question would grow upward
+	// when they come: the title jumped 465px on a phone reload (prod, 2026-12-13). Wait for the question, so
+	// the room paints once, where it stays. A slow server shows the room as it is after a moment.
+	let roomWaited = false;
+	const roomWaitMs = 1500;
 	async function loadOpening() {
 		opening = undefined;
+		if (!roomWaited) window.setTimeout(() => {
+			if (roomWaited) return;
+			roomWaited = true;
+			void paint('restore');
+		}, roomWaitMs);
 		opening = await fetchOpening(conversation.id);
+		roomWaited = true;
 		void paint('restore');
 	}
 	const cardDraft = openQuestionDraft(conversation.id);
@@ -274,7 +285,8 @@ export function mountChatSurface(options: Readonly<{
 			const loaded = typeof opening === 'object' ? opening : undefined;
 			// The opening stays in view, with its question, until the tutor's first reply lands.
 			const opensRoom = room && !turns.some((turn) => turn.role === 'Assistant');
-			const openingView = room && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
+			const waiting = opening === undefined && !roomWaited && turns.length === 0;
+			const openingView = room && !waiting && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
 				earlier={!opensRoom} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
 			history = room && !opensRoom ? [openingView, ...steps] : steps;
 			const hint = offersHint(turns) && !composerClosed();
