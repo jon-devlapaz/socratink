@@ -302,7 +302,9 @@ export function mountChatSurface(options: Readonly<{
 			if (kind === 'new-turn' || kind === 'hold') hasEntered = true;
 			document.body.classList.toggle('encounter-active', turns.length > 1);
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
-			document.body.classList.toggle('conversation-empty', nothingSaidYet && !room);
+			const empty = nothingSaidYet && !room;
+			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
+			document.body.classList.toggle('conversation-empty', empty);
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
 			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? 'Ask for a check' : 'Your answer')
 				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
@@ -598,6 +600,14 @@ function isQuietToolStreamEvent(
 		return true;
 	}
 	return Boolean(event.toolCallId && quietToolIds.has(event.toolCallId));
+}
+
+/** Home and a conversation keep the composer at different heights. Switching between them snaps the stage's
+ * bottom, so a reopened room paints where it stays: the ease meant for a growing composer slid the conversation
+ * up to 135px as a room reopened (phone recheck, 2026-12-12). */
+function snapStageBottom() {
+	document.body.classList.add('stage-snap');
+	requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('stage-snap')));
 }
 
 function queryChatSurface() {
