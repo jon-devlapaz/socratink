@@ -110,6 +110,12 @@ export function markOf(check: Check): Mark {
 
 export const markWords: Record<Mark, string> = { own: 'on your own', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
 
+/** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
+ * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
+export function markWord(mark: Mark, helpWasReading?: boolean): string {
+	return mark === 'helped' && helpWasReading ? 'after the reading' : markWords[mark];
+}
+
 export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Recalled with no prompt',
 	laterDay: 'Right again on a later day', defend: 'Defended it', teach: 'Taught it back' };
 
@@ -127,16 +133,16 @@ export function toClearLine(toClear: ToClear): string {
 }
 
 /** One plain sentence for a room's answers, such as "3 answers: 2 on your own, 1 with help." */
-export function evidenceSentence(marks: readonly Mark[] | undefined): string {
+export function evidenceSentence(marks: readonly Mark[] | undefined, helpWasReading?: boolean): string {
 	if (!marks?.length) return 'No answers here yet.';
-	return `${marks.length === 1 ? '1 answer' : `${marks.length} answers`}: ${evidenceCounts(marks)}.`;
+	return `${marks.length === 1 ? '1 answer' : `${marks.length} answers`}: ${evidenceCounts(marks, helpWasReading)}.`;
 }
 
 /** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
-export function evidenceCounts(marks: readonly Mark[]): string {
+export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean): string {
 	return (['own', 'partly', 'helped', 'notYet'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
-		return count ? [`${count} ${markWords[mark]}`] : [];
+		return count ? [`${count} ${markWord(mark, helpWasReading)}`] : [];
 	}).join(', ');
 }
 
@@ -195,7 +201,7 @@ export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 	const answered = after.rooms.filter((room) => (room.marks?.length ?? 0) > (was.get(room.id)?.marks?.length ?? 0));
 	const latest = answered.find((room) => room.here) ?? answered[0];
 	const mark = latest?.marks?.at(-1);
-	return latest?.title && mark ? { roomId: latest.id, text: `Last answer: ${markWords[mark]}` } : undefined;
+	return latest?.title && mark ? { roomId: latest.id, text: `Last answer: ${markWord(mark, latest.helpWasReading)}` } : undefined;
 }
 
 export function names(titles: string[]): string {
