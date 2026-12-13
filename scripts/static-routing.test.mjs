@@ -25,6 +25,18 @@ for (const source of ['/login', '/login/']) {
 	});
 }
 
+// #291: build files carry a content hash in their names, so a browser may keep them for a year
+// without asking again; HTML keeps Vercel's revalidating default so a release reaches it at once.
+test('hashed build files are cached for a year as immutable, and HTML is not', async () => {
+	const rule = config.headers?.find(({ source }) => source === '/assets/(.*)');
+	assert.deepEqual(rule?.headers, [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]);
+	assert.equal(config.headers.length, 1, 'no other path, HTML included, gets a long cache');
+	const { readdir } = await import('node:fs/promises');
+	for (const file of await readdir('dist/client/assets')) {
+		assert.match(file, /-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/u, `${file} must carry a content hash to be cached as immutable`);
+	}
+});
+
 test('the login document is the final destination', () => {
 	assert.ok(!config.redirects.some(({ source }) => source === '/login.html'));
 });

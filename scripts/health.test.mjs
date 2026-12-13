@@ -22,3 +22,19 @@ test('the /login and /gauntlet aliases keep the query, so /gauntlet?topic=agent-
 		assert.equal((await app.request(alias)).headers.get('location'), page);
 	}
 });
+
+// #291: identity and learner data are never kept by a shared cache or the browser's back-forward store.
+test('every API response is private and unstored unless its route says otherwise, the session 401 included', async () => {
+	const app = createApp(new Hono(), { operatorStatus: () => ({ state: 'ready', route: 'gateway' }) });
+	const minted = await app.request('/api/session', { method: 'POST' });
+	assert.equal(minted.status, 200);
+	assert.equal(minted.headers.get('cache-control'), 'private, no-store');
+	const cookie = minted.headers.get('set-cookie').split(';')[0];
+	const read = await app.request('/api/session', { headers: { cookie } });
+	assert.equal(read.status, 200);
+	assert.equal(read.headers.get('cache-control'), 'private, no-store');
+	const signedOut = await app.request('/api/session');
+	assert.equal(signedOut.status, 401);
+	assert.equal(signedOut.headers.get('cache-control'), 'private, no-store');
+	assert.equal((await app.request('/api/nothing-here')).headers.get('cache-control'), 'private, no-store');
+});

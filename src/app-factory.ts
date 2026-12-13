@@ -42,6 +42,12 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		return context.json({ error: { type: 'internal_error', message: 'Unable to complete this request.' } }, 500);
 	});
 
+	// API answers name the learner or carry their work, so no shared cache or browser store may keep one (#291).
+	// A route that sets its own Cache-Control keeps it.
+	app.use('/api/*', async (context, next) => {
+		await next();
+		if (!context.res.headers.has('Cache-Control')) context.res.headers.set('Cache-Control', 'private, no-store');
+	});
 	app.get('/healthz', (context) => {
 		const status = inference.operatorStatus();
 		return status.state === 'ready'
