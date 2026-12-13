@@ -52,9 +52,11 @@ export type MapView = {
 /** One row of the learner's "Your maps" list (saved maps, slice A). The id is the map's own conversation.
  * `title` is the learner's own name for the map when they gave one. `due` holds the rooms ready to check now,
  * the longest waiting first. `shape` is enough to draw the map's cover. `library` names the library map this
- * is the learner's copy of. `start` is the room to begin in, set only while the learner has answered nothing on the map. */
+ * is the learner's copy of. `start` is the room to begin in, set only while the learner has answered nothing on the map.
+ * `next` is the room to work in now on any map: open, and not waiting on a spaced check. `nextCheckAt` is the soonest
+ * check still to come, for a map with nothing to do until then. */
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
-	shape: MapShape; start?: StartRoom; archived?: true; library?: string };
+	shape: MapShape; start?: StartRoom; next?: StartRoom; nextCheckAt?: string; archived?: true; library?: string };
 
 type StartRoom = { id: string; title: string; canDo: string };
 
@@ -65,15 +67,19 @@ export type DueRoom = { id: string; title: string; at: string; canDo?: string };
 export type MapShape = { rooms: { id: string; state: RoomView['state']; goal: boolean; due: boolean }[]; doors: MapView['doors'] };
 
 /** The listing's parts that come from the map's view at `now`. */
-export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared' | 'rooms' | 'due' | 'shape' | 'start'> {
+export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared' | 'rooms' | 'due' | 'shape' | 'start' | 'next' | 'nextCheckAt'> {
 	const due = dueRooms(view, now).map((room) => ({ id: room.id, title: room.title!, at: room.nextCheckAt!, ...(room.canDo && { canDo: room.canDo }) }))
 		.sort((a, b) => a.at.localeCompare(b.at));
 	const dueIds = new Set(due.map((room) => room.id));
 	// A map with no answers yet (a library map just added) names its first open room, so the learner can begin there.
 	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title && room.canDo);
+	// The next room to work in: open, and not waiting on its spaced check (a room just answered waits, so the learner moves on).
+	const next = view.rooms.find((room) => room.state === 'open' && !room.nextCheckAt && room.title && room.canDo);
+	const toCome = view.rooms.map((room) => room.nextCheckAt).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0];
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },
-		...(first && { start: { id: first.id, title: first.title!, canDo: first.canDo! } }) };
+		...(first && { start: { id: first.id, title: first.title!, canDo: first.canDo! } }),
+		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo! } }), ...(toCome && { nextCheckAt: toCome }) };
 }
 
 /** A learner's name for a map: long enough for a course name, short enough for one line on a phone. */
@@ -182,7 +188,12 @@ export function mapSummary(view: MapView, now: number): string {
 /** The learner's first message in a conversation started from a room: their own words, shown in the
  * composer to edit or send, so the tutor learns the room the way it learns any topic. */
 export function practiceOpener(view: MapView, room: { title?: string; canDo?: string }): string {
-	return `I want to practice "${room.title}" from my map for ${mapTitle(view)}. By the end I want to ${lowerFirst(room.canDo ?? '')}.`;
+	return practiceOpenerFor(mapTitle(view), room);
+}
+
+/** practiceOpener from the map's name alone, for Home's desk, which has the map list and not the map. */
+export function practiceOpenerFor(name: string, room: { title?: string; canDo?: string }): string {
+	return `I want to practice "${room.title}" from my map for ${name}. By the end I want to ${lowerFirst(room.canDo ?? '')}.`;
 }
 
 function lowerFirst(text: string): string {
@@ -216,12 +227,6 @@ export function mapProgress(map: Pick<MapListing, 'cleared' | 'rooms'>): string 
 	return map.cleared === 0 ? roomCount(map.rooms) : `${map.cleared} of ${map.rooms} cleared`;
 }
 
-const countWords = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-
-/** Home desk's heading when rooms wait: "One room is ready to check." (Home desk, 2026-12-13). */
-export function deskHeading(count: number): string {
-	return `${countWords[count] ?? count} ${count === 1 ? 'room is' : 'rooms are'} ready to check.`;
-}
 
 /** What a due room checks, put to the learner as a question before the check starts. The tutor writes the check's
  * own question when it begins, so this asks the room's goal, not that exact question (Home desk, 2026-12-13). */
@@ -232,12 +237,25 @@ export function checkQuestion(canDo: string): string {
 /** How long a room has waited for its check, in the learner's own calendar days: "Ready since Tuesday". */
 export function readySince(at: string, now: number): string {
 	const then = new Date(at);
-	const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
-	const days = day(new Date(now)) - day(then);
+	const days = calendarDay(new Date(now)) - calendarDay(then);
 	if (days <= 0) return 'Ready today';
 	if (days === 1) return 'Ready since yesterday';
 	if (days < 7) return `Ready since ${then.toLocaleDateString('en-US', { weekday: 'long' })}`;
 	return `Ready since ${then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+}
+
+/** When a map with nothing to do opens its next check, in the learner's own calendar days. */
+export function nextCheckWords(at: string, now: number): string {
+	const then = new Date(at);
+	const days = calendarDay(then) - calendarDay(new Date(now));
+	if (days <= 0) return 'Your next check opens later today.';
+	if (days === 1) return 'Your next check opens tomorrow.';
+	if (days < 7) return `Your next check opens on ${then.toLocaleDateString('en-US', { weekday: 'long' })}.`;
+	return `Your next check opens on ${then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}.`;
+}
+
+function calendarDay(date: Date): number {
+	return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
 }
 
 /** "1 room", "4 rooms". */

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { checkQuestion, clearStepWords, deskHeading, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, readySince, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -301,7 +301,7 @@ test('GET /api/maps lists only the session learner\'s maps and their guest alias
 		assert.equal(mine.headers.get('Cache-Control'), 'no-store');
 		assert.deepEqual((await mine.json()).maps, [{ id: `${learner.userId}:mine`, title: 'Write a recursion', cleared: 0, rooms: 5, due: [],
 			lastActiveAt: new Date(Date.UTC(2026, 11, 1)).toISOString(), shape: listingOf(mapView(map, []), 0).shape,
-			start: listingOf(mapView(map, []), 0).start }], 'another learner\'s map is never listed');
+			start: listingOf(mapView(map, []), 0).start, next: listingOf(mapView(map, []), 0).next }], 'another learner\'s map is never listed');
 		const registered = await app.request('/test/register', { method: 'POST', body: JSON.stringify({ userId: learner.userId }) });
 		learner.cookie = registered.headers.get('set-cookie').split(';')[0];
 		await authDb.createAlias(earlier.userId, learner.userId);
@@ -402,10 +402,19 @@ test('a due room in the map list carries what it checks, so Home can ask it as a
 	assert.deepEqual(listingOf(view, Date.UTC(2026, 10, 30, 13)).due, [], 'not due yet');
 });
 
-test('Home desk words: the heading counts the rooms ready, the card asks what the room checks, and says how long it has waited', () => {
-	assert.equal(deskHeading(1), 'One room is ready to check.');
-	assert.equal(deskHeading(2), 'Two rooms are ready to check.');
-	assert.equal(deskHeading(14), '14 rooms are ready to check.');
+test('every map names its next room to work in, so Home can continue it with one key; a room waiting on its check is not next', () => {
+	const base = map.rooms.find((each) => each.id === 'base-case');
+	assert.deepEqual(listingOf(mapView(map, []), 0).next, { id: 'base-case', title: base.title, canDo: base.canDo }, 'a fresh map: its first room');
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	const listing = listingOf(view, Date.UTC(2026, 10, 30, 13));
+	assert.notEqual(listing.next?.id, 'base-case', 'base case waits on its spaced check, so the learner moves on');
+	const open = view.rooms.find((each) => each.state === 'open' && !each.nextCheckAt && each.title && each.canDo);
+	assert.deepEqual(listing.next, open && { id: open.id, title: open.title, canDo: open.canDo });
+	assert.equal(listing.nextCheckAt, '2026-12-01T00:00:00.000Z', 'the soonest check still to come');
+	assert.equal(listingOf(view, Date.UTC(2026, 11, 2)).nextCheckAt, undefined, 'a check already due is not still to come');
+});
+
+test('Home desk words: the card asks what the room checks, says how long it has waited, and when the next check opens', () => {
 	assert.equal(checkQuestion('Name the case where a recursion stops, and say why it must exist'),
 		'Can you name the case where a recursion stops, and say why it must exist?');
 	assert.equal(checkQuestion('Explain why a loop ends.'), 'Can you explain why a loop ends?', 'no stop before the question mark');
@@ -416,6 +425,10 @@ test('Home desk words: the heading counts the rooms ready, the card asks what th
 	assert.equal(readySince(at(12), noon(13)), 'Ready since yesterday');
 	assert.equal(readySince(at(8), noon(13)), 'Ready since Tuesday', 'Dec 8, 2026 is a Tuesday');
 	assert.equal(readySince(at(3), noon(13)), 'Ready since Dec 3', 'a week or more: the date');
+	assert.equal(nextCheckWords(at(13), noon(13)), 'Your next check opens later today.');
+	assert.equal(nextCheckWords(at(14), noon(13)), 'Your next check opens tomorrow.');
+	assert.equal(nextCheckWords(at(16), noon(13)), 'Your next check opens on Wednesday.', 'Dec 16, 2026 is a Wednesday');
+	assert.equal(nextCheckWords(at(24), noon(13)), 'Your next check opens on Dec 24.', 'a week or more: the date');
 });
 
 test('My maps: the cover line leads with the size, ready rooms across maps come longest-waiting first, and the parts split by archive and library', () => {

@@ -136,6 +136,21 @@
 	cursor: pointer;
 }
 
+.home-desk-row:disabled {
+	cursor: default;
+}
+
+.home-desk-row:disabled:not([aria-busy]) {
+	opacity: 0.6;
+}
+
+.home-desk-error {
+	margin: 0.5rem 0 0;
+	color: var(--error);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+	line-height: 1.5;
+}
+
 .home-desk-row-title {
 	font: 400 calc(1.0625rem * var(--type-scale, 1)) / 1.3 var(--font-serif);
 	overflow-wrap: anywhere;
@@ -209,7 +224,7 @@
 		border-color: color-mix(in srgb, var(--ink) 30%, transparent);
 	}
 
-	.home-desk-row:hover .home-desk-row-title {
+	.home-desk-row:hover:enabled .home-desk-row-title {
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 3px;

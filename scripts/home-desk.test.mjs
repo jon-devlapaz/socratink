@@ -11,44 +11,59 @@ const due = (id, at, canDo) => ({ id, title: id, at, ...(canDo && { canDo }) });
 const now = Date.UTC(2026, 11, 13, 12);
 
 function render(maps) {
-	const html = renderToStaticMarkup(createElement(HomeDesk, { maps, now, onCheck: async () => true, onOpen() {}, onAllMaps() {} }));
+	const html = renderToStaticMarkup(createElement(HomeDesk, { maps, now, onCheck: async () => true, onContinue: async () => true, onOpen() {}, onAllMaps() {} }));
 	return new JSDOM(`<body>${html}</body>`).window.document;
 }
 const texts = (document, selector) => [...document.querySelectorAll(selector)].map((element) => element.textContent);
 
-// Home desk (Jon 2026-12-13): "when u press home i kind of want to see like a learning dashboard".
+// Home desk (Jon 2026-12-13): "when u press home i kind of want to see like a learning dashboard". UX review the same day:
+// one key into the next step, no map shown twice, the heading names the step, not the backlog.
 test('the room that has waited longest is the top card, asked as a question, with one key to start its check', () => {
 	const document = render([
 		map('Recursion', { due: [due('Base case', '2026-12-08T12:00:00.000Z', 'Name the case where a recursion stops')], lastActiveAt: '2026-12-10T00:00:00.000Z' }),
 		map('Base rates', { due: [due('Counts', '2026-12-11T12:00:00.000Z'), due('Hit rate', '2026-12-12T12:00:00.000Z'), due('Odds', '2026-12-12T13:00:00.000Z')] }),
 	]);
-	assert.equal(document.querySelector('h1').textContent, 'Four rooms are ready to check.');
+	assert.equal(document.querySelector('h1').textContent, 'Time for a check from memory.', 'no count in the heading');
 	assert.equal(document.querySelector('.home-desk-eyebrow').textContent, 'Recursion · Ready since Tuesday');
 	assert.equal(document.querySelector('.home-desk-room').textContent, 'Base case');
 	assert.equal(document.querySelector('.home-desk-question').textContent, 'Can you name the case where a recursion stops?');
-	assert.match(document.querySelector('.home-desk-action').textContent, /Check Base case/);
+	assert.match(document.querySelector('.home-desk-action').textContent, /Start the check/, 'a short key: the heading carries the name');
 	assert.deepEqual(texts(document, '.home-desk-row-title'), ['Counts', 'Hit rate'], 'two more, longest waiting first');
-	assert.ok(texts(document, '.home-desk-waiting button').includes('See all 4'));
-	assert.deepEqual(texts(document, '.home-desk-map-title'), ['Recursion', 'Base rates'], 'the map worked on last comes first');
-	assert.deepEqual(texts(document, '.home-desk-map-due'), ['1 ready', '3 ready']);
+	assert.deepEqual(texts(document, '.home-desk-row-map'), ['Base rates · Ready since Friday', 'Base rates · Ready since yesterday']);
+	assert.ok(texts(document, '.home-desk-waiting button').includes('See all 4'), 'the count shows once');
+	assert.deepEqual(texts(document, '.home-desk-map-title'), ['Base rates'], 'the lead map is not listed again');
+	assert.deepEqual(texts(document, '.home-desk-map-due'), ['Ready to check']);
 });
 
-test('a room with no goal words shows no question, and a short list shows no "See all"', () => {
+test('a room with no goal words shows no question; one map shows no other maps and no "See all"', () => {
 	const document = render([map('Mine', { due: [due('Loops', '2026-12-13T08:00:00.000Z')] })]);
-	assert.equal(document.querySelector('h1').textContent, 'One room is ready to check.');
 	assert.equal(document.querySelector('.home-desk-eyebrow').textContent, 'Mine · Ready today');
 	assert.equal(document.querySelector('.home-desk-question'), null);
 	assert.equal(document.querySelector('.home-desk-waiting'), null);
+	assert.equal(document.querySelector('.home-desk-maps'), null);
 });
 
-test('nothing due: the map last worked on takes the top card, and a fresh map names where to begin', () => {
+test('nothing due: the latest map with a room open leads, with one key into that room', () => {
+	const next = { id: 'a', title: 'Call stack', canDo: 'Trace the calls a recursion makes' };
 	const document = render([
-		map('Older', { lastActiveAt: '2026-12-01T00:00:00.000Z' }),
-		map('Fresh', { lastActiveAt: '2026-12-12T00:00:00.000Z', start: { id: 'a', title: 'Base case', canDo: 'Name it' } }),
+		map('Older', { lastActiveAt: '2026-12-01T00:00:00.000Z', next }),
+		map('Waiting', { lastActiveAt: '2026-12-12T00:00:00.000Z', nextCheckAt: '2026-12-14T12:00:00.000Z' }),
 	]);
 	assert.equal(document.querySelector('h1').textContent, 'Pick up where you left off.');
-	assert.equal(document.querySelector('.home-desk-room').textContent, 'Fresh');
-	assert.equal(document.querySelector('.home-desk-question').textContent, 'Begin with Base case.');
-	assert.equal(document.querySelector('.home-desk-action').textContent, 'Open the map');
-	assert.equal(document.querySelectorAll('.home-desk-map-due').length, 0, 'no count where nothing waits');
+	assert.equal(document.querySelector('.home-desk-eyebrow').textContent, 'Older · 2 rooms');
+	assert.equal(document.querySelector('.home-desk-room').textContent, 'Call stack');
+	assert.equal(document.querySelector('.home-desk-question').textContent, 'Can you trace the calls a recursion makes?');
+	assert.match(document.querySelector('.home-desk-action').textContent, /Continue/);
+	assert.deepEqual(texts(document, '.home-desk-map-title'), ['Waiting']);
+	assert.equal(document.querySelectorAll('.home-desk-map-due').length, 0, 'no marker where nothing waits');
+	const fresh = render([map('Fresh', { start: next, next })]);
+	assert.match(fresh.querySelector('.home-desk-action').textContent, /Start the room/, 'a map not begun yet starts its room');
+});
+
+test('nothing due and no room open: the card says when the next check opens, or that the map is cleared', () => {
+	const waiting = render([map('Waiting', { nextCheckAt: '2026-12-14T12:00:00.000Z' })]);
+	assert.equal(waiting.querySelector('h1').textContent, 'Nothing to do right now.');
+	assert.equal(waiting.querySelector('.home-desk-question').textContent, 'Your next check opens tomorrow.');
+	assert.equal(waiting.querySelector('.home-desk-action').textContent, 'Open the map');
+	assert.equal(render([map('Done', { cleared: 2 })]).querySelector('.home-desk-question').textContent, 'Every room on this map is cleared.');
 });

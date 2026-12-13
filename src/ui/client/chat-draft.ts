@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { dueRooms, practiceOpener, type MapView } from '../../learning/skill-map-view.ts';
+import { dueRooms, practiceOpener, practiceOpenerFor, type MapListing, type MapView } from '../../learning/skill-map-view.ts';
 
 const signInReturnKey = 'socratink-sign-in-return';
 
@@ -84,6 +84,13 @@ function seedChatDraft(conversationId: string, text: string) {
 export function seedDueCheck(id: string, roomTitle: string) {
 	markRoomStart(id, { roomTitle, canDo: '' });
 	seedChatDraft(id, 'Ask me a question about this room.');
+}
+
+/** Home desk's Continue: the map's next room as the map page would open it. A map with no answers yet opens on the
+ * room itself, as "Begin with" does; otherwise the learner's opener waits in the composer, as Practice leaves it. */
+export function seedNextRoom(id: string, map: Pick<MapListing, 'title' | 'start'>, room: NonNullable<MapListing['next']>) {
+	if (map.start) markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
+	else seedChatDraft(id, practiceOpenerFor(map.title, room));
 }
 
 /** Keep a due room on screen while its opening loads, without seeding the goal or an answer. */

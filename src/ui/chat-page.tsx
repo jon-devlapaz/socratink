@@ -18,7 +18,7 @@ import { namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { mapNews, type MapListing, type MapNews, type MapView } from '../learning/skill-map-view.ts';
-import { markRoomStart, seedDueCheck, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
+import { markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { randomId } from './client/random-id.ts';
@@ -76,6 +76,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	// The learner's maps in use, for Home's desk; empty for a first visit, so Home shows the library alone.
 	const [deskMaps, setDeskMaps] = useState<MapListing[]>([]);
+	// Under the desk, "Start something new" leaves out the library maps the learner already has, unless none would be left.
+	const owned = new Set(deskMaps.map((listing) => listing.library));
+	const unowned = library.filter((entry) => !owned.has(entry.id));
+	const newLibrary = unowned.length > 0 ? unowned : library;
 	const brand = useRef<HTMLButtonElement>(null);
 	const menuTrigger = useRef<HTMLButtonElement>(null);
 	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
@@ -193,8 +197,16 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		seedDueCheck(next, room.title);
 		return session.switchConversation(next);
 	};
-	const openListedMap = (id: string, roomId?: string) => {
-		setListedMap({ id, offeredRoomId: roomId });
+	/** Home desk's Continue: work on the map's next room in a new conversation, as the map page's Practice starts it. */
+	const continueMap = async (listing: MapListing) => {
+		if (!session || !listing.next) return false;
+		const next = namespacedConversationId(session.user.userId, randomId());
+		try { await linkSkillMap(next, listing.id, listing.next.id); } catch { return false; }
+		seedNextRoom(next, listing, listing.next);
+		return session.switchConversation(next);
+	};
+	const openListedMap = (id: string) => {
+		setListedMap({ id });
 		openDialog('map');
 	};
 	/** "Begin with" a room: the learner's copy of the curated map and a new conversation at that room,
@@ -322,8 +334,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<ConversationLayout {...content}
-						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} userId={session.user.userId} onBegin={begin}
-							desk={deskMaps.length > 0 ? <HomeDesk maps={deskMaps} now={Date.now()} onCheck={checkRoom} onOpen={openListedMap}
+						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin}
+							desk={deskMaps.length > 0 ? <HomeDesk maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
 				</OpenSkillMap.Provider>
 			</div>
