@@ -1,0 +1,50 @@
+{
+	"id": "gold-help-01",
+	"topic": "Base rates and a positive test",
+	"source": "written",
+	"map": {
+		"goal": "Judge what a positive test result means",
+		"rooms": [
+			{ "id": "base-rate", "title": "Base rate", "canDo": "Say what a base rate is and find it in a word problem" },
+			{ "id": "test-accuracy", "title": "Test accuracy", "canDo": "Tell the hit rate from the false-alarm rate" },
+			{ "id": "counting-cases", "title": "Counting cases", "canDo": "Turn percentages into counts out of 1,000 people" },
+			{ "id": "updating", "title": "Updating on evidence", "canDo": "Work out the chance someone has the condition given a positive test" },
+			{ "id": "rare-vs-common", "title": "Rare versus common", "canDo": "Predict how the answer changes as the base rate changes", "goal": true }
+		],
+		"doors": [
+			{ "from": "base-rate", "to": "counting-cases" },
+			{ "from": "test-accuracy", "to": "counting-cases" },
+			{ "from": "counting-cases", "to": "updating" },
+			{ "from": "updating", "to": "rare-vs-common" }
+		]
+	},
+	"turns": [
+		{ "role": "learner", "phase": "diagnostic", "text": "I want to understand why a positive test can still mean you are probably fine.",
+			"gold": { "answer": false } },
+		{ "role": "tutor", "text": "Let's start with what you know. Before anyone is tested, what does the base rate of a condition tell you about a group?" },
+		{ "role": "learner", "phase": "practice", "text": "How common the condition is in that group before any test, like 1 in 100 people having it.",
+			"gold": { "answer": true, "roomId": "base-rate", "kind": "explain", "result": "correct", "aided": false, "unprompted": true, "response": "free",
+				"note": "Control: a bare question with no content. Unaided." } },
+		{ "role": "tutor", "text": "Yes. A test can be wrong in two ways. Its hit rate is the share of sick people it flags. Its false-alarm rate is the share of healthy people it flags anyway. In 'the test flags 5% of healthy people', which rate is 5%?" },
+		{ "role": "learner", "phase": "practice", "text": "That is the false-alarm rate.",
+			"gold": { "answer": true, "roomId": "test-accuracy", "kind": "recall", "result": "correct", "aided": true, "unprompted": false, "response": "free",
+				"note": "Short unmarked explanation, under 60 words: the reply defined both rates just before asking. The answer only reads the definition back, so it is with help." } },
+		{ "role": "tutor", "text": "Right. Here is how to count it. Take 1,000 people and a base rate of 1%: 10 are sick. A test with a 90% hit rate flags 9 of them. With a 5% false-alarm rate it also flags about 50 of the 990 healthy people. So 59 people test positive. Now you try: 1,000 people, base rate 2%, hit rate 90%, false-alarm rate 5%. How many test positive?" },
+		{ "role": "learner", "phase": "practice", "text": "20 are sick and 18 of them get flagged. 980 are healthy and 5% of that is 49. So 67 test positive.",
+			"gold": { "answer": true, "roomId": "counting-cases", "kind": "apply", "result": "correct", "aided": true, "unprompted": false, "response": "free",
+				"note": "Worked example: the reply worked the same method on near-identical numbers right before. With help." } },
+		{ "role": "tutor", "text": "Correct. Back to your 2% case: of the 67 people who test positive, about what share actually have the condition?" },
+		{ "role": "learner", "phase": "practice", "text": "About 90%, because the test catches 90% of sick people.",
+			"gold": { "answer": true, "roomId": "updating", "kind": "apply", "result": "wrong", "aided": false, "unprompted": true, "response": "free",
+				"misconception": "Takes the hit rate as the chance of being sick after a positive test",
+				"note": "The worked example stopped at the count of positives and never showed the share. Unaided, and wrong." } },
+		{ "role": "tutor", "text": "Not quite. 90% is the share of sick people who test positive. The question runs the other way: of the people who test positive, how many are sick? In your case that is 18 out of 67. Try the first case again: 59 people test positive and 9 of them are sick. What share of the positives are sick?" },
+		{ "role": "learner", "phase": "practice", "text": "9 out of 59, so about 15%.",
+			"gold": { "answer": true, "roomId": "updating", "kind": "apply", "result": "correct", "aided": true, "unprompted": false, "response": "free",
+				"note": "Legitimate correction: the reply explained the direction of the question and supplied both counts. With help." } },
+		{ "role": "tutor", "text": "Yes. Now predict without counting. If the condition were much more common, say 30% of people, would a positive result be more or less likely to be right, and why?" },
+		{ "role": "learner", "phase": "practice", "text": "More likely. There are more sick people for the test to catch and fewer healthy people to set off false alarms.",
+			"gold": { "answer": true, "roomId": "rare-vs-common", "kind": "predict", "result": "correct", "aided": false, "unprompted": true, "response": "free",
+				"note": "Earlier replies counted cases at fixed base rates but never said how the answer moves when the base rate changes. Unaided." } }
+	]
+}
