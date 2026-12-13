@@ -21,7 +21,7 @@ type RoomView = {
 	visited: boolean;
 	helped: boolean;
 	/** Every help in the room was its assigned reading, so the map says "After the reading". */
-	helpWasReading?: true;
+	helpWasReading?: boolean;
 	title?: string;
 	canDo?: string;
 	marks?: Mark[];
