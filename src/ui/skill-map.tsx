@@ -287,7 +287,7 @@ function drawOrder<T extends { kind: string }>(doors: T[]): T[] {
 export function roomLabel(room: Room, due = false): string {
 	const state = room.here && room.state === 'later' ? undefined : stateLabel[room.state].toLowerCase();
 	return [room.title, due ? 'ready to check' : undefined, room.here ? 'you are here' : undefined, room.goal ? 'goal' : undefined, state,
-		room.marks === undefined ? undefined : evidenceSentence(room.marks).toLowerCase().replace(/\.$/u, ''), room.helped ? room.helpWasReading ? 'after the reading' : 'had help' : undefined]
+		room.marks === undefined ? undefined : evidenceSentence(room.marks, room.helpWasReading).toLowerCase().replace(/\.$/u, ''), room.helped && !room.helpWasReading ? 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }
 
@@ -321,7 +321,7 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 								{marks.map((mark, index) => <span key={index} data-mark={mark} style={{ animationDelay: `${index * 60}ms` }} />)}
 							</span>
 						)}
-						<span>{marks.length ? evidenceCounts(marks) : 'None yet'}
+						<span>{marks.length ? evidenceCounts(marks, room.helpWasReading) : 'None yet'}
 							{room.lastTried && marks.length > 0 && <span className="skill-map-quiet"> · last {usedLabel(room.lastTried)}</span>}</span>
 					</dd>
 				</div>

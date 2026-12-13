@@ -375,6 +375,19 @@ test('map news names a fresh answer mark, or a cleared room, on its room', () =>
 	assert.deepEqual(mapNews(before, both), { roomId: 'call-stack', text: 'Cleared' });
 });
 
+test('a room whose only help was its reading says "after the reading" in its counts and its news', () => {
+	const read = (answers) => checksFor(answers).map((check) => check.aided ? { ...check, helpFrom: 'reading' } : check);
+	const before = mapView(map, read([{ roomId: 'base-case' }]));
+	const after = mapView(map, read([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
+	assert.equal(room(after, 'call-stack').helpWasReading, true);
+	assert.equal(evidenceSentence(room(after, 'call-stack').marks, true), '1 answer: 1 after the reading.');
+	assert.deepEqual(mapNews(before, after), { roomId: 'call-stack', text: 'Last answer: after the reading' });
+	// Any other help in the room, such as a lesson, keeps "with help".
+	const lesson = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
+	assert.equal(room(lesson, 'call-stack').helpWasReading, undefined);
+	assert.deepEqual(mapNews(before, lesson), { roomId: 'call-stack', text: 'Last answer: with help' });
+});
+
 test('a map with no answers yet names its first open room to start in, and stops once the learner answers', () => {
 	const base = map.rooms.find((each) => each.id === 'base-case');
 	assert.deepEqual(listingOf(mapView(map, []), 0).start, { id: 'base-case', title: base.title, canDo: base.canDo });
