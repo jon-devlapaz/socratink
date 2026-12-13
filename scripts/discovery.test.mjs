@@ -358,13 +358,13 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 
 	await answer.fill('It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.');
 	await send.click();
-	// During the hold the answered question leaves and the field takes no words: none land on the next question.
-	await expect(page.locator('.discovery-question')).toHaveAttribute('data-leaving', 'true');
+	// During the hold the answered question stays, dimmed, and the field takes no words: none land on the next question.
+	await expect(page.locator('.discovery-question')).toHaveAttribute('data-checking', 'true');
 	await expect(answer).toBeFocused();
 	await page.keyboard.type('late words');
 	await expect(page.getByText('“It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.”')).toBeVisible();
 	await expect(page.getByText(/factorial of 5/)).toBeVisible();
-	await expect(page.locator('.discovery-question')).not.toHaveAttribute('data-leaving');
+	await expect(page.locator('.discovery-question')).not.toHaveAttribute('data-checking');
 	await expect(answer).toHaveValue('');
 	await expect(answer).toBeEditable();
 	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'near', 'clear']);
@@ -606,6 +606,42 @@ test('History opens as a page on paper: a fade with no zoom and no dark overlay'
 	await expect(dialog).toBeVisible();
 	assert.equal(await dialog.evaluate((node) => getComputedStyle(node).getPropertyValue('--tw-enter-scale').trim()), '1');
 	assert.equal(await page.locator('[data-slot="dialog-overlay"]').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
+});
+
+test('while an answer is checked, its question and the answer stay on screen with one quiet line', async (t) => {
+	// Phone audit, 2026-12-12: during the hold the question vanished and the field emptied, so a learner
+	// looking at the foot of a phone saw a blank box and a dashed key, with no sign the answer was being read.
+	let release;
+	const graded = new Promise((resolve) => { release = resolve; });
+	const { page } = await openApp(t, { grade: async () => { await graded; return { json: { mark: 'solid' } }; } });
+	t.after(() => release());
+	await openTopic(page, /How can a function solve a problem/);
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	const answer = page.getByRole('textbox', { name: 'Your answer' });
+	const said = 'It checks for n == 0 and stops there.';
+	await answer.fill(said);
+	await page.getByRole('button', { name: 'Send answer' }).click();
+	const question = page.locator('.discovery-question');
+	await expect(page.getByText('Checking your answer', { exact: true })).toBeVisible();
+	await expect(question).toHaveText(/What must it check first/);
+	await expect.poll(() => question.evaluate((element) => Number(getComputedStyle(element).opacity))).toBeGreaterThanOrEqual(0.4);
+	assert.equal(await question.evaluate((element) => getComputedStyle(element).filter), 'none', 'no blurred words');
+	await expect(answer).toHaveValue(said);
+	await expect(answer).not.toBeEditable();
+	// After the hold the next question takes the field, empty, and the line goes.
+	await expect(page.getByText(/factorial of 5/)).toBeVisible();
+	await expect(answer).toHaveValue('');
+	await expect(answer).toBeEditable();
+	await expect(page.getByText('Checking your answer', { exact: true })).toBeHidden();
+
+	// Back during the hold leaves no sent answer waiting in the field for the next question.
+	await answer.fill('5! is 5 times 4!.');
+	await page.getByRole('button', { name: 'Send answer' }).click();
+	await expect(page.getByText('Checking your answer', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Back' }).click();
+	await page.getByRole('button', { name: 'Carry on' }).click();
+	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
+	await expect(answer).toHaveValue('');
 });
 
 test('on a phone, long answers never push the next writing field off the screen', async (t) => {

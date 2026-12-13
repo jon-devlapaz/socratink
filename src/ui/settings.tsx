@@ -139,7 +139,7 @@ function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 
 				<span className="settings-label">{registered ? 'Signed in' : 'Guest'}</span>
 				<Button asChild variant="secondary">
 					<a id="auth-link" className="settings-account" href={registered ? '/api/session/logout' : '/login.html'}
-						onClick={registered ? undefined : keepDraftsForSignIn}>
+						onClick={registered ? undefined : () => keepDraftsForSignIn('settings')}>
 						<span id="auth-link-label">{registered ? 'Sign out' : 'Sign in'}</span>
 					</a>
 				</Button>

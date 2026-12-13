@@ -1,5 +1,5 @@
-/* The learner's skill map (#290 slice 2): paper and ink, hairline doors, teal for a door
- * the learner can walk through, ochre for help. States differ by fill, outline and dash,
+/* The learner's skill map (#290 slice 2): paper and ink, hairline doors, ink for a door
+ * the learner can walk through, teal only for a room ready to check, ochre for help. States differ by fill, outline and dash,
  * never by colour alone. */
 
 #skill-map-dialog {
@@ -85,7 +85,7 @@
 .skill-map-switch-map:focus-visible {
 	outline: 2px solid var(--ink);
 	outline-offset: 3px;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 }
 
 /* The other maps, on their own row under the head: a hairline list, quiet beside the map itself. */
@@ -245,8 +245,9 @@
 	stroke-width: 2;
 }
 
+/* An open door is lighter than the trail you walked, so the two read apart without colour. */
 .skill-map-door.is-open {
-	stroke: var(--accent);
+	stroke: color-mix(in srgb, var(--ink) 55%, transparent);
 	stroke-width: 2;
 }
 
@@ -272,7 +273,7 @@
 	min-width: 44px;
 	padding: 0 0.25rem 0.25rem;
 	border: 0;
-	border-radius: 0.75rem;
+	border-radius: var(--radius-card);
 	background: transparent;
 	color: inherit;
 	font: inherit;
@@ -321,7 +322,7 @@
 }
 
 [data-room='open'] .skill-map-node {
-	border: 2px solid var(--accent);
+	border: 2px solid var(--ink);
 }
 
 [data-room='fogged'] .skill-map-node {
@@ -376,12 +377,12 @@
 	overflow-wrap: anywhere;
 	/* Doors run behind the names, never through them. */
 	padding: 0 0.3rem;
-	border-radius: 0.3rem;
+	border-radius: var(--radius-sm);
 	background: var(--paper);
 }
 
 [data-room='open'] .skill-map-label {
-	color: var(--accent);
+	color: var(--ink);
 	font-weight: 500;
 }
 
@@ -442,7 +443,10 @@
 	font-size: 0.85rem;
 }
 
-.skill-map-details[data-room='open'] .skill-map-kicker,
+.skill-map-details[data-room='open'] .skill-map-kicker {
+	color: var(--ink);
+}
+
 .skill-map-kicker[data-due] {
 	color: var(--accent);
 }
@@ -574,7 +578,7 @@
 	margin: 0;
 	padding: 0.85rem 1rem;
 	background: var(--paper-2);
-	border-radius: 6px;
+	border-radius: var(--radius-sm);
 }
 
 .skill-map-said figcaption {
@@ -654,16 +658,16 @@
 	background: var(--ink);
 }
 
-/* A map the learner has not opened: a fine teal ring around the ink dot, and the Map orb in the menu.
- * Teal marks only what the learner must find; the ring settles in once and never pulses. */
+/* A map the learner has not opened: a fine ink ring around the ink dot, and the Map orb in the menu.
+ * The ring (shape, not colour) settles in once and never pulses; teal stays for due rooms and focus. */
 .brand-mark[data-new-map] {
-	box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px var(--accent);
+	box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px var(--ink);
 	animation: map-ring-in 240ms var(--ease-out) both;
 }
 
 #map-trigger[data-new-map] > svg {
-	color: var(--accent);
-	box-shadow: inset 0 0 0 1.5px var(--accent);
+	color: var(--ink);
+	box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 
 @keyframes map-ring-in {

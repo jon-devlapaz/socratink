@@ -1,3 +1,4 @@
+import { helpedFor } from './help.ts';
 import { latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
 import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
 
@@ -80,7 +81,7 @@ function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[]): J
 
 /** An answer with no help the grader or code saw. Placements are the drafter's guess from an opener, not an answer. */
 function unhelped(check: Check): boolean {
-	return !check.aided && !check.seenHelp && !check.dontKnow && check.kind !== 'placement';
+	return !helpedFor('journalEvidence', check) && !check.dontKnow && check.kind !== 'placement';
 }
 
 function shareOf(checks: readonly Check[], spoken: ReadonlyMap<string, LearnerWords>): string | undefined {

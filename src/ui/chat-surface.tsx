@@ -115,9 +115,20 @@ export function mountChatSurface(options: Readonly<{
 	const mark = roomStart(conversation.id);
 	let opening: Opening | 'none' | 'failed' | undefined;
 	const roomShown = () => typeof opening === 'object' ? opening : opening === 'none' ? undefined : mark;
+	// A short room rests on the composer, so a room shown before its lesson and question would grow upward
+	// when they come: the title jumped 465px on a phone reload (prod, 2026-12-13). Wait for the question, so
+	// the room paints once, where it stays. A slow server shows the room as it is after a moment.
+	let roomWaited = false;
+	const roomWaitMs = 1500;
 	async function loadOpening() {
 		opening = undefined;
+		if (!roomWaited) window.setTimeout(() => {
+			if (roomWaited) return;
+			roomWaited = true;
+			void paint('restore');
+		}, roomWaitMs);
 		opening = await fetchOpening(conversation.id);
+		roomWaited = true;
 		void paint('restore');
 	}
 	const cardDraft = openQuestionDraft(conversation.id);
@@ -274,7 +285,8 @@ export function mountChatSurface(options: Readonly<{
 			const loaded = typeof opening === 'object' ? opening : undefined;
 			// The opening stays in view, with its question, until the tutor's first reply lands.
 			const opensRoom = room && !turns.some((turn) => turn.role === 'Assistant');
-			const openingView = room && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
+			const waiting = opening === undefined && !roomWaited && turns.length === 0;
+			const openingView = room && !waiting && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
 				earlier={!opensRoom} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
 			history = room && !opensRoom ? [openingView, ...steps] : steps;
 			const hint = offersHint(turns) && !composerClosed();
@@ -302,7 +314,9 @@ export function mountChatSurface(options: Readonly<{
 			if (kind === 'new-turn' || kind === 'hold') hasEntered = true;
 			document.body.classList.toggle('encounter-active', turns.length > 1);
 			const nothingSaidYet = current.length === 0 && requestState.kind === 'idle';
-			document.body.classList.toggle('conversation-empty', nothingSaidYet && !room);
+			const empty = nothingSaidYet && !room;
+			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
+			document.body.classList.toggle('conversation-empty', empty);
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
 			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? 'Ask for a check' : 'Your answer')
 				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
@@ -598,6 +612,14 @@ function isQuietToolStreamEvent(
 		return true;
 	}
 	return Boolean(event.toolCallId && quietToolIds.has(event.toolCallId));
+}
+
+/** Home and a conversation keep the composer at different heights. Switching between them snaps the stage's
+ * bottom, so a reopened room paints where it stays: the ease meant for a growing composer slid the conversation
+ * up to 135px as a room reopened (phone recheck, 2026-12-12). */
+function snapStageBottom() {
+	document.body.classList.add('stage-snap');
+	requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('stage-snap')));
 }
 
 function queryChatSurface() {

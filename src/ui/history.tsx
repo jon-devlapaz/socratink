@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { ConversationSummary } from '../config/conversations.ts';
+import { keepDraftsForSignIn } from './client/chat-draft.ts';
 import { fetchConversations } from './client/conversation-list.ts';
 
 const legacyHistoryKeyPrefix = 'socratink-chat-history';
@@ -142,7 +143,7 @@ function HistoryList({
 						</Button>
 						{!registered && (
 							<p id="history-guest" className="history-note">
-								<Button asChild variant="link"><a href="/login.html">Sign in</a></Button> to keep your History across devices.
+								<Button asChild variant="link"><a href="/login.html" onClick={() => keepDraftsForSignIn('history')}>Sign in</a></Button> to keep your History across devices.
 							</p>
 						)}
 					</>
