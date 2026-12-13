@@ -379,27 +379,6 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	text-align: right;
 }
 
-.thinking-bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.75rem;
-}
-
-.thinking-bar .thinking-cancel {
-	margin-left: auto;
-}
-
-.thinking-cancel {
-	margin: 0;
-}
-
-.thinking-cancel-icon {
-	display: block;
-	width: 1rem;
-	height: 1rem;
-}
-
 .thinking-label {
 	margin: 0;
 	color: var(--quiet);

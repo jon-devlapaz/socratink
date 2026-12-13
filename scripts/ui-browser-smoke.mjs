@@ -767,6 +767,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.goto(origin);
 		await send(page, 'Stop this reply');
 		await page.locator('.turn.pending').waitFor();
+		// Stop takes the Send key's place while a reply runs, where the thumb already is.
+		await expect(page.locator('.composer-send').getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+		await expect(page.locator('.composer-send button[type="submit"]')).toBeHidden();
+		await expect(page.locator('#active-turn .turn.pending > button')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 		await page.getByText('You stopped this reply.', { exact: true }).waitFor();
 		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -775,6 +779,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		assert.equal(fixture.aborts, 1);
 		assert.deepEqual(fixture.abortBodies, [{ submissionId: 'browser-submission-1' }], 'Cancel names the reply it stops');
 		assert.deepEqual(fixture.sent, ['Stop this reply']);
+		await expect(page.locator('.composer-send button[type="submit"]')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
 	});
 
 	await check('stored-model-preference-is-ignored', async (page, fixture) => {

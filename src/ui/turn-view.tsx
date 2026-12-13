@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import type { QuestionnaireAnswer } from '../questionnaire.ts';
 import { compactMarkdownText } from './chat-markdown-parse.ts';
@@ -108,16 +109,18 @@ export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTu
 		return () => window.clearTimeout(timeout);
 	}, [waitingForText]);
 	// One plain status line. No shimmer and no toggle: there are no reasoning steps to open.
+	// Stop takes the Send key's place while the reply runs (the composer is locked then), so it sits where the
+	// learner's thumb already is.
+	const stop = <Button size="icon" className="composer-stop" type="button" disabled={cancelDisabled}
+		aria-label={cancelDisabled ? 'Canceling' : 'Cancel'} onClick={onCancel}>
+		<svg className="composer-stop-icon" viewBox="0 0 16 16" aria-hidden="true">
+			<rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
+		</svg>
+	</Button>;
+	const sendSlot = typeof document === 'undefined' ? null : document.querySelector('#chat .composer-send');
 	return <div className="turn pending" role="status" aria-live="polite" aria-label="Waiting for Socratink">
-		<div className="thinking-bar">
-			<p className="thinking-label"><span className="thinking-dots" aria-hidden="true">•••</span>Thinking</p>
-			<Button variant="ghost" size="icon" className="thinking-cancel" type="button" disabled={cancelDisabled}
-				aria-label={cancelDisabled ? 'Canceling' : 'Cancel'} onClick={onCancel}>
-				<svg className="thinking-cancel-icon" viewBox="0 0 16 16" aria-hidden="true">
-					<rect x="5" y="5" width="6" height="6" rx="1" fill="currentColor" />
-				</svg>
-			</Button>
-		</div>
+		<p className="thinking-label"><span className="thinking-dots" aria-hidden="true">•••</span>Thinking</p>
+		{sendSlot ? createPortal(stop, sendSlot) : stop}
 		<p className="pending-latency" hidden={!delayed || !waitingForText}>Taking longer than usual.</p>
 		<Markdown text={view.markdown} reveal={view.reveal} streaming />
 		<ToolList calls={tools} />

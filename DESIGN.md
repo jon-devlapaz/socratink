@@ -62,7 +62,8 @@ Give the writing field a paper fill and a hairline edge. A button is a pill
 of liquid glass, tinted with its own fill: it swells under the pointer and
 bends on a press. Use ink for the one forward action, a paper-tinted pill for
 a second way on, and pencil (an underlined word, no glass) for skip, back and
-tools. Send is an ink pill; empty, it is a dashed cut line. A disabled key is
+tools. Send is an ink pill; empty, it is a dashed cut line. While a reply runs, an ink
+Stop key takes Send's place. A disabled key is
 a cut line, and a selected one stays pressed. An answer is a bubble on an
 answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
 press that counts as help (Hint, “See it”) is lettered in ochre. For the
