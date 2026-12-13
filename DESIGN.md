@@ -79,6 +79,7 @@ glass on badges, cards or help. Keys are always tinted, never clear.
 [Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
 
 Give each thing one name everywhere: the menu, the map and the page title.
+The wordmark goes Home, and the menu opens from its own key beside Settings.
 The learner's answers are Your words, and the shelf of maps is Your maps.
 Every sheet closes with Done in its header. A form's own Close, beside Send,
 stays.
