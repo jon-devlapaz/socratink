@@ -98,7 +98,8 @@ function watchFrames() {
 			first ??= now;
 			frames.push({
 				question: box.top,
-				header: document.querySelector('header')?.getBoundingClientRect().bottom ?? null,
+				// The header row, not the header: the header's own box grows when the map strip mounts inside it.
+				header: document.querySelector('.app-header-row')?.getBoundingClientRect().bottom ?? null,
 				strip: top('.map-strip'),
 				turn: top('#active-turn'),
 				scroll: document.querySelector('.active-scroll')?.scrollTop ?? null,
