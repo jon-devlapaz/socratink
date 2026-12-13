@@ -93,6 +93,7 @@ function watchFrames() {
 			if (walker.currentNode.textContent.includes('Which call returns first')) { question = walker.currentNode.parentElement; break; }
 		}
 		const box = question?.getBoundingClientRect();
+		const stage = document.querySelector('.stage');
 		if (box && box.height > 0) {
 			first ??= now;
 			frames.push({
@@ -101,6 +102,13 @@ function watchFrames() {
 				strip: top('.map-strip'),
 				turn: top('#active-turn'),
 				scroll: document.querySelector('.active-scroll')?.scrollTop ?? null,
+				node: top('.active-node'),
+				stage: top('.stage'),
+				padTop: stage ? Number.parseFloat(getComputedStyle(stage).paddingTop) : null,
+				padBottom: stage ? Number.parseFloat(getComputedStyle(stage).paddingBottom) : null,
+				earlier: document.querySelector('#messages')?.getBoundingClientRect().height ?? null,
+				canvas: document.querySelector('.app-canvas') ? getComputedStyle(document.querySelector('.app-canvas')).transform : null,
+				page: document.scrollingElement?.scrollTop ?? null,
 			});
 		}
 		if (first === undefined || now - first < 1500) requestAnimationFrame(look);
@@ -114,8 +122,8 @@ function spread(frames, key) {
 }
 
 function describe(frames) {
-	return ['question', 'turn', 'header', 'strip', 'scroll']
-		.map((key) => `${key} ${frames.map((frame) => (frame[key] === null ? '-' : Math.round(frame[key]))).filter((v, i, all) => v !== all[i - 1]).join('>')}`)
+	return ['question', 'turn', 'node', 'stage', 'padTop', 'padBottom', 'earlier', 'header', 'strip', 'scroll', 'page', 'canvas']
+		.map((key) => `${key} ${frames.map((frame) => (frame[key] === null ? '-' : typeof frame[key] === 'number' ? Math.round(frame[key]) : frame[key])).filter((v, i, all) => v !== all[i - 1]).join('>')}`)
 		.join('; ');
 }
 
