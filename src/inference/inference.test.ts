@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { appConfig } from '../config/app.config.ts';
 import type { ChatModel } from '../config/chat-model.ts';
 import type { EngineOptions } from '../server/durable/contract.ts';
-import { createInference, InferenceUnavailableError, modelConfig } from './index.ts';
+import { appInference, createInference, InferenceUnavailableError, modelConfig } from './index.ts';
 import { resolveBaselineModel, resolveChatModel } from './operator.ts';
 
 const local: ChatModel = {
@@ -138,5 +138,18 @@ describe('two tutors side by side', () => {
 	it('with no baseline, tutor "b" is the one tutor there is', async () => {
 		const single = createInference({ operator: () => resolveChatModel(hosted), baseline: () => resolveBaselineModel(hosted) });
 		assert.equal((await single.selection('b')).modelId, appConfig.vercelAiGatewayModelId);
+	});
+});
+
+describe('the app route (#261)', () => {
+	it('sends learner text only to the operator model, even when a request asks for tutor "b"', async () => {
+		const environment = { VERCEL: '1', AI_GATEWAY_API_KEY: 'gateway-synthetic', SOCRATINK_TUTOR_MODEL: 'gpt-6.2-sol', JON_LOCAL_API_KEY: 'openai-synthetic' };
+		const app = appInference(environment);
+		assert.equal(app.hasBaseline(), false);
+		const asked = await app.selection('b');
+		assert.deepEqual(asked, { provider: resolveChatModel(environment)!.providerId, modelId: 'gpt-6.2-sol' });
+		const stored = await app.resolveModel('learner:one', { provider: resolveChatModel(environment)!.providerId, modelId: appConfig.vercelAiGatewayModelId });
+		assert.equal(stored.modelId, 'gpt-6.2-sol');
+		assert.equal(stored.baseUrl, appConfig.openAiBaseUrl);
 	});
 });

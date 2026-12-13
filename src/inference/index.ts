@@ -1,6 +1,7 @@
 import type { ChatModel, Tutor } from '../config/chat-model.ts';
 import { appConfig } from '../config/app.config.ts';
 import { userIdFromConversationId } from '../config/session.ts';
+import { resolveChatModel, type ChatModelEnvironment } from './operator.ts';
 import type { ModelConfig, ModelSelection } from '../server/durable/contract.ts';
 
 type InferenceRoute = 'gateway' | 'openai' | 'anthropic' | 'local';
@@ -57,3 +58,9 @@ export function modelConfig(operator: ChatModel): ModelConfig {
 }
 
 export type Inference = ReturnType<typeof createInference>;
+
+/** The app's one tutor route: learner text reaches only the operator's model, also when a request asks
+ * for tutor "b" (Jon, 2026-12-13, #261). The baseline model stays for offline evals only. */
+export function appInference(environment: ChatModelEnvironment): Inference {
+	return createInference({ operator: () => resolveChatModel(environment) });
+}

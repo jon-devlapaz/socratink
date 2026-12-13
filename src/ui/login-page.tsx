@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { loadAuthProviders, loginErrorCopy, type AuthProviders } from './session.ts';
 import wordmark from './brand-wordmark.png';
+import { dataUseNote } from '../config/data-use.ts';
 
 export function LoginPage() {
 	const [providers, setProviders] = useState<AuthProviders>();
@@ -91,6 +92,7 @@ export function LoginPage() {
 								Socratink keeps only your email address from {providers.google && providers.github ? 'Google or GitHub' : providers.google ? 'Google' : 'GitHub'}, and can't post anything for you.
 							</p>
 						)}
+						<p className="login-privacy" id="data-use">{dataUseNote}</p>
 						<Button asChild variant="link" className="login-guest">
 							<a href="/">Keep going as a guest</a>
 						</Button>

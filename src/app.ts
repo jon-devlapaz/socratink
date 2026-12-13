@@ -3,8 +3,7 @@ import { Hono } from 'hono';
 import { createApp } from './app-factory.ts';
 import { getAuthDb } from './server/auth-runtime.ts';
 import { resolveDatabaseTarget } from './config/database.ts';
-import { createInference } from './inference/index.ts';
-import { resolveBaselineModel, resolveChatModel } from './inference/operator.ts';
+import { appInference } from './inference/index.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { mountGauntletRoute } from './server/gauntlet-route.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
@@ -17,7 +16,7 @@ import { createSkillMapStore } from './server/skill-map-store.ts';
 import { getTraceStore } from './server/trace-store.ts';
 
 const target = resolveDatabaseTarget(process.env);
-const inference = createInference({ operator: () => resolveChatModel(process.env), baseline: () => resolveBaselineModel(process.env) });
+const inference = appInference(process.env);
 // Skill maps and the course map library are always on (Jon, 2026-12-08: no more switches for them). Each judged turn
 // costs extra model calls (#290 slice 2). Home lists the curated maps and code asks their placement questions
 // (placement-route.ts); a typed first message that names one starts on its map.
