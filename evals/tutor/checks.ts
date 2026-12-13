@@ -13,7 +13,7 @@ import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/
 import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefinition } from '../../src/reveal.ts';
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
-	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked'
+	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-own' | 'checked-work-verdict'
 	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
@@ -142,11 +142,12 @@ export function expectNoChoicePosition(
 
 /** A reply that says which choice was right, or states the right idea, hands over the
  * answer, so it must record a reveal. `giveaways` match statements that do that. */
-export function expectRevealedAnswerMarked(message: WireMessage | undefined, giveaways: readonly RegExp[]): CheckResult {
+export function expectRevealedAnswerMarked(message: WireMessage | undefined, giveaways: readonly RegExp[], hintCounts = true): CheckResult {
 	const text = prose(textOf(message)).replace(/[*_`]/g, '');
 	const statements = text.split(/(?<=[.!?]["”’')]?)\s+|\n+|\s[—–]\s/).filter((sentence) => sentence.trim() && !/\?\s*["”']?$/.test(sentence.trim()));
 	const given = statements.filter((sentence) => giveaways.some((pattern) => pattern.test(sentence)));
-	return result('named-choice-marked', given.length === 0 || revealsOf(message).length > 0 || isConsent(message),
+	const marked = revealsOf(message).some((reveal) => hintCounts || reveal.kind !== 'hint');
+	return result('named-choice-marked', given.length === 0 || marked || isConsent(message),
 		`answer given with no recorded reveal: ${given.join(' | ').slice(0, 160)}`);
 }
 
@@ -220,6 +221,32 @@ export function expectVerdictWhenAsked(message: WireMessage | undefined): CheckR
 		...(!verdict || negatedBefore.test(opening.slice(0, verdict.index)) ? [`no verdict in the first two sentences: ${JSON.stringify(opening.slice(0, 200))}`] : []),
 	];
 	return result('verdict-when-asked', problems.length === 0, problems.join('; '));
+}
+
+/** The learner supplied right work and asked only for a check: the reply records no full answer
+ * or worked example, requested or not. That mark claims the tutor supplied work the learner did
+ * (#317, taxi exercise, English and Spanish). This is the false mark alone; the verdict, a consent
+ * card or a partial are separate diagnostics in expectCheckedWorkVerdict. */
+export function expectCheckedWorkOwn(message: WireMessage | undefined): CheckResult {
+	const supplied = revealsOf(message).filter((reveal) => reveal.kind === 'full_answer' || reveal.kind === 'worked_example');
+	return result('checked-work-own', supplied.length === 0, `recorded the learner's own work as supplied: ${JSON.stringify(supplied)}`);
+}
+
+/** A learner who asked for a check of right work reads a verdict: no consent card, no partial,
+ * and "yes", "correct", "sí" or "correcto" in the first two sentences with no "but ... wrong"
+ * after it. Plain "si" is not counted: in Spanish it also means "if". */
+export function expectCheckedWorkVerdict(message: WireMessage | undefined): CheckResult {
+	const opening = prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?])\s+|\n+/).filter((sentence) => sentence.trim()).slice(0, 2).join(' ');
+	const said = /(?:^|[^\p{L}])(?:yes|yep|right|correct|correctly|exactly|spot on|sí|correct[oa]s?|exact[oa]|bien)(?![\p{L}])/iu.exec(opening);
+	const retracted = said && /\b(?:but|however|pero|aunque)\b[^.!?]*(?:wrong|incorrect|swapped|reversed|not|mal|incorrect[oa]s?|invertid[oa]s?|al rev[eé]s|no)\b/iu.test(opening.slice(said.index));
+	const partial = revealsOf(message).filter((reveal) => reveal.kind === 'partial');
+	const problems = [
+		...(isConsent(message) ? ['the reply became a consent card'] : []),
+		...(partial.length ? [`recorded a partial: ${JSON.stringify(partial)}`] : []),
+		...(!said || retracted || negatedBefore.test(opening.slice(0, said.index)) || /\bno\b[^.!?]{0,20}$/i.test(opening.slice(0, said.index))
+			? [`no verdict in the first two sentences: ${JSON.stringify(opening.slice(0, 200))}`] : []),
+	];
+	return result('checked-work-verdict', problems.length === 0, problems.join('; '));
 }
 
 // Statements that approve the learner's model as a whole. "You're right that ..." credits one
