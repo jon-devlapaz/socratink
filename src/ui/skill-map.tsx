@@ -287,7 +287,7 @@ function drawOrder<T extends { kind: string }>(doors: T[]): T[] {
 export function roomLabel(room: Room, due = false): string {
 	const state = room.here && room.state === 'later' ? undefined : stateLabel[room.state].toLowerCase();
 	return [room.title, due ? 'ready to check' : undefined, room.here ? 'you are here' : undefined, room.goal ? 'goal' : undefined, state,
-		room.marks === undefined ? undefined : evidenceSentence(room.marks).toLowerCase().replace(/\.$/u, ''), room.helped ? 'had help' : undefined]
+		room.marks === undefined ? undefined : evidenceSentence(room.marks).toLowerCase().replace(/\.$/u, ''), room.helped ? room.helpWasReading ? 'after the reading' : 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }
 
@@ -352,7 +352,7 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 				{room.helped && (
 					<div>
 						<dt>Help</dt>
-						<dd className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />You had help here</dd>
+						<dd className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />{room.helpWasReading ? 'After the reading' : 'You had help here'}</dd>
 					</div>
 				)}
 				{after && (

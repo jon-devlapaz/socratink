@@ -4,6 +4,7 @@ import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { gradePlacement } from '../src/learning/placement.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { deriveMap, drawMap } from '../src/learning/skill-map.ts';
+import { mapView } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
 import { roomOpening, roomStartStep } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -124,6 +125,8 @@ test('the first answer in a begun room is graded against its opening, as help wh
 			const independent = room.toClear.steps.filter(({ step }) => step === 'own' || step === 'recall');
 			assert.deepEqual(independent.map(({ done }) => done), [!helped, !helped], roomId);
 			assert.equal(check.aided, helped);
+			assert.equal(check.helpFrom, helped ? 'lesson' : undefined, 'the check says the lesson was the help');
+			assert.equal(room.helpWasReading, false, 'a lesson is help, not a reading');
 		}
 		// Any other conversation's first message still answers nothing.
 		const other = `${owner}:plain`;
@@ -189,6 +192,11 @@ test('the answer under a reading is help; a later visit to the room shows no rea
 		const [check] = await store.checks(first, [owner]);
 		assert.equal(check.seenHelp, true, 'an answer from memory of the reading is help, not unaided work');
 		assert.equal(check.aided, true, 'the reading counts even when the opening move is ask');
+		assert.equal(check.helpFrom, 'reading');
+		const room = deriveMap(util.map, await store.mapChecks(utilHome, [owner]), []).rooms.find(({ id }) => id === 'rights-objection');
+		assert.deepEqual([room.helped, room.helpWasReading], [true, true], 'the map says "After the reading", not "You had help here"');
+		const view = mapView(util.map, await store.mapChecks(utilHome, [owner])).rooms.find(({ id }) => id === 'rights-objection');
+		assert.equal(view.helpWasReading, true);
 		assert.ok((await roomOpening(store, first)).reading, 'the room that showed it keeps showing it');
 		const later = `${owner}:util-2`;
 		await store.linkMap(later, utilHome, 'rights-objection');

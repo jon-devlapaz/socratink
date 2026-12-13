@@ -70,6 +70,9 @@ export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
 	 * Named by the grader, checked against the map by code. It ties the tutor's reveal to a room, so the
 	 * help window and "still helped" rules reach that room and not the room of whatever answer came next. */
 	helpRoomId?: string;
+	/** Code showed this answer's question under the room's assigned reading or written lesson (room-start.ts),
+	 * so the answer is aided. The map names a reading as such, so a learner who had no hint sees why. Absent on older checks. */
+	helpFrom?: 'reading' | 'lesson';
 };
 
 /** The grader prompt version and the model asked. Stamped by the server, never by the model. */
@@ -176,6 +179,8 @@ export type ToClear =
 type RoomState = {
 	id: string; title: string; canDo: string; goal: boolean;
 	level: Level; cleared: boolean; open: boolean; fogged: boolean; helped: boolean;
+	/** Every help in the room was an assigned reading shown above a room's first question. */
+	helpWasReading: boolean;
 	lastChecked?: string; openMisconception?: string; confidentError: boolean;
 	/** Absent once the room is cleared. */
 	toClear?: ToClear;
@@ -201,6 +206,8 @@ type Progress = {
 	/** The latest counting result of each final question, by the room it covers. */
 	finals: Map<string, boolean>;
 	helped: boolean;
+	/** Help that was not an assigned reading: a reveal, a hint, a lesson or a grader judgment. */
+	otherHelp: boolean;
 	lastChecked?: string;
 	misconception?: string;
 	confidentError: boolean;
@@ -211,10 +218,10 @@ type Progress = {
  * A later judgment of the same submission and room is a correction: it replaces the
  * earlier one, which stays stored. */
 export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: readonly RoomReveal[]): MapState {
-	const progress = new Map(map.rooms.map((room) => [room.id, {
-		level: 0, counted: [], finals: new Map(), confidentError: false,
-		helped: reveals.some((reveal) => reveal.roomId === room.id) || checks.some((check) => check.helpRoomId === room.id),
-	} as Progress]));
+	const progress = new Map(map.rooms.map((room) => {
+		const revealed = reveals.some((reveal) => reveal.roomId === room.id) || checks.some((check) => check.helpRoomId === room.id);
+		return [room.id, { level: 0, counted: [], finals: new Map(), confidentError: false, helped: revealed, otherHelp: revealed } as Progress];
+	}));
 	const goal = map.rooms.find((room) => room.goal)!.id;
 	const cleared = (id: string): boolean => {
 		const room = progress.get(id)!;
@@ -235,7 +242,10 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		if (!trail.some((visit) => visit.roomId === check.roomId)) trail.push({ roomId: check.roomId, early: check.early });
 		here = check.roomId;
 		const helped = helpedFor('roomCredit', check);
-		if (helped) room.helped = true;
+		if (helped) {
+			room.helped = true;
+			if (check.helpFrom !== 'reading') room.otherHelp = true;
+		}
 		noteMisconception(room, check);
 		const unhelped = !helped && check.kind !== 'placement' && !stillHelped(help, effective, check);
 		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
@@ -336,6 +346,7 @@ function noteMisconception(room: Progress, check: Check): void {
 function roomState(room: Room, progress: Progress, cleared: boolean, open: boolean, map: SkillMap): RoomState {
 	return { id: room.id, title: room.title, canDo: room.canDo, goal: room.goal === true,
 		level: progress.level, cleared, open, fogged: false, helped: progress.helped,
+		helpWasReading: progress.helped && !progress.otherHelp,
 		...(progress.lastChecked ? { lastChecked: progress.lastChecked } : {}),
 		...(progress.misconception ? { openMisconception: progress.misconception } : {}),
 		confidentError: progress.confidentError,
