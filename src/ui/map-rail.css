@@ -112,6 +112,7 @@
 	left: 6.5px;
 	top: 16px;
 	bottom: 2px;
+	/* side-line: the path between rooms, not a box edge */
 	border-left: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
 	transition: border-color 300ms var(--ease-out);
 }

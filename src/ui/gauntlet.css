@@ -228,7 +228,7 @@ body.gauntlet-page {
 .gauntlet-teach .gauntlet-teach-label {
 	margin: 0;
 	color: var(--tutor-help);
-	font-family: var(--font-mono);
+	font-family: var(--font-sans);
 	font-size: 0.78rem;
 	font-weight: 550;
 	line-height: 1.4;

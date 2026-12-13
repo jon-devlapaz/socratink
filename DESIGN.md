@@ -17,7 +17,8 @@ line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
 
 Reserve verdigris teal for a room that is due and for keyboard focus.
 In History, a light teal wash and the words “Open now” identify the current
-conversation. Never mark a row or box with a bar down one side. Use red for an
+conversation. Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
+holds this. Use red for an
 error, and red letters on the card that ends a conversation.
 Round every corner from one scale: `--radius-sm` (6px) for small parts,
 `--radius-card` (12px) for cards and sheets, and `--radius-pill` for keys and
@@ -42,9 +43,10 @@ Lead with a question, not a slogan. Let the learner choose a map or name a topic
 Keep the first action reachable on a phone. A draft is editable; only the learner sends it.
 
 Give a question a fine rule above and below it. Set the choices in rows with
-a divider between them. Mark help with a label such as “Hint from Socratink”
-and a 2px rule in the margin. Use ochre for both. Set the explanation in
-ordinary text ink and align it with the label and the question below.
+a divider between them. Mark help with an ochre label in Inter, such as “Hint from Socratink”, and
+no rule in the margin. Set the explanation in ordinary text ink and align it
+with the label and the question below. Name who speaks for screen readers
+only: the question's type and the learner's right-hand column show it.
 
 Keep the current map visible. Use a left rail from 70rem and a strip below the header
 on smaller screens. Both open the full map. Show due work for this map without
@@ -60,7 +62,8 @@ Give the writing field a paper fill and a hairline edge. A button is a pill
 of liquid glass, tinted with its own fill: it swells under the pointer and
 bends on a press. Use ink for the one forward action, a paper-tinted pill for
 a second way on, and pencil (an underlined word, no glass) for skip, back and
-tools. Send is an ink pill; empty, it is a dashed cut line. A disabled key is
+tools. Send is an ink pill; empty, it is a dashed cut line. While a reply runs, an ink
+Stop key takes Send's place. A disabled key is
 a cut line, and a selected one stays pressed. An answer is a bubble on an
 answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
 press that counts as help (Hint, “See it”) is lettered in ochre. For the
@@ -92,6 +95,7 @@ so the question and the composer stay together. Keep the
 question in place as controls appear or a reply ends, and never scroll the
 start of the current step out of view on the learner’s behalf. During a
 conversation, the wordmark fades to its ink dot. The name returns on hover
-or keyboard focus. Thinking and Transcribing remain
-readable as plain text with reduced motion. Support the learner’s text size
+or keyboard focus. Thinking is one plain line, with no
+shimmer and no toggle. Transcribing remains readable as plain text with
+reduced motion. Support the learner’s text size
 and their choice of light, dark, or system appearance.
