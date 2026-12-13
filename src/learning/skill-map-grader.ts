@@ -25,7 +25,7 @@ export type GradeContext = {
 
 /** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
  * gradeAnswer changes how answers are judged; a test pins the prompt to this version. */
-export const graderVersion = 'grade-2026-12-11';
+export const graderVersion = 'grade-2026-12-13';
 /** Names the map drafter's prompt on the placement checks it makes, as graderVersion does for grades. */
 export const drafterVersion = 'draft-2026-12-06';
 
@@ -96,7 +96,7 @@ Fields:
 - roomId: ${target ? `must be "${target.roomId}".` : 'the id of the one room the answer is about.'}
 - kind: recall (states a fact or definition), explain (says why or how), apply (uses the idea on a case), predict (says what will happen), defend (argues for a choice) or teach_back (explains it as if teaching).
 - unprompted: true unless the tutor's message already named the idea the answer gives.
-- aided: true if the tutor's message gave a hint, a worked example or the answer for the new question, or explained or corrected an idea the new question asks about. Feedback that only confirms or restates what the learner already got right is not help.
+- aided: true if the tutor's message gave a hint, a worked example or the answer for the new question, or explained or corrected an idea the new question asks about. Feedback that only confirms or restates what the learner already got right is not help.${card ? " Picking one of the card's choices is not help by itself." : ''}
 - result: correct, partial or wrong. Judge the content, not the confidence of the wording.
 ${card ? '- reasoned: true if the learner wrote reasoning for the choice and it is sound.\n' : ''}${revealed ? '- helpRoomId: the tutor marked its message as giving a hint, an example or an answer. The id of the one room that help is about, which can differ from the room of the answer.\n' : ''}- misconception: only when result is wrong or partial and a clear wrong idea shows, that idea in your own words, at most 140 characters.
 Add no other fields.`;

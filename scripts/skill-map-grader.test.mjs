@@ -69,13 +69,21 @@ describe('skill map grader', () => {
 		assert.doesNotMatch(prompt, /aided: true if the tutor's message gave a hint, an example of the answer or the answer itself/u);
 	});
 
+	it('does not count picking one of the card\'s own choices as help (Jon, 2026-12-13)', () => {
+		// The grader sees only the picked option, so a card answer read as help lost credit for a right pick
+		// with sound reasoning (gold-bread-01#4, 3 of 3). Code already treats card picks apart: they count only when reasoned.
+		const card = graderPrompt(map, '{question}', `${questionnaireAnswerPrefix}{answer}`);
+		assert.match(card, /Picking one of the card's choices is not help by itself\./u);
+		assert.doesNotMatch(graderPrompt(map, '{question}', '{answer}'), /card's choices/u);
+	});
+
 	it('pins the prompt to its version: change graderVersion with any change to the prompt', () => {
 		const prompt = graderPrompt(map, '{question}', '{answer}') + graderPrompt(map, '{question}', `${questionnaireAnswerPrefix}{answer}`)
 			+ graderPrompt(map, '{question}', '{answer}', true);
-		assert.equal(createHash('sha256').update(prompt).digest('hex').slice(0, 12), 'e2f3de4cb620', 'free grading is unchanged');
+		assert.equal(createHash('sha256').update(prompt).digest('hex').slice(0, 12), '5a64d4d67740', 'free grading is unchanged');
 		const opening = graderPrompt(map, '{question}', '{answer}', false, { roomId: 'base-case', keyIdeas: ['{idea}'] });
 		const digest = createHash('sha256').update(prompt + opening).digest('hex').slice(0, 12);
-		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-11', digest: '7c511c71aa55' });
+		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-13', digest: '994151ddfb3b' });
 	});
 
 	it('reads a JSON object inside a fenced reply', () => {
