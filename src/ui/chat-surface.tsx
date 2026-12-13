@@ -578,14 +578,15 @@ export function mountChatSurface(options: Readonly<{
 			input.focus();
 		},
 		dispose: unsentWork.dispose,
-		startOverDescription() {
+		startOverDescription(unsentOnly = false) {
 			const affected: string[] = [];
 			if (input.value.trim()) affected.push('Your unsent text in this tab will be deleted.');
 			if (hasCardWork()) affected.push('Your question-card work in this tab will be deleted.');
 			const elsewhere = unsentWork.elsewhere();
 			if (elsewhere === 'present') affected.push('Unsent work in your other open tabs will be deleted.');
 			if (elsewhere === 'unknown') affected.push('Unsent work in other open tabs could be deleted.');
-			if (turns.length) affected.push('This conversation will close in your open tabs.');
+			// The logo going Home asks only about unsent work: the conversation itself stays in History.
+			if (turns.length && !unsentOnly) affected.push('This conversation will close in your open tabs.');
 			return affected.length ? affected.join(' ') : undefined;
 		},
 		startOver() {
@@ -624,7 +625,7 @@ function snapStageBottom() {
 
 function queryChatSurface() {
 	const form = requireElement<HTMLFormElement>('#chat');
-	const lockup = requireElement<HTMLButtonElement>('#menu-trigger');
+	const lockup = requireElement<HTMLButtonElement>('#home-trigger');
 	return {
 		form,
 		input: requireElement<HTMLTextAreaElement>('#message'),

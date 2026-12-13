@@ -658,11 +658,20 @@
 	background: var(--ink);
 }
 
-/* A map the learner has not opened: a fine ink ring around the ink dot, and the Map orb in the menu.
- * The ring (shape, not colour) settles in once and never pulses; teal stays for due rooms and focus. */
-.brand-mark[data-new-map] {
-	box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px var(--ink);
-	animation: map-ring-in 240ms var(--ease-out) both;
+/* A map the learner has not opened: a small ink dot on the menu's opener, and the Map orb in the menu.
+ * The logo goes Home, so the dot sits where the map is (Jon 2026-12-13). It settles in once and never pulses;
+ * teal stays for due rooms and focus. */
+.menu-trigger[data-new-map]::before {
+	content: '';
+	position: absolute;
+	top: 9px;
+	right: 8px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--ink);
+	box-shadow: 0 0 0 2px var(--paper);
+	animation: map-dot-in 240ms var(--ease-out) both;
 }
 
 #map-trigger[data-new-map] > svg {
@@ -670,8 +679,8 @@
 	box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 
-@keyframes map-ring-in {
-	from { box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4.5px transparent; scale: 0.95; }
+@keyframes map-dot-in {
+	from { opacity: 0; scale: 0.95; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -680,7 +689,7 @@
 		transition: none;
 	}
 
-	.brand-mark[data-new-map] {
+	.menu-trigger[data-new-map]::before {
 		animation: none;
 	}
 }

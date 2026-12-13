@@ -46,7 +46,7 @@ async function openApp(t, viewport) {
 for (const [width, left] of [[390, 16], [1000, 32], [1440, (1440 - 72 * 16) / 2 + 32]]) {
 	test(`${width}px: the wordmark sits on the landing page's header edge`, async (t) => {
 		const page = await openApp(t, { width, height: 800 });
-		const box = await page.locator('#menu-trigger').boundingBox();
+		const box = await page.locator('#home-trigger').boundingBox();
 		assert.ok(Math.abs(box.x - left) <= 1, `wordmark starts at ${box.x}px, landing edge is ${left}px`);
 	});
 }
