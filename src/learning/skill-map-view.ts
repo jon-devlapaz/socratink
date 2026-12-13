@@ -112,7 +112,7 @@ export const markWords: Record<Mark, string> = { own: 'on your own', partly: 'pa
 
 /** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
  * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
-export function markWord(mark: Mark, helpWasReading?: boolean): string {
+function markWord(mark: Mark, helpWasReading?: boolean): string {
 	return mark === 'helped' && helpWasReading ? 'after the reading' : markWords[mark];
 }
 
