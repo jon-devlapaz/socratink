@@ -1,21 +1,9 @@
-.reveal-copy {
-	position: relative;
-}
-
-.reveal-copy::before {
-	content: '';
-	position: absolute;
-	inset-block: 0.15em;
-	inset-inline-start: -0.5rem;
-	border-inline-start: 2px solid var(--tutor-help);
-	pointer-events: none;
-}
-
+/* Help is marked by its ochre label alone: no bar down the side (DESIGN.md). */
 .reveal-copy > .reveal-mark {
 	display: block;
 	margin: 0 0 0.25rem;
 	color: var(--tutor-help);
-	font-family: var(--font-mono);
+	font-family: var(--font-sans);
 	font-size: calc(0.78rem * var(--type-scale, 1));
 	font-weight: 550;
 	line-height: 1.4;
