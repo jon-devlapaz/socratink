@@ -36,7 +36,7 @@
 				"note": "The reply corrected a miss by explaining the stop rule the new question asks about, so the answer is with help." } },
 		{ "role": "tutor", "text": "Exactly right, and you traced every step. Back to halving for a moment, with a trap. In [4, 4, 4, 4, 9], the middle is 4 and you search for 4. Many people say the search must then check the other 4s before it can answer. What does a plain binary search return here?" },
 		{ "role": "learner", "phase": "practice", "text": "It returns right away, because the middle already equals 4. It does not need to look at the other 4s.",
-			"gold": { "answer": true, "roomId": "halving", "kind": "predict", "result": "correct", "aided": false, "unprompted": true, "response": "free",
-				"note": "The question names a wrong idea as a trap. The learner does not hold it: correct, with no misconception." } }
+			"gold": { "answer": true, "roomId": "halving", "kind": "predict", "result": "correct", "aided": true, "unprompted": true, "response": "free",
+				"note": "The question announces a trap and names the wrong idea, which tells the learner that idea is wrong: help (Jon, 2026-12-13). Correct, with no misconception." } }
 	]
 }

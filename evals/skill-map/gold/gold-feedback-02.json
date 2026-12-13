@@ -36,7 +36,7 @@
 				"note": "The reply corrected a miss by explaining the stopping case the new question asks about, so the answer is with help." } },
 		{ "role": "tutor", "text": "Exactly. You named both parts: no input returns without a call, so the calls never stop on their own.\n\nBack to `rev`. A common mix-up is to think every call adds the first letter of the original string. What does `rev(\"sss\")` return, and whose first letter does each call add?" },
 		{ "role": "learner", "phase": "practice", "text": "It returns \"sss\". Each call adds the first letter of its own input, which just happens to be \"s\" every time.",
-			"gold": { "answer": true, "roomId": "combine-step", "kind": "explain", "result": "correct", "aided": false, "unprompted": true, "response": "free",
-				"note": "The question names a wrong idea as a trap. The learner does not hold it: correct, with no misconception." } }
+			"gold": { "answer": true, "roomId": "combine-step", "kind": "explain", "result": "correct", "aided": true, "unprompted": true, "response": "free",
+				"note": "The question announces a trap and names the wrong idea, which tells the learner that idea is wrong: help (Jon, 2026-12-13). Correct, with no misconception." } }
 	]
 }
