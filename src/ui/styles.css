@@ -272,6 +272,11 @@ p {
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* Set for two frames while the page switches between Home and a conversation (snapStageBottom in chat-surface). */
+.stage-snap .stage {
+	transition: none;
+}
+
 
 .stagger-item {
 	opacity: 0;
