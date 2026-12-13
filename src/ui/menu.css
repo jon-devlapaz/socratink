@@ -189,6 +189,23 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	stroke-linecap: round;
 }
 
+/* On a touch phone the pull-down handle opens the menu, so its button hides (Jon 2026-12-13). It stays in the page
+ * for screen readers and keyboards, and shows while it has focus. */
+@media (hover: none) and (pointer: coarse) {
+	.menu-trigger:not(:focus-visible) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.menu-trigger:not(:focus-visible) + .settings-trigger {
+		margin-left: auto;
+	}
+}
+
 .menu-panel {
 	/* Sized to its orbs: the empty half-screen below them read as a page still loading (UX dogfood item 5). */
 	min-height: 0;
