@@ -70,7 +70,11 @@ function watchFrames() {
 	const look = (now) => {
 		const title = document.querySelector('.room-opening-room')?.getBoundingClientRect();
 		const asked = document.querySelector('#room-opening-question');
-		if (title && title.height > 0) frames.push({ title: Math.round(title.top), question: Boolean(asked) });
+		const scroller = document.querySelector('.active-scroll');
+		const box = (selector) => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r ? `${Math.round(r.top)}+${Math.round(r.height)}` : '-'; };
+		if (title && title.height > 0) frames.push({ title: Math.round(title.top), question: Boolean(asked),
+			// What else moved, so a failure says why.
+			layout: `scroll ${scroller ? `${Math.round(scroller.scrollTop)}/${scroller.scrollHeight}` : '-'} scroller ${box('.active-scroll')} turn ${box('#active-turn')} stage ${box('.stage')} body ${document.body.className}` });
 		if (asked) shown ??= now;
 		if (shown === undefined || now - shown < 1500) requestAnimationFrame(look);
 	};
@@ -99,5 +103,6 @@ test('a learner reloads a room they just began, and the room stays still as its 
 	assert.ok(frames.some((frame) => frame.question), 'the question never showed');
 	const tops = frames.map((frame) => frame.title);
 	const moves = tops.filter((top, i) => top !== tops[i - 1]);
-	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the room's title moved after its first frame (title top ${moves.join('>')})`);
+	const layouts = frames.map((frame) => frame.layout).filter((layout, i, all) => layout !== all[i - 1]);
+	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the room's title moved after its first frame (title top ${moves.join('>')}; ${layouts.join(' | ')})`);
 });
