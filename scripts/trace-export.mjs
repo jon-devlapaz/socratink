@@ -12,6 +12,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import pg from 'pg';
+import { resolveAuthStoreTarget } from '../src/config/auth.ts';
 import { resolveDatabaseTarget } from '../src/config/database.ts';
 import { readSnapshot } from '../src/server/durable/projection.ts';
 import { createDurableStorage } from '../src/server/durable/storage.ts';
@@ -44,39 +45,51 @@ export function traceOf(conversations) {
 	});
 }
 
-const sql = {
-	invites: `SELECT code, user_id FROM socratink_invites`,
-	events: `SELECT * FROM socratink_events ORDER BY at, id`,
-	aliases: `SELECT guest_user_id, durable_user_id FROM socratink_user_aliases`,
-	conversations: `SELECT id, owner_user_id, created_at FROM socratink_conversations ORDER BY created_at`,
-	checks: `SELECT conversation_id, check_json FROM socratink_checks ORDER BY seq`,
-	links: `SELECT conversation_id, map_conversation_id FROM socratink_map_links`,
-};
-
-async function readRows(target) {
+/** One read-only reader over the app database and, for local SQLite, the separate auth file. Every query
+ * failure stops the export: a missing table or a lost connection must never read as "no data". */
+async function openReader(target, authTarget) {
+	const list = (mark) => (count) => `(${Array.from({ length: count }, (_, index) => mark(index + 1)).join(', ') || 'NULL'})`;
 	if (target.kind === 'postgres') {
 		const client = new pg.Client({ connectionString: target.connectionString });
 		await client.connect();
-		try {
-			await client.query('BEGIN READ ONLY');
-			const rows = {};
-			for (const [name, text] of Object.entries(sql)) rows[name] = (await client.query(text).catch(() => ({ rows: [] }))).rows;
-			return rows;
-		} finally {
-			await client.end();
-		}
+		await client.query('BEGIN READ ONLY');
+		return {
+			query: async (_store, text, values = []) => (await client.query(text, values)).rows,
+			list: list((n) => `$${n}`),
+			close: () => client.end(),
+		};
 	}
-	if (!existsSync(target.filename)) throw new Error(`No local database at ${target.filename}.`);
-	const database = new DatabaseSync(target.filename, { readOnly: true });
-	try {
-		const rows = {};
-		for (const [name, text] of Object.entries(sql)) {
-			try { rows[name] = database.prepare(text).all(); } catch { rows[name] = []; }
-		}
-		return rows;
-	} finally {
-		database.close();
-	}
+	const open = (filename) => {
+		if (!existsSync(filename)) throw new Error(`No local database at ${filename}.`);
+		return new DatabaseSync(filename, { readOnly: true });
+	};
+	const databases = { app: open(target.filename), auth: open(authTarget.filename) };
+	return {
+		query: async (store, text, values = []) => databases[store].prepare(text).all(...values),
+		list: list((n) => `?${n}`),
+		close: async () => { databases.app.close(); databases.auth.close(); },
+	};
+}
+
+/** Reads only this participant's rows: the invite and aliases first, then what those learners own. */
+async function readRows(reader, code) {
+	const one = reader.list(1);
+	const invites = await reader.query('app', `SELECT code, user_id FROM socratink_invites WHERE code IN ${one}`, [code]);
+	const invited = invites.map((row) => row.user_id);
+	const invitedList = reader.list(invited.length);
+	const aliases = invited.length ? await reader.query('auth', `SELECT guest_user_id, durable_user_id FROM socratink_user_aliases
+		WHERE guest_user_id IN ${invitedList} OR durable_user_id IN ${invitedList}`, invited) : [];
+	const rows = { invites, aliases };
+	const owners = ownersFor(code, rows);
+	const ownerList = reader.list(owners.length);
+	rows.events = await reader.query('app', `SELECT * FROM socratink_events WHERE owner_user_id IN ${ownerList} ORDER BY at, id`, owners);
+	rows.conversations = await reader.query('auth', `SELECT id, owner_user_id, created_at FROM socratink_conversations
+		WHERE owner_user_id IN ${ownerList} ORDER BY created_at`, owners);
+	const ids = [...new Set([...rows.conversations.map((row) => row.id), ...rows.events.map((row) => row.conversation_id).filter(Boolean)])];
+	const idList = reader.list(ids.length);
+	rows.checks = ids.length ? await reader.query('app', `SELECT conversation_id, check_json FROM socratink_checks WHERE conversation_id IN ${idList} ORDER BY seq`, ids) : [];
+	rows.links = ids.length ? await reader.query('app', `SELECT conversation_id, map_conversation_id FROM socratink_map_links WHERE conversation_id IN ${idList}`, ids) : [];
+	return { rows, ids };
 }
 
 /** Every learner who opened this invite link, with the guest ids that became them on sign-in. */
@@ -93,12 +106,12 @@ function eventOf(row) {
 		...(row.submission_id ? { submissionId: row.submission_id } : {}), attributes: JSON.parse(row.attributes) };
 }
 
-export async function exportTrace(code, target = resolveDatabaseTarget(process.env)) {
-	const rows = await readRows(target);
-	const owners = ownersFor(code.trim(), rows);
-	const ownedEvents = rows.events.filter((row) => owners.includes(row.owner_user_id));
-	const ids = [...new Set([...rows.conversations.filter((row) => owners.includes(row.owner_user_id)).map((row) => row.id),
-		...ownedEvents.map((row) => row.conversation_id).filter(Boolean)])];
+export async function exportTrace(code, target = resolveDatabaseTarget(process.env), authTarget = resolveAuthStoreTarget(process.env)) {
+	const reader = await openReader(target, authTarget);
+	let read;
+	try { read = await readRows(reader, code.trim()); } finally { await reader.close(); }
+	const { rows, ids } = read;
+	const ownedEvents = rows.events;
 	const home = new Map(rows.links.map((link) => [link.conversation_id, link.map_conversation_id]));
 	const storage = createDurableStorage(target);
 	try {

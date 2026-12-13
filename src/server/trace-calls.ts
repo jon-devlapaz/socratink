@@ -23,8 +23,8 @@ export async function startCall(scope: CallScope, config: ModelConfig, context: 
 		...(config.reasoningEffort ? { 'socratink.reasoning_effort': config.reasoningEffort } : {}),
 		...(config.fallbackModelIds?.length ? { 'socratink.fallback_models': config.fallbackModelIds } : {}),
 		...(context.systemPrompt ? { 'gen_ai.system_instructions': context.systemPrompt } : {}),
+		// The transcript's system messages carry the prompt sections and full tool definitions (toolsAdded), so a call can be replayed.
 		'gen_ai.input.messages': context.messages,
-		...(context.tools?.length ? { 'socratink.tool_names': context.tools.map((tool) => tool.name) } : {}),
 		...(version ? { 'service.version': version } : {}),
 	} });
 	return async (message) => {

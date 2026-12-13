@@ -31,7 +31,7 @@ const reply = (overrides = {}) => ({ role: 'assistant', content: [{ type: 'text'
 test('a model call writes a start row and an end row on one span, with the whole request and reply and no key', async () => {
 	await withStore(async (store, read) => {
 		const end = await startCall({ store, conversationId: 'learner-1:c1', submissionId: '3', operation: 'tutor' }, config,
-			{ systemPrompt: 'Teach one idea.', messages: [{ role: 'user', content: 'Why do rainbows form?', timestamp: 0 }], tools: [{ name: 'present_question' }] });
+			{ systemPrompt: 'Teach one idea.', messages: [{ role: 'user', content: 'Why do rainbows form?', timestamp: 0 }] });
 		await end(reply({ errorMessage: undefined }));
 		const rows = read('SELECT * FROM socratink_events ORDER BY rowid').map(traceRow);
 		assert.deepEqual(rows.map((row) => row.name), ['gen_ai.start', 'gen_ai.end']);
@@ -45,7 +45,6 @@ test('a model call writes a start row and an end row on one span, with the whole
 		assert.equal(start.attributes['socratink.operation'], 'tutor');
 		assert.equal(start.attributes['gen_ai.system_instructions'], 'Teach one idea.');
 		assert.equal(start.attributes['gen_ai.input.messages'][0].content, 'Why do rainbows form?');
-		assert.deepEqual(start.attributes['socratink.tool_names'], ['present_question']);
 		assert.deepEqual(finish.attributes['gen_ai.output.messages'], [{ role: 'assistant', content: [{ type: 'text', text: 'What do you predict?' }] }]);
 		assert.equal(finish.attributes['gen_ai.usage.input_tokens'], 20);
 		assert.deepEqual(finish.attributes['gen_ai.response.finish_reasons'], ['stop']);
