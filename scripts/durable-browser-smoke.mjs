@@ -51,6 +51,8 @@ export async function verifyDurableBrowser({ app, session, fixture, out }) {
 		await page.screenshot({ path: join(out, 'reasoning-pending.png') });
 		await page.reload();
 		await page.locator('#active-turn .request-state.recovery').waitFor();
+		// After a reload the outcome is unknown: the page offers Recheck, and no Stop is left in the Send slot.
+		await expect(page.locator('.composer-stop')).toHaveCount(0);
 		await assertAccessible(page, 'Pending reply after reload');
 		assert.equal(fixture.count(marker), 1, 'pending reload must not resubmit');
 		await page.screenshot({ path: join(out, 'reasoning-recovery.png') });

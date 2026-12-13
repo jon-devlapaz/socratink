@@ -76,7 +76,7 @@ export function findProblems(file, text) {
 	}
 	for (const match of plain.matchAll(SIDE)) {
 		const line = lineOf(match.index);
-		if (/^(0|none)\b/.test(match[2].trim()) || noted(line, 'side-line:')) continue;
+		if (/^(?:0(?![.\d])|none\b)/.test(match[2].trim()) || noted(line, 'side-line:')) continue;
 		problems.push(`${file}:${line}: a bar down one side (${match[1]}); use a label, a fine rule above or below, or space`);
 	}
 	return problems;
@@ -90,5 +90,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		console.error(`Shape check failed (use a token, or add a free-shape:, brand-accent: or side-line: comment that says why):\n${problems.map((p) => `  ${p}`).join('\n')}`);
 		process.exit(1);
 	}
-	console.log(`Shape check: ${files.length} stylesheets use the radius tokens, and teal marks only due rooms and focus, and nothing has a side bar.`);
+	console.log(`Shape check: ${files.length} stylesheets use the radius tokens, and teal marks only due rooms and focus, and no rule draws a side border.`);
 }

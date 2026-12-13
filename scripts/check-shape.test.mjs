@@ -41,6 +41,8 @@ test('nothing gets a bar down one side', () => {
 	assert.equal(findProblems('a.css', '.q { border-left: 2px solid var(--rule); }').length, 1);
 	assert.equal(findProblems('a.css', '.q { border-right: 3px solid red; }').length, 1);
 	assert.deepEqual(findProblems('a.css', '.row { border-left: 0; border-top: 1px solid var(--rule); }'), []);
+	assert.equal(findProblems('a.css', '.q { border-left: 0.5px solid var(--ink); }').length, 1);
+	assert.equal(findProblems('a.css', '.q { border-inline-start: .5px solid var(--ink); }').length, 1);
 });
 
 test('a drawn line such as a timeline keeps its side border with a side-line: comment', () => {
