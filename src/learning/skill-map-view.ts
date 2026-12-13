@@ -20,6 +20,8 @@ type RoomView = {
 	/** On the learner's trail: a room they answered a question in. */
 	visited: boolean;
 	helped: boolean;
+	/** Every help in the room was its assigned reading, so the map says "After the reading". */
+	helpWasReading?: true;
 	title?: string;
 	canDo?: string;
 	marks?: Mark[];
@@ -89,7 +91,7 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		// "Suggested later" is only for rooms with no answers yet: a room the learner already answered in is open to them (#392).
 		const state = room.cleared ? 'cleared' : room.open || visited.has(room.id) ? 'open' : fogged ? 'fogged' : 'later';
 		const shared = { id: room.id, goal: room.goal, state, here: hereId === room.id,
-			visited: visited.has(room.id), helped: room.helped } as const;
+			visited: visited.has(room.id), helped: room.helped, ...(room.helpWasReading ? { helpWasReading: true } : {}) } as const;
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
 		const answers = standing.filter((check) => check.roomId === room.id);

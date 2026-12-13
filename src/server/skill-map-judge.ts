@@ -101,7 +101,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	if (!graded.ok) return { grade: 'failed' };
 	if ('skipped' in graded) return { grade: 'skipped' };
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
-	await store.recordCheck(conversationId, aboveQuestion ? { ...graded.check, aided: true } : graded.check);
+	await store.recordCheck(conversationId, aboveQuestion
+		? { ...graded.check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : graded.check);
 	return { grade: 'recorded' };
 }
 
