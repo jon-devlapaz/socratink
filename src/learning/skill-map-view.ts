@@ -53,8 +53,8 @@ export type MapView = {
  * `title` is the learner's own name for the map when they gave one. `due` holds the rooms ready to check now,
  * the longest waiting first. `shape` is enough to draw the map's cover. `library` names the library map this
  * is the learner's copy of. `start` is the room to begin in, set only while the learner has answered nothing on the map.
- * `next` is the room to work in now on any map: open, and not waiting on a spaced check. `nextCheckAt` is the soonest
- * check still to come, for a map with nothing to do until then. */
+ * `next` is the room to work in now on any map: the open room the learner is in, else the first open one. `nextCheckAt`
+ * is the soonest check still to come, for a map with no room open. */
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
 	shape: MapShape; start?: StartRoom; next?: StartRoom; nextCheckAt?: string; archived?: true; library?: string };
 
@@ -73,8 +73,10 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 	const dueIds = new Set(due.map((room) => room.id));
 	// A map with no answers yet (a library map just added) names its first open room, so the learner can begin there.
 	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title && room.canDo);
-	// The next room to work in: open, and not waiting on its spaced check (a room just answered waits, so the learner moves on).
-	const next = view.rooms.find((room) => room.state === 'open' && !room.nextCheckAt && room.title && room.canDo);
+	// The next room to work in: the open room the learner is in, else the first open room. A room just answered stays
+	// workable while its later check waits, as the tutor keeps teaching in it (seen on the preview, 2026-12-13).
+	const workable = view.rooms.filter((room) => room.state === 'open' && room.title && room.canDo);
+	const next = workable.find((room) => room.here) ?? workable[0];
 	const toCome = view.rooms.map((room) => room.nextCheckAt).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0];
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },

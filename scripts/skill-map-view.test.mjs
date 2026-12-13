@@ -402,14 +402,13 @@ test('a due room in the map list carries what it checks, so Home can ask it as a
 	assert.deepEqual(listingOf(view, Date.UTC(2026, 10, 30, 13)).due, [], 'not due yet');
 });
 
-test('every map names its next room to work in, so Home can continue it with one key; a room waiting on its check is not next', () => {
+test('every map names its next room to work in, so Home can continue it with one key: the room the learner is in comes first', () => {
 	const base = map.rooms.find((each) => each.id === 'base-case');
-	assert.deepEqual(listingOf(mapView(map, []), 0).next, { id: 'base-case', title: base.title, canDo: base.canDo }, 'a fresh map: its first room');
+	const start = { id: 'base-case', title: base.title, canDo: base.canDo };
+	assert.deepEqual(listingOf(mapView(map, []), 0).next, start, 'a fresh map: its first room');
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
 	const listing = listingOf(view, Date.UTC(2026, 10, 30, 13));
-	assert.notEqual(listing.next?.id, 'base-case', 'base case waits on its spaced check, so the learner moves on');
-	const open = view.rooms.find((each) => each.state === 'open' && !each.nextCheckAt && each.title && each.canDo);
-	assert.deepEqual(listing.next, open && { id: open.id, title: open.title, canDo: open.canDo });
+	assert.deepEqual(listing.next, start, 'a room just answered stays workable while its later check waits');
 	assert.equal(listing.nextCheckAt, '2026-12-01T00:00:00.000Z', 'the soonest check still to come');
 	assert.equal(listingOf(view, Date.UTC(2026, 11, 2)).nextCheckAt, undefined, 'a check already due is not still to come');
 });
