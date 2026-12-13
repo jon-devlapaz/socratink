@@ -4,6 +4,7 @@ import { feedbackToken } from '../config/feedback-client.ts';
 import { OpenSkillMap } from './chat-markdown.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
 import { Discovery } from './discovery.tsx';
+import { HomeDesk, type DeskRoom } from './home-desk.tsx';
 import { FeedbackDialog } from './feedback.tsx';
 import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -16,12 +17,12 @@ import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { mapNews, type MapNews, type MapView } from '../learning/skill-map-view.ts';
-import { markRoomStart, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
+import { mapNews, type MapListing, type MapNews, type MapView } from '../learning/skill-map-view.ts';
+import { markRoomStart, seedDueCheck, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { randomId } from './client/random-id.ts';
-import { fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
+import { fetchMapList, fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
@@ -39,6 +40,9 @@ type ChatPageProps = {
 		onTranscriptChange: (content: TranscriptContent) => void,
 	) => Promise<ChatSession | undefined>;
 };
+
+/** Home waits this long for the learner's maps before it shows the library without its desk. */
+const deskWithinMs = 2_000;
 
 /** A session that takes longer than this shows the plain Home while it waits. */
 const sessionWithinMs = 5_000;
@@ -70,6 +74,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const newMap = hasMap && !mapSeen;
 	// The curated maps Home lists; empty while the library is off.
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
+	// The learner's maps in use, for Home's desk; empty for a first visit, so Home shows the library alone.
+	const [deskMaps, setDeskMaps] = useState<MapListing[]>([]);
 	const brand = useRef<HTMLButtonElement>(null);
 	const menuTrigger = useRef<HTMLButtonElement>(null);
 	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
@@ -109,7 +115,16 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		// With the library off there is nothing to ask for: Home shows as it is.
 		if (!session.user.library) { showHomeWithoutLibrary(); return; }
 		let active = true;
-		void fetchLibrary().then((found) => { if (active) setLibrary(found); });
+		// The desk and the cards land together, so the cards never jump down when the maps arrive. A slow or
+		// failed map list shows Home without the desk, never a longer wait.
+		const maps = Promise.race([fetchMapList().catch(() => []), new Promise<MapListing[]>((done) => setTimeout(() => done([]), deskWithinMs))]);
+		void Promise.all([fetchLibrary(), maps]).then(([found, listed]) => {
+			if (!active) return;
+			const inUse = listed.filter((each) => !each.archived);
+			if (inUse.length) setMapsOn(true);
+			setDeskMaps(inUse);
+			setLibrary(found);
+		});
 		return () => { active = false; };
 	}, [session]);
 	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
@@ -169,6 +184,18 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		try { await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id); } catch { return false; }
 		seedRoomPractice(next, view, room, Date.now());
 		return session.switchConversation(next);
+	};
+	/** Home desk's key: a check from memory on a room ready to check, in a new conversation, as the map page starts one. */
+	const checkRoom = async (room: DeskRoom) => {
+		if (!session) return false;
+		const next = namespacedConversationId(session.user.userId, randomId());
+		try { await linkSkillMap(next, room.mapId, room.id); } catch { return false; }
+		seedDueCheck(next, room.title);
+		return session.switchConversation(next);
+	};
+	const openListedMap = (id: string, roomId?: string) => {
+		setListedMap({ id, offeredRoomId: roomId });
+		openDialog('map');
 	};
 	/** "Begin with" a room: the learner's copy of the curated map and a new conversation at that room,
 	 * which opens on the room's opening. Nothing is sent in the learner's name. */
@@ -295,7 +322,9 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<ConversationLayout {...content}
-						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} userId={session.user.userId} onBegin={begin} /> : undefined} />
+						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} userId={session.user.userId} onBegin={begin}
+							desk={deskMaps.length > 0 ? <HomeDesk maps={deskMaps} now={Date.now()} onCheck={checkRoom} onOpen={openListedMap}
+								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
 				</OpenSkillMap.Provider>
 			</div>
 			<MenuSheet

@@ -16,6 +16,7 @@ import './journal.css';
 import './map-rail.css';
 import './discovery.css';
 import './discovery-cards.css';
+import './home-desk.css';
 import './feedback.css';
 import './transcript.css';
 import './reveal-mark.css';

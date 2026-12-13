@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, clearStepWords, deskHeading, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, readySince, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -392,6 +392,30 @@ test('a map with no answers yet names its first open room to start in, and stops
 	const base = map.rooms.find((each) => each.id === 'base-case');
 	assert.deepEqual(listingOf(mapView(map, []), 0).start, { id: 'base-case', title: base.title, canDo: base.canDo });
 	assert.equal(listingOf(mapView(map, checksFor([{ roomId: 'base-case' }])), 0).start, undefined);
+});
+
+test('a due room in the map list carries what it checks, so Home can ask it as a question before the check starts', () => {
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	const base = map.rooms.find((each) => each.id === 'base-case');
+	assert.deepEqual(listingOf(view, Date.UTC(2026, 11, 2)).due,
+		[{ id: 'base-case', title: base.title, at: '2026-12-01T00:00:00.000Z', canDo: base.canDo }]);
+	assert.deepEqual(listingOf(view, Date.UTC(2026, 10, 30, 13)).due, [], 'not due yet');
+});
+
+test('Home desk words: the heading counts the rooms ready, the card asks what the room checks, and says how long it has waited', () => {
+	assert.equal(deskHeading(1), 'One room is ready to check.');
+	assert.equal(deskHeading(2), 'Two rooms are ready to check.');
+	assert.equal(deskHeading(14), '14 rooms are ready to check.');
+	assert.equal(checkQuestion('Name the case where a recursion stops, and say why it must exist'),
+		'Can you name the case where a recursion stops, and say why it must exist?');
+	assert.equal(checkQuestion('Explain why a loop ends.'), 'Can you explain why a loop ends?', 'no stop before the question mark');
+	// Noon UTC stays on the same calendar day from UTC-11 to UTC+11, so the test holds in any CI time zone.
+	const noon = (day) => Date.UTC(2026, 11, day, 12);
+	const at = (day) => new Date(noon(day)).toISOString();
+	assert.equal(readySince(at(13), noon(13)), 'Ready today');
+	assert.equal(readySince(at(12), noon(13)), 'Ready since yesterday');
+	assert.equal(readySince(at(8), noon(13)), 'Ready since Tuesday', 'Dec 8, 2026 is a Tuesday');
+	assert.equal(readySince(at(3), noon(13)), 'Ready since Dec 3', 'a week or more: the date');
 });
 
 test('My maps: the cover line leads with the size, ready rooms across maps come longest-waiting first, and the parts split by archive and library', () => {

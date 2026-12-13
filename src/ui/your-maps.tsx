@@ -184,7 +184,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 
 /** A map's cover: its own rooms and doors in the map page's layout, so no two maps look alike. Cleared rooms
  * are ink, a room ready to check wears the teal ring, an open door is a ring, and fog is dashed. */
-function MapCover({ shape, className }: { shape: MapShape; className?: string }) {
+export function MapCover({ shape, className }: { shape: MapShape; className?: string }) {
 	const layout = layoutMap(shape);
 	const at = new Map(layout.rooms.map((room) => [room.id, room]));
 	const pad = 18;

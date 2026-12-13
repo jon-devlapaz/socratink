@@ -58,14 +58,15 @@ export type MapListing = { id: string; title: string; cleared: number; rooms: nu
 
 type StartRoom = { id: string; title: string; canDo: string };
 
-export type DueRoom = { id: string; title: string; at: string };
+/** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question. */
+export type DueRoom = { id: string; title: string; at: string; canDo?: string };
 
 /** A map's rooms and doors, without names or evidence: what a cover draws. */
 export type MapShape = { rooms: { id: string; state: RoomView['state']; goal: boolean; due: boolean }[]; doors: MapView['doors'] };
 
 /** The listing's parts that come from the map's view at `now`. */
 export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared' | 'rooms' | 'due' | 'shape' | 'start'> {
-	const due = dueRooms(view, now).map((room) => ({ id: room.id, title: room.title!, at: room.nextCheckAt! }))
+	const due = dueRooms(view, now).map((room) => ({ id: room.id, title: room.title!, at: room.nextCheckAt!, ...(room.canDo && { canDo: room.canDo }) }))
 		.sort((a, b) => a.at.localeCompare(b.at));
 	const dueIds = new Set(due.map((room) => room.id));
 	// A map with no answers yet (a library map just added) names its first open room, so the learner can begin there.
@@ -213,6 +214,30 @@ export function names(titles: string[]): string {
  * lead the page, so this line stays short enough for a cover's width. */
 export function mapProgress(map: Pick<MapListing, 'cleared' | 'rooms'>): string {
 	return map.cleared === 0 ? roomCount(map.rooms) : `${map.cleared} of ${map.rooms} cleared`;
+}
+
+const countWords = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+
+/** Home desk's heading when rooms wait: "One room is ready to check." (Home desk, 2026-12-13). */
+export function deskHeading(count: number): string {
+	return `${countWords[count] ?? count} ${count === 1 ? 'room is' : 'rooms are'} ready to check.`;
+}
+
+/** What a due room checks, put to the learner as a question before the check starts. The tutor writes the check's
+ * own question when it begins, so this asks the room's goal, not that exact question (Home desk, 2026-12-13). */
+export function checkQuestion(canDo: string): string {
+	return `Can you ${canDo.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '')}?`;
+}
+
+/** How long a room has waited for its check, in the learner's own calendar days: "Ready since Tuesday". */
+export function readySince(at: string, now: number): string {
+	const then = new Date(at);
+	const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+	const days = day(new Date(now)) - day(then);
+	if (days <= 0) return 'Ready today';
+	if (days === 1) return 'Ready since yesterday';
+	if (days < 7) return `Ready since ${then.toLocaleDateString('en-US', { weekday: 'long' })}`;
+	return `Ready since ${then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
 }
 
 /** "1 room", "4 rooms". */
