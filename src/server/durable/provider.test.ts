@@ -17,6 +17,7 @@ import { resolveChatModel } from '../../inference/operator.ts';
 import { conversationModels, messageRoute, modelRef } from './provider.ts';
 import { openEngine } from './engine.ts';
 import type { EngineOptions, ModelConfig, TurnRecord } from './contract.ts';
+import { createSqliteTraceStore, traceRow } from '../trace-store.ts';
 
 test('the hosted tutor sends explicit disabled reasoning and keeps its fallback models', async (t) => {
 	const requests: { url: string; body: Record<string, unknown> }[] = [];
@@ -313,6 +314,59 @@ test('a claude- tutor model goes through the Anthropic Messages API with its key
 		assert.equal(turns[0]?.tokens?.output, 30);
 	} finally {
 		await engine.close();
+		server.close();
+		server.closeAllConnections();
+		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test('with a trace store, each tutor call writes its request and reply under the learner turn, and never the key', async () => {
+	const server = createServer(async (request, response) => {
+		for await (const _chunk of request) { /* drain */ }
+		response.writeHead(200, { 'content-type': 'text/event-stream' });
+		const emit = (event: { type: string }) => response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+		const message = { type: 'message', id: 'msg_1', role: 'assistant' };
+		emit({ type: 'response.output_item.added', output_index: 0, item: { ...message, status: 'in_progress', content: [] } } as never);
+		emit({ type: 'response.content_part.added', item_id: 'msg_1', output_index: 0, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } } as never);
+		emit({ type: 'response.output_text.delta', item_id: 'msg_1', output_index: 0, content_index: 0, delta: 'What do you predict?' } as never);
+		emit({ type: 'response.output_item.done', output_index: 0, item: { ...message, status: 'completed',
+			content: [{ type: 'output_text', text: 'What do you predict?', annotations: [] }] } } as never);
+		emit({ type: 'response.completed', response: { id: 'resp_1', status: 'completed', model: 'tutor-synthetic',
+			usage: { input_tokens: 120, output_tokens: 30, total_tokens: 150 } } } as never);
+		response.end();
+	});
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const address = server.address();
+	assert(address && typeof address !== 'string');
+	const operator = resolveChatModel({ SOCRATINK_TUTOR_MODEL: 'tutor-synthetic', JON_LOCAL_API_KEY: 'openai-synthetic' });
+	assert(operator);
+	const config = { ...modelConfig(operator), baseUrl: `http://127.0.0.1:${address.port}/v1` };
+	const directory = await mkdtemp(join(tmpdir(), 'socratink-trace-engine-'));
+	const trace = createSqliteTraceStore(join(directory, 'trace.sqlite'));
+	const background: Promise<void>[] = [];
+	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'tutor.sqlite') }, resolveModel: async () => config,
+		keepAlive: (work) => background.push(work), trace });
+	try {
+		const submissionId = await engine.submit('learner:one', 'Why do rainbows form?');
+		await Promise.all(background);
+		const database = new DatabaseSync(join(directory, 'trace.sqlite'), { readOnly: true });
+		const rows = database.prepare('SELECT * FROM socratink_events ORDER BY rowid').all().map(traceRow);
+		database.close();
+		assert.deepEqual(rows.map((row) => row.name), ['gen_ai.start', 'gen_ai.end']);
+		const [start, end] = rows;
+		assert.equal(start!.submissionId, submissionId);
+		assert.equal(start!.conversationId, 'learner:one');
+		assert.equal(start!.ownerUserId, 'learner');
+		assert.equal(start!.spanId, end!.spanId);
+		assert.match(JSON.stringify(start!.attributes['gen_ai.input.messages']), /Why do rainbows form\?/u);
+		assert.equal((start!.attributes['gen_ai.input.messages'] as { role: string }[])[0]?.role, 'system', 'the prompt and tool declarations are kept');
+		assert.match(JSON.stringify(end!.attributes['gen_ai.output.messages']), /What do you predict\?/u);
+		assert.equal(end!.attributes['gen_ai.usage.output_tokens'], 30);
+		assert.equal(JSON.stringify(rows).includes('openai-synthetic'), false);
+	} finally {
+		await engine.close();
+		await trace.close();
 		server.close();
 		server.closeAllConnections();
 		await rm(directory, { recursive: true, force: true });

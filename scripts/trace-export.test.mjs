@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ownersFor, traceOf } from './trace-export.mjs';
+
+test('an invite code finds every learner who opened it, and the guest ids they signed in from', () => {
+	const rows = { invites: [{ code: 'pilot-a1b2c3', user_id: 'guest-1' }, { code: 'other-xyz123', user_id: 'guest-9' }],
+		aliases: [{ guest_user_id: 'guest-1', durable_user_id: 'user-1' }] };
+	assert.deepEqual(ownersFor('pilot-a1b2c3', rows), ['guest-1', 'user-1']);
+	assert.throws(() => ownersFor('nobody-000000', rows), /No learner opened invite/u);
+});
+
+const snapshot = {
+	revision: 4,
+	submissions: [],
+	messages: [
+		{ role: 'user', submissionId: '1', text: 'Base rates' },
+		{ role: 'assistant', submissionId: '1', text: 'What does a base rate tell you?', metadata: { socratink: { routedModel: 'gpt-6.2-sol' } } },
+		{ role: 'user', submissionId: '2', text: 'How common it is before any test.' },
+		{ role: 'assistant', submissionId: '2', text: 'Right. Now a harder one.', data: { card: [{ kind: 'question' }] } },
+	],
+};
+const check = { roomId: 'base-rate', kind: 'recall', result: 'correct', aided: false, unprompted: true, response: 'free',
+	submissionId: '2', callId: 'grade-2', turn: 1, at: '2026-12-13T18:00:00.000Z', early: false, seenHelp: false,
+	by: { grader: 'grade-2026-12-11', model: 'gpt-6.2-sol' } };
+
+test('a trace pairs each learner turn with the reply and its stored grade, and keeps versions', () => {
+	const [conversation] = traceOf([{ id: 'c1', mapHome: 'c1', snapshot, checks: [check] }]);
+	assert.equal(conversation.turns.length, 2);
+	const graded = conversation.turns[1];
+	assert.equal(graded.learner, 'How common it is before any test.');
+	assert.equal(graded.reply, 'Right. Now a harder one.');
+	assert.deepEqual(graded.cards, [{ kind: 'question' }]);
+	assert.deepEqual(graded.checks, [check]);
+	assert.equal(conversation.turns[0].model, 'gpt-6.2-sol');
+});
+
+test('a learner turn with no stored grade says unknown, never no help or wrong', () => {
+	const [conversation] = traceOf([{ id: 'c1', mapHome: 'c1', snapshot, checks: [check] }]);
+	assert.deepEqual(conversation.turns[0].checks, []);
+	assert.match(conversation.turns[0].noCheck, /unknown/u);
+	assert.equal(conversation.turns[1].noCheck, undefined);
+});
+
+test('a practice conversation names the map it works on', () => {
+	const [, practice] = traceOf([{ id: 'c1', mapHome: 'c1', snapshot, checks: [] }, { id: 'c2', mapHome: 'c1', snapshot, checks: [] }]);
+	assert.equal(practice.mapHome, 'c1');
+});
+
+test('a model call with a start and no end is listed as unfinished, so lost trace writes show', () => {
+	const events = [
+		{ name: 'gen_ai.start', spanId: 'a', submissionId: '1', attributes: {} },
+		{ name: 'gen_ai.end', spanId: 'a', submissionId: '1', attributes: {} },
+		{ name: 'gen_ai.start', spanId: 'b', submissionId: '2', attributes: {} },
+	];
+	const [conversation] = traceOf([{ id: 'c1', mapHome: 'c1', snapshot, checks: [], events }]);
+	assert.deepEqual(conversation.unfinished, ['b']);
+	assert.equal(conversation.events.length, 3);
+});

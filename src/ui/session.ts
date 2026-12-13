@@ -21,10 +21,26 @@ async function readSession(): Promise<SessionUser | undefined> {
 
 export async function readOrCreateSession(): Promise<SessionUser | undefined> {
 	try {
-		return (await readSession()) ?? (await createSession());
+		const session = (await readSession()) ?? (await createSession());
+		if (typeof window !== 'undefined') await claimInvite().catch(() => {});
+		return session;
 	} catch {
 		return undefined;
 	}
+}
+
+/** A study invite link (`/?invite=<code>`) ties this learner to the code, then the code leaves the address
+ * bar so a shared or bookmarked page does not carry it. A failed claim keeps the code for the next load. */
+export async function claimInvite(location: Pick<Location, 'href'> = window.location, history: Pick<History, 'replaceState' | 'state'> = window.history,
+	send: typeof fetch = fetch): Promise<void> {
+	const url = new URL(location.href);
+	const code = url.searchParams.get('invite');
+	if (!code) return;
+	const response = await send(`${appConfig.sessionPath}/invite`, { method: 'POST', credentials: 'same-origin',
+		headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }).catch(() => undefined);
+	if (!response?.ok && response?.status !== 400) return;
+	url.searchParams.delete('invite');
+	history.replaceState(history.state, '', url.pathname + url.search + url.hash);
 }
 
 async function createSession(): Promise<SessionUser> {

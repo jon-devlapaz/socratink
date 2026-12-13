@@ -17,6 +17,7 @@ import { roomStartStep } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
+import { recordJudged } from '../trace-calls.ts';
 import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
@@ -31,6 +32,8 @@ export class DurableBusyError extends Error {
 type Owner = { storage: OwnedStorage; harness: Harness; root: Conversation; modelId: () => string | undefined;
 	/** Returns the tokens counted since the last call, and starts the next count. */
 	takeTokens: () => TurnTokens | undefined;
+	/** Names the learner turn that the next model calls belong to, for their trace rows. */
+	setSubmission: (submissionId: string) => void;
 	stop: () => Promise<void>; done?: Promise<void>; interrupted: boolean };
 
 export async function openEngine(options: EngineOptions): Promise<Engine> {
@@ -81,6 +84,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		let failed = false;
 		const started = Date.now();
 		owner.takeTokens();
+		owner.setSubmission(String(submissionId));
 		let ended: Pick<TurnRecord, 'status' | 'model' | 'providerStatus'> = { status: 'unsettled' };
 		const reportFailed = () => {
 			if (failed || owner.interrupted) return;
@@ -139,11 +143,14 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore) {
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
-		const log = (judged: JudgeRecord['judged']) => {
+		const scope = options.trace && { store: options.trace, conversationId: id, submissionId };
+		const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
 			if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged }));
+			if (scope) await recordJudged(scope, { ...judged, ...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 		};
-		const judging = options.resolveModel(id).then((config) => judgeSubmission({ store, complete: completeWith(config),
-			conversationId: id, snapshot, submissionId, model: config.modelId })).then(log, () => log({ error: true }));
+		const judging = options.resolveModel(id).then((config) => judgeSubmission({ store,
+			complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
+			conversationId: id, snapshot, submissionId, model: config.modelId })).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		bestEffort(() => options.keepAlive?.(judging));
 	}
 	async function recover(id: string) {
@@ -241,6 +248,7 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 	let root: Conversation;
 	let modelId: string | undefined;
 	let tokens: TurnTokens | undefined;
+	let submissionId: string | undefined;
 	const models = conversationModels(options, id, async (): Promise<ModelSelection | undefined> => {
 		let cursor: Cursor | undefined;
 		do {
@@ -254,7 +262,7 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 		tokens = { input: (tokens?.input ?? 0) + used.input, output: (tokens?.output ?? 0) + used.output,
 			cacheRead: (tokens?.cacheRead ?? 0) + used.cacheRead, cacheWrite: (tokens?.cacheWrite ?? 0) + used.cacheWrite,
 			reasoning: (tokens?.reasoning ?? 0) + used.reasoning };
-	});
+	}, () => submissionId);
 	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }));
 	const feedback = await feedbackExtension(id);
 	if (feedback) registry.install(feedback);
@@ -291,6 +299,7 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 	let closing: Promise<void> | undefined;
 	return { storage, harness, root, interrupted: false, modelId: () => modelId,
 		takeTokens: () => { const taken = tokens; tokens = undefined; return taken; },
+		setSubmission: (id) => { submissionId = id; },
 		stop: () => closing ??= harness.close(context) };
 }
 
