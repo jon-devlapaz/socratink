@@ -9,6 +9,7 @@ import { mapUseLimit } from '../learning/map-use.ts';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { sendPlacement } from './client/discovery.ts';
+import { dataUseNote } from '../config/data-use.ts';
 
 /** Home with the library: pick a question, see its map, find where you
  * stand, then begin. The library lays its questions out as paper flash cards side by side, and a
@@ -305,6 +306,7 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 					</div>
 				)}
 				<p className="discovery-footnote">Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.</p>
+				<p className="discovery-footnote discovery-data-use" id="data-use">{dataUseNote}</p>
 			</section>
 		);
 	}

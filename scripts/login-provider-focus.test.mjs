@@ -3,6 +3,7 @@ import { before, after, test } from 'node:test';
 import { createServer } from 'vite';
 import { chromium, webkit, expect } from 'playwright/test';
 import { listenOnFreePort } from './vite-test-server.mjs';
+import { dataUseNote } from '../src/config/data-use.ts';
 
 let server;
 let origin;
@@ -236,4 +237,5 @@ test('with one provider, the privacy line names only that one', async t => {
 	t.after(() => browser.close());
 	const { page } = await fixture(t, browser, 'light', 'none', { google: true, github: false });
 	await expect(page.locator('#login-privacy')).toHaveText("Socratink keeps only your email address from Google, and can't post anything for you.");
+	await expect(page.locator('#data-use')).toHaveText(dataUseNote, 'sign-in says where a learner\'s words go (#261)');
 });

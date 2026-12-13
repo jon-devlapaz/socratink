@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
+import { dataUseNote } from '../src/config/data-use.ts';
 
 // The discovery start in a real browser, with the server's routes scripted. Failure cases: the library
 // shows while curated maps are off, or hides the composer, or stops reading as paper flash cards
@@ -286,6 +287,7 @@ test('on a wide screen the library lays every card out side by side, and a card 
 	assert.deepEqual(await cards.locator('.discovery-field').allTextContents(), ['Computer science', 'Psychology', 'Humanities', 'Computer science']);
 	await expect(page.getByRole('button', { name: 'Next card' })).toBeHidden();
 	await expect(page.getByText('Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.')).toBeVisible();
+	await expect(page.locator('#data-use')).toHaveText(dataUseNote, 'Home says where a learner\'s words go (#261)');
 	// One line, all on screen, each card right of the one before.
 	const boxes = await cards.evaluateAll((each) => each.map((card) => card.getBoundingClientRect().toJSON()));
 	for (const [index, box] of boxes.entries()) {
