@@ -35,3 +35,14 @@ test('teal marks only a due room and keyboard focus', () => {
 test('a brand-accent: comment keeps a teal use that is neither due nor focus', () => {
 	assert.deepEqual(findProblems('a.css', '.mark:hover {\n\t/* brand-accent: the brand dot */\n\tbackground: var(--accent);\n}'), []);
 });
+
+test('nothing gets a bar down one side', () => {
+	assert.match(findProblems('a.css', '.mark {\n\tborder-inline-start: 2px solid var(--tutor-help);\n}')[0], /a\.css:2: a bar down one side/);
+	assert.equal(findProblems('a.css', '.q { border-left: 2px solid var(--rule); }').length, 1);
+	assert.equal(findProblems('a.css', '.q { border-right: 3px solid red; }').length, 1);
+	assert.deepEqual(findProblems('a.css', '.row { border-left: 0; border-top: 1px solid var(--rule); }'), []);
+});
+
+test('a drawn line such as a timeline keeps its side border with a side-line: comment', () => {
+	assert.deepEqual(findProblems('a.css', '.rail::before {\n\t/* side-line: the path between rooms */\n\tborder-left: 1.5px solid var(--ink);\n}'), []);
+});
