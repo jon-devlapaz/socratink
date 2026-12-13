@@ -77,7 +77,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// Not a library topic: a typed library topic starts on its library map at once (curated-start.ts).
 		await send(tab, 'Teach me how tree walks work');
 		await waitForReply(tab);
-		const ring = tab.locator('#menu-trigger .brand-mark[data-new-map]');
+		const ring = tab.locator('#menu-trigger[data-new-map]');
 		const openMap = async () => {
 			await tab.locator('#menu-trigger').click();
 			await tab.locator('#map-trigger').click();
@@ -110,7 +110,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// A map drawn two days ago in another conversation of the same learner.
 		await seed(state, `${conversationId.split(':')[0]}:earlier`, other.value, [], new Date(Date.now() - 2 * 86_400_000));
 		await tab.reload();
-		// No header button: a new map puts a teal ring on the ink dot and on the menu's Map orb.
+		// No Map button in the header: a new map puts an ink dot on the menu's button and marks the menu's Map orb.
 		await ring.waitFor();
 		// The map is also in view beside the conversation (map-rail journey); no ready line under the reply.
 		const readyLine = await tab.locator('#map-ready').count();
@@ -205,7 +205,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
 		assert.equal(practiceSummary, summary, 'the new conversation shows the same map');
 		assert.equal(beforeMap, 0, 'no ring, rail or strip before a map exists');
-		assert.equal(headerButtons, 1, 'besides Settings (#344), the header holds only the wordmark: no Map button');
+		assert.equal(headerButtons, 2, 'besides Settings (#344), the header holds only the wordmark (Home) and the menu: no Map button');
 		assert.equal(readyLine, 0, 'the map beside the conversation replaced the ready line');
 		assert.equal(ringAfterOpen, 0, 'opening the map clears the ring');
 		assert.equal(ringAfterReload, 0, 'and they stay cleared after a reload');
@@ -224,6 +224,6 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.match(details, /^You are hereRecursive case.*Answers1 on your own, 1 partly there, 1 with help, 1 not there yet · last .*HelpYou had help herePractice this room/);
 		assert.equal(marks, 'helped partly notYet own', 'one mark per answer, in order');
 		assert.match(laterDetails, /Comes afterRecursive casePractice this room/);
-		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the wordmark, where the menu opens');
+		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the menu button, where it opened');
 	}
 });
