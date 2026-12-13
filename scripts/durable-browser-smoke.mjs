@@ -39,8 +39,10 @@ export async function verifyDurableBrowser({ app, session, fixture, out }) {
 		await page.locator('#message').fill(marker);
 		await page.getByRole('button', { name: 'Send message', exact: true }).click();
 		await until(async () => fixture.count(marker) === 1
-			&& (await page.locator('#active-turn .pending .thinking-step-copy').allTextContents()).join('') === 'Working from what you wrote',
-			'the browser shows a status line while the provider remains held');
+			&& (await page.locator('#active-turn .pending .thinking-label').innerText().catch(() => '')).includes('Thinking'),
+			'the browser shows a plain status line while the provider remains held');
+		// The status is one line of text: no toggle that pretends to open reasoning steps.
+		await expect(page.locator('#active-turn .pending [aria-expanded]')).toHaveCount(0);
 		await until(async () => (await clientFor(app, session, id).history()).messages.some((m) => m.role === 'assistant'),
 			'the held reply has started on the server');
 		assert.equal((await page.locator('body').innerText()).includes(reasoning), false, 'raw reasoning never shows to the learner');

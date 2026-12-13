@@ -17,7 +17,7 @@ import { namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { mapNews, type MapNews, type MapView } from '../learning/skill-map-view.ts';
-import { markRoomStart, seedRoomPractice } from './client/chat-draft.ts';
+import { markRoomStart, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { randomId } from './client/random-id.ts';
@@ -146,6 +146,12 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		markMapSeen(session?.conversationId);
 		openDialog('map');
 	};
+	// Back from sign-in, the sheet the learner signed in from opens again (phone audit PR 8).
+	useEffect(() => {
+		if (!session) return;
+		const sheet = takeSignInSheet();
+		if (sheet) openDialog(sheet);
+	}, [session]);
 	const closeDialog = () => setLayer(undefined);
 	// Browser Back closes the open sheet or dialog instead of leaving Socratink.
 	useBackSteps(layer ? 1 : 0, closeDialog);

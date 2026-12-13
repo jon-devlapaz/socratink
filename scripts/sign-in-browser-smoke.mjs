@@ -48,9 +48,11 @@ export async function verifySignInBrowser({ browser, app, fixture }) {
 		await assertAccessible(page, 'Sign-in failure');
 		await google.click();
 		await page.getByRole('button', { name: 'Allow' }).click();
+		// A completed sign-in lands back on Settings, now signed in (phone audit PR 8).
+		const settings = page.getByRole('dialog', { name: 'Settings' });
+		await expect(settings.getByRole('link', { name: 'Sign out' })).toBeVisible();
+		await settings.getByRole('button', { name: 'Done', exact: true }).click();
 		await expect(composer).toBeEnabled();
-		await page.locator('#settings-trigger').click();
-		await expect(page.getByRole('link', { name: 'Sign out' })).toBeVisible();
 		await page.reload();
 		await expect(composer).toBeEnabled();
 		await page.locator('#settings-trigger').click();

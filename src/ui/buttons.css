@@ -8,7 +8,7 @@
 :root {
 	--key-h: 2.5rem;
 	--key-h-sm: 2.25rem;
-	--key-radius: 999px;
+	--key-radius: var(--radius-pill);
 	--key-travel: 2px;
 	--key-font: 0.9375rem;
 	--card-face: var(--paper);
@@ -91,9 +91,9 @@
 	.intro-starter,
 	.jump-latest,
 	.code-block-copy,
-	.thinking-cancel,
 	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
+	.composer-send .composer-stop,
 	.composer-send button[type='submit'] {
 	display: inline-flex;
 	align-items: center;
@@ -139,8 +139,8 @@
 }
 
 /* Icon only: a square key. Send and a listening mic are ink; cancel and the idle mic are pencil icons. */
-.thinking-cancel,
 	.dictation-toggle:not([hidden]),
+	.composer-send .composer-stop,
 	.composer-send button[type='submit'] {
 	width: 44px;
 	height: 44px;
@@ -157,6 +157,7 @@
 	.maps-primary,
 	#feedback-send,
 	.gauntlet-button.is-primary,
+	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'] {
@@ -201,7 +202,6 @@
 	.turn-hint,
 	.discovery-quiet,
 	.gauntlet-voice,
-	.thinking-cancel,
 	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
 	padding-inline: 2px;
 	border-color: transparent;
@@ -213,7 +213,6 @@
 }
 
 /* Pencil icons: no box and no line at rest. */
-.thinking-cancel,
 .dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
 	padding: 0;
 	text-decoration: none;
@@ -230,6 +229,7 @@
 		.maps-primary,
 		#feedback-send,
 		.gauntlet-button.is-primary,
+		.composer-send .composer-stop,
 		.composer-send button[type='submit'],
 		.dictation-toggle[data-state='listening'],
 		.dictation-toggle[data-state='stopping'],
@@ -265,14 +265,13 @@
 		.turn-hint,
 		.discovery-quiet,
 		.gauntlet-voice,
-		.thinking-cancel,
 		.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
 	):hover:not(:disabled) {
 		color: var(--ink);
 		text-decoration-color: currentColor;
 	}
 
-	:is(.thinking-cancel, .dictation-toggle:not([data-state='listening']):not([data-state='stopping'])):hover:not(:disabled) {
+	.dictation-toggle:not([data-state='listening']):not([data-state='stopping']):hover:not(:disabled) {
 		background: var(--paper-2);
 	}
 }
@@ -288,6 +287,7 @@
 	.maps-primary,
 	#feedback-send,
 	.gauntlet-button.is-primary,
+	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'],
@@ -323,6 +323,7 @@
 	.maps-primary,
 	#feedback-send,
 	.gauntlet-button.is-primary,
+	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'],
@@ -359,7 +360,6 @@
 	.turn-hint,
 	.discovery-quiet,
 	.gauntlet-voice,
-	.thinking-cancel,
 	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
 ):active:not(:disabled) {
 	translate: 0 1px;
@@ -409,6 +409,7 @@
 	.maps-primary,
 	#feedback-send,
 	.gauntlet-button.is-primary,
+	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'],
@@ -448,7 +449,6 @@
 	.turn-hint,
 	.discovery-quiet,
 	.gauntlet-voice,
-	.thinking-cancel,
 	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
 ):disabled {
 	opacity: 0.6;
@@ -499,9 +499,9 @@
 	.intro-starter,
 	.jump-latest,
 	.code-block-copy,
-	.thinking-cancel,
 	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
+	.composer-send .composer-stop,
 	.composer-send button[type='submit']
 ):focus-visible {
 	outline: 2px solid var(--accent);
@@ -518,6 +518,7 @@
 	.maps-primary,
 	#feedback-send,
 	.gauntlet-button.is-primary,
+	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'],
@@ -546,7 +547,7 @@
 	text-decoration: none;
 }
 
-:is(.composer-send button[type='submit'], .dictation-toggle, .thinking-cancel):focus-visible::after {
+:is(.composer-send button[type='submit'], .composer-send .composer-stop, .dictation-toggle):focus-visible::after {
 	content: none;
 }
 
@@ -605,9 +606,9 @@
 	.intro-starter,
 	.jump-latest,
 	.code-block-copy,
-	.thinking-cancel,
 	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
+	.composer-send .composer-stop,
 	.composer-send button[type='submit']
 	),
 	.menu-orbs > a > svg,

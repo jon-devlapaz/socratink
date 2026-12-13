@@ -25,6 +25,10 @@
 }
 
 :root {
+	/* One shape scale (phone audit, 2026-12-12): small parts, cards and sheets, keys and chips. Circles use 50%. */
+	--radius-sm: 6px;
+	--radius-card: 12px;
+	--radius-pill: 999px;
 	--paper: #fffcf0;
 	--paper-2: #f2f0e9;
 	--ui: #e6e4d9;
@@ -185,7 +189,7 @@ a:not(.turn-markdown a) {
 :is(
 	.composer-send button[type='submit'],
 	.dictation-toggle,
-	.thinking-cancel,
+	.composer-send .composer-stop,
 	.menu-orbs a,
 	.menu-orbs button,
 	.settings-trigger
@@ -197,7 +201,7 @@ a:not(.turn-markdown a) {
 :is(
 	.composer-send button[type='submit'],
 	.dictation-toggle,
-	.thinking-cancel,
+	.composer-send .composer-stop,
 	.menu-orbs a,
 	.menu-orbs button,
 	.settings-trigger
@@ -207,7 +211,7 @@ a:not(.turn-markdown a) {
 	inset-inline: calc(50% - 0.625rem);
 	inset-block-end: -0.375rem;
 	height: 2px;
-	border-radius: 1px;
+	border-radius: var(--radius-pill);
 	background: var(--ink);
 	pointer-events: none;
 }
@@ -223,7 +227,7 @@ a:not(.turn-markdown a) {
 	inset-inline: 0;
 	inset-block-end: 0.375rem;
 	height: 2px;
-	border-radius: 1px;
+	border-radius: var(--radius-pill);
 	background: var(--ink);
 	pointer-events: none;
 }
@@ -266,6 +270,11 @@ p {
 	transition-property: padding-bottom;
 	transition-duration: 300ms;
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Set for two frames while the page switches between Home and a conversation (snapStageBottom in chat-surface). */
+.stage-snap .stage {
+	transition: none;
 }
 
 
@@ -359,7 +368,7 @@ body.questionnaire-active .stage {
 	width: 100%;
 	overflow: hidden;
 	border: var(--composer-border-width) solid var(--rule);
-	border-radius: 0.6rem;
+	border-radius: var(--radius-card);
 	background: var(--paper);
 }
 
@@ -431,6 +440,17 @@ body.questionnaire-active .stage {
 }
 
 
+/* While a reply runs, Stop stands in the Send key's place (turn-view.tsx). */
+.composer-send:has(.composer-stop) button[type='submit'] {
+	display: none;
+}
+
+.composer-stop-icon {
+	display: block;
+	width: 1rem;
+	height: 1rem;
+}
+
 .composer-send button[type='submit'] span {
 	display: block;
 	color: inherit;
@@ -459,7 +479,7 @@ body.questionnaire-active .stage {
 	inset-inline-start: max(0.5rem, env(safe-area-inset-left));
 	z-index: 22;
 	padding: 0.5rem 0.75rem;
-	border-radius: 0.25rem;
+	border-radius: var(--radius-sm);
 	background: var(--paper);
 	color: var(--ink);
 	font: 1rem var(--font-sans);

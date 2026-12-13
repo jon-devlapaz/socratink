@@ -46,7 +46,7 @@
 	width: 2px;
 	height: 4px;
 	flex: 1;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	background: currentColor;
 	transform-origin: center;
 }

@@ -3,27 +3,42 @@ import { dueRooms, practiceOpener, type MapView } from '../../learning/skill-map
 
 const signInReturnKey = 'socratink-sign-in-return';
 
-/** Leaving for sign-in keeps this tab's unsent work for the return to the chat (#270). */
-export function keepDraftsForSignIn() {
+/** The sheet a learner signed in from, which opens again on the return (phone audit PR 8). */
+export type SignInSheet = 'settings' | 'history';
+const signInSheets: readonly string[] = ['settings', 'history'] satisfies SignInSheet[];
+
+/** Leaving for sign-in keeps this tab's unsent work, and the sheet it left from, for the return (#270). */
+export function keepDraftsForSignIn(sheet?: SignInSheet) {
 	try {
-		sessionStorage.setItem(signInReturnKey, '1');
+		sessionStorage.setItem(signInReturnKey, sheet ?? '1');
 	} catch {
 	}
 }
 
 let returnedToDrafts: boolean | undefined;
+let returnSheet: SignInSheet | undefined;
 // A reload, or the return from sign-in, is the same tab coming back. Read once per page.
 function returnsToDrafts() {
 	if (returnedToDrafts !== undefined) return returnedToDrafts;
 	const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 	let signInReturn = false;
 	try {
-		signInReturn = sessionStorage.getItem(signInReturnKey) === '1';
+		const left = sessionStorage.getItem(signInReturnKey);
+		signInReturn = left !== null;
+		if (left && signInSheets.includes(left)) returnSheet = left as SignInSheet;
 		sessionStorage.removeItem(signInReturnKey);
 	} catch {
 	}
 	returnedToDrafts = navigation?.type === 'reload' || signInReturn;
 	return returnedToDrafts;
+}
+
+/** The sheet to open again after sign-in, once per page; later calls return nothing. */
+export function takeSignInSheet() {
+	returnsToDrafts();
+	const sheet = returnSheet;
+	returnSheet = undefined;
+	return sheet;
 }
 
 function openTabDraft(key: string, copiedKeyPrefix?: string) {

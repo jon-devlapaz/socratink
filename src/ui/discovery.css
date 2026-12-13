@@ -214,12 +214,12 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 .discovery-pick {
 	--room-pad: 0.5625rem;
 	min-height: 44px;
-	border-radius: 0.75rem;
+	border-radius: var(--radius-card);
 	cursor: pointer;
 	transition: opacity 120ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
-/* The room to begin in: a soft teal wash on a rounded row, no edge rule (DESIGN.md). */
+/* The room to begin in: a soft ink wash on a rounded row, no edge rule (DESIGN.md). */
 /* The radio covers its row for the pointer, the keyboard and screen readers; the row is what the eye reads. */
 .discovery-radio {
 	position: absolute;
@@ -232,7 +232,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-pick:has(:checked) {
-	background-color: color-mix(in srgb, var(--accent) 9%, var(--paper));
+	background-color: color-mix(in srgb, var(--ink) 6%, var(--paper));
 }
 
 .discovery-mark {
@@ -246,6 +246,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-mark[data-goal] {
+	/* free-shape: the goal is a square beside the round room marks, as on the map. */
 	border-radius: 1px;
 }
 
@@ -319,7 +320,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 .discovery-here {
 	flex: none;
 	margin-inline-start: auto;
-	color: var(--accent);
+	color: var(--ink);
 	font-size: calc(0.8125rem * var(--type-scale, 1));
 	animation: discovery-in 200ms var(--ease-out) both;
 }
@@ -413,7 +414,7 @@ li:first-child > .discovery-divider {
 	margin-top: 0.5rem;
 	padding: 0 calc(var(--conversation-text-inset) - 1px);
 	border: 1px solid var(--rule);
-	border-radius: 0.6rem;
+	border-radius: var(--radius-card);
 	color: var(--ink);
 	background: var(--paper);
 	font-size: 1rem;
@@ -473,21 +474,33 @@ li:first-child > .discovery-divider {
 	border-block: 1px solid var(--rule);
 	font: 400 calc(1.4375rem * var(--type-scale, 1)) / 1.35 var(--font-serif);
 	text-wrap: pretty;
-	transition: opacity 120ms var(--ease-out), filter 120ms var(--ease-out);
+	transition: opacity 120ms var(--ease-out);
 	animation: discovery-in 200ms var(--ease-out);
 }
 
-/* The answered question leaves while its room clears; the next one arrives after the hold. */
-.discovery-question[data-leaving] {
-	opacity: 0;
-	filter: blur(4px);
+/* While an answer is read, its question and the answer stay, dimmed, so the learner sees what is being
+ * checked (phone audit, 2026-12-12); the next question arrives after the hold. */
+.discovery-question[data-checking],
+.discovery-answer[data-checking] textarea {
+	opacity: 0.55;
+}
+
+.discovery-checking {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	margin: 0;
+	padding-inline: 1rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+	animation: discovery-fade 200ms var(--ease-out);
 }
 
 /* The same paper box as the composer. */
 .discovery-answer {
 	margin-top: 1rem;
 	border: 1px solid var(--rule);
-	border-radius: 0.6rem;
+	border-radius: var(--radius-card);
 	background: var(--paper);
 }
 
@@ -510,6 +523,7 @@ li:first-child > .discovery-divider {
 	line-height: 1.5;
 	caret-color: var(--accent);
 	outline: none;
+	transition: opacity 120ms var(--ease-out);
 }
 
 .discovery-answer textarea::placeholder {
@@ -640,6 +654,7 @@ li:first-child > .discovery-divider {
 @media (prefers-reduced-motion: reduce) {
 	.discovery-result h1 > span,
 	.discovery-question,
+	.discovery-checking,
 	.discovery-said,
 	.discovery-here,
 	.discovery-mark[data-mark] {
@@ -653,10 +668,6 @@ li:first-child > .discovery-divider {
 
 	.discovery-room-title {
 		transition: opacity 200ms linear;
-	}
-
-	.discovery-question[data-leaving] {
-		filter: none;
 	}
 
 	.discovery-pick,

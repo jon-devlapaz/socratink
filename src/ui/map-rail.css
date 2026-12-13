@@ -27,7 +27,7 @@
 }
 
 /* The map arrives mid-conversation, often while the learner looks elsewhere (UX dogfood item 7).
- * It settles in once, with one teal line, instead of appearing in silence. */
+ * It settles in once, with one line, instead of appearing in silence. */
 .map-rail,
 .map-strip {
 	transition: opacity 300ms var(--ease-out), translate 300ms var(--ease-out);
@@ -41,11 +41,17 @@
 	}
 }
 
+/* Map news is ink; teal only when the news is a room ready to check. */
 .map-rail-ready,
 .map-strip-ready {
-	color: var(--accent);
+	color: var(--ink);
 	font-weight: 500;
 	animation: map-news-in 300ms var(--ease-out);
+}
+
+.map-rail-ready[data-due],
+.map-strip-ready[data-due] {
+	color: var(--accent);
 }
 
 .map-rail-ready {
@@ -106,6 +112,7 @@
 	left: 6.5px;
 	top: 16px;
 	bottom: 2px;
+	/* side-line: the path between rooms, not a box edge */
 	border-left: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
 	transition: border-color 300ms var(--ease-out);
 }
@@ -137,7 +144,7 @@
 }
 
 .map-rail [data-room='open'] .map-rail-name {
-	color: var(--accent);
+	color: var(--ink);
 }
 
 .map-rail :is([data-here], [data-room='cleared'], [data-checked]) .map-rail-name {
@@ -249,7 +256,7 @@
 }
 
 .map-strip-pips > [data-room='open'] {
-	border: 1.5px solid var(--accent);
+	border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
 }
 
 .map-strip-pips > [data-checked] {

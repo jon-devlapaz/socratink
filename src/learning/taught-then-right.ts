@@ -1,3 +1,4 @@
+import { helpedFor } from './help.ts';
 import { latestJudgments, type Check } from './skill-map.ts';
 
 /** The north star as a count over one map's stored checks: of the rooms where the learner
@@ -19,7 +20,10 @@ const twelveHours = 12 * 60 * 60 * 1000;
  * or `seen`, code's own (seen-help.ts), falling back to `aided` on checks stored before it existed. */
 export type HelpView = 'graded' | 'seen';
 
-const helpedIn = (view: HelpView) => (check: Check): boolean => view === 'seen' ? check.seenHelp ?? check.aided : check.aided;
+// The seen audit compares raw signals, independent of helpOf. Older checks lack seenHelp.
+const helpedIn = (view: HelpView) => (check: Check): boolean => view === 'seen'
+	? check.seenHelp ?? check.aided
+	: helpedFor('northStarGraded', check);
 
 /** An answer that can count as the learner's own: no help, not a diagnostic, and not a bare card pick. */
 function unhelped(check: Check, helped: (check: Check) => boolean): boolean {
