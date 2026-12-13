@@ -117,6 +117,11 @@
 	list-style: none;
 }
 
+/* A row's box nests outside the column so its title starts on the label line, not 4px in. */
+.home-desk-waiting ul {
+	margin-inline: -0.25rem;
+}
+
 .home-desk-waiting li + li {
 	border-top: 1px solid var(--rule);
 }
@@ -249,6 +254,27 @@
 
 .discovery-library[data-desk] .discovery-cards {
 	margin-top: 1.5rem;
+}
+
+/* One frame line (gridlines pass, Dec 13): from 640px up, the desk, "Start something new" and the library
+ * row start on the header's edge (72rem, 2rem in), so the brand, the card and the first library card share it. */
+@media (min-width: 640px) {
+	.home-desk,
+	.discovery-library[data-desk] .discovery-new,
+	.discovery-library[data-desk] .discovery-cards {
+		box-sizing: border-box;
+		width: min(72rem, 100%);
+		margin-inline: auto;
+		padding-inline: 2rem;
+	}
+
+	.discovery-library[data-desk] .discovery-new {
+		text-align: start;
+	}
+
+	.discovery-library[data-desk] .discovery-cards {
+		justify-content: start;
+	}
 }
 
 @media (max-width: 1119.98px) {
