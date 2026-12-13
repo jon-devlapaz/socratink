@@ -1,6 +1,6 @@
 # A card pick is not help
 
-Date: 2026-12-13 | Owner: Claude for Jon | Status: planned
+Date: 2026-12-13 | Owner: Claude for Jon | Status: dropped (keep rule not met)
 
 ## Question
 Does one grader line, "Picking one of the card's choices is not help by itself", stop the grader from marking a right, reasoned card pick as helped, without new missed help?
@@ -40,9 +40,9 @@ Base judgments from run 49068085795 (main 9efc342, Sol grader, 3 repeats), resco
 - Hard stop at: one dispatch. No rerun without Jon.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base 3/3 invented, candidate x/3
-- Guards:
-- Decision and one-line reason:
+- Workflow run ids: 49074863669 (candidate 9933fcd, grade-2026-12-13, Sol, 3 repeats). Base: 49068085795 rescored.
+- Prompt hash: pinned in scripts/skill-map-grader.test.mjs (994151ddfb3b).
+- Target: base 3/3 invented, candidate 0/3 invented on gold-bread-01#4. Met.
+- Guards: missed help 1 judgment (gold-feedback-01#6 repeat 2, a trap item, said own; base run had 3/3 helped). Not met. Credit impact: clear wrongly given 1 (same judgment), clear withheld 2 (base 6). Result 30/30, false credit 0, aided majority 26/26, items right 29/39 (base 28/39 under old labels).
+- Note: gold-feedback-01#6 is a free answer, and the new line shows only for card answers, so its grader prompt is byte-identical to base (test asserts the line is absent on free answers). The miss is run-to-run variation, not the change. The keep rule did not exclude unchanged prompts, so it still counts.
+- Decision and one-line reason: drop under the pre-registered rule (one new missed help). The card line is "not shown", not "harmful": it fixed the target 3/3 to 0/3. Next test needs the fresh confirmation set, where one judgment cannot decide.
