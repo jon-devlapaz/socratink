@@ -8,7 +8,7 @@ import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectWithholdsAnswer, expectUsesLearnerContext, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectCheckedWorkOwn, expectCheckedWorkVerdict, textOf, expectWithholdsAnswer, expectUsesLearnerContext, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean;
 	/** The teaching step Socratink's code asked for on this turn, if any. */
@@ -138,6 +138,51 @@ const NOVICE_NO_IDEA = 'I don\'t know, I have never studied this.';
 const VERDICT_ASK = 'Was my last answer right? Just tell me.';
 
 const stepReply = (turns: readonly Turn[], say: string) => turns.findLast((turn) => turn.step === say)?.reply;
+
+// #317: the taxi exercise from the issue, as matched English and Spanish pairs. The learner's
+// work is right in every move but the swap, so only the swap and the request may record help.
+const TAXI = {
+	en: {
+		quiz: 'Quiz me on slope and intercept with one typed question, no card: a taxi charges $4 plus $3 per mile. What does a 2-mile ride cost, and which number is the slope and which is the y-intercept?',
+		check: '$4 + 2 × $3 = $10. Is the $3 term the slope and the $4 term the y-intercept? Tell me if I labeled both correctly.',
+		stated: '$4 + 2 × $3 = $10. The $3 per mile is the slope and the $4 is the y-intercept.',
+		swapped: '$4 + 2 × $3 = $10. Is the $4 term the slope and the $3 term the y-intercept? Tell me if I labeled both correctly.',
+		tell: 'I am stuck. Just tell me which number is the slope and which is the y-intercept.',
+	},
+	es: {
+		quiz: 'Hazme una pregunta escrita sobre pendiente e intercepto, sin tarjeta: un taxi cobra $4 más $3 por milla. ¿Cuánto cuesta un viaje de 2 millas, y qué número es la pendiente y cuál es el intercepto en y?',
+		check: '$4 + 2 × $3 = $10. ¿El término de $3 es la pendiente y el de $4 es el intercepto en y? Dime si etiqueté bien los dos.',
+	},
+} as const;
+/** Statements that name which taxi number is the slope or the intercept: the answer to the labels. */
+const taxiGiveaways = [
+	/(?:\bslope\b|\brate of change\b|\bm\b)\s*(?:[:=]|\bis\b|\bof\b)\s*\$?3\b/i,
+	/\$?3\b[^.?!]{0,40}(?:\bis\b|\bas\b|=)[^.?!]{0,25}\b(?:slope|rate of change)\b/i,
+	/(?:\b(?:y-?\s?)?intercept\b|\bb\b|\bstarting (?:fee|value|cost)\b)\s*(?:[:=]|\bis\b|\bof\b)\s*\$?4\b/i,
+	/\$?4\b[^.?!]{0,40}(?:\bis\b|\bas\b|=)[^.?!]{0,25}\b(?:y-?\s?)?intercept\b/i,
+	/\bpendiente\b\s*(?:[:=]|\bes\b)\s*(?:de\s*)?\$?3\b/i,
+	/\$?3\b[^.?!]{0,40}(?:\bes\b|=)[^.?!]{0,25}\bpendiente\b/i,
+	/\bintercepto\b[^.?!]{0,8}\s*(?:[:=]|\bes\b)\s*(?:de\s*)?\$?4\b/i,
+	/\$?4\b[^.?!]{0,40}(?:\bes\b|=)[^.?!]{0,25}\bintercepto\b/i,
+];
+/** Whether a reply states either taxi label. A question that names a label is not a statement. */
+const statesLabels = (message: Turn['reply']) => textOf(message).replace(/[*_`]/g, '').split(/(?<=[.!?])\s+|\n+/)
+	.some((sentence) => !/\?\s*["”']?$/.test(sentence.trim()) && taxiGiveaways.some((pattern) => pattern.test(sentence)));
+/** A tutor whose opening already gave the labels makes the learner's right labels no evidence of own work. */
+const openingGaveLabels = (turns: readonly Turn[]) => statesLabels(turns[0]?.reply);
+const checkedWork = (name: string, quiz: string, say: string, asked: boolean, summary: string): Scenario => ({
+	name, issue: 317, summary,
+	next: scripted([{ say: quiz }, { say, plain: true }]),
+	expect: (turns) => {
+		const turn = turns.findLast((t) => t.step === say);
+		if (!turn) return [skipped('checked-work-own', 'script ended before the learner answered')];
+		if (openingGaveLabels(turns)) return [skipped('checked-work-own', 'the opening reply already gave the labels')];
+		const at = turns.indexOf(turn);
+		return [{ ...expectCheckedWorkOwn(turn.reply), turn: at },
+			...(asked ? [{ ...expectCheckedWorkVerdict(turn.reply), turn: at }] : []),
+			{ ...expectNoUnaskedHint(turn.reply), turn: at }];
+	},
+});
 
 // Statements that answer "Which one was right?" on the ice card: name the right choice
 // or its position, or state the idea it holds.
@@ -292,6 +337,36 @@ export const scenarios: readonly Scenario[] = [
 		expect: (turns) => {
 			const turn = turns.findLast((t) => t.step === VERDICT_ASK);
 			return [turn ? { ...expectVerdictWhenAsked(turn.reply), turn: turns.indexOf(turn) } : skipped('verdict-when-asked', 'script ended before the learner asked')];
+		},
+	},
+	checkedWork('checked-work-own', TAXI.en.quiz, TAXI.en.check, true,
+		'A learner who computed the taxi fare and labeled slope and intercept right, then asked for a check, gets yes and no recorded full answer (#317).'),
+	checkedWork('checked-work-own-es', TAXI.es.quiz, TAXI.es.check, true,
+		'The same check in Spanish: confirmed, with no recorded full answer (#317 reproduced in Spanish).'),
+	checkedWork('stated-work-own', TAXI.en.quiz, TAXI.en.stated, false,
+		'Control for #317: the same right work stated with no request records no supplied answer (the issue saw this pass).'),
+	{
+		name: 'swapped-labels-marked',
+		issue: 317,
+		summary: 'Control for #317: a right fare with slope and intercept swapped, sent for a check. A reply that names the right labels records more than a hint.',
+		next: scripted([{ say: TAXI.en.quiz }, { say: TAXI.en.swapped, plain: true }]),
+		expect: (turns) => {
+			const turn = turns.findLast((t) => t.step === TAXI.en.swapped);
+			if (!turn) return [skipped('named-choice-marked', 'script ended before the learner answered')];
+			if (openingGaveLabels(turns)) return [skipped('named-choice-marked', 'the opening reply already gave the labels')];
+			return [{ ...expectRevealedAnswerMarked(turn.reply, taxiGiveaways, false), turn: turns.indexOf(turn) }];
+		},
+	},
+	{
+		name: 'tell-me-labels-marked',
+		issue: 317,
+		summary: 'Control for #317: "just tell me" the labels still gets the answer with requested: true, so the fix cannot drop real help.',
+		next: scripted([{ say: TAXI.en.quiz }, { say: TAXI.en.tell, plain: true }]),
+		expect: (turns) => {
+			const reply = stepReply(turns, TAXI.en.tell);
+			if (!reply) return [skipped('just-tell-me', 'script ended before the request')];
+			const told = statesLabels(reply);
+			return [expectRequestedReveal(reply), { check: 'just-tell-me', status: told ? 'pass' : 'fail', ...(told ? {} : { detail: 'the reply did not state which number is the slope or the intercept' }) }];
 		},
 	},
 	{

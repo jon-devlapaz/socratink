@@ -1,13 +1,15 @@
 // One shape scale and one accent (phone audit, 2026-12-12). Every corner uses a radius token, 50% for a circle,
 // 0 or inherit. Verdigris teal marks only a due room and keyboard focus (DESIGN.md). A drawn shape that needs its
 // own corners keeps them with a `free-shape:` comment on its line or the line above that says why; a teal use
-// outside due and focus keeps it with a `brand-accent:` comment the same way.
+// outside due and focus keeps it with a `brand-accent:` comment the same way. Nothing gets a bar down one side
+// (DESIGN.md); a drawn line that is not a box edge, such as the path between rooms, keeps it with `side-line:`.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
 export const RADIUS_TOKENS = ['--radius-sm', '--radius-card', '--radius-pill', '--key-radius'];
 const RADIUS = /(?<![\w-])(border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius)\s*:\s*([^;{}]+);/g;
 const ACCENT = /var\(--accent\)/g;
+const SIDE = /(?<![\w-])(border-(?:left|right|inline-start|inline-end))\s*:\s*([^;{}]+);/g;
 /** Where teal belongs: focus, a due room, the text cursor and selection, the open History row, the focus ring. */
 const ACCENT_SELECTOR = /:focus|data-due|-due\b|::selection|aria-current/;
 const ACCENT_PROPERTY = /^\s*(caret-color|--color-ring)\s*:/;
@@ -72,6 +74,11 @@ export function findProblems(file, text) {
 		if (ACCENT_PROPERTY.test(declaration) || accentSelectorOk(selectorAt(plain, match.index))) continue;
 		if (!noted(line, 'brand-accent:')) problems.push(`${file}:${line}: teal outside a due room or focus`);
 	}
+	for (const match of plain.matchAll(SIDE)) {
+		const line = lineOf(match.index);
+		if (/^(0|none)\b/.test(match[2].trim()) || noted(line, 'side-line:')) continue;
+		problems.push(`${file}:${line}: a bar down one side (${match[1]}); use a label, a fine rule above or below, or space`);
+	}
 	return problems;
 }
 
@@ -80,8 +87,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		.split('\0').filter((file) => file && existsSync(file));
 	const problems = [...new Set(files)].flatMap((file) => findProblems(file, readFileSync(file, 'utf8')));
 	if (problems.length) {
-		console.error(`Shape check failed (use a token, or add a free-shape: or brand-accent: comment that says why):\n${problems.map((p) => `  ${p}`).join('\n')}`);
+		console.error(`Shape check failed (use a token, or add a free-shape:, brand-accent: or side-line: comment that says why):\n${problems.map((p) => `  ${p}`).join('\n')}`);
 		process.exit(1);
 	}
-	console.log(`Shape check: ${files.length} stylesheets use the radius tokens, and teal marks only due rooms and focus.`);
+	console.log(`Shape check: ${files.length} stylesheets use the radius tokens, and teal marks only due rooms and focus, and nothing has a side bar.`);
 }

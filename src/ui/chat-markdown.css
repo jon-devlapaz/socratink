@@ -86,8 +86,8 @@
 
 .turn-markdown blockquote {
 	margin: 0;
+	/* A quote is set off by the serif and an indent, not a bar down the side. */
 	padding: 0.15em 0 0.15em 0.85em;
-	border-left: 2px solid color-mix(in srgb, var(--ink) 20%, transparent);
 	font-family: var(--font-serif);
 	font-size: 1.15em;
 	color: var(--muted);
