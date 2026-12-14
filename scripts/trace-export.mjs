@@ -6,7 +6,9 @@
 //   node scripts/trace-export.mjs <invite code from the participant's link, /?invite=<code>>
 //
 // A turn with no stored grade is marked unknown unless a judge event says why. A model call with a start
-// event and no end event was cut off (listed under unfinished). Reads DATABASE_URL when set, else local SQLite.
+// event and no end event was cut off (listed under unfinished). Each turn keeps its step: what Socratink showed
+// or decided before it, such as a due check's question or a room's lesson. Grades that belong to no chat turn,
+// such as placement answers, are listed under otherChecks. Reads DATABASE_URL when set, else local SQLite.
 import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -23,11 +25,16 @@ const noCheck = 'unknown: no grade stored (not judged, judging skipped or failed
 export function traceOf(conversations) {
 	return conversations.map(({ id, mapHome, snapshot, checks, events = [] }) => {
 		const replies = new Map(snapshot.messages.filter((message) => message.role === 'assistant').map((message) => [message.submissionId, message]));
-		const turns = snapshot.messages.filter((message) => message.role === 'user').map((message) => {
+		const sent = new Map(snapshot.submissions.map((submission) => [submission.id, submission]));
+		const asked = snapshot.messages.filter((message) => message.role === 'user');
+		const turns = asked.map((message) => {
 			const reply = replies.get(message.submissionId);
 			const graded = checks.filter((check) => check.submissionId === message.submissionId);
+			const submission = sent.get(message.submissionId);
 			return {
 				submissionId: message.submissionId,
+				...(submission?.outcome ? { outcome: submission.outcome } : {}),
+				...(submission?.step ? { step: submission.step } : {}),
 				learner: message.text,
 				...(message.metadata?.cardAnswer ? { cardAnswer: message.metadata.cardAnswer } : {}),
 				...(message.metadata?.cardHelp ? { cardHelp: message.metadata.cardHelp } : {}),
@@ -41,7 +48,9 @@ export function traceOf(conversations) {
 		});
 		const ended = new Set(events.filter((event) => event.name === 'gen_ai.end').map((event) => event.spanId));
 		const unfinished = events.filter((event) => event.name === 'gen_ai.start' && !ended.has(event.spanId)).map((event) => event.spanId);
-		return { id, mapHome, revision: snapshot.revision, turns, events, unfinished };
+		const turnIds = new Set(asked.map((message) => message.submissionId));
+		const otherChecks = checks.filter((check) => !turnIds.has(check.submissionId));
+		return { id, mapHome, revision: snapshot.revision, turns, otherChecks, events, unfinished };
 	});
 }
 
@@ -85,7 +94,11 @@ async function readRows(reader, code) {
 	rows.events = await reader.query('app', `SELECT * FROM socratink_events WHERE owner_user_id IN ${ownerList} ORDER BY at, id`, owners);
 	rows.conversations = await reader.query('auth', `SELECT id, owner_user_id, created_at FROM socratink_conversations
 		WHERE owner_user_id IN ${ownerList} ORDER BY created_at`, owners);
-	const ids = [...new Set([...rows.conversations.map((row) => row.id), ...rows.events.map((row) => row.conversation_id).filter(Boolean)])];
+	// A map's own conversation can hold placement answers and no chat: find it by its stored map and checks too.
+	rows.mapped = [...await reader.query('app', `SELECT DISTINCT conversation_id FROM socratink_maps WHERE owner_user_id IN ${ownerList}`, owners),
+		...await reader.query('app', `SELECT DISTINCT conversation_id FROM socratink_checks WHERE owner_user_id IN ${ownerList}`, owners)];
+	const ids = [...new Set([...rows.conversations.map((row) => row.id), ...rows.events.map((row) => row.conversation_id).filter(Boolean),
+		...rows.mapped.map((row) => row.conversation_id)])];
 	const idList = reader.list(ids.length);
 	rows.checks = ids.length ? await reader.query('app', `SELECT conversation_id, check_json FROM socratink_checks WHERE conversation_id IN ${idList} ORDER BY seq`, ids) : [];
 	rows.links = ids.length ? await reader.query('app', `SELECT conversation_id, map_conversation_id FROM socratink_map_links WHERE conversation_id IN ${idList}`, ids) : [];

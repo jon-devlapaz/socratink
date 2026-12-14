@@ -10,6 +10,9 @@ import { createSqliteConversationIndex } from '../src/server/conversation-index.
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { createSqliteTraceStore } from '../src/server/trace-store.ts';
+import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { gradePlacement } from '../src/learning/placement.ts';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { exportTrace } from './trace-export.mjs';
 
 // Astra's merge gate for the trace store (2026-12-13): a whole guest lesson, a failed grade included,
@@ -123,4 +126,32 @@ test('a failed database read stops the export instead of reading as no data', as
 		// The auth file has no conversation index table: the export must say so, not return nothing.
 		await assert.rejects(exportTrace('pilot-broken-0001', app, auth), /no such table: socratink_conversations/u);
 	} finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+// Failure case (engine audit, 2026-12-14): a learner who pressed "I don't know yet" on every placement question made
+// no model call and sent no chat message, so the export found no conversation and their placement was lost.
+test('placement answers on a library map are exported, also when the learner never chatted there', async () => {
+	const directory = await mkdtemp(join(tmpdir(), 'socratink-reconstruct-placement-'));
+	const app = { kind: 'sqlite', filename: join(directory, 'local.db') };
+	const auth = { kind: 'sqlite', filename: join(directory, 'auth.db') };
+	const store = createSqliteSkillMapStore(app.filename);
+	const trace = createSqliteTraceStore(app.filename);
+	const authDb = createSqliteAuthDb(auth.filename);
+	const index = createSqliteConversationIndex(auth.filename);
+	try {
+		const guest = 'guest-placement';
+		const home = curatedHomeId(guest, 'base-rates');
+		const curated = curatedAtHome(home);
+		await trace.recordInvite('pilot-placement-01', guest);
+		await store.saveMap(home, curated.map);
+		const roomId = curated.map.rooms[0].id;
+		await store.recordCheck(home, await gradePlacement(async () => assert.fail('"I don\'t know yet" needs no model'),
+			{ map: curated.map, checks: [], roomId, check: curated.checks.get(roomId)[0], at: '2026-12-14T12:00:00.000Z' }));
+		const exported = await exportTrace('pilot-placement-01', app, auth);
+		assert.deepEqual(exported.conversations.map((entry) => [entry.id, entry.turns.length, entry.otherChecks.map((check) => [check.kind, check.roomId, check.dontKnow])]),
+			[[home, 0, [['placement', roomId, true]]]]);
+	} finally {
+		await store.close(); await trace.close(); await authDb.close(); await index.close();
+		await rm(directory, { recursive: true, force: true });
+	}
 });
