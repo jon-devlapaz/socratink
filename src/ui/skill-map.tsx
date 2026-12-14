@@ -106,7 +106,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 	};
 	return (
 		<div className="skill-map-page">
-			<div className="skill-map-head">
+			<div className="sheet-head">
 				{onMaps && onSwitch ? (
 					<MapSwitcher title={title} openId={map?.id} onMaps={onMaps} onLibrary={onLibrary}
 						onSwitch={(id) => { onSwitch(id); requestAnimationFrame(() => document.getElementById('skill-map-switch')?.focus()); }}>

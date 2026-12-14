@@ -27,32 +27,15 @@
 	min-width: 0;
 }
 
-.skill-map-head {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	gap: 1rem;
-}
-
-.skill-map-head h2 {
-	margin: 0;
-	min-width: 0;
-	font-family: var(--font-serif);
-	font-size: 1.85rem;
-	font-weight: 400;
-	line-height: 1.15;
-	overflow-wrap: anywhere;
-}
-
-/* The title is the switcher's key: the map's name, with a small chevron that turns when the list is open. */
+/* The title is the switcher's key: the map's name, with a small chevron that turns when the list is open. The name
+ * wraps as text, so the chevron follows its last word, and the key lies over the title's padding in the sheet head,
+ * so one line is a 44px target. */
 .skill-map-switch {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	min-height: 44px;
+	display: inline-block;
+	vertical-align: top;
 	max-width: 100%;
-	padding: 0;
+	margin-block: calc(-1 * var(--sheet-title-pad));
+	padding: var(--sheet-title-pad) 0;
 	border: 0;
 	background: transparent;
 	color: inherit;
@@ -61,14 +44,11 @@
 	cursor: pointer;
 }
 
-.skill-map-switch-title {
-	min-width: 0;
-}
-
 .skill-map-switch svg {
-	flex: none;
 	width: 1.1rem;
 	height: 1.1rem;
+	margin-inline-start: 0.35rem;
+	vertical-align: middle;
 	fill: none;
 	stroke: var(--muted);
 	stroke-width: 1.5;

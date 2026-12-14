@@ -83,7 +83,8 @@ Give each thing one name everywhere: the menu, the map and the page title.
 The wordmark goes Home. The menu opens from its own key beside Settings; on a touch phone that key hides, and the pull-down handle opens the menu.
 The learner's answers are Your words, and the shelf of maps is Your maps.
 Every sheet closes with Done in its header. A form's own Close, beside Send,
-stays.
+stays. Give every sheet the same header: a Newsreader title that wraps in its own
+column, Done at 44px in the trailing slot, and on a full-page sheet a fine rule under it.
 
 Give each control a touch target at least 44px high. Make the whole choice label
 selectable. Keep keyboard and reading order together. Keyboard focus draws a

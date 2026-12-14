@@ -79,7 +79,7 @@ function HistoryList({
 	const empty = state.kind === 'loaded' && state.entries.length === 0;
 	return (
 		<div className="history-page">
-			<div className="history-head">
+			<div className="sheet-head">
 				<DialogTitle>{empty ? 'No conversations yet' : 'History'}</DialogTitle>
 				<Button id="history-close" type="button" variant="secondary" onClick={onClose}>
 					Done

@@ -73,7 +73,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 	const parts = myMapsParts(maps, library);
 	return (
 		<div className="history-page">
-			<div className="history-head">
+			<div className="sheet-head">
 				<DialogTitle>Your maps</DialogTitle>
 				<Button id="maps-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
 			</div>

@@ -51,7 +51,7 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 	const empty = journal && rooms.length === 0 && (roomId || journal.other.length === 0);
 	return (
 		<div className="journal-page">
-			<div className="skill-map-head">
+			<div className="sheet-head">
 				<DialogTitle>{one ? one.title : 'Your words'}</DialogTitle>
 				<Button id="journal-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
 			</div>

@@ -558,6 +558,55 @@ body.questionnaire-active .stage {
 	background: transparent;
 }
 
+/* One sheet header (History, Your maps, Your words, the map, Settings): a Newsreader title at one size that wraps
+   in its own column, so a long map name never pushes Done down; Done keeps the trailing slot at 44px, level with
+   the title's first line. Words stay whole: only a word too wide to sit beside Done (a very large browser font)
+   sends Done to a row of its own, still trailing. Full-page sheets rule the head off and start 6vh down from 48rem;
+   Settings, a drawer, keeps its own frame. */
+.sheet-head {
+	/* Above and below a title line, so its first line sits on Done's middle however many lines follow. */
+	--sheet-title-pad: max(0px, (44px - 1lh) / 2);
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 1rem;
+}
+
+.sheet-head > h2 {
+	flex: 1 1 0;
+	max-width: 100%;
+	margin: 0;
+	padding-block: var(--sheet-title-pad);
+	font-family: var(--font-serif);
+	font-size: 1.65rem;
+	font-weight: 400;
+	line-height: 1.2;
+	overflow-wrap: break-word;
+	text-wrap: balance;
+}
+
+.sheet-head > :is(#history-close, #maps-close, #journal-close, #skill-map-close, #settings-close) {
+	flex: none;
+	max-width: 100%;
+	margin-inline-start: auto;
+	min-height: 44px;
+	height: auto;
+	padding-block: 0.6rem;
+	white-space: normal;
+}
+
+:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog) .sheet-head {
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--rule);
+}
+
+@media (min-width: 48rem) {
+	/* [role] outranks each sheet's own padding, which loads after this file. */
+	[role='dialog']:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog) {
+		padding-top: max(1.25rem, env(safe-area-inset-top), 6vh);
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.dock,
 	.stage,
