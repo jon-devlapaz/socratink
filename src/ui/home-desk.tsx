@@ -97,7 +97,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 										<button type="button" className="home-desk-row" disabled={opening !== undefined}
 											aria-busy={opening === key || undefined} onClick={() => void checkRow(room)}>
 											<span className="home-desk-row-title">{room.title}</span>
-											<span className="home-desk-row-map">{opening === key ? 'Opening the check' : `${room.mapTitle} · ${readySince(room.at, now)}`}</span>
+											<span className="home-desk-row-map">{opening === key ? 'Opening the check…' : `${room.mapTitle} · ${readySince(room.at, now)}`}</span>
 										</button>
 									</li>
 								);

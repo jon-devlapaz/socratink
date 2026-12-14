@@ -568,7 +568,9 @@ export function mountChatSurface(options: Readonly<{
 					turns = [
 						{
 							role: 'Error',
-							text: error instanceof Error ? error.message : 'Unable to restore this conversation.',
+							// The server's own words are written for the learner; the browser's ("Failed to fetch") are not.
+							text: error instanceof ChatApiError ? error.message
+								: 'This conversation could not load. Check your connection, then reload the page.',
 						},
 					];
 					await paint('restore');
