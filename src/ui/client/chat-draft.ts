@@ -91,7 +91,10 @@ export function seedDueCheck(id: string, room: { title: string; canDo?: string }
  * room itself, as "Start with" does; otherwise the learner's opener waits in the composer, as Practice leaves it. */
 export function seedNextRoom(id: string, map: Pick<MapListing, 'title' | 'start'>, room: NonNullable<MapListing['next']>) {
 	if (map.start) markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
-	else seedChatDraft(id, practiceOpenerFor(map.title, room));
+	else {
+		seedChatDraft(id, practiceOpenerFor(map.title, room));
+		markPracticeStart(id, { roomTitle: room.title, canDo: room.canDo });
+	}
 }
 
 /** Keep a due room on screen while its opening loads, without seeding the goal or an answer. */
@@ -99,7 +102,10 @@ export function seedRoomPractice(id: string, view: MapView, room: MapView['rooms
 	if (room.title && dueRooms(view, now).includes(room)) seedDueCheck(id, { title: room.title, ...(room.canDo ? { canDo: room.canDo } : {}) });
 	else if (room.title && room.canDo && !view.rooms.some((each) => each.visited)) {
 		markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
-	} else seedChatDraft(id, practiceOpener(view, room));
+	} else {
+		seedChatDraft(id, practiceOpener(view, room));
+		if (room.title) markPracticeStart(id, { roomTitle: room.title, canDo: room.canDo ?? '' });
+	}
 }
 
 const roomStartKey = (conversationId: string) => `socratink-room-start:${conversationId}`;
@@ -122,6 +128,28 @@ export function roomStart(conversationId: string): RoomStart | undefined {
 		if (!stored || typeof stored.roomTitle !== 'string' || typeof stored.canDo !== 'string') return undefined;
 		return { roomTitle: stored.roomTitle, canDo: stored.canDo, ...(typeof stored.said === 'string' && stored.said ? { said: stored.said } : {}),
 			...(stored.skipped === true ? { skipped: true } : {}) };
+	} catch {
+		return undefined;
+	}
+}
+
+const practiceStartKey = (conversationId: string) => `socratink-practice-start:${conversationId}`;
+
+/** A conversation begun by Practice or Home's Continue, with the learner's opener in the composer. A drafted room
+ * has no authored opening (room-start.ts), so without this mark the conversation looked empty and showed Home,
+ * with the opener under the fold (preview, 2026-12-14). The room's name and goal stay on screen instead. */
+function markPracticeStart(conversationId: string, room: { roomTitle: string; canDo: string }) {
+	try {
+		localStorage.setItem(practiceStartKey(conversationId), JSON.stringify(room));
+	} catch {
+	}
+}
+
+/** The mark markPracticeStart left, if this conversation was begun by Practice in this browser. */
+export function practiceStart(conversationId: string): { roomTitle: string; canDo: string } | undefined {
+	try {
+		const stored = JSON.parse(localStorage.getItem(practiceStartKey(conversationId)) ?? 'null') as { roomTitle?: unknown; canDo?: unknown } | null;
+		return stored && typeof stored.roomTitle === 'string' && typeof stored.canDo === 'string' ? { roomTitle: stored.roomTitle, canDo: stored.canDo } : undefined;
 	} catch {
 		return undefined;
 	}

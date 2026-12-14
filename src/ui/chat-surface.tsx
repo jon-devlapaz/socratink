@@ -22,7 +22,7 @@ import {
 	watchChatTurnSettled,
 } from './client/conversation.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
-import { mountChatDraft, openQuestionDraft, roomStart } from './client/chat-draft.ts';
+import { mountChatDraft, openQuestionDraft, practiceStart, roomStart } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { RoomOpening } from './room-opening.tsx';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
@@ -113,8 +113,10 @@ export function mountChatSurface(options: Readonly<{
 	// The server is the source: any conversation linked to a curated room has an opening, in any browser.
 	// The local mark only lets the room show before the server answers.
 	const mark = roomStart(conversation.id);
+	// Practice on a drafted room has no authored opening: the room's name and goal stay, never Home (chat-draft.ts).
+	const practice = practiceStart(conversation.id);
 	let opening: Opening | 'none' | 'failed' | undefined;
-	const roomShown = () => typeof opening === 'object' ? opening : opening === 'none' ? undefined : mark;
+	const roomShown = () => typeof opening === 'object' ? opening : opening === 'none' ? practice : mark ?? practice;
 	// A short room rests on the composer, so a room shown before its lesson and question would grow upward
 	// when they come: the title jumped 465px on a phone reload (prod, 2026-12-13). Wait for the question, so
 	// the room paints once, where it stays. A slow server shows the room as it is after a moment.
@@ -289,7 +291,7 @@ export function mountChatSurface(options: Readonly<{
 			const opensRoom = room && !turns.some((turn) => turn.role === 'Assistant');
 			const waiting = opening === undefined && !roomWaited && turns.length === 0;
 			const openingView = room && !waiting && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
-				earlier={!opensRoom} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
+				earlier={!opensRoom} settled={opening === 'none'} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
 			history = room && !opensRoom ? [openingView, ...steps] : steps;
 			// Only the paint that adds a live reply deals its card: a later paint of the same turn must not deal it again.
 			const deal = dealReply && hasEntered;
@@ -326,7 +328,8 @@ export function mountChatSurface(options: Readonly<{
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
-			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? (loaded.question ? 'Answer from memory' : 'Ask for a check') : 'Your answer')
+			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? (loaded.question ? 'Answer from memory' : 'Ask for a check')
+				: opening === 'none' ? 'Your message' : 'Your answer')
 				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();

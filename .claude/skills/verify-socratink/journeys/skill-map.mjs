@@ -164,6 +164,10 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await ring.waitFor();
 		const practiceId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 		const opener = await tab.locator('#message').inputValue();
+		// A drafted room has no authored opening: the room stays on screen and Home stays away (2026-12-14).
+		await tab.locator('.room-opening-room').waitFor();
+		const practiceRoom = await tab.locator('.room-opening-room').textContent();
+		const practiceOnHome = await tab.evaluate(() => document.body.classList.contains('conversation-empty'));
 		await shot(tab, `${size}-4-practice-chat`);
 		await openMap();
 		await dialog.locator('.skill-map-graph').waitFor();
@@ -194,7 +198,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await tab.keyboard.press('Escape');
 
 		record(size, { marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
-			practiceId, opener, practiceSummary });
+			practiceId, opener, practiceRoom, practiceOnHome, practiceSummary });
 		assert.equal(emptyMaps, 'No maps yet. Add one from the library, or ask Socratink about any topic.');
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 cleared'], ['Join two tables', '4 rooms']],
 			'one row per map, the practice conversation adds none, latest activity first');
@@ -203,6 +207,8 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(ownTitle, 'Walk a tree recursively', 'afterwards Map shows this conversation\'s map again');
 		assert.notEqual(practiceId, conversationId, 'a new conversation');
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
+		assert.equal(practiceRoom, 'Recursion on lists', 'the practised room shows, not Home');
+		assert.equal(practiceOnHome, false, 'Practice never lands on Home');
 		// Practice opens the room it names: the same map, with the practised room in play until the learner answers (#518).
 		assert.equal(practiceSummary, 'Working on Recursion on lists. 3 of 9 rooms cleared.', 'the new conversation shows the same map, in the room it practises');
 		assert.equal(beforeMap, 0, 'no ring, rail or strip before a map exists');
