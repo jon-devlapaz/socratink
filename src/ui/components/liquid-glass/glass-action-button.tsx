@@ -53,7 +53,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 
-import { GlassLayer, type GlassMaterial, type GlassOptics } from './glass-layer'
+import { GlassLayer, type GlassMaterial } from './glass-layer'
 import { sweepFrom, sweepPage, type SWEEP, type SweepFrom } from './glass-sweep'
 
 export type GlassActionState = 'idle' | 'pending' | 'success'
@@ -105,8 +105,6 @@ export type GlassActionButtonProps = {
   size?: 'sm' | 'md' | 'lg'
   /** Clear glass: how much tint covers the backdrop (0–1). */
   tint?: number
-  /** Fine-tuning of the glass's light, rim and shadow (GlassLayer's `optics`). Socratink: the matte ink key. */
-  optics?: GlassOptics
   className?: string
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className' | 'onClick'>
 
@@ -195,7 +193,6 @@ export function GlassActionButton({
   material = 'clear',
   size = 'md',
   tint,
-  optics,
   disabled = false,
   className = '',
   type = 'button',
@@ -313,7 +310,7 @@ export function GlassActionButton({
       className={`inline-flex shrink-0 cursor-pointer items-center rounded-full font-semibold whitespace-nowrap outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-default ${s.host} ${fallback[material]} ${className}`}
       {...rest}
     >
-      <GlassLayer material={material} tint={tint} optics={optics} droplet={state === 'idle' ? 'apart' : 'merged'} pulse={landed} pulseHold={swollen} />
+      <GlassLayer material={material} tint={tint} droplet={state === 'idle' ? 'apart' : 'merged'} pulse={landed} pulseHold={swollen} />
       <style href="liquid-glass-letters" precedence="default">
         {LETTERS_CSS}
       </style>

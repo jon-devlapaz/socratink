@@ -1,67 +1,67 @@
-import type { ReactNode } from 'react';
-import { GlassActionButton } from '@/components/liquid-glass/glass-action-button';
-import type { GlassOptics } from '@/components/liquid-glass/glass-layer';
+import { useRef, useState, type ReactNode } from 'react';
+import { useInkPool } from './ink-pool.ts';
 
-/** No studio light (Jon 2026-12-14: "still looks glassy... like the ink in socratink landing page"). The glass keeps
- * the key's shape and the droplet that melts in; `#socratink-ink` paints the pigment (buttons.css). */
-const unlit: GlassOptics = {
-	light: 0, rim: 0, bevel: 0, fresnel: 0, inner: 0, reflection: 0, caustic: 0, cursorLight: false, shadow: 0,
-};
+type InkState = 'idle' | 'pending' | 'success' | 'failed';
 
-/** The landing page's ink finish (socratink-landing-page src/lib/ink/finish.ts, INK_LIGHT) in SVG: uneven pigment
- * and paper tooth, not a reflection of a light. Paper shows through a cloudy wash that thins towards the top, the
- * edge bleeds into the paper, and fine tooth grains the whole drop. */
-/** The wash: paper shows most at the top, as the landing drop thins where the light side meets the paper. */
-const wash = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" preserveAspectRatio="none"><linearGradient id="w" x1="0.3" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><rect width="1" height="1" fill="url(#w)"/></svg>')}`;
-
-function InkFinish() {
-	return (
-		<svg aria-hidden width="0" height="0" className="ink-finish">
-			<defs>
-				<filter id="socratink-ink" x="-5%" y="-10%" width="110%" height="120%" colorInterpolationFilters="sRGB">
-					<feGaussianBlur in="SourceGraphic" stdDeviation="0.7" result="drop" />
-					<feTurbulence type="fractalNoise" baseFrequency="0.014 0.024" numOctaves="3" seed="7" result="cloudNoise" />
-					<feColorMatrix in="cloudNoise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.17" result="cloud" />
-					<feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="11" result="toothNoise" />
-					<feColorMatrix in="toothNoise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.2 0 0 0 -0.06" result="tooth" />
-					<feImage href={wash} preserveAspectRatio="none" result="wash" />
-					<feMorphology in="SourceAlpha" operator="erode" radius="2.2" result="core" />
-					<feGaussianBlur in="core" stdDeviation="2.6" result="softCore" />
-					<feComposite in="SourceAlpha" in2="softCore" operator="out" result="rimMask" />
-					<feColorMatrix in="rimMask" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.5 0" result="bleed" />
-					<feMerge result="paperAlpha">
-						<feMergeNode in="cloud" />
-						<feMergeNode in="tooth" />
-						<feMergeNode in="wash" />
-						<feMergeNode in="bleed" />
-					</feMerge>
-					<feFlood className="ink-finish-paper" result="paper" />
-					<feComposite in="paper" in2="paperAlpha" operator="in" result="paperTint" />
-					<feComposite in="paperTint" in2="drop" operator="in" result="showing" />
-					<feMerge>
-						<feMergeNode in="drop" />
-						<feMergeNode in="showing" />
-					</feMerge>
-				</filter>
-			</defs>
-		</svg>
-	);
-}
-
-/** The liquid ink key: Liquid Glass UI's action button (MIT, vendored in components/liquid-glass), unlit, finished
- * as the landing page's ink. For one async commit per screen that opens or keeps something: its arrow is a droplet
- * that melts into the key on press and stays. `onAction` throws when the work did not happen, so the droplet splits
- * off again and the key says "Try again". Not for instant navigation or a repeated Send. */
+/** The liquid ink key: one pool of ink with its arrow inside (ink-pool.ts), no glass. For one async commit per
+ * screen that opens or keeps something. A press blooms the ink from where it landed and the key says
+ * `pendingLabel`; the ink stays settled on success. `onAction` throws when the work did not happen: the ink
+ * lifts back and the key says "Try again". Without WebGL it is the same key in flat ink. Not for instant
+ * navigation or a repeated Send. */
 export function InkKey({ children, pendingLabel, successLabel, onAction, className = '' }: {
 	children: ReactNode; pendingLabel: string; successLabel: string; onAction: () => Promise<void>; className?: string;
 }) {
+	const [state, setState] = useState<InkState>('idle');
+	/** The pool keeps its width while the label changes: ink that snaps narrower reads as a click, not ink. */
+	const [held, setHeld] = useState<number>();
+	const body = useRef<HTMLSpanElement>(null);
+	const canvas = useRef<HTMLCanvasElement>(null);
+	const pressed = useRef<[number, number] | null>(null);
+	const { ready, pool } = useInkPool(body, canvas);
+	const busy = state === 'pending' || state === 'success';
+	const label = state === 'pending' ? pendingLabel : state === 'success' ? successLabel : state === 'failed' ? 'Try again' : children;
+
+	const press = async () => {
+		if (busy) return;
+		const box = body.current?.getBoundingClientRect();
+		const [x, y] = pressed.current ?? [(box?.width ?? 0) / 2, (box?.height ?? 0) / 2];
+		pressed.current = null;
+		pool.current.open(x, y);
+		setHeld(box?.width);
+		setState('pending');
+		try {
+			await onAction();
+			setState('success');
+		} catch {
+			pool.current.reset();
+			setHeld(undefined);
+			setState('failed');
+		}
+	};
+
 	return (
-		<>
-			<InkFinish />
-			<GlassActionButton material="tinted" size="lg" optics={unlit} className={`ink-key ${className}`}
-				pendingLabel={pendingLabel} successLabel={successLabel} errorLabel="Try again" onAction={onAction}>
-				{children}
-			</GlassActionButton>
-		</>
+		<button type="button" className={`ink-key ${className}`} data-ink-ready={ready || undefined} data-state={state}
+			aria-busy={state === 'pending'} aria-disabled={busy || undefined}
+			onPointerEnter={(event) => { if (event.pointerType === 'mouse') pool.current.hover(true); }}
+			onPointerLeave={() => pool.current.hover(false)}
+			onPointerDown={(event) => {
+				const box = body.current?.getBoundingClientRect();
+				if (box) pressed.current = [
+					Math.min(box.width, Math.max(0, event.clientX - box.left)),
+					Math.min(box.height, Math.max(0, event.clientY - box.top)),
+				];
+			}}
+			onClick={() => { void press(); }}>
+			<canvas ref={canvas} className="ink-key-pool" aria-hidden />
+			<span ref={body} className="ink-key-body" aria-hidden style={held ? { minWidth: held } : undefined}>
+				<span className="ink-key-label">{label}</span>
+				<svg className="ink-key-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"
+					strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 8h10.5M9 4l4 4-4 4" /></svg>
+			</span>
+			<span className="sr-only">{children}</span>
+			<span role="status" className="sr-only">
+				{state === 'pending' ? pendingLabel : state === 'success' ? successLabel : state === 'failed' ? 'Try again' : ''}
+			</span>
+		</button>
 	);
 }

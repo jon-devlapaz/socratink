@@ -631,38 +631,83 @@
 	overflow-clip-margin: 16px;
 }
 
-/* The liquid ink key (ink-key.tsx): Liquid Glass UI's action button in house ink. The glass reads its tint
- * from these colours. No Tailwind preflight here, so drop the browser's outset border, or the glass declines
- * to draw; and the house border-box reset would cut its label, which measures itself as content-box. */
+/* The liquid ink key (ink-key.tsx, ink-pool.ts): one pool of ink, the arrow inside, no glass. A 44px target
+ * around 36px of ink, at its own width. The face is flat ink until the pool's first frame is drawn (the same
+ * frame), and stays flat without WebGL. The pool canvas reaches 6px past the face for the seep. */
 .ink-key {
+	position: relative;
+	display: inline-flex;
+	align-self: flex-start;
+	align-items: center;
+	max-width: 100%;
+	min-height: 44px;
+	padding: 0;
 	border: 0;
-	background: var(--ink-face);
-	color: var(--ink-label);
+	background: none;
+	color: var(--paper);
 	font-family: var(--font-sans);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
 	font-weight: 500;
+	letter-spacing: -0.005em;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 }
 
-/* The landing page's ink finish on the key's drawn shape (ink-key.tsx), not on its label. */
-.ink-key canvas {
-	filter: url(#socratink-ink);
+.ink-key[aria-disabled] {
+	cursor: default;
 }
 
-.ink-finish {
+.ink-key-pool {
 	position: absolute;
-	overflow: hidden;
+	left: -6px;
+	top: 50%;
+	translate: 0 -50%;
+	pointer-events: none;
 }
 
-.ink-finish-paper {
-	flood-color: var(--paper);
+.ink-key-body {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.625rem;
+	min-height: 36px;
+	padding: 0.25rem 1rem 0.25rem 1.25rem;
+	border-radius: var(--radius-pill);
+	background: var(--ink);
+	text-align: start;
 }
 
-.ink-key > .box-content {
-	box-sizing: content-box;
+.ink-key[data-ink-ready] .ink-key-body {
+	background: none;
+}
+
+.ink-key-label {
+	flex: 1;
+}
+
+.ink-key-arrow {
+	width: 1rem;
+	height: 1rem;
+	flex: none;
+	transition: translate 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.ink-key:not([data-state="idle"], [data-state="failed"]) .ink-key-arrow {
+	translate: 3px 0;
 }
 
 .ink-key:focus-visible {
-	--tw-ring-shadow: 0 0 #0000;
-	--tw-ring-offset-shadow: 0 0 #0000;
+	outline: none;
+}
+
+.ink-key:focus-visible .ink-key-body {
 	outline: 2px solid var(--accent);
-	outline-offset: 3px;
+	outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ink-key-arrow {
+		transition: none;
+	}
 }
