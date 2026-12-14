@@ -97,13 +97,9 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 	};
 	const title = map ? mapTitle(map) : 'Your map';
 	const close = <Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Done</Button>;
-	/** The room's details sit above the drawing, so a room tapped below brings them into view. */
-	const details = useRef<HTMLDivElement>(null);
-	const pick = (id: string) => {
-		setSelected(id);
-		const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		requestAnimationFrame(() => details.current?.scrollIntoView?.({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }));
-	};
+	/** A tapped room names itself on the pinned key at once, and the drawing stays where the learner tapped it: the
+	 * page no longer scrolls to the room's details, which follow the drawing (2026-12-14). */
+	const pick = (id: string) => setSelected(id);
 	return (
 		<div className="skill-map-page">
 			<div className="sheet-head">
@@ -130,12 +126,6 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 					Try again
 				</Button>
 			)}
-			{/* The next step first (Sal Khan lens review, 2026-12-11): the room and its Practice key, then the drawing. */}
-			{map && chosen && (
-				<div ref={details} className="skill-map-next">
-					<RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} journal={journal} />
-				</div>
-			)}
 			{map && (
 				<>
 					<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
@@ -143,6 +133,16 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 					<p className="skill-map-note">{map.course
 						? `Rooms from ${map.course}. They open as you answer.`
 						: 'Socratink’s plan, drawn from your first answers. It changes as you learn.'}</p>
+				</>
+			)}
+			{/* The drawing leads (map cards build, 2026-12-14), the room's facts follow it, and the room's key stays
+			 * pinned at the foot of the screen, so the next step is one tap away wherever the page scrolls. */}
+			{map && chosen && (
+				<>
+					<div className="skill-map-next">
+						<RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} journal={journal} />
+					</div>
+					<RoomKey key={chosen.id} map={map} room={chosen} onPractice={onPractice} />
 				</>
 			)}
 			{/* The page's foot: other maps when the title cannot switch, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
@@ -223,8 +223,8 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 	const y = (row: number) => row * rowHeight + 28;
 	const height = layout.rows * rowHeight;
 	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
-	// The map used to open scrolled down to "You are here" (UX dogfood item 8). The room it opens on now leads
-	// the page, above the drawing (2026-12-11), so the page opens at its top.
+	// The map used to open scrolled down to "You are here" (UX dogfood item 8). The drawing leads the page now
+	// (2026-12-14), so the page opens at its top.
 	return (
 		<div className="skill-map-graph" style={{ height }}>
 			<svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
@@ -294,14 +294,13 @@ export function roomLabel(room: Room, due = false): string {
 
 export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'];
 	onWords?: SkillMapProps['onWords']; journal?: JournalView }) {
-	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const due = dueRooms(map, Date.now()).includes(room);
 	const needs = map.doors.filter((door) => door.to === room.id)
 		.map((door) => map.rooms.find((each) => each.id === door.from)!)
 		.filter((each) => each.state !== 'cleared');
 	const after = !room.here && (room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0);
 	const marks = room.marks ?? [];
-	const canPractice = Boolean(onPractice) && (room.state !== 'cleared' || due);
+	const canPractice = practiceable(map, room, onPractice);
 	const said = journal && roomWords(journal, room.id);
 	const words = Boolean(onWords) && marks.length > 0 && said?.kind !== 'due'
 		&& (said?.kind !== 'shown' || said.more || room.state === 'cleared');
@@ -367,22 +366,44 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 			{said && <RoomWordsShown said={said} />}
 			{(canPractice || words) && (
 				<div className="skill-map-practice">
-					{canPractice && (
-						<Button id="skill-map-practice" type="button" disabled={practice === 'opening'} onClick={() => {
-							setPractice('opening');
-							void onPractice?.(map, room).then((started) => { if (!started) setPractice('failed'); });
-						}}>
-							{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
-						</Button>
-					)}
 					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
 						{room.state === 'cleared' ? 'Your words and share' : said?.kind === 'shown' ? 'Your words here' : 'Your words'}</button>}
-					{canPractice && <p className="skill-map-quiet">{practice === 'failed'
-						? 'The room could not open. Check your connection and try again.'
-						: 'New conversation. It counts on this map.'}</p>}
+					{canPractice && <p className="skill-map-quiet">New conversation. It counts on this map.</p>}
 				</div>
 			)}
 		</section>
+	);
+}
+
+/** A room the learner can open from the map: any room not yet cleared, and a cleared room once its check is due. */
+function practiceable(map: MapView, room: Room, onPractice?: SkillMapProps['onPractice']): boolean {
+	return Boolean(onPractice) && (room.state !== 'cleared' || dueRooms(map, Date.now()).includes(room));
+}
+
+/** The picked room's key, pinned at the foot of the screen: the room's name and state, so the key says which room it
+ * opens, then the key. A room that cannot open shows no key. Keyed by the room, so a new pick starts idle. */
+function RoomKey({ map, room, onPractice }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'] }) {
+	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
+	if (!practiceable(map, room, onPractice)) return null;
+	const due = dueRooms(map, Date.now()).includes(room);
+	return (
+		<div className="skill-map-bar" data-room={room.state} data-here={room.here || undefined} data-goal={room.goal || undefined}>
+			{practice === 'failed'
+				? <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>
+				: (
+					<p className="skill-map-bar-room">
+						<span className="skill-map-bar-name">{room.title}</span>
+						{' · '}
+						<span className="skill-map-bar-state" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</span>
+					</p>
+				)}
+			<Button id="skill-map-practice" type="button" disabled={practice === 'opening'} onClick={() => {
+				setPractice('opening');
+				void onPractice?.(map, room).then((started) => { if (!started) setPractice('failed'); });
+			}}>
+				{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
+			</Button>
+		</div>
 	);
 }
 

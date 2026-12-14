@@ -17,6 +17,8 @@
 	display: flex;
 	justify-content: center;
 	overflow-y: auto;
+	/* The pinned room key covers the foot of the screen: focus and a picked room's title scroll in above it. */
+	scroll-padding-block-end: 7rem;
 }
 
 .skill-map-page {
@@ -454,14 +456,14 @@
 	box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--accent);
 }
 
-/* The room in play leads the page, above the drawing: the next step first (2026-12-11). */
+/* The room in play follows the drawing; its key is pinned at the foot of the screen (2026-12-14). */
 .skill-map-details {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	gap: 0.6rem;
-	padding-block: 0.5rem 1.25rem;
-	border-bottom: 1px solid var(--rule);
+	padding-block: 1rem 0.5rem;
+	border-top: 1px solid var(--rule);
 }
 
 .skill-map-details p,
@@ -473,6 +475,8 @@
 	font-family: var(--font-serif);
 	font-size: 1.5rem;
 	font-weight: 400;
+	/* A tapped room's title comes into view with the first line of what it asks. */
+	scroll-margin-block: 1rem 3rem;
 }
 
 .skill-map-kicker {
@@ -480,32 +484,61 @@
 	font-size: 0.85rem;
 }
 
-.skill-map-details[data-room='open'] .skill-map-kicker {
+.skill-map-bar-state {
+	color: var(--muted);
+}
+
+.skill-map-details[data-room='open'] .skill-map-kicker,
+.skill-map-bar[data-room='open'] .skill-map-bar-state {
 	color: var(--ink);
 }
 
-.skill-map-kicker[data-due] {
+:is(.skill-map-kicker, .skill-map-bar-state)[data-due] {
 	color: var(--accent);
 }
 
 /* The page on the room the learner is in: its title, "You are here" and its key in the here colour. Another room
  * the learner taps stays ink: the colour says where they are, not what they picked. */
 .skill-map-details[data-here] h3,
-.skill-map-details[data-here] .skill-map-kicker:not([data-due]) {
+.skill-map-details[data-here] .skill-map-kicker:not([data-due]),
+.skill-map-bar[data-here] :is(.skill-map-bar-name, .skill-map-bar-state:not([data-due])) {
 	color: var(--here);
 }
 
-.skill-map-details[data-here] #skill-map-practice {
+.skill-map-bar[data-here] #skill-map-practice {
 	--ink-face: var(--here);
 }
 
 /* A cleared room's page says Cleared in moss; the goal's page gives its title in oxblood. Keys stay ink. */
-.skill-map-details[data-room='cleared'] .skill-map-kicker:not([data-due]) {
+.skill-map-details[data-room='cleared'] .skill-map-kicker:not([data-due]),
+.skill-map-bar[data-room='cleared'] .skill-map-bar-state:not([data-due]) {
 	color: var(--cleared);
 }
 
-.skill-map-details[data-goal]:not([data-here]) h3 {
+.skill-map-details[data-goal]:not([data-here]) h3,
+.skill-map-bar[data-goal]:not([data-here]) .skill-map-bar-name {
 	color: var(--goal);
+}
+
+/* The picked room's key, pinned at the foot of the screen over the page, on paper, under a hairline. Once the
+ * page reaches the map's tools it rests above them. The room line says which room the key opens. */
+.skill-map-bar {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5rem;
+	padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+	border-top: 1px solid var(--rule);
+	background: var(--paper);
+}
+
+.skill-map-bar > p {
+	margin: 0;
+	font-size: 0.85rem;
 }
 
 /* Labelled rows, a hairline between them: each fact reads on one line, label left, value right of it. */
@@ -655,7 +688,7 @@
 	padding-top: 1rem;
 }
 
-/* The one action sits apart from the facts above it. */
+/* The words link and what the pinned key starts, apart from the facts above them. */
 .skill-map-practice {
 	display: flex;
 	flex-wrap: wrap;

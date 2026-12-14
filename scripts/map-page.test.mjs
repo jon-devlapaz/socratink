@@ -168,27 +168,47 @@ test('Practice on a map with no answers yet opens on the room, with nothing in t
 });
 
 // Sal Khan lens review, 2026-12-11 ("Is it the best possible version?", founder): on a phone the map opened on its
-// drawing and the room's Practice key sat a scroll below it, under the map's Rename and Archive. The next step
-// comes first now: the room and its key above the drawing, and the map's own tools at the foot of the page.
-test('on a phone the map page opens on the next step, with the map\'s tools at the foot', async (t) => {
-	const { page } = await openApp(t);
-	await openMap(page);
-	const practice = page.locator('#skill-map-practice');
-	await expect(practice).toBeVisible();
-	const box = await practice.boundingBox();
-	assert.ok(box && box.y + box.height <= 844, `Practice shows without a scroll (bottom at ${box && box.y + box.height})`);
-	const order = await page.locator('#skill-map-dialog').evaluate((dialog) => {
-		const at = (selector) => [...dialog.querySelectorAll('*')].indexOf(dialog.querySelector(selector));
-		return { details: at('.skill-map-details'), graph: at('.skill-map-graph'), tools: at('#skill-map-tools') };
-	});
-	assert.ok(order.details < order.graph, 'the room and its key come before the drawing');
-	assert.ok(order.graph < order.tools, 'Manage map comes after the drawing');
+// drawing and the room's Practice key sat a scroll below it, under the map's Rename and Archive. The room and its key
+// then moved above the drawing, which pushed the drawing a screen down: 35% of it showed at 390x844 and none of it at
+// Safari's visible height (map cards build, 2026-12-14). Now the drawing leads, the room's facts follow it, and the
+// room's key stays pinned at the foot of the screen, so the next step is one tap away wherever the page scrolls.
+for (const height of [844, 659]) {
+	test(`on a ${height}px phone the map leads, the room's key stays in reach, and the map's tools sit at the foot`, async (t) => {
+		const { page } = await openApp(t, { viewport: { width: 390, height } });
+		await openMap(page);
+		const practice = page.locator('#skill-map-practice');
+		await expect(practice).toBeVisible();
+		const graph = await page.locator('.skill-map-graph').boundingBox();
+		assert.ok(graph.y < height / 2, `the drawing starts in the top half of the screen (at ${graph.y})`);
+		const order = await page.locator('#skill-map-dialog').evaluate((dialog) => {
+			const at = (selector) => [...dialog.querySelectorAll('*')].indexOf(dialog.querySelector(selector));
+			return { details: at('.skill-map-details'), graph: at('.skill-map-graph'), tools: at('#skill-map-tools') };
+		});
+		assert.ok(order.graph < order.details, 'the drawing comes before the room');
+		assert.ok(order.details < order.tools, 'Manage map comes after the room');
+		const uncovered = (locator) => locator.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+			return r.top >= 0 && r.bottom <= innerHeight && Boolean(at) && el.contains(at);
+		});
+		assert.ok(await uncovered(practice), 'the key shows whole, with nothing over it, before a scroll');
+		await page.locator('#skill-map-tools').scrollIntoViewIfNeeded();
+		assert.ok(await uncovered(practice), 'the key stays in reach at the foot of the page');
 
-	// A room tapped in the drawing shows its details where the learner can read them.
-	await page.getByRole('button', { name: /^Write a recursion, goal/ }).click();
-	await expect(page.locator('.skill-map-details h3')).toHaveText('Write a recursion');
-	await expect(page.locator('.skill-map-details h3')).toBeInViewport();
-});
+		// A room tapped in the drawing names itself on the pinned key at once, and the drawing stays where it was
+		// tapped. Its details follow the drawing and scroll in clear of the pinned key.
+		await page.locator('.skill-map-graph').evaluate((graph) => graph.scrollIntoView({ block: 'start' }));
+		const before = await page.locator('.skill-map-graph').boundingBox();
+		await page.getByRole('button', { name: /^Write a recursion, goal/ }).click();
+		await expect(page.locator('.skill-map-bar')).toContainText('Write a recursion');
+		assert.ok(await uncovered(page.locator('.skill-map-bar-name')), 'the pinned key names the tapped room in view');
+		assert.equal((await page.locator('.skill-map-graph').boundingBox()).y, before.y, 'the drawing does not move under the tap');
+		const heading = page.locator('.skill-map-details h3');
+		await expect(heading).toHaveText('Write a recursion');
+		await heading.evaluate((title) => title.scrollIntoView({ block: 'nearest' }));
+		assert.ok(await uncovered(heading), 'the room\'s title scrolls in clear of the pinned key');
+	});
+}
 
 /** An open sheet's head: the title's type and first line, Done's box, the rule under the head and the sheet's top space. */
 function sheetHead(page, dialog) {
