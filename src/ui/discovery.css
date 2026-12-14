@@ -958,9 +958,11 @@ html[data-flow]::view-transition-old(root) {
 	animation: discovery-flow-out 120ms var(--ease-out) both;
 }
 
+/* The new words wait their 60ms inside the keyframes, not in an animation-delay: WebKit drew no part of a delayed
+ * fade on a view-transition image, so the old card faded to bare paper and the new page cut in at the end. */
 ::view-transition-new(*.discovery-flow),
 html[data-flow]::view-transition-new(root) {
-	animation: discovery-flow-in 200ms var(--ease-out) 60ms both;
+	animation: discovery-flow-in 260ms var(--ease-out) both;
 }
 
 @keyframes discovery-flow-out {
@@ -970,7 +972,8 @@ html[data-flow]::view-transition-new(root) {
 }
 
 @keyframes discovery-flow-in {
-	from {
+	0%,
+	23% {
 		opacity: 0;
 	}
 }
