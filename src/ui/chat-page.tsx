@@ -95,6 +95,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		// Home never stays hidden for the library (discovery.css) when the session fails or hangs.
 		const waited = setTimeout(showPlainHome, sessionWithinMs);
 		if (startChat) void startChat(setStartOverDisabled, setContent).then((next) => {
+			// Once the session has answered, the library's own limit holds Home (fetchLibrary), not this one.
+			clearTimeout(waited);
 			if (!next) showPlainHome();
 			if (!active) return next?.dispose();
 			mounted = next;
