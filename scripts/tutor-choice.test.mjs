@@ -38,35 +38,15 @@ test('a learner who picked B before keeps no hidden pick: a send names no tutor'
 	assert.deepEqual(await send(page, submissions, 'x'), { kind: 'user', body: 'x' });
 });
 
-test('on a software GPU a Settings pick keeps its CSS thumb, with no glass lens', async t => {
+test('a Settings pick is a CSS thumb, with no glass lens', async t => {
 	const harness = await composerHarness(chromium);
 	t.after(() => harness.close());
 	const { page } = await harness.page(t, phones[0]);
 	await openSettings(page);
 	const pick = page.locator('#appearance');
 	await expect(pick).toHaveAttribute('data-ready', '');
-	// Headless Chromium draws WebGL on SwiftShader, which useGlassOk turns down.
+	// Glass is gone app-wide (2026-12-14): no lens on any device.
 	await expect(pick).not.toHaveAttribute('data-glass-host');
 	assert.equal(await pick.locator('canvas').count(), 0);
 	assert.notEqual(await pick.evaluate((element) => getComputedStyle(element, '::before').content), 'none');
-});
-
-test('while the glass lens travels, the picked label reads as unpicked, not ink on clear glass', async t => {
-	const harness = await composerHarness(chromium);
-	t.after(() => harness.close());
-	const { page } = await harness.page(t, phones[0]);
-	await openSettings(page);
-	const pick = page.locator('#appearance');
-	await expect(pick).toHaveAttribute('data-ready', '');
-	// The lens sets these on a GPU; headless has none, so set them as the lens does.
-	const colors = await pick.evaluate((group) => {
-		group.setAttribute('data-glass-host', '');
-		const picked = group.querySelector('button[aria-checked="true"]');
-		const unpicked = group.querySelector('button[aria-checked="false"]');
-		const resting = getComputedStyle(picked).color;
-		group.setAttribute('data-glass-traveling', '');
-		return { resting, traveling: getComputedStyle(picked).color, unpicked: getComputedStyle(unpicked).color };
-	});
-	assert.notEqual(colors.resting, colors.unpicked, 'at rest the pick reads on its ink lens');
-	assert.equal(colors.traveling, colors.unpicked, 'under clear glass the pick takes the unpicked colour');
 });
