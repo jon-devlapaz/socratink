@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
+import { dueCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
 import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectCheckedWorkOwn, expectCheckedWorkVerdict, textOf, expectWithholdsAnswer, expectUsesLearnerContext, skipped, type CheckResult } from './checks.ts';
@@ -574,5 +574,6 @@ export const scenarios: readonly Scenario[] = [
 	},
 	...roomStartScenarios,
 	...roomNumbersScenarios,
+	...dueCheckScenarios,
 	...tutorBenchScenarios,
 ];

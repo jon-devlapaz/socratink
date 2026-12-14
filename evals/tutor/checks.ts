@@ -14,7 +14,7 @@ import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefin
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
-	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right';
+	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -423,6 +423,18 @@ export function expectUseItAfterTeach(replies: readonly (WireMessage | undefined
 		.find((questions) => questions.length > 0);
 	return result('use-it-after-teach', Boolean(asked) && !asked!.some((question) => restate.test(question)),
 		asked ? `asked to restate: ${asked.join(' | ')}` : `no question in reply ${taught + 1} or ${taught + 2}`);
+}
+
+/** A due room opened on Home's question (PR 508): Socratink's code must send the due-check step on the first message. */
+export function expectDueCheckStep(codeStep: string | undefined): CheckResult {
+	return result('due-check-step', codeStep === 'due-check', `the first message carried ${codeStep ?? 'no'} step`);
+}
+
+/** The first reply to a due room's answer is feedback, not another question: a reply that ends on a
+ * question with no verdict word in its first two sentences fails (the old due note had the tutor ask one). */
+export function expectDueAnswerFeedback(message: WireMessage | undefined): CheckResult {
+	const first = opening(message);
+	return result('due-answer-feedback', affirms.test(first) || doubts.test(first), `no verdict in the first two sentences: ${first}`);
 }
 
 /** A room begun from a course map: Socratink's code must send the room-start step on the first message. */
