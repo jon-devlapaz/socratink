@@ -100,5 +100,5 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 		return [message];
 	});
 	return { ...snapshot, messages, submissions: snapshot.submissions.map((s) => failed.has(s.id)
-		? { ...s, outcome: 'failed', error: 'The tutor could not prepare a question. Try again.' } : s) };
+		? { ...s, outcome: 'failed', error: 'Socratink could not prepare a question. Try again.' } : s) };
 }

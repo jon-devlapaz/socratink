@@ -229,7 +229,7 @@ export function mountChatSurface(options: Readonly<{
 		}
 		return <RequestStateTurn state={state} onAction={() => {
 			if (state.kind === 'recovery') {
-				void runRequestCommand(requests.recheck());
+				void reconnect();
 			} else {
 				const text = state.outcome === 'not-admitted' ? input.value.trim() || state.text : state.text;
 				void sendMessage(text, { kind: 'retry', attempt: state });
@@ -480,6 +480,23 @@ export function mountChatSurface(options: Readonly<{
 		await applyRequestState(await result);
 	}
 
+	/** Reconnect after a send that failed with no id used to be a dead key: nothing could be read, so it said "still cannot
+	 * tell" for ever, online or not, and only a reload helped (learner audit, 2026-12-14). It now does what the reload did:
+	 * when the conversation answers, the transcript shows if the message arrived. Words that did not arrive go back to the
+	 * composer. Nothing is sent again without the learner. */
+	async function reconnect() {
+		const lost = requests.state.kind === 'recovery' && !requests.state.admission ? requests.state.text : undefined;
+		const online = lost !== undefined && await conversation.history().then(() => true, (error) => error instanceof ChatApiError);
+		if (!online || !requests.releaseFailedSend()) return runRequestCommand(requests.recheck());
+		const sent = turns.filter((turn) => turn.role === 'You').length;
+		await restoreConversation();
+		if (turns.filter((turn) => turn.role === 'You').length < sent && !input.value.trim()) {
+			input.value = lost;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		if (!input.disabled) input.focus();
+	}
+
 	async function applyRequestState(state: ChatRequestState, moveFocus = true) {
 		if (requests.state !== state) return;
 		requestState = state;
@@ -551,7 +568,9 @@ export function mountChatSurface(options: Readonly<{
 					turns = [
 						{
 							role: 'Error',
-							text: error instanceof Error ? error.message : 'Unable to restore this conversation.',
+							// The server's own words are written for the learner; the browser's ("Failed to fetch") are not.
+							text: error instanceof ChatApiError ? error.message
+								: 'This conversation could not load. Check your connection, then reload the page.',
 						},
 					];
 					await paint('restore');

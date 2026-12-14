@@ -46,7 +46,7 @@ export function MapSwitcher({ title, openId, onSwitch, onMaps, onLibrary, childr
 			{children}
 			{open && (
 				<nav id="skill-map-switcher" className="skill-map-switcher" aria-label="Your maps">
-					{list.kind === 'loading' && <p className="skill-map-quiet" role="status">Loading…</p>}
+					{list.kind === 'loading' && <p className="skill-map-quiet" role="status">Loading your maps…</p>}
 					{list.kind === 'error' && <p className="skill-map-quiet" role="status">Your other maps could not load.</p>}
 					{list.kind === 'loaded' && (others.length === 0
 						? <p className="skill-map-quiet">No other maps yet.</p>

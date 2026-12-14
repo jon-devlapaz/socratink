@@ -182,6 +182,9 @@ test('GET :id/journal reads the words of the map\'s own and linked conversations
 		]);
 		assert.deepEqual(journal.other.map((entry) => entry.words), ['Teach me recursion', 'I want to practice']);
 		assert.deepEqual(await get(home), journal, 'both conversations show one journal');
+		// Your words named the map by its goal room while Home, the map page and Your maps used the shelf name (learner audit, 2026-12-14).
+		await store.saveMapName(home, { title: 'My recursion' });
+		assert.equal((await get(practice)).title, 'My recursion', 'Your words calls the map what the shelf calls it');
 	} finally {
 		await store.close();
 	}
