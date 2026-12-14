@@ -50,6 +50,15 @@ describe('nextCheckAt', () => {
 		assert.equal(nextCheckAt([own(0), { ...pick, reasoned: true }]), at(48 + 7 * 24), 'a reasoned card pick is a rep');
 	});
 
+	// Failure case (engine audit, 2026-12-14): a library room the learner missed at placement and never began came up
+	// on Home a day later as "ready to check", and opened on that check with its lesson skipped.
+	it('has no date for a room the learner was only placed in: a spaced check comes back to what they studied', () => {
+		const placement = { ...own(0), kind: 'placement' as const, result: 'wrong' as const };
+		assert.equal(nextCheckAt([placement]), undefined);
+		assert.equal(nextCheckAt([placement, { ...placement, at: at(1) }]), undefined);
+		assert.equal(nextCheckAt([placement, own(2)]), at(2 + 24), 'the first studied answer sets the date');
+	});
+
 	it('reads answers in time order whatever order they arrive in', () => {
 		assert.equal(nextCheckAt([own(24), own(0)]), at(24 + 7 * 24));
 	});

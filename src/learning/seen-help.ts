@@ -19,7 +19,12 @@ const teachingWords = 60;
  * confirming what the learner got right is not help, so its words are not counted. A correction is help
  * (PEDAGOGY.md rules 5 and 6), so after any other grade every word counts. A reply of one paragraph counts in full. */
 export function sawHelp(question: { text: string; revealed: boolean; afterRight?: boolean }): boolean {
-	return question.revealed || statementWords(question.afterRight ? withoutFeedback(question.text) : question.text) >= teachingWords;
+	return question.revealed || teachingWordsIn(question) >= teachingWords;
+}
+
+/** The statement words `sawHelp` counted in a question, so a trace can say why an answer was stored as seen-help. */
+export function teachingWordsIn(question: { text: string; afterRight?: boolean }): number {
+	return statementWords(question.afterRight ? withoutFeedback(question.text) : question.text);
 }
 
 function withoutFeedback(text: string): string {

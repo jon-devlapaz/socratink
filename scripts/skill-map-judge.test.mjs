@@ -259,6 +259,28 @@ test('code skips a press of the card\'s Hint and a bare acknowledgement before a
 	await store.close();
 });
 
+// Failure case (engine audit, 2026-12-14): a press of See it or Try once more went to the grader as an answer to
+// "I can show a full answer.". Code knows the card is a choice, not a question on the subject, so no model decides.
+test('code skips a press on the See it card before any grade call', async () => {
+	const { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } = await import('../src/questionnaire.ts');
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed);
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const before = model.prompts.length;
+	const card = { ...questionnaireFromPresentQuestion({ prompt: 'I can show a full answer.',
+		choices: [{ value: 'see-it', label: 'See it' }, { value: 'try-once-more', label: 'Try once more' }] }), kind: 'reveal-consent' };
+	for (const value of ['see-it', 'try-once-more']) {
+		const press = formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: [value] }]);
+		const state = snapshot(opener, diagnostic, ['It never stops.', 'card'], [press, 'A recursion stops at its base case.']);
+		// The withheld reply shows as the card alone (reveal-consent.ts).
+		Object.assign(state.messages.find((message) => message.role === 'assistant' && message.submissionId === '3'), { text: '', data: { questionnaire: [card] } });
+		assert.deepEqual(await judge(store, model, state, '4'), { grade: 'skipped' }, value);
+	}
+	assert.equal(model.prompts.length, before, 'no model call');
+	assert.equal((await store.checks(id, owners)).filter((check) => check.submissionId === '4').length, 0);
+	await store.close();
+});
+
 test('the card\'s I don\'t know is graded wrong and never lowers a level', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'partial' }));
@@ -284,6 +306,25 @@ test('code stamps its own view of help: a long unmarked explanation is help even
 	assert.deepEqual([taught.aided, taught.seenHelp], [false, true]);
 	assert.deepEqual([asked.aided, asked.seenHelp], [false, false]);
 	assert.equal(checks.find((each) => each.kind === 'placement').seenHelp, undefined, 'a diagnostic answer is never counted as help taken');
+	await store.close();
+});
+
+// Failure case (pilot rehearsal P00, 2026-12-13): an answer was stored as seen-help with own credit, and the trace
+// held no reason. A grade that failed twice said only "failed". The judge now tells its caller why, for the trace.
+test('the judge says what help code saw before the answer, and why a grade was rejected', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const lecture = `${'The base case is the input where the function answers without calling itself again. '.repeat(5)}What does factorial(1) return?`;
+	const why = [];
+	const run = (complete, state, submissionId) => judgeSubmission({ store, complete, conversationId: id, snapshot: state, submissionId, why: (facts) => why.push(facts) });
+	await run(model.complete, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice), '4');
+	assert.deepEqual(why, [{ 'socratink.help.marked': false, 'socratink.help.statement_words': 70, 'socratink.help.after_right': false }]);
+	why.length = 0;
+	const garbled = async () => 'I cannot grade this.';
+	assert.deepEqual(await run(garbled, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice, ['It calls itself twice.', 'Next?']), '5'), { grade: 'failed' });
+	assert.deepEqual(why, [{ 'socratink.help.marked': false, 'socratink.help.statement_words': 1, 'socratink.help.after_right': true },
+		{ 'socratink.grade.problems': ['The reply was not a JSON object.'] }]);
 	await store.close();
 });
 

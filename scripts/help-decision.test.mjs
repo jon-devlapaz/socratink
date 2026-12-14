@@ -13,7 +13,7 @@ test('the stored grade takes precedence, including on legacy checks without seen
 
 test('each reader has an explicit policy for uncertain evidence', () => {
 	assert.deepEqual(unsureCounts, {
-		roomCredit: 'own', schedule: 'helped', mark: 'own', journalEvidence: 'helped', northStarGraded: 'own',
+		roomCredit: 'helped', schedule: 'helped', mark: 'helped', journalEvidence: 'helped', northStarGraded: 'own',
 	});
 	for (const [reader, decision] of Object.entries(unsureCounts)) {
 		assert.equal(helpedFor(reader, { aided: false, seenHelp: true }), decision === 'helped');
@@ -23,16 +23,16 @@ test('each reader has an explicit policy for uncertain evidence', () => {
 });
 
 test('Experiment 1: all 16 cases in each grader mode preserve the six reader decisions', async () => {
-	// Pin today's behavior, not the labels. Step 2 will change the policy and these expectations.
+	// Pins behavior, not the labels. Since Jon's rule (2026-12-14) an unsure answer counts as helped on the map and in the Journal label.
 	// Columns: map, schedule, journal label, journal growth, graded, seen. H helped, I independent, X excluded.
 	const expected = {
 		'G-miss': [
-			'IIIIII', 'IIIIII', 'IHIHIH', 'IHIHIH', 'HHHHHH', 'IIIIII', 'HHHHHH', 'HHHHHH',
-			'IIIIII', 'IHIHIH', 'IIIIII', 'XXXXXX', 'XXXXXX', 'HHHHHH', 'IIIIII', 'HHHHHH',
+			'IIIIII', 'IIIIII', 'HHHHIH', 'HHHHIH', 'HHHHHH', 'IIIIII', 'HHHHHH', 'HHHHHH',
+			'IIIIII', 'HHHHIH', 'IIIIII', 'XXXXXX', 'XXXXXX', 'HHHHHH', 'IIIIII', 'HHHHHH',
 		],
 		'G-catch': [
 			'HHHHHI', 'HHHHHI', 'HHHHHH', 'HHHHHH', 'HHHHHH', 'HHHHHI', 'HHHHHH', 'HHHHHH',
-			'IIIIII', 'IHIHIH', 'IIIIII', 'XXXXXX', 'XXXXXX', 'HHHHHH', 'HHHHHI', 'HHHHHH',
+			'IIIIII', 'HHHHIH', 'IIIIII', 'XXXXXX', 'XXXXXX', 'HHHHHH', 'HHHHHI', 'HHHHHH',
 		],
 	};
 	const rows = await auditRows();

@@ -56,3 +56,19 @@ test('a model call with a start and no end is listed as unfinished, so lost trac
 	assert.deepEqual(conversation.unfinished, ['b']);
 	assert.equal(conversation.events.length, 3);
 });
+
+// Failure cases (engine audit, 2026-12-14): the export showed a due check's answer with no sign of the question
+// the screen asked, and dropped every placement grade, because neither belongs to a chat message.
+test('a turn keeps what Socratink showed or decided before it, and how the turn ended', () => {
+	const step = { kind: 'due-check', roomId: 'base-rate', title: 'Base rate', question: 'Can you say what a base rate is?' };
+	const due = { ...snapshot, submissions: [{ id: '1', text: 'Base rates', outcome: 'completed', step }, { id: '2', text: 'How common it is before any test.', outcome: 'failed' }] };
+	const [conversation] = traceOf([{ id: 'c1', mapHome: 'c1', snapshot: due, checks: [] }]);
+	assert.deepEqual(conversation.turns.map((turn) => [turn.outcome, turn.step]), [['completed', step], ['failed', undefined]]);
+});
+
+test('grades that belong to no chat turn, such as placement answers, are kept beside the turns', () => {
+	const placement = { ...check, kind: 'placement', submissionId: 'placement:base-rate', callId: 'placement-1-2026', turn: 0 };
+	const [conversation] = traceOf([{ id: 'c1', mapHome: 'c1', snapshot, checks: [placement, check] }]);
+	assert.deepEqual(conversation.otherChecks, [placement]);
+	assert.deepEqual(conversation.turns[1].checks, [check]);
+});

@@ -1,5 +1,5 @@
 import { helpedFor } from './help.ts';
-import { latestJudgments, type Check } from './skill-map.ts';
+import { latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
 
 /** How far up the spaced-check ladder each room got, counted from stored checks. Read-only: nothing here
  * sets a due date. It counts the rung that check-schedule.ts climbs under `fair` (1 = next check a day on, 2 = a week,
@@ -25,8 +25,6 @@ export type RoomRungs = {
 	resetsAfterClimb: number;
 };
 
-const sameSittingMs = 12 * 60 * 60 * 1000;
-
 type Answer = Pick<Check, 'at' | 'result' | 'aided' | 'seenHelp' | 'kind' | 'response' | 'reasoned'>;
 
 const helped = (answer: Answer) => helpedFor('schedule', answer);
@@ -39,7 +37,7 @@ export function roomRungs(answers: readonly Answer[], rule: Rule): RoomRungs {
 	let climbedAt: number | undefined;
 	for (const answer of inOrder) {
 		const time = Date.parse(answer.at);
-		const sittingOfClimb = climbedAt !== undefined && time - climbedAt < sameSittingMs;
+		const sittingOfClimb = climbedAt !== undefined && time - climbedAt < spacedClearMs;
 		if (rule === 'fair' && (!canBeRep(answer) || sittingOfClimb)) continue;
 		if (answer.result !== 'correct' || helped(answer)) {
 			if (count.rung > 0) {

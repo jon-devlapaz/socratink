@@ -250,6 +250,25 @@ describe('deriveMap: level evidence', () => {
 		assert.equal(level([placed, check('gone-room', 4), ...later], reveals), 3, 'a room no longer on the map is not another question');
 	});
 
+	// Failure case (engine audit, 2026-12-14): a learner studied one room with its lesson, came back the next day
+	// and the day after, and answered its due check right from memory both times. No other room came between,
+	// so neither answer counted: the map showed "on your own" marks but "Right on your own" never done.
+	it('help wears off by the next sitting: a right answer on a later day counts with no other room between', () => {
+		const hour = 60 * 60 * 1000;
+		const start = Date.UTC(2026, 11, 14, 12);
+		const at = (hours) => new Date(start + hours * hour).toISOString();
+		// Turns as the store numbers them: each later conversation of the map starts a million turns on.
+		const lesson = check('base-case', 1_000_000, { aided: true, unprompted: false, helpFrom: 'lesson', at: at(0) });
+		const sameSitting = [check('base-case', 1_000_004, { at: at(0.1) }), check('base-case', 1_000_005, { at: at(0.2) })];
+		const nextDay = check('base-case', 2_000_000, { at: at(25) });
+		const dayAfter = check('base-case', 3_000_000, { at: at(50) });
+		assert.equal(level([lesson, ...sameSitting]), 3, 'the same sitting still leans on the lesson');
+		const state = room(deriveMap(map(), [lesson, ...sameSitting, nextDay, dayAfter], []), 'base-case');
+		assert.equal(state.lastChecked, dayAfter.at, 'the later answers count');
+		assert.equal(state.level, 4);
+		assert.equal(state.cleared, true);
+	});
+
 	it('a hint with no room is help on the room of the answer that took it, for the turns after too', () => {
 		// The tutor marks reveals without a room, so the answer right after one is stored aided; the map page passes no reveals.
 		const placed = check('base-case', 1, { kind: 'placement' });

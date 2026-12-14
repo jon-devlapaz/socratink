@@ -1,5 +1,5 @@
 import { helpedFor } from './help.ts';
-import { latestJudgments, type Check } from './skill-map.ts';
+import { latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
 
 /** The north star as a count over one map's stored checks: of the rooms where the learner
  * got help, how many did they later get right with no help. Outcomes only, never learner text. */
@@ -13,8 +13,6 @@ export type TaughtThenRight = {
 	/** Of those, rooms where the first such try was correct. */
 	rightLater: number;
 };
-
-const twelveHours = 12 * 60 * 60 * 1000;
 
 /** Whose view of help counts: `graded`, the stored `aided` (the grader's judgment plus the tutor's marks),
  * or `seen`, code's own (seen-help.ts), falling back to `aided` on checks stored before it existed. */
@@ -32,7 +30,7 @@ function unhelped(check: Check, helped: (check: Check) => boolean): boolean {
 
 /** `checks` are every stored check of one map, its practice conversations included. A later
  * judgment of the same submission and room replaces the earlier one, as on the map. */
-export function taughtThenRight(checks: readonly Check[], laterAfterMs = twelveHours, view: HelpView = 'graded'): TaughtThenRight {
+export function taughtThenRight(checks: readonly Check[], laterAfterMs = spacedClearMs, view: HelpView = 'graded'): TaughtThenRight {
 	const helped = helpedIn(view);
 	const byRoom = new Map<string, Check[]>();
 	for (const check of latestJudgments(checks)) byRoom.set(check.roomId, [...(byRoom.get(check.roomId) ?? []), check]);

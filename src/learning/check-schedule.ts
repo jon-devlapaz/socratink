@@ -6,7 +6,9 @@ import type { Check } from './skill-map.ts';
  * best gap grows with how long the idea should last (Cepeda et al. 2008). A miss, or help the grader or
  * code saw, starts again at a day. The rung is the fair rule in rungs.ts: the first answer that counts in
  * a sitting is the rep, so a later helped answer that sitting does not take back a rung just earned, and
- * placement answers and bare card picks neither climb nor reset. The gap runs from the last answer of any kind. */
+ * placement answers and bare card picks neither climb nor reset. The gap runs from the last answer of any kind.
+ * A room the learner was only placed in has no check to come: a spaced check goes back to what they studied,
+ * and such a room still opens on its lesson or first question (room-start.ts). */
 
 const hour = 60 * 60 * 1000;
 const gaps = [24 * hour, 24 * hour, 7 * 24 * hour, 30 * 24 * hour];
@@ -15,7 +17,7 @@ type Answer = Pick<Check, 'at' | 'result' | 'aided' | 'seenHelp' | 'kind' | 'res
 
 export function nextCheckAt(answers: readonly Answer[]): string | undefined {
 	const last = answers.map((answer) => Date.parse(answer.at)).sort((a, b) => a - b).at(-1);
-	if (last === undefined) return undefined;
+	if (last === undefined || answers.every((answer) => answer.kind === 'placement')) return undefined;
 	const { rung } = roomRungs(answers, 'fair');
 	return new Date(last + gaps[Math.min(rung, gaps.length - 1)]!).toISOString();
 }

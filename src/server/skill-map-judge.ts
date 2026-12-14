@@ -1,11 +1,11 @@
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, isCurated } from '../learning/curated-maps.ts';
+import { isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
-import { sawHelp } from '../learning/seen-help.ts';
+import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
-import type { QuestionnaireDefinition } from '../questionnaire.ts';
+import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
@@ -22,7 +22,8 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
  *   the plan. The same subskills at new levels are a level change: the answer is graded and the map
  *   stays, so rooms do not move or get renamed under the learner.
  * - After that, each answer is graded against the tutor message it answers. A message code finds is no
- *   answer (isNonAnswer: steering, a Hint press, a bare "ok thanks", a short request) skips the model call.
+ *   answer (isNonAnswer: steering, a Hint press, a bare "ok thanks", a short request) skips the model call,
+ *   and so does a press of See it or Try once more on the card that withholds a full answer.
  * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
  *   map from its first answer and never draws one; its checks stay under its own conversation. A room
  *   begun from a curated map grades even its first message, against the opening code showed.
@@ -37,8 +38,12 @@ export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiti
  * past the opening message the map is drawn anyway. */
 const mapAfterAnswers = 4;
 
+/** Why the judge did what it did, for the turn's trace and never for the app log: what help code saw in the
+ * question before a graded answer (the facts behind a check's `seenHelp`), and the problems of a grade that was rejected twice. */
+export type JudgeFacts = Record<`socratink.${string}`, unknown>;
+
 export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
-	snapshot: Snapshot; submissionId: string; now?: Date; model?: string }): Promise<Judged> {
+	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void }): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
@@ -89,32 +94,37 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
 	const opening = !replied && index === 0 && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
-	const due = dueAsked?.question ? { question: dueAsked.question, target: { roomId: dueAsked.roomId, keyIdeas: dueKeyIdeas(home, dueAsked) } } : undefined;
+	// The question is the room's goal put as a question (checkQuestion), so the goal is its key. The key ideas of the
+	// room's authored questions answer those questions, with their numbers: they are no key to this one.
+	const due = dueAsked?.question ? { question: dueAsked.question, target: { roomId: dueAsked.roomId, keyIdeas: dueAsked.canDo ? [dueAsked.canDo] : [] } } : undefined;
 	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
 	const afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
-	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: revealed(replied), afterRight }) }
+	const marked = replied !== undefined && revealed(replied);
+	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: due ? { text: due.question, seenHelp: false }
 		: opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' || opening.reading !== undefined };
 	if (!question) return {};
+	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
+	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
+	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
+	options.why?.({ 'socratink.help.marked': marked,
+		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }), seenHelp: question.seenHelp });
-	if (!graded.ok) return { grade: 'failed' };
+	if (!graded.ok) {
+		options.why?.({ 'socratink.grade.problems': graded.problems });
+		return { grade: 'failed' };
+	}
 	if ('skipped' in graded) return { grade: 'skipped' };
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	await store.recordCheck(conversationId, aboveQuestion
 		? { ...graded.check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : graded.check);
 	return { grade: 'recorded' };
-}
-
-/** What a right answer to a due room's question holds: a curated room's authored key ideas, else the room's own goal. */
-function dueKeyIdeas(home: string, step: { roomId: string; canDo?: string }): string[] {
-	const authored = [...new Set(curatedAtHome(home)?.checks.get(step.roomId)?.flatMap((check) => check.keyIdeas) ?? [])];
-	return authored.length > 0 ? authored : step.canDo ? [step.canDo] : [];
 }
 
 /** The text of the latest tutor reply before learner turn `index` that showed a skill map. */
@@ -141,6 +151,11 @@ function revealsBefore(snapshot: Snapshot, index: number, replyTo: (id: string) 
 function revealed(message: ProductMessage | undefined): boolean {
 	return (message?.data?.[revealDataName]?.length ?? 0) > 0
 		|| message?.tools?.some((tool) => tool.name === revealToolName && tool.state === 'done' && !tool.isError) === true;
+}
+
+/** The reply shows as the See it card alone: the reveal behind it is withheld until the learner chooses (reveal-consent.ts). */
+function asksConsent(message: ProductMessage): boolean {
+	return parseQuestionnaireDefinition(message.data?.questionnaire?.at(-1))?.kind === 'reveal-consent';
 }
 
 /** What the learner read: the reply text, and a card's prompt and choices. */

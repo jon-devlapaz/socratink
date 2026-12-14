@@ -211,6 +211,10 @@ test('a due room returns its question, never a lesson or reading; history keeps 
 		};
 		const ordinary = await get();
 		assert.ok(ordinary[material] && ordinary.question);
+		// The learner answers the opening: a spaced check comes back to a room they studied, never one only placed.
+		assert.equal(await dueCheckStep(store, id, new Date('2026-12-09T12:00:00Z')), undefined, 'a room only placed in has no check due');
+		const [placement] = await store.checks(from, [owner]);
+		await store.recordCheck(id, { ...placement, kind: 'recall', aided: true, helpFrom: material, submissionId: 'opening-answer', callId: 'grade-opening', turn: 0 });
 		now = new Date('2026-12-09T12:00:00Z');
 		const step = await dueCheckStep(store, id, now);
 		const neutral = { move: 'due', roomTitle: step.title, question: step.question };
