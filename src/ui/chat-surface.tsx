@@ -314,7 +314,9 @@ export function mountChatSurface(options: Readonly<{
 					}}
 				/>;
 			});
-			if (opensRoom) visibleTurns = <>{openingView}{visibleTurns}</>;
+			// One shape with or without the opening, so the learner's words keep their node when the first reply moves
+			// the opening to Earlier steps, and glide from where they stood (transcript-scroll.ts).
+			visibleTurns = <>{opensRoom && openingView}{visibleTurns}</>;
 			renderTranscript();
 			syncTrail();
 			if (kind === 'new-turn' || kind === 'hold') hasEntered = true;
@@ -332,7 +334,7 @@ export function mountChatSurface(options: Readonly<{
 
 		switch (kind) {
 			case 'hold':
-				await transcript.hold(render, landing);
+				await transcript.hold(render, landing, dealReply && hasEntered);
 				return;
 			case 'new-turn':
 				await render();

@@ -1,6 +1,9 @@
 const liveEdgePx = 48;
 const fadePx = 40;
 const fadeRevealPx = 96;
+/** As the question card's set-down (transcript.css card-deal): what stands above it glides in the same time. */
+const glideMs = 220;
+const glideEase = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 type TranscriptScroll = {
 	followCurrentStep(): void;
@@ -8,8 +11,9 @@ type TranscriptScroll = {
 	scrollToStart(): void;
 	/** Paints in place. A learner following the conversation lands on the
 	 * current turn's start, or on the live edge when they were reading it there.
-	 * Neither landing scrolls the current step's start out of view. */
-	hold(mutate: () => void | Promise<void>, landing?: 'start' | 'live-edge'): Promise<void>;
+	 * Neither landing scrolls the current step's start out of view. `deals` marks the paint that shows a reply
+	 * that just landed live, which may set its question card down. */
+	hold(mutate: () => void | Promise<void>, landing?: 'start' | 'live-edge', deals?: boolean): Promise<void>;
 	/** Live content grew: the view follows it only while the learner follows it, and only
 	 * until the current step's start would leave the view. */
 	grow(mutate: () => void): void;
@@ -136,6 +140,36 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		syncChrome();
 	}
 
+	type Places = { tops: Map<Element, number>; streamed?: number };
+
+	/** Where each turn of the current step and the reply's streamed words stand just before a live reply settles. */
+	function placesBeforeDeal(): Places {
+		const tops = new Map<Element, number>();
+		for (const node of activeTurn.children) tops.set(node, node.getBoundingClientRect().top);
+		const streamed = activeTurn.querySelector(':scope > .turn.pending > .turn-markdown:not([hidden])');
+		return { tops, streamed: streamed?.getBoundingClientRect().top };
+	}
+
+	/** A settled reply's question is a taller card than its streamed line, so all above it moved up at once: the
+	 * learner's words and the tutor's lead-in jumped up to 190px in one frame on a phone (expensive audit,
+	 * 2026-12-14). As the card is set down, they glide from where they stood to their new place instead (FLIP).
+	 * Nothing from the card's top down moves, so the step still rests on the composer. */
+	function glideAboveCard({ tops, streamed }: Places) {
+		const reply = activeTurn.querySelector(':scope > .turn.dealt');
+		const markdown = reply?.querySelector(':scope > .turn-markdown');
+		if (!reply || !markdown?.querySelector(':scope > .turn-question')) return;
+		const shift = (node: Element, from: number | undefined) => from === undefined ? 0 : from - node.getBoundingClientRect().top;
+		const turns = [...activeTurn.children];
+		const above = turns.slice(0, turns.indexOf(reply)).map((node) => [node, shift(node, tops.get(node))] as const);
+		// A reply that never streamed has no place yet: its lead-in comes with the learner's words, as one piece.
+		const leadShift = streamed === undefined ? above.at(-1)?.[1] ?? 0 : shift(markdown, streamed);
+		const lead = [...markdown.children].filter((node) => !node.matches('.turn-question')).map((node) => [node, leadShift] as const);
+		for (const [node, by] of [...above, ...lead]) {
+			if (Math.abs(by) < 1) continue;
+			node.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: glideMs, easing: glideEase });
+		}
+	}
+
 	async function preserveAround(mutate: () => void | Promise<void>) {
 		if (scroller.scrollTop <= 1) {
 			await mutate();
@@ -192,11 +226,14 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		followCurrentStep,
 		pinCurrentStart: () => pinCurrentStart(),
 		scrollToStart,
-		async hold(mutate, landing = 'start') {
+		async hold(mutate, landing = 'start', deals = false) {
 			if (following) {
+				// A reload sets nothing down, and Reduce Motion keeps the plain cut.
+				const before = deals && !reduceMotion ? placesBeforeDeal() : undefined;
 				await mutate();
 				if (landing === 'live-edge') followCurrentStep();
 				else pinCurrentStart(true);
+				if (before) glideAboveCard(before);
 				return;
 			}
 			await preserveAround(mutate);
