@@ -43,7 +43,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 	};
 	return (
 		<div className="home-desk">
-			<h1 className="home-desk-title">{first ? 'Time for a check from memory.' : latest.next ? 'Pick up where you left off.' : 'Nothing to do right now.'}</h1>
+			<h1 className="home-desk-title">{first ? 'Ready to check.' : latest.next ? 'Pick up where you left off.' : 'Nothing to do right now.'}</h1>
 			<div className="home-desk-top">
 				{first ? (
 					<article className="home-desk-card" aria-labelledby="home-desk-room">

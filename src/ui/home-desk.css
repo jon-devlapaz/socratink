@@ -7,7 +7,8 @@
 	box-sizing: border-box;
 	width: min(60rem, 100%);
 	margin: 0 auto;
-	padding-inline: var(--conversation-text-inset);
+	/* Yohaku: the desk keeps the first-visit heading's air under the header rule. */
+	padding: 1.75rem 0 0;
 	text-align: start;
 	animation: home-desk-in 200ms var(--ease-out) both;
 }
@@ -104,10 +105,9 @@
 .home-desk-label {
 	margin: 0;
 	color: var(--muted);
-	font-size: calc(0.6875rem * var(--type-scale, 1));
+	font-size: calc(0.875rem * var(--type-scale, 1));
 	font-weight: 500;
-	letter-spacing: 0.09em;
-	text-transform: uppercase;
+	line-height: 1.4;
 }
 
 .home-desk-waiting ul,
@@ -246,9 +246,8 @@
 .discovery-library[data-desk] .discovery-new {
 	margin: 3.5rem 0 0;
 	color: var(--muted);
-	font: 500 calc(0.6875rem * var(--type-scale, 1)) / 1.4 var(--font-sans);
-	letter-spacing: 0.09em;
-	text-transform: uppercase;
+	font: 500 calc(0.875rem * var(--type-scale, 1)) / 1.4 var(--font-sans);
+	text-align: start;
 	outline: none;
 }
 
@@ -256,7 +255,8 @@
 	margin-top: 1.5rem;
 }
 
-/* One frame line (gridlines pass, Dec 13): from 640px up, the desk, "Start something new" and the library
+/* One frame line (gridlines pass, Dec 13): on a phone the desk sits on the page's 16px margin, as the header
+ * and the library do. From 640px up, the desk, "Start something new" and the library
  * row start on the header's edge (72rem, 2rem in), so the brand, the card and the first library card share it. */
 @media (min-width: 640px) {
 	.home-desk,
@@ -268,8 +268,8 @@
 		padding-inline: 2rem;
 	}
 
-	.discovery-library[data-desk] .discovery-new {
-		text-align: start;
+	.home-desk {
+		padding-top: 3.5rem;
 	}
 
 	.discovery-library[data-desk] .discovery-cards {
