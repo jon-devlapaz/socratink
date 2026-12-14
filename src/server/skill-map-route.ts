@@ -98,9 +98,12 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		if (!map?.rooms.some((room) => room.id === roomId)) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
-		// A conversation that has a map or a link of its own keeps it.
-		if (await store.latestMap(id, [owner]) || !await store.linkMap(id, home, roomId)) {
-			return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
+		// A conversation that has a map or a link of its own keeps it. The same link again is a success: a slow request
+		// can reach the server twice, and the second answer is the one the learner sees (Home desk on prod, 2026-12-14).
+		if (await store.latestMap(id, [owner])) return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
+		if (!await store.linkMap(id, home, roomId)) {
+			const same = await store.mapHome(id, [owner]) === home && await store.linkedRoom(id, [owner]) === roomId;
+			if (!same) return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
 		}
 		if (use) await store.saveMapUse(home, use);
 		return c.json({ linked: true });
