@@ -74,12 +74,21 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		return scroller.scrollTop + turn.getBoundingClientRect().top - scroller.getBoundingClientRect().top - fadePx;
 	}
 
+	/** The first turn of the current step. Once the learner sends, their words and the reply on its way are the
+	 * step, so the question they answer may scroll up: on a short phone the sent words waited below the fold, under
+	 * Latest (expensive audit, 2026-12-14). A reply or an error closes that step, as splitCurrentTurns has it. */
+	function stepStart(): HTMLElement | undefined {
+		const turns = [...activeTurn.querySelectorAll<HTMLElement>(':scope > .turn')];
+		const answered = turns.findLastIndex((turn) => turn.matches('.assistant, .error'));
+		return turns.slice(answered + 1).find((turn) => turn.matches('.you')) ?? turns[0];
+	}
+
 	/** Puts the start of the current step at the top. After a reply (offerRest), a step longer
 	 * than the view leaves the learner off the live edge, so Jump to latest offers the rest (#240).
 	 * A restore keeps Jump hidden, as before. */
 	function pinCurrentStart(offerRest = false) {
 		following = true;
-		const anchor = activeTurn.querySelector<HTMLElement>(':scope > .turn');
+		const anchor = stepStart();
 		if (!anchor) {
 			syncChrome();
 			return;
@@ -95,7 +104,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 	 * A step longer than the view stops with its start in view; Jump to latest offers the rest (#240). */
 	function followCurrentStep() {
 		following = true;
-		const anchor = activeTurn.querySelector<HTMLElement>(':scope > .turn');
+		const anchor = stepStart();
 		const bottom = scroller.scrollHeight - scroller.clientHeight;
 		const limit = anchor ? Math.max(0, startOf(anchor)) : bottom;
 		if (limit < bottom - liveEdgePx) following = false;
