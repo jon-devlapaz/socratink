@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -375,6 +375,24 @@ test('map news names a fresh answer mark, or a cleared room, on its room', () =>
 	const before = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' },
 		...['recall', 'apply', 'explain'].map((kind) => ({ roomId: 'call-stack', kind }))]));
 	assert.deepEqual(mapNews(before, both), { roomId: 'call-stack', text: 'Cleared' });
+});
+
+test('rail news belongs to one answer: the next answer takes it down until its own mark lands', () => {
+	const answers = [{ roomId: 'call-stack', aided: true }, { roomId: 'call-stack' }];
+	const [none, helped, own] = [0, 1, 2].map((count) => mapView(map, checksFor(answers.slice(0, count))));
+	const shown = railAfterRead(railAfterRead(undefined, none), helped);
+	assert.deepEqual(shown.news, { roomId: 'call-stack', text: 'Last answer: with help' });
+	assert.equal(railAfterRead(shown, helped), shown, 'a read that finds nothing new keeps the rail as it is');
+	// The judge grades an answer only after its reply settles, and can take a minute, so reads after a send can find nothing new.
+	const sent = railAfterSend(shown);
+	assert.equal(sent.news, undefined, 'a new answer takes the last answer\'s mark off the rail');
+	assert.equal(sent.view, helped);
+	const moved = mapView(map, checksFor(answers.slice(0, 1)), 'base-case');
+	assert.equal(railAfterRead(sent, moved).news, undefined, 'a changed map with no new mark says nothing about the new answer');
+	assert.deepEqual(railAfterRead(railAfterRead(sent, moved), own).news, { roomId: 'call-stack', text: 'Last answer: on your own' });
+	// Without a send, a later read with no new mark keeps the news: it is still about the latest answer.
+	assert.deepEqual(railAfterRead(shown, moved).news, shown.news);
+	assert.equal(railAfterSend(undefined), undefined, 'no map yet, nothing to take down');
 });
 
 test('a room whose only help was its reading says "after the reading" in its counts and its news', () => {

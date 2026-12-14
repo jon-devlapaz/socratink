@@ -17,7 +17,7 @@ import { JournalDialog } from './journal.tsx';
 import { namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { mapNews, type MapListing, type MapNews, type MapView } from '../learning/skill-map-view.ts';
+import { railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -30,9 +30,9 @@ import wordmark from './brand-wordmark.png';
 
 type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
 type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps' | 'journal' | 'settings';
-/** The map is drawn beside the tutor after a turn ends, so look again a few times. Drafting took 29s
- * on the hosted preview, and each judge call may run 60s. */
-const mapLookAgainMs = [8_000, 20_000, 45_000, 90_000];
+/** The map is drawn beside the tutor after a turn ends, so look again a few times: soon, for a quick grade, then
+ * later. Drafting took 29s on the hosted preview, and each judge call may run 60s. */
+const mapLookAgainMs = [3_000, 8_000, 20_000, 45_000, 90_000];
 
 type ChatPageProps = {
 	startChat?: (
@@ -62,7 +62,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [map, setMap] = useState<'none' | 'shown' | 'off'>('none');
 	const hasMap = map === 'shown';
 	// The latest read of this conversation's map, for the rail beside the conversation, and what changed since the read before.
-	const [railMap, setRailMap] = useState<{ view: MapView; news?: MapNews }>();
+	const [railMap, setRailMap] = useState<RailMap>();
 	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
@@ -141,10 +141,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			if (found !== 'off') setMapsOn(true);
 			rememberMapStrip(session.conversationId, Boolean(found && found !== 'off'));
 			if (found && found !== 'off' && map === 'none') setMapSeen(mapWasSeen(session.conversationId));
-			if (found && found !== 'off') setRailMap((before) => {
-				if (before && JSON.stringify(before.view) === JSON.stringify(found)) return before;
-				return { view: found, news: before ? mapNews(before.view, found) ?? before.news : undefined };
-			});
+			if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found));
 			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
 		void look();
@@ -154,6 +151,11 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			again.forEach(clearTimeout);
 		};
 	}, [session, content.history, map]);
+	// Start over locks once an answer is sent (here, or in another tab and restored here). News belongs to one
+	// answer, so the last answer's news leaves the rail until the new answer's grade lands.
+	useEffect(() => {
+		if (startOverDisabled) setRailMap(railAfterSend);
+	}, [startOverDisabled]);
 	const openMenu = () => {
 		if (!session) return;
 		skipMenuFocus.current = false;
