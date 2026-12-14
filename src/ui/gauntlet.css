@@ -3,8 +3,8 @@
 @import './buttons.css';
 @import './dictation.css';
 
-/* The voice gauntlet: an ink stone on paper; the listener is a wet wash that moves when it speaks.
-   One column, yohaku above and below. Teal for state, ochre for help. */
+/* The voice gauntlet: an ink stone on paper; the listener is one of the header's stones, drawn larger, that darkens
+   while it speaks. One column, yohaku above and below. Teal for state, ochre for help. */
 html,
 body.gauntlet-page {
 	overflow: auto;
@@ -97,42 +97,34 @@ body.gauntlet-page {
 	}
 }
 
+/* The stage fills from the top, so the listener and the question hold one place from the start to the verdict while
+ * the answer, Checking… and the verdict come and go under them (DESIGN.md: keep the question in place). The free
+ * space above sits the question near the middle of a tall screen and shrinks to nothing on a short one. */
 .gauntlet-stage {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
+	justify-content: flex-start;
 	gap: 1.75rem;
-	padding-block: 0.75rem;
+	padding-block: max(0.75rem, calc(50svh - 18rem)) 0.75rem;
 	text-align: center;
 }
 
+/* The listener: the header's stone for the listener now, drawn larger in flat ink with no light on it. It speaks by
+ * darkening and holds still. */
 .gauntlet-orb {
-	width: min(44vw, 170px);
-	aspect-ratio: 1 / 0.95;
+	width: 2.75rem;
+	aspect-ratio: 12 / 11;
+	flex: none;
 	/* free-shape: a hand-drawn stone, not a box. */
-	border-radius: 49% 51% 46% 54% / 53% 47% 53% 47%;
-	background: radial-gradient(circle at 38% 34%,
-		color-mix(in srgb, var(--ink) 18%, var(--paper)),
-		color-mix(in srgb, var(--ink) 42%, var(--paper)) 45%,
-		color-mix(in srgb, var(--ink) 68%, var(--paper)) 80%);
-	transition: transform 300ms var(--ease-out), opacity 300ms var(--ease-out);
+	border-radius: 47% 53% 44% 56% / 56% 44% 56% 44%;
+	background: color-mix(in srgb, var(--ink) 40%, transparent);
+	transition: background-color 200ms var(--ease-out);
 }
 
 .gauntlet-orb.is-speaking {
-	/* long-motion: the orb moves only while it speaks */
-	animation: gauntlet-speak 1.6s var(--ease-out) infinite alternate;
-}
-
-.gauntlet-orb.is-quiet {
-	opacity: 0.55;
-	transform: scale(0.7);
-}
-
-@keyframes gauntlet-speak {
-	from { transform: scale(0.97); }
-	to { transform: scale(1.04); }
+	background: color-mix(in srgb, var(--ink) 75%, transparent);
 }
 
 /* A part that appears arrives as a discovery question does: a fast fade out of a slight blur (ease-out, 200ms). */
@@ -161,7 +153,6 @@ body.gauntlet-page {
 
 @media (prefers-reduced-motion: reduce) {
 	.gauntlet-orb,
-	.gauntlet-orb.is-speaking,
 	.gauntlet [data-in],
 	.gauntlet-stone[data-landing],
 	.gauntlet-checking {
@@ -291,6 +282,11 @@ body.gauntlet-page {
 .gauntlet-answer textarea:focus-visible {
 	outline: none;
 	border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+/* While it is checked, the answer stays in view, dimmed and locked, as a placement answer does (discovery.css). */
+.gauntlet-answer textarea:read-only {
+	opacity: 0.55;
 }
 
 .gauntlet-quiet:focus-visible {
