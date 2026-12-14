@@ -214,6 +214,12 @@ for (const height of [844, 659]) {
 			return r.top >= 0 && r.bottom <= innerHeight && Boolean(at) && el.contains(at);
 		});
 		assert.ok(await uncovered(practice), 'the key shows whole, with nothing over it, before a scroll');
+		// The pinned key reaches the screen's last row of pixels: the page never shows in a strip under it. (At the
+		// page's end the key rests above the map's tools, which then show under it.)
+		const flush = () => page.evaluate(() => Boolean(document.elementFromPoint(innerWidth / 2, innerHeight - 2)?.closest('.skill-map-bar')));
+		assert.ok(await flush(), 'nothing shows under the pinned key');
+		await page.locator('#skill-map-dialog').evaluate((dialog) => { dialog.scrollTop = (dialog.scrollHeight - dialog.clientHeight) / 2; });
+		assert.ok(await flush(), 'nothing shows under the pinned key halfway down the page');
 		await page.locator('#skill-map-tools').scrollIntoViewIfNeeded();
 		assert.ok(await uncovered(practice), 'the key stays in reach at the foot of the page');
 
@@ -253,6 +259,12 @@ for (const [name, source, shape] of crowded) {
 		await openMap(page);
 		await page.evaluate(() => document.fonts.ready);
 		assert.deepEqual(await page.locator('.skill-map-graph').evaluate(mapFaults), { overlaps: [], under: [], loose: [] });
+		// The pinned key's line names the room on one line, however long the name, so the key keeps its height.
+		const line = await page.locator('.skill-map-bar-room').evaluate((p) => {
+			const style = getComputedStyle(p);
+			return p.offsetHeight / (parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2);
+		});
+		assert.ok(line < 1.5, `the pinned key's room line takes ${line.toFixed(1)} lines`);
 	});
 }
 

@@ -10,7 +10,8 @@
 	border-radius: 0;
 	box-shadow: none;
 	margin: 0;
-	padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+	/* No bottom padding: the pinned room key sits on the screen's last pixels, and the page keeps the space instead. */
+	padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem 0;
 	border: 0;
 	background: var(--paper);
 	color: var(--ink);
@@ -21,12 +22,15 @@
 	scroll-padding-block-end: 7rem;
 }
 
+/* As tall as its content, not the screen: the pinned key can only stick inside the page's own box. */
 .skill-map-page {
 	display: flex;
 	flex-direction: column;
+	align-self: flex-start;
 	gap: 0.75rem;
 	width: min(100%, 580px);
 	min-width: 0;
+	padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
 /* The title is the switcher's key: the map's name, with a small chevron that turns when the list is open. The name
@@ -624,8 +628,32 @@
 }
 
 .skill-map-bar > p {
+	max-width: 100%;
 	margin: 0;
 	font-size: 0.85rem;
+	line-height: 1.4;
+}
+
+/* The room line stays one line, so the key keeps its height: a long name ends in an ellipsis, its state never. */
+.skill-map-bar-room {
+	display: flex;
+	white-space: nowrap;
+}
+
+.skill-map-bar-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.skill-map-bar-dot {
+	flex: none;
+	white-space: pre;
+	color: var(--muted);
+}
+
+.skill-map-bar-state {
+	flex: none;
 }
 
 /* Labelled rows, a hairline between them: each fact reads on one line, label left, value right of it. */

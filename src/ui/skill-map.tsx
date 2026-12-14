@@ -437,7 +437,7 @@ function RoomKey({ map, room, onPractice }: { map: MapView; room: Room; onPracti
 				: (
 					<p className="skill-map-bar-room">
 						<span className="skill-map-bar-name">{room.title}</span>
-						{' · '}
+						<span className="skill-map-bar-dot"> · </span>
 						<span className="skill-map-bar-state" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</span>
 					</p>
 				)}
