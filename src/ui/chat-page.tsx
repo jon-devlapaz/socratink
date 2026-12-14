@@ -39,6 +39,8 @@ type ChatPageProps = {
 		onStartOverDisabledChange: (disabled: boolean) => void,
 		onTranscriptChange: (content: TranscriptContent) => void,
 	) => Promise<ChatSession | undefined>;
+	/** The library, asked for as the page's script started (askForLibrary); Home asks again without it. */
+	libraryAnswer?: Promise<LibraryEntry[] | undefined>;
 };
 
 /** Home waits this long for the learner's maps before it shows the library without its desk. */
@@ -47,7 +49,7 @@ const deskWithinMs = 2_000;
 /** A session that takes longer than this shows the plain Home while it waits. */
 const sessionWithinMs = 5_000;
 
-export function ChatPage({ startChat }: ChatPageProps = {}) {
+export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const [content, setContent] = useState<TranscriptContent>({
 		history: null,
 		active: null,
@@ -122,9 +124,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		if (!session.user.library) { showHomeWithoutLibrary(); return; }
 		let active = true;
 		// The desk and the cards land together, so the cards never jump down when the maps arrive. A slow or
-		// failed map list shows Home without the desk, never a longer wait.
-		const maps = Promise.race([fetchMapList().catch(() => []), new Promise<MapListing[]>((done) => setTimeout(() => done([]), deskWithinMs))]);
-		void Promise.all([fetchLibrary(), maps]).then(([found, listed]) => {
+		// failed map list shows Home without the desk, never a longer wait. A guest minted just now has no maps.
+		const maps = session.user.fresh ? Promise.resolve<MapListing[]>([])
+			: Promise.race([fetchMapList().catch(() => []), new Promise<MapListing[]>((done) => setTimeout(() => done([]), deskWithinMs))]);
+		void Promise.all([fetchLibrary(libraryAnswer), maps]).then(([found, listed]) => {
 			if (!active) return;
 			const inUse = listed.filter((each) => !each.archived);
 			if (inUse.length) setMapsOn(true);
@@ -132,7 +135,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 			setLibrary(found);
 		});
 		return () => { active = false; };
-	}, [session]);
+	}, [session, libraryAnswer]);
 	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
 	// The map keeps changing after it is drawn (each answer is judged beside the tutor), so keep looking.
 	useEffect(() => {

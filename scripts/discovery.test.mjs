@@ -679,6 +679,25 @@ test('the library lands where it stays: Home does not ease its bottom space unde
 	assert.equal(Math.max(...tops) - Math.min(...tops), 0, `the library moved after it showed: ${[...new Set(tops)].join(', ')}`);
 });
 
+test('a first visit asks for the library with the session, and a guest minted now waits for no map list', async (t) => {
+	// The library was asked for only after the session, and then waited on the learner's maps: round trips in a row,
+	// about 0.6 s each on a slow phone. The library is the same for every learner, and a new guest owns no maps.
+	const { page, asked } = await openApp(t, { fresh: true, late: { session: 1_000, maps: 1_500 } });
+	await expect(libraryHeading(page)).toBeVisible();
+	const api = asked.filter((line) => line.includes(' /api/') && !line.includes(appConfig.chatAgentPath));
+	const libraryAsked = api.indexOf(`GET ${appConfig.libraryPath}`);
+	assert.ok(libraryAsked !== -1 && libraryAsked < api.indexOf(`POST ${appConfig.sessionPath}`), api.join(', '));
+	assert.ok(!api.includes(`GET ${appConfig.mapsPath}`), `a new guest's Home asked for maps: ${api.join(', ')}`);
+});
+
+test('an invite link does not hold Home: the library lands while the claim is still on its way', async (t) => {
+	// Pilot learners open invite links (/?invite=<code>), and Home waited for the claim: one more round trip, and a
+	// claim that never answered kept the library away for good.
+	const { page, asked } = await openApp(t, { invite: 'hangs', path: '/?invite=pilot-a1b2c3' });
+	await expect(libraryHeading(page)).toBeVisible();
+	assert.ok(asked.includes(`POST ${appConfig.sessionPath}/invite`), 'the invite is still claimed');
+});
+
 test('with curated maps off, the browser remembers it, so the next visit shows Home at once', async (t) => {
 	const { page, context, origin } = await openApp(t, { library: false });
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();

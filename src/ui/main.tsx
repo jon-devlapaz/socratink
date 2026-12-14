@@ -1,7 +1,7 @@
 import { hydrateRoot } from 'react-dom/client';
 import { ChatPage } from './chat-page.tsx';
 import { readOrCreateSession } from './session.ts';
-import { showHomeWithoutLibrary } from './client/discovery.ts';
+import { askForLibrary, showHomeWithoutLibrary } from './client/discovery.ts';
 import { mountChatSurface, type TranscriptContent } from './chat-surface.tsx';
 import { forgetLegacyHistory } from './history.tsx';
 import { watchSystemAppearance } from './theme.ts';
@@ -26,11 +26,16 @@ import './tool-card.css';
 import './dictation.css';
 import './buttons.css';
 
+// The page asks for the session and the library as its script starts, not once React has hydrated and the session
+// has answered: on a slow phone those were round trips in a row (slow-4G audit, 2026-12-14).
+const sessionAnswer = readOrCreateSession();
+const libraryAnswer = askForLibrary();
+
 async function startChat(
 	onStartOverDisabledChange: (disabled: boolean) => void,
 	onTranscriptChange: (content: TranscriptContent) => void,
 ) {
-	const user = await readOrCreateSession();
+	const user = await sessionAnswer;
 	if (!user) {
 		location.replace('/login.html');
 		return;
@@ -49,4 +54,4 @@ async function startChat(
 }
 
 watchSystemAppearance();
-hydrateRoot(requireElement('#root'), <ChatPage startChat={startChat} />);
+hydrateRoot(requireElement('#root'), <ChatPage startChat={startChat} libraryAnswer={libraryAnswer} />);
