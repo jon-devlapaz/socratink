@@ -265,23 +265,26 @@ body/* Letterpress sign-in (Jon picked it, 2026-12-13): one paper card lit on a 
 
 /* Google's own button themes (developers.google.com/identity/branding-guidelines): its full-colour mark sits on its
  * dark fill on a light page and its neutral fill on a dark one. The id outranks the shared card key in buttons.css. */
-.login-page .login-oauth .login-oauth-btn#login-google {
-	border: 1px solid #8e918f;
-	color: #e3e3e3;
-	background: #131314;
-}
+/* Forced colours keep the system's own key colours, so the keyboard mark stays visible. */
+@media not (forced-colors: active) {
+	.login-page .login-oauth .login-oauth-btn#login-google {
+		border: 1px solid #8e918f;
+		color: #e3e3e3;
+		background: #131314;
+	}
 
-:root[data-theme="dark"] .login-page .login-oauth .login-oauth-btn#login-google {
-	border-color: transparent;
-	color: #1f1f1f;
-	background: #f2f2f2;
-}
-
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) .login-page .login-oauth .login-oauth-btn#login-google {
+	:root[data-theme="dark"] .login-page .login-oauth .login-oauth-btn#login-google {
 		border-color: transparent;
 		color: #1f1f1f;
 		background: #f2f2f2;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme="light"]) .login-page .login-oauth .login-oauth-btn#login-google {
+			border-color: transparent;
+			color: #1f1f1f;
+			background: #f2f2f2;
+		}
 	}
 }
 
