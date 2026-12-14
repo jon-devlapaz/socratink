@@ -145,7 +145,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			if (!active) return;
 			if (found !== 'off') setMapsOn(true);
 			rememberMapStrip(session.conversationId, Boolean(found && found !== 'off'));
-			if (found && found !== 'off' && map === 'none') setMapSeen(mapWasSeen(session.conversationId));
+			if (found && found !== 'off' && map === 'none') setMapSeen(mapWasSeen(found.id) || mapWasSeen(session.conversationId));
 			if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found));
 			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
@@ -174,7 +174,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const openMap = () => {
 		setListedMap(undefined);
 		setMapSeen(true);
-		markMapSeen(session?.conversationId);
+		markMapSeen(railMap?.view.id ?? session?.conversationId);
 		openDialog('map');
 	};
 	// Back from sign-in, the sheet the learner signed in from opens again (phone audit PR 8).
@@ -490,13 +490,16 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	);
 }
 
-const mapSeenKey = (conversationId: string) => `socratink-map-seen:${conversationId}`;
+/** Kept by the map's own id, so "Your map is ready" shows once for a map, not again in each new room or check on
+ * it (learner audit, 2026-12-14). A mark from before that, kept by conversation, still counts. */
+const mapSeenKey = (mapId: string) => `socratink-map-seen:${mapId}`;
 
-function mapWasSeen(conversationId: string): boolean {
-	try { return localStorage.getItem(mapSeenKey(conversationId)) === '1'; } catch { return true; }
+function mapWasSeen(mapId: string | undefined): boolean {
+	if (!mapId) return false;
+	try { return localStorage.getItem(mapSeenKey(mapId)) === '1'; } catch { return true; }
 }
 
-function markMapSeen(conversationId: string | undefined) {
-	if (!conversationId) return;
-	try { localStorage.setItem(mapSeenKey(conversationId), '1'); } catch {}
+function markMapSeen(mapId: string | undefined) {
+	if (!mapId) return;
+	try { localStorage.setItem(mapSeenKey(mapId), '1'); } catch {}
 }

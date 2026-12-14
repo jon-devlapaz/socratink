@@ -161,7 +161,11 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await openMap();
 		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
 		await Promise.all([tab.waitForNavigation(), dialog.getByRole('button', { name: 'Practice this room' }).click()]);
-		await ring.waitFor();
+		// The map is the one the learner just opened: its strip or rail comes, with no "Your map is ready" again
+		// (it was kept by conversation, so every new room and check on a known map announced it; learner audit, 2026-12-14).
+		await tab.locator('.map-rail:visible, .map-strip:visible').first().waitFor();
+		await tab.waitForTimeout(1500);
+		const ringOnPractice = await ring.count() + await tab.locator('.map-rail-ready:visible, .map-strip-ready:visible').count();
 		const practiceId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 		const opener = await tab.locator('#message').inputValue();
 		// A drafted room has no authored opening: the room stays on screen and Home stays away (2026-12-14).
@@ -197,7 +201,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const ownTitle = await dialog.locator('h2').first().textContent();
 		await tab.keyboard.press('Escape');
 
-		record(size, { marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
+		record(size, { ringOnPractice, marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceRoom, practiceOnHome, practiceSummary });
 		assert.equal(emptyMaps, 'No maps yet. Add one from the library, or ask Socratink about any topic.');
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 cleared'], ['Join two tables', '4 rooms']],
@@ -209,6 +213,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
 		assert.equal(practiceRoom, 'Recursion on lists', 'the practised room shows, not Home');
 		assert.equal(practiceOnHome, false, 'Practice never lands on Home');
+		assert.equal(ringOnPractice, 0, 'a map already opened is not announced as ready again in a new room');
 		// Practice opens the room it names: the same map, with the practised room in play until the learner answers (#518).
 		assert.equal(practiceSummary, 'Working on Recursion on lists. 3 of 9 rooms cleared.', 'the new conversation shows the same map, in the room it practises');
 		assert.equal(beforeMap, 0, 'no ring, rail or strip before a map exists');
