@@ -107,3 +107,26 @@ test('Check this room seeds an editable request without the goal and keeps Home 
 	assert.match(input.value, /By the end I want to name when a recursion stops/);
 	assert.equal(roomStart('ordinary'), undefined);
 });
+
+// Preview, 2026-12-14: on a drafted map with answers, Practice and Home's Continue opened Home again. A drafted
+// room has no authored opening, so the new conversation looked empty; the opener sat under the fold.
+test('Practice and Continue on a room with no authored opening keep that room on screen, not Home', async (t) => {
+	const { seedRoomPractice, seedNextRoom, practiceStart, roomStart } = await import('../src/ui/client/chat-draft.ts');
+	const { window } = new JSDOM('', { url: 'https://example.test' });
+	for (const key of ['sessionStorage', 'localStorage']) {
+		const before = Object.getOwnPropertyDescriptor(globalThis, key);
+		Object.defineProperty(globalThis, key, { configurable: true, value: window[key] });
+		t.after(() => { if (before) Object.defineProperty(globalThis, key, before); else delete globalThis[key]; });
+	}
+	const room = { ...plain.rooms[0], visited: true };
+	const view = { ...plain, rooms: [room, ...plain.rooms.slice(1)] };
+	seedRoomPractice('practice', view, room, 0);
+	assert.deepEqual(practiceStart('practice'), { roomTitle: room.title, canDo: room.canDo });
+	assert.equal(roomStart('practice'), undefined, 'no authored opening is promised');
+	seedNextRoom('continue', { title: 'Write recursive functions' }, { id: room.id, title: room.title, canDo: room.canDo });
+	assert.deepEqual(practiceStart('continue'), { roomTitle: room.title, canDo: room.canDo });
+	const due = { ...room, nextCheckAt: '2026-12-10T00:00:00Z' };
+	seedRoomPractice('due', { ...view, rooms: [due] }, due, Date.parse(due.nextCheckAt));
+	assert.equal(practiceStart('due'), undefined, 'a check opens on its own room opening');
+	assert.equal(practiceStart('nothing'), undefined);
+});
