@@ -82,9 +82,10 @@
 	scale: 0.99;
 }
 
+/* Keyboard focus: the 2px teal line every key draws (buttons.css), round at the card's corners. */
 .discovery-card:focus-visible {
-	outline: 2px solid var(--ink);
-	outline-offset: 4px;
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
 }
 
 .discovery-card[data-dragging] {

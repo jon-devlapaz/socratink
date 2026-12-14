@@ -586,7 +586,8 @@
 	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
 	.composer-send .composer-stop,
-	.composer-send button[type='submit']
+	.composer-send button[type='submit'],
+	.chat-gate-btn
 ):focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 3px;

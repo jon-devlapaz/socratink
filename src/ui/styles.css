@@ -181,6 +181,7 @@ a:not(.turn-markdown a) {
 ):focus-visible,
 .maps-book:focus-visible .maps-title,
 .maps-question:focus-visible .maps-question-hook,
+#history-list button:focus-visible .history-title,
 .questionnaire-choice:has(:focus-visible) .questionnaire-choice-label {
 	text-decoration: underline;
 	text-underline-offset: 0.2em;
