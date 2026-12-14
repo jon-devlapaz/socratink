@@ -1,6 +1,6 @@
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, isCurated } from '../learning/curated-maps.ts';
+import { isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
@@ -94,7 +94,9 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
 	const opening = !replied && index === 0 && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
-	const due = dueAsked?.question ? { question: dueAsked.question, target: { roomId: dueAsked.roomId, keyIdeas: dueKeyIdeas(home, dueAsked) } } : undefined;
+	// The question is the room's goal put as a question (checkQuestion), so the goal is its key. The key ideas of the
+	// room's authored questions answer those questions, with their numbers: they are no key to this one.
+	const due = dueAsked?.question ? { question: dueAsked.question, target: { roomId: dueAsked.roomId, keyIdeas: dueAsked.canDo ? [dueAsked.canDo] : [] } } : undefined;
 	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
@@ -123,12 +125,6 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	await store.recordCheck(conversationId, aboveQuestion
 		? { ...graded.check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : graded.check);
 	return { grade: 'recorded' };
-}
-
-/** What a right answer to a due room's question holds: a curated room's authored key ideas, else the room's own goal. */
-function dueKeyIdeas(home: string, step: { roomId: string; canDo?: string }): string[] {
-	const authored = [...new Set(curatedAtHome(home)?.checks.get(step.roomId)?.flatMap((check) => check.keyIdeas) ?? [])];
-	return authored.length > 0 ? authored : step.canDo ? [step.canDo] : [];
 }
 
 /** The text of the latest tutor reply before learner turn `index` that showed a skill map. */

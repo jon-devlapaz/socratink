@@ -267,8 +267,12 @@ test('a due room opens on the question Home showed, and the first message is gra
 	assert.equal(prompts.length, 1);
 	assert.ok(prompts[0].includes(step.question), 'graded against the question the screen showed');
 	assert.match(prompts[0], /roomId: must be "base-case"/, 'graded on the due room only');
+	// Failure case (engine audit, 2026-12-14): the due question is the room's goal put as a question, but the grader's
+	// key was every key idea of the room's authored questions. A learner cannot give "1 in 200, or 0.5%" or
+	// "about 45 sick people" to a question that states no numbers, so a right answer could not hold the key.
+	assert.ok(prompts[0].includes(`- ${step.canDo}`), 'the key is the room\'s goal, which is what the question asks');
 	for (const idea of curatedAtHome(home).checks.get('base-case').flatMap((check) => check.keyIdeas)) {
-		assert.ok(prompts[0].includes(idea), `a curated room grades against its authored key idea "${idea}"`);
+		assert.ok(!prompts[0].includes(idea), `not "${idea}", the key to an authored question the screen never asked`);
 	}
 	const [check] = (await store.checks(id, [owner])).filter((entry) => entry.kind !== 'placement');
 	assert.equal(check.roomId, 'base-case');
