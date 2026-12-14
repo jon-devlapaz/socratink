@@ -4,16 +4,16 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { isNonAnswer } from '../../src/learning/skill-map-grader.ts';
+import { fenced, isNonAnswer } from '../../src/learning/skill-map-grader.ts';
 import { baselineFile, callBound, compareGold, draftGold, goldLabels, gradeGold, loadGold, parseGold, paced, reportLabels, retryOnce, type GoldConversation } from './skill-map-gold.ts';
 
 const conversations = await loadGold();
 const goldFile = fileURLToPath(new URL('../skill-map/gold/gold-recursion-01.json', import.meta.url));
 
-/** The learner turn a grade prompt carries, found by its text. */
+/** The learner turn a grade prompt carries, found by its text as the prompt fences it. */
 function turnOf(prompt: string) {
 	const answer = /Learner's answer:\n"""\n([\s\S]*?)\n"""/u.exec(prompt)?.[1];
-	const found = conversations.flatMap((conversation) => conversation.turns).find((turn) => turn.role === 'learner' && turn.text === answer);
+	const found = conversations.flatMap((conversation) => conversation.turns).find((turn) => turn.role === 'learner' && fenced(turn.text) === answer);
 	if (found?.role !== 'learner') throw new Error(`No gold turn has the answer ${JSON.stringify(answer)}.`);
 	return found;
 }
