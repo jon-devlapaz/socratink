@@ -5,7 +5,7 @@ import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } f
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
-import type { QuestionnaireDefinition } from '../questionnaire.ts';
+import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
@@ -22,7 +22,8 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
  *   the plan. The same subskills at new levels are a level change: the answer is graded and the map
  *   stays, so rooms do not move or get renamed under the learner.
  * - After that, each answer is graded against the tutor message it answers. A message code finds is no
- *   answer (isNonAnswer: steering, a Hint press, a bare "ok thanks", a short request) skips the model call.
+ *   answer (isNonAnswer: steering, a Hint press, a bare "ok thanks", a short request) skips the model call,
+ *   and so does a press of See it or Try once more on the card that withholds a full answer.
  * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
  *   map from its first answer and never draws one; its checks stay under its own conversation. A room
  *   begun from a curated map grades even its first message, against the opening code showed.
@@ -98,6 +99,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		: due ? { text: due.question, seenHelp: false }
 		: opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' || opening.reading !== undefined };
 	if (!question) return {};
+	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
+	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
@@ -141,6 +144,11 @@ function revealsBefore(snapshot: Snapshot, index: number, replyTo: (id: string) 
 function revealed(message: ProductMessage | undefined): boolean {
 	return (message?.data?.[revealDataName]?.length ?? 0) > 0
 		|| message?.tools?.some((tool) => tool.name === revealToolName && tool.state === 'done' && !tool.isError) === true;
+}
+
+/** The reply shows as the See it card alone: the reveal behind it is withheld until the learner chooses (reveal-consent.ts). */
+function asksConsent(message: ProductMessage): boolean {
+	return parseQuestionnaireDefinition(message.data?.questionnaire?.at(-1))?.kind === 'reveal-consent';
 }
 
 /** What the learner read: the reply text, and a card's prompt and choices. */
