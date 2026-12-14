@@ -178,7 +178,8 @@
 	text-decoration-thickness: 1px;
 	text-underline-offset: 0.25em;
 	cursor: pointer;
-	transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out);
+	/* A press puts the word down 1px, as every pencil (buttons.css): 100ms down, 180ms up. */
+	transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out), translate 180ms var(--ease-out);
 }
 
 .skill-map-all:focus-visible {
@@ -275,6 +276,34 @@
 	border: 1.5px dashed color-mix(in srgb, var(--ink) 50%, transparent);
 	background: var(--paper);
 	transition: transform 160ms var(--press);
+}
+
+/* Press: a room's mark goes down a little, fast, and comes back over its 160ms. The title's switch and the other
+ * maps' rows take the held wash of a native list cell (discovery.css), at once, fading over 150ms on release; the
+ * title has no edge, so its wash reaches half a rem past its words. */
+.skill-map-node-button:active .skill-map-node {
+	transform: scale(0.95);
+	transition-duration: 100ms;
+}
+
+.skill-map-switch,
+.skill-map-switch-map {
+	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.skill-map-switch {
+	border-radius: var(--radius-sm);
+	box-shadow: 0 0 0 0.5rem transparent;
+}
+
+.skill-map-switch:active,
+.skill-map-switch-map:active {
+	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+	transition-duration: 0ms;
+}
+
+.skill-map-switch:active {
+	box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
 /* The chosen room: a 2px ink rule under its name (DESIGN.md), so the second ring stays the due mark alone. */
@@ -667,6 +696,10 @@
 	.skill-map-node,
 	.skill-map-all {
 		transition: none;
+	}
+
+	.skill-map-node-button:active .skill-map-node {
+		transform: none;
 	}
 
 	.menu-trigger[data-new-map]::before {

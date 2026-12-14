@@ -104,6 +104,8 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
@@ -146,6 +148,8 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
@@ -245,6 +249,8 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy {
 	/* One stamp per screen (Jon 2026-12-14): only the ink key keeps ring and sheet. A card key is plain outlined
@@ -317,6 +323,8 @@
 		.login-oauth-btn,
 		.intro-starter,
 		.jump-latest,
+		.home-desk-open,
+		.turn-map-open,
 		.gauntlet-button:not(.is-primary),
 		.code-block-copy
 	):hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
@@ -375,6 +383,8 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 ):active:not(:disabled),
@@ -411,6 +421,8 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 )[aria-busy='true'] {
@@ -425,7 +437,8 @@
 	.turn-hint,
 	.discovery-quiet,
 	.gauntlet-voice,
-	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
+	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']),
+	.skill-map-all
 ):active:not(:disabled) {
 	translate: 0 1px;
 	color: var(--ink);
@@ -455,6 +468,8 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 )[aria-pressed='true'] {
@@ -497,6 +512,8 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 ):disabled {
@@ -563,6 +580,8 @@
 	.start-over-actions button,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
@@ -606,6 +625,8 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 ):focus-visible {
@@ -674,12 +695,15 @@
 	.login-oauth-btn,
 	.intro-starter,
 	.jump-latest,
+	.home-desk-open,
+	.turn-map-open,
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
 	.gauntlet-button,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit']
 	),
+	.skill-map-all,
 	.menu-orbs > a > svg,
 	.menu-orbs > button > svg {
 		transition-property: background-color, color, border-color, box-shadow;
@@ -689,7 +713,8 @@
 
 /* The liquid ink key (ink-key.tsx, ink-pool.ts): one pool of ink, the arrow inside, no glass. A 44px target
  * around 36px of ink, at its own width. The face is flat ink until the pool's first frame is drawn (the same
- * frame), and stays flat without WebGL. The pool canvas reaches 6px past the face for the seep. */
+ * frame), and stays flat without WebGL. The pool canvas reaches 6px past the face for the seep. A long press while
+ * the ink blooms selects nothing and raises no callout. */
 .ink-key {
 	position: relative;
 	isolation: isolate;
@@ -699,7 +724,7 @@
 	max-width: 100%;
 	min-height: 44px;
 	margin-bottom: 6px;
-	padding: 0;
+	padding: 4px 0;
 	border: 0;
 	background: none;
 	color: var(--paper);
@@ -710,20 +735,22 @@
 	cursor: pointer;
 	touch-action: manipulation;
 	-webkit-tap-highlight-color: transparent;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
 }
 
 .ink-key[aria-disabled] {
 	cursor: default;
 }
 
-/* Ring and sheet, as every key: the sheet under the pool, a paper gap around the face, a fine paper ring inside. */
+/* Ring and sheet, as every key: the sheet under the pool, a paper gap around the face, a fine paper ring inside.
+ * Both take the face's height from the key's box, so a label that wraps to two lines keeps them. */
 .ink-key::before,
 .ink-key::after {
 	content: "";
 	position: absolute;
-	inset-inline: 0;
-	top: calc(50% - 18px);
-	height: 36px;
+	inset: 4px 0;
 	border-radius: var(--radius-pill);
 	pointer-events: none;
 }
