@@ -34,6 +34,9 @@
 	flex: none;
 	height: auto;
 	padding-block: 0 1.75rem;
+	/* Home's bottom space is set per screen, never by a growing composer, so it snaps: eased, it slid the library
+	 * 18px up after it showed (slow-4G audit, 2026-12-14). */
+	transition: none;
 }
 
 .conversation-empty .dock {

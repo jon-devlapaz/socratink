@@ -36,6 +36,10 @@
 			try {
 				if (localStorage.getItem('%SOCRATINK_LIBRARY_STORAGE_KEY%') !== '') document.documentElement.dataset.library = 'on';
 			} catch {}
+			// A script that cannot load ends the wait at once; the wait's own end (discovery.css) is for one that hangs.
+			addEventListener('error', function (event) {
+				if (event.target && event.target.tagName === 'SCRIPT') delete document.documentElement.dataset.library;
+			}, true);
 			// A conversation last seen with a map holds the map strip's room, so the strip never pushes it down.
 			try {
 				var withMap = localStorage.getItem('%SOCRATINK_MAP_STRIP_STORAGE_KEY%');

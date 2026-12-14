@@ -7,11 +7,15 @@ export type SessionUser = {
 	kind: 'guest' | 'registered';
 	/** Present when the curated map library is on, so Home asks for it. */
 	library?: true;
+	/** Minted just now, after the server said this browser held no session: a new guest, who owns no maps yet. */
+	fresh?: true;
 };
 
-async function readSession(): Promise<SessionUser | undefined> {
+/** The session this browser holds; null when the server says it holds none, undefined when the read failed. */
+async function readSession(): Promise<SessionUser | null | undefined> {
 	try {
 		const response = await fetch(appConfig.sessionPath, { credentials: 'same-origin' });
+		if (response.status === 401) return null;
 		if (!response.ok) return undefined;
 		return sessionUserFromUnknown(await response.json());
 	} catch {
@@ -21,8 +25,10 @@ async function readSession(): Promise<SessionUser | undefined> {
 
 export async function readOrCreateSession(): Promise<SessionUser | undefined> {
 	try {
-		const session = (await readSession()) ?? (await createSession());
-		if (typeof window !== 'undefined') await claimInvite().catch(() => {});
+		const held = await readSession();
+		const session = held ?? { ...(await createSession()), ...(held === null ? { fresh: true as const } : {}) };
+		// Home does not wait for the claim: pilot learners arrive on invite links (slow-4G audit, 2026-12-14).
+		if (typeof window !== 'undefined') void claimInvite().catch(() => {});
 		return session;
 	} catch {
 		return undefined;

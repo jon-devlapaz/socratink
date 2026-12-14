@@ -7,16 +7,24 @@ import { removeBrowserStorage, writeBrowserStorage } from './browser-storage.ts'
 /** Home waits this long for the library, then shows as it is without one. */
 const libraryWithinMs = 3_000;
 
+/** The server's answer for the library: its curated maps (none when it is off or cannot be read), or undefined
+ * when no answer came in time. The library is the same for every learner, so the page asks as its script starts,
+ * beside the session (main.tsx); the answer can be read again. */
+export async function askForLibrary(): Promise<LibraryEntry[] | undefined> {
+	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin', signal: AbortSignal.timeout(libraryWithinMs) }).catch(() => undefined);
+	if (!response) return undefined;
+	const body = response.ok ? await response.json().catch(() => undefined) as { library?: unknown } | undefined : undefined;
+	return Array.isArray(body?.library) ? body.library as LibraryEntry[] : [];
+}
+
 /** The curated maps Home lists, or none when the library is off, slow or cannot be read: Home then stays
  * as it is without one. The answer is remembered, so the next visit does not flash the plain Home. */
-export async function fetchLibrary(): Promise<LibraryEntry[]> {
-	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin', signal: AbortSignal.timeout(libraryWithinMs) }).catch(() => undefined);
-	const body = response?.ok ? await response.json().catch(() => undefined) as { library?: unknown } | undefined : undefined;
-	const library = Array.isArray(body?.library) ? body.library as LibraryEntry[] : [];
+export async function fetchLibrary(asked: Promise<LibraryEntry[] | undefined> = askForLibrary()): Promise<LibraryEntry[]> {
+	const library = await asked;
 	// No answer in time says nothing about the library: only a real answer changes what is remembered.
-	if (response) writeBrowserStorage(appConfig.libraryStorageKey, library.length ? '1' : '');
-	if (!library.length) showPlainHome();
-	return library;
+	if (library) writeBrowserStorage(appConfig.libraryStorageKey, library.length ? '1' : '');
+	if (!library?.length) showPlainHome();
+	return library ?? [];
 }
 
 /** Sends the next Home to the library (map consolidation PR 6, 2026-12-11): on one card's map, so the learner
