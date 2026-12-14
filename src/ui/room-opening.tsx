@@ -7,8 +7,10 @@ import type { ConversationOpening as Opening } from '../server/room-start.ts';
  * when they missed the room or, the first time they study it, its assigned reading, and one question.
  * Nothing here speaks in the learner's name.
  * `opening` is undefined for the moment the question is still on its way: the room shows at once. */
-export function RoomOpening({ room, opening, said, skipped, earlier = false, failed = false, onRetry }: {
+export function RoomOpening({ room, opening, said, skipped, earlier = false, settled = false, failed = false, onRetry }: {
 	room: { roomTitle: string; canDo?: string }; opening?: Opening; said?: string; skipped?: boolean; earlier?: boolean;
+	/** The server has no opening for this room (a drafted map): its name and goal are all there is, nothing loads. */
+	settled?: boolean;
 	/** The server did not answer: the question cannot show, so say so and offer to ask again. */
 	failed?: boolean; onRetry?: () => void;
 }) {
@@ -44,5 +46,5 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, fai
 	</>;
 	return earlier
 		? <li className="history-step room-opening room-opening-earlier">{body}</li>
-		: <section className="room-opening" aria-label={`Room: ${room.roomTitle}`} aria-busy={!opening}>{body}</section>;
+		: <section className="room-opening" aria-label={`Room: ${room.roomTitle}`} aria-busy={!opening && !settled}>{body}</section>;
 }
