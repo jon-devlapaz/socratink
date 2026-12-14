@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
@@ -17,11 +17,7 @@ const userId = 'map-strip-room-test';
 const view = { ...mapView(curatedFor('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
 
 async function openApp(t, { motion = 'reduce' } = {}) {
-	const server = await createServer({
-		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
-		envDir: false,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { chromium, webkit } from 'playwright';
 import { expect } from 'playwright/test';
 import { listenOnFreePort } from './vite-test-server.mjs';
@@ -11,10 +11,7 @@ export const phones = [
 export const engines = { chromium, webkit };
 
 export async function composerHarness(engine) {
-	const server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	const server = await startStaticServer();
 	let browser;
 	try {
 		await listenOnFreePort(server);

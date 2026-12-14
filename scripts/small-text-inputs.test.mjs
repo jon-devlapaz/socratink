@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { webkit } from 'playwright';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedLibrary } from '../src/learning/curated-maps.ts';
 import { questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
@@ -20,11 +20,7 @@ const definition = questionnaireFromPresentQuestion({
 });
 
 async function openApp(t, conversation) {
-	const server = await createServer({
-		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
-		envDir: false,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }

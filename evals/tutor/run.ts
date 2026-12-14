@@ -22,7 +22,7 @@ export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; che
 // and `providerErrors` the request failures this process saw during the turn.
 async function runScenario(engine: Engine, scenario: Scenario, conversationId: string, turnTimeoutMs: number,
 	providerStatus: (conversationId: string, submissionId: string) => Promise<number | undefined>,
-	providerErrors: () => string[], ask: AskLearner): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
+	providerErrors: () => string[], ask: AskLearner, drain: () => Promise<void>): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
 	const turns: Turn[] = [];
 	const before = scenario.exam ? await ask(examPrompt(scenario.exam)) : undefined;
 	while (turns.length < (scenario.maxTurns ?? 6)) {
@@ -33,6 +33,9 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 		const started = Date.now();
 		const submissionId = await engine.submit(conversationId, text, undefined, cardHelp);
 		const state = await settled(engine, conversationId, submissionId, turnTimeoutMs);
+		// The map and grade calls run after the reply, off its path. A real learner reads and types for
+		// seconds, so they end before the next message; wait for them so the next turn sees what they stored.
+		await drain();
 		const submission = state.submissions.find((s) => s.id === submissionId);
 		const outcome = submission?.outcome ?? 'timeout';
 		const reply = project(conversationId, state).messages.find((m) => m.submissionId === submissionId && m.role === 'assistant');
@@ -63,12 +66,15 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 		...(right ? {} : { detail: `after the chat, still not right: ${JSON.stringify(after.slice(0, 160))}` }) }], exam: { before, after } };
 }
 
-async function settled(engine: Engine, conversationId: string, submissionId: string, timeoutMs: number): Promise<Snapshot> {
+/** Waits for a turn's outcome. The wait starts at 5ms and doubles to 250ms, so a fake tutor's turn is
+ * seen at once and a live turn is still read only every 250ms. */
+export async function settled(engine: Engine, conversationId: string, submissionId: string, timeoutMs: number,
+	wait: (ms: number) => Promise<unknown> = delay): Promise<Snapshot> {
 	const until = Date.now() + timeoutMs;
-	for (;;) {
+	for (let ms = 5; ; ms = Math.min(ms * 2, 250)) {
 		const state = await engine.snapshot(conversationId);
 		if (state.submissions.find((s) => s.id === submissionId)?.outcome || Date.now() > until) return state;
-		await delay(250);
+		await wait(ms);
 	}
 }
 
@@ -103,9 +109,13 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	// Scenarios with a setup run on their own engine with skill maps and course maps on.
 	const mapStore = options.scenarios.some((scenario) => scenario.setup) ? createSqliteSkillMapStore(join(directory, 'maps.sqlite')) : undefined;
 	const mapEngine = mapStore ? await open('pi-maps.sqlite', { skillMap: mapStore, curatedMaps: true }) : undefined;
+	// The engine's work for a turn can start more work (a settled turn starts its grade), so wait until none is new.
+	const drain = async () => {
+		for (let seen = -1; seen !== work.length;) { seen = work.length; await Promise.allSettled(work); }
+	};
 	// The engine logs a turn after it settles, so wait for its work before reading.
 	const providerStatus = async (conversationId: string, submissionId: string) => {
-		await Promise.allSettled(work);
+		await drain();
 		return statuses.get(`${conversationId}:${submissionId}`);
 	};
 	const ask: AskLearner = options.learner ?? (async (prompt) => {
@@ -127,7 +137,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					// A seeded scenario gets its own learner, so each run starts on a fresh copy of the course map.
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
-					outcome = await runScenario(scenario.setup && mapEngine ? mapEngine : engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask);
+					outcome = await runScenario(scenario.setup && mapEngine ? mapEngine : engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain);
 				} catch (error) {
 					outcome = { turns: [], checks: [{ check: 'scenario-ran', status: 'fail', detail: error instanceof Error ? error.message : String(error) }] };
 				}

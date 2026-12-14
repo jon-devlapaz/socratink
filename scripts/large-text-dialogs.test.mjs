@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { requestStartOver } from './start-over-browser.mjs';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
@@ -18,10 +18,7 @@ async function harness(t) {
 	await writeFile(`${profile}/Default/Preferences`, JSON.stringify({ webkit: { webprefs: {
 		default_font_size: 32, default_fixed_font_size: 32,
 	} } }));
-	const server = await createServer({
-		configFile: resolve('vite.config.ui.ts'),
-		server: { host: '127.0.0.1', port: 0, watch: null, hmr: false },
-	});
+	const server = await startStaticServer();
 	let context;
 	t.after(async () => { await context?.close(); await server.close(); });
 	await listenOnFreePort(server);

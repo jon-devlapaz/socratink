@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { chromium, expect } from 'playwright/test';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
@@ -13,10 +13,7 @@ const savedText = 'Why does 2 + 2 equal 4?';
 const unsentText = 'Is it because two pairs make four?';
 
 before(async () => {
-	server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	server = await startStaticServer();
 	await listenOnFreePort(server);
 	origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	browser = await chromium.launch({ headless: true });

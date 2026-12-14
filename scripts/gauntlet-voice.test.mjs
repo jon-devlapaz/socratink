@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 import { listenOnFreePort } from './vite-test-server.mjs';
@@ -8,10 +8,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // The gauntlet reads each question aloud. On a phone in a quiet room the learner needs it silent,
 // so Voice is a switch on the page that this browser remembers, and silent questions wait for nothing.
 async function gauntlet(t) {
-	const server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	const server = await startStaticServer();
 	await listenOnFreePort(server);
 	const browser = await chromium.launch({ headless: true });
 	t.after(async () => { await browser.close(); await server.close(); });
