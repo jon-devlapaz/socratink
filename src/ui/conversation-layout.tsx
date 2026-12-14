@@ -140,7 +140,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 									disabled
 									aria-pressed="false"
 									aria-label="Start dictation"
-									aria-describedby="dictation-privacy"
+									aria-describedby="dictation-hint"
 								>
 									<span className="dictation-icon is-mic" aria-hidden="true">
 										<svg viewBox="0 0 24 24" fill="none">
@@ -172,9 +172,8 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 								</Button>
 							</div>
 						</div>
-						<p id="dictation-privacy" className="sr-only">
-							Speech recognition is provided by your browser and may use an online service. Socratink receives
-							the recognized text. Say “Send message” at the end to send it.
+						<p id="dictation-hint" className="sr-only">
+							Say “Send message” at the end to send it.
 						</p>
 					</form>
 					<IntroStarters onSelect={startDraft} />

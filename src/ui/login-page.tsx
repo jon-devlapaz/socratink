@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { loadAuthProviders, loginErrorCopy, type AuthProviders } from './session.ts';
 import wordmark from './brand-wordmark.png';
-import { dataUseNote } from '../config/data-use.ts';
 
 type Provider = 'google' | 'github';
 const lastUsedKey = 'socratink-last-sign-in';
@@ -23,14 +22,21 @@ export function LoginPage() {
 	const [error, setError] = useState<string>();
 	/** The provider this browser signed in with last time. Read after hydration, so the prerendered page matches. */
 	const [lastUsed, setLastUsed] = useState<Provider>();
+	/** The provider whose sign-in page is opening, so the press gets a sign while the next page loads. */
+	const [opening, setOpening] = useState<Provider>();
 	useEffect(() => {
 		setLastUsed(readLastUsed());
+		// Back from the provider's page restores this one from the cache, still saying it is opening.
+		const reset = (event: PageTransitionEvent) => event.persisted && setOpening(undefined);
+		addEventListener('pageshow', reset);
 		void loadAuthProviders().then(setProviders);
 		const url = new URL(location.href);
-		if (!url.searchParams.has('error')) return;
-		setError(loginErrorCopy(url.searchParams.get('error')));
-		url.searchParams.delete('error');
-		history.replaceState(history.state, '', url);
+		if (url.searchParams.has('error')) {
+			setError(loginErrorCopy(url.searchParams.get('error')));
+			url.searchParams.delete('error');
+			history.replaceState(history.state, '', url);
+		}
+		return () => removeEventListener('pageshow', reset);
 	}, []);
 	const start = (provider: Provider) => {
 		try {
@@ -38,6 +44,7 @@ export function LoginPage() {
 		} catch {
 			// Private modes can refuse storage; sign-in still works without the Last used label.
 		}
+		setOpening(provider);
 		location.assign(`/api/auth/${provider}/login`);
 	};
 	const providerKey = (provider: Provider) => ({
@@ -67,7 +74,7 @@ export function LoginPage() {
 						<p className="login-reason">Sign in to keep your conversations across devices.</p>
 					</header>
 
-					<div className="login-body">
+					<div className="login-body" data-opening={opening || undefined}>
 						{error && (
 							<p className="login-error" id="login-error" role="alert">
 								{error}
@@ -130,16 +137,12 @@ export function LoginPage() {
 						<Button asChild variant="link" className="login-guest">
 							<a href="/">Keep going as a guest</a>
 						</Button>
+						{/* Takes the guest link's place, off the keys, so a press leaves their labels as they were. */}
+						<p className="login-opening" aria-live="polite">
+							{opening && `Opening ${opening === 'google' ? 'Google' : 'GitHub'}…`}
+						</p>
 					</div>
 				</Card>
-				<footer className="login-notes">
-					{(providers?.google || providers?.github) && (
-						<p className="login-privacy" id="login-privacy">
-							Socratink keeps only your email address from {providers.google && providers.github ? 'Google or GitHub' : providers.google ? 'Google' : 'GitHub'}, and can't post anything for you.
-						</p>
-					)}
-					<p className="login-privacy" id="data-use">{dataUseNote}</p>
-				</footer>
 			</main>
 		</>
 	);

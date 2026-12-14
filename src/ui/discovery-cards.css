@@ -160,11 +160,6 @@
 	line-height: 1.6;
 }
 
-/* Where a learner's words go (#261): a second quiet line, close under the first. */
-.discovery .discovery-footnote.discovery-data-use {
-	margin-top: 0.5rem;
-}
-
 /* Between a phone and a wide screen, four cards in a row would not fit: two rows of two, not three and one. */
 @media (min-width: 640px) and (max-width: 1119.98px) {
 	.discovery-cards {
