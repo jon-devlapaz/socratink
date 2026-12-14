@@ -208,6 +208,9 @@ test('the providers stack one per row with one-line labels, and no privacy text 
 	const { page } = await fixture(t, browser);
 	for (const width of [375, 500, 768]) {
 		await page.setViewportSize({ width, height: 800 });
+		// Measure once layout at the new width has settled: under load, a read right after the resize caught one
+		// button laid out at the old width (48 !== 76 at 500px).
+		await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 		const google = await button(page, 'google').boundingBox();
 		const github = await button(page, 'github').boundingBox();
 		assert.equal(Math.round(google.x), Math.round(github.x), `${width}px: the two buttons share a left edge`);
