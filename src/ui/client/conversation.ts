@@ -317,10 +317,11 @@ export class ChatRequestCoordinator {
 		const admission = this.state.admission ?? pending.admission;
 		if (admission && pending.canceling) return this.releaseCommand(await this.abortAdmitted(pending, admission));
 		if (admission) return this.releaseCommand(await this.readTerminal(pending, admission));
+		// Still no id: say so, and name the way out, so Reconnect is not a key that seems to do nothing.
 		return this.releaseCommand(
 			this.recoveryState(
 				pending,
-				'Your message may still be on its way. Reconnect before you send it again.',
+				'Socratink still cannot tell if your message arrived. Reconnect later, or choose New topic in the menu.',
 			),
 		);
 	}
