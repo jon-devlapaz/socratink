@@ -3,10 +3,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
-import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
-import { listenOnFreePort } from './vite-test-server.mjs';
+import { startStaticServer } from './static-test-server.mjs';
 
 // The discovery start in a real browser, with the server's routes scripted. Failure cases: the library
 // shows while curated maps are off, or hides the composer, or stops reading as paper flash cards
@@ -27,18 +26,13 @@ const recursion = curatedFor('recursion');
 /** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time. */
 async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
 	grade = () => ({ json: { mark: 'solid' } }) } = {}) {
-	const server = await createServer({
-		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
-		envDir: false,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }
 	});
-	await listenOnFreePort(server);
 	browser = await chromium.launch();
-	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+	const { origin } = server;
 	const context = await browser.newContext({ viewport, reducedMotion: motion ? 'no-preference' : 'reduce', serviceWorkers: 'block' });
 	const posts = [];
 	const messages = [];

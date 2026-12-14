@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { webkit } from 'playwright';
 import { expect } from 'playwright/test';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
@@ -18,11 +18,7 @@ const userId = 'guest-questionnaire-edge';
 const out = '.cache/questionnaire-edge';
 
 async function openScanner(t) {
-	const server = await createServer({
-		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
-		envDir: false,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { chromium } from 'playwright';
 import { appConfig } from '../src/config/app.config.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
@@ -9,11 +9,7 @@ const draft = 'Unfinished thought, keep this.';
 const guidance = 'Browser storage could not save the switch. Your conversation and unsent work are still here. You can keep chatting, or allow site storage in your browser and try again.';
 
 async function run(t, mode, action) {
-	const server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		cacheDir: new URL(`../.cache/navigation-${process.pid}`, import.meta.url).pathname,
-		server: { host: '127.0.0.1', port: 0 },
-	});
+	const server = await startStaticServer();
 	let browser;
 	try {
 		await listenOnFreePort(server);

@@ -221,7 +221,11 @@ test('POST :id/map/link starts a new conversation on a room of the learner\'s ma
 		const view = await get(practice);
 		assert.equal(view.goal, 'Write recursive functions');
 		assert.equal(room(view, 'base-case').visited, true, 'the earlier conversation\'s answer shows');
-		assert.deepEqual(await get(practice), await get(home), 'both conversations show one map');
+		// One map in both conversations; only "here" differs: the practice conversation is in the room it opened at.
+		const strip = (view) => ({ ...view, rooms: view.rooms.map(({ here, ...rest }) => rest) });
+		assert.deepEqual(strip(await get(practice)), strip(await get(home)), 'both conversations show one map');
+		assert.deepEqual(view.rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack'], 'the practice conversation is in its room');
+		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['base-case'], 'the map\'s own conversation is unchanged');
 	} finally {
 		await store.close();
 	}
@@ -258,6 +262,34 @@ test('a conversation begun at a room of a curated map is in that room until it h
 		assert.deepEqual([(await get(begun)).id, (await get(home)).id], [home, home]);
 		await store.saveMapName(home, { title: 'Recursion for my exam', archived: false });
 		assert.equal(mapTitle(await get(begun)), 'Recursion for my exam');
+	} finally {
+		await store.close();
+	}
+});
+
+test('a conversation opened at a room of a drafted map is in that room until it has its own answer', async () => {
+	// On prod (2026-12-14) Home's Start the check opened a due room of a drafted map, and the map marked the room of
+	// the map's latest answer instead of the room the question was about.
+	const owner = 'guest_44444444-4444-4444-8444-444444444444';
+	const home = `${owner}:drafted`;
+	const opened = `${owner}:opened`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountSkillMapRoute(app, store);
+	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map;
+	const hereOf = async (id) => (await get(id)).rooms.filter((entry) => entry.here).map((entry) => entry.id);
+	try {
+		await store.saveMap(home, map);
+		for (const check of checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack' }])) await store.recordCheck(home, check);
+		await store.linkMap(opened, home, 'base-case');
+		assert.deepEqual(await hereOf(opened), ['base-case'], 'the opened room, not the latest answer\'s room');
+		assert.deepEqual(await hereOf(home), ['call-stack'], 'the map\'s own conversation is unchanged');
+		const answer = recordCheck({ roomId: 'recursive-step', kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free' },
+			{ map, checks: await store.mapChecks(home, [owner]), reveals: [], submissionId: 'o0', callId: 'o0', turn: 0,
+				at: new Date(Date.UTC(2026, 11, 14)).toISOString() });
+		assert.equal(answer.ok, true, JSON.stringify(answer.problems));
+		await store.recordCheck(opened, answer.value);
+		assert.deepEqual(await hereOf(opened), ['recursive-step'], 'once the learner answers here, here follows that answer');
 	} finally {
 		await store.close();
 	}

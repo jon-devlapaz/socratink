@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Hono } from 'hono';
 import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
@@ -23,11 +23,7 @@ const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
 async function openApp(t, { viewport = { width: 390, height: 844 }, due, title } = {}) {
-	const server = await createServer({
-		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
-		envDir: false,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }

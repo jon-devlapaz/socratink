@@ -1,4 +1,4 @@
-import { curatedAtHome, isCurated } from '../learning/curated-maps.ts';
+import { curatedAtHome } from '../learning/curated-maps.ts';
 import type { Hono } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
@@ -64,9 +64,10 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const home = owner ? await store.mapHome(id, [owner]) : id;
 		const map = owner ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
 		if (!owner || !map) return c.json({ map: null });
-		// A conversation started at a room of a curated map (discovery start) is in that room until the learner answers in it: the map's latest
-		// answer can be from another conversation, such as the placement that came before "Start with".
-		const here = home === id || !isCurated(map) ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
+		// A conversation started at a room of a map (discovery start, Practice, Home's Start the check) is in that room until the learner
+		// answers in it: the map's latest answer can be from another conversation, such as the placement that came before "Start with".
+		// Drafted maps too: Start the check on one marked the room of the map's latest answer (prod, 2026-12-14).
+		const here = home === id ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
 		const owners = mapOwners(owner, home);
 		// The page carries the name the shelf shows: the learner's own, else the library topic (My maps dogfood, 2026-12-08),
 		// and the map's own id, so the page can rename or archive it.

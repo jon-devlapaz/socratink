@@ -203,7 +203,8 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(ownTitle, 'Walk a tree recursively', 'afterwards Map shows this conversation\'s map again');
 		assert.notEqual(practiceId, conversationId, 'a new conversation');
 		assert.equal(opener, 'I want to practice "Recursion on lists" from my map for Walk a tree recursively. By the end I want to process a list as its head and the rest.');
-		assert.equal(practiceSummary, summary, 'the new conversation shows the same map');
+		// Practice opens the room it names: the same map, with the practised room in play until the learner answers (#518).
+		assert.equal(practiceSummary, 'Working on Recursion on lists. 3 of 9 rooms cleared.', 'the new conversation shows the same map, in the room it practises');
 		assert.equal(beforeMap, 0, 'no ring, rail or strip before a map exists');
 		assert.equal(headerButtons, 2, 'besides Settings (#344), the header holds only the wordmark (Home) and the menu: no Map button');
 		assert.equal(readyLine, 0, 'the map beside the conversation replaced the ready line');
