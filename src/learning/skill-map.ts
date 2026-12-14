@@ -82,7 +82,9 @@ export type CheckSource = { grader: string; model: string };
  * one; the grader names it when it grades the answer to that message, and the check stores it as
  * `helpRoomId`. A reveal with no room (one whose answer was never graded, or a placement turn) makes
  * the very next answer aided, whatever room that answer is about. */
-export type RoomReveal = { roomId?: string; turn: number };
+export type RoomReveal = { roomId?: string; turn: number;
+	/** When the help was given, where a stored check dates it: help wears off by the next sitting (`stillHelped`). */
+	at?: string };
 
 /** A reveal in the turn that asked the question or the turn that answers it makes the answer aided. */
 const aidedTurns = 1;
@@ -385,17 +387,21 @@ export function latestJudgments(checks: readonly Check[]): Check[] {
  * page, still sees them. */
 function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[]): RoomReveal[] {
 	return [...reveals.filter((reveal) => reveal.roomId !== undefined),
-		...checks.flatMap((check) => check.helpRoomId === undefined ? [] : [{ roomId: check.helpRoomId, turn: check.turn - 1 }]),
+		...checks.flatMap((check) => check.helpRoomId === undefined ? [] : [{ roomId: check.helpRoomId, turn: check.turn - 1, at: check.at }]),
 		...checks.filter((check) => helpedFor('roomCredit', check)).flatMap((check) => [check.roomId, ...(check.covers ? [check.covers] : [])]
-			.map((roomId) => ({ roomId, turn: check.turn - 1 })))];
+			.map((roomId) => ({ roomId, turn: check.turn - 1, at: check.at })))];
 }
 
+/** Help on a room holds for the next few turns. Past those it holds until a question on another room comes
+ * between, or until a later sitting: an answer from memory on a later day is the learner's own (PEDAGOGY.md
+ * rule 6), also when they studied no other room in between, as on a due check of the only room they began. */
 function stillHelped(reveals: readonly RoomReveal[], checks: readonly Check[], check: Check): boolean {
 	const anotherRoomBetween = (reveal: RoomReveal) => checks.some((other) => other.roomId !== check.roomId
 		&& other.turn > reveal.turn && other.turn < check.turn);
+	const laterSitting = (reveal: RoomReveal) => reveal.at !== undefined && Date.parse(check.at) - Date.parse(reveal.at) >= spacedClearMs;
 	// A reveal at turn t is in the reply to answer t, so it can only help later answers.
 	return reveals.some((reveal) => reveal.roomId === check.roomId && reveal.turn < check.turn
-		&& (reveal.turn >= check.turn - recentRevealTurns || !anotherRoomBetween(reveal)));
+		&& (reveal.turn >= check.turn - recentRevealTurns || !(anotherRoomBetween(reveal) || laterSitting(reveal))));
 }
 
 function revealedWithin(reveals: readonly RoomReveal[], roomId: string, turn: number, span: number): boolean {
