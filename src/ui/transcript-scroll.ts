@@ -180,11 +180,25 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 			syncChrome();
 			return;
 		}
-		const before = activeTurn.getBoundingClientRect().top;
+		// Hold the step the learner is reading, not the box around it: when a reply settles, the step before it
+		// moves to Earlier steps, so the box keeps its top while every line in it jumps up by that step's height.
+		// A reply taller than the view lost its own start that way (learner audit, 2026-12-14). Places are measured
+		// from the reading box's top, which the Earlier steps row moves as it appears.
+		const step = stepStart();
+		const within = (node: Element) => node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+		const before = { step: step && within(step), box: within(activeTurn), seen: step?.getBoundingClientRect().top };
 		await mutate();
+		const held = step?.isConnected && before.step !== undefined ? step : undefined;
 		withProgrammaticScroll(() => {
-			scroller.scrollTop += activeTurn.getBoundingClientRect().top - before;
+			// A start that was in view stays in view; one the learner scrolled past keeps its distance.
+			if (held && before.step! >= 0) scroller.scrollTop = Math.min(scroller.scrollTop + within(held) - before.step!, Math.max(0, startOf(held)));
+			else scroller.scrollTop += held ? within(held) - before.step! : within(activeTurn) - before.box;
 		});
+		// With nothing left above it, the step rests a few px from where the fade held it: it glides there.
+		const drift = held ? held.getBoundingClientRect().top - before.seen! : 0;
+		if (!reduceMotion && Math.abs(drift) >= 1) {
+			activeTurn.animate([{ transform: `translateY(${-drift}px)` }, { transform: 'none' }], { duration: glideMs, easing: glideEase });
+		}
 	}
 
 	scroller.addEventListener(
