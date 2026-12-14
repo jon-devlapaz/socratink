@@ -229,7 +229,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 
 		record(size, facts);
 		if (library) {
-			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
+			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask Socratink about any topic.');
 			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
 			assert.equal(facts.homeMap, 'What turns a language model into an agent that can do real work?', 'a library card opens its map on Home');
 			assert.deepEqual(facts.homeMapActions, ['Find where I stand', 'Start at the beginning'], 'placement is the way in');

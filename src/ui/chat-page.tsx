@@ -182,7 +182,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	// Browser Back closes the open sheet or dialog instead of leaving Socratink.
 	useBackSteps(layer ? 1 : 0, closeDialog);
 	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. A map with
-	 * no answers yet opens on the room itself instead, as "Begin with" does on Home, so nothing waits in the
+	 * no answers yet opens on the room itself instead, as "Start with" does on Home, so nothing waits in the
 	 * learner's name (the shelf's "Start with" did this before the map page took it over, 2026-12-11). */
 	const practice = async (view: MapView, room: MapView['rooms'][number]) => {
 		if (!session) return false;
@@ -211,7 +211,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setListedMap({ id });
 		openDialog('map');
 	};
-	/** "Begin with" a room: the learner's copy of the curated map and a new conversation at that room,
+	/** "Start with" a room: the learner's copy of the curated map and a new conversation at that room,
 	 * which opens on the room's opening. Nothing is sent in the learner's name. */
 	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number], said?: string, use?: string) => {
 		if (!session) return false;

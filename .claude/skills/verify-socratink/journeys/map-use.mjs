@@ -50,7 +50,7 @@ await journey('map-use', async ({ state, newLearner, record, shot }) => {
 			await tab.locator('.discovery-question:not([data-checking])').waitFor();
 			await tab.getByRole('button', { name: 'I don’t know yet' }).click();
 		}
-		const begin = tab.getByRole('button', { name: /^Begin with/ });
+		const begin = tab.getByRole('button', { name: /^Start with/ });
 		await begin.waitFor();
 		await shot(tab, `${size}-3-result`);
 		await begin.click();

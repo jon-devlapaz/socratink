@@ -115,7 +115,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 			<DialogDescription id={empty ? 'maps-empty' : undefined} className="history-note">
 				{!empty ? 'Choose a map to open it.'
 					: parts.archived.length ? 'Every map is archived. Restore one below to use it again.'
-						: library ? 'No maps yet. Add one from the library, or ask the tutor about any topic.' : 'Your maps appear here after the tutor draws one.'}
+						: library ? 'No maps yet. Add one from the library, or ask Socratink about any topic.' : 'Your maps appear here after Socratink draws one.'}
 			</DialogDescription>
 			{first && firstMap && (
 				<section className="maps-section" aria-labelledby="maps-ready-title">

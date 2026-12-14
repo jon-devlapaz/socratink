@@ -108,7 +108,7 @@ export function mountChatSurface(options: Readonly<{
 		storageNotice.textContent = 'Reloading this page could lose your place in this chat. You can keep chatting in this tab.';
 	}
 	const draft = mountChatDraft(input, conversation.id);
-	// A conversation begun at a room ("Begin with") opens on that room. Code wrote the opening, so the
+	// A conversation begun at a room ("Start with") opens on that room. Code wrote the opening, so the
 	// room shows at once and its question as soon as the server answers; nothing is sent for the learner.
 	// The server is the source: any conversation linked to a curated room has an opening, in any browser.
 	// The local mark only lets the room show before the server answers.

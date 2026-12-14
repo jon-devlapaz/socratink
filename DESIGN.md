@@ -69,7 +69,7 @@ a cut line, and a selected one stays pressed. An answer is a bubble on an
 answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
 press that counts as help (Hint, “See it”) is lettered in ochre. For the
 choice to reveal an answer, “Try once more” is ink and “See it” is a paper key.
-For an async commit that opens or keeps something (Begin with a room, Start
+For an async commit that opens or keeps something (Start
 with a room), use the liquid ink key: one hand-laid pool of unlit ink, painted as the
 landing page's drop (a wash lighter at the top, an edge that thins into the paper, fine tooth),
 with its arrow inside, ring and sheet as the stamped key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;

@@ -85,7 +85,7 @@ test('a learner reloads a room they just began, and the room stays still as its 
 	const { page, origin, holdQuestion } = await openRoom(t);
 	await page.goto(origin);
 	await page.locator('#message').waitFor();
-	// Begin the room as "Begin with" does: the browser's mark for this conversation.
+	// Start the room as "Start with" does: the browser's mark for this conversation.
 	await page.evaluate(({ key, title, canDo }) => {
 		const id = localStorage.getItem(key);
 		localStorage.setItem(`socratink-room-start:${id}`, JSON.stringify({ roomTitle: title, canDo }));

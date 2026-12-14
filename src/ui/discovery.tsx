@@ -446,7 +446,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 					{reading ? 'Reading your answers…' : placementHeadline(entry.rooms.map((each) => each.title.replaceAll(' ', '\u00a0')), marks)}
 				</span>
 			</h1>
-			{!reading && <p className="discovery-lede">We start at {room.title}. Pick another room to start there.</p>}
+			{!reading && <p className="discovery-lede">Start at {room.title}, or pick another room.</p>}
 			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
@@ -456,7 +456,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 							const opened = await onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said, use.trim() || undefined);
 							if (!opened) { setBegin('failed'); throw new Error('not opened'); }
 						}}>
-						{`Begin with ${room.title}`}
+						{`Start with ${room.title}`}
 					</InkKey>
 					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
@@ -485,7 +485,7 @@ function Trail({ entry, answers, start, onPick }: TrailProps) {
 						<span className="discovery-room-text">
 							<span className="discovery-room-line">
 								<span className="discovery-room-title">{room.title}</span>
-								{start === index && <span className="discovery-here">Begin here</span>}
+								{start === index && <span className="discovery-here">Start here</span>}
 							</span>
 							{answer && <span className="discovery-said">“{answer.said || 'I don’t know yet'}”</span>}
 							{answer?.mark === 'unchecked' && <span className="discovery-unchecked" aria-hidden="true">Not checked</span>}

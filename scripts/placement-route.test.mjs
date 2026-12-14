@@ -14,7 +14,7 @@ import { createSqliteSkillMapStore, mapUseFor } from '../src/server/skill-map-st
 // Failure cases: placement is left to the tutor; an answer is graded by a model other than the
 // conversation's own; a failed or slow grade blocks the learner or is stored as wrong; a placement
 // answer lands on a map that is not the learner's curated copy; the map page does not show placement;
-// "Begin with" cannot open the chosen room; the begun conversation's map says the learner is in the
+// "Start with" cannot open the chosen room; the begun conversation's map says the learner is in the
 // last placement room; placement writes over a linked conversation or another map; the library
 // answers while curated maps are off.
 const owner = 'learner-placement';
@@ -101,7 +101,7 @@ test('only the first three rooms of a curated home are placed, and only with an 
 	assert.equal(await store.latestMap(`${owner}:some-conversation`, [owner]), undefined);
 });
 
-test('"Start at the beginning" saves the map with no check, and "Begin with" opens the chosen room on it', async (t) => {
+test('"Start at the beginning" saves the map with no check, and "Start with" opens the chosen room on it', async (t) => {
 	const { store, post } = await open(t, async () => '{"result":"partial"}');
 	assert.deepEqual(await (await post(home, {})).json(), { saved: true });
 	assert.deepEqual(await store.checks(home, [owner]), []);
@@ -117,7 +117,7 @@ test('"Start at the beginning" saves the map with no check, and "Begin with" ope
 });
 
 // LearnVector idea (2026-12-11): the learner says once where they will use a map, and every room's tutor reads it.
-test('"Begin with" keeps where the learner will use the map, for every conversation of that map', async (t) => {
+test('"Start with" keeps where the learner will use the map, for every conversation of that map', async (t) => {
 	const { store, post } = await open(t, async () => '{"result":"correct"}');
 	await post(home, {});
 	assert.equal((await post(`${owner}:blank`, { from: home, roomId: first.id, use: '   ' }, 'map/link')).status, 200, 'a blank use is no use');

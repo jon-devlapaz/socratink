@@ -40,7 +40,7 @@ async function beginRoom(tab) {
 		await tab.locator('.discovery-question:not([data-checking])').waitFor();
 		await tab.getByRole('button', { name: 'I don’t know yet' }).click();
 	}
-	await tab.getByRole('button', { name: /^Begin with/ }).click();
+	await tab.getByRole('button', { name: /^Start with/ }).click();
 	await tab.locator('#room-opening-question').waitFor();
 }
 

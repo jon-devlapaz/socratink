@@ -12,10 +12,10 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // shows while curated maps are off, or hides the composer, or stops reading as paper flash cards
 // (founder, 2026-12-09); Send works on an empty answer; typed text
 // carries into the next question; fog stays on an answered room; a failed grade stops the learner or
-// reads as wrong; "Begin with" opens no room, or sends words in the learner's name instead of opening on
+// reads as wrong; "Start with" opens no room, or sends words in the learner's name instead of opening on
 // the room (founder, 2026-12-06: "it just puts a prompt in the box"); Home stays blank when the
 // library hangs or the session fails; words typed during the hold land on the next question; focus
-// leaves the result headline when grades land; Back drops the learner's answers; the Begin button
+// leaves the result headline when grades land; Back drops the learner's answers; the Start with button
 // is below the fold on a phone; long answers push the third writing field off a phone screen; a first
 // visit shows the plain Home and then swaps the whole page for the library.
 // The fast check runs three stages at once, and each step here loads a page from Vite.
@@ -403,9 +403,9 @@ test('the preview shows the map, and placement asks three questions on the card,
 	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
 
-	// The third answer goes straight to the result: no screen stands between placement and Begin.
+	// The third answer goes straight to the result: no screen stands between placement and Start with.
 	// The third grade failed: that room is not checked, and the learner still gets a result.
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case looks solid. Recursive step is half there.');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case looks solid. Recursive step is partly there.');
 	assert.deepEqual(posts.map(({ id, action, body }) => ({ id, action, body })), [
 		{ id: home, action: 'placement', body: { roomId: 'base-case', answer: 'It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.' } },
 		{ id: home, action: 'placement', body: { roomId: 'recursive-step', answer: '5! is 5 times 4!, and 4! is the smaller problem.' } },
@@ -421,21 +421,21 @@ test('the preview shows the map, and placement asks three questions on the card,
 	assert.equal(await rooms.count(), 7);
 	const suggested = page.getByRole('radio', { name: /^Recursive step/ });
 	await expect(suggested).toBeChecked();
-	await expect(page.locator('.discovery-pick', { has: suggested })).toContainText('Begin here');
+	await expect(page.locator('.discovery-pick', { has: suggested })).toContainText('Start here');
 	for (const row of await page.locator('.discovery-pick').all()) assert.ok((await row.boundingBox()).height >= 44);
 	for (const radio of await rooms.all()) assert.ok((await radio.boundingBox()).height >= 44, 'the whole row takes the tap');
 	// On a phone the way on is in view with no scrolling.
-	const beginBox = await page.getByRole('button', { name: 'Begin with Recursive step' }).boundingBox();
+	const beginBox = await page.getByRole('button', { name: 'Start with Recursive step' }).boundingBox();
 	assert.equal(await page.locator('.conversation-layout').evaluate((layout) => layout.scrollTop), 0);
-	assert.ok(beginBox.y + beginBox.height <= 844, `the Begin button ends at ${beginBox.y + beginBox.height}px of 844px`);
+	assert.ok(beginBox.y + beginBox.height <= 844, `the Start with button ends at ${beginBox.y + beginBox.height}px of 844px`);
 
 	await page.getByRole('radio', { name: /^Merge sort/ }).check();
 	await expect(suggested).not.toBeChecked();
-	await expect(page.getByRole('button', { name: 'Begin with Merge sort' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Start with Merge sort' })).toBeVisible();
 	await suggested.check();
-	await page.getByRole('button', { name: 'Begin with Recursive step' }).click();
+	await page.getByRole('button', { name: 'Start with Recursive step' }).click();
 	// The ink key stays focusable while it opens, and marks itself busy so a second press does nothing.
-	const openingKey = page.getByRole('button', { name: /^Begin with Recursive step/ });
+	const openingKey = page.getByRole('button', { name: /^Start with Recursive step/ });
 	await expect(openingKey).toHaveAttribute('aria-disabled', 'true');
 	await expect(openingKey).toHaveAttribute('aria-busy', 'true');
 	// The room opens through the practice link, on the room itself: nothing is sent in the learner's name.
@@ -492,7 +492,7 @@ test('a room the learner did not know opens saying so; a question that does not 
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'I don’t know yet' }).click();
 	assert.equal(await page.getByText('Where will you use this?').count(), 0, 'placement goes straight to the result');
-	await page.getByRole('button', { name: 'Begin with Base case' }).click();
+	await page.getByRole('button', { name: 'Start with Base case' }).click();
 	const opening = page.getByRole('region', { name: 'Room: Base case' });
 	await expect(opening).toBeVisible();
 	assert.deepEqual(posts.find((post) => post.action === 'map/link').body, { from: home, roomId: 'base-case', use: 'Pricing at my bakery' });
@@ -702,7 +702,7 @@ test('keyboard focus stays on the result headline when the grades land', async (
 	const headline = page.getByRole('heading', { level: 1 });
 	await expect(headline).toHaveText('Reading your answers…');
 	await expect(headline).toBeFocused();
-	assert.equal(await page.getByRole('button', { name: /^Begin with/ }).count(), 0, 'no suggestion before every grade is in');
+	assert.equal(await page.getByRole('button', { name: /^Start with/ }).count(), 0, 'no suggestion before every grade is in');
 	release();
 	await expect(headline).toHaveText('Base case, Recursive step and Call stack look solid. On to what comes next.');
 	await expect(headline).toBeFocused();

@@ -88,7 +88,7 @@ export function seedDueCheck(id: string, room: { title: string; canDo?: string }
 }
 
 /** Home desk's Continue: the map's next room as the map page would open it. A map with no answers yet opens on the
- * room itself, as "Begin with" does; otherwise the learner's opener waits in the composer, as Practice leaves it. */
+ * room itself, as "Start with" does; otherwise the learner's opener waits in the composer, as Practice leaves it. */
 export function seedNextRoom(id: string, map: Pick<MapListing, 'title' | 'start'>, room: NonNullable<MapListing['next']>) {
 	if (map.start) markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
 	else seedChatDraft(id, practiceOpenerFor(map.title, room));
@@ -104,7 +104,7 @@ export function seedRoomPractice(id: string, view: MapView, room: MapView['rooms
 
 const roomStartKey = (conversationId: string) => `socratink-room-start:${conversationId}`;
 
-/** A conversation begun at a curated room ("Begin with"): it opens on that room (room-opening.tsx), never
+/** A conversation begun at a curated room ("Start with"): it opens on that room (room-opening.tsx), never
  * on Home. The room shows before the server answers; `said` is the learner's own placement answer. */
 export type RoomStart = { roomTitle: string; canDo: string; said?: string; skipped?: boolean };
 

@@ -195,7 +195,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 
 		record(size, { marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceSummary });
-		assert.equal(emptyMaps, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
+		assert.equal(emptyMaps, 'No maps yet. Add one from the library, or ask Socratink about any topic.');
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 cleared'], ['Join two tables', '4 rooms']],
 			'one row per map, the practice conversation adds none, latest activity first');
 		assert.equal(listedTitle, 'Join two tables', 'a row opens its own map');
@@ -218,7 +218,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.ok(named.includes('The call stack, cleared, 5 answers: 4 on your own, 1 with help, had help'), named.join(' | '));
 		assert.equal(unchecked, 'Tracing a recursion, open door, no answers here yet', 'a room with no answer shows no marks');
 		assert.ok(!/level/iu.test(pageText), 'no levels on the page until the grader is proven');
-		assert.match(pageText, /The tutor's plan, drawn from your first answers\. It changes as you learn\./);
+		assert.match(pageText, /Socratink’s plan, drawn from your first answers\. It changes as you learn\./);
 		assert.equal(unexplored, 1, 'one room is past the frontier');
 		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
 		assert.match(details, /^You are hereRecursive case.*Answers1 on your own, 1 partly there, 1 with help, 1 not there yet · last .*HelpYou had help herePractice this room/);

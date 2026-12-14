@@ -65,7 +65,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const map = owner ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
 		if (!owner || !map) return c.json({ map: null });
 		// A conversation started at a room of a curated map (discovery start) is in that room until the learner answers in it: the map's latest
-		// answer can be from another conversation, such as the placement that came before "Begin with".
+		// answer can be from another conversation, such as the placement that came before "Start with".
 		const here = home === id || !isCurated(map) ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
 		const owners = mapOwners(owner, home);
 		// The page carries the name the shelf shows: the learner's own, else the library topic (My maps dogfood, 2026-12-08),

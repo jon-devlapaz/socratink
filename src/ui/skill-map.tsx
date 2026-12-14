@@ -121,7 +121,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 			</div>
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
 				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
-					? 'Your map appears after the tutor learns where you stand.'
+					? 'Your map appears after Socratink learns where you stand.'
 					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
 			</DialogDescription>
 			{state.kind === 'error' && (
@@ -142,7 +142,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 					<Legend map={map} />
 					<p className="skill-map-note">{map.course
 						? `Rooms from ${map.course}. They open as you answer.`
-						: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>
+						: 'Socratink’s plan, drawn from your first answers. It changes as you learn.'}</p>
 				</>
 			)}
 			{/* The page's foot: other maps when the title cannot switch, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
