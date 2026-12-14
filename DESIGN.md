@@ -58,26 +58,25 @@ provider buttons side by side at equal widths when space allows.
 
 ## Controls and motion
 
-Give the writing field a paper fill and a hairline edge. A button is a pill
-of liquid glass, tinted with its own fill: it swells under the pointer and
-bends on a press. Use ink for the one forward action, a paper-tinted pill for
-a second way on, and pencil (an underlined word, no glass) for skip, back and
-tools. Send is an ink pill; empty, it is a dashed cut line. While a reply runs, an ink
+Give the writing field a paper fill and a hairline edge. A key is a stamped
+pill: an ink edge, a fine ring inside the face, a paper gap around it, and a
+solid sheet under it. A press puts the key down onto its sheet. Use ink for the
+one forward action, a paper face with an ink ring for a second way on, the same
+key made round for icons (the menu orbs, close, the mic), and pencil (an
+underlined word, no sheet) for skip, back and tools. Send is an ink key; empty, it is a dashed cut line. While a reply runs, an ink
 Stop key takes Send's place. A disabled key is
 a cut line, and a selected one stays pressed. An answer is a bubble on an
 answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
 press that counts as help (Hint, “See it”) is lettered in ochre. For the
-choice to reveal an answer, “Try once more” is ink and “See it” is a paper pill.
-Without WebGL2 the same pill keeps its plain fill.
+choice to reveal an answer, “Try once more” is ink and “See it” is a paper key.
 For an async commit that opens or keeps something (Begin with a room, Start
 with a room), use the liquid ink key: one hand-laid pool of unlit ink, painted as the
 landing page's drop (a wash lighter at the top, an edge that thins into the paper, fine tooth),
-with its arrow inside, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
-a press blooms slowly from where it landed and the pool settles darker. No glass. One per screen, never for instant
+with its arrow inside, ring and sheet as every key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
+a press blooms slowly from where it landed and the pool settles darker. One per screen, never for instant
 navigation or a repeated Send.
 In Settings, the pick in a set of choices (appearance, text size) is an
-ink lens that travels to the new pick. Glass is only for a thing you press: no
-glass on badges, cards or help. Keys are always tinted, never clear.
+ink thumb that slides to the new pick. No glass anywhere (Jon, 2026-12-14).
 [Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
 
 Give each thing one name everywhere: the menu, the map and the page title.
