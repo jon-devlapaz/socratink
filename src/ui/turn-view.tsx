@@ -64,13 +64,15 @@ type ActiveTurnProps = {
 	item: DisplayedTurn;
 	announce?: boolean;
 	stagger?: boolean;
+	/** The reply just landed live (not a reload): its question card is dealt in (transcript.css). */
+	dealt?: boolean;
 	interactive?: boolean;
 	onQuestionnaireSubmit: (answers: QuestionnaireAnswer[]) => void;
 	/** Set once the learner has tried this question. */
 	onHint?: () => void;
 };
 
-export function ActiveTurn({ item, announce, stagger, interactive, questionDraft, onQuestionnaireSubmit, onHint }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint }: ActiveTurnProps) {
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
@@ -79,7 +81,7 @@ export function ActiveTurn({ item, announce, stagger, interactive, questionDraft
 	// The speaker is plain from the layout: the question has its own type and rules, and the learner's words sit
 	// on the right. The name stays for screen readers, as in Earlier steps. "You asked for a hint" names who acted.
 	const action = isHelpAction(item);
-	return <div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}`}
+	return <div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}${dealt ? ' dealt' : ''}`}
 		aria-live={announce ? 'polite' : undefined}
 		data-model-route={role === 'Assistant' ? modelRoute : undefined}>
 		{!reveal && !action && <span className="sr-only">{displayLabel(role)}</span>}
