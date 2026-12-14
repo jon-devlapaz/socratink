@@ -326,6 +326,17 @@ export class ChatRequestCoordinator {
 		);
 	}
 
+	/** A send that failed with no id has nothing to read or stop. The surface lets it go, then reads the conversation as a
+	 * reload does: the transcript, not this request, says if the message arrived. A send still in flight is kept. */
+	releaseFailedSend(): boolean {
+		const pending = this.pending;
+		if (this.state.kind !== 'recovery' || this.commandPending || !pending) return false;
+		if (this.state.admission || pending.admission || pending.sendError === undefined) return false;
+		this.pending = undefined;
+		this.state = { kind: 'idle' };
+		return true;
+	}
+
 	acknowledgeCompleted(): void {
 		if (this.state.kind !== 'completed') return;
 		this.pending = undefined;

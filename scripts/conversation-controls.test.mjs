@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { ChatApiError, ChatTurnError } from '../src/config/chat-wire.ts';
 import { learnerMessageLengthError } from '../src/config/chat-message.ts';
 import { guestTurnLimit } from '../src/config/guest-turns.ts';
-import { chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, guestTurnsSpent, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
+import { ChatRequestCoordinator, chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, guestTurnsSpent, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
 
 describe('learnerMessageLengthError', () => {
 	for (const length of [16_000, 16_001]) {
@@ -95,4 +95,38 @@ describe('unsettledSubmissionFromHistory', () => {
 	]) {
 		it(name, () => assert.deepEqual(unsettledSubmissionFromHistory({ messages, settlements }), expected));
 	}
+});
+
+describe('releaseFailedSend', () => {
+	const options = { abortSignal: () => new AbortController().signal, settlementSignal: () => new AbortController().signal };
+	it('lets go only a send that failed with no id, so the surface can read the conversation again', async () => {
+		let fail;
+		const conversation = {
+			send() {
+				return new Promise((_, reject) => { fail = reject; });
+			},
+			async read() {
+				throw new Error('should not read');
+			},
+			async abort() {
+				throw new Error('should not abort');
+			},
+		};
+		const coordinator = new ChatRequestCoordinator(conversation, { ...options, settlementSignal: () => AbortSignal.abort() });
+		const running = coordinator.start('hello');
+		assert.equal(coordinator.releaseFailedSend(), false, 'a request that still waits is kept');
+		assert.equal((await coordinator.cancel()).kind, 'recovery');
+		assert.equal(coordinator.releaseFailedSend(), false, 'a send still in flight can still be admitted: it is kept');
+		fail(new TypeError('Failed to fetch'));
+		await Promise.resolve();
+		await Promise.resolve();
+		assert.equal(coordinator.releaseFailedSend(), true);
+		assert.deepEqual(coordinator.state, { kind: 'idle' });
+		assert.equal(coordinator.releaseFailedSend(), false);
+		void running;
+
+		const admitted = new ChatRequestCoordinator(conversation, options);
+		admitted.hydrate('hello', 's1');
+		assert.equal(admitted.releaseFailedSend(), false, 'a request with an id is read, never dropped');
+	});
 });

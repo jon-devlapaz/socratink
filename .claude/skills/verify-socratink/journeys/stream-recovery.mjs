@@ -66,4 +66,36 @@ await journey('stream-recovery', async ({ learner, model, network, record, shot 
 	assertBackoff('stream keeps closing', closing);
 	record('closingRecovered', await assertRecovered(tab, model, closingCalls, closingMessage));
 	await shot(tab, 'closing-recovered');
+
+	// A send lost with the network: Reconnect was a dead key even after the network came back, and only a reload
+	// helped (learner audit, 2026-12-14). It now reads the conversation, gives the words back, and they can be sent.
+	const lostMessage = 'So the far side bulges too?';
+	const lostCalls = (await model.calls()).calls;
+	const composer = tab.locator('#message');
+	const reconnect = tab.getByRole('button', { name: 'Reconnect' });
+	await composer.fill(lostMessage);
+	network.drop();
+	await tab.getByRole('button', { name: 'Send message', exact: true }).click();
+	await reconnect.waitFor();
+	await reconnect.click();
+	await tab.getByText('still cannot tell').waitFor();
+	const offline = await view(tab);
+	await shot(tab, 'lost-send-offline');
+	network.restore();
+	await reconnect.click();
+	await reconnect.waitFor({ state: 'detached' });
+	await tab.waitForFunction(() => !document.querySelector('#message').disabled);
+	const back = { words: await composer.inputValue(), view: await view(tab), focus: await tab.evaluate(() => document.activeElement?.id) };
+	await shot(tab, 'lost-send-reconnected');
+	await tab.getByRole('button', { name: 'Send message', exact: true }).click();
+	await tab.locator('#active-turn').getByText(lostMessage).waitFor();
+	await waitForReply(tab);
+	await tab.waitForTimeout(1_000);
+	const shown = (await view(tab)).activeTurn.split(lostMessage).length - 1;
+	record('lostSend', { offline, back, modelCalls: (await model.calls()).calls - lostCalls, shown });
+	await shot(tab, 'lost-send-sent');
+	assert.equal(back.words, lostMessage, 'words that did not arrive are back in the composer');
+	assert.equal(back.focus, 'message', 'the composer takes focus');
+	assert.equal(shown, 1, 'the sent message shows once');
+	assert.equal((await model.calls()).calls - lostCalls, 1, 'the lost message reached the model once, on the learner\'s own send');
 });
