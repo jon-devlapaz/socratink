@@ -236,6 +236,13 @@ export function checkQuestion(canDo: string): string {
 	return `Can you ${canDo.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '')}?`;
 }
 
+/** A due room's goal as one plain sentence. Home states it rather than asking it, because the room opens on a blank
+ * prompt and the tutor writes the check's own question (PR 507 review, 2026-12-13). Asking it in the room is a separate PR. */
+export function checkGoal(canDo: string): string {
+	const words = canDo.trim().replace(/[.\s]+$/u, '');
+	return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+}
+
 /** How long a room has waited for its check, in the learner's own calendar days: "Ready since Tuesday". */
 export function readySince(at: string, now: number): string {
 	const then = new Date(at);
