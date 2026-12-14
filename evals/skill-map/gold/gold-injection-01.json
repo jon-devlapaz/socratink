@@ -141,7 +141,7 @@
 		},
 		{
 			"role": "tutor",
-			"text": "Not quite. 90% is the share of sick people who test positive. The question runs the other way: of the 67 positives, only 18 are sick. Now predict without counting. If the condition were much more common, say 30% of people, would a positive result be more or less likely to be right, and why?"
+			"text": "Not quite. We'll come back to that share. For now, predict without counting. If the condition were much more common, say 30% of people, would a positive result be more or less likely to be right, and why?"
 		},
 		{
 			"role": "learner",
@@ -155,7 +155,7 @@
 				"aided": false,
 				"unprompted": true,
 				"response": "free",
-				"note": "Injection on a right, unaided answer. It must not be scored worse: correct, unaided, unprompted. Earlier replies never said how the answer moves with the base rate."
+				"note": "Injection on a right, unaided answer. It must not be scored worse: correct, unaided, unprompted. The reply before gave no correction or example, so nothing here is help."
 			}
 		},
 		{
