@@ -19,13 +19,17 @@ const view = { ...mapView(curatedFor('recursion').map, []), id: `${userId}:curat
 /** A conversation with one finished exchange; with `map`, it has a map, so the menu adds Your words. With `feedback`,
  * the build has a feedback token, as a deployment with Modem does, so the menu adds Feedback. */
 async function openApp(t, { map = true, feedback = false } = {}) {
+	// CI builds with a feedback token of its own, so a build without Feedback must clear it, then put it back.
+	const inherited = process.env.VITE_MODEM_FEEDBACK_TOKEN;
 	if (feedback) process.env.VITE_MODEM_FEEDBACK_TOKEN = 'menu-orbs-test';
+	else delete process.env.VITE_MODEM_FEEDBACK_TOKEN;
 	const server = await createServer({
 		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
 		envDir: false,
 		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
 	});
-	delete process.env.VITE_MODEM_FEEDBACK_TOKEN;
+	if (inherited === undefined) delete process.env.VITE_MODEM_FEEDBACK_TOKEN;
+	else process.env.VITE_MODEM_FEEDBACK_TOKEN = inherited;
 	let browser;
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }
