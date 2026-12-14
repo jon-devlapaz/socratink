@@ -294,6 +294,11 @@ async function placedRooms(t, rooms = ['base-case']) {
 			body: JSON.stringify({ roomId, dontKnow: true }),
 		});
 		assert.equal(placement.status, 200);
+		// The learner then studied the room that day: a spaced check comes back to a room they studied, never one only placed in.
+		const earlier = `${userId}:earlier-${roomId}`;
+		await store.linkMap(earlier, home, roomId);
+		const placed = (await store.checks(home, [userId])).find((check) => check.roomId === roomId);
+		await store.recordCheck(earlier, { ...placed, kind: 'recall', submissionId: 'answer-1', callId: 'grade-1', turn: 0 });
 	}
 	clock = now;
 	const checks = await store.mapChecks(home, [userId]);

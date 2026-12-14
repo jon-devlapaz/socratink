@@ -32,6 +32,15 @@ async function placed(answers) {
 	return store;
 }
 
+/** An answer in the room from an earlier sitting: a spaced check comes back to a room the learner studied. */
+async function studied(store, roomId) {
+	const earlier = `${owner}:earlier`;
+	await store.linkMap(earlier, home, roomId);
+	const [placement] = (await store.checks(home, [owner])).filter((check) => check.roomId === roomId);
+	await store.recordCheck(earlier, { ...placement, kind: 'recall', result: 'wrong', submissionId: 'answer-1', callId: 'grade-1', turn: 0 });
+	return store;
+}
+
 async function begin(store, roomId, n = 1) {
 	const id = `${owner}:room-${n}`;
 	await store.linkMap(id, home, roomId);
@@ -234,7 +243,7 @@ test('the tutor judges the first answer in a begun room against its key ideas, n
 test('a due room opens on the question Home showed, and the first message is graded as the unaided answer', async (t) => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const { dueCheckStep } = await import('../src/server/due-check.ts');
-	const store = await placed({ 'base-case': { result: 'dontKnow' } });
+	const store = await studied(await placed({ 'base-case': { result: 'dontKnow' } }), 'base-case');
 	t.after(() => store.close());
 	const id = `${owner}:due-asked`;
 	await store.linkMap(id, home, 'base-case');
@@ -270,7 +279,7 @@ test('a due room opens on the question Home showed, and the first message is gra
 test('the due request is not an answer; the next submission answers the tutor without opening help', async (t) => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const { dueCheckStep } = await import('../src/server/due-check.ts');
-	const store = await placed({ 'base-case': { result: 'dontKnow' } });
+	const store = await studied(await placed({ 'base-case': { result: 'dontKnow' } }), 'base-case');
 	t.after(() => store.close());
 	const id = `${owner}:due`;
 	await store.linkMap(id, home, 'base-case');
