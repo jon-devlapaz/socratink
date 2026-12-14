@@ -80,10 +80,11 @@ function seedChatDraft(conversationId: string, text: string) {
 }
 
 /** A check from memory on a due room: the room stays on screen while its opening loads, without the goal or an
- * answer, and the composer holds the learner's ask. The map page and Home's desk both start checks this way. */
-export function seedDueCheck(id: string, roomTitle: string) {
-	markRoomStart(id, { roomTitle, canDo: '' });
-	seedChatDraft(id, 'Ask me a question about this room.');
+ * answer. A room with a goal opens on its question (due-check.ts), so the composer stays empty for the answer;
+ * one without asks for the check in the learner's words. The map page and Home's desk both start checks this way. */
+export function seedDueCheck(id: string, room: { title: string; canDo?: string }) {
+	markRoomStart(id, { roomTitle: room.title, canDo: '' });
+	if (!room.canDo) seedChatDraft(id, 'Ask me a question about this room.');
 }
 
 /** Home desk's Continue: the map's next room as the map page would open it. A map with no answers yet opens on the
@@ -95,7 +96,7 @@ export function seedNextRoom(id: string, map: Pick<MapListing, 'title' | 'start'
 
 /** Keep a due room on screen while its opening loads, without seeding the goal or an answer. */
 export function seedRoomPractice(id: string, view: MapView, room: MapView['rooms'][number], now: number) {
-	if (room.title && dueRooms(view, now).includes(room)) seedDueCheck(id, room.title);
+	if (room.title && dueRooms(view, now).includes(room)) seedDueCheck(id, { title: room.title, ...(room.canDo ? { canDo: room.canDo } : {}) });
 	else if (room.title && room.canDo && !view.rooms.some((each) => each.visited)) {
 		markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
 	} else seedChatDraft(id, practiceOpener(view, room));

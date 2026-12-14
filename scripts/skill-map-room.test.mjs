@@ -98,8 +98,8 @@ test('Check this room seeds an editable request without the goal and keeps Home 
 	seedRoomPractice('due', view, room, Date.parse(room.nextCheckAt));
 	assert.deepEqual(roomStart('due'), { roomTitle: room.title, canDo: '' });
 	mountChatDraft(input, 'due');
-	assert.equal(input.value, 'Ask me a question about this room.');
-	input.value = 'Ask me now.';
+	assert.equal(input.value, '', 'the room asks its question, so nothing is written for the learner');
+	input.value = 'It stops at the base case.';
 	input.dispatchEvent(new window.Event('input'));
 	assert.equal(window.sessionStorage.getItem('socratink-chat-draft:due'), input.value);
 	seedRoomPractice('ordinary', view, room, Date.parse(room.nextCheckAt) - 1);

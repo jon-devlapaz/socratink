@@ -211,7 +211,8 @@ test('a failed or timed-out due lookup admits no request; a retry still starts f
 			now = new Date();
 			const opening = async () => (await (await app.request(`/${id}/opening`)).json()).opening;
 			assert.equal((await opening()).move, 'due');
-			const send = () => post(id, { kind: 'user', body: 'Please give me a question for this check.' });
+			// The room showed the due question, so the first message is the unaided answer.
+			const send = () => post(id, { kind: 'user', body: 'It stops when it reaches the base case.' });
 			for (const fail of [() => new Promise(() => {}), async () => { throw new Error('map offline'); }]) {
 				fault = fail;
 				const response = await send();
@@ -226,8 +227,9 @@ test('a failed or timed-out due lookup admits no request; a retry still starts f
 			await settle();
 			assert.equal((await engine.snapshot(id)).submissions[0].outcome, 'completed');
 			assert.equal((await engine.snapshot(id)).submissions[0].step?.kind, 'due-check');
-			assert.equal(requests.judge, 0);
+			assert.equal(requests.judge, 1, 'the answer is graded once, on the successful retry only');
 			assert.equal(failures.length, 2, 'no failure on the successful retry');
-			assert.deepEqual(await store.checks(id, owners), []);
+			const graded = (await store.checks(id, owners)).filter((check) => check.kind !== 'placement');
+			assert.deepEqual(graded.map((check) => [check.roomId, check.aided]), [['base-case', false]], 'graded unaided on the due room');
 		} finally { await engine.close(); await store.close(); }
 	}));

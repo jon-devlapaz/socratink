@@ -318,7 +318,7 @@ export function mountChatSurface(options: Readonly<{
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
-			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? 'Ask for a check' : 'Your answer')
+			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? (loaded.question ? 'Answer from memory' : 'Ask for a check') : 'Your answer')
 				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
 			unsentWork.sync();

@@ -1,6 +1,6 @@
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
-import { isCurated } from '../learning/curated-maps.ts';
+import { curatedAtHome, isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp } from '../learning/seen-help.ts';
@@ -45,8 +45,9 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 	const submission = snapshot.submissions[index];
 	if (!owner || submission?.outcome !== 'completed') return {};
-	// A due check starts with a request for a question, not an answer to the curated opening.
-	if (index === 0 && submission.step?.kind === 'due-check') return { grade: 'skipped' };
+	// A due check stored before the room showed its question starts with a request, not an answer.
+	const dueAsked = index === 0 && submission.step?.kind === 'due-check' ? submission.step : undefined;
+	if (dueAsked && !dueAsked.question) return { grade: 'skipped' };
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
@@ -86,25 +87,34 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const replied = previous && replyTo(previous.id);
 	// A room begun from a curated map opens on a question code showed (room-start.ts), so its first
 	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
-	const opening = !replied && index === 0 && linked ? await findOpening(store, conversationId, home) : undefined;
+	const opening = !replied && index === 0 && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
+	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
+	const due = dueAsked?.question ? { question: dueAsked.question, target: { roomId: dueAsked.roomId, keyIdeas: dueKeyIdeas(home, dueAsked) } } : undefined;
 	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
 	const afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
 	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: revealed(replied), afterRight }) }
+		: due ? { text: due.question, seenHelp: false }
 		: opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' || opening.reading !== undefined };
 	if (!question) return {};
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
-		target: opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }, seenHelp: question.seenHelp });
+		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }), seenHelp: question.seenHelp });
 	if (!graded.ok) return { grade: 'failed' };
 	if ('skipped' in graded) return { grade: 'skipped' };
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	await store.recordCheck(conversationId, aboveQuestion
 		? { ...graded.check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : graded.check);
 	return { grade: 'recorded' };
+}
+
+/** What a right answer to a due room's question holds: a curated room's authored key ideas, else the room's own goal. */
+function dueKeyIdeas(home: string, step: { roomId: string; canDo?: string }): string[] {
+	const authored = [...new Set(curatedAtHome(home)?.checks.get(step.roomId)?.flatMap((check) => check.keyIdeas) ?? [])];
+	return authored.length > 0 ? authored : step.canDo ? [step.canDo] : [];
 }
 
 /** The text of the latest tutor reply before learner turn `index` that showed a skill map. */

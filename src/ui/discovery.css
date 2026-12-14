@@ -821,6 +821,14 @@ p.room-opening-said {
 	text-wrap: pretty;
 }
 
+/* A due room's rule of the check, as Home's card says it, under the question. */
+.room-opening-hint {
+	margin: 0;
+	padding-inline: var(--conversation-text-inset);
+	color: var(--muted);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+}
+
 /* Once answered, the opening is the first earlier step: the same words, smaller. */
 .room-opening-earlier {
 	gap: 0.75rem;

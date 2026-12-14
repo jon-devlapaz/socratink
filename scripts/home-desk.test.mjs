@@ -18,7 +18,7 @@ const texts = (document, selector) => [...document.querySelectorAll(selector)].m
 
 // Home desk (Jon 2026-12-13): "when u press home i kind of want to see like a learning dashboard". UX review the same day:
 // one key into the next step, no map shown twice, the heading names the step, not the backlog.
-test('the room that has waited longest is the top card, its goal said plainly, with one key to start its check', () => {
+test('the room that has waited longest is the top card, asked as a question, with one key to start its check', () => {
 	const document = render([
 		map('Recursion', { due: [due('Base case', '2026-12-08T12:00:00.000Z', 'Name the case where a recursion stops')], lastActiveAt: '2026-12-10T00:00:00.000Z' }),
 		map('Base rates', { due: [due('Counts', '2026-12-11T12:00:00.000Z'), due('Hit rate', '2026-12-12T12:00:00.000Z'), due('Odds', '2026-12-12T13:00:00.000Z')] }),
@@ -26,8 +26,8 @@ test('the room that has waited longest is the top card, its goal said plainly, w
 	assert.equal(document.querySelector('h1').textContent, 'Ready to check.', 'no count in the heading');
 	assert.equal(document.querySelector('.home-desk-eyebrow').textContent, 'Recursion · Ready since Tuesday');
 	assert.equal(document.querySelector('.home-desk-room').textContent, 'Base case');
-	// Review, Dec 13: the room does not ask Home's question back yet, so Home states the goal and promises no question.
-	assert.equal(document.querySelector('.home-desk-question').textContent, 'Name the case where a recursion stops.');
+	// The room opens on this same question (due-check.ts), so Home's promise holds (PR 507 review, Dec 13).
+	assert.equal(document.querySelector('.home-desk-question').textContent, 'Can you name the case where a recursion stops?');
 	assert.match(document.querySelector('.home-desk-action').textContent, /Start the check/, 'a short key: the heading carries the name');
 	assert.deepEqual(texts(document, '.home-desk-row-title'), ['Counts', 'Hit rate'], 'two more, longest waiting first');
 	assert.deepEqual(texts(document, '.home-desk-row-map'), ['Base rates · Ready since Friday', 'Base rates · Ready since yesterday']);

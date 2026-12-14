@@ -12,9 +12,13 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, fai
 	/** The server did not answer: the question cannot show, so say so and offer to ask again. */
 	failed?: boolean; onRetry?: () => void;
 }) {
+	// A due room asks the question Home showed (due-check.ts). One stored before that asks the learner to start it.
 	const body = opening?.move === 'due' ? <>
 		<p className="room-opening-room">{room.roomTitle}</p>
-		<p className="room-opening-question">{earlier ? 'Check from memory' : 'Send a message to start your check from memory.'}</p>
+		{opening.question ? <>
+			<p className="room-opening-question" id={earlier ? undefined : 'room-opening-question'}>{opening.question}</p>
+			{!earlier && <p className="room-opening-hint">Answer from memory, without help.</p>}
+		</> : <p className="room-opening-question">{earlier ? 'Check from memory' : 'Send a message to start your check from memory.'}</p>}
 	</> : <>
 		<header className="room-opening-head">
 			<p className="room-opening-room">{room.roomTitle}</p>
