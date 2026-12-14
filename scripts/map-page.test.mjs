@@ -98,6 +98,28 @@ async function openMap(page) {
 	await expect(page.locator('#skill-map-dialog')).toBeVisible();
 }
 
+// Map cards build, 2026-12-14: the map page read its map again on every open and showed "Loading your map…" with no
+// drawing until the read came back, then pushed its foot down the page (layout shift up to 0.08 on a phone with the
+// read 700 ms late). The page opens on the map the rail already holds and reads it again behind it.
+test('the map page opens on the map the rail already holds, without waiting for a slow read', async (t) => {
+	const { page } = await openApp(t);
+	await expect(page.locator('.map-strip:visible, .map-rail:visible').first()).toBeVisible();
+	let asked = 0;
+	let answered = 0;
+	await page.route((url) => url.pathname.endsWith('/map'), async (route) => {
+		asked += 1;
+		await new Promise((done) => setTimeout(done, 3000));
+		await route.fallback();
+		answered += 1;
+	});
+	await openMap(page);
+	await expect(page.locator('#skill-map-dialog .skill-map-graph')).toBeVisible({ timeout: 1000 });
+	await expect(page.locator('#skill-map-summary')).not.toHaveText('Loading your map…');
+	await expect.poll(() => asked, { message: 'the page still reads the map again' }).toBeGreaterThan(0);
+	await expect.poll(() => answered >= asked, { timeout: 8000 }).toBe(true);
+	await expect(page.locator('#skill-map-dialog .skill-map-graph')).toBeVisible();
+});
+
 test('the map page renames and archives its own map, and Archive can be taken back', async (t) => {
 	const { page, patches } = await openApp(t);
 	await openMap(page);

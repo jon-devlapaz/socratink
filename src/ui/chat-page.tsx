@@ -442,6 +442,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					open={layer === 'map'}
 					offeredRoomId={listedMap?.offeredRoomId}
 					conversationId={listedMap?.id ?? session.conversationId}
+					// The rail's map is this conversation's; a map opened from the list reads its own.
+					known={listedMap ? undefined : railMap?.view}
 					onClose={closeDialog}
 					onCloseFocus={() => {
 						if (layer !== 'journal') setListedMap(undefined);
