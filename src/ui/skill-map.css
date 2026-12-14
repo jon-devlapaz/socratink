@@ -197,10 +197,15 @@
 	}
 }
 
+/* The map (map cards build, 2026-12-14): rows from the goal down, each as tall as its tallest name, with a strip
+ * between rows where doors turn. Rooms place themselves in shares of the map's width (cqw), so no name reaches into
+ * another room's share; the doors are drawn after layout from where the rooms landed (skill-map.tsx). */
 .skill-map-graph {
+	--map-face: var(--paper);
 	position: relative;
 	flex: none;
 	margin-block: 1.5rem 0.5rem;
+	container-type: inline-size;
 }
 
 .skill-map-graph svg {
@@ -211,15 +216,17 @@
 	overflow: visible;
 }
 
+/* Door colours are ink mixed into the map's face, not see-through, so doors that share a stem keep one tone. */
 .skill-map-door {
 	fill: none;
-	stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+	stroke: color-mix(in srgb, var(--ink) 30%, var(--map-face));
 	stroke-width: 1;
 	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
 .skill-map-door.is-fog {
-	stroke: color-mix(in srgb, var(--ink) 28%, transparent);
+	stroke: color-mix(in srgb, var(--ink) 28%, var(--map-face));
 	stroke-dasharray: 3 4;
 }
 
@@ -230,37 +237,92 @@
 
 /* An open door is lighter than the trail you walked, so the two read apart without colour. */
 .skill-map-door.is-open {
-	stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+	stroke: color-mix(in srgb, var(--ink) 55%, var(--map-face));
 	stroke-width: 2;
 }
 
 .skill-map-graph ol {
+	position: relative;
+	display: grid;
+	grid-template-columns: 100%;
+	row-gap: 12px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
 .skill-map-room {
-	position: absolute;
-	width: 9.5rem;
-	transform: translate(-50%, -14px);
+	grid-column: 1;
+	align-self: start;
+	justify-self: start;
 	display: flex;
-	justify-content: center;
+	width: max-content;
+}
+
+/* Three or more rooms in a row: each centred in its share of the width, its name under its stone. */
+.skill-map-room[data-place='below'] {
+	margin-inline-start: calc(var(--x) * 1cqw);
+	max-width: calc(100cqw / var(--n) - var(--gutter));
+	translate: -50% 0;
+}
+
+/* One room in a row sits in the middle with its name to the right; two sit at 40% and 60% with their names facing
+ * out. The stone's centre lands on its point: the key's 8px edge and half the stone, 14px, come before it. */
+.skill-map-room[data-place='right'] {
+	margin-inline-start: calc(var(--x) * 1cqw - 22px);
+	max-width: calc((100 - var(--x)) * 1cqw + 22px);
+}
+
+.skill-map-room[data-place='left'] {
+	justify-self: end;
+	margin-inline-end: calc((100 - var(--x)) * 1cqw - 22px);
+	max-width: calc(var(--x) * 1cqw + 22px);
+}
+
+/* An unexplored room has no key: its stone sits where a key's stone would. */
+.skill-map-room > .skill-map-node {
+	margin: 8px;
 }
 
 .skill-map-node-button {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.45rem;
+	gap: 6px;
 	min-width: 44px;
-	padding: 0 0.25rem 0.25rem;
+	max-width: 100%;
+	padding: 8px 4px 4px;
 	border: 0;
 	border-radius: var(--radius-card);
 	background: transparent;
 	color: inherit;
 	font: inherit;
 	cursor: pointer;
+}
+
+/* A name under its stone keeps all of its share: the key adds no side padding, the name 3px of paper to mask doors. */
+.skill-map-room[data-place='below'] .skill-map-node-button {
+	padding-inline: 0;
+}
+
+.skill-map-room[data-place='below'] .skill-map-label {
+	padding-inline: 3px;
+}
+
+/* Four or more rooms in a row share a phone's width in narrow columns: names a size down, so fewer words break. */
+.skill-map-room[data-dense] .skill-map-label {
+	font-size: 0.85rem;
+}
+
+.skill-map-room:is([data-place='left'], [data-place='right']) .skill-map-node-button {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 8px;
+}
+
+.skill-map-room[data-place='left'] .skill-map-node-button {
+	flex-direction: row-reverse;
 }
 
 .skill-map-node-button:focus-visible {
@@ -399,15 +461,39 @@
 .skill-map-label {
 	display: flex;
 	flex-direction: column;
+	align-items: center;
+	min-width: 0;
+	max-width: 100%;
 	font-size: 0.9rem;
 	line-height: 1.25;
 	text-align: center;
 	text-wrap: balance;
 	overflow-wrap: anywhere;
-	/* Doors run behind the names, never through them. */
+	/* A door into a room runs behind that room's own name, never through it. */
 	padding: 0 0.3rem;
 	border-radius: var(--radius-sm);
-	background: var(--paper);
+	background: var(--map-face);
+}
+
+/* A name beside its stone: its first line level with the stone's middle, reading away from it. */
+.skill-map-room:is([data-place='left'], [data-place='right']) .skill-map-label {
+	align-items: flex-start;
+	margin-top: 5px;
+	padding: 0;
+	text-align: start;
+}
+
+.skill-map-room[data-place='left'] .skill-map-label {
+	align-items: flex-end;
+	text-align: end;
+}
+
+/* Two lines at most; the room's whole name is in its key's label and on its page. */
+.skill-map-name {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
 }
 
 [data-room='open'] .skill-map-label {
@@ -429,6 +515,7 @@
 	color: var(--muted);
 	font-size: 0.8rem;
 	font-weight: 400;
+	white-space: nowrap;
 }
 
 .skill-map-room[data-here] .skill-map-label,

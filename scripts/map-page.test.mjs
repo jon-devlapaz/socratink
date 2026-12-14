@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedAtHome, curatedFor } from '../src/learning/curated-maps.ts';
 import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
 import { mountPlacementRoute } from '../src/server/placement-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -22,7 +22,7 @@ const userId = 'map-page-test';
 const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
-async function openApp(t, { viewport = { width: 390, height: 844 }, due, title } = {}) {
+async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, source = recursion, shape = (view) => view } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -36,7 +36,7 @@ async function openApp(t, { viewport = { width: 390, height: 844 }, due, title }
 	const patches = [];
 	const posts = [];
 	const linked = new Map();
-	const view = () => ({ ...mapView(recursion.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x' });
+	const view = () => shape({ ...mapView(source.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x' });
 	await context.route('**/*', async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());
@@ -230,6 +230,73 @@ for (const height of [844, 659]) {
 		await heading.evaluate((title) => title.scrollIntoView({ block: 'nearest' }));
 		assert.ok(await uncovered(heading), 'the room\'s title scrolls in clear of the pinned key');
 	});
+}
+
+// Map cards build, 2026-12-14: rooms sat at fixed points with their names centred under them, 112px a row, so on a
+// phone long names ran into their neighbours, and on Engineering AI agents the door from Context window to Retrieval
+// ran under Workflow or agent. Names now fit the row they sit in, and a door turns in the strip under each row and
+// crosses a row it skips at a free gap.
+const agents = curatedAtHome(`${userId}:curated-ai-agents`);
+const longNames = { 'base-case': 'Base case: where a recursion stops, and why it must',
+	'recursive-step': 'Recursive step: shrinking the problem toward the base case', 'call-stack': 'The call stack, frame by frame, as calls return',
+	'recursion-vs-loop': 'Recursion versus loops: choosing the clearer one', 'infinite-recursion': 'Infinite recursion and stack overflow errors',
+	'merge-sort': 'Merge sort, split and merged back in order', 'write-recursion': 'Tail recursion, and why Python does not optimise tail calls' };
+const crowded = [
+	['Engineering AI agents', agents, (view) => ({ ...view, rooms: view.rooms.map((room) => room.id === 'agent-loop'
+		? { ...room, state: 'open', here: true, visited: true, marks: ['own'] } : room) })],
+	['every room named, names up to 60 characters', recursion, (view) => ({ ...view, rooms: view.rooms.map((room) => ({ ...room,
+		state: room.state === 'fogged' ? 'later' : room.state, title: longNames[room.id], canDo: room.canDo ?? 'Explain it in your own words.' })) })],
+];
+for (const [name, source, shape] of crowded) {
+	test(`on a phone no name overlaps another and no door runs under a room it does not enter: ${name}`, async (t) => {
+		const { page } = await openApp(t, { source, shape });
+		await openMap(page);
+		await page.evaluate(() => document.fonts.ready);
+		assert.deepEqual(await page.locator('.skill-map-graph').evaluate(mapFaults), { overlaps: [], under: [], loose: [] });
+	});
+}
+
+/** Names or stones that overlap, doors that pass under a stone or name that is not one of their ends, and door ends
+ * more than 1.5px from a stone's centre. */
+function mapFaults(graph) {
+	const rooms = [...graph.querySelectorAll('.skill-map-room')].map((li, index) => {
+		const stone = li.querySelector('.skill-map-node').getBoundingClientRect();
+		const label = li.querySelector('.skill-map-label');
+		const lines = [];
+		for (const part of label ? [...label.children].filter((child) => child.getClientRects().length) : []) {
+			const box = part.getBoundingClientRect();
+			const range = document.createRange();
+			range.selectNodeContents(part);
+			for (const r of range.getClientRects()) if (r.width > 0.5 && r.top < box.bottom - 1) lines.push({ l: r.left, t: r.top, r: r.right, b: Math.min(r.bottom, box.bottom) });
+		}
+		const text = lines.length ? { l: Math.min(...lines.map((r) => r.l)), t: Math.min(...lines.map((r) => r.t)), r: Math.max(...lines.map((r) => r.r)), b: Math.max(...lines.map((r) => r.b)) } : null;
+		return { index, name: label?.querySelector('.skill-map-name')?.textContent ?? '(unexplored)', stone: { l: stone.left, t: stone.top, r: stone.right, b: stone.bottom }, text };
+	});
+	const boxes = rooms.flatMap((room) => [{ i: room.index, kind: 'stone', ...room.stone }, ...(room.text ? [{ i: room.index, kind: 'name', ...room.text }] : [])]);
+	const overlaps = [];
+	for (let a = 0; a < boxes.length; a += 1) for (let b = a + 1; b < boxes.length; b += 1) {
+		const [p, q] = [boxes[a], boxes[b]];
+		if (p.i !== q.i && p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b) overlaps.push(`${rooms[p.i].name} ${p.kind} x ${rooms[q.i].name} ${q.kind}`);
+	}
+	const under = new Set();
+	const loose = [];
+	for (const path of graph.querySelectorAll('svg path')) {
+		const m = path.getScreenCTM();
+		const length = path.getTotalLength();
+		const at = (s) => { const p = path.getPointAtLength(s); return new DOMPoint(p.x, p.y).matrixTransform(m); };
+		const nearest = (pt) => rooms.reduce((best, room) => {
+			const d = Math.hypot((room.stone.l + room.stone.r) / 2 - pt.x, (room.stone.t + room.stone.b) / 2 - pt.y);
+			return d < best.d ? { d, i: room.index } : best;
+		}, { d: Infinity });
+		const [a, z] = [nearest(at(0)), nearest(at(length))];
+		if (a.d > 1.5 || z.d > 1.5) loose.push(`${rooms[a.i].name}-${rooms[z.i].name}`);
+		for (let s = 0; s <= length; s += 1.5) {
+			const pt = at(s);
+			const box = boxes.find((each) => each.i !== a.i && each.i !== z.i && pt.x > each.l + 1 && pt.x < each.r - 1 && pt.y > each.t + 1 && pt.y < each.b - 1);
+			if (box) { under.add(`${rooms[a.i].name}-${rooms[z.i].name} under ${rooms[box.i].name} ${box.kind}`); break; }
+		}
+	}
+	return { overlaps, under: [...under], loose };
 }
 
 /** An open sheet's head: the title's type and first line, Done's box, the rule under the head and the sheet's top space. */

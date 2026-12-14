@@ -10,7 +10,7 @@ import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId, writeSessionCookie } from '../src/server/session.ts';
 import { mountMapListRoute, mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { doorPath, layoutMap, legendKeys } from '../src/ui/skill-map-layout.ts';
+import { freeX, layoutMap, legendKeys, placeRooms, routeDoor } from '../src/ui/skill-map-layout.ts';
 
 // base-case and call-stack -> recursive-step -> write-recursion (goal); trace-tree hangs off recursive-step too.
 const drawn = drawMap({
@@ -112,9 +112,36 @@ test('the layout puts the goal alone on top and foundations on the bottom row', 
 	assert.ok(bottom.every((x) => x > 0 && x < 100) && bottom[0] < bottom[1], 'two rooms share a row, spread across it');
 });
 
-test('a door leaves its room straight up and comes into the next room straight from below, so it never cuts across a name', () => {
-	// Control points share x with the ends: the curve is vertical where it meets a room, under that room's name.
-	assert.equal(doorPath({ x: 25, y: 252 }, { x: 50, y: 28 }), 'M 25 252 C 25 140 50 140 50 28');
+test('a room alone in its row sits in the middle, name right; two face out from 40% and 60%; three or more share the row, names under', () => {
+	const room = (id) => ({ id });
+	const doors = [['a', 'goal'], ['b', 'goal'], ['c', 'a'], ['d', 'a'], ['e', 'b']].map(([from, to]) => ({ from, to }));
+	const places = Object.fromEntries(placeRooms({ rooms: ['goal', 'a', 'b', 'c', 'd', 'e'].map(room), doors }).map((place) => [place.id, place]));
+	assert.deepEqual([places.goal.x, places.goal.side, places.goal.count], [50, 'right', 1]);
+	assert.deepEqual([places.a, places.b].map((place) => [place.x, place.side]), [[40, 'left'], [60, 'right']]);
+	assert.deepEqual(['c', 'd', 'e'].map((id) => [Math.round(places[id].x), places[id].side, places[id].count]), [[17, 'below', 3], [50, 'below', 3], [83, 'below', 3]]);
+});
+
+test('a door leaves the upper stone straight down past its own name, turns in the strip, and enters the lower stone from above', () => {
+	// Rows in pixels: the stones' centre line, how far the tallest name reaches below it, and what the rooms cover.
+	const rows = [{ y: 28, below: 40, spans: [[130, 170]] }, { y: 120, below: 30, spans: [[0, 80]] }];
+	// Down from 68 (the upper row's names end) to 106 (the lower stone's top), turning at the strip's middle, 87.
+	assert.equal(routeDoor(rows, 300, { row: 0, x: 150 }, { row: 1, x: 40 }), 'M 150 28 L 150 68 C 150 87 40 87 40 106 L 40 120');
+});
+
+// Map cards build, 2026-12-14: on Engineering AI agents the door from Context window to Retrieval ran under
+// Workflow or agent, a room it does not enter, because doors went straight from stone to stone.
+test('a door crosses a row it skips at a free gap, never under a room it does not enter', () => {
+	const rows = [{ y: 28, below: 20, spans: [[120, 180]] }, { y: 100, below: 40, spans: [[110, 200]] }, { y: 210, below: 20, spans: [[130, 170]] }];
+	const path = routeDoor(rows, 300, { row: 0, x: 150 }, { row: 2, x: 150 });
+	const crossing = [...path.matchAll(/L ([\d.]+) ([\d.]+)/gu)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }))
+		.filter(({ y }) => y > rows[1].y - 14 && y <= rows[1].y + rows[1].below);
+	assert.ok(crossing.length > 0, path);
+	for (const { x } of crossing) assert.ok(x <= 110 - 8 || x >= 200 + 8, `crosses the skipped row at ${x}, clear of the room there (${path})`);
+	// A gap too narrow to choose a point in is crossed at its middle.
+	assert.equal(freeX([[0, 100], [130, 300]], 300, 120), 115);
+	// The nearest gap wins, and the door keeps 10px from its edges.
+	assert.equal(freeX([[100, 200]], 300, 150), 82);
+	assert.equal(freeX([[100, 200]], 300, 40), 40);
 });
 
 test('the legend keys only the marks the map draws, where you are first', () => {

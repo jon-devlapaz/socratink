@@ -1,18 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
-import { doorPath, layoutMap, legendKeys, type LegendKey } from './skill-map-layout.ts';
+import { legendKeys, placeRooms, routeDoor, type LegendKey } from './skill-map-layout.ts';
 import { MapSwitcher } from './map-switcher.tsx';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
 
 const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested later', fogged: 'Unexplored' } as const;
-const rowHeight = 112;
 
 type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: string; onClose: () => void; onCloseFocus: () => void;
 	/** The map as last read for this conversation (the rail's), so the page opens drawn and reads it again behind. */
@@ -102,10 +101,16 @@ function SkillMapPage({ conversationId, offeredRoomId, known, onClose, onMaps, o
 	const title = map ? mapTitle(map) : 'Your map';
 	const close = <Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Done</Button>;
 	/** A tapped room names itself on the pinned key at once, and the drawing stays where the learner tapped it: the
-	 * page no longer scrolls to the room's details, which follow the drawing (2026-12-14). */
-	const pick = (id: string) => setSelected(id);
+	 * page no longer scrolls to the room's details, which follow the drawing (2026-12-14). Nor does the page shrink
+	 * under the tap: a room with fewer facts would pull a page scrolled to its end down by the difference. */
+	const page = useRef<HTMLDivElement>(null);
+	const [floor, setFloor] = useState(0);
+	const pick = (id: string) => {
+		setFloor((before) => Math.max(before, page.current?.scrollHeight ?? 0));
+		setSelected(id);
+	};
 	return (
-		<div className="skill-map-page">
+		<div ref={page} className="skill-map-page" style={floor ? { minHeight: floor } : undefined}>
 			<div className="sheet-head">
 				{onMaps && onSwitch ? (
 					<MapSwitcher title={title} openId={map?.id} onMaps={onMaps} onLibrary={onLibrary}
@@ -220,34 +225,44 @@ function MapTools({ title, busy, onRename, onArchive }: { title: string; busy: b
 	);
 }
 
+/** The map laid out to fit its width (map cards build, 2026-12-14). Rooms take their row's places (placeRooms), each
+ * row as tall as its tallest name, and names wrap to two lines at most, so no name reaches into another room. The
+ * doors are drawn from where the rooms landed, measured after layout and again whenever a name or the width changes. */
 function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string; onSelect: (id: string) => void }) {
-	const layout = layoutMap(map);
-	const at = new Map(layout.rooms.map((room) => [room.id, room]));
+	const places = placeRooms(map);
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
-	const y = (row: number) => row * rowHeight + 28;
-	const height = layout.rows * rowHeight;
 	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
+	const graph = useRef<HTMLDivElement>(null);
+	const [drawn, setDrawn] = useState<Drawn>();
+	useLayoutEffect(() => {
+		const box = graph.current;
+		if (!box) return;
+		const draw = () => setDrawn((before) => {
+			const next = drawDoors(box, map);
+			return before?.key === next.key ? before : next;
+		});
+		draw();
+		const observer = new ResizeObserver(draw);
+		observer.observe(box);
+		box.querySelectorAll('.skill-map-label').forEach((label) => observer.observe(label));
+		return () => observer.disconnect();
+	}, [map]);
 	// The map used to open scrolled down to "You are here" (UX dogfood item 8). The drawing leads the page now
 	// (2026-12-14), so the page opens at its top.
 	return (
-		<div className="skill-map-graph" style={{ height }}>
-			<svg aria-hidden="true" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none">
-				{drawOrder(map.doors.map((door) => ({ door, kind: doorKind(byId.get(door.from)!, byId.get(door.to)!) }))).map(({ door, kind }) => {
-					const from = at.get(door.from)!;
-					const to = at.get(door.to)!;
-					return <path key={`${door.from}>${door.to}`} className={`skill-map-door ${kind}`}
-						d={doorPath({ x: from.x, y: y(from.row) }, { x: to.x, y: y(to.row) })} vectorEffect="non-scaling-stroke" />;
-				})}
-			</svg>
+		<div ref={graph} className="skill-map-graph">
+			{drawn && (
+				<svg aria-hidden="true" width={drawn.width} height={drawn.height} viewBox={`0 0 ${drawn.width} ${drawn.height}`}>
+					{drawn.doors.map(({ key, kind, d }) => <path key={key} className={`skill-map-door ${kind}`} d={d} />)}
+				</svg>
+			)}
 			<ol aria-label="Rooms, goal first">
-				{layout.rooms.map((place) => {
+				{places.map((place) => {
 					const room = byId.get(place.id)!;
-					// Names in a row share its width, so neighbours never overlap.
-					const inRow = layout.rooms.filter((each) => each.row === place.row).length;
-					const style = { left: `${place.x}%`, top: y(place.row), maxWidth: `${100 / (inRow + 1)}%` };
+					const style = { gridRow: place.row + 1, '--x': place.x, '--n': place.count, '--gutter': place.count === 3 ? '16px' : '8px' } as CSSProperties;
 					return (
-						<li key={room.id} className="skill-map-room" data-room={room.state} data-here={room.here || undefined}
-							data-checked={(room.visited && room.state !== 'cleared') || undefined}
+						<li key={room.id} className="skill-map-room" data-id={room.id} data-row={place.row} data-place={place.side} data-dense={place.count >= 4 || undefined} data-room={room.state}
+							data-here={room.here || undefined} data-checked={(room.visited && room.state !== 'cleared') || undefined}
 							data-goal={room.goal || undefined} data-due={due.has(room.id) || undefined} style={style}>
 							{room.title === undefined
 								? <span className="skill-map-node" role="img" aria-label="Unexplored room" />
@@ -271,6 +286,31 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 			</ol>
 		</div>
 	);
+}
+
+type Drawn = { key: string; width: number; height: number; doors: { key: string; kind: string; d: string }[] };
+
+/** The doors, from where the rooms landed: each stone's centre, how far each row's names reach below its stones, and
+ * what each room covers across the width (routeDoor). */
+function drawDoors(box: HTMLElement, map: MapView): Drawn {
+	const origin = box.getBoundingClientRect();
+	const at = new Map<string, { row: number; x: number }>();
+	const rows: { y: number; below: number; spans: [number, number][] }[] = [];
+	for (const li of box.querySelectorAll<HTMLElement>('.skill-map-room')) {
+		const stone = li.querySelector('.skill-map-node')!.getBoundingClientRect();
+		const name = li.querySelector('.skill-map-label')?.getBoundingClientRect() ?? stone;
+		const row = Number(li.dataset.row);
+		const line = rows[row] ??= { y: (stone.top + stone.bottom) / 2 - origin.top, below: 0, spans: [] };
+		line.below = Math.max(line.below, Math.max(stone.bottom, name.bottom) - origin.top - line.y);
+		line.spans.push([Math.min(stone.left, name.left) - origin.left, Math.max(stone.right, name.right) - origin.left]);
+		at.set(li.dataset.id!, { row, x: (stone.left + stone.right) / 2 - origin.left });
+	}
+	const byId = new Map(map.rooms.map((room) => [room.id, room]));
+	const doors = drawOrder(map.doors.map((door) => ({ door, kind: doorKind(byId.get(door.from)!, byId.get(door.to)!) }))).map(({ door, kind }) => {
+		const ends = [at.get(door.from)!, at.get(door.to)!].sort((a, b) => a.row - b.row);
+		return { key: `${door.from}>${door.to}`, kind, d: routeDoor(rows, origin.width, ends[0]!, ends[1]!) };
+	});
+	return { key: `${origin.width} ${origin.height} ${doors.map((door) => door.d).join(' ')}`, width: origin.width, height: origin.height, doors };
 }
 
 /** The trail is ink, a door the learner can walk through now is teal, and the way into fog is faint. */
