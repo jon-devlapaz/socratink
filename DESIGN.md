@@ -16,8 +16,11 @@ line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
 [Theme colors and type](src/ui/styles.css)
 
 Reserve verdigris teal for a room that is due and for keyboard focus.
-In History, a light teal wash and the words “Open now” identify the current
-conversation. Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
+Blue-black here ink (`#395895`; `#afc4f1` in dark) marks where the learner is and
+nothing else: the room they are in wherever a map is drawn (its node, name, title
+and key), the room they will start in after placement, and, as a light wash with
+the words “Open now”, the current conversation in History. It names a place, never
+a grade. Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
 holds this. Use red for an
 error, and red letters on the card that ends a conversation.
 Round every corner from one scale: `--radius-sm` (6px) for small parts,

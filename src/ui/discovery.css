@@ -223,8 +223,18 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	cursor: pointer;
 }
 
+/* The room the learner will start in is drawn in the here colour, as the map draws the room they are in (Jon
+ * 2026-12-14): a light wash, its name and "Start here", and the Start with key. Its answer mark keeps its ink. */
 .discovery-pick:has(:checked) {
-	background-color: color-mix(in srgb, var(--ink) 6%, var(--paper));
+	background-color: color-mix(in srgb, var(--here) 9%, var(--paper));
+}
+
+.discovery-pick:has(:checked) :is(.discovery-room-title, .discovery-here) {
+	color: var(--here);
+}
+
+.discovery-result .discovery-actions .ink-key {
+	--ink: var(--here);
 }
 
 .discovery-mark {

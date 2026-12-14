@@ -37,6 +37,9 @@
 	--quiet: #686762;
 	--accent: #1f7a72;
 	--tutor-help: #82571f;
+	/* The room the learner is in, wherever a map is drawn (Jon 2026-12-14, Astra's map mockups: "i love those colors").
+	 * Blue-black writing ink: it names a place, never a grade (green reads as right, red as wrong). */
+	--here: #395895;
 	/* A gauntlet room beaten by all five listeners (gauntlet.ts isGold). */
 	--gold: #ad8301;
 	--error: color-mix(in srgb, #d14d41 90%, var(--ink));
@@ -638,6 +641,7 @@ body.questionnaire-active .stage {
 	--quiet: #8f8c85;
 	--accent: #3aa99f;
 	--tutor-help: #dfb477;
+	--here: #afc4f1;
 	--gold: #d0a215;
 	--wordmark-filter: invert(1);
 	color-scheme: dark;
@@ -655,6 +659,7 @@ body.questionnaire-active .stage {
 		--quiet: #8f8c85;
 		--accent: #3aa99f;
 		--tutor-help: #dfb477;
+		--here: #afc4f1;
 		--gold: #d0a215;
 				--wordmark-filter: invert(1);
 		color-scheme: dark;

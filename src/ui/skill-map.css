@@ -312,6 +312,10 @@
 	text-underline-offset: 0.3em;
 }
 
+.skill-map-room[data-here] .skill-map-node-button[aria-pressed='true'] .skill-map-name {
+	text-decoration-color: var(--here);
+}
+
 [data-room='cleared'] > .skill-map-node,
 [data-room='cleared'] .skill-map-node {
 	border: 0;
@@ -347,9 +351,11 @@
 	color: var(--ink);
 }
 
+/* The room the learner is in: a bullseye in the here colour, on the map and the rail alike (Jon 2026-12-14). A cleared
+ * room keeps its ink and check; due keeps its teal ring and help its ochre dot. */
 [data-room='open'][data-here] .skill-map-node,
 [data-room='later'][data-here] .skill-map-node {
-	border: 2px solid var(--ink);
+	border: 2px solid var(--here);
 }
 
 [data-room='open'][data-here] .skill-map-node::after,
@@ -358,7 +364,7 @@
 	position: absolute;
 	inset: 6px;
 	border-radius: 50%;
-	background: var(--ink);
+	background: var(--here);
 }
 
 .skill-map-help {
@@ -411,6 +417,11 @@
 	font-weight: 400;
 }
 
+.skill-map-room[data-here] .skill-map-label,
+.skill-map-room[data-here] .skill-map-here:not(.skill-map-due) {
+	color: var(--here);
+}
+
 /* A room due for a check: the map's one call to come back. A second ring (shape, not colour alone)
  * and its words under the name. Teal marks only what the learner must find, as on the brand dot. */
 [data-due] .skill-map-node {
@@ -458,6 +469,17 @@
 
 .skill-map-kicker[data-due] {
 	color: var(--accent);
+}
+
+/* The page on the room the learner is in: its title, "You are here" and its key in the here colour. Another room
+ * the learner taps stays ink: the colour says where they are, not what they picked. */
+.skill-map-details[data-here] h3,
+.skill-map-details[data-here] .skill-map-kicker:not([data-due]) {
+	color: var(--here);
+}
+
+.skill-map-details[data-here] #skill-map-practice {
+	--ink-face: var(--here);
 }
 
 /* Labelled rows, a hairline between them: each fact reads on one line, label left, value right of it. */
@@ -649,7 +671,7 @@
 }
 
 .skill-map-legend [data-here] .skill-map-node {
-	border: 2px solid var(--ink);
+	border: 2px solid var(--here);
 }
 
 /* The legend's "Here" is the map's bullseye at legend size, not a bare ring. */
@@ -658,7 +680,7 @@
 	position: absolute;
 	inset: 3.5px;
 	border-radius: 50%;
-	background: var(--ink);
+	background: var(--here);
 }
 
 .skill-map-trail {

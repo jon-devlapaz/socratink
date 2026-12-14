@@ -416,6 +416,16 @@ test('the preview shows the map, and placement asks three questions on the card,
 	const suggested = page.getByRole('radio', { name: /^Recursive step/ });
 	await expect(suggested).toBeChecked();
 	await expect(page.locator('.discovery-pick', { has: suggested })).toContainText('Start here');
+	// The room to start in is drawn in the here colour, as the map draws the room the learner is in (Jon 2026-12-14):
+	// its name, "Start here" and the Start with key's ink. Other rooms keep theirs.
+	const here = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--here').trim());
+	assert.ok(here, 'the page has a here colour (--here)');
+	const painted = await page.evaluate(() => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--here)'; const colour = getComputedStyle(probe).color; probe.remove(); return colour; });
+	const titleOf = (name) => page.locator('.discovery-pick', { has: page.getByRole('radio', { name }) }).locator('.discovery-room-title');
+	await expect(titleOf(/^Recursive step/)).toHaveCSS('color', painted);
+	await expect(page.locator('.discovery-pick', { has: suggested }).locator('.discovery-here')).toHaveCSS('color', painted);
+	await expect(titleOf(/^Base case/)).not.toHaveCSS('color', painted);
+	assert.equal(await page.locator('.discovery-result .ink-key-body').evaluate((body) => getComputedStyle(body).getPropertyValue('--ink').trim()), here);
 	for (const row of await page.locator('.discovery-pick').all()) assert.ok((await row.boundingBox()).height >= 44);
 	for (const radio of await rooms.all()) assert.ok((await radio.boundingBox()).height >= 44, 'the whole row takes the tap');
 	// On a phone the way on is in view with no scrolling.
@@ -426,6 +436,8 @@ test('the preview shows the map, and placement asks three questions on the card,
 	await page.getByRole('radio', { name: /^Merge sort/ }).check();
 	await expect(suggested).not.toBeChecked();
 	await expect(page.getByRole('button', { name: 'Start with Merge sort' })).toBeVisible();
+	await expect(titleOf(/^Merge sort/)).toHaveCSS('color', painted);
+	await expect(titleOf(/^Recursive step/)).not.toHaveCSS('color', painted);
 	await suggested.check();
 	await page.getByRole('button', { name: 'Start with Recursive step' }).click();
 	// The ink key stays focusable while it opens, and marks itself busy so a second press does nothing.

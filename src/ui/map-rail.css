@@ -168,6 +168,7 @@
 }
 
 .map-rail [data-here] .map-rail-name {
+	color: var(--here);
 	font-weight: 500;
 }
 
@@ -280,8 +281,8 @@
 }
 
 .map-strip-pips > [data-here] {
-	border: 1.5px solid var(--ink);
-	background: radial-gradient(circle, var(--ink) 0 1.5px, transparent 2px);
+	border: 1.5px solid var(--here);
+	background: radial-gradient(circle, var(--here) 0 1.5px, transparent 2px);
 }
 
 .map-strip-more {

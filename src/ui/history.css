@@ -90,8 +90,9 @@
 	}
 }
 
+/* The conversation the learner is in: a light wash of the here colour, as the map marks the room they are in. */
 #history-list button[aria-current='true'] {
-	background: color-mix(in srgb, var(--accent) 9%, transparent);
+	background: color-mix(in srgb, var(--here) 9%, transparent);
 }
 
 #history-list button[aria-current='true'] .history-when {
