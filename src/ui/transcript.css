@@ -379,6 +379,85 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	text-align: right;
 }
 
+/* You always answer on a card (Home, placement, here). The question is the flash card: the tutor's lead-in
+ * stays plain conversation above it, and the question alone sits large on ruled lines. The card head stays
+ * empty above its rule, kept for a later note such as how hard the question is (Jon, 2026-12-14). The rule is
+ * a background layer in the head's padding, so the ruled lines start under it. */
+#active-turn > .turn.assistant > .turn-markdown > .turn-question {
+	--card-rule-step: 2.25rem;
+	--card-head: 1.25rem;
+	--ink-rule: color-mix(in srgb, var(--ink) 55%, transparent);
+	--line: color-mix(in srgb, var(--ink) 9%, transparent);
+	margin-inline: calc(-1 * var(--conversation-text-inset));
+	padding: calc(1rem + var(--card-head) + 0.75rem) var(--conversation-text-inset) 1.25rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: var(--radius-sm);
+	background:
+		repeating-linear-gradient(to bottom, transparent 0 calc(var(--card-rule-step) - 1px),
+			var(--line) calc(var(--card-rule-step) - 1px) var(--card-rule-step)) content-box,
+		linear-gradient(var(--ink-rule), var(--ink-rule)) 0 calc(-0.75rem - 1.5px) / 100% 1.5px no-repeat content-box padding-box,
+		var(--paper);
+	/* The conversation scrolls in a box that clips at the card's sides, so every shadow stays within the
+	 * card's width: the second sheet lies straight under it, and the lift falls below, not around. */
+	box-shadow:
+		0 1px 1px color-mix(in srgb, black 5%, transparent),
+		0 14px 14px -14px color-mix(in srgb, black 30%, transparent),
+		0 6px 0 -1px var(--paper-2),
+		0 6px 0 0 var(--rule);
+	font: 400 calc(1.5rem * var(--type-scale, 1)) / var(--card-rule-step) var(--font-serif);
+	letter-spacing: -0.012em;
+}
+
+#active-turn > .turn.assistant > .turn-markdown > * + .turn-question {
+	margin-top: 1.25rem;
+}
+
+#active-turn > .turn.assistant > .turn-markdown + .turn-hint {
+	margin-top: 1rem;
+}
+
+@media (min-width: 640px) {
+	#active-turn > .turn.assistant > .turn-markdown > .turn-question {
+		--card-rule-step: 2.75rem;
+		padding: calc(1.25rem + var(--card-head) + 0.75rem) var(--conversation-text-inset) 1.5rem;
+		font-size: calc(1.9375rem * var(--type-scale, 1));
+	}
+}
+
+/* Set down like a card: a reply that lands live sets its question card on the desk. It starts a touch large,
+ * lifted and soft, and settles flat onto its second sheet as its lift eases away. The streamed words it
+ * replaces vanish at once, so a 2px blur bridges the swap instead of showing two states. A reply lands tens of
+ * times a session, so the move stays small and quick (Emil: frequent motion is reduced, not removed). It scales
+ * from its bottom edge, so nothing below it moves (composer-rest), and a reload sets nothing down (reload-jump).
+ * Reduce Motion: a fade. */
+#active-turn > .turn.assistant.dealt > .turn-markdown > .turn-question {
+	transform-origin: 50% 100%;
+	animation: card-deal 220ms var(--ease-out) both;
+}
+
+@keyframes card-deal {
+	from {
+		opacity: 0;
+		filter: blur(2px);
+		transform: scale(1.02);
+		box-shadow:
+			0 1px 1px transparent,
+			0 24px 32px -18px color-mix(in srgb, black 30%, transparent),
+			0 0 0 -1px var(--paper-2),
+			0 0 0 0 transparent;
+	}
+
+	40% {
+		opacity: 1;
+	}
+}
+
+@keyframes card-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
 /* Beats `.turn > p`, so the status line stays smaller than the conversation. */
 .turn.pending > .thinking-label {
 	margin: 0;
@@ -460,6 +539,10 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	#active-turn > .turn.assistant.dealt > .turn-markdown > .turn-question {
+		animation: card-fade-in 200ms var(--ease-out) both;
+	}
+
 	.active-node,
 	.trail-toggle,
 	.trail-mark,

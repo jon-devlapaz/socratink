@@ -109,7 +109,8 @@ async function openTopic(page, hook) {
 /** The card in front of the phone deck. */
 const front = (page) => page.locator('.discovery-cards > li[data-front] .discovery-card');
 
-const fog = (page) => page.locator('.discovery-trail .discovery-room').evaluateAll((rooms) => rooms.map((room) => room.dataset.fog ?? 'clear'));
+/** The placement card's head: one mark per question, its grade once landed, else the question asked now or open. */
+const cardMarks = (page) => page.locator('.discovery-sheet-marks .discovery-mark').evaluateAll((all) => all.map((mark) => mark.dataset.mark ?? (mark.dataset.here ? 'here' : 'open')));
 
 test('with curated maps off, Home is the plain composer', async (t) => {
 	const { page } = await openApp(t, { library: false });
@@ -321,7 +322,7 @@ test('questions slide: the card leaves and the next comes in, and a short drag s
 	await expect(hook).toHaveText(/Why can a positive test/);
 });
 
-test('the preview shows the map, and placement asks three questions as fog lifts room by room', async (t) => {
+test('the preview shows the map, and placement asks three questions on the card, marking each as it lands', async (t) => {
 	const marks = { 'base-case': 'solid', 'recursive-step': 'partly' };
 	const { page, posts } = await openApp(t, { linkAfterMs: 400,
 		grade: (body) => body.roomId === 'call-stack' ? { status: 500, json: {} } : { json: { mark: marks[body.roomId] } } });
@@ -347,12 +348,11 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await expect(context).toBeVisible();
 	assert.equal(await context.evaluate((heading) => getComputedStyle(heading).fontSize), '18px');
 	await expect(page.getByText(/What must it check first/)).toBeVisible();
-	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'far', 'near']);
-	// A room in fog shows a plain stand-in, not its name, for sighted and screen-reader learners alike:
+	assert.deepEqual(await cardMarks(page), ['here', 'open', 'open']);
+	// The question is asked on its card with no room named, for sighted and screen-reader learners alike:
 	// "Base case" beside this question would give the answer away.
-	assert.deepEqual(await page.locator('.discovery-room-title').allTextContents(), ['Room 7', 'Room 6', 'Room 5', 'Room 4', 'Room 3', 'Room 2', 'Room 1']);
-	assert.equal(await page.locator('.discovery-trail').getByText('Base case').count(), 0, 'no room name hints at the answer');
-	assert.equal(await page.locator('.discovery-room-title').first().evaluate((title) => getComputedStyle(title).filter), 'none', 'no blurred words');
+	assert.equal(await page.locator('.discovery-trail').count(), 0, 'placement shows no map rows');
+	assert.equal(await page.getByText('Base case').count(), 0, 'no room name hints at the answer');
 	await expect(send).toBeDisabled();
 	await answer.fill('   ');
 	await expect(send).toBeDisabled();
@@ -364,14 +364,15 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await expect(page.locator('.discovery-question')).toHaveAttribute('data-checking', 'true');
 	await expect(answer).toBeFocused();
 	await page.keyboard.type('late words');
-	await expect(page.getByText('“It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.”')).toBeVisible();
+	await expect(answer).toHaveValue('It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.');
+	// Once the grade lands, the card says it in words and names the room, now that it is answered.
+	await expect(page.locator('.discovery-checking')).toHaveText('Base case: looks solid.');
 	await expect(page.getByText(/factorial of 5/)).toBeVisible();
 	await expect(page.locator('.discovery-question')).not.toHaveAttribute('data-checking');
 	await expect(answer).toHaveValue('');
 	await expect(answer).toBeEditable();
-	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'near', 'clear']);
-	// The answered room's name shows; the rest stay stand-ins.
-	assert.deepEqual((await page.locator('.discovery-room-title').allTextContents()).slice(-2), ['Room 2', 'Base case']);
+	assert.deepEqual(await cardMarks(page), ['solid', 'here', 'open']);
+	assert.equal(await page.getByText('Recursive step').count(), 0, 'the next room is not named');
 	await expect(answer).toBeFocused();
 
 	await answer.fill('5! is 5 times 4!, and 4! is the smaller problem.');
@@ -702,7 +703,7 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	// Placement goes on at the second question, with the first answer and the draft where they were.
 	await expect(page.getByText(/factorial of 5/)).toBeVisible();
 	await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveValue('half a thought');
-	assert.deepEqual(await fog(page), ['far', 'far', 'far', 'far', 'far', 'near', 'clear']);
+	assert.deepEqual(await cardMarks(page), ['solid', 'here', 'open']);
 	assert.equal(posts.length, 1, 'the kept answer is not sent again');
 
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();

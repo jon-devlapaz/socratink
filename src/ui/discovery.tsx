@@ -10,6 +10,7 @@ import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from '.
 import { useBackSteps } from './client/back-steps.ts';
 import { sendPlacement } from './client/discovery.ts';
 import { dataUseNote } from '../config/data-use.ts';
+import { flowName, flowTo } from './flow-transition.ts';
 
 /** Home with the library: pick a question, see its map, find where you
  * stand, then begin. The library lays its questions out as paper flash cards side by side, and a
@@ -62,6 +63,7 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 	element.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
 	element.style.opacity = opacity === 1 ? '' : String(opacity);
 }
+const stepsTo = (screen: Screen) => screen === 'library' ? 0 : screen === 'preview' ? 1 : 2;
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
 export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
@@ -96,6 +98,13 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 	const entering = useRef<1 | -1>(undefined);
 	const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const flipping = useRef(false);
+	/** The screen being shown or on its way in: a screen change waits a frame for the glide (flow-transition.ts),
+	 * so a Back pressed in that frame steps back from where the learner is going, not from where they were. */
+	const target = useRef(screen);
+	/** Back's history entries follow the target at once, so Back works from the moment a screen is chosen. */
+	const [steps, setSteps] = useState(() => stepsTo(screen));
+	/** Back from a map to the cards: that card takes its question back from the heading. */
+	const returning = useRef(false);
 	/** A sideways drag on the phone deck is not a press on its card. */
 	const dragged = useRef(false);
 
@@ -163,18 +172,29 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 			setDraft('');
 			setUse('');
 		}
-		// A sent answer shown through the hold is not a draft: it must not wait in the field for the next question.
-		if (lifting) setDraft('');
-		setEntry(topic);
-		setLifting(false);
-		setPicked(room);
-		setBegin('idle');
-		setNews('');
-		setScreen(next);
+		returning.current = target.current === 'preview' && next === 'library';
+		const from = target.current;
+		target.current = next;
+		setSteps(stepsTo(next));
+		const apply = () => {
+			// A sent answer shown through the hold is not a draft: it must not wait in the field for the next question.
+			if (lifting) setDraft('');
+			setEntry(topic);
+			setLifting(false);
+			setPicked(room);
+			setBegin('idle');
+			setNews('');
+			setScreen(next);
+		};
+		// Another screen of the same flow glides there (only crossfades with Reduce Motion); flipping between
+		// library cards keeps its own motion.
+		if (next !== from) flowTo(apply);
+		else apply();
 	};
 
 	// Browser Back does what the screen's own Back does, and leaves Socratink only from the cards.
-	useBackSteps(screen === 'library' ? 0 : screen === 'preview' ? 1 : 2, () => go(screen === 'preview' ? 'library' : 'preview'));
+	const stepBack = () => go(target.current === 'preview' ? 'library' : 'preview');
+	useBackSteps(steps, stepBack);
 
 	const record = (said?: string) => {
 		if (lifting || answers.length >= entry.questions.length) return;
@@ -192,11 +212,16 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 			setNews(`${room.title}: ${placementMarkWords[mark]}.`);
 		});
 		hold.current = setTimeout(() => {
+			if (index + 1 >= entry.questions.length) {
+				// The trail regroups under the result's heading: each room glides to its new row.
+				target.current = 'result';
+				flowTo(() => { setDraft(''); setLifting(false); setScreen('result'); });
+				return;
+			}
 			setDraft('');
 			setLifting(false);
-			if (index + 1 >= entry.questions.length) setScreen('result');
 			// Answers stack up under the trail, so on a short screen the next writing field can fall below the fold.
-			else requestAnimationFrame(() => { const page = field.current?.closest('.conversation-layout'); page?.scrollTo({ top: page.scrollHeight }); });
+			requestAnimationFrame(() => { const page = field.current?.closest('.conversation-layout'); page?.scrollTo({ top: page.scrollHeight }); });
 		}, holdMs);
 	};
 	/** "Start at the beginning" opens the first room at once: two presses from the card to the first question.
@@ -217,7 +242,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 
 	const back = (
 		<Button variant="ghost" className="discovery-quiet discovery-back" type="button"
-			onClick={() => go(screen === 'preview' ? 'library' : 'preview')}>
+			onClick={stepBack}>
 			{backIcon}{screen === 'preview' ? 'All questions' : 'Back'}
 		</Button>
 	);
@@ -292,12 +317,17 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 									aria-describedby={`discovery-ideas-${topic.id}`} data-tilt={index % 3}
 									onPointerDown={front ? down : undefined} onPointerMove={front ? move : undefined}
 									onPointerUp={front ? up : undefined} onPointerCancel={front ? up : undefined}
-									onClick={() => { if (!dragged.current) go('preview', topic); dragged.current = false; }}>
+									onClick={(event) => {
+										// Only the card pressed carries its question onto the map page; the others fade with the page.
+										event.currentTarget.querySelector<HTMLElement>('.discovery-hook-words')?.style.setProperty('--flow-name', `question-${topic.id}`);
+										if (!dragged.current) go('preview', topic);
+										dragged.current = false;
+									}}>
 									<span className="discovery-card-head">
 										<span className="discovery-field">{topic.field}</span>
 										<span className="discovery-ideas" id={`discovery-ideas-${topic.id}`}>{roomCount(topic.rooms.length)}</span>
 									</span>
-									<span className="discovery-hook">{topic.hook}</span>
+									<span className="discovery-hook"><span className="discovery-hook-words" style={returning.current && front ? flowName(`question-${topic.id}`) : undefined}>{topic.hook}</span></span>
 									<span className="discovery-caption">{topic.course}</span>
 								</button>
 							</li>
@@ -321,7 +351,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 		return (
 			<section className="discovery discovery-preview" aria-labelledby="discovery-title">
 				{back}
-				<h1 id="discovery-title" ref={heading} tabIndex={-1}>{entry.hook}</h1>
+				<h1 id="discovery-title" ref={heading} tabIndex={-1} style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
 				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
 				<Trail entry={entry} answers={answers} />
 				<p className="discovery-source">From {entry.source}</p>
@@ -352,13 +382,24 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 
 	if (screen === 'place') {
 		const step = Math.min(lifting ? answers.length - 1 : answers.length, entry.questions.length - 1);
+		const last = lifting ? answers[answers.length - 1] : undefined;
+		const landed = last && last.mark !== 'pending' ? { mark: last.mark } : undefined;
 		return (
 			<section className="discovery discovery-place" aria-labelledby="discovery-title">
 				{back}
-				<h1 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-context">{entry.hook}</h1>
-				<Trail entry={entry} answers={answers} fogFrom={step} />
+				<h1 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-context" style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
 				<p className="sr-only" role="status">{news}</p>
-				<form className="discovery-ask" onSubmit={submit}>
+				{/* The question is asked on an index card, the one the learner picked, and the answer is written on its lines.
+				 * The card's head marks each question as its grade lands; no room is named, so nothing hints at an answer. */}
+				<form className="discovery-ask discovery-sheet" onSubmit={submit}>
+					<div className="discovery-sheet-head" aria-hidden="true">
+						<span className="discovery-sheet-marks">
+							{entry.questions.map((question, index) => (
+								<span key={`${question.prompt}-${answers[index]?.mark ?? 'open'}`} className="discovery-mark" data-mark={answers[index]?.mark} data-here={index === step || undefined} />
+							))}
+						</span>
+						<span className="discovery-ideas">{step + 1} of {entry.questions.length}</span>
+					</div>
 					<p key={step} className="discovery-question" id="discovery-question" data-checking={lifting || undefined}>{entry.questions[step]!.prompt}</p>
 					<div className="discovery-answer" data-checking={lifting || undefined}>
 						<label className="sr-only" htmlFor="discovery-answer">Your answer</label>
@@ -371,7 +412,10 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 						<div className="discovery-answer-actions">
 							{/* While the answer is read, its key gives way to one quiet line; the status above says it to a screen reader. */}
 							{lifting
-								? <p className="discovery-checking" aria-hidden="true">Checking your answer</p>
+								? <p className="discovery-checking" aria-hidden="true" data-landed={landed ? landed.mark : undefined}>
+									{/* Once the grade lands, the card says it in words, and names the room now that it is answered. */}
+									{landed ? `${entry.rooms[answers.length - 1]!.title}: ${placementMarkWords[landed.mark]}.` : 'Checking your answer'}
+								</p>
 								: (
 									<Button variant="ghost" className="discovery-quiet" type="button"
 										onClick={() => { record(); field.current?.focus({ preventScroll: true }); }}>
@@ -425,28 +469,24 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 
 type TrailProps = {
 	entry: LibraryEntry; answers: readonly Answer[];
-	/** Placement: rooms from this one on are still in fog. A room in fog shows "Room 3", not its name, because the
-	 * name is a hint ("Base case" beside a question about where recursion stops); the name shows once it is answered. */
-	fogFrom?: number;
 	/** Result: the room the learner will begin in, and how to pick another. */
 	start?: number; onPick?: (index: number) => void;
 };
 
-/** The map's rooms, goal on top and the first room at the foot, as on the rail and the map page, so a
+/** The map's rooms (the preview and the result; placement asks on a card and names no room), goal on top and the first room at the foot, as on the rail and the map page, so a
  * learner climbs the same way on every screen (map consolidation, 2026-12-11). One list for every screen,
  * so the map the learner previewed is the map that clears as they answer and the map they pick a room on. */
-function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
+function Trail({ entry, answers, start, onPick }: TrailProps) {
 	const trail = (
 		<ol className="discovery-trail" aria-label={`The ${entry.topic} map`}>
 			{entry.rooms.map((room, index) => ({ room, index })).reverse().map(({ room, index }) => {
 				const answer = answers[index];
-				const fog = fogFrom === undefined || answer ? undefined : index === fogFrom ? 'near' : 'far';
 				const content = (
 					<>
 						<span key={answer?.mark} className="discovery-mark" data-mark={answer?.mark} data-goal={room.goal || undefined} aria-hidden="true" />
 						<span className="discovery-room-text">
 							<span className="discovery-room-line">
-								<span key={fog ? 'fog' : 'name'} className="discovery-room-title">{fog ? `Room ${index + 1}` : room.title}</span>
+								<span className="discovery-room-title">{room.title}</span>
 								{start === index && <span className="discovery-here">Begin here</span>}
 							</span>
 							{answer && <span className="discovery-said">“{answer.said || 'I don’t know yet'}”</span>}
@@ -456,7 +496,7 @@ function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
 					</>
 				);
 				return (
-					<li key={room.id}>
+					<li key={room.id} style={flowName(`room-${index}`)}>
 						{onPick && answers.length > 0 && index === answers.length - 1 && <p className="discovery-divider">You answered</p>}
 						{onPick
 							? (
@@ -465,7 +505,7 @@ function Trail({ entry, answers, fogFrom, start, onPick }: TrailProps) {
 									{content}
 								</label>
 							)
-							: <div className="discovery-room" data-fog={fog} data-quiet={fogFrom === undefined && !answer ? '' : undefined}>{content}</div>}
+							: <div className="discovery-room" data-quiet={answer ? undefined : ''}>{content}</div>}
 					</li>
 				);
 			})}

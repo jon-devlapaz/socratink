@@ -149,10 +149,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	list-style: none;
 }
 
-.discovery-place .discovery-trail {
-	margin-top: 1rem;
-}
-
 .discovery-choose {
 	min-width: 0;
 	margin: 0;
@@ -205,10 +201,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 .discovery-trail > li:has(+ li > .discovery-divider) > .discovery-room::before,
 .discovery-trail > li:has(+ li > .discovery-divider) > .discovery-room::after {
 	content: none;
-}
-
-.discovery-room[data-fog]::before {
-	opacity: 0.5;
 }
 
 .discovery-pick {
@@ -300,21 +292,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 .discovery-room[data-quiet] .discovery-room-title,
 .discovery-pick:not(:has([data-mark])):not(:has(:checked)) .discovery-room-title {
 	color: var(--muted);
-}
-
-/* Fog hides a room's name behind a plain stand-in ("Room 3"), since the name would hint at the answer.
- * It lifts when the learner's answer to the room is recorded: the name arrives in 200ms, the same entrance as the
- * learner's words under it, so the two land as one state change (UI motion stays under 300ms). */
-.discovery-room[data-fog] .discovery-room-title {
-	opacity: 0.35;
-}
-
-.discovery-place .discovery-room:not([data-fog]) .discovery-room-title {
-	animation: discovery-in 200ms var(--ease-out);
-}
-
-.discovery-room[data-fog='near'] .discovery-room-title {
-	opacity: 0.6;
 }
 
 .discovery-here {
@@ -610,11 +587,6 @@ li:first-child > .discovery-divider {
 		--room-pad: 0.375rem;
 	}
 
-	/* While answering, the trail is context: it tightens so the question and its field lead. */
-	.discovery-place .discovery-room {
-		--room-pad: 0.25rem;
-	}
-
 	.discovery-divider {
 		margin: 0.5rem 0 0;
 		padding-top: 0.5rem;
@@ -659,11 +631,6 @@ li:first-child > .discovery-divider {
 	.discovery-here,
 	.discovery-mark[data-mark] {
 		animation: none;
-	}
-
-	/* Gentler, not none: the revealed name still fades in, with no blur. */
-	.discovery-place .discovery-room:not([data-fog]) .discovery-room-title {
-		animation: discovery-fade 200ms linear;
 	}
 
 	.discovery-room-title {
@@ -848,3 +815,169 @@ p.room-opening-said {
 	}
 }
 
+
+/* Placement on an index card: the card the learner picked on Home, now the page's one object. The question is
+ * set large on the card's ruled lines and the answer is written on the lines under it; the head marks each
+ * question as its grade lands. Ink, paper and rule only, as on Home (discovery-cards.css). */
+.discovery-sheet {
+	--sheet-rule: color-mix(in srgb, var(--ink) 9%, transparent);
+	position: relative;
+	margin-block: auto;
+	padding: 1.25rem 1.5rem 0.625rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: var(--radius-sm);
+	background: var(--paper);
+	/* A second sheet under it, a little offset, as the deck on Home. */
+	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 18px 36px -18px color-mix(in srgb, black 24%, transparent),
+		7px 8px 0 -1px var(--paper-2), 7px 8px 0 0 var(--rule);
+	transition: border-color 150ms var(--ease-out);
+}
+
+.discovery-sheet:focus-within {
+	border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
+.discovery-sheet-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding-bottom: 0.75rem;
+	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.discovery-sheet-marks {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.discovery-sheet-marks .discovery-mark {
+	margin-top: 0;
+}
+
+/* The question being asked: its mark is drawn in ink, still open. */
+.discovery-sheet-marks .discovery-mark[data-here]:not([data-mark]) {
+	border-color: var(--ink);
+}
+
+.discovery-sheet .discovery-question {
+	--rule-step: calc(2.375rem * var(--type-scale, 1));
+	margin-top: 1rem;
+	padding: 0;
+	border: 0;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		var(--sheet-rule) calc(var(--rule-step) - 1px), var(--sheet-rule) var(--rule-step));
+	font: 400 calc(1.625rem * var(--type-scale, 1)) / var(--rule-step) var(--font-serif);
+	letter-spacing: -0.012em;
+	text-wrap: pretty;
+}
+
+/* The answer is written on the card's lines, not in a box. */
+.discovery-sheet .discovery-answer {
+	margin-top: 0.5rem;
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+
+.discovery-sheet .discovery-answer textarea {
+	--rule-step: 2rem;
+	min-height: calc(var(--rule-step) * 3);
+	max-height: calc(var(--rule-step) * 7);
+	padding: 0;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		var(--sheet-rule) calc(var(--rule-step) - 1px), var(--sheet-rule) var(--rule-step)) local;
+	line-height: var(--rule-step);
+}
+
+.discovery-sheet .discovery-answer-actions {
+	margin-top: 0.375rem;
+	padding: 0;
+}
+
+.discovery-sheet .discovery-answer-actions .discovery-quiet {
+	margin-inline-start: -0.5rem;
+}
+
+.discovery-sheet .discovery-checking {
+	padding-inline: 0;
+}
+
+.discovery-sheet .discovery-checking[data-landed] {
+	color: var(--ink);
+	font-family: var(--font-serif);
+	font-size: calc(1.0625rem * var(--type-scale, 1));
+}
+
+@media (min-width: 640px) {
+	.discovery-sheet {
+		padding: 1.5rem 2rem 0.875rem;
+	}
+
+	.discovery-sheet .discovery-question {
+		--rule-step: calc(2.75rem * var(--type-scale, 1));
+		font-size: calc(1.9375rem * var(--type-scale, 1));
+	}
+}
+
+@media (max-width: 639.98px) {
+	.discovery-sheet {
+		padding: 1rem 1.125rem 0.5rem;
+		box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 14px 28px -14px color-mix(in srgb, black 22%, transparent),
+			5px 6px 0 -1px var(--paper-2), 5px 6px 0 0 var(--rule);
+	}
+}
+
+/* One page, carried on (flow-transition.ts): from the card to its map, to placement and to the result, the
+ * question and each room on the trail glide to their new place while the rest of the page crossfades. Names pair
+ * only while data-flow is on the root. The question wraps its words so a big heading can shrink into a small one. */
+html[data-flow] .discovery [style*='--flow-name'] {
+	view-transition-name: var(--flow-name);
+	view-transition-class: discovery-flow;
+}
+
+html[data-flow] .discovery h1,
+html[data-flow] .discovery-hook-words {
+	width: fit-content;
+}
+
+.discovery-hook-words {
+	display: block;
+}
+
+/* The glide moves words that are already on screen from one place to another, so it eases in and out
+ * (Emil's on-screen move curve); the fades around it, which enter and leave, ease out. */
+::view-transition-group(*.discovery-flow) {
+	animation-duration: 280ms;
+	animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Fade through, not a double exposure: the old words leave fast, the new ones arrive as the move settles. */
+::view-transition-old(*.discovery-flow),
+html[data-flow]::view-transition-old(root) {
+	animation: discovery-flow-out 120ms var(--ease-out) both;
+}
+
+::view-transition-new(*.discovery-flow),
+html[data-flow]::view-transition-new(root) {
+	animation: discovery-flow-in 200ms var(--ease-out) 60ms both;
+}
+
+@keyframes discovery-flow-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes discovery-flow-in {
+	from {
+		opacity: 0;
+	}
+}
+
+/* Reduce Motion: nothing travels; the screens only crossfade. */
+@media (prefers-reduced-motion: reduce) {
+	html[data-flow] .discovery [style*='--flow-name'] {
+		view-transition-name: none;
+	}
+}

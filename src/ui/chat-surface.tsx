@@ -119,6 +119,8 @@ export function mountChatSurface(options: Readonly<{
 	// when they come: the title jumped 465px on a phone reload (prod, 2026-12-13). Wait for the question, so
 	// the room paints once, where it stays. A slow server shows the room as it is after a moment.
 	let roomWaited = false;
+	/** Set by appendAssistantReply for the one paint that shows the reply that just landed (transcript.css deal). */
+	let dealReply = false;
 	const roomWaitMs = 1500;
 	async function loadOpening() {
 		opening = undefined;
@@ -289,6 +291,9 @@ export function mountChatSurface(options: Readonly<{
 			const openingView = room && !waiting && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
 				earlier={!opensRoom} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
 			history = room && !opensRoom ? [openingView, ...steps] : steps;
+			// Only the paint that adds a live reply deals its card: a later paint of the same turn must not deal it again.
+			const deal = dealReply && hasEntered;
+			dealReply = false;
 			const hint = offersHint(turns) && !composerClosed();
 			visibleTurns = current.map((item, index) => {
 				const last = index === current.length - 1;
@@ -297,6 +302,7 @@ export function mountChatSurface(options: Readonly<{
 					questionDraft={last ? questionDraft : undefined}
 					announce={kind === 'hold' && last}
 					stagger={kind === 'hold' && hasEntered && !reduceMotion && last && item.role !== 'Assistant'}
+					dealt={deal && last && item.role === 'Assistant'}
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
 					onQuestionnaireSubmit={(answers) => {
@@ -456,6 +462,7 @@ export function mountChatSurface(options: Readonly<{
 		liveTools.length = 0;
 		quietToolIds.clear();
 		if (turn) turns = [...turns, turn];
+		dealReply = Boolean(turn);
 		await paint('hold', liveTextShown ? 'live-edge' : 'start');
 	}
 

@@ -369,9 +369,11 @@ body.questionnaire-active .stage {
 	z-index: 1;
 	width: 100%;
 	overflow: hidden;
-	border: var(--composer-border-width) solid var(--rule);
-	border-radius: var(--radius-card);
+	border: var(--composer-border-width) solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: var(--radius-sm);
 	background: var(--paper);
+	/* The writing card under the question card (transcript.css): the same paper, a softer lift. */
+	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 12px 28px -16px color-mix(in srgb, black 22%, transparent);
 }
 
 #message {
