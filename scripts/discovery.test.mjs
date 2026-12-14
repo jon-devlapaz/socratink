@@ -670,6 +670,15 @@ test('once the session answers, its time limit no longer ends the wait for a lib
 	assert.equal(await page.evaluate(() => window.homeSeen.plain), false, 'the plain Home showed before the library');
 });
 
+test('the library lands where it stays: Home does not ease its bottom space under it', async (t) => {
+	const { page } = await openApp(t, { init: watchHome, motion: true });
+	await expect(libraryHeading(page)).toBeVisible();
+	await page.waitForTimeout(600);
+	const tops = await page.evaluate(() => window.homeSeen.stageTops);
+	assert.ok(tops.length > 5, `only ${tops.length} frames seen`);
+	assert.equal(Math.max(...tops) - Math.min(...tops), 0, `the library moved after it showed: ${[...new Set(tops)].join(', ')}`);
+});
+
 test('with curated maps off, the browser remembers it, so the next visit shows Home at once', async (t) => {
 	const { page, context, origin } = await openApp(t, { library: false });
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
