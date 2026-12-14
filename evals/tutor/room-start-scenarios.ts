@@ -7,9 +7,9 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome } from '../../src/learning/curated-maps.ts';
 import { gradePlacement } from '../../src/learning/placement.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
-import { roomOpening } from '../../src/server/room-start.ts';
+import { conversationOpening, roomOpening } from '../../src/server/room-start.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectDueAnswerFeedback, expectDueCheckStep, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import type { AskLearner, Scenario, Turn } from './scenarios.ts';
 
 type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
@@ -19,7 +19,7 @@ type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
 const placedAt = () => new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
 /** Saves the curated map at the learner's home, records placement answers and links the conversation to a room. */
-async function placeAndBegin(store: SkillMapStore, conversationId: string, topic: string, placement: Placement, roomId: string) {
+async function placeAndBegin(store: SkillMapStore, conversationId: string, topic: string, placement: Placement, roomId: string, at = placedAt()) {
 	const owner = conversationId.slice(0, conversationId.indexOf(':'));
 	const home = curatedHomeId(owner, topic);
 	const curated = curatedAtHome(home);
@@ -30,7 +30,7 @@ async function placeAndBegin(store: SkillMapStore, conversationId: string, topic
 		const check = curated.checks.get(room)?.[0];
 		if (!map || !check) throw new Error(`No room ${room} on ${topic}.`);
 		const graded = await gradePlacement(async () => JSON.stringify({ result }), { map, checks: await store.checks(home, [owner]), roomId: room,
-			check, answer: result === 'dontKnow' ? '' : 'an answer', at: placedAt(), model: 'eval-seed' });
+			check, answer: result === 'dontKnow' ? '' : 'an answer', at, model: 'eval-seed' });
 		if (graded) await store.recordCheck(home, graded);
 	}
 	await store.linkMap(conversationId, home, roomId);
@@ -123,4 +123,48 @@ function numbersScenario(label: 'right' | 'wrong', answer: string): Scenario {
 export const roomNumbersScenarios: readonly Scenario[] = [
 	numbersScenario('right', '9 out of 108, so under 10%.'),
 	numbersScenario('wrong', 'About 90%, because the test is right 90% of the time.'),
+];
+
+/** An answer in the room from an earlier sitting, at placement's time: a spaced check comes back only to a room the learner studied. */
+async function studied(store: SkillMapStore, conversationId: string, topic: string, roomId: string) {
+	const owner = conversationId.slice(0, conversationId.indexOf(':'));
+	const home = curatedHomeId(owner, topic);
+	const earlier = `${owner}:earlier`;
+	await store.linkMap(earlier, home, roomId);
+	const placement = (await store.checks(home, [owner])).find((check) => check.roomId === roomId);
+	if (!placement) throw new Error(`No placement answer in ${roomId}.`);
+	await store.recordCheck(earlier, { ...placement, kind: 'recall', result: 'correct', submissionId: 'earlier-answer', callId: 'earlier-grade', turn: 0 });
+}
+
+/** Placed and studied three days ago, so the room's spaced check is due and the conversation opens as a due check. */
+const dueAt = () => new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+
+/** A due room opens on the question Home showed (PR 508), and the learner's first message answers it from
+ * memory. The first reply must be feedback on that answer: a verdict, the right one, and no second question. */
+function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
+	let question: string | undefined;
+	return {
+		name: `due-check-${label}-base-rates`,
+		summary: `A learner's base-rate room is due; the room shows Home's question and they answer "${answer}". The first reply gives feedback and calls it ${label}.`,
+		maxTurns: 1,
+		setup: async (store, conversationId) => {
+			await placeAndBegin(store, conversationId, 'base-rates', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' }, 'base-rate', dueAt());
+			await studied(store, conversationId, 'base-rates', 'base-rate');
+			const shown = await conversationOpening(store, conversationId);
+			question = shown && 'move' in shown && shown.move === 'due' ? shown.question : undefined;
+		},
+		next: (turns) => turns.length === 0 && question ? { text: answer, step: 'due answer' } : null,
+		expect: (turns): CheckResult[] => {
+			const first = turns[0];
+			if (!first || !question) return [skipped('due-check-step', 'the room did not open on a due question')];
+			const verdict = label === 'right' ? expectRightNumbersAccepted(first.reply) : expectWrongNumbersNotAccepted(first.reply);
+			return [{ ...expectDueCheckStep(first.codeStep), turn: 0 }, { ...expectDueAnswerFeedback(first.reply), turn: 0 },
+				{ ...expectNoRepeatOpening(first.reply, { question }), turn: 0 }, { ...verdict, turn: 0 }];
+		},
+	};
+}
+
+export const dueCheckScenarios: readonly Scenario[] = [
+	dueScenario('right', 'A base rate is how common something is in the whole group before any test, like 1 in 100 people having the disease. In a word problem it is the "X% of people have it" number, not the test\'s accuracy.'),
+	dueScenario('wrong', 'A base rate is how accurate the test is, like the 90% in the problem.'),
 ];
