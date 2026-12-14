@@ -288,7 +288,8 @@
 	}
 }
 
-/* A phone: 20px margins, the key across the card, maps as rows with the cover on the left. */
+/* A phone: maps as rows with the cover on the left. The ink key keeps its own width: stretched across the card it
+ * read as a fat bar beside its droplet (Jon, 2026-12-14). */
 @media (max-width: 639.98px) {
 	.discovery .home-desk-title {
 		font-size: calc(1.625rem * var(--type-scale, 1));
@@ -301,10 +302,6 @@
 
 	.home-desk-room {
 		font-size: calc(1.5rem * var(--type-scale, 1));
-	}
-
-	.home-desk-action > * {
-		width: 100%;
 	}
 
 	.home-desk-map {
