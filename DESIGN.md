@@ -70,8 +70,8 @@ press that counts as help (Hint, “See it”) is lettered in ochre. For the
 choice to reveal an answer, “Try once more” is ink and “See it” is a paper pill.
 Without WebGL2 the same pill keeps its plain fill.
 For an async commit that opens or keeps something (Begin with a room, Start
-with a room), use the liquid ink key: matte ink with a faint rim and no shine, at its own
-width; its arrow is a droplet that melts in on press and stays. One per screen, never for instant
+with a room), use the liquid ink key: unlit ink finished as the landing page's drop (a wash
+that thins to the top, an edge that bleeds into the paper, fine tooth), at its own width; its arrow is a droplet that melts in on press and stays. One per screen, never for instant
 navigation or a repeated Send.
 In Settings, the pick in a set of choices (appearance, text size) is an
 ink lens that travels to the new pick. Glass is only for a thing you press: no

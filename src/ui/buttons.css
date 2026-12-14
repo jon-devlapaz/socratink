@@ -642,6 +642,20 @@
 	font-weight: 500;
 }
 
+/* The landing page's ink finish on the key's drawn shape (ink-key.tsx), not on its label. */
+.ink-key canvas {
+	filter: url(#socratink-ink);
+}
+
+.ink-finish {
+	position: absolute;
+	overflow: hidden;
+}
+
+.ink-finish-paper {
+	flood-color: var(--paper);
+}
+
 .ink-key > .box-content {
 	box-sizing: content-box;
 }
