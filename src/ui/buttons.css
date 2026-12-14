@@ -247,8 +247,12 @@
 	.jump-latest,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy {
-	--key-ring: color-mix(in srgb, var(--ink) 18%, transparent);
-	--key-sheet: color-mix(in srgb, var(--ink) 35%, var(--key-surface));
+	/* One stamp per screen (Jon 2026-12-14): only the ink key keeps ring and sheet. A card key is plain outlined
+	 * paper, and a press moves it 1px. */
+	--key-rest: none;
+	--key-lift: none;
+	--key-down: none;
+	--key-travel: 1px;
 	padding-inline: 1.125rem;
 	border-color: color-mix(in srgb, var(--ink) 45%, transparent);
 	color: var(--ink);
@@ -612,11 +616,13 @@
 	content: none;
 }
 
-/* Menu orbs: the glyph sits on a small card. */
+/* Menu orbs: the glyph sits on a small plain card. Five orbs on one screen, so none is stamped (one stamp per screen). */
 .menu-orbs > a > svg,
 .menu-orbs > button > svg {
-	--key-ring: color-mix(in srgb, var(--ink) 18%, transparent);
-	--key-sheet: color-mix(in srgb, var(--ink) 35%, var(--key-surface));
+	--key-rest: none;
+	--key-lift: none;
+	--key-down: none;
+	--key-travel: 1px;
 	border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
 	border-radius: var(--key-radius);
 	background: var(--card-face);
