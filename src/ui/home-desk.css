@@ -1,0 +1,328 @@
+/* Home's desk for a learner who has maps (home-desk.tsx). It leads the library screen; the library cards
+ * follow under "Start something new". One card on top, the room that has waited longest, asked as a question.
+ * Paper, ink and rule; teal only for rooms ready to check and focus. No side stripes, no scores.
+ * Motion: one short ease-out arrival, a fade alone on Reduce Motion. Loaded after discovery-cards.css. */
+
+.home-desk {
+	box-sizing: border-box;
+	width: min(60rem, 100%);
+	margin: 0 auto;
+	/* Yohaku: the desk keeps the first-visit heading's air under the header rule. */
+	padding: 1.75rem 0 0;
+	text-align: start;
+	animation: home-desk-in 200ms var(--ease-out) both;
+}
+
+@keyframes home-desk-in {
+	from {
+		opacity: 0;
+		translate: 0 6px;
+	}
+}
+
+.discovery .home-desk-title {
+	padding-inline: 0;
+	text-align: start;
+}
+
+.home-desk-top {
+	display: grid;
+	grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+	align-items: start;
+	gap: 1.5rem 2rem;
+	margin-top: 1.75rem;
+}
+
+.home-desk-top:not(:has(.home-desk-waiting)) {
+	grid-template-columns: minmax(0, 40rem);
+}
+
+/* The card: the library's paper flash card, held straight, with the map's cover in its corner. */
+.home-desk-card {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 5.5rem;
+	grid-template-areas: 'text cover' 'action action';
+	gap: 1rem 1.25rem;
+	padding: 1.25rem 1.375rem 1.25rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: var(--radius-sm);
+	background: var(--paper);
+	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 14px 28px -14px color-mix(in srgb, black 22%, transparent);
+}
+
+.home-desk-card-text {
+	grid-area: text;
+	min-width: 0;
+}
+
+.home-desk-eyebrow {
+	margin: 0;
+	padding-bottom: 0.625rem;
+	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+	color: var(--muted);
+	font-size: calc(0.6875rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	overflow-wrap: anywhere;
+}
+
+.home-desk-room {
+	margin: 0.875rem 0 0;
+	font: 400 calc(1.75rem * var(--type-scale, 1)) / 1.15 var(--font-serif);
+	letter-spacing: -0.015em;
+	overflow-wrap: anywhere;
+	text-wrap: balance;
+}
+
+.home-desk-question {
+	margin: 0.75rem 0 0;
+	color: var(--ink);
+	font: 400 calc(1.125rem * var(--type-scale, 1)) / 1.45 var(--font-serif);
+	text-wrap: pretty;
+}
+
+.home-desk-cover {
+	grid-area: cover;
+	align-self: start;
+}
+
+.home-desk-action {
+	grid-area: action;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+}
+
+.home-desk-hint {
+	margin: 0;
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+}
+
+.home-desk-label {
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+.home-desk-waiting ul,
+.home-desk-maps ul {
+	margin: 0.625rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A row's box nests outside the column so its title starts on the label line, not 4px in. */
+.home-desk-waiting ul {
+	margin-inline: -0.25rem;
+}
+
+.home-desk-waiting li + li {
+	border-top: 1px solid var(--rule);
+}
+
+.home-desk-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	width: 100%;
+	padding: 0.75rem 0.25rem;
+	border: 0;
+	border-radius: var(--radius-sm);
+	color: var(--ink);
+	background: none;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.home-desk-row:disabled {
+	cursor: default;
+}
+
+.home-desk-row:disabled:not([aria-busy]) {
+	opacity: 0.6;
+}
+
+.home-desk-error {
+	margin: 0.5rem 0 0;
+	color: var(--error);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+	line-height: 1.5;
+}
+
+.home-desk-row-title {
+	font: 400 calc(1.0625rem * var(--type-scale, 1)) / 1.3 var(--font-serif);
+	overflow-wrap: anywhere;
+}
+
+.home-desk-row-map,
+.home-desk-map-progress {
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	overflow-wrap: anywhere;
+}
+
+.home-desk-maps {
+	margin-top: 2.25rem;
+}
+
+.home-desk-maps ul {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1rem;
+}
+
+.home-desk-map {
+	display: grid;
+	grid-template-columns: 3.5rem minmax(0, 1fr);
+	align-items: center;
+	gap: 0.875rem;
+	width: 100%;
+	height: 100%;
+	padding: 0.75rem;
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-card);
+	color: var(--ink);
+	background: var(--paper);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	transition: border-color 150ms var(--ease-out), scale 120ms var(--ease-out);
+}
+
+.home-desk-map-text {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+}
+
+.home-desk-map-title {
+	font-weight: 500;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.home-desk-map-due {
+	color: var(--accent);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	font-weight: 500;
+}
+
+.home-desk-maps > .discovery-quiet,
+.home-desk-waiting > .discovery-quiet {
+	margin-top: 0.5rem;
+}
+
+.home-desk-map:active {
+	scale: 0.98;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.home-desk-map:hover {
+		border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+	}
+
+	.home-desk-row:hover:enabled .home-desk-row-title {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
+	}
+}
+
+.home-desk-row:focus-visible,
+.home-desk-map:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* The library under the desk: a section heading, not the page's question. */
+.discovery-library[data-desk] .discovery-new {
+	margin: 3.5rem 0 0;
+	color: var(--muted);
+	font: 500 calc(0.875rem * var(--type-scale, 1)) / 1.4 var(--font-sans);
+	text-align: start;
+	outline: none;
+}
+
+.discovery-library[data-desk] .discovery-cards {
+	margin-top: 1.5rem;
+}
+
+/* One frame line (gridlines pass, Dec 13): on a phone the desk sits on the page's 16px margin, as the header
+ * and the library do. From 640px up, the desk, "Start something new" and the library
+ * row start on the header's edge (72rem, 2rem in), so the brand, the card and the first library card share it. */
+@media (min-width: 640px) {
+	.home-desk,
+	.discovery-library[data-desk] .discovery-new,
+	.discovery-library[data-desk] .discovery-cards {
+		box-sizing: border-box;
+		width: min(72rem, 100%);
+		margin-inline: auto;
+		padding-inline: 2rem;
+	}
+
+	.home-desk {
+		padding-top: 3.5rem;
+	}
+
+	.discovery-library[data-desk] .discovery-cards {
+		justify-content: start;
+	}
+}
+
+@media (max-width: 1119.98px) {
+	.home-desk-top {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.home-desk-maps ul {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.625rem;
+	}
+}
+
+/* A phone: maps as rows with the cover on the left. The ink key keeps its own width: stretched across the card it
+ * read as a fat bar beside its droplet (Jon, 2026-12-14). */
+@media (max-width: 639.98px) {
+	.discovery .home-desk-title {
+		font-size: calc(1.625rem * var(--type-scale, 1));
+	}
+
+	.home-desk-card {
+		grid-template-columns: minmax(0, 1fr) 3.75rem;
+		padding: 1.125rem 1.125rem 1rem;
+	}
+
+	.home-desk-room {
+		font-size: calc(1.5rem * var(--type-scale, 1));
+	}
+
+	.home-desk-map {
+		grid-template-columns: 2.75rem minmax(0, 1fr);
+	}
+
+	.discovery-library[data-desk] .discovery-new {
+		margin-top: 2.75rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.home-desk {
+		animation-name: home-desk-fade;
+	}
+
+	.home-desk-map:active {
+		scale: none;
+	}
+}
+
+@keyframes home-desk-fade {
+	from { opacity: 0; }
+}

@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { dueRooms, practiceOpener, type MapView } from '../../learning/skill-map-view.ts';
+import { dueRooms, practiceOpener, practiceOpenerFor, type MapListing, type MapView } from '../../learning/skill-map-view.ts';
 
 const signInReturnKey = 'socratink-sign-in-return';
 
@@ -79,12 +79,24 @@ function seedChatDraft(conversationId: string, text: string) {
 	}
 }
 
+/** A check from memory on a due room: the room stays on screen while its opening loads, without the goal or an
+ * answer, and the composer holds the learner's ask. The map page and Home's desk both start checks this way. */
+export function seedDueCheck(id: string, roomTitle: string) {
+	markRoomStart(id, { roomTitle, canDo: '' });
+	seedChatDraft(id, 'Ask me a question about this room.');
+}
+
+/** Home desk's Continue: the map's next room as the map page would open it. A map with no answers yet opens on the
+ * room itself, as "Begin with" does; otherwise the learner's opener waits in the composer, as Practice leaves it. */
+export function seedNextRoom(id: string, map: Pick<MapListing, 'title' | 'start'>, room: NonNullable<MapListing['next']>) {
+	if (map.start) markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
+	else seedChatDraft(id, practiceOpenerFor(map.title, room));
+}
+
 /** Keep a due room on screen while its opening loads, without seeding the goal or an answer. */
 export function seedRoomPractice(id: string, view: MapView, room: MapView['rooms'][number], now: number) {
-	if (room.title && dueRooms(view, now).includes(room)) {
-		markRoomStart(id, { roomTitle: room.title, canDo: '' });
-		seedChatDraft(id, 'Ask me a question about this room.');
-	} else if (room.title && room.canDo && !view.rooms.some((each) => each.visited)) {
+	if (room.title && dueRooms(view, now).includes(room)) seedDueCheck(id, room.title);
+	else if (room.title && room.canDo && !view.rooms.some((each) => each.visited)) {
 		markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
 	} else seedChatDraft(id, practiceOpener(view, room));
 }

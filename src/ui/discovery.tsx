@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
@@ -30,6 +30,9 @@ type DiscoveryProps = {
 	/** `said` is the learner's own placement answer for that room: '' when they said they did not know yet.
 	 * `use` is where they said they will use the map, when they said. */
 	onBegin: (entry: LibraryEntry, room: Room, said?: string, use?: string) => Promise<boolean>;
+	/** Home's desk for a learner who has maps (home-desk.tsx): it leads the library screen, and the cards
+	 * below it become "Start something new". */
+	desk?: ReactNode;
 };
 
 /** Long enough to watch the room clear and the words land (fog 420ms), short enough not to wait. */
@@ -61,7 +64,7 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 }
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
-export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
+export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
 	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
 	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : 'library');
@@ -276,8 +279,10 @@ export function Discovery({ library, userId, onBegin }: DiscoveryProps) {
 			else place(element, 0, 1, snapMs);
 		};
 		return (
-			<section className="discovery discovery-library" aria-labelledby="discovery-title">
-				<h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>
+			<section className="discovery discovery-library" aria-labelledby={desk ? undefined : 'discovery-title'} data-desk={desk ? '' : undefined}>
+				{desk}
+				{desk ? <h2 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-new">Start something new</h2>
+					: <h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>}
 				<ul className="discovery-cards" aria-label="Questions">
 					{library.map((topic, index) => {
 						const front = topic.id === entry.id;

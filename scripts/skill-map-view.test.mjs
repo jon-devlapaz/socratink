@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, practiceOpener, previewRooms, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkGoal, checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -301,7 +301,7 @@ test('GET /api/maps lists only the session learner\'s maps and their guest alias
 		assert.equal(mine.headers.get('Cache-Control'), 'no-store');
 		assert.deepEqual((await mine.json()).maps, [{ id: `${learner.userId}:mine`, title: 'Write a recursion', cleared: 0, rooms: 5, due: [],
 			lastActiveAt: new Date(Date.UTC(2026, 11, 1)).toISOString(), shape: listingOf(mapView(map, []), 0).shape,
-			start: listingOf(mapView(map, []), 0).start }], 'another learner\'s map is never listed');
+			start: listingOf(mapView(map, []), 0).start, next: listingOf(mapView(map, []), 0).next }], 'another learner\'s map is never listed');
 		const registered = await app.request('/test/register', { method: 'POST', body: JSON.stringify({ userId: learner.userId }) });
 		learner.cookie = registered.headers.get('set-cookie').split(';')[0];
 		await authDb.createAlias(earlier.userId, learner.userId);
@@ -394,6 +394,42 @@ test('a map with no answers yet names its first open room to start in, and stops
 	assert.equal(listingOf(mapView(map, checksFor([{ roomId: 'base-case' }])), 0).start, undefined);
 });
 
+test('a due room in the map list carries what it checks, so Home can ask it as a question before the check starts', () => {
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	const base = map.rooms.find((each) => each.id === 'base-case');
+	assert.deepEqual(listingOf(view, Date.UTC(2026, 11, 2)).due,
+		[{ id: 'base-case', title: base.title, at: '2026-12-01T00:00:00.000Z', canDo: base.canDo }]);
+	assert.deepEqual(listingOf(view, Date.UTC(2026, 10, 30, 13)).due, [], 'not due yet');
+});
+
+test('every map names its next room to work in, so Home can continue it with one key: the room the learner is in comes first', () => {
+	const base = map.rooms.find((each) => each.id === 'base-case');
+	const start = { id: 'base-case', title: base.title, canDo: base.canDo };
+	assert.deepEqual(listingOf(mapView(map, []), 0).next, start, 'a fresh map: its first room');
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	const listing = listingOf(view, Date.UTC(2026, 10, 30, 13));
+	assert.deepEqual(listing.next, start, 'a room just answered stays workable while its later check waits');
+	assert.equal(listing.nextCheckAt, '2026-12-01T00:00:00.000Z', 'the soonest check still to come');
+	assert.equal(listingOf(view, Date.UTC(2026, 11, 2)).nextCheckAt, undefined, 'a check already due is not still to come');
+});
+
+test('Home desk words: the card asks what the room checks, says how long it has waited, and when the next check opens', () => {
+	assert.equal(checkQuestion('Name the case where a recursion stops, and say why it must exist'),
+		'Can you name the case where a recursion stops, and say why it must exist?');
+	assert.equal(checkQuestion('Explain why a loop ends.'), 'Can you explain why a loop ends?', 'no stop before the question mark');
+	// Noon UTC stays on the same calendar day from UTC-11 to UTC+11, so the test holds in any CI time zone.
+	const noon = (day) => Date.UTC(2026, 11, day, 12);
+	const at = (day) => new Date(noon(day)).toISOString();
+	assert.equal(readySince(at(13), noon(13)), 'Ready today');
+	assert.equal(readySince(at(12), noon(13)), 'Ready since yesterday');
+	assert.equal(readySince(at(8), noon(13)), 'Ready since Tuesday', 'Dec 8, 2026 is a Tuesday');
+	assert.equal(readySince(at(3), noon(13)), 'Ready since Dec 3', 'a week or more: the date');
+	assert.equal(nextCheckWords(at(13), noon(13)), 'Your next check opens later today.');
+	assert.equal(nextCheckWords(at(14), noon(13)), 'Your next check opens tomorrow.');
+	assert.equal(nextCheckWords(at(16), noon(13)), 'Your next check opens on Wednesday.', 'Dec 16, 2026 is a Wednesday');
+	assert.equal(nextCheckWords(at(24), noon(13)), 'Your next check opens on Dec 24.', 'a week or more: the date');
+});
+
 test('My maps: the cover line leads with the size, ready rooms across maps come longest-waiting first, and the parts split by archive and library', () => {
 	assert.equal(mapProgress({ cleared: 0, rooms: 8 }), '8 rooms');
 	assert.equal(mapProgress({ cleared: 2, rooms: 8 }), '2 of 8 cleared');
@@ -479,4 +515,10 @@ test('a room shows what is left to clear it as the rules that clear it, never a 
 	assert.equal(toClearLine({ steps: [], waitsOnDoors: true }), 'Clears once the rooms before it are cleared.');
 	assert.equal(toClearLine({ finals: { right: 0, of: 5 } }), 'Clears on a final check: one right answer for each of the 5 rooms.');
 	assert.equal(toClearLine({ finals: { right: 2, of: 5 } }), 'Final check: 2 of 5 rooms right.');
+});
+
+test('a due room\'s goal reads as one plain sentence, so Home promises no question the room does not ask', () => {
+	assert.equal(checkGoal('name the case where a recursion stops'), 'Name the case where a recursion stops.');
+	assert.equal(checkGoal('Explain why a loop ends.  '), 'Explain why a loop ends.', 'one stop, no doubled period');
+	assert.equal(checkGoal('Say what DNA copies'), 'Say what DNA copies.');
 });

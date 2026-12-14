@@ -410,7 +410,7 @@ test('the preview shows the map, and placement asks three questions as fog lifts
 	await expect(page.getByRole('button', { name: 'Begin with Merge sort' })).toBeVisible();
 	await suggested.check();
 	await page.getByRole('button', { name: 'Begin with Recursive step' }).click();
-	// The glass key stays focusable while it opens, and marks itself busy so a second press does nothing.
+	// The ink key stays focusable while it opens, and marks itself busy so a second press does nothing.
 	const openingKey = page.getByRole('button', { name: /^Begin with Recursive step/ });
 	await expect(openingKey).toHaveAttribute('aria-disabled', 'true');
 	await expect(openingKey).toHaveAttribute('aria-busy', 'true');
