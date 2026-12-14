@@ -234,6 +234,30 @@ test('the drawer follows the finger on its handle, and a pull decides open or sh
 	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
 });
 
+// Expensive pass item 2 (2026-12-14): the shut drawer's bar had no paper behind it, so "Or name your own" and its grab
+// bar printed over the cards and rows that scrolled under them (WebKit iPhone and 390px stills).
+test('the shut drawer stands on paper: nothing on Home prints under its bar, and the page ends above it', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 390, height: 560 } });
+	const drawer = page.getByRole('button', { name: 'Or name your own' });
+	await expect(drawer).toBeInViewport({ ratio: 1 });
+	const scroller = page.locator('.conversation-layout');
+	const bar = await drawer.boundingBox();
+	const strip = { x: 0, y: bar.y, width: 390, height: 560 - bar.y };
+	const max = await scroller.evaluate((el) => el.scrollHeight - el.clientHeight);
+	assert.ok(max > 60, `a short phone scrolls Home under the bar (${max}px)`);
+	const shot = () => page.screenshot({ clip: strip, animations: 'disabled' });
+	const first = await shot();
+	for (const top of [Math.round(max / 3), Math.round((2 * max) / 3)]) {
+		await scroller.evaluate((el, y) => el.scrollTo({ top: y, behavior: 'instant' }), top);
+		assert.ok(first.equals(await shot()), `the bar shows only its own paper with Home scrolled ${top}px under it`);
+	}
+	// At the end of the page the last line clears the bar and the fade above it.
+	await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+	const end = await page.locator('.discovery-footnote').boundingBox();
+	const fade = await page.locator('.dock').evaluate((dock) => Number.parseFloat(getComputedStyle(dock, '::before').height) || 0);
+	assert.ok(end.y + end.height <= bar.y - fade, `the last line ends ${Math.round(bar.y - end.y - end.height)}px above the bar, over a ${fade}px fade`);
+});
+
 test('the phone deck opens on the card the learner last looked at, and an unknown card falls back to the first', async (t) => {
 	const { page } = await openApp(t);
 	const hook = front(page).locator('.discovery-hook');

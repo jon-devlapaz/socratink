@@ -322,14 +322,33 @@ body.conversation-empty.discovery-on:not(.discovery-deep) .dock[data-dragging] {
 	transition: none;
 }
 
+/* Shut, the bar keeps the tray's paper, so nothing that scrolls under it prints through its words or grab bar. */
 body.conversation-empty.discovery-on:not(.discovery-deep):not(.home-drawer-open) .dock {
 	transform: translateY(calc(100% - 2.75rem - env(safe-area-inset-bottom, 0px)));
 	box-shadow: none;
-	background: transparent;
 }
 
+/* Just above the shut bar the page fades into that paper, as a page edge, not a hard line. Open or held, the
+ * tray's own shadow marks its edge instead. */
+body.conversation-empty.discovery-on:not(.discovery-deep) .dock::before {
+	position: absolute;
+	inset-inline: 0;
+	bottom: 100%;
+	height: 1.25rem;
+	background: linear-gradient(to bottom, transparent, var(--paper));
+	content: '';
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 200ms var(--ease-out);
+}
+
+body.conversation-empty.discovery-on:not(.discovery-deep):not(.home-drawer-open) .dock:not([data-dragging])::before {
+	opacity: 1;
+}
+
+/* Room for the last line to rest above the bar and its fade, with air (1.25rem) between. */
 body.conversation-empty.discovery-on:not(.discovery-deep) .stage {
-	padding-bottom: 4.5rem;
+	padding-bottom: calc(2.75rem + 1.25rem + 1.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (prefers-reduced-motion: reduce) {
