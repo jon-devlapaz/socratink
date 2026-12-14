@@ -64,6 +64,16 @@
 	}
 }
 
+/* The paper gap around a key takes the colour of what the key sits on. */
+.maps-ready,
+.journal-share {
+	--key-surface: var(--paper-2);
+}
+
+#settings-dialog {
+	--key-surface: var(--sheet);
+}
+
 /* The shadows are set on each key, so a key's own face, ring and sheet colours reach them. */
 :where(
 	.turn-hint,
@@ -237,8 +247,10 @@
 	.jump-latest,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy {
+	--key-ring: color-mix(in srgb, var(--ink) 18%, transparent);
+	--key-sheet: color-mix(in srgb, var(--ink) 35%, var(--key-surface));
 	padding-inline: 1.125rem;
-	border-color: var(--ink);
+	border-color: color-mix(in srgb, var(--ink) 45%, transparent);
 	color: var(--ink);
 	background: var(--card-face);
 	box-shadow: var(--key-rest);
@@ -603,7 +615,9 @@
 /* Menu orbs: the glyph sits on a small card. */
 .menu-orbs > a > svg,
 .menu-orbs > button > svg {
-	border: 1px solid var(--ink);
+	--key-ring: color-mix(in srgb, var(--ink) 18%, transparent);
+	--key-sheet: color-mix(in srgb, var(--ink) 35%, var(--key-surface));
+	border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
 	border-radius: var(--key-radius);
 	background: var(--card-face);
 	box-shadow: var(--key-rest);
