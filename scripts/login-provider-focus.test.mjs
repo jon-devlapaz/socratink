@@ -3,7 +3,6 @@ import { before, after, test } from 'node:test';
 import { createServer } from 'vite';
 import { chromium, webkit, expect } from 'playwright/test';
 import { listenOnFreePort } from './vite-test-server.mjs';
-import { dataUseNote } from '../src/config/data-use.ts';
 
 let server;
 let origin;
@@ -203,10 +202,10 @@ for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
 }
 
 // Learner journey: a guest decides to sign in to keep their conversations. Each provider gets its own
-// full row with its label on one line, and the page says what signing in shares (Impeccable critique fix 9).
-// Failure cases: at a tablet width the buttons sit side by side with their labels broken over two lines,
-// or no line says what Socratink keeps.
-test('the providers stack one per row with one-line labels, and a line says what sign-in keeps', async t => {
+// full row with its label on one line (Impeccable critique fix 9). The page carries no privacy or retention
+// text (Jon, Dec 13). Failure cases: at a tablet width the buttons sit side by side with their labels broken
+// over two lines, or a privacy or retention line comes back.
+test('the providers stack one per row with one-line labels, and no privacy text shows', async t => {
 	const browser = await chromium.launch();
 	t.after(() => browser.close());
 	const { page } = await fixture(t, browser);
@@ -225,13 +224,19 @@ test('the providers stack one per row with one-line labels, and a line says what
 			assert.ok(height < fontSize * 2, `${width}px: ${provider}'s label stays on one line`);
 		}
 	}
-	await expect(page.locator('#login-privacy')).toHaveText("Socratink keeps only your email address from Google or GitHub, and can't post anything for you.");
+	await expect(page.getByText(/keeps only your email|stored and reviewed|privacy/i)).toHaveCount(0);
 });
 
-test('with one provider, the privacy line names only that one', async t => {
+// Learner journey: a learner presses Continue and waits for the provider's page. The press gets a sign in the
+// guest link's place while that page loads. Failure case: nothing on the page answers the press.
+test('with one provider, a press says that provider is opening, in the guest link\'s place', async t => {
 	const browser = await chromium.launch();
 	t.after(() => browser.close());
-	const { page } = await fixture(t, browser, 'light', 'none', { google: true, github: false });
-	await expect(page.locator('#login-privacy')).toHaveText("Socratink keeps only your email address from Google, and can't post anything for you.");
-	await expect(page.locator('#data-use')).toHaveText(dataUseNote, 'sign-in says where a learner\'s words go (#261)');
+	const { page, destinations } = await fixture(t, browser, 'light', 'none', { google: true, github: false });
+	await expect(page.locator('.login-oauth-btn')).toHaveCount(1);
+	await expect(page.locator('.login-opening')).toHaveText('');
+	await button(page, 'google').click();
+	await expect.poll(() => destinations.length).toBe(1);
+	await expect(page.locator('.login-opening')).toHaveText('Opening Google…');
+	await expect(page.getByRole('link', { name: 'Keep going as a guest', exact: true })).toBeHidden();
 });

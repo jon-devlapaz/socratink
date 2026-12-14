@@ -165,23 +165,6 @@ body/* Letterpress sign-in (Jon picked it, 2026-12-13): one paper card lit on a 
 	gap: 1.125rem;
 }
 
-/* What signing in shares, under the card that shares it. */
-.login-notes {
-	display: flex;
-	flex-direction: column;
-	gap: 0.375rem;
-	width: min(460px, 100%);
-	text-align: center;
-}
-
-.login-privacy {
-	margin: 0;
-	color: var(--muted);
-	font-size: 0.8125rem;
-	line-height: 1.55;
-	text-wrap: pretty;
-}
-
 .login-guest {
 	align-self: center;
 	padding-inline: 0;
@@ -225,6 +208,43 @@ body/* Letterpress sign-in (Jon picked it, 2026-12-13): one paper card lit on a 
 	letter-spacing: 0.02em;
 	line-height: 1.4;
 	pointer-events: none;
+	animation: login-tag-in 150ms var(--ease-out) both;
+}
+
+/* The tab reads from storage after the page draws, so it fades in rather than popping in. Opacity only, so it
+ * stays under reduced motion too. */
+@keyframes login-tag-in {
+	from {
+		opacity: 0;
+	}
+}
+
+/* The sign that a press was heard while the provider's page loads. It takes the guest link's place, so the
+ * card does not move. */
+.login-body {
+	position: relative;
+}
+
+.login-opening {
+	position: absolute;
+	inset-inline: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.875rem;
+	pointer-events: none;
+}
+
+.login-body[data-opening] .login-guest {
+	visibility: hidden;
+}
+
+.login-opening:not(:empty) {
+	animation: login-tag-in 150ms var(--ease-out) both;
 }
 
 .login-oauth .login-oauth-btn {
