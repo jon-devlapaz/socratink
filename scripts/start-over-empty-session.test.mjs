@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { chromium } from 'playwright';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
@@ -9,11 +9,7 @@ let browser;
 let origin;
 
 before(async () => {
-	server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		cacheDir: new URL('../.cache/start-over-empty-vite', import.meta.url).pathname,
-		server: { host: '127.0.0.1', port: 0 },
-	});
+	server = await startStaticServer();
 	await listenOnFreePort(server);
 	origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	browser = await chromium.launch({ headless: true });

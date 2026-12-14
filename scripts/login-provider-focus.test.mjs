@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { chromium, webkit, expect } from 'playwright/test';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
@@ -9,10 +9,7 @@ let origin;
 const names = { google: 'Google', github: 'GitHub' };
 
 before(async () => {
-	server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	server = await startStaticServer();
 	await listenOnFreePort(server);
 	origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 });

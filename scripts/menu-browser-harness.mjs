@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'vite';
+import { startStaticServer } from './static-test-server.mjs';
 import { chromium } from 'playwright';
 import { listenOnFreePort } from './vite-test-server.mjs';
 import { curatedLibrary } from '../src/learning/curated-maps.ts';
 
 export async function menuHarness() {
-	const server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-	});
+	const server = await startStaticServer();
 	let browser;
 	try {
 		await listenOnFreePort(server);
