@@ -230,17 +230,10 @@ export function mapProgress(map: Pick<MapListing, 'cleared' | 'rooms'>): string 
 }
 
 
-/** What a due room checks, put to the learner as a question before the check starts. The tutor writes the check's
- * own question when it begins, so this asks the room's goal, not that exact question (Home desk, 2026-12-13). */
+/** What a due room checks, put to the learner as a question before the check starts, on Home and in the room alike.
+ * The room opens on these same words (due-check.ts), and the learner's first message answers them. */
 export function checkQuestion(canDo: string): string {
 	return `Can you ${canDo.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '')}?`;
-}
-
-/** A due room's goal as one plain sentence. Home states it rather than asking it, because the room opens on a blank
- * prompt and the tutor writes the check's own question (PR 507 review, 2026-12-13). Asking it in the room is a separate PR. */
-export function checkGoal(canDo: string): string {
-	const words = canDo.trim().replace(/[.\s]+$/u, '');
-	return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
 }
 
 /** How long a room has waited for its check, in the learner's own calendar days: "Ready since Tuesday". */

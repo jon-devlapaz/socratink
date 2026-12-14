@@ -192,7 +192,7 @@ test('a conversation begun at a room gets its opening from code; any other conve
 	assert.equal((await app.request(`/${encodeURIComponent(`${owner}:plain`)}/opening`)).status, 404);
 });
 
-test('a due room returns a neutral start instead of a lesson, reading or second question; history keeps its first step', async (t) => {
+test('a due room returns its question, never a lesson or reading; history keeps its first step', async (t) => {
 	let now = new Date('2026-12-08T12:00:00Z');
 	const histories = new Map();
 	const { store, app, post } = await open(t, async () => '{"result":"partial"}', {
@@ -213,7 +213,8 @@ test('a due room returns a neutral start instead of a lesson, reading or second 
 		assert.ok(ordinary[material] && ordinary.question);
 		now = new Date('2026-12-09T12:00:00Z');
 		const step = await dueCheckStep(store, id, now);
-		const neutral = { move: 'due', roomTitle: step.title };
+		const neutral = { move: 'due', roomTitle: step.title, question: step.question };
+		assert.match(neutral.question, /^Can you .+\?$/u, 'the question Home showed, not the authored check with its key');
 		assert.deepEqual(await get(), neutral);
 		histories.set(id, [{ step: { kind: 'room-start', ...ordinary, keyIdeas: ['private'] } }]);
 		assert.deepEqual(await get(), ordinary, 'a later due date cannot replace the original opening');

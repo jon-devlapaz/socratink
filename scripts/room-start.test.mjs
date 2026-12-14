@@ -6,7 +6,7 @@ import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { deriveMap, drawMap } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
-import { roomOpening, roomStartStep } from '../src/server/room-start.ts';
+import { conversationOpening, roomOpening, roomStartStep } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 
 // Failure case: a learner places on a curated map, begins a room, and the tutor opens with its own
@@ -231,6 +231,42 @@ test('the tutor judges the first answer in a begun room against its key ideas, n
 	} finally { await store.close(); }
 });
 
+test('a due room opens on the question Home showed, and the first message is graded as the unaided answer', async (t) => {
+	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
+	const { dueCheckStep } = await import('../src/server/due-check.ts');
+	const store = await placed({ 'base-case': { result: 'dontKnow' } });
+	t.after(() => store.close());
+	const id = `${owner}:due-asked`;
+	await store.linkMap(id, home, 'base-case');
+	const now = new Date('2026-12-07T20:00:00Z');
+	const step = await dueCheckStep(store, id, now);
+	assert.equal(step.kind, 'due-check');
+	assert.match(step.question, /^Can you .+\?$/u);
+	const opening = await conversationOpening(store, id, { now: () => now });
+	assert.deepEqual(opening, { move: 'due', roomTitle: step.title, question: step.question }, 'the screen shows the question, never a key');
+	const note = stepNote(step);
+	assert.ok(note.includes(`"${step.question}"`), 'the tutor knows what the screen asked');
+	assert.match(note, /answer to that question/);
+	assert.doesNotMatch(note, /Make this reply one unaided question/, 'the tutor does not ask a second question first');
+	const snapshot = { submissions: [{ id: 'answer', text: 'It stops when the count reaches zero.', outcome: 'completed', step }], messages: [] };
+	const prompts = [];
+	const complete = async (prompt) => {
+		prompts.push(prompt);
+		return JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+	};
+	assert.deepEqual(await judgeSubmission({ store, complete, conversationId: id, snapshot, submissionId: 'answer', now }), { grade: 'recorded' });
+	assert.equal(prompts.length, 1);
+	assert.ok(prompts[0].includes(step.question), 'graded against the question the screen showed');
+	assert.match(prompts[0], /roomId: must be "base-case"/, 'graded on the due room only');
+	for (const idea of curatedAtHome(home).checks.get('base-case').flatMap((check) => check.keyIdeas)) {
+		assert.ok(prompts[0].includes(idea), `a curated room grades against its authored key idea "${idea}"`);
+	}
+	const [check] = (await store.checks(id, [owner])).filter((entry) => entry.kind !== 'placement');
+	assert.equal(check.roomId, 'base-case');
+	assert.equal(check.aided, false, 'nothing above the question helped');
+	assert.equal(check.seenHelp, false);
+});
+
 test('the due request is not an answer; the next submission answers the tutor without opening help', async (t) => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const { dueCheckStep } = await import('../src/server/due-check.ts');
@@ -239,7 +275,8 @@ test('the due request is not an answer; the next submission answers the tutor wi
 	const id = `${owner}:due`;
 	await store.linkMap(id, home, 'base-case');
 	const now = new Date('2026-12-07T20:00:00Z');
-	const step = await dueCheckStep(store, id, now);
+	// A conversation opened before the room showed its question (stored step without one) still starts with a request.
+	const { question: _shown, ...step } = await dueCheckStep(store, id, now);
 	assert.equal(step.kind, 'due-check');
 	const question = 'When does a recursive countdown stop?';
 	const snapshot = { submissions: [{ id: 'request', text: 'I am ready for a check on this room from memory.', outcome: 'completed', step }],

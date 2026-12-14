@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import { MapCover } from './your-maps.tsx';
-import { checkGoal, checkQuestion, mapProgress, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
+import { checkQuestion, mapProgress, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
 
 /** A room ready to check, with the map it belongs to (readyToCheck). */
 export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
@@ -50,7 +50,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 						<div className="home-desk-card-text">
 							<p className="home-desk-eyebrow">{first.mapTitle} · {readySince(first.at, now)}</p>
 							<h2 className="home-desk-room" id="home-desk-room">{first.title}</h2>
-							{first.canDo && <p className="home-desk-question">{checkGoal(first.canDo)}</p>}
+							{first.canDo && <p className="home-desk-question">{checkQuestion(first.canDo)}</p>}
 						</div>
 						{lead && <MapCover shape={lead.shape} className="home-desk-cover" />}
 						<div className="home-desk-action">

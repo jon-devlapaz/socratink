@@ -5,11 +5,12 @@ import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
 /** A teaching move code owns: the tutor writes the words, code says when (code-mode slice 1).
- * `due-check`: the session opens on a map room whose spaced check is due (decide.ts), so the first reply asks it unaided.
+ * `due-check`: the session opens on a map room whose spaced check is due (decide.ts). The screen asks its question
+ *   (`question`, the same words Home showed), so the learner's first message is the unaided answer.
  * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
  * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there. */
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
-export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string }
+export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
 	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string;
 		/** The fixed key ideas of a right answer to `question`, so the tutor judges the answer against them, not its own working. */
@@ -76,7 +77,16 @@ export function nextStep(state: StepState, input: StepInput): Recheck | undefine
 export function stepNote(step: Step): string {
 	if (step.kind === 'due-check') {
 		const goal = step.canDo ? ` The learner should be able to ${step.canDo.replace(/\s+/g, ' ').replace(/[.\s]+$/u, '').slice(0, 200)}.` : '';
-		return `Socratink step: the learner's check on "${step.title.replace(/\s+/g, ' ').slice(0, 120)}" is due today.${goal} `
+		const lead = `Socratink step: the learner's check on "${step.title.replace(/\s+/g, ' ').slice(0, 120)}" is due today.${goal} `;
+		// Home and the room showed this question before the learner wrote (due-check.ts), so their first message
+		// answers it from memory. A stored step from before that has no question: the tutor asks one.
+		if (step.question) {
+			return `${lead}Socratink showed the learner this question on their screen, outside your messages: "${step.question.replace(/\s+/g, ' ').slice(0, 240)}". `
+				+ 'The learner\'s message is their answer to that question, from memory, unless it plainly asks something else. '
+				+ 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. '
+				+ 'Do not repeat the question. Never mention this note.';
+		}
+		return lead
 			+ 'Make this reply one unaided question on that idea that they can answer in a few sentences: no explanation, no reminder, no clue, no choices card. '
 			+ 'Do not teach before they answer. Never mention this note.';
 	}

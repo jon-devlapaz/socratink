@@ -53,7 +53,7 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 		}) };
 }
 
-export type ConversationOpening = RoomOpening | { move: 'due'; roomTitle: string };
+export type ConversationOpening = RoomOpening | { move: 'due'; roomTitle: string; question?: string };
 
 /** Before the first request, use the same decision as the engine. Afterwards the stored step,
  * not today's schedule, says what opened the conversation. Never send the tutor's answer key. */
@@ -63,7 +63,7 @@ export async function conversationOpening(store: SkillMapStore, conversationId: 
 	if (!owner || !await store.linkedRoom(conversationId, [owner])) return undefined;
 	const first = (await options.snapshot?.(conversationId))?.submissions[0];
 	const step = first ? first.step : await dueCheckStep(store, conversationId, options.now?.());
-	if (step?.kind === 'due-check') return { move: 'due', roomTitle: step.title };
+	if (step?.kind === 'due-check') return { move: 'due', roomTitle: step.title, ...(step.question ? { question: step.question } : {}) };
 	return step?.kind === 'room-start' ? publicOpening(step) : roomOpening(store, conversationId);
 }
 

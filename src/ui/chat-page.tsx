@@ -194,7 +194,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
 		try { await linkSkillMap(next, room.mapId, room.id); } catch { return false; }
-		seedDueCheck(next, room.title);
+		seedDueCheck(next, room);
 		return session.switchConversation(next);
 	};
 	/** Home desk's Continue: work on the map's next room in a new conversation, as the map page's Practice starts it. */

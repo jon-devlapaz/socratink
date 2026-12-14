@@ -1,6 +1,6 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { decide } from '../learning/decide.ts';
-import { mapView } from '../learning/skill-map-view.ts';
+import { checkQuestion, mapView } from '../learning/skill-map-view.ts';
 import type { Step } from '../learning/step.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
@@ -19,5 +19,7 @@ export async function dueCheckStep(store: SkillMapStore, conversationId: string,
 	// The learner chose this room, so only its own check can open the session.
 	const move = decide({ now: now.toISOString(), room: roomId, events: [{ kind: 'session-start', at: now.toISOString() }],
 		due: room.nextCheckAt ? [{ room: roomId, at: room.nextCheckAt }] : [] });
-	return move.kind === 'recheck' ? { kind: 'due-check', roomId, title: room.title, ...(room.canDo ? { canDo: room.canDo } : {}) } : undefined;
+	// The room asks the same question Home showed, so the check keeps Home's promise (PR 507 review, 2026-12-13).
+	return move.kind === 'recheck' ? { kind: 'due-check', roomId, title: room.title,
+		...(room.canDo ? { canDo: room.canDo, question: checkQuestion(room.canDo) } : {}) } : undefined;
 }

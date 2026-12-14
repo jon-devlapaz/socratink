@@ -42,7 +42,8 @@ test('a conversation started at a room whose check is due opens with that check'
 	const store = await mapAnswered(48);
 	try {
 		assert.deepEqual(await dueCheckStep(store, `${owner}:practice`),
-			{ kind: 'due-check', roomId: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops' });
+			{ kind: 'due-check', roomId: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops',
+				question: 'Can you name when a recursion stops?' }, 'the question Home showed opens the room');
 	} finally { await store.close(); }
 });
 
@@ -91,6 +92,7 @@ test('the engine puts the due check on the first submission and its note reaches
 		assert.equal(submission.id, submitted);
 		assert.equal(submission.step?.kind, 'due-check');
 		assert.ok(systems.some((system) => system.includes('check on "Base case" is due today')), 'the step note reaches the tutor');
+		assert.ok(systems.some((system) => system.includes('"Can you name when a recursion stops?"')), 'the tutor knows the question the screen showed');
 	} finally {
 		await engine.close(); await store.close();
 		server.closeAllConnections(); await new Promise((resolve) => server.close(resolve));
