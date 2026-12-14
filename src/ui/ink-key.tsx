@@ -12,22 +12,23 @@ const unlit: GlassOptics = {
  * and paper tooth, not a reflection of a light. Paper shows through a cloudy wash that thins towards the top, the
  * edge bleeds into the paper, and fine tooth grains the whole drop. */
 /** The wash: paper shows most at the top, as the landing drop thins where the light side meets the paper. */
-const wash = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" preserveAspectRatio="none"><linearGradient id="w" x1="0.3" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.34"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.06"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><rect width="1" height="1" fill="url(#w)"/></svg>')}`;
+const wash = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" preserveAspectRatio="none"><linearGradient id="w" x1="0.3" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.42"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><rect width="1" height="1" fill="url(#w)"/></svg>')}`;
 
 function InkFinish() {
 	return (
 		<svg aria-hidden width="0" height="0" className="ink-finish">
 			<defs>
 				<filter id="socratink-ink" x="-5%" y="-10%" width="110%" height="120%" colorInterpolationFilters="sRGB">
-					<feTurbulence type="fractalNoise" baseFrequency="0.018 0.03" numOctaves="2" seed="7" result="cloudNoise" />
-					<feColorMatrix in="cloudNoise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.32 0 0 0 -0.1" result="cloud" />
+					<feGaussianBlur in="SourceGraphic" stdDeviation="0.7" result="drop" />
+					<feTurbulence type="fractalNoise" baseFrequency="0.014 0.024" numOctaves="3" seed="7" result="cloudNoise" />
+					<feColorMatrix in="cloudNoise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.5 0 0 0 -0.17" result="cloud" />
 					<feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="11" result="toothNoise" />
-					<feColorMatrix in="toothNoise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.16 0 0 0 -0.05" result="tooth" />
+					<feColorMatrix in="toothNoise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0.2 0 0 0 -0.06" result="tooth" />
 					<feImage href={wash} preserveAspectRatio="none" result="wash" />
-					<feMorphology in="SourceAlpha" operator="erode" radius="1.6" result="core" />
-					<feGaussianBlur in="core" stdDeviation="1.8" result="softCore" />
+					<feMorphology in="SourceAlpha" operator="erode" radius="2.2" result="core" />
+					<feGaussianBlur in="core" stdDeviation="2.6" result="softCore" />
 					<feComposite in="SourceAlpha" in2="softCore" operator="out" result="rimMask" />
-					<feColorMatrix in="rimMask" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.35 0" result="bleed" />
+					<feColorMatrix in="rimMask" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.5 0" result="bleed" />
 					<feMerge result="paperAlpha">
 						<feMergeNode in="cloud" />
 						<feMergeNode in="tooth" />
@@ -36,9 +37,9 @@ function InkFinish() {
 					</feMerge>
 					<feFlood className="ink-finish-paper" result="paper" />
 					<feComposite in="paper" in2="paperAlpha" operator="in" result="paperTint" />
-					<feComposite in="paperTint" in2="SourceGraphic" operator="in" result="showing" />
+					<feComposite in="paperTint" in2="drop" operator="in" result="showing" />
 					<feMerge>
-						<feMergeNode in="SourceGraphic" />
+						<feMergeNode in="drop" />
 						<feMergeNode in="showing" />
 					</feMerge>
 				</filter>
