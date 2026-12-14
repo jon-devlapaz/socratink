@@ -211,7 +211,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	transition: opacity 120ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
-/* The room to begin in: a soft ink wash on a rounded row, no edge rule (DESIGN.md). */
 /* The radio covers its row for the pointer, the keyboard and screen readers; the row is what the eye reads. */
 .discovery-radio {
 	position: absolute;
@@ -223,14 +222,17 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	cursor: pointer;
 }
 
-/* The room the learner will start in is drawn in the here colour, as the map draws the room they are in (Jon
- * 2026-12-14): a light wash, its name and "Start here", and the Start with key. Its answer mark keeps its ink. */
+/* Map pins, as the map draws them (Jon 2026-12-14): cobalt for the room to start in, oxblood for the goal. */
 .discovery-pick:has(:checked) {
 	background-color: color-mix(in srgb, var(--here) 9%, var(--paper));
 }
 
 .discovery-pick:has(:checked) :is(.discovery-room-title, .discovery-here) {
 	color: var(--here);
+}
+
+.discovery-room:has(.discovery-mark[data-goal]):not(:has(:checked)) .discovery-room-title {
+	color: var(--goal);
 }
 
 .discovery-result .discovery-actions .ink-key {
@@ -248,8 +250,9 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 .discovery-mark[data-goal] {
-	/* free-shape: the goal is a square beside the round room marks, as on the map. */
+	/* free-shape: the goal is a square beside the round room marks, as on the map. An answer's mark inks it. */
 	border-radius: 1px;
+	border-color: var(--goal);
 }
 
 /* A mark lands when its grade arrives: full for solid, half for partly, open for new, as on the map page. */

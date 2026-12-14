@@ -16,11 +16,14 @@ line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
 [Theme colors and type](src/ui/styles.css)
 
 Reserve verdigris teal for a room that is due and for keyboard focus.
-Blue-black here ink (`#395895`; `#afc4f1` in dark) marks where the learner is and
-nothing else: the room they are in wherever a map is drawn (its node, name, title
-and key), the room they will start in after placement, and, as a light wash with
-the words “Open now”, the current conversation in History. It names a place, never
-a grade. Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
+Three map pins name places, never grades. Cobalt (`#395895`; `#afc4f1` in dark)
+marks where the learner is: the room they are in wherever a map is drawn (its node,
+name, title and key), the room they will start in after placement, and, as a light
+wash with the words “Open now”, the current conversation in History. Moss
+(`#385b3d`; `#afcba2`) fills the stone of a room they have cleared; its name stays
+ink. Oxblood (`#853c46`; `#e4a5a8`) rings the goal and letters its name, with the
+word “Goal” under it. None of the three marks an answer.
+Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
 holds this. Use red for an
 error, and red letters on the card that ends a conversation.
 Round every corner from one scale: `--radius-sm` (6px) for small parts,

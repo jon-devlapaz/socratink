@@ -418,13 +418,27 @@ test('the preview shows the map, and placement asks three questions on the card,
 	await expect(page.locator('.discovery-pick', { has: suggested })).toContainText('Start here');
 	// The room to start in is drawn in the here colour, as the map draws the room the learner is in (Jon 2026-12-14):
 	// its name, "Start here" and the Start with key's ink. Other rooms keep theirs.
-	const here = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--here').trim());
+	const token = (name) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), name);
+	const paintOf = (name) => page.evaluate((name) => {
+		const probe = document.body.appendChild(document.createElement('i'));
+		probe.style.color = `var(${name})`;
+		const colour = getComputedStyle(probe).color;
+		probe.remove();
+		return colour;
+	}, name);
+	const here = await token('--here');
 	assert.ok(here, 'the page has a here colour (--here)');
-	const painted = await page.evaluate(() => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--here)'; const colour = getComputedStyle(probe).color; probe.remove(); return colour; });
+	const painted = await paintOf('--here');
 	const titleOf = (name) => page.locator('.discovery-pick', { has: page.getByRole('radio', { name }) }).locator('.discovery-room-title');
 	await expect(titleOf(/^Recursive step/)).toHaveCSS('color', painted);
 	await expect(page.locator('.discovery-pick', { has: suggested }).locator('.discovery-here')).toHaveCSS('color', painted);
 	await expect(titleOf(/^Base case/)).not.toHaveCSS('color', painted);
+	// The goal is drawn in oxblood, like the pin a map puts where you are going: its square and its name.
+	assert.ok(await token('--goal'), 'the page has a goal colour (--goal)');
+	const goal = await paintOf('--goal');
+	const goalRow = page.locator('.discovery-room', { has: page.locator('.discovery-mark[data-goal]') });
+	await expect(goalRow.locator('.discovery-mark')).toHaveCSS('border-top-color', goal);
+	await expect(goalRow.locator('.discovery-room-title')).toHaveCSS('color', goal);
 	assert.equal(await page.locator('.discovery-result .ink-key-body').evaluate((body) => getComputedStyle(body).getPropertyValue('--ink').trim()), here);
 	for (const row of await page.locator('.discovery-pick').all()) assert.ok((await row.boundingBox()).height >= 44);
 	for (const radio of await rooms.all()) assert.ok((await radio.boundingBox()).height >= 44, 'the whole row takes the tap');

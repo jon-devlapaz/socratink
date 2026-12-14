@@ -256,7 +256,8 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 											{' ' /* keeps "Title You are here" two words for voice control; the column ignores it */}
 											{due.has(room.id)
 												? <span className="skill-map-here skill-map-due">Ready to check</span>
-												: room.here && <span className="skill-map-here">You are here</span>}
+												: room.here ? <span className="skill-map-here">You are here</span>
+												: room.goal && <span className="skill-map-here">Goal</span>}
 										</span>
 									</button>
 								)}
@@ -307,7 +308,8 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 	// The goal's final check starts once every other room is cleared: until then "Comes after" says so.
 	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
 	return (
-		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}>
+		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}
+			data-goal={room.goal || undefined}>
 			<p className="skill-map-kicker" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</p>
 			<h3>{room.title}</h3>
 			<p>{room.canDo}</p>

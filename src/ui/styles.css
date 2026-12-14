@@ -37,9 +37,12 @@
 	--quiet: #686762;
 	--accent: #1f7a72;
 	--tutor-help: #82571f;
-	/* The room the learner is in, wherever a map is drawn (Jon 2026-12-14, Astra's map mockups: "i love those colors").
-	 * Blue-black writing ink: it names a place, never a grade (green reads as right, red as wrong). */
+	/* Map pins (Jon 2026-12-14, Astra's map mockups: "i love those colors"). Each names one place wherever a map is
+	 * drawn, never an answer's grade: cobalt the room the learner is in, moss a room they have cleared (ground they
+	 * hold, earned without help), oxblood the goal (where the map is going). */
 	--here: #395895;
+	--cleared: #385b3d;
+	--goal: #853c46;
 	/* A gauntlet room beaten by all five listeners (gauntlet.ts isGold). */
 	--gold: #ad8301;
 	--error: color-mix(in srgb, #d14d41 90%, var(--ink));
@@ -642,6 +645,8 @@ body.questionnaire-active .stage {
 	--accent: #3aa99f;
 	--tutor-help: #dfb477;
 	--here: #afc4f1;
+	--cleared: #afcba2;
+	--goal: #e4a5a8;
 	--gold: #d0a215;
 	--wordmark-filter: invert(1);
 	color-scheme: dark;
@@ -660,6 +665,8 @@ body.questionnaire-active .stage {
 		--accent: #3aa99f;
 		--tutor-help: #dfb477;
 		--here: #afc4f1;
+		--cleared: #afcba2;
+		--goal: #e4a5a8;
 		--gold: #d0a215;
 				--wordmark-filter: invert(1);
 		color-scheme: dark;

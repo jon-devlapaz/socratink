@@ -268,8 +268,8 @@
 }
 
 .map-strip-pips > [data-room='cleared'] {
-	border-color: var(--ink);
-	background: var(--ink);
+	border-color: var(--cleared);
+	background: var(--cleared);
 }
 
 .map-strip-pips > [data-room='open'] {
@@ -278,6 +278,11 @@
 
 .map-strip-pips > [data-checked] {
 	border: 1.5px solid var(--ink);
+}
+
+/* The goal's pip, last on the strip: an oxblood ring, as the map draws it. */
+.map-strip-pips > [data-goal]:not([data-here], [data-room='cleared']) {
+	border: 1.5px solid var(--goal);
 }
 
 .map-strip-pips > [data-here] {

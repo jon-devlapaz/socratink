@@ -316,10 +316,16 @@
 	text-decoration-color: var(--here);
 }
 
+.skill-map-room[data-goal]:not([data-here]) .skill-map-node-button[aria-pressed='true'] .skill-map-name {
+	text-decoration-color: var(--goal);
+}
+
+/* A cleared room: a moss stone with its check, ground the learner holds (map pins, Jon 2026-12-14). Only the stone
+ * takes the colour: many rooms clear, so their names stay ink. */
 [data-room='cleared'] > .skill-map-node,
 [data-room='cleared'] .skill-map-node {
 	border: 0;
-	background: var(--ink);
+	background: var(--cleared);
 }
 
 [data-room='cleared'] .skill-map-node::after {
@@ -352,7 +358,7 @@
 }
 
 /* The room the learner is in: a bullseye in the here colour, on the map and the rail alike (Jon 2026-12-14). A cleared
- * room keeps its ink and check; due keeps its teal ring and help its ochre dot. */
+ * room keeps its moss stone and check; due keeps its teal ring and help its ochre dot. */
 [data-room='open'][data-here] .skill-map-node,
 [data-room='later'][data-here] .skill-map-node {
 	border: 2px solid var(--here);
@@ -365,6 +371,12 @@
 	inset: 6px;
 	border-radius: 50%;
 	background: var(--here);
+}
+
+/* The goal: its ring in oxblood, the pin a map puts where you are going, in whatever stroke its state draws (dotted
+ * while unexplored). Once the learner is in it, it is where they are; once cleared, it is ground they hold. */
+:is(.skill-map-room, .map-rail-room)[data-goal]:not([data-here], [data-room='cleared']) .skill-map-node {
+	border-color: var(--goal);
 }
 
 .skill-map-help {
@@ -420,6 +432,11 @@
 .skill-map-room[data-here] .skill-map-label,
 .skill-map-room[data-here] .skill-map-here:not(.skill-map-due) {
 	color: var(--here);
+}
+
+.skill-map-room[data-goal]:not([data-here]) .skill-map-label,
+.skill-map-room[data-goal]:not([data-here]) .skill-map-here:not(.skill-map-due) {
+	color: var(--goal);
 }
 
 /* A room due for a check: the map's one call to come back. A second ring (shape, not colour alone)
@@ -480,6 +497,15 @@
 
 .skill-map-details[data-here] #skill-map-practice {
 	--ink-face: var(--here);
+}
+
+/* A cleared room's page says Cleared in moss; the goal's page gives its title in oxblood. Keys stay ink. */
+.skill-map-details[data-room='cleared'] .skill-map-kicker:not([data-due]) {
+	color: var(--cleared);
+}
+
+.skill-map-details[data-goal]:not([data-here]) h3 {
+	color: var(--goal);
 }
 
 /* Labelled rows, a hairline between them: each fact reads on one line, label left, value right of it. */
