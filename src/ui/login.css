@@ -1,22 +1,46 @@
 @import './styles.css';
 
 html,
-body.login-page {
-	overflow: auto;
-	overscroll-behavior: auto;
-}
-
+body/* Letterpress sign-in (Jon picked it, 2026-12-13): one paper card lit on a desk. The page around it is the desk. */
 .login-page {
+	--login-desk: #ece9dd;
+	--login-desk-lit: #f8f5eb;
+	--login-card: var(--paper);
+	--login-edge: color-mix(in srgb, var(--ink) 9%, transparent);
+	--login-hi: rgb(255 255 255 / 0.85);
+	--login-shadow-near: rgb(40 30 10 / 0.06);
+	--login-shadow-far: rgb(40 30 10 / 0.22);
 	position: relative;
 	min-height: 100dvh;
 	color: var(--ink);
-	background: var(--paper);
+	background: var(--login-desk);
+}
+
+:root[data-theme="dark"] .login-page {
+	--login-desk: #0a0909;
+	--login-desk-lit: #161514;
+	--login-card: var(--paper-2);
+	--login-hi: rgb(255 255 255 / 0.05);
+	--login-shadow-near: rgb(0 0 0 / 0.4);
+	--login-shadow-far: rgb(0 0 0 / 0.72);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) .login-page {
+		--login-desk: #0a0909;
+		--login-desk-lit: #161514;
+		--login-card: var(--paper-2);
+		--login-hi: rgb(255 255 255 / 0.05);
+		--login-shadow-near: rgb(0 0 0 / 0.4);
+		--login-shadow-far: rgb(0 0 0 / 0.72);
+	}
 }
 
 .login-page::before {
 	content: '';
 	position: fixed;
 	inset: 0;
+	z-index: 1;
 	pointer-events: none;
 	background-image: var(--grain);
 	background-size: 180px 140px;
@@ -27,24 +51,63 @@ body.login-page {
 
 .login-shell {
 	position: relative;
-	display: grid;
-	place-items: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1.75rem;
 	min-height: 100dvh;
-	padding: max(4rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(4rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+	padding: max(2.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) max(2.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+	background: radial-gradient(ellipse 70% 60% at 50% 42%, var(--login-desk-lit), var(--login-desk));
 }
 
-.login-card {
-	width: min(400px, 100%);
+.login-page .login-card {
+	gap: 0;
+	width: min(460px, 100%);
 	min-width: 0;
-	padding-block: 2rem;
-	border-block: 1px solid var(--rule);
+	padding: 3rem 3.25rem 2.25rem;
+	border: 0;
+	border-radius: var(--radius-card);
+	color: var(--ink);
+	background: var(--login-card);
+	box-shadow:
+		0 0 0 1px var(--login-edge),
+		inset 0 1px 0 var(--login-hi),
+		0 1px 1px var(--login-shadow-near),
+		0 18px 36px -18px var(--login-shadow-far),
+		0 48px 96px -36px var(--login-shadow-far);
+	animation: login-card-arrive 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes login-card-arrive {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+@keyframes login-card-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.login-page .login-card {
+		animation-name: login-card-fade;
+	}
+}
+
+@media (max-width: 30rem) {
+	.login-page .login-card {
+		padding: 2rem 1.5rem 1.5rem;
+	}
 }
 
 .login-brand {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: 1.5rem;
 }
 
 .login-wordmark {
@@ -71,39 +134,56 @@ body.login-page {
 	filter: var(--wordmark-filter);
 }
 
+/* The hairline under the wordmark, pressed into the card. */
 .login-brand h1 {
-	margin: 0;
+	align-self: stretch;
+	margin: 1.125rem 0 0;
+	padding-top: 2rem;
+	border-top: 1px solid var(--rule);
 	font-family: var(--font-serif);
-	font-size: clamp(2.5rem, 6vw, 3.5rem);
+	font-size: clamp(2.625rem, 7vw, 3.25rem);
 	font-weight: 400;
 	letter-spacing: -0.025em;
-	line-height: 1.08;
+	line-height: 1.05;
 	text-wrap: balance;
 }
 
+.login-reason {
+	margin: 0.75rem 0 0;
+	color: var(--muted);
+	font-family: var(--font-serif);
+	font-size: 1.25rem;
+	font-style: italic;
+	line-height: 1.4;
+	text-wrap: pretty;
+}
+
 .login-body {
-	margin-top: 2rem;
+	margin-top: 2.25rem;
 	display: flex;
 	flex-direction: column;
-	gap: 1.25rem;
+	gap: 1.125rem;
 }
 
-.login-reason {
-	margin: 0;
-	color: var(--muted);
-	line-height: 1.6;
+/* What signing in shares, under the card that shares it. */
+.login-notes {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	width: min(460px, 100%);
+	text-align: center;
 }
 
-/* What signing in shares, under the buttons that share it. */
 .login-privacy {
 	margin: 0;
 	color: var(--muted);
-	font-size: 0.875rem;
-	line-height: 1.5;
+	font-size: 0.8125rem;
+	line-height: 1.55;
+	text-wrap: pretty;
 }
 
 .login-guest {
-	align-self: flex-start;
+	align-self: center;
 	padding-inline: 0;
 	color: var(--muted);
 	white-space: normal;
@@ -123,6 +203,28 @@ body.login-page {
 	display: flex;
 	flex-direction: column;
 	gap: 0.65rem;
+}
+
+.login-oauth-slot {
+	position: relative;
+}
+
+/* The provider used last time on this browser: a small tab on the key's corner. */
+.login-last-used {
+	position: absolute;
+	top: -0.55rem;
+	right: 1rem;
+	z-index: 1;
+	padding: 0.0625rem 0.5rem;
+	border: 1px solid var(--login-edge);
+	border-radius: var(--radius-pill);
+	color: var(--muted);
+	background: var(--login-card);
+	font-size: 0.6875rem;
+	font-weight: 500;
+	letter-spacing: 0.02em;
+	line-height: 1.4;
+	pointer-events: none;
 }
 
 .login-oauth .login-oauth-btn {
@@ -154,6 +256,36 @@ body.login-page {
 	width: 1rem;
 	height: 1rem;
 	flex: none;
+}
+
+.login-oauth-btn[data-provider='google'] svg {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
+/* Google's own button themes (developers.google.com/identity/branding-guidelines): its full-colour mark sits on its
+ * dark fill on a light page and its neutral fill on a dark one. The id outranks the shared card key in buttons.css. */
+/* Forced colours keep the system's own key colours, so the keyboard mark stays visible. */
+@media not (forced-colors: active) {
+	.login-page .login-oauth .login-oauth-btn#login-google {
+		border: 1px solid #8e918f;
+		color: #e3e3e3;
+		background: #131314;
+	}
+
+	:root[data-theme="dark"] .login-page .login-oauth .login-oauth-btn#login-google {
+		border-color: transparent;
+		color: #1f1f1f;
+		background: #f2f2f2;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:root:not([data-theme="light"]) .login-page .login-oauth .login-oauth-btn#login-google {
+			border-color: transparent;
+			color: #1f1f1f;
+			background: #f2f2f2;
+		}
+	}
 }
 
 
