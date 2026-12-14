@@ -17,4 +17,6 @@ Diagnose before teaching. **Teach** states the idea or shows a worked example. *
 
 These are requirements, not guarantees of model behavior. Change a settled rule only with Jon's agreement and evidence. Test one teaching change against main in a paired run with guards. Follow the [experiment template](experiments/TEMPLATE.md) and [run instructions](README.md#tutor-behaviour-eval). A tutor score is not a learner outcome.
 
+**The ruler never tunes the tutor.** A measure that becomes a target stops measuring (Goodhart). Keep the later unaided check that measures learners, such as the pilot's next-day check, held out. Write fresh cases for each round, including one from a setting the map never mentions. Never use its questions or answers to tune the tutor prompt, the grader or the gold sets. The grader's help-credit gap is the nearest risk: a grader tuned to the ruler would credit what it was shown.
+
 **Not rules:** “Study the miss” and mixing later checks remain candidates. See [research by rule, limits and open questions](research/teaching.md) or the [experiment decisions](experiments/LOG.md) only for the question at hand.
