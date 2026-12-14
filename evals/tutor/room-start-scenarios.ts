@@ -125,7 +125,18 @@ export const roomNumbersScenarios: readonly Scenario[] = [
 	numbersScenario('wrong', 'About 90%, because the test is right 90% of the time.'),
 ];
 
-/** Placed three days ago, so the room's spaced check is due and the conversation opens as a due check. */
+/** An answer in the room from an earlier sitting, at placement's time: a spaced check comes back only to a room the learner studied. */
+async function studied(store: SkillMapStore, conversationId: string, topic: string, roomId: string) {
+	const owner = conversationId.slice(0, conversationId.indexOf(':'));
+	const home = curatedHomeId(owner, topic);
+	const earlier = `${owner}:earlier`;
+	await store.linkMap(earlier, home, roomId);
+	const placement = (await store.checks(home, [owner])).find((check) => check.roomId === roomId);
+	if (!placement) throw new Error(`No placement answer in ${roomId}.`);
+	await store.recordCheck(earlier, { ...placement, kind: 'recall', result: 'correct', submissionId: 'earlier-answer', callId: 'earlier-grade', turn: 0 });
+}
+
+/** Placed and studied three days ago, so the room's spaced check is due and the conversation opens as a due check. */
 const dueAt = () => new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
 
 /** A due room opens on the question Home showed (PR 508), and the learner's first message answers it from
@@ -138,6 +149,7 @@ function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
 		maxTurns: 1,
 		setup: async (store, conversationId) => {
 			await placeAndBegin(store, conversationId, 'base-rates', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' }, 'base-rate', dueAt());
+			await studied(store, conversationId, 'base-rates', 'base-rate');
 			const shown = await conversationOpening(store, conversationId);
 			question = shown && 'move' in shown && shown.move === 'due' ? shown.question : undefined;
 		},
