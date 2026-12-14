@@ -41,10 +41,19 @@ test('readOrCreateSession mints a guest session when none exists', async () => {
 			return Response.json({ userId: 'guest-a', aliases: [], kind: 'guest' });
 		},
 		async () => {
-			assert.deepEqual(await readOrCreateSession(), { userId: 'guest-a', aliases: [], kind: 'guest' });
+			// Minted just now: Home need not ask for this guest's maps (slow-4G audit, 2026-12-14).
+			assert.deepEqual(await readOrCreateSession(), { userId: 'guest-a', aliases: [], kind: 'guest', fresh: true });
 		},
 	);
 	assert.deepEqual(calls, ['GET', 'POST']);
+	// A read that failed is not a refusal: the session the server finds may be an old one, with maps.
+	await withFetch(
+		async (url, init) => init?.method === 'POST' ? Response.json({ userId: 'learner-b', aliases: [], kind: 'guest' })
+			: new Response('busy', { status: 503 }),
+		async () => {
+			assert.deepEqual(await readOrCreateSession(), { userId: 'learner-b', aliases: [], kind: 'guest' });
+		},
+	);
 	await withFetch(
 		async () => new Response('down', { status: 500 }),
 		async () => {

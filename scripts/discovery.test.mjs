@@ -23,9 +23,13 @@ const userId = 'discovery-test';
 const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
-/** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time. */
+/** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time.
+ * `late`: how long the page's script, the session, the library or the map list takes to arrive, as on a slow phone.
+ * `fresh`: the browser holds no session yet, so the first read is refused and Home mints a guest.
+ * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
+ * `asked` lists the requests in the order they left. */
 async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
-	grade = () => ({ json: { mark: 'solid' } }) } = {}) {
+	late = {}, fresh = false, invite, path = '/', scriptFails = false, grade = () => ({ json: { mark: 'solid' } }) } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -40,15 +44,25 @@ async function openApp(t, { motion = false, library = true, remembered = false, 
 	const linked = new Map();
 	if (init) await context.addInitScript(init);
 	if (remembered) await context.addInitScript((key) => localStorage.setItem(key, '1'), appConfig.libraryStorageKey);
+	const asked = [];
+	const wait = (ms = 0) => new Promise((resolve) => { setTimeout(resolve, ms); });
 	await context.route('**/*', async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());
 		if (url.origin !== origin) return route.abort();
+		asked.push(`${request.method()} ${url.pathname}`);
+		if (scriptFails && /^\/assets\/main-[\w-]+\.js$/.test(url.pathname)) return route.abort();
+		if (late.script && /^\/assets\/main-[\w-]+\.js$/.test(url.pathname)) return wait(late.script).then(() => route.continue());
 		if (url.pathname === appConfig.sessionPath) {
 			if (session === 'hangs') return;
-			return route.fulfill({ json: { userId, aliases: [], kind: 'registered', ...(library ? { library: true } : {}) } });
+			await wait(late.session);
+			if (fresh && request.method() === 'GET') return route.fulfill({ status: 401, json: {} });
+			return route.fulfill({ json: { userId, aliases: [], kind: fresh ? 'guest' : 'registered', ...(library ? { library: true } : {}) } });
 		}
+		if (url.pathname === `${appConfig.sessionPath}/invite` && invite === 'hangs') return;
+		if (url.pathname === appConfig.mapsPath && late.maps) return wait(late.maps).then(() => route.fulfill({ json: { maps: [] } }));
 		if (url.pathname === appConfig.libraryPath && library === 'hangs') return;
+		if (url.pathname === appConfig.libraryPath) await wait(late.library);
 		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });
 		if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) return url.pathname.startsWith('/api/') ? route.abort() : route.continue();
 		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
@@ -83,10 +97,27 @@ async function openApp(t, { motion = false, library = true, remembered = false, 
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	t.after(() => assert.deepEqual(errors, []));
-	await page.goto(origin);
+	await page.goto(`${origin}${path}`);
 	if (session === true) await expect(page.locator('#message')).toBeEnabled();
-	return { page, posts, context, origin };
+	return { page, posts, context, origin, asked };
 }
+
+/** Pass as `init`: records whether the plain Home ever showed, and where the stage stood on each frame once the
+ * library showed (offsetTop, so a card's own lift or fade does not count). */
+const watchHome = () => {
+	window.homeSeen = { plain: false, stageTops: [] };
+	const look = () => {
+		const layout = document.querySelector('.conversation-layout');
+		const styled = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() !== '';
+		if (styled && layout && getComputedStyle(layout).visibility === 'visible') {
+			if (document.body.classList.contains('discovery-on')) window.homeSeen.stageTops.push(document.querySelector('.stage').offsetTop);
+			else if (document.querySelector('.intro')?.checkVisibility()) window.homeSeen.plain = true;
+		}
+		requestAnimationFrame(look);
+	};
+	requestAnimationFrame(look);
+};
+const libraryHeading = (page) => page.getByRole('heading', { name: 'Pick one. Socratink asks, you answer.' });
 
 /** Press the card asked for: on a phone, deal through the deck until it is in front. */
 async function openTopic(page, hook) {
@@ -616,6 +647,55 @@ test('a first visit waits on blank paper for the library, and never shows the pl
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
 	// The library never answers, so Home shows as it is once the wait ends.
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
+});
+
+// Slow-4G audit, 2026-12-14: on a slow phone the first visit showed the plain Home and then swapped the whole page
+// for the library (layout shift 0.45), and the library slid 18px up after it showed.
+test('on a slow phone the library lands once: the plain Home never shows first, however late the script', async (t) => {
+	// The wait ended by itself 3 s after the first paint, before a slow phone had run the page's script.
+	const { page } = await openApp(t, { init: watchHome, late: { script: 3_500 } });
+	await expect(libraryHeading(page)).toBeVisible();
+	assert.equal(await page.evaluate(() => window.homeSeen.plain), false, 'the plain Home showed before the library');
+});
+
+test('a page whose script cannot load shows Home at once, not after the wait for the library', async (t) => {
+	const { page } = await openApp(t, { session: 'hangs', scriptFails: true });
+	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible({ timeout: 2_000 });
+});
+
+test('once the session answers, its time limit no longer ends the wait for a library on its way', async (t) => {
+	// The 5 s limit kept running after the session answered, so a desk still on its way at 5 s lost to the plain Home.
+	const { page } = await openApp(t, { init: watchHome, late: { session: 4_500, maps: 1_500 } });
+	await expect(libraryHeading(page)).toBeVisible();
+	assert.equal(await page.evaluate(() => window.homeSeen.plain), false, 'the plain Home showed before the library');
+});
+
+test('the library lands where it stays: Home does not ease its bottom space under it', async (t) => {
+	const { page } = await openApp(t, { init: watchHome, motion: true });
+	await expect(libraryHeading(page)).toBeVisible();
+	await page.waitForTimeout(600);
+	const tops = await page.evaluate(() => window.homeSeen.stageTops);
+	assert.ok(tops.length > 5, `only ${tops.length} frames seen`);
+	assert.equal(Math.max(...tops) - Math.min(...tops), 0, `the library moved after it showed: ${[...new Set(tops)].join(', ')}`);
+});
+
+test('a first visit asks for the library with the session, and a guest minted now waits for no map list', async (t) => {
+	// The library was asked for only after the session, and then waited on the learner's maps: round trips in a row,
+	// about 0.6 s each on a slow phone. The library is the same for every learner, and a new guest owns no maps.
+	const { page, asked } = await openApp(t, { fresh: true, late: { session: 1_000, maps: 1_500 } });
+	await expect(libraryHeading(page)).toBeVisible();
+	const api = asked.filter((line) => line.includes(' /api/') && !line.includes(appConfig.chatAgentPath));
+	const libraryAsked = api.indexOf(`GET ${appConfig.libraryPath}`);
+	assert.ok(libraryAsked !== -1 && libraryAsked < api.indexOf(`POST ${appConfig.sessionPath}`), api.join(', '));
+	assert.ok(!api.includes(`GET ${appConfig.mapsPath}`), `a new guest's Home asked for maps: ${api.join(', ')}`);
+});
+
+test('an invite link does not hold Home: the library lands while the claim is still on its way', async (t) => {
+	// Pilot learners open invite links (/?invite=<code>), and Home waited for the claim: one more round trip, and a
+	// claim that never answered kept the library away for good.
+	const { page, asked } = await openApp(t, { invite: 'hangs', path: '/?invite=pilot-a1b2c3' });
+	await expect(libraryHeading(page)).toBeVisible();
+	assert.ok(asked.includes(`POST ${appConfig.sessionPath}/invite`), 'the invite is still claimed');
 });
 
 test('with curated maps off, the browser remembers it, so the next visit shows Home at once', async (t) => {

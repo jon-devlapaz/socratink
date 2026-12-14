@@ -915,6 +915,8 @@ function createServices(origin, session) {
 				const signIn = fixture.mode === 'guest-limit' || fixture.signIn === true;
 				return json({ google: signIn, github: signIn });
 			}
+			// The page asks for the library as its script starts; this server keeps none, as one without it answers.
+			if (url.pathname === appConfig.libraryPath) return json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
 			if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) throw new Error(`Unexpected API request: ${url.pathname}`);
 			if (url.pathname.endsWith('/abort')) {
 				fixture.aborts += 1;
