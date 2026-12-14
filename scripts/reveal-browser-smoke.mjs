@@ -190,7 +190,7 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 		const notSent = page.locator('#active-turn .request-state.not-admitted');
 		await notSent.getByText('Not sent', { exact: true }).waitFor();
 		assert.ok((await notSent.innerText()).includes('Sign in to continue this conversation.'));
-		await expect(notSent.getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+		await expect(notSent.getByRole('button', { name: 'Try again', exact: true })).toBeEnabled();
 		assert.equal(await supplied.locator('.reveal-mark').innerText(), 'Full answer from Socratink');
 		await page.reload();
 		await supplied.waitFor();

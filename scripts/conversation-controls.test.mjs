@@ -67,6 +67,8 @@ describe('chatTurnErrorMessage', () => {
 	for (const [name, error, expected] of [
 		['provider error', new Error('provider rejected'), 'provider rejected'],
 		['nested setup error', new ChatApiError(503, { error: { type: 'inference_unconfigured', message: 'ignored' } }), setupMessage],
+		// A status code never reaches the learner (copy audit, 2026-12-14); the error keeps it in `status`.
+		['a refused request with no message', new ChatApiError(502, '<html>Bad gateway</html>'), 'Check your connection and try again.'],
 		['flat setup error', { body: { type: 'inference_unconfigured' } }, setupMessage],
 		['a failed turn with a detail', new ChatTurnError({ submissionId: '13', failure: 'failed', error: 'The model request could not complete.' }), 'The model request could not complete.'],
 		['a failed turn without a detail', new ChatTurnError({ submissionId: '13', failure: 'failed' }), 'The reply could not finish.'],

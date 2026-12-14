@@ -343,12 +343,10 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 .turn-label {
 	flex: 0 0 auto;
-	color: var(--muted);
-	font-size: 0.69rem;
+	color: var(--ink);
+	font-size: calc(0.98rem * var(--type-scale));
 	font-family: var(--font-sans);
 	font-weight: 500;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
 }
 
 .turn > p {

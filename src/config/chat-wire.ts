@@ -55,7 +55,7 @@ export class ChatApiError extends Error {
 	readonly body: unknown;
 	constructor(status: number, body: unknown) {
 		const envelope = typeof body === 'object' && body !== null && 'error' in body ? (body as { error?: { message?: unknown } }).error : undefined;
-		super(typeof envelope?.message === 'string' ? envelope.message : `Request failed with status ${status}.`);
+		super(typeof envelope?.message === 'string' ? envelope.message : 'Check your connection and try again.');
 		this.name = 'ChatApiError';
 		this.status = status;
 		this.body = body;

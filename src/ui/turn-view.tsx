@@ -114,7 +114,7 @@ export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTu
 	// Stop takes the Send key's place while the reply runs (the composer is locked then), so it sits where the
 	// learner's thumb already is.
 	const stop = <Button size="icon" className="composer-stop" type="button" disabled={cancelDisabled}
-		aria-label={cancelDisabled ? 'Canceling' : 'Cancel'} onClick={onCancel}>
+		aria-label={cancelDisabled ? 'Stopping…' : 'Stop reply'} onClick={onCancel}>
 		<svg className="composer-stop-icon" viewBox="0 0 16 16" aria-hidden="true">
 			<rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" />
 		</svg>

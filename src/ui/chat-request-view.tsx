@@ -41,9 +41,9 @@ export function focusAfterRequestStatePaint(
 type ActionState = Extract<ChatRequestState, { kind: 'recovery' | 'terminal' }>;
 
 const outcomeLabel = {
-	aborted: 'Canceled',
+	aborted: 'Stopped',
 	'not-admitted': 'Not sent',
-	failed: 'Socratink couldn’t reply',
+	failed: 'Socratink could not reply',
 } satisfies Record<Extract<ActionState, { kind: 'terminal' }>['outcome'], string>;
 
 export function RequestStateTurn({ state, onAction }: { state: ActionState; onAction: () => void }) {
@@ -51,12 +51,12 @@ export function RequestStateTurn({ state, onAction }: { state: ActionState; onAc
 	const outcome = state.kind === 'terminal' ? state.outcome : 'recovery';
 	return (
 		<div className={`turn request-state ${outcome}`} role="status" aria-live="polite">
-			<span className="turn-label">{state.kind === 'terminal' ? outcomeLabel[state.outcome] : 'Outcome unknown'}</span>
+			<span className="turn-label">{state.kind === 'terminal' ? outcomeLabel[state.outcome] : 'Connection lost'}</span>
 			<p>{state.detail}</p>
 			<div className="request-actions">
 				<Button type="button" variant="outline" className="request-action" disabled={attempt === state}
 					onClick={() => { setAttempt(state); onAction(); }}>
-					{state.kind === 'terminal' ? 'Retry' : 'Recheck'}
+					{state.kind === 'terminal' ? 'Try again' : 'Reconnect'}
 				</Button>
 			</div>
 		</div>

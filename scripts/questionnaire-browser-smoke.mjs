@@ -297,7 +297,7 @@ async function verifyHelpOrigin(browser, origin, session) {
 					await form.getByLabel('Your reason').fill('Still thinking about the first choice.');
 				}
 				await form.getByRole('button', { name: button, exact: true }).click();
-				const retry = page.getByRole('button', { name: 'Retry', exact: true });
+				const retry = page.getByRole('button', { name: 'Try again', exact: true });
 				await retry.waitFor();
 				if (edit) await page.locator('#message').fill(edit);
 				await retry.click();
