@@ -268,7 +268,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			for (let step = 0; step < 6 && !(await history.evaluate((node) => node === document.activeElement)); step += 1) {
 				await page.keyboard.press('Shift+Tab');
 			}
-			await assertFocusCue(history, icon, iconBefore, 'rule');
+			await assertFocusCue(history, icon, iconBefore, 'ring');
 
 			fixture.mode = 'guest-limit';
 			await page.goto(origin);
