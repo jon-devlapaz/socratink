@@ -1,5 +1,6 @@
 import type { Hono } from 'hono';
 import { userIdFromConversationId } from '../config/session.ts';
+import { curatedAtHome } from '../learning/curated-maps.ts';
 import { journalView } from '../learning/journal-view.ts';
 import { mapView } from '../learning/skill-map-view.ts';
 import { learnerWordsFromHistory } from '../ui/chat-turns.ts';
@@ -25,10 +26,13 @@ export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, e
 		const owners = mapOwners(owner, home);
 		const map = await store.latestMap(home, owners);
 		if (!map) return c.json({ journal: null });
-		const [checks, conversations] = await Promise.all([store.mapChecks(home, owners), store.mapConversations(home, owners)]);
+		const [checks, conversations, name] = await Promise.all([store.mapChecks(home, owners), store.mapConversations(home, owners),
+			store.mapName(home, owners)]);
+		// The name the shelf and the map page show: the learner's own, else the library topic, else the map's goal.
+		const title = name?.title ?? curatedAtHome(home)?.topic;
 		const words = (await Promise.all(conversations.map(async (conversation, index) =>
 			learnerWordsFromHistory(project(conversation, await engine.snapshot(conversation)))
 				.map((each) => ({ ...each, submissionId: mapSubmissionId(conversations, index, each.submissionId) }))))).flat();
-		return c.json({ journal: journalView(mapView(map, checks), checks, words, now()) });
+		return c.json({ journal: journalView({ ...mapView(map, checks), ...(title && { title }) }, checks, words, now()) });
 	});
 }
