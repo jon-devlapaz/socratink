@@ -83,7 +83,7 @@ export function findProblems(file, text) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-	const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src/ui/*.css', 'src/ui/**/*.css', ':(exclude)src/ui/components/liquid-glass'], { encoding: 'utf8' })
+	const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', 'src/ui/*.css', 'src/ui/**/*.css'], { encoding: 'utf8' })
 		.split('\0').filter((file) => file && existsSync(file));
 	const problems = [...new Set(files)].flatMap((file) => findProblems(file, readFileSync(file, 'utf8')));
 	if (problems.length) {

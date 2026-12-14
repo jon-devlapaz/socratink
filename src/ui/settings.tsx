@@ -1,9 +1,7 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { useGlassOk } from '@/components/ui/glass-ok';
 
-const GlassLens = lazy(() => import('@/components/liquid-glass/glass-lens').then((m) => ({ default: m.GlassLens })));
 import type { mountSoundCues } from './sound-cues.ts';
 import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
 import { appearancePicks, chosenAppearance, setAppearance, type AppearancePick } from './theme.ts';
@@ -171,9 +169,6 @@ function Segmented<Option extends string>({ id, labelledBy, options, captions, v
 }) {
 	const group = useRef<HTMLDivElement>(null);
 	const moved = useRef(false);
-	// With GPU glass, the pick is an ink lens that travels to the new pick (vendored Liquid Glass UI);
-	// without it, or with reduced motion, the CSS thumb below stays.
-	const glass = useGlassOk() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 	useLayoutEffect(() => {
 		const element = group.current;
 		if (!element) return;
@@ -191,13 +186,10 @@ function Segmented<Option extends string>({ id, labelledBy, options, captions, v
 		return () => watcher.disconnect();
 	}, [value]);
 	return (
-		<div ref={group} className="segmented" id={id} role="radiogroup" aria-labelledby={labelledBy}
-			data-glass-host={glass ? '' : undefined}>
-			{glass && <Suspense fallback={null}><GlassLens value={value} /></Suspense>}
+		<div ref={group} className="segmented" id={id} role="radiogroup" aria-labelledby={labelledBy}>
 			{options.map((option) => (
 				<button key={option} type="button" role="radio" aria-checked={option === value}
 					onClick={(event) => { moved.current = true; onPick(option, event.currentTarget); }}>
-					{glass && option === value && <span aria-hidden="true" data-glass-highlight="" className="segmented-lens" />}
 					<span className="segmented-caption">{captions[option]}</span>
 				</button>
 			))}

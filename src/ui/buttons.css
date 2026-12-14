@@ -9,7 +9,7 @@
 	--key-h: 2.5rem;
 	--key-h-sm: 2.25rem;
 	--key-radius: var(--radius-pill);
-	--key-travel: 2px;
+	--key-travel: 4px;
 	--key-font: 0.9375rem;
 	--card-face: var(--paper);
 	--card-line: color-mix(in srgb, var(--ink) 22%, transparent);
@@ -23,9 +23,12 @@
 	--key-down-face: var(--paper-2);
 	--pencil-line: color-mix(in srgb, var(--ink) 30%, transparent);
 	--key-red: #b8443a;
-	--key-rest: 0 2px 0 var(--card-under), 0 3px 0 var(--card-under-line), 0 9px 12px -8px var(--key-cast);
-	--key-lift: 0 3px 0 var(--card-under), 0 4px 0 var(--card-under-line), 0 13px 16px -10px var(--key-cast);
-	--key-down: 0 0 0 var(--card-under), 0 1px 0 var(--card-under-line), 0 2px 3px -2px var(--key-cast);
+	/* Ring and sheet (Jon 2026-12-14, the AWS ad he loved): a fine ring inside the face, a paper gap around it,
+	 * and a solid sheet under it that the key goes down onto. Each kind sets its face, ring and sheet. */
+	--key-face: var(--card-face);
+	--key-ring: color-mix(in srgb, var(--ink) 35%, transparent);
+	--key-sheet: var(--ink);
+	--key-surface: var(--paper);
 }
 
 /* Dark: the card is a little lighter than the desk; ink turns to the light paper, so the forward action stays crisp. */
@@ -59,6 +62,59 @@
 		--key-h: 2.75rem;
 		--key-h-sm: 2.75rem;
 	}
+}
+
+/* The paper gap around a key takes the colour of what the key sits on. */
+.maps-ready,
+.journal-share {
+	--key-surface: var(--paper-2);
+}
+
+#settings-dialog {
+	--key-surface: var(--sheet);
+}
+
+/* The shadows are set on each key, so a key's own face, ring and sheet colours reach them. */
+:where(
+	.turn-hint,
+	.discovery-primary,
+	.discovery-quiet,
+	.gauntlet-voice,
+	#history-start,
+	#skill-map-practice,
+	.journal-try,
+	.questionnaire-button,
+	.questionnaire-choices > button,
+	.request-action,
+	#history-close,
+	#skill-map-close,
+	#journal-close,
+	.skill-map-retry,
+	#history-retry,
+	#maps-close,
+	#maps-retry,
+	.maps-action,
+	.journal-share-actions a,
+	.maps-manage,
+	.maps-primary,
+	#settings-close,
+	.settings-account,
+	.feedback-actions button,
+	.start-over-actions button,
+	.login-oauth-btn,
+	.intro-starter,
+	.jump-latest,
+	.code-block-copy,
+	.dictation-toggle:not([hidden]),
+	.gauntlet-button,
+	.composer-send .composer-stop,
+	.composer-send button[type='submit'],
+	.menu-orbs > a > svg,
+	.menu-orbs > button > svg
+) {
+	--key-rest: inset 0 0 0 2.5px var(--key-face), inset 0 0 0 3.7px var(--key-ring), 0 0 0 2.5px var(--key-surface), 0 6px 0 0 var(--key-sheet);
+	--key-lift: inset 0 0 0 2.5px var(--key-face), inset 0 0 0 3.7px var(--key-ring), 0 0 0 2.5px var(--key-surface), 0 7px 0 0 var(--key-sheet);
+	--key-down: inset 0 0 0 2.5px var(--key-face), inset 0 0 0 3.7px var(--key-ring), 0 0 0 2.5px var(--key-surface), 0 2px 0 0 var(--key-sheet);
 }
 
 /* Shape shared by every kind: a card key. */
@@ -161,6 +217,9 @@
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'] {
+	--key-face: var(--ink-face);
+	--key-ring: color-mix(in srgb, var(--ink-label) 80%, transparent);
+	--key-sheet: var(--ink-face);
 	border-color: var(--ink-face);
 	color: var(--ink-label);
 	background: var(--ink-face);
@@ -188,8 +247,10 @@
 	.jump-latest,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy {
+	--key-ring: color-mix(in srgb, var(--ink) 18%, transparent);
+	--key-sheet: color-mix(in srgb, var(--ink) 35%, var(--key-surface));
 	padding-inline: 1.125rem;
-	border-color: var(--card-line);
+	border-color: color-mix(in srgb, var(--ink) 45%, transparent);
 	color: var(--ink);
 	background: var(--card-face);
 	box-shadow: var(--key-rest);
@@ -554,7 +615,9 @@
 /* Menu orbs: the glyph sits on a small card. */
 .menu-orbs > a > svg,
 .menu-orbs > button > svg {
-	border: 1px solid var(--card-line);
+	--key-ring: color-mix(in srgb, var(--ink) 18%, transparent);
+	--key-sheet: color-mix(in srgb, var(--ink) 35%, var(--key-surface));
+	border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
 	border-radius: var(--key-radius);
 	background: var(--card-face);
 	box-shadow: var(--key-rest);
@@ -618,29 +681,18 @@
 	}
 }
 
-/* Liquid glass (2026-12-10): a key with a face draws a glass body over its own fill (components/ui/button.tsx).
- * Once the glass draws, it owns the press (it swells and bends), so the card no longer travels. */
-[data-glass-host][data-glass-ready] {
-	translate: none !important;
-}
-
-/* The glass canvas is a little larger than its key, for the swell. Clip past that margin so it never widens
- * the key's own scroll box or the page. */
-[data-glass-host] {
-	overflow: clip;
-	overflow-clip-margin: 16px;
-}
-
 /* The liquid ink key (ink-key.tsx, ink-pool.ts): one pool of ink, the arrow inside, no glass. A 44px target
  * around 36px of ink, at its own width. The face is flat ink until the pool's first frame is drawn (the same
  * frame), and stays flat without WebGL. The pool canvas reaches 6px past the face for the seep. */
 .ink-key {
 	position: relative;
+	isolation: isolate;
 	display: inline-flex;
 	align-self: flex-start;
 	align-items: center;
 	max-width: 100%;
 	min-height: 44px;
+	margin-bottom: 6px;
 	padding: 0;
 	border: 0;
 	background: none;
@@ -658,16 +710,66 @@
 	cursor: default;
 }
 
+/* Ring and sheet, as every key: the sheet under the pool, a paper gap around the face, a fine paper ring inside. */
+.ink-key::before,
+.ink-key::after {
+	content: "";
+	position: absolute;
+	inset-inline: 0;
+	top: calc(50% - 18px);
+	height: 36px;
+	border-radius: var(--radius-pill);
+	pointer-events: none;
+}
+
+.ink-key::before {
+	z-index: -2;
+	translate: 0 6px;
+	background: var(--ink);
+	box-shadow: 0 0 0 2.5px var(--paper);
+}
+
+.ink-key::after {
+	z-index: -1;
+	background: var(--paper);
+	box-shadow: 0 0 0 2.5px var(--paper);
+	transition: translate 100ms var(--ease-out);
+}
+
 .ink-key-pool {
 	position: absolute;
 	left: -6px;
 	top: 50%;
 	translate: 0 -50%;
 	pointer-events: none;
+	transition: translate 100ms var(--ease-out);
+}
+
+.ink-key-body::after {
+	content: "";
+	position: absolute;
+	inset: 3px;
+	border: 1.2px solid color-mix(in srgb, var(--paper) 80%, transparent);
+	border-radius: var(--radius-pill);
+	pointer-events: none;
+}
+
+/* Press, and while it opens: the face goes down onto the sheet and stays there. */
+.ink-key:active:not([aria-disabled])::after,
+.ink-key:not([data-state="idle"], [data-state="failed"])::after,
+.ink-key:active:not([aria-disabled]) .ink-key-body,
+.ink-key:not([data-state="idle"], [data-state="failed"]) .ink-key-body {
+	translate: 0 4px;
+}
+
+.ink-key:active:not([aria-disabled]) .ink-key-pool,
+.ink-key:not([data-state="idle"], [data-state="failed"]) .ink-key-pool {
+	translate: 0 calc(-50% + 4px);
 }
 
 .ink-key-body {
 	position: relative;
+	transition: translate 100ms var(--ease-out);
 	display: inline-flex;
 	align-items: center;
 	gap: 0.625rem;
@@ -707,7 +809,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.ink-key-arrow {
+	.ink-key-arrow,
+	.ink-key::after,
+	.ink-key-pool,
+	.ink-key-body {
 		transition: none;
 	}
 }
