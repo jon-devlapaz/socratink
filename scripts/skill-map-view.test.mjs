@@ -215,6 +215,8 @@ test('POST :id/map/link starts a new conversation on a room of the learner\'s ma
 		assert.equal(await get(practice), null, 'before the link the new conversation has no map');
 		const linked = await link(practice, { from: home, roomId: 'call-stack' });
 		assert.equal(linked.status, 200);
+		assert.equal((await link(practice, { from: home, roomId: 'call-stack' })).status, 200,
+			'the same link again is a success: a slow request sent twice still opens the room (Home desk, prod 2026-12-14)');
 		assert.equal((await link(practice, { from: home, roomId: 'base-case' })).status, 409, 'a conversation keeps its first link');
 		const view = await get(practice);
 		assert.equal(view.goal, 'Write recursive functions');
