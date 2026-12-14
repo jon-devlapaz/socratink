@@ -94,6 +94,10 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		following = true;
 		const anchor = stepStart();
 		if (!anchor) {
+			// A room's opening before the first answer has no turn yet, and its question comes last. Taller than the
+			// view (Safari on an iPhone), it keeps its title and lesson in view, and Latest says the question is below
+			// (expensive audit 1b, Jon's pick, 2026-12-14).
+			if (activeTurn.querySelector(':scope > .room-opening') && canScroll() && !atLiveEdge()) following = false;
 			syncChrome();
 			return;
 		}
