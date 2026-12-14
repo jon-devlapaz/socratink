@@ -555,7 +555,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await page.getByRole('button', { name: 'History' }).click();
 				await page.locator('#history-dialog[data-state=open]').waitFor();
 				// History loads from the server each time it opens.
-				await page.getByText('Loading…', { exact: true }).waitFor({ state: 'hidden' });
+				await page.getByText('Loading your conversations…', { exact: true }).waitFor({ state: 'hidden' });
 			};
 			await ready();
 			await page.locator('#menu-trigger').click();

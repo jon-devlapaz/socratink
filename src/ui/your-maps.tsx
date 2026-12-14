@@ -80,7 +80,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 			<div className="maps-news-row">
 				<p id="maps-news" className="maps-news" role="status">{news}</p>
 			</div>
-			{state.kind === 'loading' && <p id="maps-status" role="status">Loading…</p>}
+			{state.kind === 'loading' && <p id="maps-status" role="status">Loading your maps…</p>}
 			{state.kind === 'error' && (
 				<>
 					<p id="maps-status" role="status">Your maps could not load. Check your connection and try again.</p>
@@ -94,7 +94,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 				<div id="maps-page">
 					<Shelf parts={parts} library={library.length > 0} heading={heading} busy={busy} onOpen={onSelect}
 						onEntry={(id) => { if (!onLibrary(id)) setNews(conversationSwitchGuidance); }}
-						onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back on your shelf.`)} />
+						onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back in Your maps.`)} />
 				</div>
 			)}
 		</div>
@@ -111,7 +111,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 	const empty = parts.active.length === 0;
 	return (
 		<>
-			<h3 ref={heading} tabIndex={-1} className="maps-sr-only">Shelf</h3>
+			<h3 ref={heading} tabIndex={-1} className="maps-sr-only">In use</h3>
 			<DialogDescription id={empty ? 'maps-empty' : undefined} className="history-note">
 				{!empty ? 'Choose a map to open it.'
 					: parts.archived.length ? 'Every map is archived. Restore one below to use it again.'
@@ -133,7 +133,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 			)}
 			{!empty && (
 				<section className="maps-section" aria-labelledby="maps-shelf-title">
-					<h3 id="maps-shelf-title" className="maps-kicker">On your shelf</h3>
+					<h3 id="maps-shelf-title" className="maps-kicker">In use</h3>
 					<ol id="maps-list" aria-label="Your maps">
 						{parts.active.map((map) => (
 							<li key={map.id} data-map={map.id}>

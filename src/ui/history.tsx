@@ -92,7 +92,7 @@ function HistoryList({
 			</DialogDescription>
 			{state.kind === 'loading' && (
 				<p id="history-status" role="status">
-					Loading…
+					Loading your conversations…
 				</p>
 			)}
 			{state.kind === 'error' && (

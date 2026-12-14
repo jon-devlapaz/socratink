@@ -135,7 +135,7 @@ test('the map page renames and archives its own map, and Archive can be taken ba
 	// Focus goes to the next thing to press, not to the page: Undo, then back to the map's tools.
 	await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect(news).toHaveText('Recursion for my exam is back on your shelf.');
+	await expect(news).toHaveText('Recursion for my exam is back in Your maps.');
 	await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
 	await expect(manage).toBeFocused();
 	assert.deepEqual(patches, [

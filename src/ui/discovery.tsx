@@ -450,7 +450,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
-					<InkKey pendingLabel="Opening" successLabel="Open"
+					<InkKey pendingLabel="Opening…" successLabel="Opened"
 						onAction={async () => {
 							setBegin('starting');
 							const opened = await onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said, use.trim() || undefined);

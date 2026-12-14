@@ -23,7 +23,7 @@ test('the room that has waited longest is the top card, asked as a question, wit
 		map('Recursion', { due: [due('Base case', '2026-12-08T12:00:00.000Z', 'Name the case where a recursion stops')], lastActiveAt: '2026-12-10T00:00:00.000Z' }),
 		map('Base rates', { due: [due('Counts', '2026-12-11T12:00:00.000Z'), due('Hit rate', '2026-12-12T12:00:00.000Z'), due('Odds', '2026-12-12T13:00:00.000Z')] }),
 	]);
-	assert.equal(document.querySelector('h1').textContent, 'Ready to check.', 'no count in the heading');
+	assert.equal(document.querySelector('h1').textContent, 'Ready to check', 'no count in the heading');
 	assert.equal(document.querySelector('.home-desk-eyebrow').textContent, 'Recursion · Ready since Tuesday');
 	assert.equal(document.querySelector('.home-desk-room').textContent, 'Base case');
 	// The room opens on this same question (due-check.ts), so Home's promise holds (PR 507 review, Dec 13).
@@ -50,7 +50,7 @@ test('nothing due: the latest map with a room open leads, with one key into that
 		map('Older', { lastActiveAt: '2026-12-01T00:00:00.000Z', next }),
 		map('Waiting', { lastActiveAt: '2026-12-12T00:00:00.000Z', nextCheckAt: '2026-12-14T12:00:00.000Z' }),
 	]);
-	assert.equal(document.querySelector('h1').textContent, 'Pick up where you left off.');
+	assert.equal(document.querySelector('h1').textContent, 'Pick up where you left off');
 	assert.equal(document.querySelector('.home-desk-eyebrow').textContent, 'Older · 2 rooms');
 	assert.equal(document.querySelector('.home-desk-room').textContent, 'Call stack');
 	assert.equal(document.querySelector('.home-desk-question').textContent, 'Can you trace the calls a recursion makes?');
@@ -63,7 +63,7 @@ test('nothing due: the latest map with a room open leads, with one key into that
 
 test('nothing due and no room open: the card says when the next check opens, or that the map is cleared', () => {
 	const waiting = render([map('Waiting', { nextCheckAt: '2026-12-14T12:00:00.000Z' })]);
-	assert.equal(waiting.querySelector('h1').textContent, 'Nothing to do right now.');
+	assert.equal(waiting.querySelector('h1').textContent, 'Nothing to check right now');
 	assert.equal(waiting.querySelector('.home-desk-question').textContent, 'Your next check opens tomorrow.');
 	assert.equal(waiting.querySelector('.home-desk-action').textContent, 'Open the map');
 	assert.equal(render([map('Done', { cleared: 2 })]).querySelector('.home-desk-question').textContent, 'Every room on this map is cleared.');

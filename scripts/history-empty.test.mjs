@@ -91,7 +91,7 @@ test('History through the production caller and chat surface', async (t) => {
 						assert.notEqual(query('#history-dialog h2').textContent, 'No conversations yet');
 						assert.equal(query('#history-guest'), null);
 						if (scenario === 'loading') {
-							assert.match(query('#history-status').textContent, /Loading/);
+							assert.equal(query('#history-status').textContent.trim(), 'Loading your conversations…');
 							await act(async () => resolveList(Response.json({ conversations: [] })));
 							await settle();
 							assertEmpty(query('#history-dialog'));

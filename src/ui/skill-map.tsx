@@ -122,7 +122,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
 				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
 					? 'Your map appears after Socratink learns where you stand.'
-					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
+					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading your map…'}
 			</DialogDescription>
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
@@ -160,7 +160,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 					<p id="skill-map-news" className="maps-news" role="status">{news}</p>
 					{undo && map?.id && (
 						<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
-							onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back on your shelf.`, false, 'skill-map-tools')}>
+							onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back in Your maps.`, false, 'skill-map-tools')}>
 							Undo
 						</Button>
 					)}

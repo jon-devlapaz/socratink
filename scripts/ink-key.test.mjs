@@ -18,26 +18,26 @@ function mount(t, onAction) {
 		delete globalThis.document;
 		delete globalThis.IS_REACT_ACT_ENVIRONMENT;
 	});
-	act(() => root.render(createElement(InkKey, { pendingLabel: 'Opening', successLabel: 'Open', onAction }, 'Start the check')));
+	act(() => root.render(createElement(InkKey, { pendingLabel: 'Opening…', successLabel: 'Opened', onAction }, 'Start the check')));
 	const key = window.document.querySelector('button.ink-key');
 	const seen = () => key.querySelector('.ink-key-label').textContent;
 	const said = () => key.querySelector('[role=status]').textContent;
 	return { key, seen, said };
 }
 
-test('a press runs the action once, says Opening, then Open, and keeps its name', async (t) => {
+test('a press runs the action once, says Opening…, then Opened, and keeps its name', async (t) => {
 	let calls = 0, finish;
 	const { key, seen, said } = mount(t, () => { calls += 1; return new Promise((done) => { finish = done; }); });
 	assert.equal(seen(), 'Start the check');
 	assert.equal(key.hasAttribute('data-ink-ready'), false, 'no WebGL: the key stays flat ink');
 	await act(async () => { key.click(); });
-	assert.equal(seen(), 'Opening');
-	assert.equal(said(), 'Opening');
+	assert.equal(seen(), 'Opening…');
+	assert.equal(said(), 'Opening…');
 	assert.equal(key.getAttribute('aria-busy'), 'true');
 	await act(async () => { key.click(); });
 	assert.equal(calls, 1, 'a second press while it opens does not run the action again');
 	await act(async () => { finish(); });
-	assert.equal(seen(), 'Open');
+	assert.equal(seen(), 'Opened');
 	assert.equal(key.getAttribute('aria-busy'), 'false');
 	assert.match(key.textContent, /Start the check/, 'the name a screen reader hears stays the same');
 });
@@ -51,5 +51,5 @@ test('a failed action says Try again, and the next press tries again', async (t)
 	assert.equal(key.hasAttribute('aria-disabled'), false);
 	await act(async () => { key.click(); });
 	assert.equal(calls, 2);
-	assert.equal(seen(), 'Open');
+	assert.equal(seen(), 'Opened');
 });

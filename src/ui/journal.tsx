@@ -56,7 +56,7 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 				<Button id="journal-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
 			</div>
 			<DialogDescription className="skill-map-note" id="journal-summary">
-				{state.kind === 'loading' ? 'Loading…'
+				{state.kind === 'loading' ? 'Loading your words…'
 					: state.kind === 'error' ? 'Your words could not load. Check your connection and try again.'
 						: state.kind === 'none' || empty ? 'What you write appears here, room by room, once Socratink has drawn your map.'
 							: one ? `Your words in this room, on your map for ${journal!.title}.` : `Everything you wrote on your map for ${journal!.title}, room by room.`}
