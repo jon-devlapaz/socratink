@@ -13,9 +13,9 @@ test('a perfect judge meets the whole keep rule: code or Jev clears every false 
 	const scores = score(rows, await askJev(rows, decide, 1));
 	const pick = (decision: string, mode: string) => scores.find((s) => s.decision === decision && s.mode === mode)!;
 	const today = pick('code today', 'G-miss'), candidate = pick('code or Jev', 'G-miss');
-	assert.deepEqual([today.falseIndependent, today.helpedCases, today.falseAssisted, today.ownCases], [[1, 2, 3, 4, 6, 15], 9, [14], 4]);
+	assert.deepEqual([today.falseIndependent, today.helpedCases, today.falseAssisted, today.ownCases], [[1, 2, 6, 15], 9, [10, 14], 4]);
 	assert.deepEqual(candidate.falseIndependent, []);
-	assert.deepEqual(candidate.falseAssisted, today.falseAssisted, 'case 14 is inherited from code, and nothing new');
+	assert.deepEqual(candidate.falseAssisted, today.falseAssisted, 'cases 10 (a long confirmation, unsure counts as helped) and 14 are inherited from code, and nothing new');
 	assert.deepEqual(pick('Jev alone', 'G-miss').falseAssisted, []);
 });
 
