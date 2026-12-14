@@ -44,7 +44,7 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 				<span className="map-rail-rooms" aria-hidden="true">
 					{rooms.map((room) => (
 						<span key={room.id} className="map-rail-room" data-room={room.state} data-here={room.here || undefined}
-							data-checked={(room.visited && room.state !== 'cleared') || undefined}>
+							data-goal={room.goal || undefined} data-checked={(room.visited && room.state !== 'cleared') || undefined}>
 							<span className="skill-map-node">{room.helped && <span className="skill-map-help" />}</span>
 							{/* The goal is the title above, and an unexplored room has no name yet: marks only. */}
 							{!room.goal && room.title && (
@@ -65,7 +65,7 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 				</span>
 				<span className="map-strip-pips" aria-hidden="true">
 					{[...rooms].reverse().map((room) => (
-						<span key={room.id} data-room={room.state} data-here={room.here || undefined}
+						<span key={room.id} data-room={room.state} data-here={room.here || undefined} data-goal={room.goal || undefined}
 							data-checked={(room.visited && room.state !== 'cleared') || undefined} />
 					))}
 				</span>

@@ -84,6 +84,8 @@ async function start() {
 	const conversation = `${user.userId}:gauntlet`;
 	const form = $<HTMLFormElement>('answer');
 	const input = $<HTMLTextAreaElement>('message');
+	const send = $<HTMLButtonElement>('send');
+	const lockAnswer = (locked: boolean) => { input.readOnly = locked; send.disabled = locked; };
 	const toggle = $<HTMLButtonElement>('dictation-toggle');
 	const dictation = mountDictation({ input, toggle, status: $('dictation-status'), onSendRequested: () => form.requestSubmit() });
 	let carry = loadCarry(key);
@@ -215,7 +217,9 @@ async function start() {
 		busy = true;
 		dictation.stopForReview();
 		dictation.setEnabled(false);
-		show('answer', false);
+		// The answer stays in view, as sent, while it is checked; the field lets go of focus as it did when it hid.
+		lockAnswer(true);
+		input.blur();
 		const box = $('result');
 		const checking = document.createElement('p');
 		checking.className = 'gauntlet-small gauntlet-checking';
@@ -228,13 +232,14 @@ async function start() {
 			body: JSON.stringify({ topic, listener, again: run.retry, answer: text }),
 		}).then((response) => response.ok ? response.json() as Promise<{ grade?: PointGrade }> : {}).catch(() => ({}));
 		busy = false;
+		lockAnswer(false);
 		if (!grade.grade) {
 			checking.classList.remove('gauntlet-checking');
 			checking.textContent = 'This answer could not be checked. Nothing changed. Try again.';
-			show('answer', true);
 			dictation.setEnabled(true);
 			return;
 		}
+		show('answer', false);
 		answer(grade.grade);
 	});
 	input.addEventListener('keydown', (event) => {

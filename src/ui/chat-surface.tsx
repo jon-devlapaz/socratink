@@ -108,7 +108,7 @@ export function mountChatSurface(options: Readonly<{
 		storageNotice.textContent = 'Reloading this page could lose your place in this chat. You can keep chatting in this tab.';
 	}
 	const draft = mountChatDraft(input, conversation.id);
-	// A conversation begun at a room ("Begin with") opens on that room. Code wrote the opening, so the
+	// A conversation begun at a room ("Start with") opens on that room. Code wrote the opening, so the
 	// room shows at once and its question as soon as the server answers; nothing is sent for the learner.
 	// The server is the source: any conversation linked to a curated room has an opening, in any browser.
 	// The local mark only lets the room show before the server answers.
@@ -316,7 +316,9 @@ export function mountChatSurface(options: Readonly<{
 					}}
 				/>;
 			});
-			if (opensRoom) visibleTurns = <>{openingView}{visibleTurns}</>;
+			// One shape with or without the opening, so the learner's words keep their node when the first reply moves
+			// the opening to Earlier steps, and glide from where they stood (transcript-scroll.ts).
+			visibleTurns = <>{opensRoom && openingView}{visibleTurns}</>;
 			renderTranscript();
 			syncTrail();
 			if (kind === 'new-turn' || kind === 'hold') hasEntered = true;
@@ -335,7 +337,7 @@ export function mountChatSurface(options: Readonly<{
 
 		switch (kind) {
 			case 'hold':
-				await transcript.hold(render, landing);
+				await transcript.hold(render, landing, dealReply && hasEntered);
 				return;
 			case 'new-turn':
 				await render();

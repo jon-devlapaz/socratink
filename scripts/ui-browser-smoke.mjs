@@ -268,7 +268,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			for (let step = 0; step < 6 && !(await history.evaluate((node) => node === document.activeElement)); step += 1) {
 				await page.keyboard.press('Shift+Tab');
 			}
-			await assertFocusCue(history, icon, iconBefore, 'rule');
+			await assertFocusCue(history, icon, iconBefore, 'ring');
 
 			fixture.mode = 'guest-limit';
 			await page.goto(origin);
@@ -555,7 +555,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await page.getByRole('button', { name: 'History' }).click();
 				await page.locator('#history-dialog[data-state=open]').waitFor();
 				// History loads from the server each time it opens.
-				await page.getByText('Loading…', { exact: true }).waitFor({ state: 'hidden' });
+				await page.getByText('Loading your conversations…', { exact: true }).waitFor({ state: 'hidden' });
 			};
 			await ready();
 			await page.locator('#menu-trigger').click();
@@ -676,7 +676,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		assert.equal(await page.locator('#history-trigger').isDisabled(), true);
 		assert.equal(await page.locator('#start-over').isDisabled(), true);
 		await page.keyboard.press('Escape');
-		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+		await page.getByRole('button', { name: 'Stop reply', exact: true }).click();
 		await page.getByText('You stopped this reply.', { exact: true }).waitFor();
 		await page.locator('#menu-trigger').click();
 		assert.equal(await page.locator('#history-trigger').isEnabled(), true);
@@ -708,7 +708,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		fixture.mode = 'stream-failure';
 		await page.goto(origin);
 		await send(page, 'Explain the constraint');
-		const retry = page.getByRole('button', { name: 'Retry', exact: true });
+		const retry = page.getByRole('button', { name: 'Try again', exact: true });
 		await retry.click();
 		await page.locator('.turn.pending').waitFor();
 		await expect(page.locator('.turn.pending .tool-card')).toHaveCount(0);
@@ -725,7 +725,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		fixture.mode = 'admission-failure';
 		await page.goto(origin);
 		await send(page, 'Keep this learner message');
-		await page.getByRole('button', { name: 'Retry', exact: true }).click();
+		await page.getByRole('button', { name: 'Try again', exact: true }).click();
 		await page.getByText('Fresh reply', { exact: true }).waitFor();
 		assert.deepEqual(fixture.sent, ['Keep this learner message', 'Keep this learner message']);
 		await expect(page.locator('#active-turn .turn.you')).toHaveCount(1);
@@ -734,10 +734,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 	await check('retry-edited-oversized-message', async (page, fixture) => {
 		await page.goto(origin);
 		await send(page, 'x'.repeat(16_001));
-		await page.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+		await page.getByRole('button', { name: 'Try again', exact: true }).waitFor();
 		assert.deepEqual(fixture.sent, []);
 		await page.locator('#message').fill('A shorter question');
-		await page.getByRole('button', { name: 'Retry', exact: true }).click();
+		await page.getByRole('button', { name: 'Try again', exact: true }).click();
 		await page.getByText('Fresh reply', { exact: true }).waitFor();
 		assert.deepEqual(fixture.sent, ['A shorter question']);
 	});
@@ -746,7 +746,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		fixture.mode = 'recovery';
 		await page.goto(origin);
 		await send(page, 'Recheck this admission');
-		const recheck = page.getByRole('button', { name: 'Recheck', exact: true });
+		const recheck = page.getByRole('button', { name: 'Reconnect', exact: true });
 		await recheck.waitFor();
 		await expect(recheck).toBeFocused();
 		await expect(page.locator('#message')).toBeDisabled();
@@ -754,7 +754,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await expect(page.locator('#start-over')).toBeEnabled();
 		await page.keyboard.press('Escape');
 		await recheck.click();
-		await page.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+		await page.getByRole('button', { name: 'Try again', exact: true }).waitFor();
 		await expect(page.locator('#message')).toBeEnabled();
 		await expect(page.locator('#message')).toBeFocused();
 		assert.deepEqual(fixture.sent, ['Recheck this admission']);
@@ -768,23 +768,23 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await send(page, 'Stop this reply');
 		await page.locator('.turn.pending').waitFor();
 		// Stop takes the Send key's place while a reply runs, where the thumb already is.
-		await expect(page.locator('.composer-send').getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+		await expect(page.locator('.composer-send').getByRole('button', { name: 'Stop reply', exact: true })).toBeVisible();
 		await expect(page.locator('.composer-send button[type="submit"]')).toBeHidden();
 		await expect(page.locator('#active-turn .turn.pending > button')).toHaveCount(0);
-		await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+		await page.getByRole('button', { name: 'Stop reply', exact: true }).click();
 		await page.getByText('You stopped this reply.', { exact: true }).waitFor();
 		await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 		await expect(page.locator('#active-turn .request-state')).toHaveCount(1);
-		assert.equal(await page.locator('#active-turn .request-state .turn-label').textContent(), 'Canceled');
+		assert.equal(await page.locator('#active-turn .request-state .turn-label').textContent(), 'Stopped');
 		assert.equal(fixture.aborts, 1);
 		assert.deepEqual(fixture.abortBodies, [{ submissionId: 'browser-submission-1' }], 'Cancel names the reply it stops');
 		assert.deepEqual(fixture.sent, ['Stop this reply']);
 		await expect(page.locator('.composer-send button[type="submit"]')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Stop reply', exact: true })).toHaveCount(0);
 	});
 
 	// Stop sits in the composer (#495), so it must be reachable on every way a reply starts, not only a typed
-	// message: a card answer, a hint and the last guest turn. A reload mid-reply shows Recheck instead
+	// message: a card answer, a hint and the last guest turn. A reload mid-reply shows Reconnect instead
 	// (durable-browser-smoke.mjs).
 	for (const start of ['card', 'hint', 'last-guest-turn']) {
 		await check(`stop-reachable-after-${start}`, async (page, fixture) => {
@@ -803,7 +803,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await send(page, 'Stop this reply');
 			}
 			await page.locator('.turn.pending').waitFor();
-			const stop = page.locator('.composer-send').getByRole('button', { name: 'Cancel', exact: true });
+			const stop = page.locator('.composer-send').getByRole('button', { name: 'Stop reply', exact: true });
 			await expect(stop).toBeVisible();
 			await expect(stop).toBeEnabled();
 			// Focus on Stop is not writing: the Send shortcut stays hidden while a reply runs.

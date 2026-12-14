@@ -16,8 +16,14 @@ line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
 [Theme colors and type](src/ui/styles.css)
 
 Reserve verdigris teal for a room that is due and for keyboard focus.
-In History, a light teal wash and the words “Open now” identify the current
-conversation. Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
+Three map pins name places, never grades. Cobalt (`#395895`; `#afc4f1` in dark)
+marks where the learner is: the room they are in wherever a map is drawn (its node,
+name, title and key), the room they will start in after placement, and, as a light
+wash with the words “Open now”, the current conversation in History. Moss
+(`#385b3d`; `#afcba2`) fills the stone of a room they have cleared; its name stays
+ink. Oxblood (`#853c46`; `#e4a5a8`) rings the goal and letters its name, with the
+word “Goal” under it. None of the three marks an answer.
+Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
 holds this. Use red for an
 error, and red letters on the card that ends a conversation.
 Round every corner from one scale: `--radius-sm` (6px) for small parts,
@@ -69,7 +75,7 @@ a cut line, and a selected one stays pressed. An answer is a bubble on an
 answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
 press that counts as help (Hint, “See it”) is lettered in ochre. For the
 choice to reveal an answer, “Try once more” is ink and “See it” is a paper key.
-For an async commit that opens or keeps something (Begin with a room, Start
+For an async commit that opens or keeps something (Start
 with a room), use the liquid ink key: one hand-laid pool of unlit ink, painted as the
 landing page's drop (a wash lighter at the top, an edge that thins into the paper, fine tooth),
 with its arrow inside, ring and sheet as the stamped key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
@@ -83,7 +89,8 @@ Give each thing one name everywhere: the menu, the map and the page title.
 The wordmark goes Home. The menu opens from its own key beside Settings; on a touch phone that key hides, and the pull-down handle opens the menu.
 The learner's answers are Your words, and the shelf of maps is Your maps.
 Every sheet closes with Done in its header. A form's own Close, beside Send,
-stays.
+stays. Give every sheet the same header: a Newsreader title that wraps in its own
+column, Done at 44px in the trailing slot, and on a full-page sheet a fine rule under it.
 
 Give each control a touch target at least 44px high. Make the whole choice label
 selectable. Keep keyboard and reading order together. Keyboard focus draws a

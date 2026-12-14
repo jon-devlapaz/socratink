@@ -22,8 +22,15 @@ const currentStep = [
 ];
 const learnerText = 'Because wood is less dense than water.';
 const longReply = sentences('Reply line', 24);
+// A tutor question with a lead-in, as a real reply has: on a short phone this step alone fills most of the view.
+const askedStep = [
+	{ role: 'user', display: 'visible', submissionId: 'asked', parts: [{ type: 'text', text: 'It floats because wood is light, so the water can hold it up.' }] },
+	{ role: 'assistant', display: 'visible', submissionId: 'asked', parts: [{ type: 'text', text:
+		'That is a reasonable guess, and many people start there. Notice that your answer depends on one assumption you have not said out loud.\n\nA steel ship weighs thousands of tons, far more than any log, and it floats too. So weight alone cannot be the whole story.\n\nWhich assumption is it?' }] },
+];
 
-async function openApp(t, viewport, history) {
+/** `hold`, when given, keeps the reply stream open until it resolves, so the page waits on Thinking. */
+async function openApp(t, viewport, history, hold) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -36,7 +43,7 @@ async function openApp(t, viewport, history) {
 	const messages = [...history];
 	const settlements = [...new Set(history.map((message) => message.submissionId))]
 		.map((submissionId) => ({ submissionId, outcome: 'completed' }));
-	await context.route('**/*', (route) => {
+	await context.route('**/*', async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());
 		if (url.origin !== origin) return route.abort();
@@ -50,6 +57,7 @@ async function openApp(t, viewport, history) {
 		const snapshot = () => ({ v: 1, conversationId, messages: [...messages], settlements: [...settlements] });
 		if (request.method() === 'POST') return route.fulfill({ status: 202, json: { submissionId: 'reply' } });
 		if (!url.pathname.endsWith('/events')) return route.fulfill({ json: snapshot() });
+		if (hold) await hold;
 		const before = snapshot();
 		messages.push(
 			{ role: 'user', display: 'visible', submissionId: 'reply', parts: [{ type: 'text', text: learnerText }] },
@@ -161,4 +169,44 @@ test('756x900: after a long reply the start of the step is in view, clear of the
 	assert.ok(clearance >= 0, `Latest overlaps the reply by ${Math.round(-clearance)}px`);
 	await page.locator('#jump-latest').click();
 	await expect(page.getByText('Reply line 24', { exact: false })).toBeInViewport();
+});
+
+// A learner sends an answer on a short phone (393x659 is Safari's visible area on an iPhone 15). Once sent, their
+// words and the reply on its way are the current step: they rest on the writing field, in view, and the question
+// above may scroll up. On main they waited below the fold under Latest (expensive audit 2026-12-14, item 1).
+test('393x659: a sent answer and Thinking rest on the writing field, in view', async (t) => {
+	let release;
+	const hold = new Promise((done) => { release = done; });
+	const page = await openApp(t, { width: 393, height: 659 }, [...earlierSteps, ...askedStep], hold);
+	await expect(page.locator('#active-turn .turn-question')).toHaveText('Which assumption is it?');
+	await page.locator('#message').fill(learnerText);
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(page.locator('#active-turn .turn.pending')).toBeVisible();
+	const placement = () => page.evaluate(() => {
+		const scroller = document.querySelector('.active-scroll').getBoundingClientRect();
+		const fade = document.querySelector('.active-scroll.is-fading-bottom')
+			? parseFloat(document.querySelector('.active-scroll').style.getPropertyValue('--scroll-fade-b')) || 0 : 0;
+		const sent = [...document.querySelectorAll('#active-turn > .turn.you')].at(-1).getBoundingClientRect();
+		const thinking = document.querySelector('#active-turn > .turn.pending').getBoundingClientRect();
+		const composer = document.querySelector('.composer-shell').getBoundingClientRect();
+		return {
+			sentInView: sent.top >= scroller.top - 1 && sent.bottom <= scroller.bottom - fade + 1,
+			thinkingInView: thinking.top >= scroller.top - 1 && thinking.bottom <= scroller.bottom - fade + 1,
+			gap: Math.round(composer.top - thinking.bottom),
+			latest: !document.querySelector('#jump-latest').hidden,
+			detail: `scroller ${Math.round(scroller.top)}-${Math.round(scroller.bottom)} (fade ${fade}px), sent ${Math.round(sent.top)}-${Math.round(sent.bottom)}, Thinking ${Math.round(thinking.top)}-${Math.round(thinking.bottom)}, composer ${Math.round(composer.top)}`,
+		};
+	});
+	await expect.poll(async () => {
+		const seen = await placement();
+		return seen.sentInView && seen.thinkingInView && seen.gap >= 0 && seen.gap <= 64 && !seen.latest ? 'resting' : seen.detail;
+	}, { message: 'the sent answer and Thinking rest on the writing field, in view' }).toBe('resting');
+
+	release();
+	await expect(page.locator('#active-turn')).toContainText('Reply line 24');
+	await expect(page.locator('#active-turn > .turn').first()).toContainText(learnerText);
+	await expect.poll(async () => {
+		const start = await currentStart(page);
+		return start.top >= start.scrollerTop + start.fade - 1 && start.top <= start.scrollerTop + start.fade + 24;
+	}, { message: 'after the reply the learner’s answer starts just below the top fade' }).toBe(true);
 });

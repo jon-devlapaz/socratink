@@ -20,7 +20,7 @@ export function curatedHomeTopic(conversationId: string): string | undefined {
 export type PlacementMark = 'solid' | 'partly' | 'new' | 'unchecked';
 
 export const placementMarkWords: Record<PlacementMark, string> = {
-	solid: 'looks solid', partly: 'half there', new: 'new to you', unchecked: 'not checked' };
+	solid: 'looks solid', partly: 'partly there', new: 'new to you', unchecked: 'not checked' };
 
 /** The first asked room that is not solid, or the room after them when all are. Never past the last room. */
 export function suggestedStart(marks: readonly PlacementMark[], rooms: number): number {
@@ -37,13 +37,13 @@ export function placementHeadline(titles: readonly string[], marks: readonly Pla
 	const solid = of('solid');
 	if (solid.length === marks.length) return `${looksSolid(solid)} On to what comes next.`;
 	if (!solid.length && marks.every((mark) => mark === 'new')) return 'All of this is new to you. Good place to start.';
-	if (!solid.length && marks.every((mark) => mark !== 'partly')) return 'We could not check your answers. Start at the beginning.';
+	if (!solid.length && marks.every((mark) => mark !== 'partly')) return 'Socratink could not check your answers. Start at the beginning.';
 	const start = suggestedStart(marks, marks.length);
-	const why = `${titles[start]} ${{ new: 'is new to you', partly: 'is half there', unchecked: 'is not checked yet', solid: '' }[marks[start]!]}.`;
+	const why = `${titles[start]} ${{ new: 'is new to you', partly: 'is partly there', unchecked: 'is not checked yet', solid: '' }[marks[start]!]}.`;
 	if (solid.length) return `${looksSolid(solid)} ${why}`;
 	const partly = of('partly');
-	if (marks[start] === 'partly') return `${list(partly)} ${partly.length === 1 ? 'is' : 'are'} half there.`;
-	return `${why}${partly.length ? ` ${partly[0]} is half there.` : ''}`;
+	if (marks[start] === 'partly') return `${list(partly)} ${partly.length === 1 ? 'is' : 'are'} partly there.`;
+	return `${why}${partly.length ? ` ${partly[0]} is partly there.` : ''}`;
 }
 
 /** The goal line a begun room shows under its title (room-opening.tsx). */

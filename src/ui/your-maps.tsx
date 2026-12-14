@@ -73,14 +73,14 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 	const parts = myMapsParts(maps, library);
 	return (
 		<div className="history-page">
-			<div className="history-head">
+			<div className="sheet-head">
 				<DialogTitle>Your maps</DialogTitle>
 				<Button id="maps-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
 			</div>
 			<div className="maps-news-row">
 				<p id="maps-news" className="maps-news" role="status">{news}</p>
 			</div>
-			{state.kind === 'loading' && <p id="maps-status" role="status">Loading…</p>}
+			{state.kind === 'loading' && <p id="maps-status" role="status">Loading your maps…</p>}
 			{state.kind === 'error' && (
 				<>
 					<p id="maps-status" role="status">Your maps could not load. Check your connection and try again.</p>
@@ -94,7 +94,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 				<div id="maps-page">
 					<Shelf parts={parts} library={library.length > 0} heading={heading} busy={busy} onOpen={onSelect}
 						onEntry={(id) => { if (!onLibrary(id)) setNews(conversationSwitchGuidance); }}
-						onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back on your shelf.`)} />
+						onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back in Your maps.`)} />
 				</div>
 			)}
 		</div>
@@ -111,11 +111,11 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 	const empty = parts.active.length === 0;
 	return (
 		<>
-			<h3 ref={heading} tabIndex={-1} className="maps-sr-only">Shelf</h3>
+			<h3 ref={heading} tabIndex={-1} className="maps-sr-only">In use</h3>
 			<DialogDescription id={empty ? 'maps-empty' : undefined} className="history-note">
 				{!empty ? 'Choose a map to open it.'
 					: parts.archived.length ? 'Every map is archived. Restore one below to use it again.'
-						: library ? 'No maps yet. Add one from the library, or ask the tutor about any topic.' : 'Your maps appear here after the tutor draws one.'}
+						: library ? 'No maps yet. Add one from the library, or ask Socratink about any topic.' : 'Your maps appear here after Socratink draws one.'}
 			</DialogDescription>
 			{first && firstMap && (
 				<section className="maps-section" aria-labelledby="maps-ready-title">
@@ -133,7 +133,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 			)}
 			{!empty && (
 				<section className="maps-section" aria-labelledby="maps-shelf-title">
-					<h3 id="maps-shelf-title" className="maps-kicker">On your shelf</h3>
+					<h3 id="maps-shelf-title" className="maps-kicker">In use</h3>
 					<ol id="maps-list" aria-label="Your maps">
 						{parts.active.map((map) => (
 							<li key={map.id} data-map={map.id}>
@@ -183,7 +183,8 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 }
 
 /** A map's cover: its own rooms and doors in the map page's layout, so no two maps look alike. Cleared rooms
- * are ink, a room ready to check wears the teal ring, an open door is a ring, and fog is dashed. */
+ * are moss, the goal is ringed in oxblood, a room ready to check wears the teal ring, an open door is a ring, and fog
+ * is dashed. */
 export function MapCover({ shape, className }: { shape: MapShape; className?: string }) {
 	const layout = layoutMap(shape);
 	const at = new Map(layout.rooms.map((room) => [room.id, room]));

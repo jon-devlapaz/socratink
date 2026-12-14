@@ -32,7 +32,7 @@ export function SettingsDialog({ open, registered, sound, onClose, onCloseFocus 
 				}}
 			>
 				<DrawerGrab onClose={onClose} />
-				<div className="settings-head">
+				<div className="sheet-head settings-head">
 					<DialogTitle>Settings</DialogTitle>
 					<Button id="settings-close" type="button" variant="secondary" onClick={onClose}>
 						Done

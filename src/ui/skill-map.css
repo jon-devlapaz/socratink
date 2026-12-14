@@ -27,32 +27,15 @@
 	min-width: 0;
 }
 
-.skill-map-head {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	gap: 1rem;
-}
-
-.skill-map-head h2 {
-	margin: 0;
-	min-width: 0;
-	font-family: var(--font-serif);
-	font-size: 1.85rem;
-	font-weight: 400;
-	line-height: 1.15;
-	overflow-wrap: anywhere;
-}
-
-/* The title is the switcher's key: the map's name, with a small chevron that turns when the list is open. */
+/* The title is the switcher's key: the map's name, with a small chevron that turns when the list is open. The name
+ * wraps as text, so the chevron follows its last word, and the key lies over the title's padding in the sheet head,
+ * so one line is a 44px target. */
 .skill-map-switch {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	min-height: 44px;
+	display: inline-block;
+	vertical-align: top;
 	max-width: 100%;
-	padding: 0;
+	margin-block: calc(-1 * var(--sheet-title-pad));
+	padding: var(--sheet-title-pad) 0;
 	border: 0;
 	background: transparent;
 	color: inherit;
@@ -61,14 +44,11 @@
 	cursor: pointer;
 }
 
-.skill-map-switch-title {
-	min-width: 0;
-}
-
 .skill-map-switch svg {
-	flex: none;
 	width: 1.1rem;
 	height: 1.1rem;
+	margin-inline-start: 0.35rem;
+	vertical-align: middle;
 	fill: none;
 	stroke: var(--muted);
 	stroke-width: 1.5;
@@ -198,7 +178,8 @@
 	text-decoration-thickness: 1px;
 	text-underline-offset: 0.25em;
 	cursor: pointer;
-	transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out);
+	/* A press puts the word down 1px, as every pencil (buttons.css): 100ms down, 180ms up. */
+	transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out), translate 180ms var(--ease-out);
 }
 
 .skill-map-all:focus-visible {
@@ -297,16 +278,54 @@
 	transition: transform 160ms var(--press);
 }
 
+/* Press: a room's mark goes down a little, fast, and comes back over its 160ms. The title's switch and the other
+ * maps' rows take the held wash of a native list cell (discovery.css), at once, fading over 150ms on release; the
+ * title has no edge, so its wash reaches half a rem past its words. */
+.skill-map-node-button:active .skill-map-node {
+	transform: scale(0.95);
+	transition-duration: 100ms;
+}
+
+.skill-map-switch,
+.skill-map-switch-map {
+	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.skill-map-switch {
+	border-radius: var(--radius-sm);
+	box-shadow: 0 0 0 0.5rem transparent;
+}
+
+.skill-map-switch:active,
+.skill-map-switch-map:active {
+	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+	transition-duration: 0ms;
+}
+
+.skill-map-switch:active {
+	box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
 /* The chosen room: a 2px ink rule under its name (DESIGN.md), so the second ring stays the due mark alone. */
 .skill-map-node-button[aria-pressed='true'] .skill-map-name {
 	text-decoration: underline 2px var(--ink);
 	text-underline-offset: 0.3em;
 }
 
+.skill-map-room[data-here] .skill-map-node-button[aria-pressed='true'] .skill-map-name {
+	text-decoration-color: var(--here);
+}
+
+.skill-map-room[data-goal]:not([data-here]) .skill-map-node-button[aria-pressed='true'] .skill-map-name {
+	text-decoration-color: var(--goal);
+}
+
+/* A cleared room: a moss stone with its check, ground the learner holds (map pins, Jon 2026-12-14). Only the stone
+ * takes the colour: many rooms clear, so their names stay ink. */
 [data-room='cleared'] > .skill-map-node,
 [data-room='cleared'] .skill-map-node {
 	border: 0;
-	background: var(--ink);
+	background: var(--cleared);
 }
 
 [data-room='cleared'] .skill-map-node::after {
@@ -338,9 +357,11 @@
 	color: var(--ink);
 }
 
+/* The room the learner is in: a bullseye in the here colour, on the map and the rail alike (Jon 2026-12-14). A cleared
+ * room keeps its moss stone and check; due keeps its teal ring and help its ochre dot. */
 [data-room='open'][data-here] .skill-map-node,
 [data-room='later'][data-here] .skill-map-node {
-	border: 2px solid var(--ink);
+	border: 2px solid var(--here);
 }
 
 [data-room='open'][data-here] .skill-map-node::after,
@@ -349,7 +370,13 @@
 	position: absolute;
 	inset: 6px;
 	border-radius: 50%;
-	background: var(--ink);
+	background: var(--here);
+}
+
+/* The goal: its ring in oxblood, the pin a map puts where you are going, in whatever stroke its state draws (dotted
+ * while unexplored). Once the learner is in it, it is where they are; once cleared, it is ground they hold. */
+:is(.skill-map-room, .map-rail-room)[data-goal]:not([data-here], [data-room='cleared']) .skill-map-node {
+	border-color: var(--goal);
 }
 
 .skill-map-help {
@@ -402,6 +429,16 @@
 	font-weight: 400;
 }
 
+.skill-map-room[data-here] .skill-map-label,
+.skill-map-room[data-here] .skill-map-here:not(.skill-map-due) {
+	color: var(--here);
+}
+
+.skill-map-room[data-goal]:not([data-here]) .skill-map-label,
+.skill-map-room[data-goal]:not([data-here]) .skill-map-here:not(.skill-map-due) {
+	color: var(--goal);
+}
+
 /* A room due for a check: the map's one call to come back. A second ring (shape, not colour alone)
  * and its words under the name. Teal marks only what the learner must find, as on the brand dot. */
 [data-due] .skill-map-node {
@@ -449,6 +486,26 @@
 
 .skill-map-kicker[data-due] {
 	color: var(--accent);
+}
+
+/* The page on the room the learner is in: its title, "You are here" and its key in the here colour. Another room
+ * the learner taps stays ink: the colour says where they are, not what they picked. */
+.skill-map-details[data-here] h3,
+.skill-map-details[data-here] .skill-map-kicker:not([data-due]) {
+	color: var(--here);
+}
+
+.skill-map-details[data-here] #skill-map-practice {
+	--ink-face: var(--here);
+}
+
+/* A cleared room's page says Cleared in moss; the goal's page gives its title in oxblood. Keys stay ink. */
+.skill-map-details[data-room='cleared'] .skill-map-kicker:not([data-due]) {
+	color: var(--cleared);
+}
+
+.skill-map-details[data-goal]:not([data-here]) h3 {
+	color: var(--goal);
 }
 
 /* Labelled rows, a hairline between them: each fact reads on one line, label left, value right of it. */
@@ -640,7 +697,7 @@
 }
 
 .skill-map-legend [data-here] .skill-map-node {
-	border: 2px solid var(--ink);
+	border: 2px solid var(--here);
 }
 
 /* The legend's "Here" is the map's bullseye at legend size, not a bare ring. */
@@ -649,7 +706,7 @@
 	position: absolute;
 	inset: 3.5px;
 	border-radius: 50%;
-	background: var(--ink);
+	background: var(--here);
 }
 
 .skill-map-trail {
@@ -687,6 +744,10 @@
 	.skill-map-node,
 	.skill-map-all {
 		transition: none;
+	}
+
+	.skill-map-node-button:active .skill-map-node {
+		transform: none;
 	}
 
 	.menu-trigger[data-new-map]::before {

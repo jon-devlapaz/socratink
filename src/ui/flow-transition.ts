@@ -18,8 +18,18 @@ export function flowTo(apply: () => void) {
 	const transition = start(() => flushSync(apply));
 	latest = transition;
 	// A quicker press starts the next move and skips this one: that is not an error, and the names stay for it.
-	transition.ready.catch(() => {});
+	transition.ready.then(startFadesOver, () => {});
 	void transition.finished.finally(() => { if (latest === transition) delete root.dataset.flow; });
+}
+
+/** WebKit can give a named image the fade it ran in an earlier move, already finished, so the image shows at full
+ * ink from the first frame: on placement to the result, the rooms printed over the old card (expensive pass item 9).
+ * Playing a finished fade starts it over, in step with the fresh ones of this move. */
+function startFadesOver() {
+	for (const animation of document.getAnimations()) {
+		const effect = animation.effect;
+		if (effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith('::view-transition') && animation.playState === 'finished') animation.play();
+	}
 }
 
 /** The name that pairs one element across the flow's screens; discovery.css reads it. */

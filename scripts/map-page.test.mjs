@@ -22,7 +22,7 @@ const userId = 'map-page-test';
 const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
-async function openApp(t, { viewport = { width: 390, height: 844 }, due } = {}) {
+async function openApp(t, { viewport = { width: 390, height: 844 }, due, title } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -32,7 +32,7 @@ async function openApp(t, { viewport = { width: 390, height: 844 }, due } = {}) 
 	browser = await chromium.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' });
-	const saved = { title: undefined, archived: false };
+	const saved = { title, archived: false };
 	const patches = [];
 	const posts = [];
 	const linked = new Map();
@@ -131,7 +131,7 @@ test('the map page renames and archives its own map, and Archive can be taken ba
 	// Focus goes to the next thing to press, not to the page: Undo, then back to the map's tools.
 	await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect(news).toHaveText('Recursion for my exam is back on your shelf.');
+	await expect(news).toHaveText('Recursion for my exam is back in Your maps.');
 	await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
 	await expect(manage).toBeFocused();
 	assert.deepEqual(patches, [
@@ -188,6 +188,96 @@ test('on a phone the map page opens on the next step, with the map\'s tools at t
 	await page.getByRole('button', { name: /^Write a recursion, goal/ }).click();
 	await expect(page.locator('.skill-map-details h3')).toHaveText('Write a recursion');
 	await expect(page.locator('.skill-map-details h3')).toBeInViewport();
+});
+
+/** An open sheet's head: the title's type and first line, Done's box, the rule under the head and the sheet's top space. */
+function sheetHead(page, dialog) {
+	return page.locator(dialog).evaluate((root) => {
+		const title = root.querySelector('[data-slot=dialog-title]');
+		const head = title.parentElement;
+		const done = head.querySelector(':scope > [id$="-close"]');
+		const range = document.createRange();
+		range.selectNodeContents(title.querySelector('.skill-map-switch-title') ?? title);
+		const lines = [...range.getClientRects()].filter((rect) => rect.width > 1);
+		const style = getComputedStyle(title);
+		return { type: { family: style.fontFamily.split(',')[0].replaceAll('"', ''), size: style.fontSize, lineHeight: style.lineHeight, weight: style.fontWeight },
+			head: head.getBoundingClientRect().toJSON(), title: title.getBoundingClientRect().toJSON(), done: done?.getBoundingClientRect().toJSON(),
+			first: lines[0]?.toJSON(), lines: new Set(lines.map((rect) => Math.round(rect.top))).size,
+			rule: getComputedStyle(head).borderBottomWidth, top: getComputedStyle(root).paddingTop };
+	});
+}
+
+async function closeSheet(page, dialog) {
+	await page.locator(`${dialog} [id$="-close"]`).click();
+	await expect(page.locator(dialog)).toHaveCount(0);
+}
+
+// Expensive pass, fix 03 (2026-12-14): every sheet wears one header. Failure cases: on a phone a long map name pushes
+// Done onto its own line under the title; the titles differ in size or line height from sheet to sheet; Done is 40px
+// with a mouse on some sheets and 44px on others; only some full-page sheets have the head rule and the 6vh top space.
+test('every sheet wears one header: a long map name wraps beside Done, and Done keeps one place and one height', async (t) => {
+	const long = 'Base rates and test results';
+	const { page } = await openApp(t, { title: long });
+	const heads = {};
+	await openMap(page);
+	await expect(page.locator('#skill-map-dialog h2')).toHaveText(long);
+	heads.map = await sheetHead(page, '#skill-map-dialog');
+	assert.ok(heads.map.lines > 1, `the long name wraps in its own column at 390px (${heads.map.lines} line)`);
+	// The title is still the switcher's key, with its name; its list opens on its own row under the title and Done.
+	const key = page.getByRole('button', { name: long, exact: true });
+	await key.click();
+	await expect(key).toHaveAttribute('aria-expanded', 'true');
+	const list = await page.locator('#skill-map-switcher').boundingBox();
+	assert.ok(list && list.y >= heads.map.done.bottom, 'the switcher list opens under the head\'s first row');
+	await page.locator('#skill-map-all').click();
+	await expect(page.locator('#maps-dialog')).toBeVisible();
+	heads.maps = await sheetHead(page, '#maps-dialog');
+	await closeSheet(page, '#maps-dialog');
+	await page.locator('#menu-trigger').click();
+	await page.locator('#history-trigger').click();
+	await expect(page.locator('#history-dialog')).toBeVisible();
+	heads.history = await sheetHead(page, '#history-dialog');
+	await closeSheet(page, '#history-dialog');
+	await page.locator('#menu-trigger').click();
+	await page.locator('#journal-trigger').click();
+	await expect(page.locator('#journal-dialog')).toBeVisible();
+	heads.words = await sheetHead(page, '#journal-dialog');
+	await closeSheet(page, '#journal-dialog');
+	await page.locator('#settings-trigger').click();
+	await expect(page.locator('#settings-dialog')).toBeVisible();
+	heads.settings = await sheetHead(page, '#settings-dialog');
+	await closeSheet(page, '#settings-dialog');
+
+	for (const [name, head] of Object.entries(heads)) {
+		assert.deepEqual(head.type, heads.history.type, `${name}: the title is set like History's`);
+		assert.equal(head.type.family, 'Newsreader', `${name}: a Newsreader title`);
+		assert.ok(head.done, `${name}: Done is in the head`);
+		assert.equal(head.done.height, 44, `${name}: Done is 44px with a mouse too`);
+		assert.ok(Math.abs(head.done.right - head.head.right) <= 1, `${name}: Done keeps the trailing slot`);
+		assert.ok(head.title.right <= head.done.left, `${name}: the title wraps in its own column, clear of Done`);
+		const middle = head.done.top + head.done.height / 2;
+		assert.ok(middle >= head.first.top && middle <= head.first.bottom, `${name}: Done sits beside the title's first line`);
+		// Settings is a drawer with a grab bar, not a page: it keeps its frame and has no rule under its head.
+		assert.equal(head.rule, name === 'settings' ? '0px' : '1px', `${name}: the head rule`);
+	}
+
+	// From 48rem every full-page sheet starts the same distance down the page.
+	await page.setViewportSize({ width: 1440, height: 1080 });
+	const tops = {};
+	await page.locator('#menu-trigger').click();
+	await page.locator('#history-trigger').click();
+	tops.history = (await sheetHead(page, '#history-dialog')).top;
+	await closeSheet(page, '#history-dialog');
+	await page.locator('#menu-trigger').click();
+	await page.locator('#journal-trigger').click();
+	tops.words = (await sheetHead(page, '#journal-dialog')).top;
+	await closeSheet(page, '#journal-dialog');
+	await openMap(page);
+	tops.map = (await sheetHead(page, '#skill-map-dialog')).top;
+	await page.locator('#skill-map-switch').click();
+	await page.locator('#skill-map-all').click();
+	tops.maps = (await sheetHead(page, '#maps-dialog')).top;
+	assert.deepEqual(tops, { history: '64.8px', words: '64.8px', map: '64.8px', maps: '64.8px' }, 'max(1.25rem, 6vh) on every full-page sheet');
 });
 
 async function placedRooms(t, rooms = ['base-case']) {

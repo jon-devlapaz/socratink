@@ -218,6 +218,23 @@ export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 	return latest?.title && mark ? { roomId: latest.id, text: `Last answer: ${markWord(mark, latest.helpWasReading)}` } : undefined;
 }
 
+/** The rail beside the conversation: the latest read of its map, and its news. */
+export type RailMap = { view: MapView; news?: MapNews };
+
+/** The rail after a read of the map: news of what changed since the read before, or, when no new mark
+ * landed, the news it had. */
+export function railAfterRead(before: RailMap | undefined, found: MapView): RailMap {
+	if (before && JSON.stringify(before.view) === JSON.stringify(found)) return before;
+	return { view: found, news: before ? mapNews(before.view, found) ?? before.news : undefined };
+}
+
+/** The rail once the learner sends another answer. News belongs to one answer, so the last answer's news comes
+ * down. The judge grades the new answer only after its reply settles, and can take a minute: until then, the old
+ * news stood beside the new answer (states audit 2026-12-14: "on your own" beside a helped answer for 8 s). */
+export function railAfterSend(before: RailMap | undefined): RailMap | undefined {
+	return before?.news ? { view: before.view } : before;
+}
+
 export function names(titles: string[]): string {
 	return titles.length < 2 ? titles.join('') : `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}`;
 }

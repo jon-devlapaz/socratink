@@ -65,7 +65,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const map = owner ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
 		if (!owner || !map) return c.json({ map: null });
 		// A conversation started at a room of a map (discovery start, Practice, Home's Start the check) is in that room until the learner
-		// answers in it: the map's latest answer can be from another conversation, such as the placement that came before "Begin with".
+		// answers in it: the map's latest answer can be from another conversation, such as the placement that came before "Start with".
 		// Drafted maps too: Start the check on one marked the room of the map's latest answer (prod, 2026-12-14).
 		const here = home === id ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
 		const owners = mapOwners(owner, home);

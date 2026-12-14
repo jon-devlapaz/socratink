@@ -242,9 +242,10 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	padding: 0.4rem 0 0.2rem;
 }
 
+/* Six orbs (Feedback built in) on a phone: two even rows of three, not four over two. */
 @media (max-width: 34.15rem) {
 	.menu-orbs:has(> :nth-child(6 of :not([hidden]))) {
-		max-width: min(22rem, calc(100% - 2rem));
+		max-width: min(calc(3 * 4.4rem + 2 * 0.85rem), calc(100% - 2rem));
 	}
 }
 
@@ -269,9 +270,17 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	line-height: 1.2;
 	text-align: center;
 	text-decoration: none;
+	/* A long label wraps under its face rather than running past it. */
+	white-space: normal;
 	transition-property: color, scale;
 	transition-duration: 150ms;
 	transition-timing-function: var(--ease-out);
+}
+
+/* Keyboard focus on an orb: a key's 2px teal line, drawn around its round face (DESIGN.md), not an underline. */
+.menu-orbs > :is(a, button):focus-visible > svg {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -339,6 +348,21 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 		column-gap: clamp(0.5rem, 2.5vw, 0.85rem);
 	}
 
+}
+
+/* A phone from 22.25rem (356px) up: up to five orbs share one row, evenly spaced, each narrowing from 4.4rem toward
+ * its face (3.6rem) so the fifth never sits alone under four (expensive pass item 4). Six (with Feedback) keep two
+ * rows of three; under 22.25rem five sit three over two. In rem, so a large browser font keeps the wrapping rows. */
+@media (min-width: 22.25rem) and (max-width: 560px) {
+	.menu-orbs:not(:has(> :nth-child(6 of :not([hidden])))) {
+		flex-wrap: nowrap;
+		width: calc(100% - 2rem);
+	}
+
+	.menu-orbs:not(:has(> :nth-child(6 of :not([hidden])))) > :is(a, button) {
+		flex: 0 1 4.4rem;
+		min-width: 3.6rem;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -120,7 +120,8 @@
 }
 
 .maps-cover circle[data-room='cleared'] {
-	fill: var(--ink);
+	fill: var(--cleared);
+	stroke: var(--cleared);
 }
 
 .maps-cover circle[data-room='later'],
@@ -135,6 +136,11 @@
 	stroke: var(--accent);
 	stroke-width: 2.5;
 	stroke-dasharray: none;
+}
+
+/* The goal, in the stroke its state draws: oxblood, as on the map page. */
+.maps-cover circle[data-goal]:not([data-room='cleared'], [data-due]) {
+	stroke: var(--goal);
 }
 
 /* Ready to check: one card, the room that has waited longest. */

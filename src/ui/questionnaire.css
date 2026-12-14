@@ -102,6 +102,13 @@
 	}
 }
 
+/* A tap shows a held wash, as a native list cell does (discovery.css): the tap highlight is off, so this is the
+ * only answer to a finger. It lands at once; the row's 150ms fades it out on release. */
+.questionnaire-choice:active {
+	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+	transition-duration: 0ms;
+}
+
 .questionnaire-choice:has([aria-checked="true"]) .questionnaire-choice-label {
 	font-weight: 500;
 }

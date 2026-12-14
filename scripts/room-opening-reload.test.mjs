@@ -19,7 +19,7 @@ const lesson = 'Every recursive function needs a case where it stops calling its
 	+ 'For factorial, the base case is n equal to zero, where the answer is one.';
 const opening = { roomTitle, canDo: 'Say why a recursive function needs a base case.', move: 'teach', lesson, question };
 
-async function openRoom(t) {
+async function openRoom(t, { viewport = { width: 500, height: 900 }, room = opening } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -28,7 +28,7 @@ async function openRoom(t) {
 	await listenOnFreePort(server);
 	browser = await chromium.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-	const context = await browser.newContext({ viewport: { width: 500, height: 900 }, reducedMotion: 'no-preference', serviceWorkers: 'block' });
+	const context = await browser.newContext({ viewport, reducedMotion: 'no-preference', serviceWorkers: 'block' });
 	const gate = { held: undefined };
 	await context.route('**/*', async (route) => {
 		const url = new URL(route.request().url());
@@ -40,7 +40,7 @@ async function openRoom(t) {
 		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
 		if (rest.join('/') === 'opening') {
 			if (gate.held) await gate.held;
-			return route.fulfill({ json: { opening } });
+			return route.fulfill({ json: { opening: room } });
 		}
 		if (rest.length) return route.fulfill({ status: 404, json: {} });
 		return route.fulfill({ json: { v: 1, conversationId: id, settlements: [], messages: [] } });
@@ -81,7 +81,7 @@ test('a learner reloads a room they just began, and the room stays still as its 
 	const { page, origin, holdQuestion } = await openRoom(t);
 	await page.goto(origin);
 	await page.locator('#message').waitFor();
-	// Begin the room as "Begin with" does: the browser's mark for this conversation.
+	// Start the room as "Start with" does: the browser's mark for this conversation.
 	await page.evaluate(({ key, title, canDo }) => {
 		const id = localStorage.getItem(key);
 		localStorage.setItem(`socratink-room-start:${id}`, JSON.stringify({ roomTitle: title, canDo }));
@@ -101,4 +101,45 @@ test('a learner reloads a room they just began, and the room stays still as its 
 	const moves = tops.filter((top, i) => top !== tops[i - 1]);
 	const layouts = frames.map((frame) => frame.layout).filter((layout, i, all) => layout !== all[i - 1]);
 	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the room's title moved after its first frame (title top ${moves.join('>')}; ${layouts.join(' | ')})`);
+});
+
+// Expensive audit 1b (2026-12-14): in Safari on an iPhone 15 (393x659) a room's opening, with the learner's own
+// words and a full lesson, was 194px taller than the view. Its question waited under the writing field, and nothing
+// said it was there. Jon's pick: the lesson stays first and Latest offers the question. Failure cases: the opening is
+// taller than the view and Latest is hidden; Latest does not bring the question to rest in view.
+const longRoom = {
+	roomTitle: 'Recursive step', canDo: 'Shrink a problem into a smaller case of the same problem.', move: 'teach',
+	lesson: 'The recursive step answers a problem by using the answer to a smaller copy of the same problem. '
+		+ 'The factorial of 5 is 5 times the factorial of 4, and 4! is 4 times 3!. Each call works on something smaller, '
+		+ 'so the calls reach the base case and stop.',
+	question: 'To reverse a string recursively, what smaller problem would you solve first, and how do you use its answer?',
+};
+
+test('393x659: a room taller than the view keeps its title in view, and Latest brings its question', async (t) => {
+	const { page, origin } = await openRoom(t, { viewport: { width: 393, height: 659 }, room: longRoom });
+	await page.goto(origin);
+	await page.locator('#message').waitFor();
+	await page.evaluate(({ key, mark }) => {
+		localStorage.setItem(`socratink-room-start:${localStorage.getItem(key)}`, JSON.stringify(mark));
+	}, { key: appConfig.chatConversationStorageKey,
+		mark: { roomTitle: longRoom.roomTitle, canDo: longRoom.canDo, said: 'It keeps calling itself on smaller input.' } });
+	await page.reload();
+	await page.getByText(longRoom.question).waitFor();
+	await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
+	const place = () => page.evaluate(() => {
+		const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+		const scroller = box('.active-scroll');
+		return { title: Math.round(box('.room-opening-room').top - scroller.top),
+			question: Math.round(box('#room-opening-question').bottom - scroller.bottom),
+			latest: !document.querySelector('#jump-latest').hidden };
+	});
+	const opened = await place();
+	assert.ok(opened.question > 0, `the room fits the view, so this case tests nothing (question ends ${opened.question}px past the view)`);
+	assert.ok(opened.title >= 0 && opened.title < 80, `the room's title is in view at the top (${opened.title}px from the view's top)`);
+	assert.equal(opened.latest, true, `Latest is hidden while the question waits ${opened.question}px below the view`);
+	await page.locator('#jump-latest').click();
+	await page.locator('#jump-latest').waitFor({ state: 'hidden' });
+	await page.waitForTimeout(400);
+	const latest = await place();
+	assert.ok(latest.question <= 0, `after Latest the question ends ${latest.question}px past the view`);
 });

@@ -279,7 +279,7 @@ export class ChatRequestCoordinator {
 		this.state = {
 			kind: 'recovery',
 			text,
-			detail: 'This admitted reply is still settling. Recheck before sending again.',
+			detail: 'Socratink’s reply may still be on its way. Reconnect to see it.',
 			admission,
 		};
 		return this.state;
@@ -301,7 +301,7 @@ export class ChatRequestCoordinator {
 			// No id yet, so no Cancel is sent: it could stop another tab's later reply.
 			return this.finishCancel(pending, this.recoveryState(
 				pending,
-				'Cancellation is waiting for the server to confirm this message. Recheck before retrying.',
+				'Your message may still be on its way. Reconnect to stop the reply.',
 			));
 		}
 		if (!admission) return this.finishCancel(pending, this.sendFailedState(pending, pending.sendError));
@@ -317,10 +317,11 @@ export class ChatRequestCoordinator {
 		const admission = this.state.admission ?? pending.admission;
 		if (admission && pending.canceling) return this.releaseCommand(await this.abortAdmitted(pending, admission));
 		if (admission) return this.releaseCommand(await this.readTerminal(pending, admission));
+		// Still no id: say so, and name the way out, so Reconnect is not a key that seems to do nothing.
 		return this.releaseCommand(
 			this.recoveryState(
 				pending,
-				'Admission and settlement are still unknown. Recheck later or start over.',
+				'Socratink still cannot tell if your message arrived. Reconnect later, or choose New topic in the menu.',
 			),
 		);
 	}
@@ -369,7 +370,7 @@ export class ChatRequestCoordinator {
 		}
 		return this.recoveryState(
 			pending,
-			`Sending may have been interrupted before admission was confirmed. ${chatTurnErrorMessage(error)}`,
+			'Your message may still be on its way. Reconnect before you send it again.',
 		);
 	}
 
@@ -380,7 +381,7 @@ export class ChatRequestCoordinator {
 		} catch (error) {
 			return this.recoveryState(
 				pending,
-				`Cancellation could not be confirmed. ${chatTurnErrorMessage(error)}`,
+				'Socratink has not confirmed the stop. Reconnect to stop the reply.',
 				admission,
 			);
 		}
@@ -407,7 +408,7 @@ export class ChatRequestCoordinator {
 		}
 		return this.recoveryState(
 			pending,
-			`The admitted reply has not reached a confirmed outcome. ${chatTurnErrorMessage(error)}`,
+			'Socratink’s reply may still be on its way. Reconnect to see it.',
 			pending.admission,
 		);
 	}

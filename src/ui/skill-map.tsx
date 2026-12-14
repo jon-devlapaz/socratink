@@ -106,7 +106,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 	};
 	return (
 		<div className="skill-map-page">
-			<div className="skill-map-head">
+			<div className="sheet-head">
 				{onMaps && onSwitch ? (
 					<MapSwitcher title={title} openId={map?.id} onMaps={onMaps} onLibrary={onLibrary}
 						onSwitch={(id) => { onSwitch(id); requestAnimationFrame(() => document.getElementById('skill-map-switch')?.focus()); }}>
@@ -121,8 +121,8 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 			</div>
 			<DialogDescription className="skill-map-note" id="skill-map-summary">
 				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
-					? 'Your map appears after the tutor learns where you stand.'
-					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading…'}
+					? 'Your map appears after Socratink learns where you stand.'
+					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading your map…'}
 			</DialogDescription>
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
@@ -142,7 +142,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 					<Legend map={map} />
 					<p className="skill-map-note">{map.course
 						? `Rooms from ${map.course}. They open as you answer.`
-						: 'The tutor\'s plan, drawn from your first answers. It changes as you learn.'}</p>
+						: 'Socratink’s plan, drawn from your first answers. It changes as you learn.'}</p>
 				</>
 			)}
 			{/* The page's foot: other maps when the title cannot switch, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
@@ -160,7 +160,7 @@ function SkillMapPage({ conversationId, offeredRoomId, onClose, onMaps, onSwitch
 					<p id="skill-map-news" className="maps-news" role="status">{news}</p>
 					{undo && map?.id && (
 						<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
-							onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back on your shelf.`, false, 'skill-map-tools')}>
+							onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back in Your maps.`, false, 'skill-map-tools')}>
 							Undo
 						</Button>
 					)}
@@ -256,7 +256,8 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 											{' ' /* keeps "Title You are here" two words for voice control; the column ignores it */}
 											{due.has(room.id)
 												? <span className="skill-map-here skill-map-due">Ready to check</span>
-												: room.here && <span className="skill-map-here">You are here</span>}
+												: room.here ? <span className="skill-map-here">You are here</span>
+												: room.goal && <span className="skill-map-here">Goal</span>}
 										</span>
 									</button>
 								)}
@@ -307,7 +308,8 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 	// The goal's final check starts once every other room is cleared: until then "Comes after" says so.
 	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
 	return (
-		<section className="skill-map-details" aria-live="polite" data-room={room.state}>
+		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}
+			data-goal={room.goal || undefined}>
 			<p className="skill-map-kicker" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</p>
 			<h3>{room.title}</h3>
 			<p>{room.canDo}</p>

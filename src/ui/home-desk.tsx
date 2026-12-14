@@ -43,7 +43,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 	};
 	return (
 		<div className="home-desk">
-			<h1 className="home-desk-title">{first ? 'Ready to check.' : latest.next ? 'Pick up where you left off.' : 'Nothing to do right now.'}</h1>
+			<h1 className="home-desk-title">{first ? 'Ready to check' : latest.next ? 'Pick up where you left off' : 'Nothing to check right now'}</h1>
 			<div className="home-desk-top">
 				{first ? (
 					<article className="home-desk-card" aria-labelledby="home-desk-room">
@@ -54,7 +54,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 						</div>
 						{lead && <MapCover shape={lead.shape} className="home-desk-cover" />}
 						<div className="home-desk-action">
-							<InkKey pendingLabel="Opening" successLabel="Open"
+							<InkKey pendingLabel="Opening…" successLabel="Opened"
 								onAction={async () => { if (!await onCheck(first)) throw new Error('not opened'); }}>
 								Start the check
 							</InkKey>
@@ -74,7 +74,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 						<MapCover shape={latest.shape} className="home-desk-cover" />
 						<div className="home-desk-action">
 							{latest.next ? (
-								<InkKey pendingLabel="Opening" successLabel="Open"
+								<InkKey pendingLabel="Opening…" successLabel="Opened"
 									onAction={async () => { if (!await onContinue(latest)) throw new Error('not opened'); }}>
 									{latest.start ? 'Start the room' : 'Continue'}
 								</InkKey>
@@ -103,7 +103,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 								);
 							})}
 						</ul>
-						{failed && <p className="home-desk-error" role="alert">That check did not open. Check your connection and try again.</p>}
+						{failed && <p className="home-desk-error" role="alert">That did not open. Check your connection and try again.</p>}
 						{ready.length > 3 && (
 							<Button variant="ghost" className="discovery-quiet" type="button" onClick={onAllMaps}>See all {ready.length}</Button>
 						)}
@@ -127,7 +127,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 							</li>
 						))}
 					</ul>
-					<Button variant="ghost" className="discovery-quiet" type="button" onClick={onAllMaps}>All maps</Button>
+					<Button variant="ghost" className="discovery-quiet" type="button" onClick={onAllMaps}>Your maps</Button>
 				</section>
 			)}
 		</div>

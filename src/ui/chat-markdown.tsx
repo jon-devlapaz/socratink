@@ -38,7 +38,7 @@ function Block({ block }: { block: MarkdownBlock }) {
 		case 'code': return openMap && isTutorSkillMap(block.text)
 			? <p className="turn-map-link">{openMap === 'drawing'
 				? 'Drawing your map. It opens here once it is ready.'
-				: <Button type="button" variant="link" onClick={openMap}>Open your map</Button>}</p>
+				: <Button type="button" variant="link" className="turn-map-open" onClick={openMap}>Open your map</Button>}</p>
 			: <CodeBlock key={block.text} text={block.text} language={block.language} />;
 		case 'blockquote': return <blockquote><p>{inline(block.text)}</p></blockquote>;
 		case 'list': {

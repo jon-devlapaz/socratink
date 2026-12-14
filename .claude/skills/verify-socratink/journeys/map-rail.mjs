@@ -2,7 +2,8 @@
 // Feature: map-rail. Origin: 2026-12-03 "looks like ChatGPT" review.
 // Once a conversation has a map, it stays in view: a rail in the left margin on wide screens, a
 // strip under the header on narrow ones. A fresh answer mark and a cleared room show there after
-// the reply that follows them. The map and checks
+// the reply that follows them. News belongs to one answer: the next answer takes it down until its
+// own mark lands, which the judge files after that reply (states audit 2026-12-14). The map and checks
 // are seeded into the run's database, so the page is checked apart from the judge's accuracy.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -93,12 +94,38 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			await tab.waitForTimeout(600);
 			await shot(tab, `${size}-3-mark`);
 
+			// News belongs to one answer. The learner answers again on their own, and the judge grades it only after
+			// the reply settles (engine.ts), so its check is seeded then. Every frame from the new answer on is kept:
+			// "with help" must never stand beside it.
+			const nextAnswer = 'They pop off in reverse order';
+			await tab.evaluate(({ selector, sent }) => {
+				window.__railNews = [];
+				const tick = () => {
+					const text = document.querySelector(selector)?.textContent ?? null;
+					const answered = [...document.querySelectorAll('#active-turn .turn.you')].some((turn) => turn.innerText.includes(sent));
+					const last = window.__railNews.at(-1);
+					if (!last || last.text !== text || last.answered !== answered) window.__railNews.push({ text, answered });
+					window.__railFrame = requestAnimationFrame(tick);
+				};
+				tick();
+			}, { selector: wide ? '.map-rail-news' : '.map-strip-news', sent: nextAnswer });
+			await send(tab, nextAnswer);
+			await waitForReply(tab, { after: nextAnswer });
+			const repliedAt = Date.now();
+			await answer({ roomId: 'call-stack' });
+			await tab.waitForFunction((selector) => /on your own/.test(document.querySelector(selector)?.textContent ?? ''),
+				wide ? '.map-rail-news' : '.map-strip-news', { timeout: 15_000 });
+			const nextNewsMs = Date.now() - repliedAt;
+			const framesSeen = await tab.evaluate(() => { cancelAnimationFrame(window.__railFrame); return window.__railNews; });
+			await shot(tab, `${size}-4-next-answer`);
+
 			await shown.click();
 			await tab.locator('#skill-map-dialog .skill-map-graph').waitFor();
 			const opened = await tab.locator('#skill-map-dialog h2').first().textContent();
 
 			const readyLine = await tab.locator('#map-ready').count();
-			record(size, { beforeMap, hiddenVisible, newsOnLoad, firstText, label, overlap, clearedNews, clearedRoom, markNews, markRoom, readyLine, opened });
+			record(size, { beforeMap, hiddenVisible, newsOnLoad, firstText, label, overlap, clearedNews, clearedRoom, markNews, markRoom,
+				framesSeen, nextNewsMs, readyLine, opened });
 			assert.equal(beforeMap, 0, 'no rail or strip before a map exists');
 			assert.equal(hiddenVisible, false, wide ? 'wide screens show the rail, not the strip' : 'narrow screens show the strip, not the rail');
 			assert.equal(newsOnLoad, 0, 'a fresh load has nothing new to say');
@@ -110,6 +137,9 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			assert.match(clearedRoom, /^Base case/);
 			assert.equal(markNews, wide ? 'Last answer: with help' : 'with help');
 			assert.match(markRoom, /^The call stack/);
+			assert.deepEqual(framesSeen.filter((frame) => frame.answered && /help/.test(frame.text ?? '')), [],
+				'the last answer\'s "with help" never stands beside the next answer');
+			assert.ok(nextNewsMs < 6_000, `the new mark shows soon after its grade lands (${nextNewsMs}ms after the reply)`);
 			assert.equal(opened, 'Walk a tree recursively', 'the rail and strip open the full map');
 		} finally {
 			await store.close();

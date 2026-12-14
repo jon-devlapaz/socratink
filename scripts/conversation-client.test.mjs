@@ -173,9 +173,9 @@ test('cancel before observed admission sends no Cancel and never enables resend'
 
 	assert.equal(state.kind, 'recovery');
 	assert.equal(state.admission, undefined);
-	assert.match(state.detail, /waiting for the server to confirm/i);
+	assert.equal(state.detail, 'Your message may still be on its way. Reconnect to stop the reply.');
 	assert.throws(() => coordinator.start('hello'), /already active/);
-	assert.equal((await coordinator.recheck()).kind, 'recovery');
+	assert.deepEqual(await coordinator.recheck(), { kind: 'recovery', text: 'hello', detail: 'Socratink still cannot tell if your message arrived. Reconnect later, or choose New topic in the menu.' });
 	assert.equal(sends, 1);
 	assert.equal(aborts, 0, 'a Cancel without a submission id could stop another tab\'s later reply');
 	void running;
@@ -263,14 +263,14 @@ test('send interruption before observed admission recovers without resend', asyn
 
 	assert.equal(state.kind, 'recovery');
 	assert.equal(state.admission, undefined);
-	assert.match(state.detail, /interrupted before admission was confirmed/i);
+	assert.equal(state.detail, 'Your message may still be on its way. Reconnect before you send it again.', 'no raw error text');
 	assert.doesNotMatch(state.detail, /not admitted|was not admitted/i);
 	assert.throws(() => coordinator.start('hello'), /already active/);
-	assert.equal((await coordinator.recheck()).kind, 'recovery');
+	assert.deepEqual(await coordinator.recheck(), { kind: 'recovery', text: 'hello', detail: 'Socratink still cannot tell if your message arrived. Reconnect later, or choose New topic in the menu.' });
 	assert.equal(sends, 1);
 });
 
-test('cancel after admission waits for an aborted settlement before saying Canceled', async () => {
+test('cancel after admission waits for an aborted settlement before saying Stopped', async () => {
 	let reads = 0;
 	const conversation = {
 		async send() {
@@ -343,7 +343,7 @@ test('a bounded abort failure becomes recoverable and never claims the reply sto
 
 	assert.equal(state.kind, 'recovery');
 	assert.equal(state.admission, admission);
-	assert.match(state.detail, /could not be confirmed/i);
+	assert.equal(state.detail, 'Socratink has not confirmed the stop. Reconnect to stop the reply.', 'no raw error text');
 	assert.doesNotMatch(state.detail, /stopped this reply/i);
 	assert.equal(await running, state);
 });
@@ -397,7 +397,7 @@ test('an admitted observation failure reattaches to the same submission without 
 	};
 	const coordinator = new ChatRequestCoordinator(conversation, coordinatorOptions);
 	const state = await coordinator.start('hello');
-	assert.equal(state.kind, 'recovery');
+	assert.deepEqual(state, { kind: 'recovery', text: 'hello', admission, detail: 'Socratink’s reply may still be on its way. Reconnect to see it.' }, 'no raw error text');
 	assert.equal(state.admission, admission);
 
 	assert.deepEqual(await coordinator.recheck(), { kind: 'completed', text: 'hello', reply });
@@ -962,7 +962,7 @@ test('finishing a restore or acknowledging a reply leaves a recovered admission 
 	coordinator.acknowledgeCompleted();
 	assert.deepEqual(coordinator.state, {
 		kind: 'recovery', text: 'Hello', admission: { submissionId: 'sub-1' },
-		detail: 'This admitted reply is still settling. Recheck before sending again.',
+		detail: 'Socratink’s reply may still be on its way. Reconnect to see it.',
 	});
 	assert.throws(() => coordinator.beginRestore(), /already active/);
 	assert.throws(() => coordinator.hydrate('Another', 'sub-2'), /already active/);

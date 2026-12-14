@@ -57,11 +57,11 @@ try {
 			await tab.getByText(/What does f\(3\) print/).waitFor();
 			await shot('question-3');
 			await tab.getByRole('button', { name: 'I don’t know yet' }).click();
-			await tab.getByRole('button', { name: /^Begin with/ }).waitFor();
-			assert.equal((await tab.getByRole('heading', { level: 1 }).innerText()).replaceAll('\u00a0', ' '), 'Base case looks solid. Recursive step is half there.');
+			await tab.getByRole('button', { name: /^Start with/ }).waitFor();
+			assert.equal((await tab.getByRole('heading', { level: 1 }).innerText()).replaceAll('\u00a0', ' '), 'Base case looks solid. Recursive step is partly there.');
 			await shot('result');
-			const begin = await tab.getByRole('button', { name: /^Begin with/ }).boundingBox();
-			assert.ok(begin.y + begin.height <= viewport.height, `the Begin button is in view with no scrolling (${begin.y + begin.height}px of ${viewport.height}px)`);
+			const begin = await tab.getByRole('button', { name: /^Start with/ }).boundingBox();
+			assert.ok(begin.y + begin.height <= viewport.height, `the Start with button is in view with no scrolling (${begin.y + begin.height}px of ${viewport.height}px)`);
 			await tab.getByRole('radio', { name: /^Call stack/ }).check();
 			await shot('result-other-room');
 			await tab.getByRole('button', { name: 'Back' }).click();
@@ -69,7 +69,7 @@ try {
 			await shot('back-keeps-answers');
 			await tab.getByRole('button', { name: 'See where I stand' }).click();
 			await tab.getByRole('radio', { name: /^Recursive step/ }).check();
-			await tab.getByRole('button', { name: 'Begin with Recursive step' }).click();
+			await tab.getByRole('button', { name: 'Start with Recursive step' }).click();
 			const reply = await waitForReply(tab, { after: 'I want to start with "Recursive step" on my Recursion map.' });
 			assert.ok(reply, 'the tutor answers the opener');
 			await shot('begun');

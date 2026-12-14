@@ -76,25 +76,9 @@
 	display: none;
 }
 
+/* The head is the shared sheet head (styles.css); the drawer keeps its own frame. */
 .settings-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
 	padding-bottom: 0.5rem;
-}
-
-.settings-head h2 {
-	margin: 0;
-	font-family: var(--font-serif);
-	font-size: 1.4rem;
-	font-weight: 400;
-	line-height: 1.2;
-}
-
-#settings-close {
-	min-height: 44px;
-	height: auto;
 }
 
 .settings-groups {

@@ -90,16 +90,16 @@ test('an idle tab shows a turn another tab finished, without a reload (#177)', a
 	assert.equal(await ui.tab2.evaluate(() => document.activeElement?.id), 'message', 'typing focus is kept');
 });
 
-test('a tab told "Not sent" keeps its Retry notice when the other tab finishes', async (t) => {
+test('a tab told "Not sent" keeps its Try again notice when the other tab finishes', async (t) => {
 	const ui = await twoTabs(t);
 	ui.hold();
 	await ui.send(ui.tab1, 'First from tab one');
 	await ui.tab1.locator('#active-turn .turn.pending').waitFor();
 	await ui.send(ui.tab2, 'Second from tab two');
-	await ui.tab2.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+	await ui.tab2.getByRole('button', { name: 'Try again', exact: true }).waitFor();
 	ui.release();
 	await ui.tab1.locator('#active-turn .turn.assistant').waitFor();
 	await ui.tab1.waitForTimeout(500);
-	assert.equal(await ui.tab2.getByRole('button', { name: 'Retry', exact: true }).count(), 1);
+	assert.equal(await ui.tab2.getByRole('button', { name: 'Try again', exact: true }).count(), 1);
 	assert.ok(!(await ui.activeText(ui.tab1)).includes('Second from tab two'), 'tab one never shows tab two’s message');
 });

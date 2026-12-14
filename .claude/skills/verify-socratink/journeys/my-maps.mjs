@@ -149,7 +149,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		await dialog.getByRole('button', { name: 'Archive' }).click();
 		await dialog.locator('#skill-map-undo:focus').waitFor();
 		await dialog.locator('#skill-map-undo').click();
-		await dialog.locator('#skill-map-news', { hasText: 'back on your shelf' }).waitFor();
+		await dialog.locator('#skill-map-news', { hasText: 'back in Your maps' }).waitFor();
 		facts.undoNews = await dialog.locator('#skill-map-news').textContent();
 		facts.undoFocus = await tab.evaluate(() => document.activeElement?.id);
 		await tab.keyboard.press('Escape');
@@ -229,7 +229,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 
 		record(size, facts);
 		if (library) {
-			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask the tutor about any topic.');
+			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask Socratink about any topic.');
 			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
 			assert.equal(facts.homeMap, 'What turns a language model into an agent that can do real work?', 'a library card opens its map on Home');
 			assert.deepEqual(facts.homeMapActions, ['Find where I stand', 'Start at the beginning'], 'placement is the way in');
@@ -251,7 +251,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		assert.equal(facts.escapeKeepsPage, true, 'Escape in the name field does not close Your maps');
 		assert.equal(facts.escapeFocus, 'Rename', 'focus returns to Rename');
 		assert.equal(facts.escapeTitle, 'Join two tables', 'the name is unchanged');
-		assert.equal(facts.undoNews, 'Joins, my way is back on your shelf.');
+		assert.equal(facts.undoNews, 'Joins, my way is back in Your maps.');
 	assert.equal(facts.undoFocus, 'skill-map-tools', 'after Undo, focus returns to Manage map');
 		assert.equal(facts.archivedAfterUndo, 0);
 		assert.ok(facts.archived.includes('Joins, my way'), 'archived under its new name');

@@ -51,14 +51,14 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 	const empty = journal && rooms.length === 0 && (roomId || journal.other.length === 0);
 	return (
 		<div className="journal-page">
-			<div className="skill-map-head">
+			<div className="sheet-head">
 				<DialogTitle>{one ? one.title : 'Your words'}</DialogTitle>
 				<Button id="journal-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
 			</div>
 			<DialogDescription className="skill-map-note" id="journal-summary">
-				{state.kind === 'loading' ? 'Loading…'
+				{state.kind === 'loading' ? 'Loading your words…'
 					: state.kind === 'error' ? 'Your words could not load. Check your connection and try again.'
-						: state.kind === 'none' || empty ? 'What you write appears here, room by room, once the tutor has drawn your map.'
+						: state.kind === 'none' || empty ? 'What you write appears here, room by room, once Socratink has drawn your map.'
 							: one ? `Your words in this room, on your map for ${journal!.title}.` : `Everything you wrote on your map for ${journal!.title}, room by room.`}
 			</DialogDescription>
 			{roomId && <button type="button" className="skill-map-all" id="journal-all" onClick={onAllRooms}>All rooms</button>}

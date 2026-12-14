@@ -139,6 +139,14 @@
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
+	touch-action: manipulation;
+	transition: background-color 150ms var(--ease-out);
+}
+
+/* A press shows a held wash, as a native list cell does (discovery.css); it fades over 150ms on release. */
+.home-desk-row:active:enabled {
+	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+	transition-duration: 0ms;
 }
 
 .home-desk-row:disabled {

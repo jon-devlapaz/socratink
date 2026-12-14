@@ -102,16 +102,16 @@ test('the start room is the first asked room that is not solid, or the room afte
 
 test('the headline says the result in plain words, and names the start room and why', () => {
 	const titles = ['Base case', 'Recursive step', 'Call stack'];
-	assert.equal(placementHeadline(titles, ['solid', 'partly', 'new']), 'Base case looks solid. Recursive step is half there.');
+	assert.equal(placementHeadline(titles, ['solid', 'partly', 'new']), 'Base case looks solid. Recursive step is partly there.');
 	assert.equal(placementHeadline(titles, ['solid', 'new', 'partly']), 'Base case looks solid. Recursive step is new to you.');
 	assert.equal(placementHeadline(titles, ['solid', 'solid', 'new']), 'Base case and Recursive step look solid. Call stack is new to you.');
 	assert.equal(placementHeadline(titles, ['solid', 'solid', 'solid']), 'Base case, Recursive step and Call stack look solid. On to what comes next.');
-	assert.equal(placementHeadline(titles, ['new', 'partly', 'new']), 'Base case is new to you. Recursive step is half there.');
-	assert.equal(placementHeadline(titles, ['partly', 'partly', 'new']), 'Base case and Recursive step are half there.');
+	assert.equal(placementHeadline(titles, ['new', 'partly', 'new']), 'Base case is new to you. Recursive step is partly there.');
+	assert.equal(placementHeadline(titles, ['partly', 'partly', 'new']), 'Base case and Recursive step are partly there.');
 	assert.equal(placementHeadline(titles, ['solid', 'unchecked', 'solid']), 'Base case and Call stack look solid. Recursive step is not checked yet.');
 	assert.equal(placementHeadline(titles, ['new', 'new', 'new']), 'All of this is new to you. Good place to start.');
-	assert.equal(placementHeadline(titles, ['new', 'new', 'unchecked']), 'We could not check your answers. Start at the beginning.');
-	assert.equal(placementHeadline(titles, ['unchecked', 'unchecked', 'unchecked']), 'We could not check your answers. Start at the beginning.');
+	assert.equal(placementHeadline(titles, ['new', 'new', 'unchecked']), 'Socratink could not check your answers. Start at the beginning.');
+	assert.equal(placementHeadline(titles, ['unchecked', 'unchecked', 'unchecked']), 'Socratink could not check your answers. Start at the beginning.');
 	assert.equal(placementHeadline(titles, []), 'Start at the beginning.');
 });
 

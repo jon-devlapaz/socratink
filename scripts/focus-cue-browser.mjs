@@ -13,14 +13,26 @@ export async function readFocusPaint(locator) {
 	});
 }
 
-// Keyboard focus (#263, DESIGN.md): a key (buttons.css) gets a 2px teal outline; other words underline, an icon
-// or the wordmark gets a 2px rule under it, and a text field shows its caret. Nothing changes fill, border or shadow.
+// Keyboard focus (#263, DESIGN.md): a key (buttons.css) gets a 2px teal outline, and a menu orb, an icon key, draws it
+// around its round face; other words underline, an icon or the wordmark gets a 2px rule under it, and a text field
+// shows its caret. Nothing changes fill, border or shadow.
 export async function assertFocusCue(control, paintTarget, before, cue, words = control) {
 	assert.equal(await control.evaluate((node) => node.matches(':focus-visible')), true,
 		`${control} receives keyboard focus`);
 	if (cue === 'outline') {
 		const outline = await control.evaluate((node) => { const style = getComputedStyle(node); return [style.outlineStyle, style.outlineWidth]; });
 		assert.deepEqual(outline, ['solid', '2px'], `${control} draws a 2px focus outline`);
+		assert.deepEqual(await readFocusPaint(paintTarget), before, `${paintTarget} keeps its fill, border, and shadow on keyboard focus`);
+		return;
+	}
+	if (cue === 'ring') {
+		// paintTarget is the orb's face: the ring sits on it, not round the label, and no rule is drawn under the orb.
+		assert.equal(await control.evaluate((node) => getComputedStyle(node).outlineStyle), 'none',
+			`${control} has no outline of its own`);
+		const ring = await paintTarget.evaluate((node) => { const style = getComputedStyle(node); return [style.outlineStyle, style.outlineWidth]; });
+		assert.deepEqual(ring, ['solid', '2px'], `${paintTarget} draws a 2px focus ring`);
+		assert.ok(['none', 'normal'].includes(await control.evaluate((node) => getComputedStyle(node, '::after').content)),
+			`${control} draws no focus rule under it`);
 		assert.deepEqual(await readFocusPaint(paintTarget), before, `${paintTarget} keeps its fill, border, and shadow on keyboard focus`);
 		return;
 	}

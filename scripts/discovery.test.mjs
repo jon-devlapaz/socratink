@@ -11,10 +11,10 @@ import { startStaticServer } from './static-test-server.mjs';
 // shows while curated maps are off, or hides the composer, or stops reading as paper flash cards
 // (founder, 2026-12-09); Send works on an empty answer; typed text
 // carries into the next question; fog stays on an answered room; a failed grade stops the learner or
-// reads as wrong; "Begin with" opens no room, or sends words in the learner's name instead of opening on
+// reads as wrong; "Start with" opens no room, or sends words in the learner's name instead of opening on
 // the room (founder, 2026-12-06: "it just puts a prompt in the box"); Home stays blank when the
 // library hangs or the session fails; words typed during the hold land on the next question; focus
-// leaves the result headline when grades land; Back drops the learner's answers; the Begin button
+// leaves the result headline when grades land; Back drops the learner's answers; the Start with button
 // is below the fold on a phone; long answers push the third writing field off a phone screen; a first
 // visit shows the plain Home and then swaps the whole page for the library.
 // The fast check runs three stages at once, and each step here loads a page from Vite.
@@ -228,6 +228,30 @@ test('the drawer follows the finger on its handle, and a pull decides open or sh
 	await expect(drawer).toHaveAttribute('aria-expanded', 'true');
 });
 
+// Expensive pass item 2 (2026-12-14): the shut drawer's bar had no paper behind it, so "Or name your own" and its grab
+// bar printed over the cards and rows that scrolled under them (WebKit iPhone and 390px stills).
+test('the shut drawer stands on paper: nothing on Home prints under its bar, and the page ends above it', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 390, height: 560 } });
+	const drawer = page.getByRole('button', { name: 'Or name your own' });
+	await expect(drawer).toBeInViewport({ ratio: 1 });
+	const scroller = page.locator('.conversation-layout');
+	const bar = await drawer.boundingBox();
+	const strip = { x: 0, y: bar.y, width: 390, height: 560 - bar.y };
+	const max = await scroller.evaluate((el) => el.scrollHeight - el.clientHeight);
+	assert.ok(max > 60, `a short phone scrolls Home under the bar (${max}px)`);
+	const shot = () => page.screenshot({ clip: strip, animations: 'disabled' });
+	const first = await shot();
+	for (const top of [Math.round(max / 3), Math.round((2 * max) / 3)]) {
+		await scroller.evaluate((el, y) => el.scrollTo({ top: y, behavior: 'instant' }), top);
+		assert.ok(first.equals(await shot()), `the bar shows only its own paper with Home scrolled ${top}px under it`);
+	}
+	// At the end of the page the last line clears the bar and the fade above it.
+	await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }));
+	const end = await page.locator('.discovery-footnote').boundingBox();
+	const fade = await page.locator('.dock').evaluate((dock) => Number.parseFloat(getComputedStyle(dock, '::before').height) || 0);
+	assert.ok(end.y + end.height <= bar.y - fade, `the last line ends ${Math.round(bar.y - end.y - end.height)}px above the bar, over a ${fade}px fade`);
+});
+
 test('the phone deck opens on the card the learner last looked at, and an unknown card falls back to the first', async (t) => {
 	const { page } = await openApp(t);
 	const hook = front(page).locator('.discovery-hook');
@@ -373,9 +397,9 @@ test('the preview shows the map, and placement asks three questions on the card,
 	await expect(page.getByText(/What does f\(3\) print/)).toBeVisible();
 	await page.getByRole('button', { name: 'I don’t know yet' }).click();
 
-	// The third answer goes straight to the result: no screen stands between placement and Begin.
+	// The third answer goes straight to the result: no screen stands between placement and Start with.
 	// The third grade failed: that room is not checked, and the learner still gets a result.
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case looks solid. Recursive step is half there.');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Base case looks solid. Recursive step is partly there.');
 	assert.deepEqual(posts.map(({ id, action, body }) => ({ id, action, body })), [
 		{ id: home, action: 'placement', body: { roomId: 'base-case', answer: 'It must check for the smallest case, n == 0, and stop there. Without that check the calls never end.' } },
 		{ id: home, action: 'placement', body: { roomId: 'recursive-step', answer: '5! is 5 times 4!, and 4! is the smaller problem.' } },
@@ -391,21 +415,47 @@ test('the preview shows the map, and placement asks three questions on the card,
 	assert.equal(await rooms.count(), 7);
 	const suggested = page.getByRole('radio', { name: /^Recursive step/ });
 	await expect(suggested).toBeChecked();
-	await expect(page.locator('.discovery-pick', { has: suggested })).toContainText('Begin here');
+	await expect(page.locator('.discovery-pick', { has: suggested })).toContainText('Start here');
+	// The room to start in is drawn in the here colour, as the map draws the room the learner is in (Jon 2026-12-14):
+	// its name, "Start here" and the Start with key's ink. Other rooms keep theirs.
+	const token = (name) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), name);
+	const paintOf = (name) => page.evaluate((name) => {
+		const probe = document.body.appendChild(document.createElement('i'));
+		probe.style.color = `var(${name})`;
+		const colour = getComputedStyle(probe).color;
+		probe.remove();
+		return colour;
+	}, name);
+	const here = await token('--here');
+	assert.ok(here, 'the page has a here colour (--here)');
+	const painted = await paintOf('--here');
+	const titleOf = (name) => page.locator('.discovery-pick', { has: page.getByRole('radio', { name }) }).locator('.discovery-room-title');
+	await expect(titleOf(/^Recursive step/)).toHaveCSS('color', painted);
+	await expect(page.locator('.discovery-pick', { has: suggested }).locator('.discovery-here')).toHaveCSS('color', painted);
+	await expect(titleOf(/^Base case/)).not.toHaveCSS('color', painted);
+	// The goal is drawn in oxblood, like the pin a map puts where you are going: its square and its name.
+	assert.ok(await token('--goal'), 'the page has a goal colour (--goal)');
+	const goal = await paintOf('--goal');
+	const goalRow = page.locator('.discovery-room', { has: page.locator('.discovery-mark[data-goal]') });
+	await expect(goalRow.locator('.discovery-mark')).toHaveCSS('border-top-color', goal);
+	await expect(goalRow.locator('.discovery-room-title')).toHaveCSS('color', goal);
+	assert.equal(await page.locator('.discovery-result .ink-key-body').evaluate((body) => getComputedStyle(body).getPropertyValue('--ink').trim()), here);
 	for (const row of await page.locator('.discovery-pick').all()) assert.ok((await row.boundingBox()).height >= 44);
 	for (const radio of await rooms.all()) assert.ok((await radio.boundingBox()).height >= 44, 'the whole row takes the tap');
 	// On a phone the way on is in view with no scrolling.
-	const beginBox = await page.getByRole('button', { name: 'Begin with Recursive step' }).boundingBox();
+	const beginBox = await page.getByRole('button', { name: 'Start with Recursive step' }).boundingBox();
 	assert.equal(await page.locator('.conversation-layout').evaluate((layout) => layout.scrollTop), 0);
-	assert.ok(beginBox.y + beginBox.height <= 844, `the Begin button ends at ${beginBox.y + beginBox.height}px of 844px`);
+	assert.ok(beginBox.y + beginBox.height <= 844, `the Start with button ends at ${beginBox.y + beginBox.height}px of 844px`);
 
 	await page.getByRole('radio', { name: /^Merge sort/ }).check();
 	await expect(suggested).not.toBeChecked();
-	await expect(page.getByRole('button', { name: 'Begin with Merge sort' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Start with Merge sort' })).toBeVisible();
+	await expect(titleOf(/^Merge sort/)).toHaveCSS('color', painted);
+	await expect(titleOf(/^Recursive step/)).not.toHaveCSS('color', painted);
 	await suggested.check();
-	await page.getByRole('button', { name: 'Begin with Recursive step' }).click();
+	await page.getByRole('button', { name: 'Start with Recursive step' }).click();
 	// The ink key stays focusable while it opens, and marks itself busy so a second press does nothing.
-	const openingKey = page.getByRole('button', { name: /^Begin with Recursive step/ });
+	const openingKey = page.getByRole('button', { name: /^Start with Recursive step/ });
 	await expect(openingKey).toHaveAttribute('aria-disabled', 'true');
 	await expect(openingKey).toHaveAttribute('aria-busy', 'true');
 	// The room opens through the practice link, on the room itself: nothing is sent in the learner's name.
@@ -462,7 +512,7 @@ test('a room the learner did not know opens saying so; a question that does not 
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'I don’t know yet' }).click();
 	assert.equal(await page.getByText('Where will you use this?').count(), 0, 'placement goes straight to the result');
-	await page.getByRole('button', { name: 'Begin with Base case' }).click();
+	await page.getByRole('button', { name: 'Start with Base case' }).click();
 	const opening = page.getByRole('region', { name: 'Room: Base case' });
 	await expect(opening).toBeVisible();
 	assert.deepEqual(posts.find((post) => post.action === 'map/link').body, { from: home, roomId: 'base-case', use: 'Pricing at my bakery' });
@@ -672,7 +722,7 @@ test('keyboard focus stays on the result headline when the grades land', async (
 	const headline = page.getByRole('heading', { level: 1 });
 	await expect(headline).toHaveText('Reading your answers…');
 	await expect(headline).toBeFocused();
-	assert.equal(await page.getByRole('button', { name: /^Begin with/ }).count(), 0, 'no suggestion before every grade is in');
+	assert.equal(await page.getByRole('button', { name: /^Start with/ }).count(), 0, 'no suggestion before every grade is in');
 	release();
 	await expect(headline).toHaveText('Base case, Recursive step and Call stack look solid. On to what comes next.');
 	await expect(headline).toBeFocused();
