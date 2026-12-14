@@ -116,7 +116,8 @@ test('with a trace store, every map and grade call keeps its prompt and raw repl
 			assert.match(JSON.stringify(gradeEnd.attributes['gen_ai.output.messages']), /base-case/u, 'the raw grader reply is kept');
 			assert.match(JSON.stringify(judging.at(-2).attributes['gen_ai.input.messages']), /It just stops after enough runs/u);
 			assert.deepEqual(rows.filter((row) => row.name === 'socratink.judge').map((row) => row.attributes),
-				[{ map: 'waiting' }, { map: 'drawn' }, { grade: 'recorded' }]);
+				[{ map: 'waiting' }, { map: 'drawn' }, { grade: 'recorded', 'socratink.help.marked': false, 'socratink.help.statement_words': 5, 'socratink.help.after_right': false }],
+				'a graded turn also says what help code saw in its question');
 			const tutorTurn = rows.find((row) => row.attributes['socratink.operation'] === 'tutor' && row.submissionId === answered);
 			assert.equal(tutorTurn.traceId, gradeEnd.traceId, 'a turn\'s tutor call and grade call share one trace');
 		} finally { await engine.close(); await store.close(); await trace.close(); await rm(directory, { recursive: true, force: true }); }

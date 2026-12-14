@@ -16,7 +16,7 @@ import { curatedStartStep } from '../curated-start.ts';
 import { roomStartStep } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
-import { completeWith, judgeSubmission } from '../skill-map-judge.ts';
+import { completeWith, judgeSubmission, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
 import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
@@ -144,13 +144,16 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
 		const scope = options.trace && { store: options.trace, conversationId: id, submissionId };
+		// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.
+		const facts: JudgeFacts = {};
 		const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
 			if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged }));
-			if (scope) await recordJudged(scope, { ...judged, ...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
+			if (scope) await recordJudged(scope, { ...judged, ...facts, ...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 		};
 		const judging = options.resolveModel(id).then((config) => judgeSubmission({ store,
 			complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
-			conversationId: id, snapshot, submissionId, model: config.modelId })).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
+			conversationId: id, snapshot, submissionId, model: config.modelId, why: (found) => { Object.assign(facts, found); } }))
+			.then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		bestEffort(() => options.keepAlive?.(judging));
 	}
 	async function recover(id: string) {

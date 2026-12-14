@@ -3,7 +3,7 @@ import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
-import { sawHelp } from '../learning/seen-help.ts';
+import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
@@ -38,8 +38,12 @@ export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiti
  * past the opening message the map is drawn anyway. */
 const mapAfterAnswers = 4;
 
+/** Why the judge did what it did, for the turn's trace and never for the app log: what help code saw in the
+ * question before a graded answer (the facts behind a check's `seenHelp`), and the problems of a grade that was rejected twice. */
+export type JudgeFacts = Record<`socratink.${string}`, unknown>;
+
 export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
-	snapshot: Snapshot; submissionId: string; now?: Date; model?: string }): Promise<Judged> {
+	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void }): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
@@ -95,18 +99,25 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
 	const afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
-	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: revealed(replied), afterRight }) }
+	const marked = replied !== undefined && revealed(replied);
+	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: due ? { text: due.question, seenHelp: false }
 		: opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' || opening.reading !== undefined };
 	if (!question) return {};
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
+	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
+	options.why?.({ 'socratink.help.marked': marked,
+		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }), seenHelp: question.seenHelp });
-	if (!graded.ok) return { grade: 'failed' };
+	if (!graded.ok) {
+		options.why?.({ 'socratink.grade.problems': graded.problems });
+		return { grade: 'failed' };
+	}
 	if ('skipped' in graded) return { grade: 'skipped' };
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	await store.recordCheck(conversationId, aboveQuestion

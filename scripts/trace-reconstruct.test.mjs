@@ -88,8 +88,9 @@ test('a guest lesson with a failed grade is rebuilt whole from stored records', 
 		assert.deepEqual(lesson.unfinished, [], 'every model call that started also ended');
 		const judged = lesson.events.filter((event) => event.name === 'socratink.judge');
 		assert.deepEqual(judged.map((event) => event.attributes), [{ map: 'waiting' }, { map: 'drawn' },
-			{ error: true, 'error.type': 'Error', 'socratink.error': 'The skill map call did not complete (error: 500 grader down).' }],
-			'the judge row says the grade failed and why');
+			{ error: true, 'socratink.help.marked': false, 'socratink.help.statement_words': 5, 'socratink.help.after_right': false,
+				'error.type': 'Error', 'socratink.error': 'The skill map call did not complete (error: 500 grader down).' }],
+			'the judge row says the grade failed and why, and what help code saw in the question');
 		assert.equal(judged.at(-1).submissionId, failed);
 		const failedCalls = lesson.events.filter((event) => event.name === 'gen_ai.end' && event.attributes['error.type']);
 		assert.ok(failedCalls.length >= 1 && failedCalls.every((event) => event.submissionId === failed), 'the failed grader call keeps its error');

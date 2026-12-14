@@ -309,6 +309,25 @@ test('code stamps its own view of help: a long unmarked explanation is help even
 	await store.close();
 });
 
+// Failure case (pilot rehearsal P00, 2026-12-13): an answer was stored as seen-help with own credit, and the trace
+// held no reason. A grade that failed twice said only "failed". The judge now tells its caller why, for the trace.
+test('the judge says what help code saw before the answer, and why a grade was rejected', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const lecture = `${'The base case is the input where the function answers without calling itself again. '.repeat(5)}What does factorial(1) return?`;
+	const why = [];
+	const run = (complete, state, submissionId) => judgeSubmission({ store, complete, conversationId: id, snapshot: state, submissionId, why: (facts) => why.push(facts) });
+	await run(model.complete, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice), '4');
+	assert.deepEqual(why, [{ 'socratink.help.marked': false, 'socratink.help.statement_words': 70, 'socratink.help.after_right': false }]);
+	why.length = 0;
+	const garbled = async () => 'I cannot grade this.';
+	assert.deepEqual(await run(garbled, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice, ['It calls itself twice.', 'Next?']), '5'), { grade: 'failed' });
+	assert.deepEqual(why, [{ 'socratink.help.marked': false, 'socratink.help.statement_words': 1, 'socratink.help.after_right': true },
+		{ 'socratink.grade.problems': ['The reply was not a JSON object.'] }]);
+	await store.close();
+});
+
 test('a long confirmation of a right answer does not count as help; a long correction of a miss does', async () => {
 	const confirm = `Yes. ${'You named the input where the function answers without calling itself again. '.repeat(5)}\n\nWhat does factorial(2) return?`;
 	const after = async (result) => {
