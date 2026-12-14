@@ -23,24 +23,16 @@ export function LoginPage() {
 	const [error, setError] = useState<string>();
 	/** The provider this browser signed in with last time. Read after hydration, so the prerendered page matches. */
 	const [lastUsed, setLastUsed] = useState<Provider>();
-	/** The provider whose sign-in is starting: its key stays pressed, and a second press does nothing. */
-	const [starting, setStarting] = useState<Provider>();
 	useEffect(() => {
 		setLastUsed(readLastUsed());
-		// Back from the provider's page can restore this page from the cache with a key still pressed.
-		const restored = (event: PageTransitionEvent) => { if (event.persisted) setStarting(undefined); };
-		addEventListener('pageshow', restored);
 		void loadAuthProviders().then(setProviders);
 		const url = new URL(location.href);
 		if (!url.searchParams.has('error')) return;
 		setError(loginErrorCopy(url.searchParams.get('error')));
 		url.searchParams.delete('error');
 		history.replaceState(history.state, '', url);
-		return () => removeEventListener('pageshow', restored);
 	}, []);
 	const start = (provider: Provider) => {
-		if (starting) return;
-		setStarting(provider);
 		try {
 			localStorage.setItem(lastUsedKey, provider);
 		} catch {
@@ -49,8 +41,6 @@ export function LoginPage() {
 		location.assign(`/api/auth/${provider}/login`);
 	};
 	const providerKey = (provider: Provider) => ({
-		'aria-busy': starting === provider || undefined,
-		'aria-disabled': (starting !== undefined && starting !== provider) || undefined,
 		'aria-describedby': lastUsed === provider ? 'login-last-used' : undefined,
 	});
 	const lastUsedTag = (provider: Provider) => lastUsed === provider && (

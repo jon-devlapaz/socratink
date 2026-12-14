@@ -285,12 +285,6 @@ body/* Letterpress sign-in (Jon picked it, 2026-12-13): one paper card lit on a 
 	}
 }
 
-/* While one provider's sign-in starts, the other key cannot be pressed. */
-.login-oauth-btn[aria-disabled='true'] {
-	opacity: 0.55;
-	pointer-events: none;
-}
-
 
 @media (hover: hover) {
 	.login-wordmark:hover .login-mark {
