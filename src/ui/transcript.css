@@ -378,16 +378,18 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 }
 
 /* You always answer on a card (Home, placement, here). The question is the flash card: the tutor's lead-in
- * stays plain conversation above it, and the question alone sits large on ruled lines. The card head stays
- * empty above its rule, kept for a later note such as how hard the question is (Jon, 2026-12-14). The rule is
- * a background layer in the head's padding, so the ruled lines start under it. */
-#active-turn > .turn.assistant > .turn-markdown > .turn-question {
+ * stays plain conversation above it, and the question alone sits large on ruled lines. The room's opening
+ * question (room-opening.tsx) is the same card, so every question in a room is one (Jon, 2026-12-15). The card
+ * head stays empty above its rule, kept for a later note such as how hard the question is (Jon, 2026-12-14).
+ * The rule is a background layer in the head's padding, so the ruled lines start under it. */
+#active-turn > .turn.assistant > .turn-markdown > .turn-question,
+#active-turn > .room-opening > .room-opening-question {
 	--card-rule-step: 2.25rem;
 	--card-head: 1.25rem;
 	--ink-rule: color-mix(in srgb, var(--ink) 55%, transparent);
 	--line: color-mix(in srgb, var(--ink) 9%, transparent);
 	margin-inline: calc(-1 * var(--conversation-text-inset));
-	padding: calc(1rem + var(--card-head) + 0.75rem) var(--conversation-text-inset) 1.25rem;
+	padding: calc(1rem + var(--card-head) + 0.75rem) var(--card-text-inset, var(--conversation-text-inset)) 1.25rem;
 	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
 	border-radius: var(--radius-sm);
 	background:
@@ -414,10 +416,17 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	margin-top: 1rem;
 }
 
+/* The opening's own words sit one inset further in (discovery.css), so its card keeps the same width as the
+ * tutor's and its question lines up with the room's name above it. */
+#active-turn > .room-opening > .room-opening-question {
+	--card-text-inset: calc(2 * var(--conversation-text-inset));
+}
+
 @media (min-width: 640px) {
-	#active-turn > .turn.assistant > .turn-markdown > .turn-question {
+	#active-turn > .turn.assistant > .turn-markdown > .turn-question,
+	#active-turn > .room-opening > .room-opening-question {
 		--card-rule-step: 2.75rem;
-		padding: calc(1.25rem + var(--card-head) + 0.75rem) var(--conversation-text-inset) 1.5rem;
+		padding: calc(1.25rem + var(--card-head) + 0.75rem) var(--card-text-inset, var(--conversation-text-inset)) 1.5rem;
 		font-size: calc(1.9375rem * var(--type-scale, 1));
 	}
 }
