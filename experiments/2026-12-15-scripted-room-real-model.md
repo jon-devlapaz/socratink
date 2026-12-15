@@ -2,6 +2,8 @@
 
 Date: 2026-12-15 | Owner: Claude for Jon | Status: done. The script rule holds with the code-shown question (40 of 40, 20 of 20)
 
+Note on the map: the paid runs below used the room Tokens of the map "How a language model writes" (`room-script-*-language-models`). The same scenarios also run on the room Base case of Recursion (`room-script-*-recursion`), with a fake tutor only.
+
 ## Question
 In a curated room, code tells the tutor which written question to end each reply on, grades each answer against that question's key ideas, and ends the room when the questions run out (PR 532). Only a fake tutor has shown this. Does claude-sonnet-5-5, the production tutor and room grader, do it every time?
 

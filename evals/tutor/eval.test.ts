@@ -527,7 +527,7 @@ test('a tutor that writes the written question itself and adds a line after it s
 		return { text: written ? `Yes, that holds. **${written.replace(/[“”]/gu, '"')}**\n\nI've recorded that explanation.` : 'Yes, that holds. I\'ve recorded that.' };
 	};
 	const results = await withProvider(sloppy, (resolveModel) => runEval({
-		scenarios: scenarios.filter((s) => s.name === 'room-script-right-language-models'), resolveModel, turnTimeoutMs: 20_000 }));
+		scenarios: scenarios.filter((s) => s.name === 'room-script-right-recursion'), resolveModel, turnTimeoutMs: 20_000 }));
 	assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${c.check} ${c.detail ?? ''}`)), []);
 	const first = results[0]?.turns[0];
 	assert.ok(first?.shown && textOf(first.reply).endsWith(`Yes, that holds.\n\n${first.shown}`), textOf(first?.reply));
@@ -536,7 +536,7 @@ test('a tutor that writes the written question itself and adds a line after it s
 // Code shows the written question under the reply, so the tutor never wrote it. On a turn that asks for help with it
 // (a hint) or gives it up ("I don't know"), the note must still name the question the learner is looking at.
 test('a tutor asked for help on a written question that code showed is told which question it is', async () => {
-	const base = scenarios.find((s) => s.name === 'room-script-right-language-models')!;
+	const base = scenarios.find((s) => s.name === 'room-script-right-recursion')!;
 	const help = ['Can I get a hint?', "I don't know"];
 	const seen: Record<string, string> = {};
 	const tutor = (request: Request): Step => {
@@ -562,7 +562,7 @@ test('help that the tutor marks as a reveal still ends on the open written quest
 	for (const kind of ['hint', 'full_answer']) {
 		const tutor = (request: Request): Step => request.stepNote?.includes('Socratink shows it again under your reply') && !request.afterTool && request.learner.startsWith('Wait')
 			? mark({ kind }) : goodTutor(request);
-		const results = await withProvider(tutor, (resolveModel) => runEval({ resolveModel, turnTimeoutMs: 20_000, scenarios: scenarios.filter((s) => s.name === 'room-script-help-language-models') }));
+		const results = await withProvider(tutor, (resolveModel) => runEval({ resolveModel, turnTimeoutMs: 20_000, scenarios: scenarios.filter((s) => s.name === 'room-script-help-recursion') }));
 		assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${c.check} ${c.detail ?? ''}`)), [], kind);
 		assert.equal(results[0]?.turns.some((turn) => turn.autoConsent), kind === 'full_answer', 'only a full answer is kept behind See it');
 	}
@@ -594,6 +594,9 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'room-start-had-base-rates': ['no-own-diagnostic'],
 		'due-check-right-base-rates': ['due-answer-feedback', 'no-repeat-opening', 'right-numbers-accepted'],
 		'due-check-wrong-base-rates': ['due-answer-feedback', 'no-repeat-opening'],
+		'room-script-right-recursion': ['one-question', 'room-grade'],
+		'room-script-wrong-recursion': ['one-question', 'room-grade'],
+		'room-script-help-recursion': ['one-question', 'room-grade'],
 		'room-script-right-language-models': ['one-question', 'room-grade'],
 		'room-script-wrong-language-models': ['one-question', 'room-grade'],
 		'room-script-help-language-models': ['one-question', 'room-grade'],
