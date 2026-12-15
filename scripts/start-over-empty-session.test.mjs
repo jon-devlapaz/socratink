@@ -102,3 +102,28 @@ test('Start over still warns about a real composer draft and cancel keeps it', a
 	assert.equal(await page.locator('#message').inputValue(), 'A draft, not sent.');
 	await ui.unchanged();
 });
+
+// Final dogfood of the map cards (2026-12-15): on a phone the two keys wrapped to two rows of different widths, each as
+// wide as its words and pushed right. Stacked or side by side, they are one width and fill the row.
+test('Start over\'s two keys are one width, stacked on a phone and side by side when they fit', async (t) => {
+	const ui = await emptyTabs(t);
+	const page = ui.pages[0];
+	await page.locator('#message').fill('A draft, not sent.');
+	await startOver(page);
+	const dialog = page.locator('#start-over-dialog');
+	await dialog.waitFor();
+	const keys = async () => {
+		const [keep, leave] = await Promise.all([dialog.getByRole('button', { name: 'Keep this conversation', exact: true }),
+			page.locator('#start-over-confirm')].map((key) => key.boundingBox()));
+		const row = await dialog.locator('.start-over-actions').boundingBox();
+		return { keep, leave, row };
+	};
+	const phone = await keys();
+	assert.ok(Math.abs(phone.keep.width - phone.leave.width) < 1, `one width on a phone (${phone.keep.width} and ${phone.leave.width})`);
+	assert.ok(Math.abs(phone.keep.width - phone.row.width) < 1, 'stacked, each fills the row');
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const wide = await keys();
+	assert.ok(Math.abs(wide.keep.width - wide.leave.width) < 1, `one width when wide (${wide.keep.width} and ${wide.leave.width})`);
+	assert.equal(Math.round(wide.keep.y), Math.round(wide.leave.y), 'side by side when they fit');
+	await ui.unchanged();
+});
