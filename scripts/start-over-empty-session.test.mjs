@@ -112,12 +112,14 @@ test('Start over\'s two keys are one width, stacked on a phone and side by side 
 	await startOver(page);
 	const dialog = page.locator('#start-over-dialog');
 	await dialog.waitFor();
-	const keys = async () => {
-		const [keep, leave] = await Promise.all([dialog.getByRole('button', { name: 'Keep this conversation', exact: true }),
-			page.locator('#start-over-confirm')].map((key) => key.boundingBox()));
-		const row = await dialog.locator('.start-over-actions').boundingBox();
-		return { keep, leave, row };
-	};
+	// Both keys and their row are read in one frame once the dialog's own motion has ended: read one at a time under load,
+	// they were caught in two frames of its scale-in (check:fast, 2026-12-15: 214.3 and 212.3px).
+	const keys = () => dialog.evaluate(async (element) => {
+		await Promise.all(element.getAnimations({ subtree: true }).filter((motion) => motion.effect?.getTiming().iterations !== Infinity)
+			.map((motion) => motion.finished.catch(() => {})));
+		const box = (selector) => element.querySelector(selector).getBoundingClientRect().toJSON();
+		return { keep: box('.start-over-actions > :not(#start-over-confirm)'), leave: box('#start-over-confirm'), row: box('.start-over-actions') };
+	});
 	const phone = await keys();
 	assert.ok(Math.abs(phone.keep.width - phone.leave.width) < 1, `one width on a phone (${phone.keep.width} and ${phone.leave.width})`);
 	assert.ok(Math.abs(phone.keep.width - phone.row.width) < 1, 'stacked, each fills the row');
