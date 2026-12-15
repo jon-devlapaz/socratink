@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
+import { chunk, finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
 import { Hono } from 'hono';
 import { mountBrowserBridge } from '../src/server/durable/browser-bridge.ts';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
@@ -21,38 +18,6 @@ import { markRevealRetryBodies } from '../src/learning/mark-reveal.ts';
 import { formatQuestionnaireAnswers, questionnaireFromReplyData } from '../src/questionnaire.ts';
 import { visibleTurnsFromHistory } from '../src/ui/chat-turns.ts';
 
-async function fixture(run, failures = 0) {
-	const directory = await mkdtemp(join(tmpdir(), 'socratink-durable-engine-'));
-	const target = { kind: 'sqlite', filename: join(directory, 'pi.sqlite') };
-	const responses = [];
-	const requests = [];
-	const server = createServer(async (request, response) => {
-		let body = '';
-		for await (const chunk of request) body += chunk;
-		requests.push(JSON.parse(body).messages);
-		responses.push(response);
-		if (Array.isArray(failures) ? failures.includes(responses.length) : responses.length <= failures) {
-			response.writeHead(500, { 'content-type': 'application/json' });
-			response.end(JSON.stringify({ error: { message: 'Synthetic private provider error.' } }));
-			return;
-		}
-		response.writeHead(200, { 'content-type': 'text/event-stream', 'x-routed-via': 'synthetic-route' });
-		chunk(response, { role: 'assistant', reasoning_content: 'Checking the accepted request.' });
-	});
-	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-	const config = { provider: 'jon-local', modelId: 'synthetic', apiKey: 'synthetic-key',
-		baseUrl: `http://127.0.0.1:${server.address().port}/v1`, reasoning: true, contextWindow: 128000, maxTokens: 4096 };
-	try { await run({ target, requests, responses, config, options: { target, resolveModel: async () => config } }); }
-	finally { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); await rm(directory, { recursive: true, force: true }); }
-}
-function chunk(response, delta, finish_reason = null) {
-	response.write(`data: ${JSON.stringify({ id: 'synthetic', model: 'synthetic', choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
-}
-function finish(response, text = 'Completed reply.') { chunk(response, { content: text }); chunk(response, {}, 'stop'); response.end('data: [DONE]\n\n'); }
-async function until(read, predicate) {
-	for (let attempt = 0; attempt < 750; attempt++) { const value = await read(); if (predicate(value)) return value; await delay(20); }
-	throw new Error('Expected durable state was not reached.');
-}
 
 test('another instance reads live reasoning, rejects a competing turn, and ownership closes after settlement', async () => fixture(async ({ target, responses, options }) => {
 	const reports = [];
@@ -361,17 +326,29 @@ test('a mark written as JSON text is retried as a real mark and never shows as t
 	} finally { await engine.close(); }
 }));
 
+// Prod 2026-12-15 (Opus): a reply wrote its question, then called mark_reveal, then asked it again.
+test('a round after mark_reveal that only asks the question again never shows, so the reply asks once', async () => fixture(async ({ responses, options }) => {
+	const engine = await openEngine({ ...options, keepAlive: () => {} });
+	const reply = 'The base case stops the calls. Suppose we delete it and call `sum_to(3)`. What happens after the call to `sum_to(0)`?';
+	try {
+		await engine.submit('learner:mark-after-question', 'I am not sure, maybe it is how common something is overall?');
+		await until(async () => responses.length, (count) => count === 1);
+		chunk(responses[0], { content: reply });
+		finishTool(responses[0], 'mark_reveal', { kind: 'partial', target: 'Base case' });
+		await until(async () => responses.length, (count) => count === 2);
+		finish(responses[1], 'What happens after the call to `sum_to(0)` once the base case is gone?');
+		const settled = await until(() => engine.snapshot('learner:mark-after-question'), (value) => value.submissions[0]?.outcome === 'completed');
+		const message = settled.messages.find((entry) => entry.role === 'assistant');
+		assert.equal(learnerVisibleText(message.text), reply);
+		assert.deepEqual(message.data?.reveal, [{ kind: 'partial', target: 'Base case' }]);
+	} finally { await engine.close(); }
+}));
+
 const paymentQuestion = { prompt: 'Which request reuses the first payment key?',
 	choices: ['Retry the same payment', 'Make a separate purchase'], reasoning: true };
 const paymentClue = 'Count how many purchases the customer intended.';
 const guidingQuestion = 'How many purchases did the customer actually intend?';
 const repeatedQuestions = 'Is this a new purchase? Which key should you use?';
-
-function finishTool(stream, name, args, id = name) {
-	chunk(stream, { tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] });
-	chunk(stream, {}, 'tool_calls');
-	stream.end('data: [DONE]\n\n');
-}
 
 function withPaymentCard(run, question = paymentQuestion) {
 	return fixture(async ({ target, responses, requests, options }) => {
