@@ -1,6 +1,6 @@
 # Jev checks key ideas, as a veto beside the grader (10 designs)
 
-Date: 2026-12-15 | Owner: Jon | Status: planned
+Date: 2026-12-15 | Owner: Jon | Status: phase 1 done, phase 2 waits on labels
 
 ## Question
 Which way of asking Jev "does this answer state this key idea?" catches grader false credit on written-question answers without taking much right credit away, if any?
@@ -72,10 +72,14 @@ Phase 2 (go to a shadow run):
 - Data: phase 1 is synthetic. Phase 2 sends Jon's own answers to Typesafe with no zero data retention (enterprise only). Jon decides before phase 2.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Resolved model:
-- Per design at 0.7: false present x/18, missed x/10, flips x, escalated x, veto cost x (grader alone x)
-- Designs carried to phase 2:
-- Attempt: non-answers called attempts x/8, attempts called non-answers x/11
-- Decision and one-line reason:
+Phase 1, dry run.
+- Workflow run ids: 49661053417 (main 0e46525, 3 repeats, Jon approved). Report: job log; copy in project files key-idea-jev-2026-12-15/dry-run-49661053417.txt. The artifact host was not reachable from the cloud, so per-call data was read from the log only.
+- Resolved model: jev-1.14.0. 1,026 calls, 0 failed. Probe 0.99.
+- Per design at 0.7: every design had false present 0/18. Missed 1/10 for D1 to D9 (half-several-tokens#1, a half-right answer), 2/10 for D10 (both half-right ideas, by design). Flips: 0 for D1, D2, D4, D9, D10; 1 for D3, D5, D6, D7, D8. From the means, the flips sit on trap or half-right items, not scenario answers (D6's flipped item can't be named from the log). Escalated (0.3 to 0.9): 0 to 6 per design. Veto cost 0 for every design; grader alone cost 0 (it made no error on these 6 answers).
+- At 0.5 (report only): D2, D4 and D9 had 1 to 2 false present (trap-pieces-named#1, wrong-1#2, half-several-tokens#2). D7 had 0 false present and 0 missed.
+- Choice option-order lean: average 0.001, largest 0.07. Experiment 2's first-option lean did not show here.
+- Attempt: 0 of 8 non-answers called attempts. 3 of 11 guesses put as questions called not an answer ("How about the trophy?", "What about a stack overflow?", "The text before it. Is that right?"). "I don't know" scored 0.90 attempt. Code's rule (asksOwnQuestion, on main since PR 537) passes this list by construction, so Jev does not beat it here. Jev's misses are in the safe direction: the question stays open.
+- Decision and one-line reason: all 10 designs pass the phase 1 rule. The pre-registered ranking ends in a 4-way tie (D1, D2, D4, D9: 0 false present, 1 missed, 0 flips). So the dry set cannot separate the designs. With 28 items and a grader that made no error, it also cannot show what the veto adds. Only the phase 2 test on Jon's labelled answers can. Which designs go to phase 2 is open: the rule says at most 3, and 4 are tied.
+
+## Amendment after phase 1, before any phase 2 data
+The dry set could not rank the designs: D1, D2, D4 and D9 tied on every pre-registered measure. The 0.5 numbers were report only, so they do not break the tie. Ties go to the base, so D1 (Choice) is carried. The other two slots are picked by mechanism, not score, so the three differ in kind: D4 (entailment: does the idea follow from the answer) and D8 (lowest of three Noul wordings). The phase 2 rule is unchanged. SciEntsBank, if used, is for design selection only and never for the keep decision. No more runs on the dry set: more synthetic items by the same author would tie again.
