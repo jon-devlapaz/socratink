@@ -139,21 +139,30 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		})();
 		bestEffort(() => options.keepAlive?.(done));
 	}
-	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. */
+	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. A call the provider
+	 * fails is made once more. In a room, the answer before this one is graded first when it has no grade yet,
+	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore) {
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
-		// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
-		const scope = options.trace && { store: options.trace, conversationId: id, submissionId };
-		// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.
-		const facts: JudgeFacts = {};
-		const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
-			if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged }));
-			if (scope) await recordJudged(scope, { ...judged, ...facts, ...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
+		const one = async (target: string, at: number, catchUp: boolean) => {
+			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
+			const scope = options.trace && { store: options.trace, conversationId: id, submissionId: target };
+			// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.
+			const facts: JudgeFacts = {};
+			const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
+				if (catchUp && judged.grade !== 'recorded') return;
+				if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: target, turn: at, judged }));
+				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
+					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
+			};
+			const config = await options.resolveModel(id);
+			const attempt = () => judgeSubmission({ store, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
+				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
+			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
-		const judging = options.resolveModel(id).then((config) => judgeSubmission({ store,
-			complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
-			conversationId: id, snapshot, submissionId, model: config.modelId, why: (found) => { Object.assign(facts, found); } }))
-			.then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
+		const earlier = snapshot.submissions[turn - 1];
+		const judging = (earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : Promise.resolve()).then(() => one(submissionId, turn, false))
+			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
 		bestEffort(() => options.keepAlive?.(judging));
 	}
 	async function recover(id: string) {
