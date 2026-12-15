@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { journey, send, waitForReply } from '../learner.mjs';
+import { journey, roomState, send, waitForReply } from '../learner.mjs';
 
 const r = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 const drawn = drawMap({ goal: 'Explain the seasons', rooms: [
@@ -36,7 +36,7 @@ await journey('graded-answer', async ({ state, newLearner, record, shot }) => {
 		await dialog.locator('.skill-map-graph').waitFor();
 		await dialog.getByRole('button', { name: /^Opposite seasons/ }).click();
 		await tab.waitForTimeout(300);
-		return { kicker: await dialog.locator('.skill-map-kicker').textContent(), answers: await dialog.locator('#skill-map-answers').textContent(),
+		return { kicker: await roomState(dialog), answers: await dialog.locator('#skill-map-answers').textContent(),
 			next: await dialog.locator('#skill-map-next-check').textContent() };
 	};
 	await tab.locator('#menu-trigger').click();

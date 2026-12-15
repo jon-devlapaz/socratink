@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { journey, send, waitForReply } from '../learner.mjs';
+import { journey, roomState, send, waitForReply } from '../learner.mjs';
 
 const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 // Base case and Call stack open; Recursive case needs both, so with no answers it is suggested later.
@@ -63,8 +63,7 @@ await journey('answered-room', async ({ state, newLearner, record, shot }) => {
 		await openMap();
 		const label = await answeredLabel();
 		await tab.locator('#skill-map-dialog').getByRole('button', { name: /^Recursive case/ }).click();
-		// The room's state: on its pinned key, or over its name when it has no key (final dogfood, 2026-12-15: it shows once).
-		const roomState = await tab.locator('#skill-map-dialog').locator('.skill-map-bar-state, .skill-map-kicker').first().textContent();
+		const shown = await roomState(tab.locator('#skill-map-dialog'));
 		await shot(tab, `${size}-2-map-answered-room`);
 		await tab.keyboard.press('Escape');
 		await tab.reload();
@@ -73,9 +72,9 @@ await journey('answered-room', async ({ state, newLearner, record, shot }) => {
 		const reloadedLabel = await answeredLabel();
 		await shot(tab, `${size}-3-map-after-reload`);
 
-		record(size, { railState, label, roomState, reloadedLabel });
+		record(size, { railState, label, roomState: shown, reloadedLabel });
 		assert.equal(label, 'Recursive case, open door, 1 answer: 1 on your own', 'an answered room is not suggested later');
-		assert.equal(roomState, 'Open door');
+		assert.equal(shown, 'Open door');
 		assert.equal(reloadedLabel, label, 'the same after a reload');
 		assert.ok(!railState.includes('later'), `no answered room on the rail reads later: ${railState.join(' ')}`);
 	}
