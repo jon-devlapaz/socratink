@@ -480,6 +480,31 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 	assert.deepEqual(tops, { history: '64.8px', words: '64.8px', map: '64.8px', maps: '64.8px' }, 'max(1.25rem, 6vh) on every full-page sheet');
 });
 
+// Map cards build, step 6 (2026-12-15): a sheet's focus trap loops Tab from its last control to its first, and Shift+Tab
+// back, without scrolling, so on a long sheet the control it lands on sat off the screen and a keyboard learner saw no
+// focus at all. Failure case: after the loop, the focused control is out of view.
+test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab brings back its last', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 390, height: 664 }, library: true });
+	const focused = () => page.evaluate(() => {
+		const control = document.activeElement;
+		const box = control.getBoundingClientRect();
+		return { control: control.id || control.textContent.trim().slice(0, 24), inView: box.top >= 0 && box.bottom <= innerHeight };
+	});
+	await openMap(page);
+	for (const dialog of ['#skill-map-dialog', '#maps-dialog']) {
+		if (dialog === '#maps-dialog') await openShelf(page);
+		await expect(page.locator(dialog)).toBeVisible();
+		const controls = page.locator(`${dialog} :is(button, a[href], input):visible:not([disabled]):not([tabindex="-1"])`);
+		const name = (control) => control.evaluate((each) => each.id || each.textContent.trim().slice(0, 24));
+		const [first, last] = [await name(controls.first()), await name(controls.last())];
+		await controls.last().focus();
+		await page.keyboard.press('Tab');
+		await expect.poll(focused, { message: `${dialog}: Tab past the last control loops to the first, in view` }).toEqual({ control: first, inView: true });
+		await page.keyboard.press('Shift+Tab');
+		await expect.poll(focused, { message: `${dialog}: Shift+Tab past the first control loops to the last, in view` }).toEqual({ control: last, inView: true });
+	}
+});
+
 async function placedRooms(t, rooms = ['base-case']) {
 	const store = createSqliteSkillMapStore(':memory:');
 	t.after(() => store.close());
