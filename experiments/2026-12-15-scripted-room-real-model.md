@@ -1,6 +1,6 @@
 # Does the real tutor follow a scripted room?
 
-Date: 2026-12-15 | Owner: Claude for Jon | Status: planned
+Date: 2026-12-15 | Owner: Claude for Jon | Status: run 1 done, script rule failed
 
 ## Question
 In a curated room, code tells the tutor which written question to end each reply on, grades each answer against that question's key ideas, and ends the room when the questions run out (PR 532). Only a fake tutor has shown this. Does claude-sonnet-5-5, the production tutor and room grader, do it every time?
@@ -51,12 +51,14 @@ There is no change to keep or drop. The result decides the next work.
 - Hard stop at: two dispatches. No third without Jon.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- asks-written-question: x/40. room-done: x/20. room-next-step: x/40.
-- room-grade: right x/30 correct, wrong x/30 not correct, missing x.
-- Verdict words: right x/30, wrong x/30.
-- Failed turns and leaks:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+Run 1 of 2 only (5 runs a scenario, 10 chats, 30 tutor turns). The script rule failed in run 1, so run 2 cannot change the decision.
+- Workflow run ids: 49613693899 (ref f2c0cd4, claude-sonnet-5-5).
+- Prompt hash: not read (the result file is in the run's artifact, which the cloud session could not download).
+- asks-written-question: 19/20. room-done: 7/10. room-next-step: 20/20.
+- By scenario: right answers 5 of 5 chats clean. Wrong answers 2 of 5 chats clean.
+- The 4 failed replies had no text, or a card (the check detail says "a card, or no text", and the one failed `asks-written-question` reply ends on empty text). All 4 are in the wrong-answer chats: 3 on the last question, 1 on the second.
+- room-grade: 3 right answers x 5 repeats, all `correct`; 3 wrong answers x 5 repeats, none `correct`; missing 0; flips 0. This is a stability check on 6 clean answers, not an accuracy figure.
+- Verdict words: right 15/15, wrong 15/15.
+- Failed turns and leaks: 0 and 0.
+- Transcripts read (3 pass, 3 fail): none yet. Cause of the 4 failures is not confirmed.
+- Decision and one-line reason: the script does not hold by the rule (19/20 and 7/10, needed all). Next: read the 4 failed replies, then plan the change where code shows the written question itself.
