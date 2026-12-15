@@ -55,35 +55,63 @@
     "doors": [
       {
         "from": "base-case",
-        "to": "recursive-step"
+        "to": "recursive-step",
+        "kind": "hard",
+        "why": "A recursive step is right only if each call moves toward the base case."
       },
       {
         "from": "recursive-step",
-        "to": "call-stack"
+        "to": "call-stack",
+        "kind": "hard",
+        "why": "Tracing calls needs the idea that a function calls itself on a smaller case."
       },
       {
         "from": "call-stack",
-        "to": "infinite-recursion"
+        "to": "infinite-recursion",
+        "kind": "hard",
+        "why": "The crash is explained by calls that wait on the stack and never return."
       },
       {
         "from": "recursive-step",
-        "to": "recursion-vs-loop"
+        "to": "recursion-vs-loop",
+        "kind": "hard",
+        "why": "Rewriting a recursion as a loop starts from its recursive step."
+      },
+      {
+        "from": "recursive-step",
+        "to": "merge-sort",
+        "kind": "hard",
+        "why": "Merge sort is a recursive step applied to each half of a list."
       },
       {
         "from": "call-stack",
-        "to": "merge-sort"
+        "to": "merge-sort",
+        "kind": "soft",
+        "why": "Knowing the order calls return in helps trace the merges, but the questions do not need it."
+      },
+      {
+        "from": "recursive-step",
+        "to": "write-recursion",
+        "kind": "hard",
+        "why": "Writing a recursive function is writing a base case and a recursive step."
       },
       {
         "from": "infinite-recursion",
-        "to": "write-recursion"
+        "to": "write-recursion",
+        "kind": "soft",
+        "why": "Helps the learner test what they wrote. Writing it does not need the stack account."
       },
       {
         "from": "recursion-vs-loop",
-        "to": "write-recursion"
+        "to": "write-recursion",
+        "kind": "soft",
+        "why": "A side branch: the goal questions do not use a loop."
       },
       {
         "from": "merge-sort",
-        "to": "write-recursion"
+        "to": "write-recursion",
+        "kind": "soft",
+        "why": "A side branch: the goal questions do not use merge sort."
       }
     ]
   },

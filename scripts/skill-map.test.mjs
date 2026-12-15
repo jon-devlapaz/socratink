@@ -367,6 +367,18 @@ describe('deriveMap: room states', () => {
 		]);
 	});
 
+	// Failure case: every door gated its room, so a room that an earlier room only makes easier stayed shut and an
+	// answer there counted as early (map audit, 2026-12-15: 9 of 31 curated doors help but are not needed).
+	it('a soft door suggests an order and does not shut its room; a hard door, or one with no kind, does', () => {
+		const soft = map({ doors: [{ from: 'base-case', to: 'recursive-step', kind: 'hard', why: 'The step must reach the base case.' },
+			{ from: 'call-stack', to: 'recursive-step', kind: 'soft', why: 'Tracing calls helps, but the step can be learned first.' },
+			{ from: 'recursive-step', to: 'write-recursion' }] });
+		const cleared = [check('base-case', 0), check('base-case', 1), check('base-case', 2), check('base-case', 3)];
+		assert.equal(room(deriveMap(soft, [], []), 'recursive-step').open, false, 'its hard door is still shut');
+		assert.equal(room(deriveMap(soft, cleared, []), 'recursive-step').open, true, 'the soft door from Call stack does not hold it shut');
+		assert.equal(room(deriveMap(map(), cleared, []), 'recursive-step').open, false, 'a door with no kind is hard');
+	});
+
 	it('clearing every room behind a door opens it', () => {
 		const state = deriveMap(map(), [...independent('base-case', 1), ...independent('call-stack', 4)], []);
 		assert.deepEqual(state.rooms.map((r) => r.cleared), [true, true, false, false]);

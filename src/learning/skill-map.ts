@@ -22,8 +22,9 @@ const DrawMapInputSchema = v.strictObject({
 	goal: text(200),
 	targetLevel: v.optional(v.picklist([4, 5])),
 	rooms: v.pipe(v.array(RoomSchema), v.minLength(4), v.maxLength(10)),
-	/** `from` is required by `to`. */
-	doors: v.array(v.strictObject({ from: roomId, to: roomId })),
+	/** `from` comes before `to`. A hard door, or one with no kind, keeps `to` shut until `from` is cleared: `to` cannot
+	 * be done without it. A soft door only suggests the order. `why` names what `to` uses from `from`. */
+	doors: v.array(v.strictObject({ from: roomId, to: roomId, kind: v.optional(v.picklist(['hard', 'soft'])), why: v.optional(text(200)) })),
 	otherBranches: v.optional(v.array(text(60))),
 	/** Re-draws only: what changed and why, shown to the learner. */
 	reason: v.optional(text(140)),
@@ -231,7 +232,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 	};
 	const open = (id: string): boolean => id === goal
 		? map.rooms.every((room) => room.id === goal || cleared(room.id))
-		: map.doors.every((door) => door.to !== id || cleared(door.from));
+		: map.doors.every((door) => door.to !== id || door.kind === 'soft' || cleared(door.from));
 	const trail: MapState['trail'] = [];
 	let here: string | undefined;
 	const effective = latestJudgments([...checks].sort((a, b) => a.turn - b.turn))
