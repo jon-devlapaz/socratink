@@ -138,12 +138,14 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const checkedRooms = await dialog.locator('.skill-map-graph [data-checked]').count();
 		const unchecked = await dialog.getByRole('button', { name: /^Tracing a recursion/ }).getAttribute('aria-label');
 		const details = await dialog.locator('.skill-map-details').textContent();
+		const key = await dialog.locator('.skill-map-bar').textContent();
 		const marks = (await dialog.locator('.skill-map-details .skill-map-marks span').evaluateAll((spans) => spans.map((span) => span.dataset.mark))).join(' ');
 		await shot(tab, `${size}-2-map`);
 		await assertAccessible(tab, `${size} map`);
 
 		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
 		const laterDetails = await dialog.locator('.skill-map-details').textContent();
+		const laterKey = await dialog.locator('.skill-map-bar').textContent();
 		await dialog.locator('.skill-map-details').scrollIntoViewIfNeeded();
 		await shot(tab, `${size}-3-later-room`);
 		await assertAccessible(tab, `${size} later room`);
@@ -233,9 +235,13 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.match(pageText, /Socratink’s plan, drawn from your first answers\. It changes as you learn\./);
 		assert.equal(unexplored, 1, 'one room is past the frontier');
 		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
-		assert.match(details, /^You are hereRecursive case.*Answers1 on your own, 1 partly there, 1 with help, 1 not there yet · last .*HelpYou had help herePractice this room/);
+		// The room's key is pinned at the foot of the screen, naming the room it opens (map cards build, 2026-12-14).
+		// The room's state shows once, on its key: the facts open on the room's name and end on what the key does (final dogfood, 2026-12-15).
+		assert.match(details, /^Recursive case.*Answers1 on your own, 1 partly there, 1 with help, 1 not there yet · last .*HelpYou had help here.*Practice this room opens a new conversation\. It counts on this map\.$/);
+		assert.equal(key, 'Recursive case · You are herePractice this room');
 		assert.equal(marks, 'helped partly notYet own', 'one mark per answer, in order');
-		assert.match(laterDetails, /Comes afterRecursive casePractice this room/);
+		assert.match(laterDetails, /Comes afterRecursive case.*Practice this room opens a new conversation\. It counts on this map\.$/);
+		assert.match(laterKey, /^Recursion on lists[^·]* · Suggested laterPractice this room$/);
 		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the menu button, where it opened');
 	}
 });

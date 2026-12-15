@@ -31,6 +31,7 @@ export function HistoryDialog({
 		>
 			<DialogContent
 				id="history-dialog"
+				aria-describedby="history-summary history-empty"
 				onCloseAutoFocus={(event) => {
 					event.preventDefault();
 					onCloseFocus();
@@ -85,7 +86,7 @@ function HistoryList({
 					Done
 				</Button>
 			</div>
-			<DialogDescription id={empty ? 'history-empty' : undefined} className="history-note">
+			<DialogDescription id={empty ? 'history-empty' : 'history-summary'} className="history-note">
 				{empty
 					? 'Your conversations appear here after you send a message.'
 					: 'Your conversations. Choose one to open it.'}

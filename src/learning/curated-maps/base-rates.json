@@ -10,8 +10,8 @@
   ],
   "field": "psychology",
   "source": {
-    "course": "Open Yale Courses PSYC 110, Introduction to Psychology (Paul Bloom), Lecture 10: Evolution, Emotion, and Reason: Evolution and Rationality; counting method from Gigerenzer and Hoffrage (1995); base-rate neglect from Tversky and Kahneman",
-    "short": "Yale PSYC 110",
+    "course": "Open Yale Courses PSYC\u00a0110, Introduction to Psychology (Paul Bloom), Lecture\u00a010: Evolution, Emotion, and Reason: Evolution and Rationality; counting method from Gigerenzer and Hoffrage (1995); base-rate neglect from Tversky and Kahneman",
+    "short": "Yale PSYC\u00a0110",
     "url": "https://oyc.yale.edu/psychology/psyc-110",
     "license": "reported as CC BY-NC-SA 3.0 (not confirmed); structure aligned only, no course text copied"
   },
@@ -89,7 +89,7 @@
   "rooms": [
     {
       "room": "base-rate",
-      "lesson": "The base rate is how common something is before you look at any evidence. If 1 in 200 people in a city has a condition, the base rate is 1 in 200, or 0.5%. A test's accuracy is a different number: it describes the test, not the people.",
+      "lesson": "The base rate is how common something is before you look at any evidence. If 1 in 200 people in a city has a condition, the base rate is 1 in 200, or 0.5%. A test’s accuracy is a different number: it describes the test, not the people.",
       "checks": [
         {
           "prompt": "1 in 200 people in a city has a condition. A test for it is 95% accurate. Which number is the base rate, and what does it describe?",
@@ -112,7 +112,7 @@
       "lesson": "A test has two rates. The hit rate is the share of sick people it catches. The false-alarm rate is the share of healthy people it wrongly flags. If a test catches 90% of sick people and flags 7% of healthy ones, 7% is the false-alarm rate: 7 in every 100 healthy people test positive.",
       "checks": [
         {
-          "prompt": "A test catches 90% of people who have a disease and wrongly flags 7% of people who don't. Which number is the false-alarm rate, and what does it mean?",
+          "prompt": "A test catches 90% of people who have a disease and wrongly flags 7% of people who don’t. Which number is the false-alarm rate, and what does it mean?",
           "keyIdeas": [
             "7%",
             "healthy people who test positive"

@@ -9,7 +9,7 @@
   ],
   "field": "humanities (moral philosophy)",
   "source": {
-    "course": "Harvard, Justice: What's the Right Thing to Do? (Michael Sandel), lectures on Bentham and Mill",
+    "course": "Harvard, Justice: What’s the Right Thing to Do? (Michael Sandel), lectures on Bentham and Mill",
     "short": "Harvard Justice",
     "url": "https://www.justiceharvard.org/",
     "license": "structure aligned only; no course text copied"
@@ -25,12 +25,12 @@
       {
         "id": "principle-of-utility",
         "title": "Principle of utility",
-        "canDo": "State Bentham's principle of utility and apply it to a case"
+        "canDo": "State Bentham’s principle of utility and apply it to a case"
       },
       {
         "id": "measuring-pleasure",
         "title": "Measuring pleasure",
-        "canDo": "Explain Bentham's common scale for pleasure and pain, and one problem with it"
+        "canDo": "Explain Bentham’s common scale for pleasure and pain, and one problem with it"
       },
       {
         "id": "rights-objection",
@@ -40,7 +40,7 @@
       {
         "id": "higher-pleasures",
         "title": "Higher pleasures",
-        "canDo": "Explain Mill's higher and lower pleasures and the competent-judge test"
+        "canDo": "Explain Mill’s higher and lower pleasures and the competent-judge test"
       },
       {
         "id": "mill-on-justice",
@@ -92,14 +92,14 @@
       "reading": {
         "title": "Utilitarianism",
         "author": "John Stuart Mill (1863)",
-        "section": "Chapter 1, General Remarks",
+        "section": "Chapter\u00a01, General Remarks",
         "minutes": 10,
         "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
       },
       "lesson": "Some reasons judge an act by its results: it is right if it makes things go better. Others judge the act itself: some acts are wrong whatever they lead to. “Lying is fine if everyone ends up better off” is a reason about consequences. “Lying is wrong, even to spare a friend” treats the act itself as wrong.",
       "checks": [
         {
-          "prompt": "Someone says: lying is wrong, even to save a friend's feelings. Another says: lying is fine if it makes everyone better off. Which reason is about consequences, and why?",
+          "prompt": "Someone says: lying is wrong, even to save a friend’s feelings. Another says: lying is fine if it makes everyone better off. Which reason is about consequences, and why?",
           "keyIdeas": [
             "the second judges by results",
             "the first treats the act itself as wrong"
@@ -124,7 +124,7 @@
         "minutes": 8,
         "url": "https://www.econlib.org/library/Bentham/bnthPML.html"
       },
-      "lesson": "Bentham says an act is right when it produces the greatest balance of pleasure over pain. Everyone affected counts, and each person's pleasure counts the same as anyone else's. A king's happiness weighs no more than a farmer's.",
+      "lesson": "Bentham says an act is right when it produces the greatest balance of pleasure over pain. Everyone affected counts, and each person’s pleasure counts the same as anyone else’s. A king’s happiness weighs no more than a farmer’s.",
       "checks": [
         {
           "prompt": "In your own words, what does Bentham say makes an action right? Whose happiness counts, and how much?",
@@ -204,7 +204,7 @@
       "reading": {
         "title": "Utilitarianism",
         "author": "John Stuart Mill (1863)",
-        "section": "Chapter 2, What Utilitarianism Is: from \"It is quite compatible with the principle of utility\" to the end of the competent-judges test",
+        "section": "Chapter\u00a02, What Utilitarianism Is: from “It is quite compatible with the principle of utility” to the end of the competent-judges test",
         "minutes": 8,
         "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
       },
@@ -231,7 +231,7 @@
       "reading": {
         "title": "Utilitarianism",
         "author": "John Stuart Mill (1863)",
-        "section": "Chapter 5, On the Connexion between Justice and Utility: from \"To have a right, then, is\" to the end",
+        "section": "Chapter\u00a05, On the Connexion between Justice and Utility: from “To have a right, then, is” to the end",
         "minutes": 10,
         "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
       },
@@ -244,7 +244,7 @@
           ]
         },
         {
-          "prompt": "Does Mill's answer fully meet the rights objection? Give one reason it might not.",
+          "prompt": "Does Mill’s answer fully meet the rights objection? Give one reason it might not.",
           "keyIdeas": [
             "rights still depend on the totals",
             "a case could arise where violating a right really maximises utility"
@@ -264,7 +264,7 @@
           ]
         },
         {
-          "prompt": "A sheriff can stop a deadly riot by framing one innocent man. What does Bentham's sum say, what is the strongest objection, and does Mill's reply remove it?",
+          "prompt": "A sheriff can stop a deadly riot by framing one innocent man. What does Bentham’s sum say, what is the strongest objection, and does Mill’s reply remove it?",
           "keyIdeas": [
             "the sum favours framing him",
             "it violates his rights",

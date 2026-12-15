@@ -1,0 +1,181 @@
+/* The map card's back face, All rooms (skill-map-rooms.tsx, map cards build, 2026-12-15): every room in words, grouped
+ * by what to do there. A row is its room's key, as its stone on the drawing: the same stone at row size, the room's
+ * name, and what it asks. The chosen room keeps the drawing's mark, a 2px rule under its name (DESIGN.md). */
+.skill-map-rows {
+	display: flex;
+	flex-direction: column;
+	margin: 0.25rem 0 0.75rem;
+}
+
+.skill-map-card[data-turned] > :is(.skill-map-rows, .skill-map-question, .skill-map-graph, .skill-map-legend) {
+	animation: skill-map-face-in 180ms var(--ease-out) both;
+}
+
+@keyframes skill-map-face-in {
+	from {
+		opacity: 0;
+	}
+}
+
+.skill-map-group h3 {
+	margin: 0.875rem 0 0.25rem;
+	color: var(--muted);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.3;
+}
+
+.skill-map-group[data-group='here'] h3 {
+	color: var(--here);
+}
+
+.skill-map-group[data-due] h3 {
+	color: var(--accent);
+}
+
+.skill-map-group ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.skill-map-group li {
+	border-top: 1px solid var(--rule);
+}
+
+.skill-map-group button,
+.skill-map-hidden {
+	display: grid;
+	grid-template-columns: 24px minmax(0, 1fr);
+	gap: 0.625rem;
+	align-items: start;
+	min-height: 44px;
+	padding: 0.5rem;
+	color: var(--ink);
+	text-align: start;
+}
+
+/* The row reaches 8px past the card's text on each side, so its wash and ring sit clear of the words. */
+.skill-map-group button {
+	width: calc(100% + 1rem);
+	margin-inline: -0.5rem;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.skill-map-hidden {
+	padding-inline: 0;
+}
+
+.skill-map-group button:active {
+	background: color-mix(in srgb, var(--ink) 7%, transparent);
+	transition-duration: 0s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.skill-map-group button:hover {
+		background: color-mix(in srgb, var(--ink) 5%, transparent);
+	}
+}
+
+.skill-map-group button:focus-visible {
+	outline: 2px solid var(--accent);
+}
+
+.skill-map-rows .skill-map-node {
+	width: 24px;
+	height: 24px;
+}
+
+.skill-map-rows [data-room='cleared'] .skill-map-node::after {
+	left: 8.5px;
+	top: 5.5px;
+	width: 4.5px;
+	height: 9px;
+}
+
+.skill-map-rows :is([data-room='open'], [data-room='later'])[data-here] .skill-map-node::after {
+	inset: 5px;
+}
+
+/* The goal's ring in oxblood, as on the drawing, until the learner is in it or holds it. */
+.skill-map-rows [data-goal]:not([data-here], [data-room='cleared']) .skill-map-node {
+	border-color: var(--goal);
+}
+
+.skill-map-row-text {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	min-width: 0;
+}
+
+.skill-map-row-name {
+	font-size: 0.9375rem;
+	font-weight: 500;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.skill-map-row-can {
+	color: var(--muted);
+	font-size: 0.85rem;
+	line-height: 1.35;
+}
+
+[data-room='later'] .skill-map-row-name,
+.skill-map-hidden .skill-map-row-name {
+	color: var(--muted);
+}
+
+.skill-map-rows [data-here] .skill-map-row-name {
+	color: var(--here);
+}
+
+.skill-map-rows [data-goal]:not([data-here], [data-room='cleared']) .skill-map-row-name {
+	color: var(--goal);
+}
+
+.skill-map-row-goal {
+	font-weight: 400;
+}
+
+.skill-map-group button[aria-pressed='true'] .skill-map-row-title {
+	text-decoration: underline 2px var(--ink);
+	text-underline-offset: 0.3em;
+}
+
+.skill-map-rows [data-here] button[aria-pressed='true'] .skill-map-row-title {
+	text-decoration-color: var(--here);
+}
+
+.skill-map-rows [data-goal]:not([data-here]) button[aria-pressed='true'] .skill-map-row-title {
+	text-decoration-color: var(--goal);
+}
+
+/* The map's goal closes the list, as a fact row. */
+.skill-map-goal {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 0.75rem;
+	margin: 0.75rem 0 0;
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--rule);
+	font-size: 0.85rem;
+	line-height: 1.35;
+}
+
+.skill-map-goal > :first-child {
+	color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skill-map-group button {
+		transition: none;
+	}
+}

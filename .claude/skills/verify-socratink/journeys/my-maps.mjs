@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { controlsWithoutFocusCue, journey } from '../learner.mjs';
+import { controlsWithoutFocusCue, journey, roomState } from '../learner.mjs';
 import { assertAccessible } from '../../../../scripts/browser-accessibility.mjs';
 
 const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
@@ -185,7 +185,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		// Check opens the map on the room that is ready.
 		await maps.getByRole('button', { name: 'Check Rows and columns' }).click();
 		await openMapPage();
-		facts.checkOpens = await dialog.locator('.skill-map-kicker').first().textContent();
+		facts.checkOpens = await roomState(dialog);
 		facts.mapPageTitle = await mapTitle.textContent();
 		await manage();
 		facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));

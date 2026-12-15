@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId, writeSessionCookie } from '../src/server/session.ts';
 import { mountMapListRoute, mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { doorPath, layoutMap, legendKeys } from '../src/ui/skill-map-layout.ts';
+import { freeX, layoutMap, legendKeys, placeRooms, routeDoor } from '../src/ui/skill-map-layout.ts';
 
 // base-case and call-stack -> recursive-step -> write-recursion (goal); trace-tree hangs off recursive-step too.
 const drawn = drawMap({
@@ -56,6 +56,25 @@ test('a new map names open rooms and the goal, and hides fogged rooms', () => {
 	assert.deepEqual(room(view, 'base-case').marks, [], 'an open room with no answers has no marks yet');
 	assert.equal(room(view, 'write-recursion').title, 'Write a recursion', 'the goal stays named');
 	assert.equal(room(view, 'recursive-step').title, 'Recursive step', 'a room suggested later, next to an open one, is named');
+});
+
+// Map cards build, step 7 (2026-12-15): the map card's back face lists every room the learner can see, grouped by what
+// to do there, in this order. A fogged room has no name, so the back counts those; the goal stays named. Failure cases
+// (Emil critique of the jam boards): open rooms and cleared rooms that are not due were left off the list.
+test('All rooms groups the rooms by what to do there: here, ready to check, open, later, unexplored, then cleared', () => {
+	const ids = (groups) => groups.map(({ key, rooms, hidden }) => [key, rooms.map((each) => each.id), ...(hidden ? [hidden] : [])]);
+	assert.deepEqual(ids(roomGroups(mapView(map, []), Date.UTC(2026, 11, 2))), [
+		['open', ['base-case', 'call-stack']], ['later', ['recursive-step']], ['fogged', ['write-recursion'], 1]]);
+	const answered = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'base-case', kind: 'apply', unprompted: false },
+		{ roomId: 'base-case', kind: 'explain' }, { roomId: 'base-case', kind: 'predict' }, { roomId: 'call-stack', aided: true }]));
+	assert.deepEqual(ids(roomGroups(answered, Date.UTC(2026, 11, 2))), [
+		['here', ['call-stack']], ['later', ['recursive-step']], ['fogged', ['write-recursion'], 1], ['cleared', ['base-case']]]);
+	// Once base-case's check comes round it is ready to check; the room the learner is in stays "here" though due too.
+	assert.deepEqual(ids(roomGroups(answered, Date.UTC(2027, 0, 1))), [
+		['here', ['call-stack']], ['due', ['base-case']], ['later', ['recursive-step']], ['fogged', ['write-recursion'], 1]]);
+	// Every room is on the back once: named in its group, or counted among the unexplored.
+	const groups = roomGroups(answered, Date.UTC(2027, 0, 1));
+	assert.equal(groups.reduce((sum, { rooms, hidden = 0 }) => sum + rooms.length + hidden, 0), map.rooms.length);
 });
 
 test('cleared rooms, the trail, help and you-are-here come from the checks', () => {
@@ -112,9 +131,36 @@ test('the layout puts the goal alone on top and foundations on the bottom row', 
 	assert.ok(bottom.every((x) => x > 0 && x < 100) && bottom[0] < bottom[1], 'two rooms share a row, spread across it');
 });
 
-test('a door leaves its room straight up and comes into the next room straight from below, so it never cuts across a name', () => {
-	// Control points share x with the ends: the curve is vertical where it meets a room, under that room's name.
-	assert.equal(doorPath({ x: 25, y: 252 }, { x: 50, y: 28 }), 'M 25 252 C 25 140 50 140 50 28');
+test('a room alone in its row sits in the middle, name right; two face out from 40% and 60%; three or more share the row, names under', () => {
+	const room = (id) => ({ id });
+	const doors = [['a', 'goal'], ['b', 'goal'], ['c', 'a'], ['d', 'a'], ['e', 'b']].map(([from, to]) => ({ from, to }));
+	const places = Object.fromEntries(placeRooms({ rooms: ['goal', 'a', 'b', 'c', 'd', 'e'].map(room), doors }).map((place) => [place.id, place]));
+	assert.deepEqual([places.goal.x, places.goal.side, places.goal.count], [50, 'right', 1]);
+	assert.deepEqual([places.a, places.b].map((place) => [place.x, place.side]), [[40, 'left'], [60, 'right']]);
+	assert.deepEqual(['c', 'd', 'e'].map((id) => [Math.round(places[id].x), places[id].side, places[id].count]), [[17, 'below', 3], [50, 'below', 3], [83, 'below', 3]]);
+});
+
+test('a door leaves the upper stone straight down past its own name, turns in the strip, and enters the lower stone from above', () => {
+	// Rows in pixels: the stones' centre line, how far the tallest name reaches below it, and what the rooms cover.
+	const rows = [{ y: 28, below: 40, spans: [[130, 170]] }, { y: 120, below: 30, spans: [[0, 80]] }];
+	// Down from 68 (the upper row's names end) to 106 (the lower stone's top), turning at the strip's middle, 87.
+	assert.equal(routeDoor(rows, 300, { row: 0, x: 150 }, { row: 1, x: 40 }), 'M 150 28 L 150 68 C 150 87 40 87 40 106 L 40 120');
+});
+
+// Map cards build, 2026-12-14: on Engineering AI agents the door from Context window to Retrieval ran under
+// Workflow or agent, a room it does not enter, because doors went straight from stone to stone.
+test('a door crosses a row it skips at a free gap, never under a room it does not enter', () => {
+	const rows = [{ y: 28, below: 20, spans: [[120, 180]] }, { y: 100, below: 40, spans: [[110, 200]] }, { y: 210, below: 20, spans: [[130, 170]] }];
+	const path = routeDoor(rows, 300, { row: 0, x: 150 }, { row: 2, x: 150 });
+	const crossing = [...path.matchAll(/L ([\d.]+) ([\d.]+)/gu)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }))
+		.filter(({ y }) => y > rows[1].y - 14 && y <= rows[1].y + rows[1].below);
+	assert.ok(crossing.length > 0, path);
+	for (const { x } of crossing) assert.ok(x <= 110 - 8 || x >= 200 + 8, `crosses the skipped row at ${x}, clear of the room there (${path})`);
+	// A gap too narrow to choose a point in is crossed at its middle.
+	assert.equal(freeX([[0, 100], [130, 300]], 300, 120), 115);
+	// The nearest gap wins, and the door keeps 10px from its edges.
+	assert.equal(freeX([[100, 200]], 300, 150), 82);
+	assert.equal(freeX([[100, 200]], 300, 40), 40);
 });
 
 test('the legend keys only the marks the map draws, where you are first', () => {
@@ -152,7 +198,7 @@ test('GET :id/map returns null with judging off or before a map, and the view af
 		assert.equal(room(view, 'base-case').here, true);
 		assert.equal(room(view, 'trace-tree').title, undefined);
 		assert.equal(mapTitle(view), 'Write a recursion', 'a map the tutor drew, never renamed, keeps its goal room\'s name');
-		assert.equal(view.course, undefined);
+		assert.deepEqual([view.course, view.field, view.hook], [undefined, undefined, undefined], 'a drafted map has no course, field or question');
 	} finally {
 		await store.close();
 	}
@@ -258,10 +304,46 @@ test('a conversation begun at a room of a curated map is in that room until it h
 		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack'], 'the map\'s own conversation is unchanged');
 		// The map page carries the shelf's name: the library topic, then the learner's own (My maps dogfood, 2026-12-08).
 		assert.deepEqual([mapTitle(await get(begun)), (await get(begun)).course], ['Recursion', 'Harvard CS50x']);
+		// And the Home card's head and question, so the map page is the card the learner picked (map cards build, 2026-12-14).
+		assert.deepEqual([(await get(begun)).field, (await get(begun)).hook], ['Computer science', 'How can a function solve a problem by calling itself?']);
 		// Both conversations name the map's own id, so the map page can rename or archive the map from either.
 		assert.deepEqual([(await get(begun)).id, (await get(home)).id], [home, home]);
 		await store.saveMapName(home, { title: 'Recursion for my exam', archived: false });
 		assert.equal(mapTitle(await get(begun)), 'Recursion for my exam');
+	} finally {
+		await store.close();
+	}
+});
+
+test('the map opened as itself, from Your maps, Home or the switcher, puts the learner where its card does', async () => {
+	// Final dogfood of the map cards (2026-12-15): after placement ended on Call stack and the learner chose "Start with
+	// Recursive step", the card on Your maps and the map opened from it said Call stack, while the room's own map said Recursive step.
+	const owner = 'guest_55555555-5555-4555-8555-555555555555';
+	const home = `${owner}:curated-recursion`;
+	const begun = `${owner}:begun`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountSkillMapRoute(app, store);
+	const hereOf = async (id, query = '') => (await (await app.request(`/${encodeURIComponent(id)}/map${query}`)).json()).map.rooms
+		.filter((entry) => entry.here).map((entry) => entry.id);
+	const curatedMap = curatedFor('recursion').map;
+	try {
+		await store.saveMap(home, curatedMap);
+		// As on the walk: Base case solid, Recursive step partly there, then "I don't know yet" on Call stack.
+		for (const [turn, [roomId, result]] of [['base-case', 'correct'], ['recursive-step', 'partial'], ['call-stack', 'wrong']].entries()) {
+			const check = recordCheck({ roomId, kind: 'placement', unprompted: false, aided: false, result, response: 'free' },
+				{ map: curatedMap, checks: await store.mapChecks(home, [owner]), reveals: [], submissionId: `p${turn}`, callId: `p${turn}`, turn,
+					at: new Date(Date.UTC(2026, 11, 5, turn)).toISOString() });
+			assert.equal(check.ok, true, JSON.stringify(check.problems));
+			await store.recordCheck(home, check.value);
+		}
+		assert.deepEqual(await hereOf(home, '?whole=1'), ['call-stack'], 'before a start: the room of the latest answer');
+		await store.linkMap(begun, home, 'recursive-step');
+		assert.deepEqual(await hereOf(home, '?whole=1'), ['recursive-step'], 'the map itself: the room the learner started');
+		assert.deepEqual((await store.listMaps([owner]))[0].next, { id: 'recursive-step', title: 'Recursive step',
+			canDo: room(mapView(curatedMap, []), 'recursive-step').canDo, here: true }, 'as its card on Your maps says');
+		assert.deepEqual(await hereOf(begun), ['recursive-step'], 'as the room\'s own map says');
+		assert.deepEqual(await hereOf(home), ['call-stack'], 'the map\'s own conversation is unchanged');
 	} finally {
 		await store.close();
 	}
@@ -461,7 +543,8 @@ test('every map names its next room to work in, so Home can continue it with one
 	assert.deepEqual(listingOf(mapView(map, []), 0).next, start, 'a fresh map: its first room');
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
 	const listing = listingOf(view, Date.UTC(2026, 10, 30, 13));
-	assert.deepEqual(listing.next, start, 'a room just answered stays workable while its later check waits');
+	// The shelf's card says "You are here" over the room the learner is in (map cards build, 2026-12-15).
+	assert.deepEqual(listing.next, { ...start, here: true }, 'a room just answered stays workable while its later check waits, and the learner is in it');
 	assert.equal(listing.nextCheckAt, '2026-12-01T00:00:00.000Z', 'the soonest check still to come');
 	assert.equal(listingOf(view, Date.UTC(2026, 11, 2)).nextCheckAt, undefined, 'a check already due is not still to come');
 });

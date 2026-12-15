@@ -157,7 +157,7 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 	}
 	assert.deepEqual(seen, [
 		['Computer science', '7 rooms', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
-		['Psychology', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC 110'],
+		['Psychology', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC\u00a0110'],
 		['Humanities', '7 rooms', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
 		['Computer science', '8 rooms', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
 	// A paper card: the header's ink rule sits over the question, and cards peek out behind the front one.
@@ -471,6 +471,14 @@ test('the preview shows the map, and placement asks three questions on the card,
 	await expect(goalRow.locator('.discovery-mark')).toHaveCSS('border-top-color', goal);
 	await expect(goalRow.locator('.discovery-room-title')).toHaveCSS('color', goal);
 	assert.equal(await page.locator('.discovery-result .ink-key-body').evaluate((body) => getComputedStyle(body).getPropertyValue('--ink').trim()), here);
+	// The ink key is one flat face of ink, as every forward key (Jon 2026-12-15, "A: Solid ink, flat"): no sheet under
+	// it, no paper gap around it, no ring inside it, and a press moves it 1px.
+	assert.deepEqual(await page.locator('.discovery-result .ink-key').evaluate((key) => ({
+		sheet: getComputedStyle(key, '::before').content,
+		gap: getComputedStyle(key, '::after').content,
+		ring: getComputedStyle(key.querySelector('.ink-key-body'), '::after').content,
+		travel: getComputedStyle(key).getPropertyValue('--key-travel').trim(),
+	})), { sheet: 'none', gap: 'none', ring: 'none', travel: '1px' });
 	for (const row of await page.locator('.discovery-pick').all()) assert.ok((await row.boundingBox()).height >= 44);
 	for (const radio of await rooms.all()) assert.ok((await radio.boundingBox()).height >= 44, 'the whole row takes the tap');
 	// On a phone the way on is in view with no scrolling.

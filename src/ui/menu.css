@@ -447,11 +447,12 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	overflow-wrap: normal;
 }
 
+/* Two keys of one width: side by side when both fit, else stacked, each the row's width (final dogfood, 2026-12-15:
+ * on a phone they wrapped into two rows as wide as their words, pushed right). */
 .start-over-actions {
 	min-width: 0;
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 	gap: 0.5rem;
 }
 

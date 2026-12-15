@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { journey, send, waitForReply } from '../learner.mjs';
+import { journey, roomState, send, waitForReply } from '../learner.mjs';
 
 const r = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 const drawn = drawMap({ goal: 'Explain the seasons', rooms: [
@@ -51,7 +51,7 @@ await journey('check-due', async ({ state, newLearner, record, shot }) => {
 		const summary = await dialog.locator('#skill-map-summary').textContent();
 		// Before any tap, the map opens on the first due room, and due rooms carry their own mark (critique 2026-12-06).
 		await shot(tab, `${size}-opened`);
-		const opened = await dialog.locator('.skill-map-kicker').textContent();
+		const opened = await roomState(dialog);
 		const openedOn = await dialog.locator('.skill-map-details h3').textContent();
 		const dueNodes = await dialog.locator('.skill-map-room[data-due]').evaluateAll((rooms) => rooms.map((room) => room.textContent));
 		const pick = async (name, label) => {
@@ -59,7 +59,7 @@ await journey('check-due', async ({ state, newLearner, record, shot }) => {
 			await tab.waitForTimeout(300);
 			await dialog.locator('.skill-map-details').scrollIntoViewIfNeeded();
 			await shot(tab, `${size}-${label}`);
-			return { kicker: await dialog.locator('.skill-map-kicker').textContent(), next: await dialog.locator('#skill-map-next-check').textContent(),
+			return { state: await roomState(dialog), next: await dialog.locator('#skill-map-next-check').textContent(),
 				button: await dialog.locator('#skill-map-practice').textContent().catch(() => null) };
 		};
 		const opposite = await pick('Opposite seasons', 'due');
@@ -70,7 +70,7 @@ await journey('check-due', async ({ state, newLearner, record, shot }) => {
 		assert.equal(openedOn, 'Opposite seasons in each half');
 		assert.deepEqual(dueNodes.map((text) => text.replace('Ready to check', '').trim()).sort(), ['Opposite seasons in each half', 'The tilted axis']);
 		assert.equal(summary, 'Ready to check: Opposite seasons in each half and The tilted axis. Try them without help.');
-		assert.equal(opposite.kicker, 'Ready to check');
+		assert.equal(opposite.state, 'Ready to check');
 		assert.equal(opposite.button, 'Check this room');
 		assert.match(distance.next, /, without help$/);
 		assert.match(angle.next, /, without help$/);

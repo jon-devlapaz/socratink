@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
-import { mapProgress, myMapsParts, readyToCheck, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
+import { mapProgress, myMapsParts, readyToCheck, roomCount, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
 import { fetchMapList, readLibrary, updateMap } from './client/skill-map.ts';
 import { layoutMap } from './skill-map-layout.ts';
@@ -22,7 +22,7 @@ type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => v
 export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onLibrary }: YourMapsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-			<DialogContent id="maps-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
+			<DialogContent id="maps-dialog" aria-describedby="maps-summary maps-empty" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
 				<MapsPage onClose={onClose} onSelect={onSelect} onLibrary={onLibrary} />
 			</DialogContent>
 		</Dialog>
@@ -92,7 +92,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 			)}
 			{state.kind === 'loaded' && (
 				<div id="maps-page">
-					<Shelf parts={parts} library={library.length > 0} heading={heading} busy={busy} onOpen={onSelect}
+					<Shelf parts={parts} library={library.length > 0} fields={new Map(library.map((entry) => [entry.id, entry.field]))} heading={heading} busy={busy} onOpen={onSelect}
 						onEntry={(id) => { if (!onLibrary(id)) setNews(conversationSwitchGuidance); }}
 						onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back in Your maps.`)} />
 				</div>
@@ -103,7 +103,9 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 
 type Parts = ReturnType<typeof myMapsParts<LibraryEntry>>;
 
-function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { parts: Parts; library: boolean; heading: Heading;
+function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onRestore }: { parts: Parts; library: boolean;
+	/** Each library map's broad field, by library id, for the band of a card copied from it. */
+	fields: Map<string, string>; heading: Heading;
 	busy: boolean; onOpen: YourMapsProps['onSelect']; onEntry: (id: string) => void; onRestore: (map: MapListing) => void }) {
 	const ready = readyToCheck(parts.active);
 	const first = ready[0];
@@ -112,7 +114,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 	return (
 		<>
 			<h3 ref={heading} tabIndex={-1} className="maps-sr-only">In use</h3>
-			<DialogDescription id={empty ? 'maps-empty' : undefined} className="history-note">
+			<DialogDescription id={empty ? 'maps-empty' : 'maps-summary'} className="history-note">
 				{!empty ? 'Choose a map to open it.'
 					: parts.archived.length ? 'Every map is archived. Restore one below to use it again.'
 						: library ? 'No maps yet. Add one from the library, or ask Socratink about any topic.' : 'Your maps appear here after Socratink draws one.'}
@@ -134,28 +136,53 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 			{!empty && (
 				<section className="maps-section" aria-labelledby="maps-shelf-title">
 					<h3 id="maps-shelf-title" className="maps-kicker">In use</h3>
+					{/* Each map is the card its page opens on (map cards build, 2026-12-15): its cover and where the learner
+					 * stands on it, over a band with its name and field. The band leads in reading order, so a screen reader
+					 * names the map first; it sits at the card's foot. */}
 					<ol id="maps-list" aria-label="Your maps">
-						{parts.active.map((map) => (
-							<li key={map.id} data-map={map.id}>
-								<button type="button" className="maps-book" onClick={() => onOpen(map.id)}>
-									<MapCover shape={map.shape} />
-									<span className="maps-title">{map.title}</span>
-									<span className="maps-progress">{mapProgress(map)}</span>
-								</button>
-							</li>
-						))}
+						{parts.active.map((map) => {
+							const field = map.library && fields.get(map.library);
+							return (
+								<li key={map.id} data-map={map.id}>
+									<button type="button" className="maps-book" onClick={() => onOpen(map.id)}>
+										<span className="maps-band">
+											<span className="maps-title">{map.title}</span>
+											{field && <span className="maps-field">{field}</span>}
+										</span>
+										<span className="maps-face">
+											<MapCover shape={map.shape} />
+											<span className="maps-where">
+												{map.next && (
+													<>
+														<span className="maps-place" data-here={map.next.here}>{map.next.here ? 'You are here' : map.start ? 'Start here' : 'Next room'}</span>
+														<span className="maps-room" data-here={map.next.here}>{map.next.title}</span>
+													</>
+												)}
+												<span className="maps-progress">{mapProgress(map)}</span>
+											</span>
+										</span>
+									</button>
+								</li>
+							);
+						})}
 					</ol>
 				</section>
 			)}
 			{parts.addable.length > 0 && (
 				<section className="maps-section" aria-labelledby="maps-library-title">
 					<h3 id="maps-library-title" className="maps-kicker">From the library</h3>
+					{/* A library map shows its question side: the Home card's question on ruled lines, over the same band.
+					 * The question is how the learner knows it here, so it leads in reading order too. */}
 					<ul id="maps-library" aria-label="Library maps">
 						{parts.addable.map((entry) => (
 							<li key={entry.id} data-library={entry.id}>
 								<button type="button" className="maps-question" onClick={() => onEntry(entry.id)}>
 									<span className="maps-question-hook">{entry.hook}</span>
-									<span className="maps-quiet">{entry.topic} · {entry.course}</span>
+									<span className="maps-quiet">{entry.course} · {roomCount(entry.rooms.length)}</span>
+									<span className="maps-band">
+										<span className="maps-title">{entry.topic}</span>
+										<span className="maps-field">{entry.field}</span>
+									</span>
 								</button>
 							</li>
 						))}

@@ -65,10 +65,10 @@ provider buttons side by side at equal widths when space allows.
 ## Controls and motion
 
 Give the writing field a paper fill and a hairline edge. One stamp per screen:
-only the ink key, the one forward action, is a stamped pill (an ink edge, a fine
-ring inside the face, a paper gap around it, and a solid sheet under it; a press
-puts it down onto its sheet). A second way on is a plain outlined paper pill with
-no ring or sheet, and the same plain key made round for icons (the menu orbs,
+only the ink key, the one forward action, is filled: one flat face of solid ink
+on a soft shadow, with no ring, gap or sheet, and a press puts it 1px down onto
+the paper (Jon, 2026-12-15). A second way on is a plain outlined paper pill with
+no shadow, and the same plain key made round for icons (the menu orbs,
 close, the mic). Pencil (an underlined word, no box) is for skip, back and tools. Send is an ink key; empty, it is a dashed cut line. While a reply runs, an ink
 Stop key takes Send's place. A disabled key is
 a cut line, and a selected one stays pressed. An answer is a bubble on an
@@ -78,7 +78,7 @@ choice to reveal an answer, “Try once more” is ink and “See it” is a pap
 For an async commit that opens or keeps something (Start
 with a room), use the liquid ink key: one hand-laid pool of unlit ink, painted as the
 landing page's drop (a wash lighter at the top, an edge that thins into the paper, fine tooth),
-with its arrow inside, ring and sheet as the stamped key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
+with its arrow inside, flat on a soft shadow as every ink key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
 a press blooms slowly from where it landed and the pool settles darker. One per screen, never for instant
 navigation or a repeated Send.
 In Settings, the pick in a set of choices (appearance, text size) is an

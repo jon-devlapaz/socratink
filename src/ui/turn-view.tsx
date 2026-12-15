@@ -110,7 +110,8 @@ export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTu
 		const timeout = window.setTimeout(() => setDelayed(true), 10_000);
 		return () => window.clearTimeout(timeout);
 	}, [waitingForText]);
-	// One plain status line. No shimmer and no toggle: there are no reasoning steps to open.
+	// One plain status line. No shimmer and no toggle: there are no reasoning steps to open. It shows only until the
+	// reply's first words arrive; the words then take its place, and Stop still says the reply is running.
 	// Stop takes the Send key's place while the reply runs (the composer is locked then), so it sits where the
 	// learner's thumb already is.
 	const stop = <Button size="icon" className="composer-stop" type="button" disabled={cancelDisabled}
@@ -121,7 +122,7 @@ export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTu
 	</Button>;
 	const sendSlot = typeof document === 'undefined' ? null : document.querySelector('#chat .composer-send');
 	return <div className="turn pending" role="status" aria-live="polite" aria-label="Waiting for Socratink">
-		<p className="thinking-label"><span className="thinking-dots" aria-hidden="true">•••</span>Thinking</p>
+		{!view.markdown && <p className="thinking-label"><span className="thinking-dots" aria-hidden="true">•••</span>Thinking</p>}
 		{sendSlot ? createPortal(stop, sendSlot) : stop}
 		<p className="pending-latency" hidden={!delayed || !waitingForText}>Taking longer than usual.</p>
 		<Markdown text={view.markdown} reveal={view.reveal} streaming />

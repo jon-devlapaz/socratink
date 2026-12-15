@@ -40,11 +40,11 @@ type PlacementOptions = {
 export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 	const { store } = options;
 	/** `GET <chat path>/:id/opening`: what a due check or a curated room shows before the learner
-	 * says anything (room-start.ts). 404 for any other conversation. */
+	 * says anything (room-start.ts). `null` for any other conversation: an answer, not an error, as most have none.
+	 * A 404 put an error in the browser console on every Home load (final dogfood of the map cards, 2026-12-15). */
 	app.get('/:id/opening', async (c) => {
 		c.header('Cache-Control', 'no-store');
-		const opening = await conversationOpening(store, c.req.param('id'), options);
-		return opening ? c.json({ opening }) : c.json({ error: { type: 'not-found', message: 'This conversation has no room opening.' } }, 404);
+		return c.json({ opening: await conversationOpening(store, c.req.param('id'), options) ?? null });
 	});
 	app.post('/:id/placement', async (c) => {
 		c.header('Cache-Control', 'no-store');

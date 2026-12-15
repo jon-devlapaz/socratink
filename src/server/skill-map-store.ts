@@ -6,7 +6,7 @@ import { userIdFromConversationId } from '../config/session.ts';
 import type { Check, SkillMap } from '../learning/skill-map.ts';
 import { curatedAtHome } from '../learning/curated-maps.ts';
 import { curatedHomeTopic } from '../learning/placement-view.ts';
-import { listingOf, mapTitle, mapView, type MapListing } from '../learning/skill-map-view.ts';
+import { listingOf, mapTitle, mapView, startedRoom, type MapListing, type RoomStart } from '../learning/skill-map-view.ts';
 import type { AuthPgClient } from './auth-db.ts';
 import { sharedPostgresPool } from './postgres-pool.ts';
 import { setupOnce } from './setup-once.ts';
@@ -39,6 +39,8 @@ export interface SkillMapStore {
 	mapChecks(mapConversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
 	/** The map's own conversation, then each linked one in the order they were linked: the order `mapChecks` reads. */
 	mapConversations(mapConversationId: string, ownerIds: readonly string[]): Promise<string[]>;
+	/** Each conversation linked to the map, the room it started at and when, in the order they were linked. */
+	mapLinks(mapConversationId: string, ownerIds: readonly string[]): Promise<MapLink[]>;
 	/** One row per map (a conversation that drew one, never a linked one) of the learner and their
 	 * guest aliases, latest activity first: the newest map version or answer, practice answers included. */
 	listMaps(ownerIds: readonly string[], now?: number): Promise<MapListing[]>;
@@ -55,6 +57,9 @@ export interface SkillMapStore {
 
 /** `title` undefined keeps the map's own title. An archived map leaves the main list, and nothing is deleted. */
 type MapName = { title?: string; archived: boolean };
+
+/** A conversation started on a map at a room: Start with, Practice, or one of Home's keys. */
+type MapLink = RoomStart & { conversationId: string };
 
 const mapListLimit = 50;
 
@@ -117,7 +122,7 @@ ORDER BY turn, seq`,
 VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`,
 	mapHome: `SELECT map_conversation_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	linkedRoom: `SELECT room_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
-	linked: `SELECT conversation_id FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
+	links: `SELECT conversation_id, room_id, created_at FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY created_at, conversation_id`,
 	homes: `SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps WHERE owner_user_id = ANY($1::text[])
 GROUP BY conversation_id`,
@@ -193,10 +198,12 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 			return joinChecks(await this.mapConversations(mapConversationId, ownerIds), (id) => this.checks(id, ownerIds));
 		},
 		async mapConversations(mapConversationId, ownerIds) {
-			if (ownerIds.length === 0) return [mapConversationId];
+			return [mapConversationId, ...(await this.mapLinks(mapConversationId, ownerIds)).map((link) => link.conversationId)];
+		},
+		async mapLinks(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return [];
 			await ensure();
-			return [mapConversationId, ...(await client.query(POSTGRES.linked, [mapConversationId, ownerIds])).rows
-				.map((row) => (row as { conversation_id: string }).conversation_id)];
+			return (await client.query(POSTGRES.links, [mapConversationId, ownerIds])).rows.map((row) => parseLink(row as LinkRow));
 		},
 		async listMaps(ownerIds, now = Date.now()) {
 			if (ownerIds.length === 0) return [];
@@ -285,10 +292,13 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 			return joinChecks(await this.mapConversations(mapConversationId, ownerIds), (id) => this.checks(id, ownerIds));
 		},
 		async mapConversations(mapConversationId, ownerIds) {
-			if (ownerIds.length === 0) return [mapConversationId];
-			return [mapConversationId, ...database.prepare(`SELECT conversation_id FROM socratink_map_links
+			return [mapConversationId, ...(await this.mapLinks(mapConversationId, ownerIds)).map((link) => link.conversationId)];
+		},
+		async mapLinks(mapConversationId, ownerIds) {
+			if (ownerIds.length === 0) return [];
+			return database.prepare(`SELECT conversation_id, room_id, created_at FROM socratink_map_links
 				WHERE map_conversation_id = ? AND owner_user_id IN (${owners(ownerIds)}) ORDER BY created_at, conversation_id`)
-				.all(mapConversationId, ...ownerIds).map((row) => (row as { conversation_id: string }).conversation_id)];
+				.all(mapConversationId, ...ownerIds).map((row) => parseLink(row as LinkRow));
 		},
 		async listMaps(ownerIds, now = Date.now()) {
 			if (ownerIds.length === 0) return [];
@@ -323,13 +333,19 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 
 type Home = { conversation_id: string; drawn_at: string };
 
+type LinkRow = { conversation_id: string; room_id: string; created_at: string };
+
+function parseLink(row: LinkRow): MapLink {
+	return { conversationId: row.conversation_id, roomId: row.room_id, at: row.created_at };
+}
+
 async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: readonly string[], now: number): Promise<MapListing[]> {
 	const rows = await Promise.all(homes.map(async (home): Promise<MapListing | undefined> => {
 		const id = home.conversation_id;
 		const map = await store.latestMap(id, ownerIds);
 		if (!map) return undefined;
-		const [checks, name] = await Promise.all([store.mapChecks(id, ownerIds), store.mapName(id, ownerIds)]);
-		const view = mapView(map, checks);
+		const [checks, name, links] = await Promise.all([store.mapChecks(id, ownerIds), store.mapName(id, ownerIds), store.mapLinks(id, ownerIds)]);
+		const view = mapView(map, checks, startedRoom(checks, links));
 		const lastActiveAt = checks.reduce((latest, check) => check.at > latest ? check.at : latest, home.drawn_at);
 		const library = curatedHomeTopic(id);
 		// A library copy keeps the name the learner chose it by in the library.

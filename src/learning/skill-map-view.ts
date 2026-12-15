@@ -41,6 +41,9 @@ export type MapView = {
 	title?: string;
 	/** The course a library map follows (set by the map route). */
 	course?: string;
+	/** A library map's broad field and question, as its Home card prints them (set by the map route). */
+	field?: string;
+	hook?: string;
 	targetLevel: 4 | 5;
 	clearedCount: number;
 	rooms: RoomView[];
@@ -58,7 +61,9 @@ export type MapView = {
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
 	shape: MapShape; start?: StartRoom; next?: StartRoom; nextCheckAt?: string; archived?: true; library?: string };
 
-type StartRoom = { id: string; title: string; canDo: string };
+type StartRoom = { id: string; title: string; canDo: string;
+	/** The learner is in this room (`next` only), so the shelf's card can say "You are here". */
+	here?: true };
 
 /** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question. */
 export type DueRoom = { id: string; title: string; at: string; canDo?: string };
@@ -81,11 +86,24 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },
 		...(first && { start: { id: first.id, title: first.title!, canDo: first.canDo! } }),
-		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo! } }), ...(toCome && { nextCheckAt: toCome }) };
+		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo!, ...(next.here && { here: true as const }) } }), ...(toCome && { nextCheckAt: toCome }) };
 }
 
 /** A learner's name for a map: long enough for a course name, short enough for one line on a phone. */
 export const mapNameLimit = 80;
+
+/** A room the learner started in a new conversation on a map (Start with, Practice, Home's keys), and when. */
+export type RoomStart = { roomId: string; at: string };
+
+/** Where the learner is on the map as a whole (Your maps, Home, the map opened from them): the room they started last,
+ * when nothing on the map was answered after it, else undefined, so `mapView` reads the latest answer. Placement asks
+ * about several rooms before the learner picks one, so its last question is not where they are (final dogfood of the
+ * map cards, 2026-12-15: Your maps said "You are here: Call stack" while the room they had started said Recursive step).
+ * `starts` come in the order started. */
+export function startedRoom(checks: readonly Check[], starts: readonly RoomStart[]): string | undefined {
+	const start = starts.at(-1);
+	return start && checks.every((check) => Date.parse(check.at) < Date.parse(start.at)) ? start.roomId : undefined;
+}
 
 /** `here` names the room a conversation started from this map is in (skill-map-route.ts). Without it,
  * "here" is the room of the map's latest answer. */
@@ -168,6 +186,23 @@ export function mapTitle(view: MapView): string {
 /** Rooms whose next check has come, so the learner tries them before rereading anything. */
 export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 	return view.rooms.filter((room) => room.title && room.nextCheckAt && Date.parse(room.nextCheckAt) <= now);
+}
+
+/** A group on the map card's back face, in the order the back shows them. */
+export type RoomGroupKey = 'here' | 'due' | 'open' | 'later' | 'fogged' | 'cleared';
+
+/** The map card's back face, All rooms (map cards build, 2026-12-15): every room by what to do there. The room the
+ * learner is in, rooms ready to check, open doors, rooms suggested later, unexplored rooms, then cleared ground. A fogged
+ * room has no name (mapView), so the unexplored group counts those (`hidden`); the goal stays named. Empty groups are
+ * left out. */
+export function roomGroups(view: MapView, now: number): { key: RoomGroupKey; rooms: MapView['rooms']; hidden?: number }[] {
+	const due = new Set(dueRooms(view, now));
+	const keyOf = (room: MapView['rooms'][number]): RoomGroupKey => room.here ? 'here' : due.has(room) ? 'due' : room.state;
+	const order: RoomGroupKey[] = ['here', 'due', 'open', 'later', 'fogged', 'cleared'];
+	const hidden = view.rooms.filter((room) => room.title === undefined).length;
+	return order.map((key) => ({ key, rooms: view.rooms.filter((room) => room.title !== undefined && keyOf(room) === key),
+		...(key === 'fogged' && hidden > 0 && { hidden }) }))
+		.filter((group) => group.rooms.length > 0 || group.hidden);
 }
 
 /** The room the map page opens on: a room due for a check before the room the learner is in, because

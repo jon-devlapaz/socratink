@@ -82,8 +82,10 @@ export async function fetchOpening(conversationId: string): Promise<Conversation
 	try {
 		const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/opening`,
 			{ cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) });
+		// 404: the library is off, so the route is not there.
 		if (response.status === 404) return 'none';
-		const body = response.ok ? await response.json() as { opening?: ConversationOpening } : undefined;
+		const body = response.ok ? await response.json() as { opening?: ConversationOpening | null } : undefined;
+		if (body?.opening === null) return 'none';
 		const opening = body?.opening;
 		return opening && (opening.move === 'due' ? opening.roomTitle : opening.question) ? opening : 'failed';
 	} catch {

@@ -23,7 +23,7 @@ type JournalProps = { open: boolean; conversationId: string; onClose: () => void
 export function JournalDialog({ open, onClose, onCloseFocus, ...page }: JournalProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-			<DialogContent id="journal-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
+			<DialogContent id="journal-dialog" aria-describedby="journal-summary" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
 				<JournalPage onClose={onClose} {...page} />
 			</DialogContent>
 		</Dialog>
@@ -49,6 +49,9 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 	const rooms = journal?.rooms.filter((room) => !roomId || room.id === roomId) ?? [];
 	const one = roomId ? journal?.rooms.find((room) => room.id === roomId) : undefined;
 	const empty = journal && rooms.length === 0 && (roomId || journal.other.length === 0);
+	// Before Socratink has read an answer in any room, the words it has not placed are all there is: they show open,
+	// not folded under "Other things you wrote" (final dogfood of the map cards, 2026-12-15).
+	const loose = Boolean(journal && !roomId && rooms.length === 0 && journal.other.length > 0);
 	return (
 		<div className="journal-page">
 			<div className="sheet-head">
@@ -59,7 +62,9 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 				{state.kind === 'loading' ? 'Loading your words…'
 					: state.kind === 'error' ? 'Your words could not load. Check your connection and try again.'
 						: state.kind === 'none' || empty ? 'What you write appears here, room by room, once Socratink has drawn your map.'
-							: one ? `Your words in this room, on your map for ${journal!.title}.` : `Everything you wrote on your map for ${journal!.title}, room by room.`}
+							: one ? `Your words in this room, on your map for ${journal!.title}.`
+								: loose ? `What you wrote on your map for ${journal!.title}. It shows room by room once Socratink has read it.`
+									: `Everything you wrote on your map for ${journal!.title}, room by room.`}
 			</DialogDescription>
 			{roomId && <button type="button" className="skill-map-all" id="journal-all" onClick={onAllRooms}>All rooms</button>}
 			{state.kind === 'error' && (
@@ -69,7 +74,13 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 				</Button>
 			)}
 			{rooms.map((room) => <JournalRoom key={room.id} room={room} titled={!roomId} onPractice={onPractice} />)}
-			{journal && !roomId && journal.other.length > 0 && (
+			{loose && (
+				<section className="journal-room" aria-label="What you wrote">
+					<ol className="journal-entries">{journal!.other.map((entry, index) =>
+						<JournalEntry key={entry.submissionId} entry={entry} repeatsTime={sameTime(entry, journal!.other[index - 1])} />)}</ol>
+				</section>
+			)}
+			{journal && !loose && !roomId && journal.other.length > 0 && (
 				<section className="journal-room" aria-labelledby="journal-other">
 					{/* Folded by default: the rooms are what the learner came to reread. */}
 					<details className="journal-other">

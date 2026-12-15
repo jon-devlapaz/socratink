@@ -233,12 +233,18 @@ export function useInkPool(body: RefObject<HTMLElement | null>, canvas: RefObjec
 		scheme?.addEventListener('change', onScheme);
 		const onLost = (event: Event) => { event.preventDefault(); lost = true; setReady(false); };
 		el.addEventListener('webglcontextlost', onLost);
+		// A press opens a new conversation by reloading the page while the pool still blooms, and Safari's engine drew
+		// the pool as a square black box for a frame or two as the page went (final dogfood of the map cards,
+		// 2026-12-15). Giving the context back as the page goes stops it. A page kept for Back keeps its pool.
+		const onHide = (event: PageTransitionEvent) => { if (!event.persisted) gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+		window.addEventListener('pagehide', onHide);
 		return () => {
 			cancelAnimationFrame(raf);
 			sized.disconnect();
 			themed.disconnect();
 			scheme?.removeEventListener('change', onScheme);
 			el.removeEventListener('webglcontextlost', onLost);
+			window.removeEventListener('pagehide', onHide);
 			pool.current = { open() {}, reset() {}, hover() {} };
 			setReady(false);
 		};

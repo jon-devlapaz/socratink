@@ -1,0 +1,59 @@
+import { dueRooms, roomGroups, type MapView, type RoomGroupKey } from '../learning/skill-map-view.ts';
+
+type Room = MapView['rooms'][number];
+
+const groupLabel: Record<RoomGroupKey, string> = { here: 'You are here', due: 'Ready to check', open: 'Open doors',
+	later: 'Suggested later', fogged: 'Unexplored', cleared: 'Cleared' };
+
+/** The face switch's words: the card's size on the drawing's side, as Home's card prints it, with "All" for the list. */
+export function allRoomsLabel(count: number): string {
+	return count === 1 ? '1 room' : `All ${count} rooms`;
+}
+
+/** The map card's back face, All rooms (map cards build, 2026-12-15): every room in words, grouped by what to do there,
+ * each with what it asks the learner to do, so the whole map reads in one tap. A row picks its room as its stone on the
+ * drawing does: the pinned key names it and the page stays still. Rooms past the frontier have no names yet, so the
+ * back counts them. The map's goal closes the list. */
+export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; selected?: string; onSelect: (id: string) => void;
+	/** A row's spoken name: the room's name, then its state and answers, as its stone on the drawing says them. */
+	label: (room: Room, due: boolean) => string }) {
+	const now = Date.now();
+	const due = new Set(dueRooms(map, now).map((room) => room.id));
+	return (
+		<div className="skill-map-rows">
+			{roomGroups(map, now).map(({ key, rooms, hidden }) => (
+				<div key={key} className="skill-map-group" data-group={key} data-due={key === 'due' || undefined}>
+					<h3>{groupLabel[key]}</h3>
+					<ul>
+						{rooms.map((room) => (
+							<li key={room.id} data-id={room.id} data-room={room.state} data-here={room.here || undefined} data-due={due.has(room.id) || undefined}
+								data-goal={room.goal || undefined} data-checked={(room.visited && room.state !== 'cleared') || undefined}>
+								<button type="button" aria-pressed={room.id === selected} aria-label={label(room, due.has(room.id))}
+									aria-describedby={`skill-map-can-${room.id}`} onClick={() => onSelect(room.id)}>
+									<span className="skill-map-node" aria-hidden="true">{room.helped && <span className="skill-map-help" />}</span>
+									<span className="skill-map-row-text">
+										<span className="skill-map-row-name">
+											<span className="skill-map-row-title">{room.title}</span>
+											{room.goal && room.state !== 'cleared' && <span className="skill-map-row-goal"> · Goal</span>}
+										</span>
+										<span className="skill-map-row-can" id={`skill-map-can-${room.id}`}>{room.canDo}</span>
+									</span>
+								</button>
+							</li>
+						))}
+						{hidden && (
+							<li className="skill-map-hidden" data-room="fogged">
+								<span className="skill-map-node" aria-hidden="true" />
+								<span className="skill-map-row-text">
+									<span className="skill-map-row-name">{hidden} more {hidden === 1 ? 'room' : 'rooms'}</span>
+									<span className="skill-map-row-can">Named once a door to {hidden === 1 ? 'it' : 'them'} opens.</span>
+								</span>
+							</li>
+						)}
+					</ul>
+				</div>
+			))}
+			<p className="skill-map-goal"><span>Goal</span><span>{map.goal}</span></p>
+		</div>
+	);
+}

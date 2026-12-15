@@ -188,6 +188,13 @@ export async function controlsWithoutFocusCue(page, scope) {
 	return missing;
 }
 
+/** The picked room's state on the map page ("You are here", "Ready to check", "Open door"…). It shows once: on the
+ * room's pinned key when it has one, else over its name (final dogfood of the map cards, 2026-12-15). Journeys read it
+ * here, not from one of the two places: four of them broke when it moved. */
+export function roomState(dialog) {
+	return dialog.locator('.skill-map-bar-state, .skill-map-kicker').first().textContent();
+}
+
 /** Snapshot of what the learner sees in a tab, for result files. */
 export function view(page) {
 	return page.evaluate(() => ({

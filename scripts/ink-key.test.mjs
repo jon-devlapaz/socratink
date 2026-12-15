@@ -53,3 +53,36 @@ test('a failed action says Try again, and the next press tries again', async (t)
 	assert.equal(calls, 2);
 	assert.equal(seen(), 'Opened');
 });
+
+// Final dogfood of the map cards (2026-12-15): a press opens a new conversation by reloading the page while the pool
+// still blooms, and Safari's engine drew the pool as a square black box for a frame or two as the page went. The pool
+// gives its WebGL context back as the page goes; a page kept for Back (persisted) keeps its pool.
+test('the pool gives its WebGL context back as the page goes, but not when Back keeps the page', async (t) => {
+	// The pool reads the page's paper and ink; JSDOM resolves them from a rule, not from an ancestor.
+	const { window } = new JSDOM('<style>* { --paper: #fffcf0; --ink: #100f0f; }</style><div id="root"></div>',
+		{ pretendToBeVisual: true, virtualConsole: new VirtualConsole() });
+	let lost = 0;
+	// A stand-in WebGL context: every call does nothing, a link succeeds, and losing the context is counted.
+	const gl = new Proxy({}, { get: (_, name) => name === 'getProgramParameter' ? () => true
+		: name === 'getExtension' ? (extension) => extension === 'WEBGL_lose_context' ? { loseContext: () => { lost += 1; } } : null
+			: typeof name === 'string' && /^[A-Z_]+$/.test(name) ? 0 : () => ({}) });
+	window.HTMLCanvasElement.prototype.getContext = (type) => type === 'webgl' ? gl : null;
+	window.ResizeObserver = class { observe() {} disconnect() {} };
+	const globals = { window, document: window.document, getComputedStyle: window.getComputedStyle.bind(window),
+		requestAnimationFrame: window.requestAnimationFrame.bind(window), cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+		ResizeObserver: window.ResizeObserver, MutationObserver: window.MutationObserver, IS_REACT_ACT_ENVIRONMENT: true };
+	Object.assign(globalThis, globals);
+	const root = createRoot(window.document.querySelector('#root'));
+	t.after(() => {
+		act(() => root.unmount());
+		window.close();
+		for (const name of Object.keys(globals)) delete globalThis[name];
+	});
+	act(() => root.render(createElement(InkKey, { pendingLabel: 'Opening…', successLabel: 'Opened', onAction: async () => {} }, 'Start the check')));
+	assert.equal(window.document.querySelector('button.ink-key').hasAttribute('data-ink-ready'), true, 'the pool is drawn');
+	const hide = (persisted) => window.dispatchEvent(Object.assign(new window.Event('pagehide'), { persisted }));
+	hide(true);
+	assert.equal(lost, 0, 'a page kept for Back keeps its pool');
+	hide(false);
+	assert.equal(lost, 1, 'a page that goes gives its context back');
+});

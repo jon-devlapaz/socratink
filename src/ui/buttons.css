@@ -1,15 +1,15 @@
 /* Paper buttons: ink, card, pencil (2026-12-10, replaces the Kinetik pill).
- * A key is the flash-card deck at thumb size: a card with 3px corners resting on a second card. A press puts
- * the top card down onto the one below (100ms down, 180ms up, no spring). Three kinds, three things a learner
- * holds at a desk: ink commits (the one forward action), card is blank stock (a second way on), pencil is an
- * underlined word that is easy to pass (skip, back, cancel). Off is a cut line; selected stays pressed down.
+ * A key is a pill of paper or ink lying on the page. A press puts it down 1px onto the paper (100ms down, 180ms
+ * up, no spring). Three kinds, three things a learner holds at a desk: ink commits (the one forward action), card
+ * is blank stock (a second way on), pencil is an underlined word that is easy to pass (skip, back, cancel). Off is
+ * a cut line; selected stays pressed down.
  * Spec: /mnt/project-files/home-redesign-2026-12-09/buttons-paper/fable/SPEC.md. Component files keep layout only. */
 
 :root {
 	--key-h: 2.5rem;
 	--key-h-sm: 2.25rem;
 	--key-radius: var(--radius-pill);
-	--key-travel: 4px;
+	--key-travel: 1px;
 	--key-font: 0.9375rem;
 	--card-face: var(--paper);
 	--card-line: color-mix(in srgb, var(--ink) 22%, transparent);
@@ -23,12 +23,9 @@
 	--key-down-face: var(--paper-2);
 	--pencil-line: color-mix(in srgb, var(--ink) 30%, transparent);
 	--key-red: #b8443a;
-	/* Ring and sheet (Jon 2026-12-14, the AWS ad he loved): a fine ring inside the face, a paper gap around it,
-	 * and a solid sheet under it that the key goes down onto. Each kind sets its face, ring and sheet. */
-	--key-face: var(--card-face);
-	--key-ring: color-mix(in srgb, var(--ink) 35%, transparent);
-	--key-sheet: var(--ink);
-	--key-surface: var(--paper);
+	/* Solid ink (Jon 2026-12-15: the raised ring and sheet read as a poker chip): the forward key is one flat face
+	 * of ink lying on the paper, a soft shadow at rest, and a press moves it 1px down. */
+	--key-soft: rgb(0 0 0 / 0.14);
 }
 
 /* Dark: the card is a little lighter than the desk; ink turns to the light paper, so the forward action stays crisp. */
@@ -64,17 +61,7 @@
 	}
 }
 
-/* The paper gap around a key takes the colour of what the key sits on. */
-.maps-ready,
-.journal-share {
-	--key-surface: var(--paper-2);
-}
-
-#settings-dialog {
-	--key-surface: var(--sheet);
-}
-
-/* The shadows are set on each key, so a key's own face, ring and sheet colours reach them. */
+/* Every key's shadows. A card key and the menu orbs set none (one stamp per screen). */
 :where(
 	.turn-hint,
 	.discovery-primary,
@@ -111,12 +98,13 @@
 	.gauntlet-button,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
+	.ink-key-body,
 	.menu-orbs > a > svg,
 	.menu-orbs > button > svg
 ) {
-	--key-rest: inset 0 0 0 2.5px var(--key-face), inset 0 0 0 3.7px var(--key-ring), 0 0 0 2.5px var(--key-surface), 0 6px 0 0 var(--key-sheet);
-	--key-lift: inset 0 0 0 2.5px var(--key-face), inset 0 0 0 3.7px var(--key-ring), 0 0 0 2.5px var(--key-surface), 0 7px 0 0 var(--key-sheet);
-	--key-down: inset 0 0 0 2.5px var(--key-face), inset 0 0 0 3.7px var(--key-ring), 0 0 0 2.5px var(--key-surface), 0 2px 0 0 var(--key-sheet);
+	--key-rest: 0 1px 2px var(--key-soft);
+	--key-lift: 0 2px 5px var(--key-soft);
+	--key-down: 0 0 0 transparent;
 }
 
 /* Shape shared by every kind: a card key. */
@@ -221,9 +209,6 @@
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'] {
-	--key-face: var(--ink-face);
-	--key-ring: color-mix(in srgb, var(--ink-label) 80%, transparent);
-	--key-sheet: var(--ink-face);
 	border-color: var(--ink-face);
 	color: var(--ink-label);
 	background: var(--ink-face);
@@ -253,8 +238,8 @@
 	.turn-map-open,
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy {
-	/* One stamp per screen (Jon 2026-12-14): only the ink key keeps ring and sheet. A card key is plain outlined
-	 * paper, and a press moves it 1px. */
+	/* One stamp per screen (Jon 2026-12-14): only the ink key is filled and lies on a soft shadow. A card key is
+	 * plain outlined paper, and a press moves it 1px. */
 	--key-rest: none;
 	--key-lift: none;
 	--key-down: none;
@@ -349,7 +334,7 @@
 	}
 }
 
-/* Press: the top card goes down onto the one below. Fast down, the 180ms release comes from the base transition. */
+/* Press: the key goes down onto the paper. Fast down, the 180ms release comes from the base transition. */
 :is(
 	.questionnaire-actions .questionnaire-button-primary,
 	.questionnaire-choices > button:last-child,
@@ -724,7 +709,6 @@
 	align-items: center;
 	max-width: 100%;
 	min-height: 44px;
-	margin-bottom: 6px;
 	padding: 4px 0;
 	border: 0;
 	background: none;
@@ -745,31 +729,6 @@
 	cursor: default;
 }
 
-/* Ring and sheet, as every key: the sheet under the pool, a paper gap around the face, a fine paper ring inside.
- * Both take the face's height from the key's box, so a label that wraps to two lines keeps them. */
-.ink-key::before,
-.ink-key::after {
-	content: "";
-	position: absolute;
-	inset: 4px 0;
-	border-radius: var(--radius-pill);
-	pointer-events: none;
-}
-
-.ink-key::before {
-	z-index: -2;
-	translate: 0 6px;
-	background: var(--ink);
-	box-shadow: 0 0 0 2.5px var(--paper);
-}
-
-.ink-key::after {
-	z-index: -1;
-	background: var(--paper);
-	box-shadow: 0 0 0 2.5px var(--paper);
-	transition: translate 100ms var(--ease-out);
-}
-
 .ink-key-pool {
 	position: absolute;
 	left: -6px;
@@ -779,31 +738,21 @@
 	transition: translate 100ms var(--ease-out);
 }
 
-.ink-key-body::after {
-	content: "";
-	position: absolute;
-	inset: 3px;
-	border: 1.2px solid color-mix(in srgb, var(--paper) 80%, transparent);
-	border-radius: var(--radius-pill);
-	pointer-events: none;
-}
-
-/* Press, and while it opens: the face goes down onto the sheet and stays there. */
-.ink-key:active:not([aria-disabled])::after,
-.ink-key:not([data-state="idle"], [data-state="failed"])::after,
+/* Press, and while it opens: the face goes down 1px onto the paper and stays there, as every ink key. */
 .ink-key:active:not([aria-disabled]) .ink-key-body,
 .ink-key:not([data-state="idle"], [data-state="failed"]) .ink-key-body {
-	translate: 0 4px;
+	translate: 0 var(--key-travel);
+	box-shadow: var(--key-down);
 }
 
 .ink-key:active:not([aria-disabled]) .ink-key-pool,
 .ink-key:not([data-state="idle"], [data-state="failed"]) .ink-key-pool {
-	translate: 0 calc(-50% + 4px);
+	translate: 0 calc(-50% + var(--key-travel));
 }
 
 .ink-key-body {
 	position: relative;
-	transition: translate 100ms var(--ease-out);
+	transition: translate 100ms var(--ease-out), box-shadow 100ms var(--ease-out);
 	display: inline-flex;
 	align-items: center;
 	gap: 0.625rem;
@@ -811,6 +760,7 @@
 	padding: 0.25rem 1rem 0.25rem 1.25rem;
 	border-radius: var(--radius-pill);
 	background: var(--ink);
+	box-shadow: var(--key-rest);
 	text-align: start;
 }
 
@@ -844,7 +794,6 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.ink-key-arrow,
-	.ink-key::after,
 	.ink-key-pool,
 	.ink-key-body {
 		transition: none;
