@@ -347,7 +347,8 @@ test('a reply kept behind a See it card asked nothing: See it shows the explanat
 		assert.deepEqual(await roomNextStep(store, id, afterSeeIt, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: third, next: last });
 
 		// Try once more is the learner's own move. Their second try answers the question they saw, on its own key.
-		assert.equal(await roomNextStep(store, id, state, { text: 'Questionnaire answers:\n- See the answer?: Try once more', tryOnceMore: true }), undefined);
+		assert.deepEqual(await roomNextStep(store, id, state, { text: 'Questionnaire answers:\n- See the answer?: Try once more', tryOnceMore: true }),
+			{ kind: 'room-help', roomTitle: start.roomTitle, open: second }, 'the question they saw stays open, and the tutor is told which one it is');
 		const afterRetry = { submissions: [...state.submissions, { id: '3', outcome: 'completed', tryOnceMore: true }], messages: state.messages };
 		assert.deepEqual(await roomNextStep(store, id, afterRetry, { text: 'A second try.' }), onSecond);
 
@@ -366,6 +367,47 @@ test('a reply kept behind a See it card asked nothing: See it shows the explanat
 // questions, two in one reply in 2 of 5 chats, and the grader judged the answers against no key. A room with
 // a written question left asks that one: the note gives it word for word, the next answer is the learner's
 // answer to it, and the grade uses its key ideas.
+// Dogfood 2026-12-15: code shows the written question, so the tutor never wrote it. A hint turn carried no note, and
+// "I don't know" was an answer on the first message and a help request later.
+test('a hint leaves the written question open and names it for the tutor; "I don\'t know" spends it with an explanation', async () => {
+	const { roomNextStep } = await import('../src/server/room-start.ts');
+	const { writtenEnding } = await import('../src/learning/step.ts');
+	const store = await placed({});
+	try {
+		const roomId = curated.map.rooms[3].id;
+		const [, second, third] = curated.checks.get(roomId).map((check) => ({ question: check.prompt, keyIdeas: check.keyIdeas }));
+		const id = `${owner}:room-1`;
+		const start = await begin(store, roomId);
+		const state = { submissions: [{ id: '1', outcome: 'completed', step: start }],
+			messages: [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: 'That holds.' }] };
+
+		for (const text of ['Can I get a hint?', 'a clue please', 'Steering: smaller step. The last turn moved too fast.']) {
+			const help = await roomNextStep(store, id, state, { text });
+			assert.deepEqual(help, { kind: 'room-help', roomTitle: start.roomTitle, open: second }, text);
+			const note = stepNote(help);
+			assert.ok(note.includes(`"${second.question}"`), 'the note names the question on the learner\'s screen');
+			assert.match(note, /not answered it yet/);
+			assert.match(note, /Ask no question of your own/);
+			assert.ok(!note.includes(third.question), 'the next question is not named');
+			assert.equal(writtenEnding(help), undefined, 'Socratink shows no new question under a hint');
+			// The question is still open after the help: the next message answers it.
+			const after = { submissions: [...state.submissions, { id: '2', outcome: 'completed', step: help }],
+				messages: [...state.messages, { role: 'user', submissionId: '2', text }, { role: 'assistant', submissionId: '2', text: 'A clue.' }] };
+			assert.deepEqual(await roomNextStep(store, id, after, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third });
+		}
+
+		for (const text of ["I don't know", 'I don’t know', 'idk', 'just tell me the answer']) {
+			const gaveUp = await roomNextStep(store, id, state, { text });
+			assert.deepEqual(gaveUp, { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third, noAttempt: true }, text);
+			const note = stepNote(gaveUp);
+			assert.match(note, /did not try it/);
+			assert.match(note, /Explain the idea/);
+			assert.doesNotMatch(note, /is their answer to it/);
+			assert.equal(writtenEnding(gaveUp), third.question, 'a different question follows the explanation (PEDAGOGY rule 3)');
+		}
+	} finally { await store.close?.(); }
+});
+
 test('after the first answer the tutor asks the room\'s next written question, and its answer is graded on that key', async () => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const { roomNextStep } = await import('../src/server/room-start.ts');
@@ -393,9 +435,9 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		for (const idea of second.keyIdeas) assert.ok(note.includes(idea), `the tutor judges against "${idea}"`);
 		for (const idea of third.keyIdeas) assert.ok(!note.includes(idea), 'the key to the next question stays out of the note that asks it');
 		assert.match(note, /quote only what they wrote/);
-		// The learner's own move comes first, and the question stays open for their next answer.
-		assert.equal(await roomNextStep(store, id, state, { text: 'A hint, please.', cardHelp: { kind: 'hint' } }), undefined);
-		assert.equal(await roomNextStep(store, id, state, { text: 'I don\'t know' }), undefined);
+		// A hint keeps the question open for their next answer. "I don't know" gives it up: the tutor explains and the next one shows.
+		assert.deepEqual(await roomNextStep(store, id, state, { text: 'A hint, please.', cardHelp: { kind: 'hint' } }), { kind: 'room-help', roomTitle: start.roomTitle, open: second });
+		assert.deepEqual(await roomNextStep(store, id, state, { text: 'I don\'t know' }), { ...next, noAttempt: true });
 		const afterHint = { submissions: [...state.submissions, { id: '2', outcome: 'completed' }], messages: state.messages };
 		assert.deepEqual(await roomNextStep(store, id, afterHint, { text: 'An answer.' }), next, 'a hint leaves the written question open');
 		// The room ends when its written questions are used (Jon's card, 2026-12-15): the last one has nothing after it.

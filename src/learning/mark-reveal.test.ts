@@ -96,7 +96,7 @@ test('a request for the answer counts anywhere in the learner\'s own words, incl
 
 test('a short "I don\'t know" or "never studied this" is a pass, not an attempt with a hedge', async () => {
 	const { saysNoIdea } = await import('./mark-reveal.ts');
-	for (const text of ["I don't know, I have never studied this.", 'Still no idea, sorry. I have never studied this.', 'idk', "I don't know."]) {
+	for (const text of ["I don't know, I have never studied this.", 'Still no idea, sorry. I have never studied this.', 'idk', "I don't know.", 'I don’t know', 'I’ve never heard of it']) {
 		assert.equal(saysNoIdea(text), true, text);
 	}
 	for (const text of [

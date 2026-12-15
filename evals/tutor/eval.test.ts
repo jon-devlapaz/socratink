@@ -237,7 +237,7 @@ test('choice references use displayed order for letters, positions and correctne
 });
 
 /** `stepNote` is the Socratink step note in this request's system text, if any. */
-type Request = { learner: string; afterTool: boolean; corrected: boolean; displayed?: string; stepNote?: string };
+type Request = { learner: string; afterTool: boolean; corrected: boolean; displayed?: string; stepNote?: string; /** Every message of this request, as text. */ seen?: string };
 type Step = { text: string } | { text?: string; tool: string; args: unknown };
 const corrections: string[] = Object.values({ ...markRevealRetryBodies, ...presentQuestionRetryBodies });
 
@@ -255,7 +255,8 @@ async function withProvider<T>(tutor: (request: Request) => Step, run: (resolveM
 		const step = tutor({ learner: users.findLast((u) => !corrections.includes(u)) ?? '',
 			afterTool: messages.at(-1)?.role === 'tool', corrected: corrections.includes(users.at(-1) ?? ''),
 			displayed: messages.filter((message) => message.role === 'tool').map((message) => text(message.content))
-				.findLast((content) => content.includes('Choices in displayed order:')), ...(stepNote ? { stepNote } : {}) });
+				.findLast((content) => content.includes('Choices in displayed order:')), ...(stepNote ? { stepNote } : {}),
+			seen: messages.map((message) => text(message.content)).join('\n') });
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const emit = (delta: object, finish: string | null = null) =>
 			response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
@@ -525,6 +526,29 @@ test('a tutor that writes the written question itself and adds a line after it s
 	assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${c.check} ${c.detail ?? ''}`)), []);
 	const first = results[0]?.turns[0];
 	assert.ok(first?.shown && textOf(first.reply).endsWith(`Yes, that holds.\n\n${first.shown}`), textOf(first?.reply));
+});
+
+// Code shows the written question under the reply, so the tutor never wrote it. On a turn that asks for help with it
+// (a hint) or gives it up ("I don't know"), the note must still name the question the learner is looking at.
+test('a tutor asked for help on a written question that code showed is told which question it is', async () => {
+	const base = scenarios.find((s) => s.name === 'room-script-right-language-models')!;
+	const help = ['Can I get a hint?', "I don't know"];
+	const seen: Record<string, string> = {};
+	const tutor = (request: Request): Step => {
+		if (help.includes(request.learner)) seen[request.learner] = (request.seen ?? '').replace(/\s+/g, ' ');
+		return goodTutor(request);
+	};
+	const results = await withProvider(tutor, (resolveModel) => runEval({ resolveModel, turnTimeoutMs: 20_000, scenarios: [{ ...base, name: 'room-script-help', maxTurns: 3,
+		next: async (turns, context) => turns.length === 0 ? base.next!(turns, context) : help[turns.length - 1] ? { text: help[turns.length - 1]! } : null, expect: () => [] }] }));
+	const [first, hint, noIdea] = results[0]?.turns ?? [];
+	const shown = first?.shown?.replace(/\s+/g, ' ');
+	assert.ok(shown, 'code showed a written question under the first reply');
+	assert.equal(hint?.codeStep, 'room-help');
+	assert.ok(seen[help[0]!]?.includes(shown), `on the hint the tutor was not sent the question on screen: ${shown}`);
+	assert.equal(hint?.shown, undefined, 'a hint ends on no new question: the written one stays open');
+	assert.equal(noIdea?.codeStep, 'room-next');
+	assert.ok(seen[help[1]!]?.includes(`Socratink showed this written question under your last reply: "${shown}" The learner did not try it`), seen[help[1]!] ?? 'no request');
+	assert.ok(noIdea?.shown && noIdea.shown !== first?.shown, 'after "I don\'t know" the tutor explains and the next written question shows');
 });
 
 test('a tutor with the known bugs fails every behaviour rule and the displayed choice check', async () => {
