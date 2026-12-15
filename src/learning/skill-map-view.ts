@@ -113,10 +113,12 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
 }
 
-/** `helped` is the one verdict on help for this answer (`helpInForce`), so the mark agrees with the room's credit. */
+/** `helped` is the one verdict on help for this answer (`helpInForce`), so a right answer the room's credit does not
+ * count never reads "on your own". A partial or wrong answer keeps its own word unless the help was its own. */
 export function markOf(check: Check, helped: boolean): Mark {
-	if (helped || helpedFor('mark', check)) return 'helped';
-	return check.result === 'correct' ? 'own' : check.result === 'partial' ? 'partly' : 'notYet';
+	if (helpedFor('mark', check)) return 'helped';
+	if (check.result === 'correct') return helped ? 'helped' : 'own';
+	return check.result === 'partial' ? 'partly' : 'notYet';
 }
 
 export const markWords: Record<Mark, string> = { own: 'on your own', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };

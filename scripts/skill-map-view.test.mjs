@@ -587,4 +587,7 @@ test('an answer that help still reaches reads the same for credit, mark and sche
 	const later = room(mapView(map, [...checks, nextDay]), 'base-case');
 	assert.deepEqual(later.marks, ['helped', 'helped', 'own']);
 	assert.equal(later.nextCheckAt, at(48 * 60));
+	// A miss in the help's reach keeps its own word: "with help" is for an answer that was right.
+	const miss = { ...base, aided: false, result: 'partial', submissionId: 'b', callId: 'b', turn: 2, at: at(2) };
+	assert.deepEqual(room(mapView(map, [checks[0], miss]), 'base-case').marks, ['helped', 'partly']);
 });
