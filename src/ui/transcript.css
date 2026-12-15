@@ -47,7 +47,7 @@ html[data-type-size='small'] {
 
 .active-scroll {
 	display: flex;
-	flex: 1 1 auto;
+	flex: 0 1 auto;
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
@@ -112,12 +112,13 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	);
 }
 
-/* A short conversation rests on the composer; the space above it stays empty.
- * The pseudo-element takes only free space, so a long conversation scrolls as before. */
-.active-scroll::before {
-	content: '';
-	flex: 1 1 0;
-	pointer-events: none;
+/* A short conversation rests on the composer with Earlier steps on top of it; the space above both stays empty
+ * (#158). The scroller is as tall as what it holds and scrolls once that fills the column, so a long conversation
+ * scrolls as before. Earlier steps once stayed at the top, alone over up to 300px of blank paper (final dogfood,
+ * 2026-12-15, item 11). */
+.active-node > .trail-toggle:not([hidden]),
+.active-node > .trail-toggle[hidden] + .active-scroll {
+	margin-top: auto;
 }
 
 .active-node:focus-within {

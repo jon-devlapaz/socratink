@@ -146,18 +146,31 @@ for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900
 }
 
 // A short current step rests on the writing field, with the free space above it (#158),
-// so the question and the composer stay together. Earlier steps stay at the top of the column.
+// so the question and the composer stay together. Earlier steps rests on the step it leads back from: at the top of
+// the column it floated alone over up to 300px of blank paper (final dogfood 2026-12-15, item 11).
 for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900 }, { width: 390, height: 844 }]) {
-	test(`${viewport.width}x${viewport.height}: a short current step rests on the writing field`, async (t) => {
+	test(`${viewport.width}x${viewport.height}: a short current step rests on the writing field, Earlier steps on it`, async (t) => {
 		const page = await openApp(t, viewport, [...earlierSteps, ...currentStep]);
 		await expect(page.getByText('What decides whether something floats?', { exact: true })).toBeVisible();
-		const gap = await page.evaluate(() => {
+		const gaps = await page.evaluate(() => {
 			const turns = [...document.querySelectorAll('#active-turn > *')].filter((node) => node.getBoundingClientRect().height > 0);
-			return document.querySelector('.composer-shell').getBoundingClientRect().top - turns.at(-1).getBoundingClientRect().bottom;
+			const toggle = document.querySelector('#trail-toggle').getBoundingClientRect();
+			return {
+				composer: document.querySelector('.composer-shell').getBoundingClientRect().top - turns.at(-1).getBoundingClientRect().bottom,
+				toggle: turns[0].getBoundingClientRect().top - toggle.bottom,
+			};
 		});
-		assert.ok(gap >= 0 && gap <= 64, `gap above the writing field is ${Math.round(gap)}px`);
-		const toggle = await page.locator('#trail-toggle').boundingBox();
-		assert.ok(toggle.y / viewport.height <= 0.2, 'Earlier steps stays at the top of the column');
+		assert.ok(gaps.composer >= 0 && gaps.composer <= 64, `gap above the writing field is ${Math.round(gaps.composer)}px`);
+		assert.ok(gaps.toggle >= 0 && gaps.toggle <= 24, `Earlier steps ends ${Math.round(gaps.toggle)}px above the step`);
+		// Opened, the earlier steps (taller than the view here) show under the link, which stays above them.
+		await page.locator('#trail-toggle').click();
+		await expect(page.locator('#messages')).toBeVisible();
+		const open = await page.evaluate(() => {
+			const scroller = document.querySelector('.active-scroll').getBoundingClientRect();
+			const toggle = document.querySelector('#trail-toggle').getBoundingClientRect();
+			return { toggleAbove: toggle.bottom <= scroller.top + 1, fills: scroller.top - toggle.bottom <= 1 && toggle.top <= innerHeight * 0.2 };
+		});
+		assert.deepEqual(open, { toggleAbove: true, fills: true }, 'opened, Earlier steps tops the column and the steps fill it below the link');
 	});
 }
 
