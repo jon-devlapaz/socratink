@@ -431,6 +431,10 @@ test('a picked room shows its rule under its whole name, one line or two, and th
 	await expect(goal).toHaveAttribute('aria-pressed', 'true');
 	assert.ok(Math.max(...await ruleRows(page, name)) > 0.85, 'a rule runs under the last line of the picked two-line name');
 	assert.deepEqual(await goal.boundingBox(), was, 'the pick moves nothing');
+	// The words under a name ("Goal", "You are here") start below its rule: the first fix drew it on their tops (walk, 2026-12-15).
+	const under = await goal.evaluate((button) => button.querySelector('.skill-map-here').getBoundingClientRect().top
+		- button.querySelector('.skill-map-name').getBoundingClientRect().bottom);
+	assert.ok(under >= 0, `the words under the name start ${under.toFixed(1)}px below its rule, not on it`);
 	const step = page.locator('.skill-map-graph button', { hasText: /^Base case/ });
 	await step.click();
 	await expect(step).toHaveAttribute('aria-pressed', 'true');

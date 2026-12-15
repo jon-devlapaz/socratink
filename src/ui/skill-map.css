@@ -467,7 +467,10 @@
 	font-weight: 600;
 }
 
+/* Its top margin is the 3px a picked name's rule takes back with its negative margin, so the rule never sits on these
+ * words, picked or not, and nothing moves on a pick. */
 .skill-map-here {
+	margin-top: 3px;
 	color: var(--muted);
 	font-size: 0.8rem;
 	font-weight: 400;
