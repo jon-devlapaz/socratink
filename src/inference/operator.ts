@@ -10,6 +10,7 @@ export type ChatModelEnvironment = {
 	readonly VERCEL_OIDC_TOKEN?: string;
 	readonly SOCRATINK_TUTOR_MODEL?: string;
 	readonly SOCRATINK_TUTOR_EFFORT?: string;
+	readonly SOCRATINK_TUTOR_MODEL_B?: string;
 	readonly ANTHROPIC_API_KEY?: string;
 };
 
@@ -81,4 +82,13 @@ export function resolveChatModel(environment: ChatModelEnvironment): ChatModel |
 export function resolveBaselineModel(environment: ChatModelEnvironment): ChatModel | undefined {
 	if (!environment.SOCRATINK_TUTOR_MODEL?.trim()) return undefined;
 	return resolveChatModel({ ...environment, SOCRATINK_TUTOR_MODEL: undefined });
+}
+
+/** The second tutor a learner may pick in Settings: SOCRATINK_TUTOR_MODEL_B, an OpenAI or Claude model
+ * called like SOCRATINK_TUTOR_MODEL with its own key. Undefined when unset, when its key is missing, or
+ * when it names the first tutor's model. Never the AI Gateway (#261). */
+export function resolveSecondTutor(environment: ChatModelEnvironment): ChatModel | undefined {
+	const modelId = environment.SOCRATINK_TUTOR_MODEL_B?.trim();
+	if (!modelId || modelId === environment.SOCRATINK_TUTOR_MODEL?.trim()) return undefined;
+	return resolveChatModel({ ...environment, SOCRATINK_TUTOR_MODEL: modelId });
 }

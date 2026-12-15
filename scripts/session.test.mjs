@@ -307,16 +307,16 @@ test('secure cookies follow only the hosted security environment', () => {
 	}
 });
 
-test('the session says a tutor pick is on offer only when two tutors are set up', async () => {
-	const session = async (tutorChoice) => {
+test('the session names both tutors only when two are set up, so Settings can offer the pick', async () => {
+	const session = async (tutorModels) => {
 		const app = new Hono();
-		mountSessionRoutes(app, { secret: testSecret, authDb: createSqliteAuthDb(':memory:'), ...(tutorChoice && { tutorChoice }) });
+		mountSessionRoutes(app, { secret: testSecret, authDb: createSqliteAuthDb(':memory:'), ...(tutorModels && { tutorModels }) });
 		const minted = await app.request(appConfig.sessionPath, { method: 'POST' });
 		const read = await app.request(appConfig.sessionPath, { headers: { cookie: cookiePairFromResponse(minted) } });
 		return [await minted.json(), await read.json()];
 	};
-	for (const body of await session(() => true)) assert.equal(body.tutorChoice, true);
-	for (const body of [...await session(() => false), ...await session()]) assert.equal('tutorChoice' in body, false);
+	for (const body of await session(() => ['claude-sonnet-5-5', 'gpt-6.2-sol'])) assert.deepEqual(body.tutorModels, ['claude-sonnet-5-5', 'gpt-6.2-sol']);
+	for (const body of [...await session(() => undefined), ...await session()]) assert.equal('tutorModels' in body, false);
 });
 
 test('the session says the curated map library is on only when it is, so Home asks for it only then', async () => {

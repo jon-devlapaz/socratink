@@ -53,15 +53,18 @@ Vercel uses AI Gateway unless `SOCRATINK_TUTOR_MODEL` is set. Gateway credential
 unconfigured: `/healthz` returns 503 and a send is refused with
 `inference_unconfigured`. Non-Vercel runs keep the `JON_LOCAL_*` settings.
 
-`SOCRATINK_TUTOR_MODEL` names an OpenAI model, for example a dated snapshot id.
-When it is set, every tutor, probe and skill map call goes to OpenAI's Responses
-API with `JON_LOCAL_API_KEY`, on Vercel and locally. `SOCRATINK_TUTOR_EFFORT`
+`SOCRATINK_TUTOR_MODEL` names an OpenAI model, for example a dated snapshot id, or a
+Claude model (`claude-…`). When it is set, every tutor, probe and skill map call goes to
+OpenAI's Responses API with `JON_LOCAL_API_KEY`, or to Anthropic's Messages API with
+`ANTHROPIC_API_KEY` for a Claude model, on Vercel and locally. `SOCRATINK_TUTOR_EFFORT`
 sets the reasoning effort (`minimal`, `low`, `medium` or `high`; default `low`).
 Requests are sent with `store: false`. There is no fallback model: without the
 key, inference is unconfigured. Unset the variable to return to the routes above.
-Every learner gets that model. The server still accepts `tutor: "b"` on a message (the model
-the setting replaced), but the app no longer offers that pick: the Tutor A/B row in Settings
-confused learners and was removed (Impeccable critique fix 10). Each `socratink_turn` line names the model used.
+Every learner gets that model. `SOCRATINK_TUTOR_MODEL_B` names a second tutor (OpenAI or Claude,
+with its own key; never the AI Gateway). When both are set, the session lists both model ids and a
+browser opened once with `?models=1` shows a Tutor pick in Settings; the pick goes with each message,
+placement answer and gauntlet grade as `tutor: "b"`. Learners never see it: the old Tutor A/B row
+confused them (Impeccable critique fix 10). Each `socratink_turn` line names the model used.
 Each `socratink_turn` log line carries the turn's token counts.
 
 A practice conversation links to its home map. A separate model call can

@@ -21,13 +21,16 @@ export const unauthorizedSessionError = {
 
 type SessionEnv = { Variables: { socratinkSession?: SessionCookie | null } };
 
-/** `tutorChoice` is true when two tutors are set up side by side, so Settings offers the pick.
+/** `tutorModels` names tutor "a" and tutor "b" when both are set up, so Settings can offer the pick.
  * `library` is true when the curated map library is on, so Home asks for it (discovery start). */
 /** `invites` records which learner opened a study invite link (`/?invite=<code>`), so the facilitator
  * can read that learner's sessions back by code. Without it the invite route answers 404. */
-export function mountSessionRoutes(app: Hono, options: { secret: string; authDb: AuthDb; tutorChoice?: () => boolean; library?: boolean;
+export function mountSessionRoutes(app: Hono, options: { secret: string; authDb: AuthDb; tutorModels?: () => readonly [string, string] | undefined; library?: boolean;
 	invites?: Pick<TraceStore, 'recordInvite'> }): void {
-	const choice = () => ({ ...(options.tutorChoice?.() ? { tutorChoice: true } : {}), ...(options.library ? { library: true } : {}) });
+	const choice = () => {
+		const tutorModels = options.tutorModels?.();
+		return { ...(tutorModels ? { tutorModels } : {}), ...(options.library ? { library: true } : {}) };
+	};
 	app.get(appConfig.sessionPath, async (context) => {
 		const session = await readSession(context, options.secret, options.authDb);
 		if (!session) {

@@ -6,17 +6,21 @@ import type { mountSoundCues } from './sound-cues.ts';
 import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
 import { appearancePicks, chosenAppearance, setAppearance, type AppearancePick } from './theme.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
+import { chooseTutor, chosenTutor, tutorName, tutorPickUnlocked } from './tutor-pick.ts';
+import type { Tutor } from '../config/chat-model.ts';
 
 type SettingsProps = {
 	open: boolean;
 	registered: boolean;
+	/** Tutor "a" and "b" model ids when the server offers both; the pick shows only after ?models=1. */
+	tutorModels?: readonly [string, string];
 	sound?: ReturnType<typeof mountSoundCues>;
 	onClose: () => void;
 	onCloseFocus: () => void;
 };
 
 /** Every setting in one place: a sheet from the bottom on a phone, a card in the middle on a wide screen. */
-export function SettingsDialog({ open, registered, sound, onClose, onCloseFocus }: SettingsProps) {
+export function SettingsDialog({ open, registered, tutorModels, sound, onClose, onCloseFocus }: SettingsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent
@@ -39,7 +43,7 @@ export function SettingsDialog({ open, registered, sound, onClose, onCloseFocus 
 					</Button>
 				</div>
 				<DialogDescription className="sr-only">Appearance, text size, sound and your account.</DialogDescription>
-				<SettingsRows registered={registered} sound={sound} />
+				<SettingsRows registered={registered} tutorModels={tutorModels} sound={sound} />
 			</DialogContent>
 		</Dialog>
 	);
@@ -102,7 +106,7 @@ function DrawerGrab({ onClose }: { onClose: () => void }) {
 	);
 }
 
-function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 'sound'>) {
+function SettingsRows({ registered, tutorModels, sound }: Pick<SettingsProps, 'registered' | 'tutorModels' | 'sound'>) {
 	const [soundOn, setSoundOn] = useState(sound?.enabled ?? false);
 	return (
 		<div className="settings-groups">
@@ -132,6 +136,14 @@ function SettingsRows({ registered, sound }: Pick<SettingsProps, 'registered' | 
 				</button>
 			</li>
 		</ul>
+		{tutorModels && tutorPickUnlocked() && (
+			<ul className="settings-rows" aria-label="Tutor">
+				<li>
+					<span className="settings-label" id="tutor-choice-heading">Tutor</span>
+					<TutorControl models={tutorModels} />
+				</li>
+			</ul>
+		)}
 		<ul className="settings-rows" aria-label="Account">
 			<li>
 				<span className="settings-label">{registered ? 'Signed in' : 'Guest'}</span>
@@ -154,6 +166,16 @@ function AppearanceControl() {
 	const [pick, setPick] = useState<AppearancePick>(chosenAppearance);
 	return <Segmented id="appearance" labelledBy="appearance-heading" options={appearancePicks} captions={appearanceCaption}
 		value={pick} onPick={(option, from) => { setPick(option); void setAppearance(option, from); }} />;
+}
+
+const tutors = ['a', 'b'] as const satisfies readonly Tutor[];
+
+/** Jon's model pick (2026-12-15): each later message, placement answer and grade goes to the picked tutor. */
+function TutorControl({ models }: { models: readonly [string, string] }) {
+	const [tutor, setTutor] = useState<Tutor>(() => chosenTutor() ?? 'a');
+	return <Segmented id="tutor-choice" labelledBy="tutor-choice-heading" options={tutors}
+		captions={{ a: tutorName(models[0]), b: tutorName(models[1]) }}
+		value={tutor} onPick={(option) => { chooseTutor(option); setTutor(option); }} />;
 }
 
 function TypeSizeControl() {

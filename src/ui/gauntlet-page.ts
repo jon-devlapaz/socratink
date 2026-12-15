@@ -6,6 +6,7 @@ import { mountDictation } from './dictation.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
 import { readOrCreateSession } from './session.ts';
+import { offerTutorPick, tutorField } from './tutor-pick.ts';
 import { watchSystemAppearance } from './theme.ts';
 import './gauntlet.css';
 
@@ -80,6 +81,7 @@ async function start() {
 		location.replace('/login.html');
 		return;
 	}
+	offerTutorPick(user.tutorModels);
 	const key = `socratink-gauntlet-${topic}-${user.userId}`;
 	const conversation = `${user.userId}:gauntlet`;
 	const form = $<HTMLFormElement>('answer');
@@ -229,7 +231,7 @@ async function start() {
 		const listener = run.queue[run.at]!;
 		const grade: { grade?: PointGrade } = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversation)}/gauntlet`, {
 			method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ topic, listener, again: run.retry, answer: text }),
+			body: JSON.stringify({ topic, listener, again: run.retry, answer: text, ...tutorField() }),
 		}).then((response) => response.ok ? response.json() as Promise<{ grade?: PointGrade }> : {}).catch(() => ({}));
 		busy = false;
 		lockAnswer(false);
