@@ -6,6 +6,7 @@ import {
 	type WireReply,
 	type WireSnapshot,
 } from '../../config/chat-wire.ts';
+import { tutorField } from '../tutor-pick.ts';
 import { appConfig } from '../../config/app.config.ts';
 import { unwindBackSteps } from './back-steps.ts';
 import { guestTurnLimit } from '../../config/guest-turns.ts';
@@ -348,7 +349,7 @@ export class ChatRequestCoordinator {
 		try {
 			const admission = await this.conversation.send({
 				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }),
-					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }) },
+					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...tutorField() },
 			});
 			if (admission.guestTurns !== undefined) this.guestTurnsUsed = admission.guestTurns;
 			pending.admission = admission;

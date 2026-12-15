@@ -134,6 +134,12 @@ export function withoutQuestionBesideCard(text: string): string {
 
 const endingQuestion = /\?["'”’)*_]*$/u;
 
+/** True when the learner would see the text end on its question, after a
+ * trailing instruction moves before it. The turn has then asked its one question. */
+export function endsOnQuestion(text: string): boolean {
+	return endingQuestion.test(instructionBeforeQuestion(learnerVisibleText(text)).trimEnd());
+}
+
 // Instructions a tutor tacks on after its question: "Explain your prediction.",
 // "Show how you found it.", "Guessing is fine." The policy puts them before it.
 const instructionStart = /^[*_(]*(?:explain|show|tell|describe|walk|take|give|think|try|use|say|write|justify|include|name|predict|guess|answer|pick|choose|share|focus|look|start|consider|remember|keep|be|explica|muestra|di|describe|piensa|intenta|usa|justifica|elige|escribe|cuéntame|dime)\b/iu;

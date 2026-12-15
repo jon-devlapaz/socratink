@@ -5,7 +5,7 @@ import type { InputData, ProductMessage, ProductTool, Snapshot } from './contrac
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
+import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { revealToolName } from '../../reveal.ts';
 import { withRevealConsent } from './reveal-consent.ts';
@@ -103,7 +103,7 @@ function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<s
 				delete assistant.metadata;
 				tools.clear();
 			}
-			appendAssistant(assistant, message, silenced);
+			appendAssistant(assistant, message, silenced, true);
 			for (const call of message.content.filter((block) => block.type === 'toolCall')) {
 				const tool: ProductTool = { id: `${entry.id}:${call.id}`, name: call.name, input: call.arguments, state: 'running' };
 				(assistant.tools ??= []).push(tool);
@@ -124,9 +124,11 @@ function appendResult(assistant: ProductMessage, message: Extract<Message, { rol
 	}
 }
 
-function appendAssistant(target: ProductMessage, message: AssistantMessage, silenced: boolean) {
+function appendAssistant(target: ProductMessage, message: AssistantMessage, silenced: boolean, complete = false) {
 	const split = splitReasoning(messageText(message));
-	const text = silenced ? '' : split.text;
+	// A finished round that only asks again, after text that already ends on its question, asks twice (Opus, prod 2026-12-15).
+	const repeat = complete && endsOnQuestion(target.text) && !withoutQuestionBesideCard(split.text);
+	const text = silenced || repeat ? '' : split.text;
 	const inline = silenced ? [split.text, split.reasoning].filter(Boolean).join('\n\n') : split.reasoning;
 	const reasoning = [...message.content.flatMap((block) => block.type === 'thinking' && !block.redacted ? [block.thinking] : []), inline]
 		.filter(Boolean).join('\n\n');

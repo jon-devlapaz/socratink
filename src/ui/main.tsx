@@ -5,6 +5,7 @@ import { askForLibrary, showHomeWithoutLibrary } from './client/discovery.ts';
 import { mountChatSurface, type TranscriptContent } from './chat-surface.tsx';
 import { forgetLegacyHistory } from './history.tsx';
 import { watchSystemAppearance } from './theme.ts';
+import { offerTutorPick, unlockTutorPickFromUrl } from './tutor-pick.ts';
 import { requireElement } from './dom.ts';
 import './styles.css';
 import './menu.css';
@@ -43,6 +44,7 @@ async function startChat(
 		return;
 	}
 	forgetLegacyHistory();
+	offerTutorPick(user.tutorModels);
 	// Show Home before the composer turns on, so focus never lands on a hidden field.
 	if (user.library !== true) showHomeWithoutLibrary();
 	const controls = mountChatSurface({
@@ -55,5 +57,6 @@ async function startChat(
 	return { user, ...controls };
 }
 
+unlockTutorPickFromUrl(location.search);
 watchSystemAppearance();
 hydrateRoot(requireElement('#root'), <ChatPage startChat={startChat} libraryAnswer={libraryAnswer} />);

@@ -153,3 +153,24 @@ describe('the app route (#261)', () => {
 		assert.equal(stored.baseUrl, appConfig.openAiBaseUrl);
 	});
 });
+
+describe('the second tutor in Settings (Jon, 2026-12-15)', () => {
+	const environment = { VERCEL: '1', AI_GATEWAY_API_KEY: 'gateway-synthetic', SOCRATINK_TUTOR_MODEL: 'claude-sonnet-5-5', ANTHROPIC_API_KEY: 'anthropic-synthetic',
+		SOCRATINK_TUTOR_MODEL_B: 'gpt-6.2-sol', JON_LOCAL_API_KEY: 'openai-synthetic' };
+	it('tutor "b" names SOCRATINK_TUTOR_MODEL_B, called with its own key, and both model ids are listed', async () => {
+		const app = appInference(environment);
+		assert.deepEqual(app.tutorModels(), ['claude-sonnet-5-5', 'gpt-6.2-sol']);
+		const b = await app.resolveModel('learner:one', await app.selection('b'));
+		assert.equal(b.modelId, 'gpt-6.2-sol');
+		assert.equal(b.baseUrl, appConfig.openAiBaseUrl);
+		assert.equal(b.apiKey, 'openai-synthetic');
+		const a = await app.resolveModel('learner:one', await app.selection('a'));
+		assert.equal(a.modelId, 'claude-sonnet-5-5');
+		assert.equal(a.apiKey, 'anthropic-synthetic');
+	});
+	it('the gateway is never a second tutor, and a second tutor without its key is not offered', () => {
+		assert.equal(appInference({ ...environment, SOCRATINK_TUTOR_MODEL_B: undefined }).tutorModels(), undefined);
+		assert.equal(appInference({ ...environment, JON_LOCAL_API_KEY: undefined }).tutorModels(), undefined);
+		assert.equal(appInference({ ...environment, SOCRATINK_TUTOR_MODEL_B: 'claude-sonnet-5-5' }).tutorModels(), undefined, 'the same model twice is one tutor');
+	});
+});

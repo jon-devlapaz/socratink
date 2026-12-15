@@ -3,6 +3,7 @@ import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { PlacementMark } from '../../learning/placement-view.ts';
 import type { ConversationOpening } from '../../server/room-start.ts';
 import { removeBrowserStorage, writeBrowserStorage } from './browser-storage.ts';
+import { tutorField } from '../tutor-pick.ts';
 
 /** Home waits this long for the library, then shows as it is without one. */
 const libraryWithinMs = 3_000;
@@ -48,7 +49,7 @@ export function showPlainHome() {
 
 const placement = (homeId: string, body: object) => fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(homeId)}/placement`, {
 	method: 'POST', cache: 'no-store', credentials: 'same-origin',
-	headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+	headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...tutorField() }),
 });
 
 /** A grade the server takes 20 s to give up on is given up on here soon after. */

@@ -1,7 +1,7 @@
 import type { ChatModel, Tutor } from '../config/chat-model.ts';
 import { appConfig } from '../config/app.config.ts';
 import { userIdFromConversationId } from '../config/session.ts';
-import { resolveChatModel, type ChatModelEnvironment } from './operator.ts';
+import { resolveChatModel, resolveSecondTutor, type ChatModelEnvironment } from './operator.ts';
 import type { ModelConfig, ModelSelection } from '../server/durable/contract.ts';
 
 type InferenceRoute = 'gateway' | 'openai' | 'anthropic' | 'local';
@@ -29,6 +29,12 @@ export function createInference(options: { operator: () => ChatModel | undefined
 		/** True when a baseline is configured, so a learner message may ask for tutor "b". */
 		hasBaseline(): boolean {
 			return options.baseline?.() !== undefined;
+		},
+		/** The model ids of tutor "a" and tutor "b" when both are set up, for the Settings pick. */
+		tutorModels(): [string, string] | undefined {
+			const operator = options.operator();
+			const baseline = options.baseline?.();
+			return operator && baseline ? [operator.modelId, baseline.modelId] : undefined;
 		},
 		/** The selection stored with a learner message. Tutor "b" names the baseline when there is one. */
 		async selection(tutor?: Tutor): Promise<ModelSelection> {
@@ -59,8 +65,9 @@ export function modelConfig(operator: ChatModel): ModelConfig {
 
 export type Inference = ReturnType<typeof createInference>;
 
-/** The app's one tutor route: learner text reaches only the operator's model, also when a request asks
- * for tutor "b" (Jon, 2026-12-13, #261). The baseline model stays for offline evals only. */
+/** The app's tutor routes: learner text reaches the operator's model, or the second tutor when
+ * SOCRATINK_TUTOR_MODEL_B is set and the learner picked "b" in Settings (Jon, 2026-12-15). The AI Gateway
+ * is never a tutor route (Jon, 2026-12-13, #261); resolveBaselineModel stays for offline evals only. */
 export function appInference(environment: ChatModelEnvironment): Inference {
-	return createInference({ operator: () => resolveChatModel(environment) });
+	return createInference({ operator: () => resolveChatModel(environment), baseline: () => resolveSecondTutor(environment) });
 }

@@ -14,7 +14,7 @@ import { isRetryableAssistantError } from '@earendil-works/pi-ai/utils/retry';
 import { appConfig } from '../../config/app.config.ts';
 import { modelConfig } from '../../inference/index.ts';
 import { resolveChatModel } from '../../inference/operator.ts';
-import { conversationModels, messageRoute, modelRef } from './provider.ts';
+import { conversationModels, messageRoute, modelRef, operatorComplete } from './provider.ts';
 import { openEngine } from './engine.ts';
 import type { EngineOptions, ModelConfig, TurnRecord } from './contract.ts';
 import { createSqliteTraceStore, traceRow } from '../trace-store.ts';
@@ -317,6 +317,39 @@ test('a claude- tutor model goes through the Anthropic Messages API with its key
 		server.close();
 		server.closeAllConnections();
 		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test('a room note reaches Claude inside its instructions, never as a system message after the learner (prod 2026-12-15)', async () => {
+	// Sonnet 5.5 took a mid-transcript system message for text the learner pasted and dropped the room's opening question.
+	const bodies: { system?: { text: string }[]; messages: { role: string; content: unknown }[] }[] = [];
+	const server = createServer(async (request, response) => {
+		let input = '';
+		for await (const chunk of request) input += chunk;
+		bodies.push(JSON.parse(input));
+		response.writeHead(500, { 'content-type': 'application/json' });
+		response.end('{}');
+	});
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const address = server.address();
+	assert(address && typeof address !== 'string');
+	const operator = resolveChatModel({ SOCRATINK_TUTOR_MODEL: 'claude-sonnet-5-5', ANTHROPIC_API_KEY: 'anthropic-synthetic' });
+	assert(operator);
+	try {
+		await operatorComplete({ ...modelConfig(operator), baseUrl: `http://127.0.0.1:${address.port}` }, { messages: [
+			{ role: 'system', content: 'Tutor instructions.', timestamp: 1 },
+			{ role: 'system', content: 'Room note: the opening question was asked.', timestamp: 1 },
+			{ role: 'user', content: 'maybe how common it is?', timestamp: 1 },
+		] } as never, {});
+		const body = bodies[0];
+		assert(body);
+		assert.match(body.system?.map((block) => block.text).join('\n') ?? '', /Room note: the opening question was asked\./u);
+		const notes = body.messages.filter((message) => message.role === 'system' && JSON.stringify(message.content).includes('Room note'));
+		assert.deepEqual(notes, [], 'no room note rides beside the learner message');
+	} finally {
+		server.close();
+		server.closeAllConnections();
 	}
 });
 
