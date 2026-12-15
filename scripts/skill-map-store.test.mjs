@@ -302,3 +302,32 @@ test('no app code updates or deletes a stored check', () => {
 	assert.deepEqual(writers, []);
 	assert.ok(files.includes('src/server/skill-map-store.ts'), 'the scan reaches the store');
 });
+
+// CI run 49631330176 (2026-12-15): the map-rail journey seeds checks from its own process while the app writes
+// the same file, and the seed threw "database is locked". A second writer waits for the first; it does not fail.
+test('a write waits while another process holds the database, and does not fail as locked', async () => {
+	const { spawn } = await import('node:child_process');
+	const { mkdtempSync, rmSync } = await import('node:fs');
+	const { tmpdir } = await import('node:os');
+	const { join } = await import('node:path');
+	const directory = mkdtempSync(join(tmpdir(), 'socratink-locked-'));
+	const filename = join(directory, 'maps.sqlite');
+	const store = createSqliteSkillMapStore(filename);
+	// Another process takes the write lock, says so, holds it for 400 ms and commits.
+	const holder = spawn(process.execPath, ['-e', `
+		const { DatabaseSync } = require('node:sqlite');
+		const database = new DatabaseSync(${JSON.stringify(filename)});
+		database.exec('BEGIN IMMEDIATE');
+		console.log('locked');
+		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+		database.exec('COMMIT');
+	`], { stdio: ['ignore', 'pipe', 'inherit'] });
+	try {
+		await new Promise((resolve, reject) => { holder.stdout.once('data', resolve); holder.once('error', reject); });
+		assert.equal(await store.linkMap('learner:room-1', 'learner:home', 'a-room'), true);
+	} finally {
+		await new Promise((resolve) => (holder.exitCode === null ? holder.once('exit', resolve) : resolve()));
+		await store.close();
+		rmSync(directory, { recursive: true, force: true });
+	}
+});
