@@ -740,7 +740,8 @@ test('the offered check survives a failed map read but not a normal cover open',
 	const { page, posts } = await openApp(t, { due: await placedRooms(t, ['base-case', 'recursive-step']) });
 	await openMap(page);
 	await openShelf(page);
-	await page.route(`**/${encodeURIComponent(home)}/map`, (route) => route.abort('internetdisconnected'), { times: 1 });
+	// A map opened from Your maps is read as itself (final dogfood, 2026-12-15: its "here" agrees with its card).
+	await page.route(`**/${encodeURIComponent(home)}/map?whole=1`, (route) => route.abort('internetdisconnected'), { times: 1 });
 	await page.locator('#maps-ready button').click();
 	await expect(page.locator('#skill-map-summary')).toContainText('could not load');
 	await page.locator('.skill-map-retry').click();
@@ -763,7 +764,7 @@ test('switching maps drops the offered check even when both maps use the same ro
 	const other = { ...view(), id: `${userId}:other`, title: 'Other map' };
 	const listing = { ...listingOf(other, Date.now()), id: other.id, title: other.title, lastActiveAt: new Date().toISOString() };
 	await page.route(`**${appConfig.mapsPath}`, (route) => route.fulfill({ json: { maps: [listing] } }));
-	await page.route(`**/${encodeURIComponent(other.id)}/map`, (route) => route.fulfill({ json: { map: other } }));
+	await page.route(`**/${encodeURIComponent(other.id)}/map?whole=1`, (route) => route.fulfill({ json: { map: other } }));
 	await page.locator('#skill-map-switch').click();
 	await page.locator('.skill-map-switch-map').click();
 	await expect(page.locator('#skill-map-switch')).toHaveText(other.title);

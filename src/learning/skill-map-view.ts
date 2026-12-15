@@ -92,6 +92,19 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 /** A learner's name for a map: long enough for a course name, short enough for one line on a phone. */
 export const mapNameLimit = 80;
 
+/** A room the learner started in a new conversation on a map (Start with, Practice, Home's keys), and when. */
+export type RoomStart = { roomId: string; at: string };
+
+/** Where the learner is on the map as a whole (Your maps, Home, the map opened from them): the room they started last,
+ * when nothing on the map was answered after it, else undefined, so `mapView` reads the latest answer. Placement asks
+ * about several rooms before the learner picks one, so its last question is not where they are (final dogfood of the
+ * map cards, 2026-12-15: Your maps said "You are here: Call stack" while the room they had started said Recursive step).
+ * `starts` come in the order started. */
+export function startedRoom(checks: readonly Check[], starts: readonly RoomStart[]): string | undefined {
+	const start = starts.at(-1);
+	return start && checks.every((check) => Date.parse(check.at) < Date.parse(start.at)) ? start.roomId : undefined;
+}
+
 /** `here` names the room a conversation started from this map is in (skill-map-route.ts). Without it,
  * "here" is the room of the map's latest answer. */
 export function mapView(map: SkillMap, checks: readonly Check[], here?: string): MapView {

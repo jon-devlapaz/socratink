@@ -315,6 +315,40 @@ test('a conversation begun at a room of a curated map is in that room until it h
 	}
 });
 
+test('the map opened as itself, from Your maps, Home or the switcher, puts the learner where its card does', async () => {
+	// Final dogfood of the map cards (2026-12-15): after placement ended on Call stack and the learner chose "Start with
+	// Recursive step", the card on Your maps and the map opened from it said Call stack, while the room's own map said Recursive step.
+	const owner = 'guest_55555555-5555-4555-8555-555555555555';
+	const home = `${owner}:curated-recursion`;
+	const begun = `${owner}:begun`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountSkillMapRoute(app, store);
+	const hereOf = async (id, query = '') => (await (await app.request(`/${encodeURIComponent(id)}/map${query}`)).json()).map.rooms
+		.filter((entry) => entry.here).map((entry) => entry.id);
+	const curatedMap = curatedFor('recursion').map;
+	try {
+		await store.saveMap(home, curatedMap);
+		// As on the walk: Base case solid, Recursive step partly there, then "I don't know yet" on Call stack.
+		for (const [turn, [roomId, result]] of [['base-case', 'correct'], ['recursive-step', 'partial'], ['call-stack', 'wrong']].entries()) {
+			const check = recordCheck({ roomId, kind: 'placement', unprompted: false, aided: false, result, response: 'free' },
+				{ map: curatedMap, checks: await store.mapChecks(home, [owner]), reveals: [], submissionId: `p${turn}`, callId: `p${turn}`, turn,
+					at: new Date(Date.UTC(2026, 11, 5, turn)).toISOString() });
+			assert.equal(check.ok, true, JSON.stringify(check.problems));
+			await store.recordCheck(home, check.value);
+		}
+		assert.deepEqual(await hereOf(home, '?whole=1'), ['call-stack'], 'before a start: the room of the latest answer');
+		await store.linkMap(begun, home, 'recursive-step');
+		assert.deepEqual(await hereOf(home, '?whole=1'), ['recursive-step'], 'the map itself: the room the learner started');
+		assert.deepEqual((await store.listMaps([owner]))[0].next, { id: 'recursive-step', title: 'Recursive step',
+			canDo: room(mapView(curatedMap, []), 'recursive-step').canDo, here: true }, 'as its card on Your maps says');
+		assert.deepEqual(await hereOf(begun), ['recursive-step'], 'as the room\'s own map says');
+		assert.deepEqual(await hereOf(home), ['call-stack'], 'the map\'s own conversation is unchanged');
+	} finally {
+		await store.close();
+	}
+});
+
 test('a conversation opened at a room of a drafted map is in that room until it has its own answer', async () => {
 	// On prod (2026-12-14) Home's Start the check opened a due room of a drafted map, and the map marked the room of
 	// the map's latest answer instead of the room the question was about.

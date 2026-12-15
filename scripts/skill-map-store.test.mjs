@@ -177,6 +177,40 @@ for (const [name, open] of backends) {
 		await store.close();
 	});
 
+	test(`${name}: Your maps puts the learner in the room they last started, until an answer on the map comes after it`, { skip }, async () => {
+		// Final dogfood of the map cards (2026-12-15): placement asked about Base case, Recursive step, then Call stack, and the
+		// learner chose "Start with Recursive step", but Your maps said "You are here: Call stack", placement's last question.
+		const store = open();
+		const owner = `starter-${name}`;
+		const home = `${owner}:curated-recursion`;
+		const begun = `${owner}:begun`;
+		const map = drawMap(input).value;
+		const at = (hour) => new Date(Date.UTC(2026, 11, 5, hour));
+		const answer = async (conversationId, hour, fields) => {
+			const result = recordCheck(judged(fields), { map, checks: await store.mapChecks(home, [owner]), reveals: [],
+				submissionId: `s${hour}`, callId: `c${hour}`, turn: hour, at: at(hour).toISOString() });
+			assert.equal(result.ok, true, JSON.stringify(result.problems));
+			await store.recordCheck(conversationId, result.value);
+		};
+		const placement = { kind: 'placement', unprompted: false };
+		const next = async () => (await store.listMaps([owner], at(12).getTime()))[0].next;
+		await store.saveMap(home, map, at(0));
+		await answer(home, 1, { ...placement, roomId: 'base-case' });
+		await answer(home, 2, { ...placement, roomId: 'recursive-step', result: 'partial' });
+		await answer(home, 3, { ...placement, roomId: 'call-stack', result: 'wrong' });
+		assert.deepEqual(await next(), { id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes', here: true },
+			'before a start: the room of the latest answer');
+		await store.linkMap(begun, home, 'recursive-step', at(4));
+		assert.deepEqual(await next(), { id: 'recursive-step', title: 'Recursive step', canDo: 'Shrink a problem toward the base case', here: true },
+			'the room the learner started, not placement\'s last question');
+		await answer(begun, 5, { roomId: 'call-stack', result: 'wrong' });
+		assert.deepEqual(await next(), { id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes', here: true },
+			'an answer after the start: the room of that answer');
+		assert.deepEqual(await store.mapLinks(home, [owner]), [{ conversationId: begun, roomId: 'recursive-step', at: at(4).toISOString() }]);
+		assert.deepEqual(await store.mapLinks(home, ['someone-else']), [], 'another learner reads no link');
+		await store.close();
+	});
+
 	test(`${name}: reads only the owner and their guest aliases`, { skip }, async () => {
 		const store = open();
 		const guest = `guest-${name}`;
