@@ -236,10 +236,11 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(unexplored, 1, 'one room is past the frontier');
 		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
 		// The room's key is pinned at the foot of the screen, naming the room it opens (map cards build, 2026-12-14).
-		assert.match(details, /^You are hereRecursive case.*Answers1 on your own, 1 partly there, 1 with help, 1 not there yet · last .*HelpYou had help here.*New conversation\. It counts on this map\.$/);
+		// The room's state shows once, on its key: the facts open on the room's name and end on what the key does (final dogfood, 2026-12-15).
+		assert.match(details, /^Recursive case.*Answers1 on your own, 1 partly there, 1 with help, 1 not there yet · last .*HelpYou had help here.*Practice this room opens a new conversation\. It counts on this map\.$/);
 		assert.equal(key, 'Recursive case · You are herePractice this room');
 		assert.equal(marks, 'helped partly notYet own', 'one mark per answer, in order');
-		assert.match(laterDetails, /Comes afterRecursive case.*New conversation\. It counts on this map\.$/);
+		assert.match(laterDetails, /Comes afterRecursive case.*Practice this room opens a new conversation\. It counts on this map\.$/);
 		assert.match(laterKey, /^Recursion on lists[^·]* · Suggested laterPractice this room$/);
 		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the menu button, where it opened');
 	}

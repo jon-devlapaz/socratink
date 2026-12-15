@@ -384,7 +384,9 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 	return (
 		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}
 			data-goal={room.goal || undefined}>
-			<p className="skill-map-kicker" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</p>
+			{/* The room's state shows once: on its pinned key when it has one (RoomKey), else here over its name. With the
+			  * learner's own room picked the page said "You are here" three times (final dogfood of the map cards, 2026-12-15). */}
+			{!canPractice && <p className="skill-map-kicker" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</p>}
 			<h3>{room.title}</h3>
 			<p>{room.canDo}</p>
 			{/* Facts in labelled rows, one line each: what you did, when to come back, what comes first. */}
@@ -441,9 +443,11 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 			{said && <RoomWordsShown said={said} />}
 			{(canPractice || words) && (
 				<div className="skill-map-practice">
+					{/* "Here": the map's foot has Your words for every room, and two links of one name went to two pages. */}
 					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
-						{room.state === 'cleared' ? 'Your words and share' : said?.kind === 'shown' ? 'Your words here' : 'Your words'}</button>}
-					{canPractice && <p className="skill-map-quiet">New conversation. It counts on this map.</p>}
+						{room.state === 'cleared' ? 'Your words and share' : 'Your words here'}</button>}
+					{/* Names the key it speaks of, which is pinned at the foot of the screen, away from these words. */}
+					{canPractice && <p className="skill-map-quiet">{due ? 'Check this room' : 'Practice this room'} opens a new conversation. It counts on this map.</p>}
 				</div>
 			)}
 		</section>

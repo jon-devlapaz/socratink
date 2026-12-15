@@ -185,7 +185,8 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		// Check opens the map on the room that is ready.
 		await maps.getByRole('button', { name: 'Check Rows and columns' }).click();
 		await openMapPage();
-		facts.checkOpens = await dialog.locator('.skill-map-kicker').first().textContent();
+		// The room's state: on its pinned key, or over its name when it has no key (final dogfood, 2026-12-15: it shows once).
+		facts.checkOpens = await dialog.locator('.skill-map-bar-state, .skill-map-kicker').first().textContent();
 		facts.mapPageTitle = await mapTitle.textContent();
 		await manage();
 		facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));

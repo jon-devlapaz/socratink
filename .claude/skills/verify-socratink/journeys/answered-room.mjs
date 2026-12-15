@@ -63,7 +63,8 @@ await journey('answered-room', async ({ state, newLearner, record, shot }) => {
 		await openMap();
 		const label = await answeredLabel();
 		await tab.locator('#skill-map-dialog').getByRole('button', { name: /^Recursive case/ }).click();
-		const kicker = await tab.locator('#skill-map-dialog .skill-map-kicker').textContent();
+		// The room's state: on its pinned key, or over its name when it has no key (final dogfood, 2026-12-15: it shows once).
+		const roomState = await tab.locator('#skill-map-dialog').locator('.skill-map-bar-state, .skill-map-kicker').first().textContent();
 		await shot(tab, `${size}-2-map-answered-room`);
 		await tab.keyboard.press('Escape');
 		await tab.reload();
@@ -72,9 +73,9 @@ await journey('answered-room', async ({ state, newLearner, record, shot }) => {
 		const reloadedLabel = await answeredLabel();
 		await shot(tab, `${size}-3-map-after-reload`);
 
-		record(size, { railState, label, kicker, reloadedLabel });
+		record(size, { railState, label, roomState, reloadedLabel });
 		assert.equal(label, 'Recursive case, open door, 1 answer: 1 on your own', 'an answered room is not suggested later');
-		assert.equal(kicker, 'Open door');
+		assert.equal(roomState, 'Open door');
 		assert.equal(reloadedLabel, label, 'the same after a reload');
 		assert.ok(!railState.includes('later'), `no answered room on the rail reads later: ${railState.join(' ')}`);
 	}

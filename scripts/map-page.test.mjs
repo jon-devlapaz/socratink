@@ -454,6 +454,32 @@ test('the pinned key fades the page into its paper above it, and taps pass throu
 	assert.equal(fade.events, 'none', 'taps on the page under the fade still land');
 });
 
+// Final dogfood of the map cards (2026-12-15): with the learner's own room picked the page said "You are here" three
+// times (under the room, over its facts, on its key), the facts ended on "New conversation. It counts on this map." with
+// the key it spoke of pinned elsewhere, and two links both read "Your words": the room's and the whole map's.
+test('a picked room says its state once, on its key, and its facts say what that key does', async (t) => {
+	const { page } = await openApp(t, { shape: (view) => ({ ...view, rooms: view.rooms.map((room) => ({ ...room, here: room.id === 'base-case' })) }) });
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Base case');
+	await expect(dialog.locator('.skill-map-bar-room')).toHaveText('Base case · You are here');
+	await expect(dialog.getByText('You are here', { exact: true })).toHaveCount(2);
+	await expect(dialog.locator('.skill-map-room[data-here] .skill-map-here')).toHaveText('You are here');
+	await expect(dialog.locator('.skill-map-details .skill-map-kicker')).toHaveCount(0);
+	await expect(dialog.locator('.skill-map-practice')).toHaveText('Practice this room opens a new conversation. It counts on this map.');
+});
+
+test('a due room says Ready to check on its key alone, and its words link names the room\'s words', async (t) => {
+	const { page } = await openApp(t, { due: await placedRooms(t) });
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Base case');
+	await expect(dialog.locator('.skill-map-bar-state')).toHaveText('Ready to check');
+	await expect(dialog.locator('.skill-map-details .skill-map-kicker')).toHaveCount(0);
+	await expect(dialog.locator('#skill-map-words')).toHaveText('Your words here');
+	await expect(dialog.locator('.skill-map-practice .skill-map-quiet')).toHaveText('Check this room opens a new conversation. It counts on this map.');
+});
+
 /** A computed box-shadow as its layers, each with its inset flag and its x, y, blur and spread in px. */
 function shadowLayers(value) {
 	if (value === 'none') return [];

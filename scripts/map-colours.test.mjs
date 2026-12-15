@@ -132,11 +132,14 @@ test('on a phone the strip and the map draw the room the learner is in in the he
 	await expect(page.locator('.skill-map-room[data-room="open"]:not([data-here]) .skill-map-node')).toHaveCSS('border-top-color', ink);
 	await expect(page.locator('.skill-map-legend [data-here] .skill-map-node')).toHaveCSS('border-top-color', here);
 
-	// The page opens on the room the learner is in: its title, its kicker and its key carry the colour.
+	// The page opens on the room the learner is in: its title, its key's "You are here" and its key carry the colour. (The
+	// facts said "You are here" over the title too until the final dogfood of the map cards, 2026-12-15: a room's state
+	// now shows once, on its key.)
 	const details = page.locator('.skill-map-details');
 	await expect(details.locator('h3')).toHaveText('Recursive step');
 	await expect(details.locator('h3')).toHaveCSS('color', here);
-	await expect(details.locator('.skill-map-kicker')).toHaveCSS('color', here);
+	await expect(page.locator('.skill-map-bar-state')).toHaveText('You are here');
+	await expect(page.locator('.skill-map-bar-state')).toHaveCSS('color', here);
 	const key = page.locator('#skill-map-practice');
 	await expect(key).toHaveCSS('background-color', here);
 	const paper = await paint(page, '--paper');
