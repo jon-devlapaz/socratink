@@ -7,6 +7,8 @@ export type SessionUser = {
 	kind: 'guest' | 'registered';
 	/** Present when the curated map library is on, so Home asks for it. */
 	library?: true;
+	/** The model ids of tutor "a" and "b" when the server offers both. */
+	tutorModels?: [string, string];
 	/** Minted just now, after the server said this browser held no session: a new guest, who owns no maps yet. */
 	fresh?: true;
 };
@@ -101,7 +103,7 @@ function sessionUserFromUnknown(value: unknown): SessionUser | undefined {
 	if (typeof value !== 'object' || value === null || !('userId' in value) || !('aliases' in value)) {
 		return undefined;
 	}
-	const record = value as { userId: unknown; aliases: unknown; kind?: unknown; library?: unknown };
+	const record = value as { userId: unknown; aliases: unknown; kind?: unknown; library?: unknown; tutorModels?: unknown };
 	if (!isSessionUserId(record.userId) || !Array.isArray(record.aliases)) return undefined;
 	if (record.kind !== 'guest' && record.kind !== 'registered') return undefined;
 	return {
@@ -109,5 +111,7 @@ function sessionUserFromUnknown(value: unknown): SessionUser | undefined {
 		aliases: record.aliases.filter(isSessionUserId),
 		kind: record.kind,
 		...(record.library === true && { library: true as const }),
+		...(Array.isArray(record.tutorModels) && record.tutorModels.length === 2 && record.tutorModels.every((id) => typeof id === 'string')
+			&& { tutorModels: record.tutorModels as [string, string] }),
 	};
 }
