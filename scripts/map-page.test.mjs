@@ -469,6 +469,28 @@ test('a picked room says its state once, on its key, and its facts say what that
 	await expect(dialog.locator('.skill-map-practice')).toHaveText('Practice this room opens a new conversation. It counts on this map.');
 });
 
+// Final dogfood of the map cards (2026-12-15, also on main): "Manage map" sat about 3px right of the foot's other links
+// and a size smaller, as the shelf's pencil keys are set. At the map's foot it lines up with them and matches their size.
+test('Manage map lines up with the foot\'s links, at their size', async (t) => {
+	const { page } = await openApp(t);
+	await openMap(page);
+	const tools = page.locator('#skill-map-tools');
+	await tools.scrollIntoViewIfNeeded();
+	const placed = await tools.evaluate((key) => {
+		const range = document.createRange();
+		range.selectNodeContents(key);
+		const foot = key.closest('.skill-map-foot');
+		const probe = foot.appendChild(Object.assign(document.createElement('button'), { className: 'skill-map-all', textContent: 'Your words' }));
+		const text = range.getBoundingClientRect().left;
+		const link = (() => { const r = document.createRange(); r.selectNodeContents(probe); return r.getBoundingClientRect().left; })();
+		const sizes = [getComputedStyle(key).fontSize, getComputedStyle(probe).fontSize];
+		probe.remove();
+		return { text, link, sizes };
+	});
+	assert.ok(Math.abs(placed.text - placed.link) < 0.5, `its words start where the foot's links do (${placed.text} and ${placed.link})`);
+	assert.equal(placed.sizes[0], placed.sizes[1], 'at the links\' size');
+});
+
 test('a due room says Ready to check on its key alone, and its words link names the room\'s words', async (t) => {
 	const { page } = await openApp(t, { due: await placedRooms(t) });
 	await openMap(page);

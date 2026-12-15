@@ -887,6 +887,14 @@
 	align-self: stretch;
 }
 
+/* Manage map and its row read as the foot's other links: words on the column's edge, at their size. A pencil key's
+ * 2px padding and border set it 3px in, a size smaller (final dogfood of the map cards, 2026-12-15). */
+.skill-map-foot .maps-manage {
+	padding-inline: 0;
+	border-inline-width: 0;
+	font-size: 0.875rem;
+}
+
 .skill-map-tools {
 	display: flex;
 	flex-wrap: wrap;
