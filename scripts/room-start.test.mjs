@@ -313,3 +313,73 @@ test('the due request is not an answer; the next submission answers the tutor wi
 	assert.equal(check.submissionId, 'answer');
 	assert.equal(check.seenHelp, false);
 });
+
+// Failure case 4 (guard run 49475055238, 2026-12-15): after the room's first answer the tutor wrote its own
+// questions, two in one reply in 2 of 5 chats, and the grader judged the answers against no key. A room with
+// a written question left asks that one: the note gives it word for word, the next answer is the learner's
+// answer to it, and the grade uses its key ideas.
+test('after the first answer the tutor asks the room\'s next written question, and its answer is graded on that key', async () => {
+	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
+	const { roomNextStep } = await import('../src/server/room-start.ts');
+	const store = await placed({});
+	try {
+		const roomId = curated.map.rooms[3].id;
+		const fixed = curated.checks.get(roomId).map((check) => ({ question: check.prompt, keyIdeas: check.keyIdeas }));
+		const [, second, third, last] = fixed;
+		const id = `${owner}:room-1`;
+		const start = await begin(store, roomId);
+		assert.deepEqual(start.next, second, 'the room start names the written question that follows');
+		const startNote = stepNote(start);
+		assert.ok(startNote.includes(`end your reply with exactly this question, word for word: "${second.question}"`), startNote);
+		assert.match(startNote, /Ask no other question/);
+		assert.doesNotMatch(startNote, /go on from there in this room/);
+		for (const idea of second.keyIdeas) assert.ok(!startNote.includes(idea), 'the key to the next question stays out of the note that asks it');
+
+		const reply = `That holds. ${second.question}`;
+		const state = { submissions: [{ id: '1', outcome: 'completed', step: start }],
+			messages: [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: reply }] };
+		const next = await roomNextStep(store, id, state, { text: 'It keeps calling itself on a larger input.' });
+		assert.deepEqual(next, { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third });
+		const note = stepNote(next);
+		assert.ok(note.includes(second.question) && note.includes(`word for word: "${third.question}"`));
+		for (const idea of second.keyIdeas) assert.ok(note.includes(idea), `the tutor judges against "${idea}"`);
+		for (const idea of third.keyIdeas) assert.ok(!note.includes(idea), 'the key to the next question stays out of the note that asks it');
+		assert.match(note, /quote only what they wrote/);
+		// The learner's own move comes first, and the question stays open for their next answer.
+		assert.equal(await roomNextStep(store, id, state, { text: 'A hint, please.', cardHelp: { kind: 'hint' } }), undefined);
+		assert.equal(await roomNextStep(store, id, state, { text: 'I don\'t know' }), undefined);
+		const afterHint = { submissions: [...state.submissions, { id: '2', outcome: 'completed' }], messages: state.messages };
+		assert.deepEqual(await roomNextStep(store, id, afterHint, { text: 'An answer.' }), next, 'a hint leaves the written question open');
+		// The room ends when its written questions are used (Jon's card, 2026-12-15): the last one has nothing after it.
+		const onThird = { kind: 'room-next', roomTitle: start.roomTitle, open: third, next: last };
+		const onLast = { submissions: [...state.submissions, { id: '2', outcome: 'completed', step: next }, { id: '3', outcome: 'completed', step: onThird }], messages: state.messages };
+		const end = await roomNextStep(store, id, onLast, { text: 'An answer.' });
+		assert.deepEqual(end, { kind: 'room-next', roomTitle: start.roomTitle, open: last });
+		assert.match(stepNote(end), /Ask no new question\. End by saying in one sentence that this room is done for now/);
+		const done = { submissions: [...onLast.submissions, { id: '4', outcome: 'completed', step: end }], messages: state.messages };
+		assert.equal(await roomNextStep(store, id, done, { text: 'An answer.' }), undefined, 'after the last written question the room has none open');
+		assert.equal(await roomNextStep(store, id, { submissions: [{ id: '1', outcome: 'failed', step: start }], messages: [] }, { text: 'An answer.' }), undefined,
+			'a reply that failed asked nothing');
+
+		const prompts = [];
+		const complete = async (prompt) => { prompts.push(prompt); return JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }); };
+		const snapshot = { revision: 1, submissions: [{ id: '1', text: 'An answer.', outcome: 'completed', step: start },
+			{ id: '2', text: 'It keeps calling itself on a larger input.', outcome: 'completed', step: next }],
+			messages: [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: reply },
+				{ role: 'user', submissionId: '2', text: 'It keeps calling itself on a larger input.' }, { role: 'assistant', submissionId: '2', text: 'Yes.' }] };
+		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: id, snapshot, submissionId: '2' }), { grade: 'recorded' });
+		assert.ok(prompts[0].includes(second.question));
+		for (const idea of second.keyIdeas) assert.ok(prompts[0].includes(`- ${idea}`), `graded against the key idea "${idea}"`);
+		assert.match(prompts[0], new RegExp(`roomId: must be "${roomId}"`));
+	} finally { await store.close(); }
+});
+
+test('a room placement asked about opens on its second written question and goes on to the third', async () => {
+	const store = await placed({ 'base-case': { result: 'correct' } });
+	try {
+		const start = await begin(store, 'base-case');
+		const checks = curated.checks.get('base-case');
+		assert.equal(start.question, checks[1].prompt);
+		assert.equal(start.next.question, checks[2].prompt, 'the spent placement question is never the next one');
+	} finally { await store.close(); }
+});

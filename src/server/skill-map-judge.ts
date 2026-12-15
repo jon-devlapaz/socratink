@@ -109,6 +109,9 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		: due ? { text: due.question, seenHelp: false }
 		: opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' || opening.reading !== undefined };
 	if (!question) return {};
+	// A written question of the room that the last reply asked word for word (room-next) has its own key.
+	const writtenRoom = replied && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) : undefined;
+	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
@@ -118,7 +121,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
-		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }), seenHelp: question.seenHelp });
+		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
 		return { grade: 'failed' };

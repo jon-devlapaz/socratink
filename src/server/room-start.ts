@@ -1,6 +1,6 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, placementRooms, type Reading } from '../learning/curated-maps.ts';
-import type { Step } from '../learning/step.ts';
+import { openFixedQuestion, ownMove, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -13,7 +13,7 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
  * the room, unless placement showed they had it. Later visits, such as a due check, never show it. */
 export type RoomOpening = { roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string };
 
-type Found = RoomOpening & { roomId: string; keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
+type Found = RoomOpening & { roomId: string; keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[]; next?: FixedQuestion };
 
 /** Whether the learner answered a question on this room in any other conversation of the map. */
 async function studiedBefore(store: SkillMapStore, home: string, owners: readonly string[], conversationId: string, roomId: string) {
@@ -44,7 +44,8 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 	const reading = assigned && asked?.result !== 'correct' && !await studiedBefore(store, home, owners, conversationId, roomId) ? assigned : undefined;
 	// The placement question is spent once asked; the room's next check opens instead.
 	const check = (asked ? checks[1] : undefined) ?? checks[0];
-	return { roomId, roomTitle: room.title, canDo: room.canDo, move, ...(reading ? { reading } : move !== 'ask' ? { lesson } : {}), question: check.prompt, keyIdeas: check.keyIdeas,
+	const after = checks[checks.indexOf(check) + 1];
+	return { roomId, roomTitle: room.title, canDo: room.canDo, move, ...(after ? { next: { question: after.prompt, keyIdeas: after.keyIdeas } } : {}), ...(reading ? { reading } : move !== 'ask' ? { lesson } : {}), question: check.prompt, keyIdeas: check.keyIdeas,
 		...(asked ? { placementQuestion: checks[0].prompt } : {}),
 		...(asked?.misconception ? { misconception: asked.misconception } : {}),
 		placed: curated.map.rooms.slice(0, placementRooms).map((entry) => {
@@ -85,4 +86,22 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 	if (!found) return undefined;
 	const { roomId: _roomId, ...step } = found;
 	return { kind: 'room-start', ...step };
+}
+
+/** After the first answer in a begun room: the learner answers the written question the last reply ended on.
+ * The tutor judges it against that question's key ideas and ends on the room's next written question, if one
+ * is left. The learner's own move comes first, and leaves the question open. */
+export async function roomNextStep(store: SkillMapStore, conversationId: string, state: Pick<StepState, 'submissions'>, input: StepInput): Promise<Step | undefined> {
+	const open = openFixedQuestion(state.submissions);
+	if (!open || ownMove(input)) return undefined;
+	const owner = userIdFromConversationId(conversationId);
+	const roomId = owner && await store.linkedRoom(conversationId, [owner]);
+	if (!roomId) return undefined;
+	const curated = curatedAtHome(await store.mapHome(conversationId, [owner]));
+	const room = curated?.map.rooms.find((entry) => entry.id === roomId);
+	if (!curated || !room) return undefined;
+	const checks = curated.checks.get(roomId) ?? [];
+	const at = checks.findIndex((check) => check.prompt === open.question);
+	const after = at < 0 ? undefined : checks[at + 1];
+	return { kind: 'room-next', roomTitle: room.title, open, ...(after ? { next: { question: after.prompt, keyIdeas: after.keyIdeas } } : {}) };
 }

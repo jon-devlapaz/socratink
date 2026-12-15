@@ -8,13 +8,19 @@ import type { Reading } from './curated-maps.ts';
  * `due-check`: the session opens on a map room whose spaced check is due (decide.ts). The screen asks its question
  *   (`question`, the same words Home showed), so the learner's first message is the unaided answer.
  * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
- * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there. */
+ * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there.
+ * `room-next`: the learner answers a written question of the room that the tutor's last reply asked word for word (`next` of the step before). */
+/** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
+export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
 	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string;
 		/** The fixed key ideas of a right answer to `question`, so the tutor judges the answer against them, not its own working. */
-		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[] };
+		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[];
+		/** The room's next written question: the reply ends on it in place of a question of the tutor's own. */
+		next?: FixedQuestion }
+	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -45,10 +51,30 @@ function showsConsentCard(reply: Reply | undefined): boolean {
 	return parseQuestionnaireDefinition(reply?.data?.questionnaire?.at(-1))?.kind === 'reveal-consent';
 }
 
+/** The learner chose how to go on (a card press, a steering key, "I don't know", "just tell me"): no step interrupts that. */
+export function ownMove(input: StepInput): boolean {
+	return Boolean(input.cardHelp || input.tryOnceMore) || input.text.startsWith(steeringPrefix) || saysNoIdea(input.text) || asksForAnswer(input.text);
+}
+
+/** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
+ * another move of the learner's own leaves it open; a reply that failed asked nothing. */
+export function openFixedQuestion(submissions: readonly Sent[]): FixedQuestion | undefined {
+	let open: FixedQuestion | undefined;
+	for (const { step, outcome } of submissions) {
+		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
+		open = outcome === 'completed' ? step.next : undefined;
+	}
+	return open;
+}
+
+/** How a reply ends when the room has a written question to ask next. */
+function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
+	return next ? `Then end your reply with exactly this question, word for word: "${next.question}" Ask no other question, and give no clue to its answer. ` : otherwise;
+}
+
 /** The re-check due on this turn, or none. The learner's own move always comes first. */
 export function nextStep(state: StepState, input: StepInput): Recheck | undefined {
-	if (input.cardHelp || input.tryOnceMore || input.text.startsWith(steeringPrefix)
-		|| saysNoIdea(input.text) || asksForAnswer(input.text)) return undefined;
+	if (ownMove(input)) return undefined;
 	const replies = new Map(state.messages.filter((m) => m.role === 'assistant').map((m) => [m.submissionId, m]));
 	const last = state.submissions.at(-1);
 	if (!last || last.step || showsConsentCard(replies.get(last.id))) return undefined;
@@ -71,6 +97,14 @@ export function nextStep(state: StepState, input: StepInput): Recheck | undefine
 	});
 	return item && { kind: 'recheck', teachSubmissionId: item.id, turnsAgo: now - item.at,
 		...(item.target ? { target: item.target } : {}) };
+}
+
+// A tutor that did the sum itself told a right "9 out of 108" it was wrong, quoting numbers the
+// learner never wrote (first-visit walk, 2026-12-09). The fixed key ideas are the answer key.
+function answerKey(keyIdeas: readonly string[]): string {
+	return `A right answer holds these key ideas: ${keyIdeas.map((idea) => `"${idea}"`).join('; ')}. `
+		+ 'Before you call any part of their answer wrong, work through their own numbers and words, step by step, against these key ideas, and quote only what they wrote. '
+		+ 'An answer that reaches the same result in other words, another form (a fraction, a count or a percentage) or rounder figures is right: say so plainly. ';
 }
 
 /** The per-turn note for the tutor. It is added to the request only, never to the chat history. */
@@ -107,15 +141,21 @@ export function stepNote(step: Step): string {
 		const shown = `Socratink then opened this room on the learner's screen, outside your messages: ${first}the question "${step.question}". `;
 		const reply = step.reading
 			? 'Their answer is what they recall from that reading. Say in a sentence what it got right, name what it left out or got wrong, and ask one question on that gap. Do not explain again what they already recalled. '
-			: 'Reply to it as you would to any answer: say in a sentence whether it holds, and go on from there in this room. ';
+			: `Reply to it as you would to any answer: say in a sentence whether it holds${step.next ? '' : ', and go on from there in this room'}. `;
 		// A tutor that did the sum itself told a right "9 out of 108" it was wrong, quoting numbers the
 		// learner never wrote (first-visit walk, 2026-12-09). The fixed key ideas are the answer key.
-		const key = `A right answer holds these key ideas: ${step.keyIdeas.map((idea) => `"${idea}"`).join('; ')}. `
-			+ 'Before you call any part of their answer wrong, work through their own numbers and words, step by step, against these key ideas, and quote only what they wrote. '
-			+ 'An answer that reaches the same result in other words, another form (a fraction, a count or a percentage) or rounder figures is right: say so plainly. ';
+		const key = answerKey(step.keyIdeas);
 		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
-			+ key + reply
+			+ key + reply + asksNext(step.next, '')
 			+ 'They have been placed already: run no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.';
+	}
+	if (step.kind === 'room-next') {
+		return `Socratink step: in the room "${step.roomTitle}", your last reply asked this written question: "${step.open.question}" `
+			+ 'The learner\'s message is their answer to it, unless it plainly asks something else. '
+			+ answerKey(step.open.keyIdeas)
+			+ 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. '
+			+ asksNext(step.next, 'That was the last written question of this room for today. Ask no new question. '
+				+ 'End by saying in one sentence that this room is done for now and that Socratink will ask about it again later, from memory. ') + 'Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
 	return `Socratink step: a re-check is due on the idea you explained ${step.turnsAgo} learner messages ago${idea}. `

@@ -10,8 +10,8 @@
   ],
   "field": "psychology",
   "source": {
-    "course": "Open Yale Courses PSYC\u00a0110, Introduction to Psychology (Paul Bloom), Lecture\u00a010: Evolution, Emotion, and Reason: Evolution and Rationality; counting method from Gigerenzer and Hoffrage (1995); base-rate neglect from Tversky and Kahneman",
-    "short": "Yale PSYC\u00a0110",
+    "course": "Open Yale Courses PSYC 110, Introduction to Psychology (Paul Bloom), Lecture 10: Evolution, Emotion, and Reason: Evolution and Rationality; counting method from Gigerenzer and Hoffrage (1995); base-rate neglect from Tversky and Kahneman",
+    "short": "Yale PSYC 110",
     "url": "https://oyc.yale.edu/psychology/psyc-110",
     "license": "reported as CC BY-NC-SA 3.0 (not confirmed); structure aligned only, no course text copied"
   },
@@ -104,6 +104,20 @@
             "a rare thing stays fairly unlikely even after some evidence",
             "evidence shifts the starting odds rather than replacing them"
           ]
+        },
+        {
+          "prompt": "A spam filter flags an email. Before you look at the email itself, which number would you want to know first, and why?",
+          "keyIdeas": [
+            "the share of all email that is spam, the base rate",
+            "it is the starting chance before the evidence of the flag"
+          ]
+        },
+        {
+          "prompt": "In a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?",
+          "keyIdeas": [
+            "3 in 100 is the base rate",
+            "99% describes the test, not how common guide dogs are"
+          ]
         }
       ]
     },
@@ -123,6 +137,20 @@
           "keyIdeas": [
             "about 20 healthy people",
             "about 45 sick people"
+          ]
+        },
+        {
+          "prompt": "A smoke alarm sounds in 98% of real fires. It also sounds on 5 of every 100 nights with no fire. Name the hit rate and the false-alarm rate.",
+          "keyIdeas": [
+            "hit rate 98%",
+            "false-alarm rate 5%, nights with no fire when it still sounds"
+          ]
+        },
+        {
+          "prompt": "An advert says a test is “95% accurate” and gives no other number. What two numbers would you ask for, and why is one figure not enough?",
+          "keyIdeas": [
+            "the hit rate and the false-alarm rate",
+            "a test can catch most real cases and still flag many people who are fine"
           ]
         }
       ]
@@ -145,6 +173,21 @@
             "40 true positives",
             "95 false positives"
           ]
+        },
+        {
+          "prompt": "Out of 1,000 emails, 30% are spam. A filter catches 90% of spam and flags 5% of the rest. How many emails get flagged, and how many of those are spam?",
+          "keyIdeas": [
+            "270 spam emails flagged",
+            "35 good emails flagged",
+            "305 flagged in total"
+          ]
+        },
+        {
+          "prompt": "A student works on a case where 1% have a disease and the test flags 10% of healthy people. Out of 1,000 people, the student says 100 healthy people test positive. What did the student get wrong, and what is the right count?",
+          "keyIdeas": [
+            "the 10% applies to the 990 healthy people, not to all 1,000",
+            "99 false positives"
+          ]
         }
       ]
     },
@@ -164,6 +207,20 @@
             "the base rate",
             "how often the test is right and how often it raises false alarms"
           ]
+        },
+        {
+          "prompt": "2 in 100 people have a condition. A test is positive for 80% of those who have it and for 10% of those who do not. Your test is positive. Roughly what is the chance you have it?",
+          "keyIdeas": [
+            "per 1,000: 16 true positives and 98 false positives",
+            "about 14%"
+          ]
+        },
+        {
+          "prompt": "Someone tests positive on that kind of test and then tests positive again on a second, independent test. Does the chance go up, and why does the second result count for more than the first?",
+          "keyIdeas": [
+            "yes, it goes up",
+            "after one positive the starting chance is already higher, so the second test starts from a higher base rate"
+          ]
         }
       ]
     },
@@ -182,6 +239,20 @@
           "keyIdeas": [
             "the case looks like the category (representativeness)",
             "the specific evidence feels more relevant than a statistic"
+          ]
+        },
+        {
+          "prompt": "Maya is quiet, loves books and wears glasses. A friend bets she is a librarian and not a shop worker. What did the friend ignore?",
+          "keyIdeas": [
+            "there are far more shop workers than librarians",
+            "the description fits the picture of a librarian, so the base rate was dropped"
+          ]
+        },
+        {
+          "prompt": "A news story says: “Most people in hospital with the illness were vaccinated, so the vaccine does not work.” What is missing from this reasoning?",
+          "keyIdeas": [
+            "how many people are vaccinated in the whole population",
+            "if nearly everyone is vaccinated, most cases will be vaccinated people even when the vaccine works"
           ]
         }
       ]
@@ -203,6 +274,20 @@
             "people with one positive are a higher-risk group, so a second positive means much more"
           ],
           "keyIdeasMode": "any"
+        },
+        {
+          "prompt": "The same test is used in a clinic for people with symptoms and in a screening of everyone in a town. Where is a positive result more likely to be true, and why?",
+          "keyIdeas": [
+            "in the clinic for people with symptoms",
+            "the condition is more common there, so true positives outnumber false alarms"
+          ]
+        },
+        {
+          "prompt": "A test flags 5% of healthy people and catches every sick person. In a group where 1 in 1,000 is sick, roughly what share of positives are real?",
+          "keyIdeas": [
+            "per 1,000: 1 true positive and about 50 false positives",
+            "about 2%"
+          ]
         }
       ]
     },
@@ -221,6 +306,21 @@
           "keyIdeas": [
             "how rare weapons are among passengers",
             "how often it flags people who are not armed"
+          ]
+        },
+        {
+          "prompt": "A company tests all staff for a drug that 1 in 200 of them use. The test catches 95% of users and flags 2% of non-users. An employee tests positive. Should they be dismissed on this result alone? Show your reasoning.",
+          "keyIdeas": [
+            "per 1,000 staff: about 5 true positives and about 20 false positives",
+            "the chance is about 1 in 5, so confirm with a second test first"
+          ]
+        },
+        {
+          "prompt": "A phone app says its skin check is “right 9 times in 10” and tells you a mole is dangerous. Name what you would need to know to judge how worried to be.",
+          "keyIdeas": [
+            "how common dangerous moles are among people like you",
+            "how often the app flags harmless moles",
+            "how often it catches the dangerous ones"
           ]
         }
       ]
