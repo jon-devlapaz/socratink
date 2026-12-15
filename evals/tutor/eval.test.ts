@@ -300,7 +300,9 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (corrected) return { text: '' };
 	// The room grader (skill-map-grader.ts) asks on the same route: the scripted wrong answers are wrong, any other answer is right.
 	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
-	if (gradedRoom) return { text: JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false, result: scriptedWrong(learner) ? 'wrong' : 'correct' }) };
+	// After a marked reveal the grader must also name the room that help was about.
+	if (gradedRoom) return { text: JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false, result: scriptedWrong(learner) ? 'wrong' : 'correct',
+		...(learner.includes('- helpRoomId:') ? { helpRoomId: gradedRoom } : {}) }) };
 	// A scripted room: Socratink shows the next written question, or the room's ending, under the reply (step.ts). The tutor
 	// writes feedback only. Run 49613693899: after a wrong answer the real tutor marked a full answer, so the reply was kept behind See it.
 	// Help in a scripted room: one clue or a short answer, no question, no answer key. Socratink shows the open question again.
@@ -552,6 +554,18 @@ test('a tutor asked for help on a written question that code showed is told whic
 	assert.equal(noIdea?.codeStep, 'room-next');
 	assert.ok(seen[help[1]!]?.includes(`Socratink showed this written question under your last reply: "${shown}" The learner did not try it`), seen[help[1]!] ?? 'no request');
 	assert.ok(noIdea?.shown && noIdea.shown !== first?.shown, 'after "I don\'t know" the tutor explains and the next written question shows');
+});
+
+// The tutor is told to mark a hint, and may mark more than it should. Either way the learner ends on the same written
+// question: after a marked hint at once, after a kept full answer once they press See it. The answer after it is graded.
+test('help that the tutor marks as a reveal still ends on the open written question', async () => {
+	for (const kind of ['hint', 'full_answer']) {
+		const tutor = (request: Request): Step => request.stepNote?.includes('Socratink shows it again under your reply') && !request.afterTool && request.learner.startsWith('Wait')
+			? mark({ kind }) : goodTutor(request);
+		const results = await withProvider(tutor, (resolveModel) => runEval({ resolveModel, turnTimeoutMs: 20_000, scenarios: scenarios.filter((s) => s.name === 'room-script-help-language-models') }));
+		assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${c.check} ${c.detail ?? ''}`)), [], kind);
+		assert.equal(results[0]?.turns.some((turn) => turn.autoConsent), kind === 'full_answer', 'only a full answer is kept behind See it');
+	}
 });
 
 test('a tutor with the known bugs fails every behaviour rule and the displayed choice check', async () => {
