@@ -61,7 +61,9 @@ export type MapView = {
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
 	shape: MapShape; start?: StartRoom; next?: StartRoom; nextCheckAt?: string; archived?: true; library?: string };
 
-type StartRoom = { id: string; title: string; canDo: string };
+type StartRoom = { id: string; title: string; canDo: string;
+	/** The learner is in this room (`next` only), so the shelf's card can say "You are here". */
+	here?: true };
 
 /** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question. */
 export type DueRoom = { id: string; title: string; at: string; canDo?: string };
@@ -84,7 +86,7 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },
 		...(first && { start: { id: first.id, title: first.title!, canDo: first.canDo! } }),
-		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo! } }), ...(toCome && { nextCheckAt: toCome }) };
+		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo!, ...(next.here && { here: true as const }) } }), ...(toCome && { nextCheckAt: toCome }) };
 }
 
 /** A learner's name for a map: long enough for a course name, short enough for one line on a phone. */

@@ -489,7 +489,8 @@ test('every map names its next room to work in, so Home can continue it with one
 	assert.deepEqual(listingOf(mapView(map, []), 0).next, start, 'a fresh map: its first room');
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
 	const listing = listingOf(view, Date.UTC(2026, 10, 30, 13));
-	assert.deepEqual(listing.next, start, 'a room just answered stays workable while its later check waits');
+	// The shelf's card says "You are here" over the room the learner is in (map cards build, 2026-12-15).
+	assert.deepEqual(listing.next, { ...start, here: true }, 'a room just answered stays workable while its later check waits, and the learner is in it');
 	assert.equal(listing.nextCheckAt, '2026-12-01T00:00:00.000Z', 'the soonest check still to come');
 	assert.equal(listingOf(view, Date.UTC(2026, 11, 2)).nextCheckAt, undefined, 'a check already due is not still to come');
 });

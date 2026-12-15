@@ -1,5 +1,7 @@
-/* Your maps: rooms ready to check first, then a shelf of covers, each map drawn as its own
- * constellation, then the library's questions. Paper and ink; teal only where a room is ready to check. */
+/* Your maps: rooms ready to check first, then a shelf of map cards, each map drawn as its own
+ * constellation, then the library's questions. Paper and ink; teal only where a room is ready to check.
+ * Every map is a card (map cards build, 2026-12-15): the Home card's face and edge, a band with its name and
+ * field at its foot, as on the map page. */
 
 #maps-page {
 	display: flex;
@@ -81,8 +83,8 @@
 	hyphens: auto;
 }
 
-/* A long name (up to 80 characters) keeps the shelf's rows even: three lines, then an ellipsis. */
-.maps-book .maps-title {
+/* A long name (up to 80 characters) keeps the cards even: three lines, then an ellipsis. */
+.maps-band .maps-title {
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 3;
@@ -143,21 +145,32 @@
 	stroke: var(--goal);
 }
 
+/* A card on the shelf: the Home card's face and edge (discovery-cards.css), with a lighter lift, as cards in a row. */
+.maps-ready,
+.maps-book,
+.maps-question {
+	box-sizing: border-box;
+	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: var(--radius-sm);
+	background: var(--card-face);
+	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 3px 8px color-mix(in srgb, black 8%, transparent);
+}
+
+/* A cover on a card sits in a faint well of the card's own face. */
+.maps-ready-cover,
+.maps-face .maps-cover {
+	flex: none;
+	width: 4rem;
+	background: color-mix(in srgb, var(--ink) 4%, var(--card-face));
+	border-radius: var(--radius-sm);
+}
+
 /* Ready to check: one card, the room that has waited longest. */
 .maps-ready {
 	display: flex;
 	align-items: center;
 	gap: 1rem;
-	padding: 0.85rem;
-	border-radius: var(--radius-card);
-	background: var(--paper-2);
-}
-
-.maps-ready-cover {
-	flex: none;
-	width: 4.25rem;
-	background: var(--paper);
-	border-radius: var(--radius-card);
+	padding: 0.85rem 1rem;
 }
 
 .maps-ready-text {
@@ -180,92 +193,125 @@
 	min-height: 44px;
 }
 
-/* The shelf. */
-#maps-list {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-	gap: 1.25rem 0.9rem;
-}
-
-.maps-book {
-	display: flex;
-	flex-direction: column;
-	gap: 0.4rem;
-	width: 100%;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--ink);
-	font: inherit;
-	text-align: start;
-	cursor: pointer;
-}
-
-.maps-book .maps-cover {
-	transition: scale 300ms var(--spring-pop), box-shadow 150ms var(--ease-out);
-}
-
-.maps-book:active .maps-cover {
-	scale: 0.97;
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.maps-book:hover .maps-cover {
-		box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
-	}
-}
-
-/* The library: each map by its question, on a shelf that scrolls sideways. */
+/* The shelf and the library: one card under another, the way a hand of cards is read. */
+#maps-list,
 #maps-library {
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 0.75rem;
-	overflow-x: auto;
-	scroll-snap-type: x mandatory;
-	padding-bottom: 0.25rem;
-	scrollbar-width: none;
 }
 
-#maps-library li {
-	flex: none;
-	width: min(13rem, 62vw);
-	scroll-snap-align: start;
-}
-
+.maps-book,
 .maps-question {
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
-	gap: 1rem;
 	width: 100%;
-	height: 100%;
-	min-height: 9rem;
-	box-sizing: border-box;
-	padding: 1rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-	border-radius: var(--radius-card);
-	background: var(--paper);
+	padding: 0;
 	color: var(--ink);
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
-	transition: scale 300ms var(--spring-pop), background-color 150ms var(--ease-out);
+	-webkit-tap-highlight-color: transparent;
+	/* A press sets the card down a little, as a Home card (discovery-cards.css). */
+	transition: scale 120ms var(--ease-out), translate 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
+.maps-book:active,
 .maps-question:active {
-	scale: 0.97;
+	scale: 0.99;
 }
 
 @media (hover: hover) and (pointer: fine) {
+	.maps-book:hover,
 	.maps-question:hover {
-		background: var(--paper-2);
+		translate: 0 -2px;
+		box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 10px 20px -10px color-mix(in srgb, black 22%, transparent);
 	}
 }
 
-.maps-question-hook {
+/* Keyboard focus: the 2px teal line every key draws, round at the card's corners. */
+.maps-book:focus-visible,
+.maps-question:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+
+/* The map's name and field at the card's foot, over an ink rule, as the band of the map page's card. On a map in use
+ * it leads in reading order (the learner knows their maps by name), so it is moved down here. */
+.maps-band {
+	order: 1;
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 0.65rem 1rem 0.7rem;
+	border-top: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.maps-band .maps-title {
+	min-width: 0;
+	font-size: 1.0625rem;
+}
+
+.maps-field {
+	flex: none;
+	color: var(--muted);
+	font-size: 0.6875rem;
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+}
+
+/* A map in use: its cover and where the learner stands on it, the room in the here colour when they are in it. */
+.maps-face {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.85rem 1rem;
+}
+
+.maps-where {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.maps-place {
+	color: var(--muted);
+	font-size: 0.8rem;
+}
+
+.maps-room {
 	font-family: var(--font-serif);
-	font-size: 1.05rem;
-	line-height: 1.3;
-	text-wrap: pretty;
+	font-size: 1.3rem;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+}
+
+.maps-place[data-here],
+.maps-room[data-here] {
+	color: var(--here);
+}
+
+.maps-where .maps-progress {
+	margin-top: 0.2rem;
+}
+
+/* A library map's question side: the question on ruled lines, as on the Home card and the map page. */
+.maps-question-hook {
+	--rule-step: 1.625rem;
+	margin: 0.85rem 1rem 0;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
+	font: 400 1.125rem / var(--rule-step) var(--font-serif);
+	letter-spacing: -0.005em;
+	text-wrap: balance;
+}
+
+.maps-question > .maps-quiet {
+	padding: 0.5rem 1rem 0.85rem;
 }
 
 .maps-archived-row {
@@ -320,20 +366,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.maps-book .maps-cover,
+	.maps-book,
 	.maps-question {
 		transition: none;
 	}
+
+	.maps-book:active,
+	.maps-question:active {
+		scale: none;
+	}
 }
 
-/* With a pointer and room, the library wraps instead of scrolling sideways. */
-@media (min-width: 48rem) {
-	#maps-library {
-		flex-wrap: wrap;
-		overflow-x: visible;
-	}
-
-	#maps-library li {
-		width: calc((100% - 1.5rem) / 3);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+	.maps-book:hover,
+	.maps-question:hover {
+		translate: none;
 	}
 }

@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedAtHome, curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedAtHome, curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
 import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
 import { mountPlacementRoute } from '../src/server/placement-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -22,7 +22,7 @@ const userId = 'map-page-test';
 const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
-async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, source = recursion, shape = (view) => view } = {}) {
+async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, source = recursion, shape = (view) => view, library = false } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -44,7 +44,7 @@ async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, 
 		const url = new URL(request.url());
 		if (url.origin !== origin) return route.abort();
 		if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind: 'registered' } });
-		if (url.pathname === appConfig.libraryPath) return route.fulfill({ status: 404, json: {} });
+		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });
 		if (url.pathname === appConfig.mapsPath) {
 			return route.fulfill({ json: { maps: saved.archived ? [] : [{ ...listingOf(view(), Date.now()), id: home, title: view().title,
 				lastActiveAt: new Date().toISOString(), library: 'recursion' }] } });
@@ -209,6 +209,45 @@ test('a cover on the shelf opens the map page itself, with no smaller page in be
 	await expect(page.locator('#skill-map-dialog h2')).toHaveText('Recursion');
 	await expect(page.locator('#maps-dialog')).toHaveCount(0);
 	await expect(page.locator('.maps-closeup')).toHaveCount(0);
+});
+
+// Map cards build, step 5 (2026-12-15): the shelf showed each map as a bare cover with its name and a count, and
+// the library as a row that scrolled sideways, so on a phone a card the keyboard reached could sit off the screen.
+// Now each map is the card its page opens on: its cover and the room to work in, over a band with its name and
+// field; a library map shows its question side on ruled lines. Cards stack, and each shows keyboard focus.
+test('each map on the shelf is a card that says where to work next, and the library shows its questions', async (t) => {
+	const { page } = await openApp(t, { library: true });
+	await openMap(page);
+	await page.locator('#skill-map-switch').click();
+	await page.getByRole('button', { name: 'Your maps', exact: true }).click();
+	const card = page.locator('#maps-list .maps-book');
+	await expect(card).toHaveCount(1);
+	await expect(card.locator('.maps-band > *')).toHaveText(['Recursion', 'Computer science']);
+	await expect(card.locator('.maps-where > *')).toHaveText(['Start here', 'Base case', '7 rooms']);
+	const parts = await card.evaluate((button) => ({ band: button.querySelector('.maps-band').getBoundingClientRect().toJSON(),
+		face: button.querySelector('.maps-face').getBoundingClientRect().toJSON(), first: button.firstElementChild.className }));
+	assert.ok(parts.band.top >= parts.face.bottom - 1, 'the band sits at the card\'s foot');
+	assert.equal(parts.first, 'maps-band', 'a screen reader hears the map\'s name first');
+	const questions = page.locator('#maps-library .maps-question');
+	await expect(questions).toHaveCount(3);
+	const utilitarianism = curatedLibrary().find((entry) => entry.id === 'utilitarianism');
+	const side = page.locator('#maps-library li[data-library="utilitarianism"] .maps-question');
+	await expect(side.locator('.maps-question-hook')).toHaveText(utilitarianism.hook);
+	await expect(side.locator('.maps-band > *')).toHaveText([utilitarianism.topic, utilitarianism.field]);
+	await expect(side.locator('.maps-quiet')).toHaveText(`${utilitarianism.course} · 7 rooms`);
+	assert.match(await side.locator('.maps-question-hook').evaluate((hook) => getComputedStyle(hook).backgroundImage), /linear-gradient/, 'the question sits on ruled lines');
+	// Every card on the page is in view when the keyboard reaches it, and shows a ring.
+	for (const target of [card, ...(await questions.all())]) {
+		await target.focus();
+		await page.keyboard.press('Shift+Tab');
+		await page.keyboard.press('Tab');
+		const seen = await target.evaluate((button) => {
+			const r = button.getBoundingClientRect();
+			const style = getComputedStyle(button);
+			return { inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, ring: `${style.outlineStyle} ${style.outlineWidth}` };
+		});
+		assert.deepEqual(seen, { inView: true, ring: 'solid 2px' }, 'a card the keyboard reaches is in view, with a ring');
+	}
 });
 
 test('Practice on a map with no answers yet opens on the room, with nothing in the learner\'s name', async (t) => {
