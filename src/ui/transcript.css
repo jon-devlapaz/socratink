@@ -478,10 +478,6 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	letter-spacing: 0.15em;
 }
 
-.turn.pending > .turn-markdown {
-	margin-top: 0.9rem;
-}
-
 .turn.pending .pending-latency {
 	color: var(--muted);
 	font-size: calc(0.75rem * var(--type-scale));

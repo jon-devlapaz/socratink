@@ -29,8 +29,9 @@ const askedStep = [
 		'That is a reasonable guess, and many people start there. Notice that your answer depends on one assumption you have not said out loud.\n\nA steel ship weighs thousands of tons, far more than any log, and it floats too. So weight alone cannot be the whole story.\n\nWhich assumption is it?' }] },
 ];
 
-/** `hold`, when given, keeps the reply stream open until it resolves, so the page waits on Thinking. */
-async function openApp(t, viewport, history, hold) {
+/** `hold`, when given, keeps the reply stream open until it resolves, so the page waits on Thinking.
+ * `streamed`, when given, is sent first as the start of the reply, left unsettled, before the stream waits on `hold`. */
+async function openApp(t, viewport, history, hold, streamed) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -57,6 +58,16 @@ async function openApp(t, viewport, history, hold) {
 		const snapshot = () => ({ v: 1, conversationId, messages: [...messages], settlements: [...settlements] });
 		if (request.method() === 'POST') return route.fulfill({ status: 202, json: { submissionId: 'reply' } });
 		if (!url.pathname.endsWith('/events')) return route.fulfill({ json: snapshot() });
+		if (streamed && !messages.some((message) => message.submissionId === 'reply')) {
+			const asked = { role: 'user', display: 'visible', submissionId: 'reply', parts: [{ type: 'text', text: learnerText }] };
+			const frames = [
+				{ type: 'conversation-reset', snapshot: { ...snapshot(), messages: [...messages, asked] } },
+				{ type: 'message-started', messageId: 'reply:assistant', submissionId: 'reply' },
+				{ type: 'message-delta', messageId: 'reply:assistant', kind: 'text', delta: streamed },
+			].map((frame, index) => ({ ...frame, conversationId, position: { batch: 0, index } }));
+			streamed = undefined;
+			return route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join('') });
+		}
 		if (hold) await hold;
 		const before = snapshot();
 		messages.push(
@@ -209,4 +220,27 @@ test('393x659: a sent answer and Thinking rest on the writing field, in view', a
 		const start = await currentStart(page);
 		return start.top >= start.scrollerTop + start.fade - 1 && start.top <= start.scrollerTop + start.fade + 24;
 	}, { message: 'after the reply the learner’s answer starts just below the top fade' }).toBe(true);
+});
+
+// Final dogfood 2026-12-15, item 10: "Thinking" stayed above the reply's words while they streamed in, so the page
+// said the tutor was still thinking under words it was already writing. The words replace it, from its place.
+test('390x844: the reply\'s first words take Thinking\'s place, and Thinking leaves', async (t) => {
+	let release;
+	const hold = new Promise((done) => { release = done; });
+	const page = await openApp(t, { width: 390, height: 844 }, [...earlierSteps, ...askedStep], hold, 'Take it to Coding');
+	await expect(page.locator('#active-turn .turn-question')).toHaveText('Which assumption is it?');
+	await page.locator('#message').fill(learnerText);
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	const pending = page.locator('#active-turn > .turn.pending');
+	await expect(pending.locator('.turn-markdown')).toHaveText('Take it to Coding');
+	const seen = await pending.evaluate((turn) => {
+		const words = turn.querySelector('.turn-markdown').getBoundingClientRect();
+		const label = turn.querySelector('.thinking-label');
+		return { thinking: Boolean(label && label.getClientRects().length), offset: Math.round(words.top - turn.getBoundingClientRect().top) };
+	});
+	assert.deepEqual(seen, { thinking: false, offset: 0 }, 'the words start the pending turn and no Thinking line sits above them');
+	// Stop stays in the writing field while the words arrive: the reply is still running.
+	await expect(page.getByRole('button', { name: 'Stop reply' })).toBeVisible();
+	release();
+	await expect(page.locator('#active-turn')).toContainText('Reply line 24');
 });
