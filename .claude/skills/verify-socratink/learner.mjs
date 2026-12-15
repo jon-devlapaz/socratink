@@ -74,6 +74,8 @@ export async function connect({ run, production = false, viewport = { width: 144
 		hold: () => fetch(`${state.modelOrigin}/control/hold`, { method: 'POST' }),
 		release: () => fetch(`${state.modelOrigin}/control/release`, { method: 'POST' }),
 		calls: () => fetch(`${state.modelOrigin}/control/calls`).then((r) => r.json()),
+		/** The next `n` room grade calls fail, as a provider error does. */
+		failGrades: (n) => fetch(`${state.modelOrigin}/control/fail-grades?n=${n}`, { method: 'POST' }),
 	} : undefined;
 	const learners = [];
 	async function newLearner(options = {}) {

@@ -27,10 +27,13 @@
 // A room grade prompt (src/learning/skill-map-grader.ts) that names its one room gets a JSON grade for that room:
 // correct on the learner's own, or wrong when the answer says WRONG. It proves that an answer reaches the map, not
 // the grading. A grade prompt that names no room gets no grade, so journeys that seed their own checks keep them.
+// A tutor request whose step note (step.ts) says to end on a room's written question ends on that question, word for
+// word, and one that says the room's written questions ran out says the room is done, as the real tutor is told to.
 // Control it over HTTP on the same port:
-//   POST /control/hold     the next replies pause after their first words
-//   POST /control/release  finish every held reply
-//   GET  /control/calls    {"calls": n, "held": n}
+//   POST /control/hold             the next replies pause after their first words
+//   POST /control/release          finish every held reply
+//   POST /control/fail-grades?n=2  the next n room grade calls fail with HTTP 400, as a provider error does
+//   GET  /control/calls            {"calls": n, "held": n, "grades": n, "failedGrades": n}
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
@@ -54,6 +57,9 @@ const markHint = 'Compare how tightly the molecules pack in ice and in liquid wa
 const fullAnswer = 'The base case is n == 0. Each call subtracts 2, so h(4) reaches 0 and h(3) skips past it to -1 and never stops.';
 
 let calls = 0;
+let grades = 0;
+let failGrades = 0;
+let failedGrades = 0;
 let holding = false;
 const held = new Set();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -79,7 +85,12 @@ const server = createServer(async (request, response) => {
 		response.end('{"holding":false}');
 		return;
 	}
-	if (request.url === '/control/calls') { response.end(JSON.stringify({ calls, held: held.size })); return; }
+	if (request.url === '/control/calls') { response.end(JSON.stringify({ calls, held: held.size, grades, failedGrades })); return; }
+	if (request.url.startsWith('/control/fail-grades')) {
+		failGrades = Number(new URL(request.url, 'http://x').searchParams.get('n') ?? 1);
+		response.end(JSON.stringify({ failGrades }));
+		return;
+	}
 	if (request.url !== '/v1/chat/completions') { response.writeHead(404); response.end(); return; }
 
 	const body = JSON.parse(raw);
@@ -102,6 +113,16 @@ const server = createServer(async (request, response) => {
 	const use = system.match(/the learner said where they will use this: "([^"]*)"/)?.[1];
 	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
 	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
+	if (gradedRoom) grades += 1;
+	if (gradedRoom && failGrades > 0) {
+		failGrades -= 1;
+		failedGrades += 1;
+		response.writeHead(400, { 'content-type': 'application/json' });
+		response.end(JSON.stringify({ error: { message: 'Scripted grade failure', type: 'invalid_request_error' } }));
+		return;
+	}
+	const written = system.match(/end your reply with exactly this question, word for word: "([\s\S]+?)" Ask no other question/)?.[1];
+	const roomDone = /That was the last written question of this room for today/.test(system);
 	const graded = gradedRoom && JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false,
 		result: /\bWRONG\b/.test(learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1] ?? '') ? 'wrong' : 'correct' });
 	const text = graded ? graded : (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
@@ -111,6 +132,8 @@ const server = createServer(async (request, response) => {
 		: gauntlet ? gauntlet
 		: typeof placed === 'string' ? JSON.stringify({ result: placed.length < 30 ? 'wrong' : placed.length < 80 ? 'partial' : 'correct' })
 		: use ? `Take it to ${use}.\n\nWhere would this idea show up there first?`
+		: written ? `That holds up.\n\n${written}`
+		: roomDone ? 'That holds up. This room is done for now. Socratink will ask about it again later, from memory.'
 		: replies[(calls - 1) % replies.length];
 	const id = `scripted_${calls}`;
 	response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache',
