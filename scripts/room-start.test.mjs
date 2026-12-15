@@ -567,8 +567,15 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		assert.match(stepNote(end), /Ask no new question\. Socratink ends the room under your reply/);
 		const done = { submissions: [...onLast.submissions, { id: '4', outcome: 'completed', step: end }], messages: state.messages };
 		assert.equal(await roomNextStep(store, id, done, { text: 'An answer.' }), undefined, 'after the last written question the room has none open');
-		assert.equal(await roomNextStep(store, id, { submissions: [{ id: '1', outcome: 'failed', step: start }], messages: [] }, { text: 'An answer.' }), undefined,
-			'a reply that failed asked nothing');
+		// A reply that failed, or that Cancel stopped, asked nothing: the written question the learner answered is still on
+		// screen and still open, so their next answer is told to the tutor and graded on it (audit, 2026-12-15).
+		for (const outcome of ['failed', 'aborted']) {
+			const lost = { submissions: [...state.submissions, { id: '2', outcome, step: next }], messages: state.messages };
+			assert.deepEqual(await roomNextStep(store, id, lost, { text: 'An answer.' }), next, `a reply that ${outcome} leaves the answered question open`);
+			assert.deepEqual(await roomNextStep(store, id, { submissions: [{ id: '1', outcome, step: start }], messages: [] }, { text: 'An answer.' }),
+				{ kind: 'room-next', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, next: second },
+				`a first reply that ${outcome} leaves the opening question open`);
+		}
 
 		const prompts = [];
 		const complete = async (prompt) => { prompts.push(prompt); return JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }); };
@@ -580,6 +587,24 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		assert.ok(prompts[0].includes(second.question));
 		for (const idea of second.keyIdeas) assert.ok(prompts[0].includes(`- ${idea}`), `graded against the key idea "${idea}"`);
 		assert.match(prompts[0], new RegExp(`roomId: must be "${roomId}"`));
+		// The answer after a reply that failed or was cancelled is graded on the question that stayed open. A failed reply
+		// showed nothing, so it is no help; words that a cancelled reply had already shown may have been.
+		for (const [lostId, outcome, partial, seenHelp] of [['room-2', 'failed', undefined, false], ['room-3', 'aborted', 'It never reaches', true]]) {
+			const lostConversation = `${owner}:${lostId}`;
+			await store.linkMap(lostConversation, home, roomId);
+			const answer = 'It keeps calling itself on a larger input.';
+			const lost = { revision: 1, submissions: [{ id: '1', text: 'An answer.', outcome: 'completed', step: start },
+				{ id: '2', text: answer, outcome, step: next }, { id: '3', text: answer, outcome: 'completed', step: next }],
+				messages: [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: 'Yes.' },
+					{ role: 'user', submissionId: '2', text: answer }, ...(partial ? [{ role: 'assistant', submissionId: '2', text: partial }] : []),
+					{ role: 'user', submissionId: '3', text: answer }, { role: 'assistant', submissionId: '3', text: 'Yes.' }] };
+			prompts.length = 0;
+			assert.deepEqual(await judgeSubmission({ store, complete, conversationId: lostConversation, snapshot: lost, submissionId: '3' }), { grade: 'recorded' }, outcome);
+			assert.ok(prompts[0].includes(second.question), `after a reply that ${outcome}, graded against the written question that stayed open`);
+			for (const idea of second.keyIdeas) assert.ok(prompts[0].includes(`- ${idea}`), `graded against the key idea "${idea}"`);
+			const check = (await store.checks(lostConversation, [owner])).find((entry) => entry.submissionId === '3');
+			assert.equal(check.seenHelp, seenHelp, `help seen after a reply that ${outcome}`);
+		}
 	} finally { await store.close(); }
 });
 
