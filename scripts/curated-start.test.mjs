@@ -18,7 +18,7 @@ import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 // off still changes the tutor's prompt.
 const owner = 'learner-curated';
 const id = `${owner}:one`;
-const firstQuestion = 'A function counts down from n by calling itself with n - 1. What must it check first, and what happens if it doesn\'t?';
+const firstQuestion = 'A function counts down from n by calling itself with n − 1. What must it check first, and what happens if it doesn’t?';
 
 test('a first message names a curated topic by a whole word, plural allowed', () => {
 	assert.equal(curatedFor('I want to learn recursion')?.topic, curatedFor('Recursive functions confuse me')?.topic);

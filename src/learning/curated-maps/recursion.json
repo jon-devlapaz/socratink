@@ -7,7 +7,7 @@
   ],
   "field": "computer science",
   "source": {
-    "course": "Harvard CS50x, Week 3: Algorithms",
+    "course": "Harvard CS50x, Week\u00a03: Algorithms",
     "short": "Harvard CS50x",
     "url": "https://cs50.harvard.edu/x/",
     "license": "CC BY-NC-SA 4.0 (structure aligned only; no course text copied)"
@@ -94,7 +94,7 @@
       "lesson": "Every recursion needs a case it can answer without calling itself: the base case. A countdown from n stops when n reaches 0 and returns there. Without that check, each call makes another call, and the calls never end.",
       "checks": [
         {
-          "prompt": "A function counts down from n by calling itself with n - 1. What must it check first, and what happens if it doesn't?",
+          "prompt": "A function counts down from n by calling itself with n − 1. What must it check first, and what happens if it doesn’t?",
           "keyIdeas": [
             "stops at a smallest case such as n == 0",
             "without it the calls never end"
@@ -133,17 +133,17 @@
     {
       "room": "call-stack",
       "source": "Week 3, recursion; Week 4, memory",
-      "lesson": "Each call waits until the call it makes has finished. If f(n) prints n and then calls f(n - 1), f(3) prints 3, f(2) prints 2, then f(1) prints 1. f(0) returns first, then each waiting call finishes in turn, so f(3) finishes last.",
+      "lesson": "Each call waits until the call it makes has finished. If f(n) prints n and then calls f(n − 1), f(3) prints 3, f(2) prints 2, then f(1) prints 1. f(0) returns first, then each waiting call finishes in turn, so f(3) finishes last.",
       "checks": [
         {
-          "prompt": "f(n) returns at once if n is 0. Otherwise it prints n, then calls f(n - 1). What does f(3) print, and which call finishes first?",
+          "prompt": "f(n) returns at once if n is 0. Otherwise it prints n, then calls f(n − 1). What does f(3) print, and which call finishes first?",
           "keyIdeas": [
             "3 2 1",
             "f(0) finishes first, f(3) last"
           ]
         },
         {
-          "prompt": "f(n) returns at once if n is 0. Otherwise it prints n, calls f(n - 1), then prints n again. What does f(2) print, and why?",
+          "prompt": "f(n) returns at once if n is 0. Otherwise it prints n, calls f(n − 1), then prints n again. What does f(2) print, and why?",
           "keyIdeas": [
             "2 1 1 2",
             "each call prints on the way down, then again after the deeper call returns"
@@ -176,7 +176,7 @@
       "source": "Week 3, recursion",
       "checks": [
         {
-          "prompt": "sum(n) returns 0 when n is 0, else n + sum(n - 1). Rewrite it as a loop.",
+          "prompt": "sum(n) returns 0 when n is 0, else n + sum(n − 1). Rewrite it as a loop.",
           "keyIdeas": [
             "a running total starting at 0",
             "add each number from 1 to n"

@@ -157,7 +157,7 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 	}
 	assert.deepEqual(seen, [
 		['Computer science', '7 rooms', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
-		['Psychology', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC 110'],
+		['Psychology', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC\u00a0110'],
 		['Humanities', '7 rooms', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
 		['Computer science', '8 rooms', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
 	// A paper card: the header's ink rule sits over the question, and cards peek out behind the front one.

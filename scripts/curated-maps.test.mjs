@@ -35,8 +35,24 @@ for (const name of files) {
 		for (const room of curated.rooms.slice(0, 3)) {
 			const sentences = room.lesson?.split(/(?<=[.!?])\s+/u).length ?? 0;
 			assert.ok(sentences >= 2 && sentences <= 4, `${room.room}: a lesson of two to four sentences`);
-			// The room then asks its second check, so the lesson must not state its answer.
-			for (const idea of room.checks[1].keyIdeas) assert.ok(!room.lesson.toLowerCase().includes(idea.toLowerCase()), `${room.room}: lesson gives away "${idea}"`);
+			// The room then asks its second check, so the lesson must not state its answer. Key ideas are for the grader
+			// and keep straight apostrophes, so both sides compare without the lesson's curly ones.
+			const plain = (text) => text.toLowerCase().replaceAll('’', "'");
+			for (const idea of room.checks[1].keyIdeas) assert.ok(!plain(room.lesson).includes(plain(idea)), `${room.room}: lesson gives away "${idea}"`);
 		}
+	});
+
+	// Final dogfood of the map cards (2026-12-15): authored questions showed a straight apostrophe and a hyphen for minus
+	// ("doesn't", "n - 1") beside the app's curly words, and the preview broke "Week 3" between the word and its number.
+	test(`${name}: words a learner reads are set as type: curly quotes, a minus sign, a label kept with its number`, () => {
+		const curated = JSON.parse(readFileSync(join(folder, name), 'utf8'));
+		const read = [curated.topic, curated.hook, curated.source.course, curated.source.short, curated.map.goal,
+			...curated.map.rooms.flatMap((room) => [room.title, room.canDo]),
+			...curated.rooms.flatMap((room) => [room.lesson, room.reading?.title, room.reading?.author, room.reading?.section,
+				...room.checks.map((check) => check.prompt)])].filter((text) => typeof text === 'string');
+		assert.deepEqual(read.filter((text) => /['"]/u.test(text)), [], 'curly quotes and apostrophes, never straight ones');
+		assert.deepEqual(read.filter((text) => /\w - \w/u.test(text)), [], 'a minus sign between terms, never a hyphen');
+		assert.deepEqual(read.filter((text) => /\b(?:Week|Lectures?|Chapter|Fall|CS|PSYC) \d/u.test(text)), [],
+			'a label and its number joined by a no-break space, so a narrow screen never splits them');
 	});
 }
