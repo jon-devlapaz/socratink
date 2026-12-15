@@ -189,7 +189,10 @@ test('a conversation begun at a room gets its opening from code; any other conve
 	assert.equal(opening.move, 'teach');
 	assert.equal(opening.lesson, recursion.lessons.get(first.id));
 	assert.equal(opening.question, recursion.checks.get(first.id)[1].prompt);
-	assert.equal((await app.request(`/${encodeURIComponent(`${owner}:plain`)}/opening`)).status, 404);
+	// None is an answer, not an error: a 404 here put an error in the console on every Home load (final dogfood, 2026-12-15).
+	const plain = await app.request(`/${encodeURIComponent(`${owner}:plain`)}/opening`);
+	assert.equal(plain.status, 200);
+	assert.deepEqual(await plain.json(), { opening: null });
 });
 
 test('a due room returns its question, never a lesson or reading; history keeps its first step', async (t) => {
