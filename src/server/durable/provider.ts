@@ -121,7 +121,11 @@ function operatorApiModel(config: ModelConfig): OperatorModel {
 		// those flags; the config supplies the endpoint and a lower output limit.
 		const catalog = anthropicProvider().getModels().find((model) => model.id === config.modelId);
 		if (!catalog) throw new Error(`The installed Pi catalog has no Claude model named ${config.modelId}.`);
+		// Room and card notes are later system messages. Sent natively, Pi puts them after the learner's message and
+		// Claude took them for pasted text, losing the room's opening question (prod, 2026-12-15). Folded into the
+		// instructions, as OpenAI gets them, they read as the app's own.
 		return { ...catalog, provider: config.provider, baseUrl: config.baseUrl, maxTokens: Math.min(config.maxTokens, catalog.maxTokens),
+			compat: { ...catalog.compat, supportsMidConvoSystemMessages: false },
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
 	}
 	const model = {
