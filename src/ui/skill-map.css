@@ -111,10 +111,44 @@
 	text-transform: uppercase;
 }
 
+/* The card's size is a pencil key that turns the card over to All rooms and back (2026-12-15): 44px tall to the
+ * finger, the band's own height to the eye, and in the same place on both faces. */
 .skill-map-size {
 	flex: none;
-	color: var(--quiet);
-	font-size: 0.75rem;
+	min-height: 44px;
+	margin: -15px -0.375rem -15px auto;
+	padding: 0 0.375rem;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--muted);
+	font: inherit;
+	font-size: 0.8125rem;
+	text-decoration-line: underline;
+	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.25em;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out), translate 180ms var(--ease-out);
+}
+
+.skill-map-size:active {
+	translate: 0 1px;
+	transition-duration: 100ms;
+}
+
+.skill-map-size:focus-visible {
+	outline: 2px solid var(--accent);
+	color: var(--ink);
+	text-decoration-color: currentColor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.skill-map-size:hover {
+		color: var(--ink);
+		text-decoration-color: currentColor;
+	}
 }
 
 /* One rule under each line of type, as on the Home card, a size down: the drawing is this card's subject. */
@@ -804,12 +838,17 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.skill-map-node,
-	.skill-map-all {
+	.skill-map-all,
+	.skill-map-size {
 		transition: none;
 	}
 
 	.skill-map-node-button:active .skill-map-node {
 		transform: none;
+	}
+
+	.skill-map-size:active {
+		translate: none;
 	}
 
 	.menu-trigger[data-new-map]::before {

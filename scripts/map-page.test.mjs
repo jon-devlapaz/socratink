@@ -131,7 +131,7 @@ test('the map page is the map\'s card: field and size head it, and its question 
 	const { page } = await openApp(t, { viewport: { width: 390, height: 659 } });
 	await openMap(page);
 	const card = page.locator('#skill-map-dialog .skill-map-card');
-	await expect(card.locator('.skill-map-band > *')).toHaveText(['Computer science', '7 rooms']);
+	await expect(card.locator('.skill-map-band > *')).toHaveText(['Computer science', 'All 7 rooms']);
 	await expect(card.locator('.skill-map-question')).toHaveText(recursion.hook);
 	assert.match(await card.locator('.skill-map-question').evaluate((p) => getComputedStyle(p).backgroundImage), /linear-gradient/, 'the question sits on ruled lines');
 	await expect(card.locator('.skill-map-legend')).toBeVisible();
@@ -149,10 +149,49 @@ test('a map Socratink drafted wears the same card, headed by its size alone', as
 	const { page } = await openApp(t, { shape: ({ field, hook, course, ...view }) => view });
 	await openMap(page);
 	const card = page.locator('#skill-map-dialog .skill-map-card');
-	await expect(card.locator('.skill-map-band > *')).toHaveText(['7 rooms']);
+	await expect(card.locator('.skill-map-band > *')).toHaveText(['All 7 rooms']);
 	await expect(card.locator('.skill-map-question')).toHaveCount(0);
 	await expect(card.locator('.skill-map-graph')).toBeVisible();
 	await expect(card.locator('.skill-map-note')).toHaveText('Socratink’s plan, drawn from your first answers. It changes as you learn.');
+});
+
+// Map cards build, step 7 (2026-12-15): the card's size turns it over to All rooms: every room the learner can see in
+// words, grouped by what to do there, each with what it asks. Rooms past the frontier are counted, and the map's goal
+// closes the list. A row picks its room as its stone on the drawing does. Failure cases: a room's name and what it asks
+// can be read only one tap at a time; the drawing's keys stay in the tab order behind the list; a row tap moves the
+// page or does not reach the pinned key; the switch moves out from under the finger.
+test('the map card turns over to All rooms: every room in words, and a row picks its room where it stands', async (t) => {
+	const { page } = await openApp(t);
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	const face = dialog.locator('#skill-map-face');
+	await expect(face).toHaveText('All 7 rooms');
+	const top = async (locator) => (await locator.boundingBox()).y;
+	const before = await top(face);
+	await face.click();
+	await expect(face).toHaveText('Map');
+	assert.ok(Math.abs((await top(face)) - before) <= 1, 'the switch keeps its place as the card turns');
+	await expect(dialog.locator('.skill-map-graph')).toHaveCount(0);
+	const rows = dialog.locator('.skill-map-rows');
+	await expect(rows.locator('h3')).toHaveText(['Open doors', 'Suggested later', 'Unexplored']);
+	await expect(rows.locator('li')).toHaveText([
+		'Base caseName the case where a recursion stops, and say why it must exist',
+		'Recursive stepShrink a problem into a smaller case of the same problem',
+		'Write a recursion · GoalWrite and defend a recursive function for a new problem',
+		'4 more roomsNamed once a door to them opens.']);
+	await expect(rows.locator('.skill-map-goal')).toHaveText('GoalWrite and trace recursive functions');
+	// The room the page opened on is the chosen row; another row takes the pick and the pinned key, and stays put.
+	await expect(rows.getByRole('button', { pressed: true })).toHaveAccessibleName(/^Base case/);
+	const step = rows.locator('li[data-id="recursive-step"] button');
+	const was = await top(step);
+	await step.click();
+	await expect(step).toHaveAttribute('aria-pressed', 'true');
+	await expect(dialog.locator('.skill-map-bar-name')).toHaveText('Recursive step');
+	assert.ok(Math.abs((await top(step)) - was) <= 1, 'the page stays where the learner tapped');
+	// Back to the drawing, with the pick kept.
+	await face.click();
+	await expect(dialog.locator('.skill-map-rows')).toHaveCount(0);
+	await expect(dialog.locator('.skill-map-graph button[aria-pressed="true"]')).toHaveAccessibleName(/^Recursive step/);
 });
 
 test('the map page renames and archives its own map, and Archive can be taken back', async (t) => {

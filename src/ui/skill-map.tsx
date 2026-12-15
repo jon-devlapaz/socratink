@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, roomCount, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
+import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
 import { legendKeys, placeRooms, routeDoor, type LegendKey } from './skill-map-layout.ts';
 import { MapSwitcher } from './map-switcher.tsx';
+import { allRoomsLabel, RoomsFace } from './skill-map-rooms.tsx';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
@@ -109,6 +110,15 @@ function SkillMapPage({ conversationId, offeredRoomId, known, onClose, onMaps, o
 		setFloor((before) => Math.max(before, page.current?.scrollHeight ?? 0));
 		setSelected(id);
 	};
+	/** The card's face: the drawing, or All rooms in words on its back (map cards build, 2026-12-15). Turning it changes
+	 * the whole card, so the page may change length with it. */
+	const [face, setFace] = useState<'map' | 'rooms'>('map');
+	const [turned, setTurned] = useState(false);
+	const turn = () => {
+		setFloor(0);
+		setTurned(true);
+		setFace((now) => (now === 'map' ? 'rooms' : 'map'));
+	};
 	return (
 		<div ref={page} className="skill-map-page" style={floor ? { minHeight: floor } : undefined}>
 			<div className="sheet-head">
@@ -137,17 +147,24 @@ function SkillMapPage({ conversationId, offeredRoomId, known, onClose, onMaps, o
 				</Button>
 			)}
 			{/* The map's card (map cards build, 2026-12-14): the card the learner picked on Home, with its head (field and
-			 * size over a rule) and its question on ruled lines over the drawing. The map's status line follows it. */}
+			 * size over a rule) and its question on ruled lines over the drawing. The map's status line follows it. The size
+			 * turns the card over to All rooms, every room in words, and back (2026-12-15); it keeps its place as it does. */}
 			{map && (
 				<>
-					<div className="skill-map-card">
+					<div className="skill-map-card" data-face={face} data-turned={turned || undefined}>
 						<p className="skill-map-band">
 							{map.field && <span className="skill-map-field">{map.field}</span>}
-							<span className="skill-map-size">{roomCount(map.rooms.length)}</span>
+							<button type="button" id="skill-map-face" className="skill-map-size" onClick={turn}>
+								{face === 'rooms' ? 'Map' : allRoomsLabel(map.rooms.length)}
+							</button>
 						</p>
-						{map.hook && <p className="skill-map-question">{map.hook}</p>}
-						<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
-						<Legend map={map} />
+						{face === 'map' ? (
+							<>
+								{map.hook && <p className="skill-map-question">{map.hook}</p>}
+								<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
+								<Legend map={map} />
+							</>
+						) : <RoomsFace map={map} selected={chosen?.id} onSelect={pick} label={roomLabel} />}
 						<p className="skill-map-note">{map.course
 							? `Rooms from ${map.course}. They open as you answer.`
 							: 'Socratink’s plan, drawn from your first answers. It changes as you learn.'}</p>

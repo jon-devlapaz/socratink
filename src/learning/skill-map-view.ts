@@ -171,6 +171,23 @@ export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 	return view.rooms.filter((room) => room.title && room.nextCheckAt && Date.parse(room.nextCheckAt) <= now);
 }
 
+/** A group on the map card's back face, in the order the back shows them. */
+export type RoomGroupKey = 'here' | 'due' | 'open' | 'later' | 'fogged' | 'cleared';
+
+/** The map card's back face, All rooms (map cards build, 2026-12-15): every room by what to do there. The room the
+ * learner is in, rooms ready to check, open doors, rooms suggested later, unexplored rooms, then cleared ground. A fogged
+ * room has no name (mapView), so the unexplored group counts those (`hidden`); the goal stays named. Empty groups are
+ * left out. */
+export function roomGroups(view: MapView, now: number): { key: RoomGroupKey; rooms: MapView['rooms']; hidden?: number }[] {
+	const due = new Set(dueRooms(view, now));
+	const keyOf = (room: MapView['rooms'][number]): RoomGroupKey => room.here ? 'here' : due.has(room) ? 'due' : room.state;
+	const order: RoomGroupKey[] = ['here', 'due', 'open', 'later', 'fogged', 'cleared'];
+	const hidden = view.rooms.filter((room) => room.title === undefined).length;
+	return order.map((key) => ({ key, rooms: view.rooms.filter((room) => room.title !== undefined && keyOf(room) === key),
+		...(key === 'fogged' && hidden > 0 && { hidden }) }))
+		.filter((group) => group.rooms.length > 0 || group.hidden);
+}
+
 /** The room the map page opens on: a room due for a check before the room the learner is in, because
  * the spaced check is what the map is for when a learner comes back (critique 2026-12-06). */
 export function startRoom(view: MapView, now: number, offeredRoomId?: string): string | undefined {

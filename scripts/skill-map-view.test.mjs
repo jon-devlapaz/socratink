@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -56,6 +56,25 @@ test('a new map names open rooms and the goal, and hides fogged rooms', () => {
 	assert.deepEqual(room(view, 'base-case').marks, [], 'an open room with no answers has no marks yet');
 	assert.equal(room(view, 'write-recursion').title, 'Write a recursion', 'the goal stays named');
 	assert.equal(room(view, 'recursive-step').title, 'Recursive step', 'a room suggested later, next to an open one, is named');
+});
+
+// Map cards build, step 7 (2026-12-15): the map card's back face lists every room the learner can see, grouped by what
+// to do there, in this order. A fogged room has no name, so the back counts those; the goal stays named. Failure cases
+// (Emil critique of the jam boards): open rooms and cleared rooms that are not due were left off the list.
+test('All rooms groups the rooms by what to do there: here, ready to check, open, later, unexplored, then cleared', () => {
+	const ids = (groups) => groups.map(({ key, rooms, hidden }) => [key, rooms.map((each) => each.id), ...(hidden ? [hidden] : [])]);
+	assert.deepEqual(ids(roomGroups(mapView(map, []), Date.UTC(2026, 11, 2))), [
+		['open', ['base-case', 'call-stack']], ['later', ['recursive-step']], ['fogged', ['write-recursion'], 1]]);
+	const answered = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'base-case', kind: 'apply', unprompted: false },
+		{ roomId: 'base-case', kind: 'explain' }, { roomId: 'base-case', kind: 'predict' }, { roomId: 'call-stack', aided: true }]));
+	assert.deepEqual(ids(roomGroups(answered, Date.UTC(2026, 11, 2))), [
+		['here', ['call-stack']], ['later', ['recursive-step']], ['fogged', ['write-recursion'], 1], ['cleared', ['base-case']]]);
+	// Once base-case's check comes round it is ready to check; the room the learner is in stays "here" though due too.
+	assert.deepEqual(ids(roomGroups(answered, Date.UTC(2027, 0, 1))), [
+		['here', ['call-stack']], ['due', ['base-case']], ['later', ['recursive-step']], ['fogged', ['write-recursion'], 1]]);
+	// Every room is on the back once: named in its group, or counted among the unexplored.
+	const groups = roomGroups(answered, Date.UTC(2027, 0, 1));
+	assert.equal(groups.reduce((sum, { rooms, hidden = 0 }) => sum + rooms.length + hidden, 0), map.rooms.length);
 });
 
 test('cleared rooms, the trail, help and you-are-here come from the checks', () => {
