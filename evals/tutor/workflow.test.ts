@@ -53,17 +53,19 @@ test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol
 	const [candidate, base, goldCandidate, goldBase, gauntlet] = holders;
 	for (const gold of [goldCandidate, goldBase]) {
 		assert.match(gold?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.grader == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u, 'the gold set gets the key only when Sol grades');
-		assert.match(gold?.body ?? '', /SOCRATINK_TUTOR_MODEL: \$\{\{ inputs\.grader == 'sol' && 'gpt-6\.2-sol' \|\| '' \}\}/u, 'a Sol grader runs the production model');
+		assert.match(gold?.body ?? '', /SOCRATINK_TUTOR_MODEL: \$\{\{ inputs\.grader == 'sol' && 'gpt-6\.2-sol' \|\| inputs\.grader == 'claude' && 'claude-sonnet-5-5' \|\| '' \}\}/u, 'a Sol or Claude grader runs that model');
+		assert.match(gold?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ inputs\.grader == 'claude' && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u, 'the gold set gets the Anthropic key only when Claude grades');
 	}
-	assert.match(workflow, /grader:\n(?: {8}.*\n)*? {8}options: \[gateway, sol\]\n {8}default: gateway$/mu, 'gold runs grade on the gateway unless asked, so old runs stay comparable');
+	assert.match(workflow, /grader:\n(?: {8}.*\n)*? {8}options: \[gateway, sol, claude\]\n {8}default: gateway$/mu, 'gold runs grade on the gateway unless asked, so old runs stay comparable');
 	assert.match(gauntlet?.body ?? '', /if: inputs\.suite == 'gauntlet-questions'/u, 'only its own suite gets the key');
 	assert.match(candidate?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.tutor == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 });
 
-test('the Anthropic key reaches only the two tutor eval steps, and only when that side\'s tutor is claude or Haiku plays the learner', () => {
+test('the Anthropic key reaches only the two tutor eval steps, when that side\'s tutor is claude or Haiku plays the learner, and the two gold steps when the grader is claude', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.ANTHROPIC_API_KEY'));
-	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref']);
+	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref',
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref']);
 	const [candidate, base] = holders;
 	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(inputs\.tutor == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
 	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(\(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
