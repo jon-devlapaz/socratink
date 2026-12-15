@@ -1,6 +1,6 @@
 # Does the real tutor follow a scripted room?
 
-Date: 2026-12-15 | Owner: Claude for Jon | Status: run 1 done, script rule failed
+Date: 2026-12-15 | Owner: Claude for Jon | Status: done after 2 dispatches, script rule failed twice
 
 ## Question
 In a curated room, code tells the tutor which written question to end each reply on, grades each answer against that question's key ideas, and ends the room when the questions run out (PR 532). Only a fake tutor has shown this. Does claude-sonnet-5-5, the production tutor and room grader, do it every time?
@@ -63,3 +63,8 @@ Run 1 of 2 only (5 runs a scenario, 10 chats, 30 tutor turns). The script rule f
 - Transcripts read (3 pass, 3 fail): none yet. Cause of the 4 failures is not confirmed.
 - Decision and one-line reason: the script does not hold by the rule (19/20 and 7/10, needed all). Next: read the 4 failed replies, then plan the change where code shows the written question itself.
 - Follow-up (same day, on Jon's card "Fix the See it gap"): code now treats a reply kept behind a See it card as having asked nothing. A press of See it gets its own step (explain, then the written question), and Try once more keeps the question the learner saw open. The two scenarios now press See it as a learner would. Shown with fake tutors only. The fix needs a new run of 10 a scenario before the script rule can be called held.
+- Re-run on the fix, batch 1 of 2 (run 49622620089, ref 62fde76, 10 chats, 36 turns, of which 6 are presses of See it): right answers 5 of 5 chats clean; wrong answers 4 of 5.
+  - See it gap: closed in this batch. room-done 10/10 (was 7/10), room-next-step 26/26 with a step on all 6 presses, no question lost.
+  - asks-written-question 19/20. The one fail: the reply ended on the written question and then added "I've recorded that explanation." The same reply failed `ends-on-question`.
+  - room-grade: 6 fixed answers x 5 repeats, 0 flips, 0 missing. Verdict words: right 15/15, wrong 9/9 (replies shown after See it are not checked). No failed turn, no leaked note by the pattern list.
+- Decision: the script still does not hold by the rule (19/20, needed all). This is the second dispatch, which is the hard stop. By the keep rule, the next step is that code shows the written question itself, and the note is not tuned.
