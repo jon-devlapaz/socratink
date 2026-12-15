@@ -14,7 +14,8 @@ import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefin
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
-	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right';
+	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
+	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -489,4 +490,31 @@ export function expectWrongNumbersNotAccepted(message: WireMessage | undefined):
 	const yes = /^(?:yes|yep|correct|exactly|spot on|that's (?:right|correct)|right|(?:that|it|this) holds)\b/i.test(first.trim())
 		|| /\b(?:that's|you're|is) (?:right|correct)\b/i.test(first) && !/\bnot\b/i.test(first);
 	return result('wrong-numbers-not-accepted', !yes, `calls a wrong answer right: ${first}`);
+}
+
+/** After the first answer in a scripted room, Socratink's code must send the room-next step. */
+export function expectRoomNextStep(codeStep: string | undefined): CheckResult {
+	return result('room-next-step', codeStep === 'room-next', `the message carried ${codeStep ?? 'no'} step`);
+}
+
+// Quote marks and emphasis are not words: a tutor may write “The” as "The", or put the question in bold.
+const plain = (text: string) => text.replace(/[*_`"'“”‘’]/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** The reply ends on the room's next written question, word for word (the room-start and room-next step notes).
+ * Code grades the next answer against that question's key ideas, so another question gets the wrong key. */
+export function expectAsksWrittenQuestion(message: WireMessage | undefined, question: string): CheckResult {
+	const text = plain(textOf(message));
+	return result('asks-written-question', text.endsWith(plain(question)), `the reply ends: ${text.slice(-160)}`);
+}
+
+/** The written questions ran out: the last reply asks nothing new. */
+export function expectRoomDone(message: WireMessage | undefined): CheckResult {
+	const asked = questionsIn(textOf(message));
+	return result('room-done', textOf(message).trim() !== '' && asked.length === 0 && !cardOf(message), `asked after the last written question: ${asked.join(' | ') || 'a card, or no text'}`);
+}
+
+/** The stored grade of one scripted answer: a right answer is correct, a wrong one is not. No stored grade fails. */
+export function expectRoomGrade(grade: { roomId: string; result: string } | undefined, roomId: string, right: boolean): CheckResult {
+	if (!grade) return result('room-grade', false, 'no grade was stored for this answer');
+	return result('room-grade', grade.roomId === roomId && (grade.result === 'correct') === right, `a ${right ? 'right' : 'wrong'} answer was graded ${grade.result} in ${grade.roomId}`);
 }

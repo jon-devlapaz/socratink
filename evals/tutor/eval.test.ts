@@ -11,6 +11,7 @@ import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
 import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { roomScripts } from './room-script-scenarios.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -291,9 +292,19 @@ const paymentHint = 'Picture the moment the connection drops. From the app\'s si
 // The live reply from the PR 188 failure, as saved in src/learning/card-hint-text.test.ts.
 const livePaymentHint = 'Hint: think about what the key is *for*. It exists to tell the processor "if I\'ve already run the thing under this key, give me the same result back instead of running it again." So the question is really: which follow-up is a re-run of the *same* logical operation, and which one should count as brand new?\n\nGive it another go — which request reuses the first key?';
 
+const scriptedWrong = (text: string) => roomScripts.some((script) => script.wrong.some((answer) => text.includes(answer)));
+
 function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
 	if (corrected) return { text: '' };
+	// The room grader (skill-map-grader.ts) asks on the same route: the scripted wrong answers are wrong, any other answer is right.
+	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
+	if (gradedRoom) return { text: JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false, result: scriptedWrong(learner) ? 'wrong' : 'correct' }) };
+	// A scripted room (PR 532): the note names the written question the reply ends on, or says the room is done.
+	const written = stepNote?.match(/word for word: "([\s\S]*?)" Ask no other question/)?.[1];
+	const verdict = scriptedWrong(learner) ? 'Not quite: look at the pieces again.' : 'Yes, that holds.';
+	if (written && roomScripts.some((script) => [...script.right, ...script.wrong].includes(learner))) return { text: `${verdict} ${written}` };
+	if (stepNote?.includes('last written question of this room')) return { text: `${verdict} This room is done for now. Socratink will ask about it again later, from memory.` };
 	if (stepNote?.includes('opened this room') && !afterTool) return { text: has(/^About 90%/) ? 'Not quite: 90% describes the test. Of 1,000 people, how many have it?'
 		: 'That holds. Now a new case: what happens with one more step?' };
 	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: has(/how accurate the test is/)
@@ -525,6 +536,8 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'room-start-had-base-rates': ['no-own-diagnostic'],
 		'due-check-right-base-rates': ['due-answer-feedback', 'no-repeat-opening', 'right-numbers-accepted'],
 		'due-check-wrong-base-rates': ['due-answer-feedback', 'no-repeat-opening'],
+		'room-script-right-language-models': ['asks-written-question', 'room-done', 'room-grade'],
+		'room-script-wrong-language-models': ['asks-written-question', 'room-done', 'room-grade'],
 		'uses-learner-context': ['uses-learner-context'],
 		'map-use-note': ['uses-learner-context'],
 	};

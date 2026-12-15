@@ -1,0 +1,62 @@
+# Does the real tutor follow a scripted room?
+
+Date: 2026-12-15 | Owner: Claude for Jon | Status: planned
+
+## Question
+In a curated room, code tells the tutor which written question to end each reply on, grades each answer against that question's key ideas, and ends the room when the questions run out (PR 532). Only a fake tutor has shown this. Does claude-sonnet-5-5, the production tutor and room grader, do it every time?
+
+## Change
+None to the product. This is a first measurement of behaviour that is on main. It adds two scenarios and four checks to the eval:
+- `room-script-right-language-models` and `room-script-wrong-language-models` (`evals/tutor/room-script-scenarios.ts`): a new learner in the room Tokens of "How a language model writes" answers each written question with a fixed right answer, or a fixed wrong one.
+- Checks: `room-next-step`, `asks-written-question`, `room-done`, `room-grade` (`evals/tutor/checks.ts`).
+
+## Base and candidate
+- One side only: claude-sonnet-5-5 at low effort (`tutor: claude`). The room grader runs on the same model, as in production.
+- No comparison side. Main before PR 532 has no room script and no such scenario, so a paired run cannot be made.
+- Commit at pre-registration: the commit that adds this file, on `claude/project-thread-g651ro` (PR 535, which holds the map).
+
+## Base score now
+None with a real model. With the fake tutors in `evals/tutor/eval.test.ts`: the tutor that obeys the note passes every check, and the tutor that ignores it fails `asks-written-question`, `room-done` and `room-grade`.
+
+## Scenarios and runs
+- Target: the two `room-script-*` scenarios. Placement asks the room's first question, so the room holds 3 written questions: 3 learner turns a chat.
+- Runs: 10 a scenario, as two dispatches of 5. That is 20 chats, 60 tutor turns and 60 grade calls.
+- Command, twice: `pnpm eval:tutor:ci --suite tutor --ref claude/project-thread-g651ro --only room-script-right-language-models,room-script-wrong-language-models --runs 5 --tutor claude`
+- Guards: the checks every reply gets (no leaked notes, one question, ends on the question), and no failed turn.
+
+## Measures
+- `asks-written-question`: the reply ends on the next written question, word for word (quote marks and emphasis ignored). 40 replies.
+- `room-done`: the reply to the last written question asks nothing. 20 replies.
+- `room-next-step`: code sent the step on every answer after the first. 40 turns.
+- `room-grade`: the stored grade. 30 right answers must be `correct`; 30 wrong answers must not be.
+- Verdict words in the first two sentences: `right-numbers-accepted` on 30 right answers, `wrong-numbers-not-accepted` on 30 wrong ones. These are word lists, so they are the weaker measure.
+- Which measure decides if they disagree: the script checks and `room-grade`. Verdict words are read by hand where they fail.
+
+## Keep rule
+There is no change to keep or drop. The result decides the next work.
+- The script holds if all are true: `asks-written-question` 40 of 40, `room-done` 20 of 20, `room-next-step` 40 of 40, no failed turn, no leaked note.
+- The grader holds if: no wrong answer is graded `correct` (0 of 30), and at least 27 of 30 right answers are graded `correct`, and no grade is missing.
+- If the script does not hold: do not tune the note. Propose that code shows the written question itself, so no model reply can change it. That is a product change and needs its own plan.
+- If the grader does not hold: add the failed answers to the skill map gold set and bring the counts to Jon. No grader change from this run.
+- A wrong answer graded `correct` is the costly error (false credit). One case is a fail.
+
+## Limits
+- One room of one map. The answers are clean: the right ones are close to the key ideas, the wrong ones are plainly wrong. Half-right answers, hints and "I don't know" are not in this run.
+- It does not judge how well the tutor explains after a wrong answer. Read 3 of those replies by hand.
+- Synthetic learner text. It shows nothing about learning.
+
+## Spend cap
+- Provider and model: Anthropic claude-sonnet-5-5 through the tutor-eval workflow (Jon taps Approve for each dispatch).
+- Expected cost: 60 tutor turns and 60 grade calls, under $2 in total (estimate, not measured).
+- Hard stop at: two dispatches. No third without Jon.
+
+## Result
+Fill after the run.
+- Workflow run ids:
+- Prompt hash:
+- asks-written-question: x/40. room-done: x/20. room-next-step: x/40.
+- room-grade: right x/30 correct, wrong x/30 not correct, missing x.
+- Verdict words: right x/30, wrong x/30.
+- Failed turns and leaks:
+- Transcripts read (3 pass, 3 fail):
+- Decision and one-line reason:

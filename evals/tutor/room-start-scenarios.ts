@@ -19,7 +19,7 @@ type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
 const placedAt = () => new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
 /** Saves the curated map at the learner's home, records placement answers and links the conversation to a room. */
-async function placeAndBegin(store: SkillMapStore, conversationId: string, topic: string, placement: Placement, roomId: string, at = placedAt()) {
+export async function placeAndBegin(store: SkillMapStore, conversationId: string, topic: string, placement: Placement, roomId: string, at = placedAt()) {
 	const owner = conversationId.slice(0, conversationId.indexOf(':'));
 	const home = curatedHomeId(owner, topic);
 	const curated = curatedAtHome(home);
