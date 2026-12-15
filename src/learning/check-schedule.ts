@@ -15,9 +15,9 @@ const gaps = [24 * hour, 24 * hour, 7 * 24 * hour, 30 * 24 * hour];
 
 type Answer = Pick<Check, 'at' | 'result' | 'aided' | 'seenHelp' | 'kind' | 'response' | 'reasoned'>;
 
-export function nextCheckAt(answers: readonly Answer[]): string | undefined {
+export function nextCheckAt<A extends Answer>(answers: readonly A[], helped?: (answer: A) => boolean): string | undefined {
 	const last = answers.map((answer) => Date.parse(answer.at)).sort((a, b) => a - b).at(-1);
 	if (last === undefined || answers.every((answer) => answer.kind === 'placement')) return undefined;
-	const { rung } = roomRungs(answers, 'fair');
+	const { rung } = roomRungs(answers, 'fair', helped);
 	return new Date(last + gaps[Math.min(rung, gaps.length - 1)]!).toISOString();
 }

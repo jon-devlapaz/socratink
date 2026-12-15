@@ -1,6 +1,6 @@
 import { helpedFor } from './help.ts';
 import { nextCheckAt } from './check-schedule.ts';
-import { deriveMap, latestJudgments, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
+import { deriveMap, helpInForce, latestJudgments, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
  * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
@@ -93,6 +93,7 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 	const derived = deriveMap(map, checks, []);
 	const hereId = here && map.rooms.some((room) => room.id === here) ? here : derived.here;
 	const standing = latestJudgments([...checks].sort((a, b) => a.turn - b.turn));
+	const helped = helpInForce(checks, (roomId) => map.rooms.some((room) => room.id === roomId));
 	const visited = new Set(derived.trail.map((visit) => visit.roomId));
 	const rooms = derived.rooms.map((room): RoomView => {
 		// A room the learner already answered in, or chose to begin in, is no longer fog to them, even if it opened nothing.
@@ -104,17 +105,20 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
 		const answers = standing.filter((check) => check.roomId === room.id);
-		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map(markOf),
-			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers) } : {}),
+		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map((check) => markOf(check, helped(check))),
+			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers, helped) } : {}),
 			...(room.toClear && state !== 'cleared' ? { toClear: room.toClear } : {}) };
 	});
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
 }
 
-export function markOf(check: Check): Mark {
+/** `helped` is the one verdict on help for this answer (`helpInForce`), so a right answer the room's credit does not
+ * count never reads "on your own". A partial or wrong answer keeps its own word unless the help was its own. */
+export function markOf(check: Check, helped: boolean): Mark {
 	if (helpedFor('mark', check)) return 'helped';
-	return check.result === 'correct' ? 'own' : check.result === 'partial' ? 'partly' : 'notYet';
+	if (check.result === 'correct') return helped ? 'helped' : 'own';
+	return check.result === 'partial' ? 'partly' : 'notYet';
 }
 
 export const markWords: Record<Mark, string> = { own: 'on your own', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };

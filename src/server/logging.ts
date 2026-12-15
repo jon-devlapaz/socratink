@@ -4,7 +4,7 @@ import type { FailureDetail, JudgeRecord, TurnRecord } from './durable/contract.
 
 /** Every category the runtime monitor may name. A category is a fixed word, never learner text. */
 export const failureCategories = ['submission_failed', 'submission_recovery', 'request_failed', 'conversation_index_failed',
-	'probe_failed', 'repeated_send', 'tool_text_hidden', 'due_lookup_failed', 'trace_write_failed'] as const;
+	'probe_failed', 'repeated_send', 'tool_text_hidden', 'question_round_hidden', 'due_lookup_failed', 'trace_write_failed'] as const;
 type FailureCategory = typeof failureCategories[number];
 
 /** One error line per failure. It names the hashed session, submission, model and

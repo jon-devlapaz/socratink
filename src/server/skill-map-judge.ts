@@ -43,7 +43,9 @@ const mapAfterAnswers = 4;
 export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 
 export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
-	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void }): Promise<Judged> {
+	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
+	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
+	catchUp?: boolean }): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
@@ -57,6 +59,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
+	if (options.catchUp && !linked) return {};
 	const previousMap = await store.latestMap(home, mapOwners(owner, home));
 	const checks = await store.mapChecks(home, mapOwners(owner, home));
 	const proposal = checks.every((check) => check.kind === 'placement');

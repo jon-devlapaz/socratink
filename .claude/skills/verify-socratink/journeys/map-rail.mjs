@@ -43,9 +43,9 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 		const store = createSqliteSkillMapStore(join(state.appDir, '.cache/socratink/local.db'));
 		const checks = [];
 		const halfDay = 12 * 60 * 60 * 1000;
-		const answer = async (fields) => {
+		const answer = async (fields, turn = 100 + checks.length) => {
 			const made = recordCheck({ kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free', ...fields },
-				{ map, checks, reveals: [], submissionId: `seed-${checks.length}`, callId: `seed-${checks.length}`, turn: 100 + checks.length,
+				{ map, checks, reveals: [], submissionId: `seed-${checks.length}`, callId: `seed-${checks.length}`, turn,
 					// Twelve hours apart, so a room can clear: clearing needs right answers on separate days.
 					at: new Date(Date.now() - (60 - checks.length) * halfDay).toISOString() });
 			assert.equal(made.ok, true, JSON.stringify(made.problems));
@@ -112,7 +112,8 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 			await send(tab, nextAnswer);
 			await waitForReply(tab, { after: nextAnswer });
 			const repliedAt = Date.now();
-			await answer({ roomId: 'call-stack' });
+			// Well past the help and half a day on, so the help no longer reaches this answer and its mark is the learner's own.
+			await answer({ roomId: 'call-stack' }, 200);
 			await tab.waitForFunction((selector) => /on your own/.test(document.querySelector(selector)?.textContent ?? ''),
 				wide ? '.map-rail-news' : '.map-strip-news', { timeout: 15_000 });
 			const nextNewsMs = Date.now() - repliedAt;

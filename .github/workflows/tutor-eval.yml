@@ -4,8 +4,8 @@ name: Tutor eval
 # With suite skill-map-gold it runs the skill map gold set (evals/tutor/skill-map-gold.ts)
 # instead: 3 repeats of every gold item, and `only` and `runs` are not used. With no `compare`,
 # a gold run is compared against the baseline committed at evals/skill-map/baseline/gold.json
-# in this workflow's own checkout, when that file exists. Set `grader` to sol to grade the gold set
-# with the production tutor, Sol (gpt-6.2-sol, OPENAI_API_KEY), as production does; the default,
+# in this workflow's own checkout, when that file exists. Set `grader` to sol (gpt-6.2-sol, OPENAI_API_KEY)
+# or claude (claude-sonnet-5-5, ANTHROPIC_API_KEY, the production grader since 2026-12-15); the default,
 # gateway, keeps runs comparable with the committed baseline. With suite
 # skill-map-early it runs evals/tutor/skill-map-early.ts on Sol through the gateway (about
 # 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used. With suite
@@ -68,9 +68,9 @@ on:
         options: [tutor, haiku]
         default: tutor
       grader:
-        description: Grader model for the skill-map-gold suite. gateway is the default AI Gateway model, which graded the committed baseline; sol is the production grader (gpt-6.2-sol with the OPENAI_API_KEY secret)
+        description: Grader model for the skill-map-gold suite. gateway is the default AI Gateway model, which graded the committed baseline; sol is gpt-6.2-sol with the OPENAI_API_KEY secret; claude is claude-sonnet-5-5 with the ANTHROPIC_API_KEY secret, which grades room answers in production since 2026-12-15
         type: choice
-        options: [gateway, sol]
+        options: [gateway, sol, claude]
         default: gateway
       runs:
         description: Runs per scenario, 1 to 5
@@ -221,8 +221,9 @@ jobs:
         env:
           VERCEL: '1'
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
-          SOCRATINK_TUTOR_MODEL: ${{ inputs.grader == 'sol' && 'gpt-6.2-sol' || '' }}
+          SOCRATINK_TUTOR_MODEL: ${{ inputs.grader == 'sol' && 'gpt-6.2-sol' || inputs.grader == 'claude' && 'claude-sonnet-5-5' || '' }}
           JON_LOCAL_API_KEY: ${{ inputs.grader == 'sol' && secrets.OPENAI_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ inputs.grader == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
         run: node evals/tutor/skill-map-gold.ts --live
 
       - name: Run the gold set on the comparison ref
@@ -231,8 +232,9 @@ jobs:
         env:
           VERCEL: '1'
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
-          SOCRATINK_TUTOR_MODEL: ${{ inputs.grader == 'sol' && 'gpt-6.2-sol' || '' }}
+          SOCRATINK_TUTOR_MODEL: ${{ inputs.grader == 'sol' && 'gpt-6.2-sol' || inputs.grader == 'claude' && 'claude-sonnet-5-5' || '' }}
           JON_LOCAL_API_KEY: ${{ inputs.grader == 'sol' && secrets.OPENAI_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ inputs.grader == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
         run: node evals/tutor/skill-map-gold.ts --live
 
       - name: Run the early map test on the ref under test

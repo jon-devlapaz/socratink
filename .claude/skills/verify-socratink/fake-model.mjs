@@ -24,6 +24,9 @@
 // names it, so a journey can see the note reached the model.
 // A placement grade prompt (src/learning/placement.ts) gets a JSON grade set by the answer's length:
 // under 30 characters wrong, under 80 partial, else correct. It proves the path, not the grading.
+// A room grade prompt (src/learning/skill-map-grader.ts) that names its one room gets a JSON grade for that room:
+// correct on the learner's own, or wrong when the answer says WRONG. It proves that an answer reaches the map, not
+// the grading. A grade prompt that names no room gets no grade, so journeys that seed their own checks keep them.
 // Control it over HTTP on the same port:
 //   POST /control/hold     the next replies pause after their first words
 //   POST /control/release  finish every held reply
@@ -98,7 +101,10 @@ const server = createServer(async (request, response) => {
 		.map((message) => typeof message.content === 'string' ? message.content : (message.content ?? []).map((part) => part.text ?? '').join(' ')).join('\n');
 	const use = system.match(/the learner said where they will use this: "([^"]*)"/)?.[1];
 	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
-	const text = (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
+	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
+	const graded = gradedRoom && JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false,
+		result: /\bWRONG\b/.test(learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1] ?? '') ? 'wrong' : 'correct' });
+	const text = graded ? graded : (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
 		: /\bMIDJSON\b/.test(learner) && !learner.startsWith('Your reply') ? `Close.\n\n${JSON.stringify(mark)} ${markHint}`
 		: /\bLONG\b/.test(learner) ? long : /\bCARDJSON\b/.test(learner) ? cardJson
 		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice
