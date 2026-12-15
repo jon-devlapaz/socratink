@@ -235,7 +235,8 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 
 export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 	if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
-	const database = new DatabaseSync(filename);
+	// Another process can hold the file for a moment (a journey seeds checks while the app writes): wait, do not fail as locked.
+	const database = new DatabaseSync(filename, { timeout: 5000 });
 	database.exec(createSql('INTEGER PRIMARY KEY AUTOINCREMENT'));
 	const owners = (ownerIds: readonly string[]) => ownerIds.map(() => '?').join(', ');
 	return {
