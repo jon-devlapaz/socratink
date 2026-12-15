@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+// Feature: learning-loop. Origin: Jon 2026-12-15, pilot held "until our learning loop e2e is flawless"; the bar is the
+// whole loop start to finish, 10 runs in a row with zero failures (scripts/learning-loop.mjs repeats this file).
+// One new learner on the pilot map, Base rates, acting only through the page:
+//   day 1: Home, the library card, placement (right, wrong, "I don't know yet"), the result, the first room's lesson and
+//   written question, every written question in order until the room says it is done (PR 532), the map page's marks,
+//   answers, "with help" verdict and next check, Your words and Your maps agreeing with the map page.
+//   Failure paths on the way: a grade call that fails once (retried), a grade that fails twice (caught up on the next
+//   answer, PR 531), a send lost to a dropped network and recovered with Reconnect, and a reload while a reply streams.
+//   day 2: the learner's stored answers move two days back (the scheduler reads only stored answer times, so this is
+//   two days passing, without waiting). Home leads with the due room, its check is answered from memory, and the map,
+//   Your words and Your maps count it "on your own" with a later next check.
+// The scripted model grades (fake-model.mjs), so this proves the app, engine, stream and browser, not the tutor's
+// wording or the grader's judgment.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { journey, roomState, waitForReply } from '../learner.mjs';
+
+const curated = JSON.parse(readFileSync(new URL('../../../../src/learning/curated-maps/base-rates.json', import.meta.url), 'utf8'));
+const written = curated.rooms.find((room) => room.room === 'test-accuracy').checks.map((check) => check.prompt);
+const squash = (text) => (text ?? '').replace(/\s+/g, ' ').trim();
+const round = Number(process.env.LOOP_ROUND ?? 0);
+const viewport = round % 2 ? { width: 390, height: 844 } : { width: 1440, height: 1000 };
+
+/** Two days pass for the scheduler: every stored answer of this learner moves back by `days`. */
+function passDays(appDir, owner, days) {
+	const db = new DatabaseSync(join(appDir, '.cache/socratink/local.db'));
+	try {
+		const rows = db.prepare('SELECT seq, at, check_json FROM socratink_checks WHERE owner_user_id = ?').all(owner);
+		const update = db.prepare('UPDATE socratink_checks SET at = ?, check_json = ? WHERE seq = ?');
+		for (const row of rows) {
+			const at = new Date(Date.parse(row.at) - days * 86_400_000).toISOString();
+			update.run(at, JSON.stringify({ ...JSON.parse(row.check_json), at }), row.seq);
+		}
+		return rows.length;
+	} finally { db.close(); }
+}
+
+await journey('learning-loop', async ({ state, learner, model, network, record, shot }) => {
+	if (!model) throw new Error('learning-loop needs the scripted provider.');
+	const tab = await learner.newTab();
+	const serverErrors = [];
+	tab.on('response', (response) => { if (response.status() >= 500) serverErrors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
+	const text = async (locator) => squash(await locator.innerText());
+	const lastReply = () => tab.locator('#active-turn .turn.assistant').last();
+	const sendKey = () => tab.getByRole('button', { name: 'Send message', exact: true });
+	const answer = async (words) => { await tab.locator('#message').fill(words); await sendKey().click(); return waitForReply(tab, { after: words }); };
+	const openMenu = async () => {
+		// Touch-width layouts hide the menu key behind the pull-down handle; a script presses the hidden key.
+		const trigger = tab.locator('#menu-trigger');
+		if (await trigger.isVisible() && (await trigger.boundingBox()).width > 8) await trigger.click();
+		else await trigger.evaluate((node) => node.click());
+		await tab.locator('#menu-dialog').waitFor();
+	};
+	const dialog = tab.locator('#skill-map-dialog');
+	const roomDetails = async () => {
+		await dialog.locator('.skill-map-graph').waitFor();
+		await dialog.locator('.skill-map-graph button', { hasText: /^Test accuracy/ }).first().click();
+		await tab.waitForTimeout(300);
+		// A room with no answer of its own yet shows no Answers or Next check row.
+		const row = async (id) => { const found = dialog.locator(id); return await found.count() ? squash(await found.textContent()) : null; };
+		return { state: squash(await roomState(dialog)), answers: await row('#skill-map-answers'), next: await row('#skill-map-next-check') };
+	};
+	/** The map page from the room's strip or rail, read until `ready` holds: a grade is stored after its reply ends. */
+	const mapUntil = async (ready, label) => {
+		let seen;
+		for (let attempt = 0; attempt < 30; attempt += 1) {
+			await tab.locator('.map-strip:visible, .map-rail:visible').first().click();
+			seen = await roomDetails();
+			if (ready(seen)) return seen;
+			await tab.keyboard.press('Escape');
+			await tab.waitForTimeout(500);
+		}
+		throw new Error(`${label}: the map page never showed it. Last seen: ${JSON.stringify(seen)}`);
+	};
+	const yourWords = async () => {
+		await dialog.locator('#skill-map-journal').scrollIntoViewIfNeeded();
+		await dialog.locator('#skill-map-journal').click();
+		const journal = tab.locator('#journal-dialog');
+		await journal.waitFor();
+		await tab.waitForTimeout(400);
+		const words = await text(journal);
+		await tab.keyboard.press('Escape');
+		await journal.waitFor({ state: 'hidden' });
+		return words;
+	};
+	const yourMaps = async () => {
+		if (!await dialog.isVisible()) await tab.locator('.map-strip:visible, .map-rail:visible').first().click();
+		await dialog.locator('#skill-map-switch').click();
+		await tab.getByRole('button', { name: 'Your maps' }).click();
+		const page = tab.locator('#maps-page');
+		await page.waitFor();
+		await tab.waitForTimeout(400);
+		const shelf = await text(page.locator('.maps-card, article, li', { hasText: 'Base rates' }).first());
+		await tab.keyboard.press('Escape');
+		return shelf;
+	};
+	const startCalls = await model.calls();
+	const answers = [
+		'A 90% hit rate flags 90 percent of the sick, so 45 of 50 sick people; a 10% false-alarm rate flags 20 of 200 healthy people.',
+		'The hit rate is the share of sick people the test catches; the false-alarm rate is the share of healthy people it wrongly flags.',
+		'No. Each rate describes a different group, so a high hit rate says nothing about the false alarms among healthy people.',
+	];
+
+	// Day 1. Home, the pilot map's library card, its preview.
+	const card = tab.locator('.discovery-card:visible', { hasText: /positive test/ });
+	await tab.locator('.discovery-card:visible').first().waitFor();
+	// On a phone the cards are a deck: let each one finish sliding in before reading which is on top.
+	for (let i = 0; i < 10 && await card.count() === 0; i += 1) {
+		await tab.getByRole('button', { name: 'Next card' }).click();
+		await tab.waitForTimeout(600);
+	}
+	await card.click();
+	await tab.getByRole('button', { name: 'Find where I stand' }).click();
+
+	// Placement: right, wrong, "I don't know yet". The scripted grader grades by length.
+	const placement = ['The base rate is 1 in 200, or 0.5 percent: how common the condition is before any test is run.', 'maybe the 90', null];
+	for (const words of placement) {
+		await tab.locator('.discovery-question:not([data-checking])').waitFor();
+		if (words === null) { await tab.getByRole('button', { name: 'I don’t know yet' }).click(); continue; }
+		await tab.locator('#discovery-answer').fill(words);
+		await tab.getByRole('button', { name: 'Send answer' }).click();
+	}
+	const begin = tab.getByRole('button', { name: 'Start with Test accuracy' });
+	await begin.waitFor();
+	const result = await text(tab.locator('.discovery'));
+	await shot(tab, `r${round}-1-result`);
+	record('result', result.slice(0, 200));
+	assert.match(result, /Base rate looks solid\. Test accuracy is new to you\./, 'placement reads right, wrong and new');
+
+	// The room opens on its lesson, then its first unspent written question (placement spent the first).
+	await begin.click();
+	await tab.locator('#room-opening-question').waitFor();
+	const opening = await text(tab.locator('#active-turn'));
+	assert.ok(opening.includes(squash(written[1])), 'the room opens on its next written question');
+	assert.match(opening, /A test has two rates/, 'a room new to the learner opens on its lesson');
+	await shot(tab, `r${round}-2-opening`);
+
+	// Written question 1, and its grade call fails once: the judge makes it again.
+	await model.failGrades(1);
+	const reply1 = squash(await answer(answers[0]));
+	assert.ok(reply1.includes(squash(written[2])), `the reply ends on the room's next written question: ${reply1}`);
+	const afterFirst = await mapUntil((seen) => /^1 with help/.test(seen.answers ?? ''), 'a grade that failed once is retried');
+	record('afterFirst', afterFirst);
+	await tab.keyboard.press('Escape');
+
+	// Written question 2: both grade calls fail, and the network drops as the learner sends.
+	await model.failGrades(2);
+	network.drop();
+	await tab.locator('#message').fill(answers[1]);
+	await sendKey().click();
+	const reconnect = tab.getByRole('button', { name: 'Reconnect' });
+	await reconnect.waitFor({ timeout: 30_000 });
+	await shot(tab, `r${round}-3-lost-send`);
+	network.restore();
+	await reconnect.click();
+	// Words that never arrived go back to the composer; the learner sends them again. Words that did arrive show their reply.
+	await tab.waitForFunction(() => document.querySelector('#message')?.value || document.querySelector('#active-turn .turn.assistant:last-child'));
+	const resent = (await tab.locator('#message').inputValue()) === answers[1];
+	if (resent) await sendKey().click();
+	const reply2 = squash(await waitForReply(tab, { after: answers[1] }));
+	record('lostSend', { resent });
+	assert.ok(reply2.includes(squash(written[3])), `after Reconnect the reply ends on the last written question: ${reply2}`);
+
+	// Written question 3, the last: the page reloads while the reply streams. The ungraded answer before it is caught up.
+	const callsBefore = (await model.calls()).calls;
+	await model.hold();
+	await tab.locator('#message').fill(answers[2]);
+	await sendKey().click();
+	await tab.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
+	await tab.reload();
+	await tab.locator('#message').waitFor();
+	await model.release();
+	const reply3 = squash(await waitForReply(tab, { after: answers[2] }));
+	assert.match(reply3, /This room is done for now/, `the room ends when its written questions run out: ${reply3}`);
+	// Earlier steps fold away above the active turn; their text is still on the page.
+	const transcript = squash(await tab.locator('.active-scroll').textContent());
+	for (const words of answers) assert.equal(transcript.split(words).length - 1, 1, `each answer shows once: ${words.slice(0, 30)}`);
+	await shot(tab, `r${round}-4-room-done`);
+
+	// The map: three answers with help (the lesson came first), none lost or counted twice, next check tomorrow.
+	const day1 = await mapUntil((seen) => /^3 with help/.test(seen.answers ?? ''), 'every room answer reaches the map');
+	record('day1', day1);
+	assert.equal(day1.state, 'You are here');
+	assert.match(day1.answers, /^3 with help/, 'help in the room counts as help');
+	assert.doesNotMatch(day1.answers, /on your own/, 'nothing in a taught room counts as on your own on day 1');
+	assert.match(day1.next, /, without help$/);
+	assert.notEqual(day1.next, 'Now, without help', 'the room is not due on the day it was taught');
+	const calls = await model.calls();
+	record('modelCalls', { calls: calls.calls - startCalls.calls, grades: calls.grades - startCalls.grades, failedGrades: calls.failedGrades - startCalls.failedGrades, afterReload: calls.calls - callsBefore });
+	assert.equal(calls.failedGrades - startCalls.failedGrades, 3, 'three grade calls failed as scripted');
+	await shot(tab, `r${round}-5-map-day1`);
+	const words1 = await yourWords();
+	for (const words of answers) assert.equal(words1.split(words).length - 1, 1, `Your words keeps each answer once: ${words.slice(0, 30)}`);
+	const shelf1 = await yourMaps();
+	record('day1Views', { words: words1.slice(0, 300), shelf: shelf1 });
+	assert.match(shelf1, /Test accuracy/, 'Your maps names the room the map page says you are in');
+
+	// Two days pass.
+	const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
+	const moved = passDays(state.appDir, conversationId.split(':')[0], 2);
+	record('movedAnswers', moved);
+	assert.ok(moved >= 5, `placement and room answers moved back (${moved})`);
+
+	// Day 2. Home leads with the due room; its check is answered from memory.
+	await tab.reload();
+	await tab.locator('#message').waitFor();
+	await openMenu();
+	await tab.getByRole('button', { name: 'New topic' }).click();
+	const confirm = tab.getByRole('button', { name: 'Start new topic' });
+	await tab.waitForTimeout(400);
+	if (await confirm.count() && await confirm.first().isVisible()) await confirm.first().click();
+	const ready = tab.locator('.home-desk-card').first();
+	await ready.waitFor();
+	const readyText = await text(ready);
+	await shot(tab, `r${round}-6-home-due`);
+	record('home', readyText);
+	assert.match(readyText, /Test accuracy/, 'Home leads with the due room');
+	await ready.locator('.ink-key').first().click();
+	await tab.locator('.room-opening-question, #room-opening-question').first().waitFor();
+	const due = 'The hit rate is the share of people with the condition who test positive. The false-alarm rate is the share of healthy people flagged.';
+	await answer(due);
+	const day2 = await mapUntil((seen) => /on your own/.test(seen.answers ?? ''), 'the due check reaches the map');
+	record('day2', day2);
+	assert.match(day2.answers, /^1 on your own/, 'an unaided due check counts on your own');
+	assert.match(day2.answers, /3 with help/, 'day 1 stays as it was');
+	assert.notEqual(day2.state, 'Ready to check', 'an answered check is no longer due');
+	assert.match(day2.next, /, without help$/);
+	assert.notEqual(day2.next, 'Now, without help');
+	await shot(tab, `r${round}-7-map-day2`);
+	const words2 = await yourWords();
+	assert.equal(words2.split(due).length - 1, 1, 'Your words keeps the due answer once');
+	const count = (words, label) => words.split(label).length - 1;
+	assert.deepEqual({ own: count(words2, 'On your own.'), helped: count(words2, 'With help.') }, { own: 1, helped: 3 },
+		'Your words gives each answer the verdict the map counts');
+	const shelf2 = await yourMaps();
+	record('day2Views', { words: words2, shelf: shelf2 });
+	assert.match(shelf2, /Test accuracy|Counting cases/, 'Your maps names a room of this map');
+	assert.deepEqual(serverErrors, [], 'no server errors on the way');
+}, { viewport });
