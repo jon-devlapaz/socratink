@@ -17,6 +17,14 @@ export function choseTryOnceMore(snapshot: Snapshot, text: string): boolean {
 		&& text === formatQuestionnaireAnswers(card, [{ name: card.items[0]!.name, values: ['try-once-more'] }]);
 }
 
+/** The learner pressed See it on the consent card that keeps the last reply back. */
+export function choseSeeIt(snapshot: Snapshot, text: string): boolean {
+	const message = snapshot.messages.at(-1);
+	if (message?.role !== 'assistant') return false;
+	const card = parseQuestionnaireDefinition(message.data?.questionnaire?.at(-1));
+	return card?.kind === 'reveal-consent' && text === formatQuestionnaireAnswers(card, [{ name: card.items[0]!.name, values: ['see-it'] }]);
+}
+
 export function isTryOnceMoreQuestion(text: string): boolean {
 	const question = text.trim().replace(/^\*\*(.+)\*\*$/u, '$1');
 	const body = question.slice(0, -1);

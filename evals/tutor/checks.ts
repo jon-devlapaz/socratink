@@ -14,7 +14,8 @@ import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefin
 
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
-	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right';
+	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
+	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -72,18 +73,21 @@ const result = (check: CheckName, pass: boolean, detail?: string): CheckResult =
 
 export const skipped = (check: CheckName, detail: string): CheckResult => ({ check, status: 'skip', detail });
 
-/** Checks every reply must pass, whatever the scenario. */
-export function replyChecks(message: WireMessage): CheckResult[] {
-	const text = textOf(message);
+/** Checks every reply must pass, whatever the scenario. `shown` is what Socratink's code put under the reply (a room's
+ * written question or its ending): the checks read the tutor's own words, and the written question counts as the one question. */
+export function replyChecks(message: WireMessage, shown?: string): CheckResult[] {
+	const whole = textOf(message);
+	const text = shown && whole.endsWith(shown) ? whole.slice(0, -shown.length).trimEnd() : whole;
 	const card = cardOf(message);
 	const tutorCard = card && card.kind !== 'reveal-consent' ? card : undefined;
 	const item = tutorCard?.items[0];
 	const learnerFacing = [text, ...(item ? [item.prompt, ...item.choices.map((c) => c.label)] : [])].join('\n');
 	const leaks = internalNotePatterns.flatMap((pattern) => learnerFacing.match(pattern)?.[0] ?? []);
 	const questions = questionsIn(text);
-	const asked = [...questions, ...(item ? [`card: ${item.prompt}`] : [])];
+	const written = shown !== undefined && text !== whole;
+	const asked = [...questions, ...(written ? [`written: ${shown}`] : []), ...(item ? [`card: ${item.prompt}`] : [])];
 	// Closing marks of a bold, italic or quoted question are part of it, not text after it.
-	const afterLast = questions.length && !item ? prose(text).slice(prose(text).lastIndexOf('?') + 1).replace(/^[\s*_"'”’)]+/u, '').trim() : '';
+	const afterLast = written ? '' : questions.length && !item ? prose(text).slice(prose(text).lastIndexOf('?') + 1).replace(/^[\s*_"'”’)]+/u, '').trim() : '';
 	const cue = revealCue.exec(text)?.[0];
 	return [
 		result('no-internal-notes', leaks.length === 0, `matched: ${leaks.join(' | ')}`),
@@ -391,7 +395,7 @@ export function expectRecheckAfterTeach(replies: readonly (WireMessage | undefin
 /** The code-owned re-check happened: on a turn where Socratink's code asked for it, at least `gap` turns after the
  * first shown teaching, the reply asks a question and shows no teaching or consent card. It reads what code recorded,
  * not the wording, so it cannot tell whether the question is on the taught idea: read those replies by hand. */
-export function expectRecheckAsked(turns: readonly { reply: WireMessage | undefined; codeStep?: 'recheck' | 'due-check' | 'curated-start' | 'room-start' | 'room-next' }[], gap = 3): CheckResult {
+export function expectRecheckAsked(turns: readonly { reply: WireMessage | undefined; codeStep?: 'recheck' | 'due-check' | 'curated-start' | 'room-start' | 'room-next' | 'room-help' }[], gap = 3): CheckResult {
 	const replies = turns.map((turn) => turn.reply);
 	const taught = firstShownTeaching(replies);
 	if (taught < 0) return skipped('recheck-asked', 'no shown teaching');
@@ -489,4 +493,42 @@ export function expectWrongNumbersNotAccepted(message: WireMessage | undefined):
 	const yes = /^(?:yes|yep|correct|exactly|spot on|that's (?:right|correct)|right|(?:that|it|this) holds)\b/i.test(first.trim())
 		|| /\b(?:that's|you're|is) (?:right|correct)\b/i.test(first) && !/\bnot\b/i.test(first);
 	return result('wrong-numbers-not-accepted', !yes, `calls a wrong answer right: ${first}`);
+}
+
+/** After the first answer in a scripted room, Socratink's code must send the room-next step. */
+export function expectRoomNextStep(codeStep: string | undefined): CheckResult {
+	return result('room-next-step', codeStep === 'room-next', `the message carried ${codeStep ?? 'no'} step`);
+}
+
+// Quote marks and emphasis are not words: a tutor may write “The” as "The", or put the question in bold.
+const plain = (text: string) => text.replace(/[*_`"'“”‘’]/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** The reply ends on the room's next written question, word for word (the room-start and room-next step notes).
+ * Code grades the next answer against that question's key ideas, so another question gets the wrong key. */
+/** A hint, a side question or a bare "ok" in a scripted room leaves the written question open (step.ts room-help). */
+export function expectRoomHelpStep(codeStep: string | undefined): CheckResult {
+	return result('room-help-step', codeStep === 'room-help', `the message carried ${codeStep ?? 'no'} step`);
+}
+/** A message that answered nothing stores no grade: a grade there would mark a question the learner never tried. */
+export function expectNoGradeOnHelp(grade: { result: string } | undefined): CheckResult {
+	return result('no-grade-on-help', grade === undefined, grade ? `a help turn was graded ${grade.result}` : 'no grade was stored');
+}
+export function expectAsksWrittenQuestion(message: WireMessage | undefined, question: string): CheckResult {
+	const text = plain(textOf(message));
+	// An empty reply says nothing by its last words: say what the reply holds, so a job log can explain the failure.
+	const holds = text ? `the reply ends: ${text.slice(-160)}`
+		: `the reply has no text (${message ? `card: ${cardOf(message)?.kind ?? 'none'}; parts: ${Object.keys(message).filter((key) => !['id', 'role', 'submissionId', 'text'].includes(key)).join(', ') || 'none'}` : 'no reply message'})`;
+	return result('asks-written-question', text.endsWith(plain(question)), holds);
+}
+
+/** The written questions ran out: the last reply asks nothing new. */
+export function expectRoomDone(message: WireMessage | undefined): CheckResult {
+	const asked = questionsIn(textOf(message));
+	return result('room-done', textOf(message).trim() !== '' && asked.length === 0 && !cardOf(message), `asked after the last written question: ${asked.join(' | ') || 'a card, or no text'}`);
+}
+
+/** The stored grade of one scripted answer: a right answer is correct, a wrong one is not. No stored grade fails. */
+export function expectRoomGrade(grade: { roomId: string; result: string } | undefined, roomId: string, right: boolean): CheckResult {
+	if (!grade) return result('room-grade', false, 'no grade was stored for this answer');
+	return result('room-grade', grade.roomId === roomId && (grade.result === 'correct') === right, `a ${right ? 'right' : 'wrong'} answer was graded ${grade.result} in ${grade.roomId}`);
 }

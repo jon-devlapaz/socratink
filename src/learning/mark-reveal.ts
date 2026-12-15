@@ -41,7 +41,8 @@ export function markRevealRetryReason(input: {
 // line, so "just tell me if I'm right" does not.
 const answerRequest = /\b(?:(?:just )?(?:tell|give|show) me the (?:full )?answer\b|just tell me(?: it)?(?=[\s.!]*$))/im;
 
-const noIdea = /\b(?:i (?:don'?t|do not) know|idk|no idea|not a clue|(?:i'?ve|i have) never (?:studied|learned|learnt|heard of|seen))\b/i;
+const noIdea = /\b(?:i (?:don['’]?t|do not) know|idk|no idea|not a clue|(?:i['’]?ve|i have) never (?:studied|learned|learnt|heard of|seen))\b/i;
+const hintRequest = /\b(?:hint|clue)\b/i;
 
 /** True when a short message of the learner's own says they have nothing to attempt
  * ("I don't know, I have never studied this"). Teaching then is what they need, so it
@@ -49,6 +50,13 @@ const noIdea = /\b(?:i (?:don'?t|do not) know|idk|no idea|not a clue|(?:i'?ve|i 
 export function saysNoIdea(learnerText: string): boolean {
 	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return false;
 	return learnerText.trim().split(/\s+/).length <= 15 && noIdea.test(learnerText);
+}
+
+/** True when a short message of the learner's own asks for a hint ("Can I get a hint?", the Hint key under a reply).
+ * A long message that holds the word is an attempt. */
+export function asksForHint(learnerText: string): boolean {
+	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return false;
+	return learnerText.trim().split(/\s+/).length <= 8 && hintRequest.test(learnerText);
 }
 
 /** True when the learner's own words ask for the answer, anywhere in the

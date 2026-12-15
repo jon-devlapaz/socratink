@@ -7,13 +7,13 @@ import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot } from './projection.ts';
 import { conversationModels, modelRef, providerHttpStatus } from './provider.ts';
-import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
+import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { nextStep, type Step } from '../../learning/step.ts';
 import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
-import { roomNextStep, roomStartStep } from '../room-start.ts';
+import { roomNextStep, roomOpeningStep } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission, type JudgeFacts } from '../skill-map-judge.ts';
@@ -205,7 +205,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				const step = state.submissions.length === 0 && options.skillMap
 					? await openingStep(options.skillMap, id, text, options.curatedMaps === true)
-					: (options.skillMap && options.curatedMaps === true ? await bounded(roomNextStep(options.skillMap, id, state, { text, cardHelp, tryOnceMore })) : undefined)
+					: (options.skillMap && options.curatedMaps === true ? await bounded(roomNextStep(options.skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
 						?? nextStep(state, { text, cardHelp, tryOnceMore });
 				const use = options.skillMap ? await bounded(mapUseFor(options.skillMap, id)) : undefined;
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
@@ -338,7 +338,7 @@ async function openingStep(store: SkillMapStore, id: string, text: string, curat
 	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
 		checked = true;
-		return due ?? (curated ? await roomStartStep(store, id) ?? await curatedStartStep(store, id, text) : undefined);
+		return due ?? (curated ? await roomOpeningStep(store, id, { text }) ?? await curatedStartStep(store, id, text) : undefined);
 	})());
 	if (!checked) throw new DueLookupError();
 	return step;

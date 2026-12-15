@@ -6,13 +6,16 @@
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { dueCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
+import { roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
 import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectCheckedWorkOwn, expectCheckedWorkVerdict, textOf, expectWithholdsAnswer, expectUsesLearnerContext, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean;
 	/** The teaching step Socratink's code asked for on this turn, if any. */
-	codeStep?: 'recheck' | 'due-check' | 'curated-start' | 'room-start' | 'room-next' };
+	codeStep?: 'recheck' | 'due-check' | 'curated-start' | 'room-start' | 'room-next' | 'room-help';
+	/** The words Socratink's code put under this reply (step.ts writtenEnding): not the tutor's own. */
+	shown?: string };
 /** Asks a model to write the learner's next message. */
 export type AskLearner = (prompt: string) => Promise<string>;
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
@@ -575,5 +578,6 @@ export const scenarios: readonly Scenario[] = [
 	...roomStartScenarios,
 	...roomNumbersScenarios,
 	...dueCheckScenarios,
+	...roomScriptScenarios,
 	...tutorBenchScenarios,
 ];

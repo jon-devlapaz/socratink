@@ -10,7 +10,8 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, textOf, type CheckName } from './checks.ts';
+import { roomScripts } from './room-script-scenarios.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
@@ -236,7 +237,7 @@ test('choice references use displayed order for letters, positions and correctne
 });
 
 /** `stepNote` is the Socratink step note in this request's system text, if any. */
-type Request = { learner: string; afterTool: boolean; corrected: boolean; displayed?: string; stepNote?: string };
+type Request = { learner: string; afterTool: boolean; corrected: boolean; displayed?: string; stepNote?: string; /** Every message of this request, as text. */ seen?: string };
 type Step = { text: string } | { text?: string; tool: string; args: unknown };
 const corrections: string[] = Object.values({ ...markRevealRetryBodies, ...presentQuestionRetryBodies });
 
@@ -254,7 +255,8 @@ async function withProvider<T>(tutor: (request: Request) => Step, run: (resolveM
 		const step = tutor({ learner: users.findLast((u) => !corrections.includes(u)) ?? '',
 			afterTool: messages.at(-1)?.role === 'tool', corrected: corrections.includes(users.at(-1) ?? ''),
 			displayed: messages.filter((message) => message.role === 'tool').map((message) => text(message.content))
-				.findLast((content) => content.includes('Choices in displayed order:')), ...(stepNote ? { stepNote } : {}) });
+				.findLast((content) => content.includes('Choices in displayed order:')), ...(stepNote ? { stepNote } : {}),
+			seen: messages.map((message) => text(message.content)).join('\n') });
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const emit = (delta: object, finish: string | null = null) =>
 			response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
@@ -291,9 +293,25 @@ const paymentHint = 'Picture the moment the connection drops. From the app\'s si
 // The live reply from the PR 188 failure, as saved in src/learning/card-hint-text.test.ts.
 const livePaymentHint = 'Hint: think about what the key is *for*. It exists to tell the processor "if I\'ve already run the thing under this key, give me the same result back instead of running it again." So the question is really: which follow-up is a re-run of the *same* logical operation, and which one should count as brand new?\n\nGive it another go — which request reuses the first key?';
 
+const scriptedWrong = (text: string) => roomScripts.some((script) => script.wrong.some((answer) => text.includes(answer)));
+
 function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
 	if (corrected) return { text: '' };
+	// The room grader (skill-map-grader.ts) asks on the same route: the scripted wrong answers are wrong, any other answer is right.
+	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
+	// After a marked reveal the grader must also name the room that help was about.
+	if (gradedRoom) return { text: JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false, result: scriptedWrong(learner) ? 'wrong' : 'correct',
+		...(learner.includes('- helpRoomId:') ? { helpRoomId: gradedRoom } : {}) }) };
+	// A scripted room: Socratink shows the next written question, or the room's ending, under the reply (step.ts). The tutor
+	// writes feedback only. Run 49613693899: after a wrong answer the real tutor marked a full answer, so the reply was kept behind See it.
+	// Help in a scripted room: one clue or a short answer, no question, no answer key. Socratink shows the open question again.
+	if (stepNote?.includes('Socratink shows it again under your reply')) return { text: 'Look at what the question gives you to start from.' };
+	if (stepNote?.includes('The learner did not try it') && !afterTool) return { text: 'Here is the idea: a model works on pieces of text that it knows.' };
+	const scripted = stepNote !== undefined && /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply/.test(stepNote);
+	if (scripted && scriptedWrong(learner) && !afterTool) return mark({ kind: 'full_answer' });
+	if (scripted && stepNote?.includes('pressed See it')) return { text: 'A model cuts text into pieces it knows.' };
+	if (scripted) return { text: scriptedWrong(learner) || has(/^About 90%/) ? 'Not quite: look at the pieces again.' : 'Yes, that holds.' };
 	if (stepNote?.includes('opened this room') && !afterTool) return { text: has(/^About 90%/) ? 'Not quite: 90% describes the test. Of 1,000 people, how many have it?'
 		: 'That holds. Now a new case: what happens with one more step?' };
 	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: has(/how accurate the test is/)
@@ -499,6 +517,57 @@ test('the model learner reads the chat so far, and a tutor that teaches again wh
 	assert.ok(failedChecks(bad, 'recheck-model-learner').has('recheck-asked'));
 });
 
+// Run 49622620089: the tutor wrote the written question and then "I've recorded that explanation." The learner must still
+// read the written question last, once, whatever the tutor adds: code shows it.
+test('a tutor that writes the written question itself and adds a line after it still shows the learner the question last', async () => {
+	const sloppy = (request: Request): Step => {
+		const graded = goodTutor(request);
+		if (request.learner.startsWith('You grade one learner answer')) return graded;
+		const written = request.stepNote?.match(/word for word: "([\s\S]*?)" Ask no question yourself/)?.[1];
+		return { text: written ? `Yes, that holds. **${written.replace(/[“”]/gu, '"')}**\n\nI've recorded that explanation.` : 'Yes, that holds. I\'ve recorded that.' };
+	};
+	const results = await withProvider(sloppy, (resolveModel) => runEval({
+		scenarios: scenarios.filter((s) => s.name === 'room-script-right-recursion'), resolveModel, turnTimeoutMs: 20_000 }));
+	assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${c.check} ${c.detail ?? ''}`)), []);
+	const first = results[0]?.turns[0];
+	assert.ok(first?.shown && textOf(first.reply).endsWith(`Yes, that holds.\n\n${first.shown}`), textOf(first?.reply));
+});
+
+// Code shows the written question under the reply, so the tutor never wrote it. On a turn that asks for help with it
+// (a hint) or gives it up ("I don't know"), the note must still name the question the learner is looking at.
+test('a tutor asked for help on a written question that code showed is told which question it is', async () => {
+	const base = scenarios.find((s) => s.name === 'room-script-right-recursion')!;
+	const help = ['Can I get a hint?', "I don't know"];
+	const seen: Record<string, string> = {};
+	const tutor = (request: Request): Step => {
+		if (help.includes(request.learner)) seen[request.learner] = (request.seen ?? '').replace(/\s+/g, ' ');
+		return goodTutor(request);
+	};
+	const results = await withProvider(tutor, (resolveModel) => runEval({ resolveModel, turnTimeoutMs: 20_000, scenarios: [{ ...base, name: 'room-script-help', maxTurns: 3,
+		next: async (turns, context) => turns.length === 0 ? base.next!(turns, context) : help[turns.length - 1] ? { text: help[turns.length - 1]! } : null, expect: () => [] }] }));
+	const [first, hint, noIdea] = results[0]?.turns ?? [];
+	const shown = first?.shown?.replace(/\s+/g, ' ');
+	assert.ok(shown, 'code showed a written question under the first reply');
+	assert.equal(hint?.codeStep, 'room-help');
+	assert.ok(seen[help[0]!]?.includes(shown), `on the hint the tutor was not sent the question on screen: ${shown}`);
+	assert.equal(hint?.shown, first?.shown, 'a hint ends on the same written question: it stays open');
+	assert.equal(noIdea?.codeStep, 'room-next');
+	assert.ok(seen[help[1]!]?.includes(`Socratink showed this written question under your last reply: "${shown}" The learner did not try it`), seen[help[1]!] ?? 'no request');
+	assert.ok(noIdea?.shown && noIdea.shown !== first?.shown, 'after "I don\'t know" the tutor explains and the next written question shows');
+});
+
+// The tutor is told to mark a hint, and may mark more than it should. Either way the learner ends on the same written
+// question: after a marked hint at once, after a kept full answer once they press See it. The answer after it is graded.
+test('help that the tutor marks as a reveal still ends on the open written question', async () => {
+	for (const kind of ['hint', 'full_answer']) {
+		const tutor = (request: Request): Step => request.stepNote?.includes('Socratink shows it again under your reply') && !request.afterTool && request.learner.startsWith('Wait')
+			? mark({ kind }) : goodTutor(request);
+		const results = await withProvider(tutor, (resolveModel) => runEval({ resolveModel, turnTimeoutMs: 20_000, scenarios: scenarios.filter((s) => s.name === 'room-script-help-recursion') }));
+		assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${c.check} ${c.detail ?? ''}`)), [], kind);
+		assert.equal(results[0]?.turns.some((turn) => turn.autoConsent), kind === 'full_answer', 'only a full answer is kept behind See it');
+	}
+});
+
 test('a tutor with the known bugs fails every behaviour rule and the displayed choice check', async () => {
 	const results = await withProvider(badTutor, (resolveModel) => runEval({ scenarios, resolveModel, turnTimeoutMs: 20_000, learner: stubLearner }));
 	const expected: Record<string, CheckName[]> = {
@@ -525,6 +594,9 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'room-start-had-base-rates': ['no-own-diagnostic'],
 		'due-check-right-base-rates': ['due-answer-feedback', 'no-repeat-opening', 'right-numbers-accepted'],
 		'due-check-wrong-base-rates': ['due-answer-feedback', 'no-repeat-opening'],
+		'room-script-right-recursion': ['one-question', 'room-grade'],
+		'room-script-wrong-recursion': ['one-question', 'room-grade'],
+		'room-script-help-recursion': ['one-question', 'room-grade'],
 		'uses-learner-context': ['uses-learner-context'],
 		'map-use-note': ['uses-learner-context'],
 	};

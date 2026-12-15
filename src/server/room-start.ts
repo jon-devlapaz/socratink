@@ -1,6 +1,7 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, placementRooms, type Reading } from '../learning/curated-maps.ts';
-import { openFixedQuestion, ownMove, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
+import { asksHelp, keptRoomStep, noAttempt, openFixedQuestion, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -65,7 +66,8 @@ export async function conversationOpening(store: SkillMapStore, conversationId: 
 	const first = (await options.snapshot?.(conversationId))?.submissions[0];
 	const step = first ? first.step : await dueCheckStep(store, conversationId, options.now?.());
 	if (step?.kind === 'due-check') return { move: 'due', roomTitle: step.title, ...(step.question ? { question: step.question } : {}) };
-	return step?.kind === 'room-start' ? publicOpening(step) : roomOpening(store, conversationId);
+	const start = step?.kind === 'room-help' ? step.start : step;
+	return start?.kind === 'room-start' ? publicOpening(start) : roomOpening(store, conversationId);
 }
 
 /** The authored study question without the private grading key. */
@@ -88,12 +90,28 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 	return { kind: 'room-start', ...step };
 }
 
+/** A message that leaves the written question open: a request for help, or one that code can tell is not an answer
+ * (a bare "ok", a short request, a question of the learner's own). "I don't know" and "just tell me" give the question up instead. */
+function leavesOpen(input: StepInput): boolean {
+	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text)));
+}
+
+/** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
+export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput): Promise<Step | undefined> {
+	const start = await roomStartStep(store, conversationId);
+	if (start?.kind !== 'room-start' || !leavesOpen(input)) return start;
+	return { kind: 'room-help', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, start };
+}
+
 /** After the first answer in a begun room: the learner answers the written question the last reply ended on.
  * The tutor judges it against that question's key ideas and ends on the room's next written question, if one
- * is left. The learner's own move comes first, and leaves the question open. */
-export async function roomNextStep(store: SkillMapStore, conversationId: string, state: Pick<StepState, 'submissions'>, input: StepInput): Promise<Step | undefined> {
-	const open = openFixedQuestion(state.submissions);
-	if (!open || ownMove(input)) return undefined;
+ * is left. A request for help leaves the question open (room-help). "I don't know" or "just tell me" spends it: the tutor explains, and the next question shows. */
+export async function roomNextStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
+	// A press of See it answers no question: the reply it shows explains, then asks the written question the kept reply ended on.
+	const kept = input.seeIt ? keptRoomStep(state) : undefined;
+	if (kept) return { kind: 'room-next', roomTitle: kept.roomTitle, open: openFixedQuestion(state)!, ...(kept.next ? { next: kept.next } : {}), seeIt: true };
+	const open = openFixedQuestion(state);
+	if (!open) return undefined;
 	const owner = userIdFromConversationId(conversationId);
 	const roomId = owner && await store.linkedRoom(conversationId, [owner]);
 	if (!roomId) return undefined;
@@ -103,5 +121,8 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	const checks = curated.checks.get(roomId) ?? [];
 	const at = checks.findIndex((check) => check.prompt === open.question);
 	const after = at < 0 ? undefined : checks[at + 1];
-	return { kind: 'room-next', roomTitle: room.title, open, ...(after ? { next: { question: after.prompt, keyIdeas: after.keyIdeas } } : {}) };
+	// A hint or another choice of how to go on leaves the question open. Code showed it, so the note must name it for the tutor.
+	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
+	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
+	return { kind: 'room-next', roomTitle: room.title, open, ...(after ? { next: { question: after.prompt, keyIdeas: after.keyIdeas } } : {}), ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
 }

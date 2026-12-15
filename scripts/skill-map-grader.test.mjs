@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createHash } from 'node:crypto';
-import { draftMap, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
+import { asksOwnQuestion, draftMap, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
 import { steeringPrefix } from '../src/config/chat-message.ts';
@@ -117,6 +117,18 @@ describe('skill map grader', () => {
 	it('skips a message that is not an answer', async () => {
 		const grade = await gradeAnswer(async () => '{"skip": true}', context('Can we do loops instead?'));
 		assert.deepEqual(grade, { ok: true, skipped: true, attempts: 1 });
+	});
+
+	it('code tells a question of the learner\'s own from a guess put as a question', () => {
+		for (const said of ['What is a base case?', 'Wait, what do you mean by odds here? Can you explain that word to me first?',
+			'Sorry, what does "the text so far" mean? Is that my whole chat?', 'How is a token different from a word?', 'hmm why does that matter?', 'Can you give an example?']) {
+			assert.equal(asksOwnQuestion(said), true, said);
+		}
+		for (const said of ['Is it 10%?', '10%?', 'How about the trophy?', 'What about a stack overflow?', 'Why? Because each call keeps a frame.',
+			'The text before it. Is that right?', 'What decides it is the text that comes before.', 'Is it because the odds add to 100%?',
+			'Which word? I think trophy, since it is the thing that is too big?', `${questionnaireAnswerPrefix} b`, `${steeringPrefix} smaller step.`, 'yes', 'no']) {
+			assert.equal(asksOwnQuestion(said), false, said);
+		}
 	});
 
 	it('code skips a plain non-answer before any model call', async () => {
