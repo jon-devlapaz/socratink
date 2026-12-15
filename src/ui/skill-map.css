@@ -33,132 +33,6 @@
 	padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
-/* The title is the switcher's key: the map's name, with a small chevron that turns when the list is open. The name
- * wraps as text, so the chevron follows its last word, and the key lies over the title's padding in the sheet head,
- * so one line is a 44px target. */
-.skill-map-switch {
-	display: inline-block;
-	vertical-align: top;
-	max-width: 100%;
-	margin-block: calc(-1 * var(--sheet-title-pad));
-	padding: var(--sheet-title-pad) 0;
-	border: 0;
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	text-align: start;
-	cursor: pointer;
-}
-
-.skill-map-switch svg {
-	width: 1.1rem;
-	height: 1.1rem;
-	margin-inline-start: 0.35rem;
-	vertical-align: middle;
-	fill: none;
-	stroke: var(--muted);
-	stroke-width: 1.5;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-	transition: rotate 180ms var(--ease-out);
-}
-
-.skill-map-switch[aria-expanded='true'] svg {
-	rotate: 180deg;
-}
-
-.skill-map-switch:focus-visible,
-.skill-map-switch-map:focus-visible {
-	outline: 2px solid var(--ink);
-	outline-offset: 3px;
-	border-radius: var(--radius-sm);
-}
-
-/* The other maps, on their own row under the head: a hairline list, quiet beside the map itself. */
-.skill-map-switcher {
-	flex-basis: 100%;
-	display: flex;
-	flex-direction: column;
-	padding-top: 0.25rem;
-	border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
-	animation: skill-map-switcher-in 180ms var(--ease-out);
-}
-
-.skill-map-switcher > p {
-	padding-block: 0.6rem;
-}
-
-.skill-map-switch-list {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.skill-map-switch-list li + li {
-	border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-.skill-map-switch-map {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 0.25rem 1rem;
-	width: 100%;
-	min-height: 44px;
-	padding: 0.6rem 0;
-	border: 0;
-	background: transparent;
-	color: var(--ink);
-	font: inherit;
-	text-align: start;
-	cursor: pointer;
-}
-
-.skill-map-switch-name {
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-.skill-map-switch-map .skill-map-quiet {
-	font-size: 0.875rem;
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.skill-map-switch:hover svg {
-		stroke: var(--ink);
-	}
-
-	.skill-map-switch-map:hover .skill-map-switch-name {
-		text-decoration: underline;
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.25em;
-	}
-}
-
-@keyframes skill-map-switcher-in {
-	from {
-		opacity: 0;
-		translate: 0 -4px;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.skill-map-switcher {
-		animation-name: skill-map-switcher-fade;
-	}
-
-	.skill-map-switch svg {
-		transition: none;
-	}
-}
-
-@keyframes skill-map-switcher-fade {
-	from {
-		opacity: 0;
-	}
-}
-
 .skill-map-note,
 .skill-map-quiet {
 	margin: 0;
@@ -201,14 +75,76 @@
 	}
 }
 
+/* The map's card (map cards build, 2026-12-14): the card the learner picked on Home (discovery-cards.css), held
+ * straight. The same face, edge and lift; its head gives the field and size over an ink rule; its question sits on
+ * ruled lines. The card sets the map's face, so doors, the paper behind names and the stones all match it. */
+.skill-map-card {
+	--map-face: var(--card-face);
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 1rem 1rem 0.875rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border-radius: var(--radius-sm);
+	background: var(--map-face);
+	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 14px 28px -14px color-mix(in srgb, black 22%, transparent);
+}
+
+.skill-map-band {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 1rem;
+	margin: 0;
+	padding-bottom: 0.625rem;
+	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.skill-map-field {
+	min-width: 0;
+	color: var(--muted);
+	font-size: 0.6875rem;
+	font-weight: 500;
+	line-height: 1.4;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+}
+
+.skill-map-size {
+	flex: none;
+	color: var(--quiet);
+	font-size: 0.75rem;
+}
+
+/* One rule under each line of type, as on the Home card, a size down: the drawing is this card's subject. */
+.skill-map-question {
+	--rule-step: 1.625rem;
+	margin: 0.625rem 0 0;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
+	font: 400 1.125rem / var(--rule-step) var(--font-serif);
+	letter-spacing: -0.005em;
+	text-wrap: balance;
+}
+
+.skill-map-card > .skill-map-note {
+	font-size: 0.85rem;
+}
+
+/* The drawing reaches 8px into the card's margin, so names in a crowded row keep their letters; they stay clear of
+ * the card's edge by the 3px of paper each name keeps. */
+.skill-map-card > .skill-map-graph {
+	margin-inline: -0.5rem;
+}
+
 /* The map (map cards build, 2026-12-14): rows from the goal down, each as tall as its tallest name, with a strip
  * between rows where doors turn. Rooms place themselves in shares of the map's width (cqw), so no name reaches into
  * another room's share; the doors are drawn after layout from where the rooms landed (skill-map.tsx). */
 .skill-map-graph {
-	--map-face: var(--paper);
 	position: relative;
 	flex: none;
-	margin-block: 1.5rem 0.5rem;
+	margin-block: 1.25rem 0.75rem;
 	container-type: inline-size;
 }
 
@@ -342,36 +278,14 @@
 	height: 28px;
 	border-radius: 50%;
 	border: 1.5px dashed color-mix(in srgb, var(--ink) 50%, transparent);
-	background: var(--paper);
+	background: var(--map-face, var(--paper));
 	transition: transform 160ms var(--press);
 }
 
-/* Press: a room's mark goes down a little, fast, and comes back over its 160ms. The title's switch and the other
- * maps' rows take the held wash of a native list cell (discovery.css), at once, fading over 150ms on release; the
- * title has no edge, so its wash reaches half a rem past its words. */
+/* Press: a room's mark goes down a little, fast, and comes back over its 160ms. */
 .skill-map-node-button:active .skill-map-node {
 	transform: scale(0.95);
 	transition-duration: 100ms;
-}
-
-.skill-map-switch,
-.skill-map-switch-map {
-	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
-}
-
-.skill-map-switch {
-	border-radius: var(--radius-sm);
-	box-shadow: 0 0 0 0.5rem transparent;
-}
-
-.skill-map-switch:active,
-.skill-map-switch-map:active {
-	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
-	transition-duration: 0ms;
-}
-
-.skill-map-switch:active {
-	box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
 /* The chosen room: a 2px ink rule under its name (DESIGN.md), so the second ring stays the due mark alone. */
@@ -459,7 +373,7 @@
 	position: absolute;
 	top: -5px;
 	right: -5px;
-	box-shadow: 0 0 0 2px var(--paper);
+	box-shadow: 0 0 0 2px var(--map-face, var(--paper));
 }
 
 .skill-map-label {
@@ -535,7 +449,7 @@
 /* A room due for a check: the map's one call to come back. A second ring (shape, not colour alone)
  * and its words under the name. Teal marks only what the learner must find, as on the brand dot. */
 [data-due] .skill-map-node {
-	box-shadow: 0 0 0 2.5px var(--paper), 0 0 0 4px var(--accent);
+	box-shadow: 0 0 0 2.5px var(--map-face, var(--paper)), 0 0 0 4px var(--accent);
 }
 
 .skill-map-due {
@@ -544,7 +458,7 @@
 }
 
 .skill-map-legend [data-due] .skill-map-node {
-	box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--accent);
+	box-shadow: 0 0 0 2px var(--map-face, var(--paper)), 0 0 0 3.5px var(--accent);
 }
 
 /* The room in play follows the drawing; its key is pinned at the foot of the screen (2026-12-14). */
@@ -821,7 +735,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5rem 1.1rem;
-	margin: 0 0 0.5rem;
+	margin: 0 0 0.75rem;
 	padding: 0;
 	list-style: none;
 	color: var(--muted);

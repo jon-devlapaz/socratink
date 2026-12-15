@@ -36,7 +36,9 @@ async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, 
 	const patches = [];
 	const posts = [];
 	const linked = new Map();
-	const view = () => shape({ ...mapView(source.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x' });
+	// As the map route sends a library map: its course, and the Home card's field and question.
+	const view = () => shape({ ...mapView(source.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x',
+		field: source.field, hook: source.hook });
 	await context.route('**/*', async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());
@@ -118,6 +120,39 @@ test('the map page opens on the map the rail already holds, without waiting for 
 	await expect.poll(() => asked, { message: 'the page still reads the map again' }).toBeGreaterThan(0);
 	await expect.poll(() => answered >= asked, { timeout: 8000 }).toBe(true);
 	await expect(page.locator('#skill-map-dialog .skill-map-graph')).toBeVisible();
+});
+
+// Map cards build, step 4 (2026-12-14): the map page is the card the learner picked on Home. A head gives the map's
+// field and size over a rule, as the Home card does, and the map's question sits on ruled lines over the drawing, with
+// the legend and the map's course on the same card. A map Socratink drafted has no field or question: its head gives
+// the size alone. Failure cases: the page opens on a bare drawing that no longer reads as the card it came from; the
+// question pushes the drawing under the pinned key on a short phone.
+test('the map page is the map\'s card: field and size head it, and its question sits over the drawing', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 390, height: 659 } });
+	await openMap(page);
+	const card = page.locator('#skill-map-dialog .skill-map-card');
+	await expect(card.locator('.skill-map-band > *')).toHaveText(['Computer science', '7 rooms']);
+	await expect(card.locator('.skill-map-question')).toHaveText(recursion.hook);
+	assert.match(await card.locator('.skill-map-question').evaluate((p) => getComputedStyle(p).backgroundImage), /linear-gradient/, 'the question sits on ruled lines');
+	await expect(card.locator('.skill-map-legend')).toBeVisible();
+	await expect(card.locator('.skill-map-note')).toHaveText('Rooms from Harvard CS50x. They open as you answer.');
+	const at = await page.locator('#skill-map-dialog').evaluate((dialog) => Object.fromEntries(['.skill-map-band', '.skill-map-question', '.skill-map-graph', '.skill-map-bar']
+		.map((selector) => [selector.slice(11), dialog.querySelector(selector).getBoundingClientRect().toJSON()])));
+	assert.ok(at.band.bottom <= at.question.top && at.question.bottom <= at.graph.top, 'head, question, then the drawing');
+	assert.ok(at.graph.bottom <= at.bar.top, `the whole drawing shows above the pinned key (drawing ends at ${at.graph.bottom}, key at ${at.bar.top})`);
+	// The map's status line follows its card.
+	assert.ok(await page.locator('#skill-map-summary').evaluate((summary) => Boolean(summary.compareDocumentPosition(document.querySelector('.skill-map-card')) & Node.DOCUMENT_POSITION_PRECEDING)),
+		'the status line comes after the card');
+});
+
+test('a map Socratink drafted wears the same card, headed by its size alone', async (t) => {
+	const { page } = await openApp(t, { shape: ({ field, hook, course, ...view }) => view });
+	await openMap(page);
+	const card = page.locator('#skill-map-dialog .skill-map-card');
+	await expect(card.locator('.skill-map-band > *')).toHaveText(['7 rooms']);
+	await expect(card.locator('.skill-map-question')).toHaveCount(0);
+	await expect(card.locator('.skill-map-graph')).toBeVisible();
+	await expect(card.locator('.skill-map-note')).toHaveText('Socratink’s plan, drawn from your first answers. It changes as you learn.');
 });
 
 test('the map page renames and archives its own map, and Archive can be taken back', async (t) => {

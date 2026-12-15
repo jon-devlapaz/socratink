@@ -179,7 +179,7 @@ test('GET :id/map returns null with judging off or before a map, and the view af
 		assert.equal(room(view, 'base-case').here, true);
 		assert.equal(room(view, 'trace-tree').title, undefined);
 		assert.equal(mapTitle(view), 'Write a recursion', 'a map the tutor drew, never renamed, keeps its goal room\'s name');
-		assert.equal(view.course, undefined);
+		assert.deepEqual([view.course, view.field, view.hook], [undefined, undefined, undefined], 'a drafted map has no course, field or question');
 	} finally {
 		await store.close();
 	}
@@ -285,6 +285,8 @@ test('a conversation begun at a room of a curated map is in that room until it h
 		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack'], 'the map\'s own conversation is unchanged');
 		// The map page carries the shelf's name: the library topic, then the learner's own (My maps dogfood, 2026-12-08).
 		assert.deepEqual([mapTitle(await get(begun)), (await get(begun)).course], ['Recursion', 'Harvard CS50x']);
+		// And the Home card's head and question, so the map page is the card the learner picked (map cards build, 2026-12-14).
+		assert.deepEqual([(await get(begun)).field, (await get(begun)).hook], ['Computer science', 'How can a function solve a problem by calling itself?']);
 		// Both conversations name the map's own id, so the map page can rename or archive the map from either.
 		assert.deepEqual([(await get(begun)).id, (await get(home)).id], [home, home]);
 		await store.saveMapName(home, { title: 'Recursion for my exam', archived: false });

@@ -41,6 +41,9 @@ export type MapView = {
 	title?: string;
 	/** The course a library map follows (set by the map route). */
 	course?: string;
+	/** A library map's broad field and question, as its Home card prints them (set by the map route). */
+	field?: string;
+	hook?: string;
 	targetLevel: 4 | 5;
 	clearedCount: number;
 	rooms: RoomView[];

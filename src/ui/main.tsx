@@ -12,6 +12,7 @@ import './settings.css';
 import './history.css';
 import './your-maps.css';
 import './skill-map.css';
+import './map-switcher.css';
 import './journal.css';
 import './map-rail.css';
 import './discovery.css';

@@ -70,11 +70,12 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const here = home === id ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
 		const owners = mapOwners(owner, home);
 		// The page carries the name the shelf shows: the learner's own, else the library topic (My maps dogfood, 2026-12-08),
-		// and the map's own id, so the page can rename or archive it.
+		// and the map's own id, so the page can rename or archive it. A library map also carries its Home card's field and
+		// question, so the page is the card the learner picked (map cards build, 2026-12-14).
 		const [checks, name] = await Promise.all([store.mapChecks(home, owners), store.mapName(home, owners)]);
 		const library = curatedAtHome(home);
 		const title = name?.title ?? library?.topic;
-		return c.json({ map: { ...mapView(map, checks, here), id: home, ...(title && { title }), ...(library && { course: library.course }) } });
+		return c.json({ map: { ...mapView(map, checks, here), id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }) } });
 	});
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
 	// `use`, optional, is where the learner said they will use the map: kept on the map for every room's tutor.

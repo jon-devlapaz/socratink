@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
+import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, roomCount, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
@@ -124,24 +124,35 @@ function SkillMapPage({ conversationId, offeredRoomId, known, onClose, onMaps, o
 					</>
 				)}
 			</div>
-			<DialogDescription className="skill-map-note" id="skill-map-summary">
-				{map ? mapSummary(map, Date.now()) : state.kind === 'none'
-					? 'Your map appears after Socratink learns where you stand.'
-					: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading your map…'}
-			</DialogDescription>
+			{!map && (
+				<DialogDescription className="skill-map-note" id="skill-map-summary">
+					{state.kind === 'none' ? 'Your map appears after Socratink learns where you stand.'
+						: state.kind === 'error' ? 'The map could not load. Check your connection and try again.' : 'Loading your map…'}
+				</DialogDescription>
+			)}
 			{state.kind === 'error' && (
 				<Button type="button" variant="secondary" className="skill-map-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
 					Try again
 				</Button>
 			)}
+			{/* The map's card (map cards build, 2026-12-14): the card the learner picked on Home, with its head (field and
+			 * size over a rule) and its question on ruled lines over the drawing. The map's status line follows it. */}
 			{map && (
 				<>
-					<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
-					<Legend map={map} />
-					<p className="skill-map-note">{map.course
-						? `Rooms from ${map.course}. They open as you answer.`
-						: 'Socratink’s plan, drawn from your first answers. It changes as you learn.'}</p>
+					<div className="skill-map-card">
+						<p className="skill-map-band">
+							{map.field && <span className="skill-map-field">{map.field}</span>}
+							<span className="skill-map-size">{roomCount(map.rooms.length)}</span>
+						</p>
+						{map.hook && <p className="skill-map-question">{map.hook}</p>}
+						<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
+						<Legend map={map} />
+						<p className="skill-map-note">{map.course
+							? `Rooms from ${map.course}. They open as you answer.`
+							: 'Socratink’s plan, drawn from your first answers. It changes as you learn.'}</p>
+					</div>
+					<DialogDescription className="skill-map-note" id="skill-map-summary">{mapSummary(map, Date.now())}</DialogDescription>
 				</>
 			)}
 			{/* The drawing leads (map cards build, 2026-12-14), the room's facts follow it, and the room's key stays
