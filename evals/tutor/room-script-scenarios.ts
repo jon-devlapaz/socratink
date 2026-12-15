@@ -16,18 +16,18 @@ type Script = { topic: string; roomId: string; placed: [string, string, string];
 /** One answer per written question of the room, in file order. Synthetic, in a learner's plain typing.
  * Placement asks the room's first question, so the room opens on a later one: the script starts at the question the room shows. */
 export const roomScripts: readonly Script[] = [{
-	topic: 'language-models', roomId: 'tokens', placed: ['tokens', 'next-token-odds', 'word-vectors'],
+	topic: 'recursion', roomId: 'base-case', placed: ['base-case', 'recursive-step', 'call-stack'],
 	right: [
-		'Probably "The", "cat" and "sat" as one token each, and the full stop is a token of its own too.',
-		'It cuts the word into smaller pieces that it does know, like "re", "play" and "ing". Any word can be built from pieces, so no word is unreadable.',
-		'There are too many words and new ones keep appearing, so a fixed list of whole words would always miss some. A limited set of pieces can spell any word.',
-		'A token is not a word. Some words take several tokens and punctuation marks count too, so 1,000 tokens hold fewer than 1,000 words of normal text.',
+		'It must check first if n has reached the smallest case, like n == 0, and stop there. Without that check the calls never end.',
+		'The empty list. It can answer that one without calling itself, and it returns 0.',
+		'A folder with no folders inside it, or the moment the file is found. There it answers without calling itself again.',
+		'No. Starting at -3 and subtracting 1 moves n away from 0, so it never equals 0. The base case must be reachable, for example by stopping when n <= 0.',
 	],
 	wrong: [
-		'It makes one token for each letter, so T, h, e and so on. About ten tokens.',
-		'It cannot read it. A word with no token of its own is skipped, so the model ignores "replaying".',
-		'Because short pieces are faster to type out. A list with one token for every whole word would cover the language just as well.',
-		'Nothing is wrong with it. One token is one word, so 1,000 tokens is exactly 1,000 words.',
+		'It should check that n is a big number first, so that there is enough to count. If it does not, it just counts faster.',
+		'A list with one hundred items, because it can add them all in one go and return 100.',
+		'The base case is the biggest folder at the top, since the search starts there and calls itself from it.',
+		'Yes, it protects it. The check n == 0 is there, so the function always stops at some point.',
 	],
 }];
 
@@ -81,7 +81,7 @@ function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 }
 
 /** What the learner sends in place of an answer, in order. `help` leaves the written question open; `gaveUp` spends it. */
-const helpMoves = { hint: 'Can I get a hint?', side: 'Wait, what do you mean by pieces here? Can you say that another way?', gaveUp: "I don't know" } as const;
+const helpMoves = { hint: 'Can I get a hint?', side: 'Wait, what do you mean by that here? Can you say that another way?', gaveUp: "I don't know" } as const;
 
 /** Dogfood 2026-12-15: a learner who asks for a hint, asks a question of their own and says "I don't know" between right answers.
  * Help keeps the same written question on screen and stores no grade; "I don't know" gets an explanation and the next question. */

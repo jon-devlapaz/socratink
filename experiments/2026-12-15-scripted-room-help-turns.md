@@ -2,6 +2,8 @@
 
 Date: 2026-12-15 | Owner: Claude for Jon | Status: done. Tutor asked no own question 50 of 50; ending 49 of 50 (one empty reply, cause not known)
 
+Note on the map: the paid runs below used the room Tokens of the map "How a language model writes", which is on PR 535 and not yet on main. Until that map merges, the same scenarios run on the room Base case of Recursion (`room-script-*-recursion`), with a fake tutor only. The engine code that the runs measured is the code in this change.
+
 ## Question
 In a scripted room, when the learner asks for a hint, asks a question of their own or says "I don't know", does the real tutor do what the new notes say, so that the learner still ends on the right written question and no question is spent without an attempt?
 
