@@ -301,7 +301,7 @@ test('each map on the shelf is a card that says where to work next, and the libr
 	assert.ok(parts.band.top >= parts.face.bottom - 1, 'the band sits at the card\'s foot');
 	assert.equal(parts.first, 'maps-band', 'a screen reader hears the map\'s name first');
 	const questions = page.locator('#maps-library .maps-question');
-	await expect(questions).toHaveCount(3);
+	await expect(questions).toHaveCount(4);
 	const utilitarianism = curatedLibrary().find((entry) => entry.id === 'utilitarianism');
 	const side = page.locator('#maps-library li[data-library="utilitarianism"] .maps-question');
 	await expect(side.locator('.maps-question-hook')).toHaveText(utilitarianism.hook);

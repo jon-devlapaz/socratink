@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Feature: learning-loop. Origin: Jon 2026-12-15, pilot held "until our learning loop e2e is flawless"; the bar is the
 // whole loop start to finish, 10 runs in a row with zero failures (scripts/learning-loop.mjs repeats this file).
-// One new learner on the pilot map, Base rates, acting only through the page:
+// One new learner on a library map (the pilot map, Base rates, unless LOOP_MAP names another), acting only through the page:
 //   day 1: Home, the library card, placement (right, wrong, "I don't know yet"), the result, the first room's lesson and
 //   written question, every written question in order until the room says it is done (PR 532), the map page's marks,
 //   answers, "with help" verdict and next check, Your words and Your maps agreeing with the map page.
@@ -18,8 +18,39 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { journey, roomState, waitForReply } from '../learner.mjs';
 
-const curated = JSON.parse(readFileSync(new URL('../../../../src/learning/curated-maps/base-rates.json', import.meta.url), 'utf8'));
-const written = curated.rooms.find((room) => room.room === 'test-accuracy').checks.map((check) => check.prompt);
+// The loop runs on one library map, named by LOOP_MAP (default: the pilot map). Per map: the words on its Home card, a
+// right first placement answer (the scripted grader grades by length), and answers for the room placement leaves the
+// learner in, which is the map's second room. Room names and the lesson come from the map's file.
+const maps = {
+	'base-rates': {
+		card: /positive test/,
+		placed: 'The base rate is 1 in 200, or 0.5 percent: how common the condition is before any test is run.',
+		answers: [
+			'A 90% hit rate flags 90 percent of the sick, so 45 of 50 sick people; a 10% false-alarm rate flags 20 of 200 healthy people.',
+			'The hit rate is the share of sick people the test catches; the false-alarm rate is the share of healthy people it wrongly flags.',
+			'No. Each rate describes a different group, so a high hit rate says nothing about the false alarms among healthy people.',
+		],
+		due: 'The hit rate is the share of people with the condition who test positive. The false-alarm rate is the share of healthy people flagged.',
+	},
+	'language-models': {
+		card: /chatbot doing/,
+		placed: 'It makes a token for The, a token for cat, a token for sat, and the full stop is one more token of its own.',
+		answers: [
+			'The other tokens share the 10 percent that is left, because the odds over every possible next token add up to 100 percent.',
+			'The text that comes before the token decides its odds, so the same token gets different odds after a different text.',
+			'It gives back odds for the next token given the text so far. It does not look up a stored sentence and return it.',
+		],
+		due: 'The model gives back odds for every possible next token, so a fitting word like sugar gets high odds and others get low odds.',
+	},
+};
+const mapId = process.env.LOOP_MAP || 'base-rates';
+const plan = maps[mapId];
+if (!plan) throw new Error(`learning-loop knows no map "${mapId}". Known: ${Object.keys(maps).join(', ')}.`);
+const curated = JSON.parse(readFileSync(new URL(`../../../../src/learning/curated-maps/${mapId}.json`, import.meta.url), 'utf8'));
+const [solid, room, third] = curated.map.rooms;
+const { lesson, checks } = curated.rooms.find((entry) => entry.room === room.id);
+const written = checks.map((check) => check.prompt);
+const escaped = (words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const squash = (text) => (text ?? '').replace(/\s+/g, ' ').trim();
 const round = Number(process.env.LOOP_ROUND ?? 0);
 const viewport = round % 2 ? { width: 390, height: 844 } : { width: 1440, height: 1000 };
@@ -57,7 +88,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	const dialog = tab.locator('#skill-map-dialog');
 	const roomDetails = async () => {
 		await dialog.locator('.skill-map-graph').waitFor();
-		await dialog.locator('.skill-map-graph button', { hasText: /^Test accuracy/ }).first().click();
+		await dialog.locator('.skill-map-graph button', { hasText: new RegExp(`^${escaped(room.title)}`) }).first().click();
 		await tab.waitForTimeout(300);
 		// A room with no answer of its own yet shows no Answers or Next check row.
 		const row = async (id) => { const found = dialog.locator(id); return await found.count() ? squash(await found.textContent()) : null; };
@@ -93,19 +124,15 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 		const page = tab.locator('#maps-page');
 		await page.waitFor();
 		await tab.waitForTimeout(400);
-		const shelf = await text(page.locator('.maps-card, article, li', { hasText: 'Base rates' }).first());
+		const shelf = await text(page.locator('.maps-card, article, li', { hasText: curated.topic.split(' ').slice(0, 2).join(' ') }).first());
 		await tab.keyboard.press('Escape');
 		return shelf;
 	};
 	const startCalls = await model.calls();
-	const answers = [
-		'A 90% hit rate flags 90 percent of the sick, so 45 of 50 sick people; a 10% false-alarm rate flags 20 of 200 healthy people.',
-		'The hit rate is the share of sick people the test catches; the false-alarm rate is the share of healthy people it wrongly flags.',
-		'No. Each rate describes a different group, so a high hit rate says nothing about the false alarms among healthy people.',
-	];
+	const { answers } = plan;
 
 	// Day 1. Home, the pilot map's library card, its preview.
-	const card = tab.locator('.discovery-card:visible', { hasText: /positive test/ });
+	const card = tab.locator('.discovery-card:visible', { hasText: plan.card });
 	await tab.locator('.discovery-card:visible').first().waitFor();
 	// On a phone the cards are a deck: let each one finish sliding in before reading which is on top.
 	for (let i = 0; i < 10 && await card.count() === 0; i += 1) {
@@ -116,26 +143,26 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	await tab.getByRole('button', { name: 'Find where I stand' }).click();
 
 	// Placement: right, wrong, "I don't know yet". The scripted grader grades by length.
-	const placement = ['The base rate is 1 in 200, or 0.5 percent: how common the condition is before any test is run.', 'maybe the 90', null];
+	const placement = [plan.placed, 'maybe the 90', null];
 	for (const words of placement) {
 		await tab.locator('.discovery-question:not([data-checking])').waitFor();
 		if (words === null) { await tab.getByRole('button', { name: 'I don’t know yet' }).click(); continue; }
 		await tab.locator('#discovery-answer').fill(words);
 		await tab.getByRole('button', { name: 'Send answer' }).click();
 	}
-	const begin = tab.getByRole('button', { name: 'Start with Test accuracy' });
+	const begin = tab.getByRole('button', { name: `Start with ${room.title}` });
 	await begin.waitFor();
 	const result = await text(tab.locator('.discovery'));
 	await shot(tab, `r${round}-1-result`);
 	record('result', result.slice(0, 200));
-	assert.match(result, /Base rate looks solid\. Test accuracy is new to you\./, 'placement reads right, wrong and new');
+	assert.ok(result.includes(`${solid.title} looks solid. ${room.title} is new to you.`), `placement reads right, wrong and new: ${result}`);
 
 	// The room opens on its lesson, then its first unspent written question (placement spent the first).
 	await begin.click();
 	await tab.locator('#room-opening-question').waitFor();
 	const opening = await text(tab.locator('#active-turn'));
 	assert.ok(opening.includes(squash(written[1])), 'the room opens on its next written question');
-	assert.match(opening, /A test has two rates/, 'a room new to the learner opens on its lesson');
+	assert.ok(opening.includes(squash(lesson).slice(0, 40)), 'a room new to the learner opens on its lesson');
 	await shot(tab, `r${round}-2-opening`);
 
 	// Written question 1, and its grade call fails once: the judge makes it again.
@@ -196,7 +223,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	for (const words of answers) assert.equal(words1.split(words).length - 1, 1, `Your words keeps each answer once: ${words.slice(0, 30)}`);
 	const shelf1 = await yourMaps();
 	record('day1Views', { words: words1.slice(0, 300), shelf: shelf1 });
-	assert.match(shelf1, /Test accuracy/, 'Your maps names the room the map page says you are in');
+	assert.ok(shelf1.includes(room.title), 'Your maps names the room the map page says you are in');
 
 	// Two days pass.
 	const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
@@ -217,10 +244,10 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	const readyText = await text(ready);
 	await shot(tab, `r${round}-6-home-due`);
 	record('home', readyText);
-	assert.match(readyText, /Test accuracy/, 'Home leads with the due room');
+	assert.ok(readyText.includes(room.title), 'Home leads with the due room');
 	await ready.locator('.ink-key').first().click();
 	await tab.locator('.room-opening-question, #room-opening-question').first().waitFor();
-	const due = 'The hit rate is the share of people with the condition who test positive. The false-alarm rate is the share of healthy people flagged.';
+	const { due } = plan;
 	await answer(due);
 	const day2 = await mapUntil((seen) => /on your own/.test(seen.answers ?? ''), 'the due check reaches the map');
 	record('day2', day2);
@@ -237,6 +264,6 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 		'Your words gives each answer the verdict the map counts');
 	const shelf2 = await yourMaps();
 	record('day2Views', { words: words2, shelf: shelf2 });
-	assert.match(shelf2, /Test accuracy|Counting cases/, 'Your maps names a room of this map');
+	assert.ok(shelf2.includes(room.title) || shelf2.includes(third.title), 'Your maps names a room of this map');
 	assert.deepEqual(serverErrors, [], 'no server errors on the way');
 }, { viewport });

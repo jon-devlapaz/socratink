@@ -185,7 +185,7 @@ if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 			'gateway (the real hosted tutor: PAID, ask Jon before every run; --paid records that you asked).',
 			'In a cloud container set CHROME_PATH=/opt/pw-browsers/chromium for the journeys.',
 			'`pnpm journeys` launches an app, runs every journey below except production-guest, and stops it. CI runs it on every pull request.',
-			'`pnpm loop [k]` runs learning-loop.mjs, the whole learning loop with its failure paths, k times in a row (default 10) and reports pass^k.',
+			'`pnpm loop [k] [map]` runs learning-loop.mjs, the whole learning loop with its failure paths, on one library map (default base-rates), k times in a row (default 10) and reports pass^k.',
 			'',
 			'Journeys (each file starts with what it proves) print PASS or FAIL and save screenshots and result.json under .cache/verify-socratink/evidence/:',
 			...journeys,

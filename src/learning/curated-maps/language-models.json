@@ -1,0 +1,423 @@
+{
+  "topic": "How a language model writes",
+  "hook": "What is a chatbot doing when it answers you?",
+  "aliases": [
+    "llm",
+    "llms",
+    "large language model",
+    "large language models",
+    "language model",
+    "language models",
+    "chatbot",
+    "chatbots",
+    "transformer",
+    "transformers",
+    "gpt"
+  ],
+  "field": "artificial intelligence",
+  "source": {
+    "course": "Harvard CS50’s Introduction to Artificial Intelligence with Python, Week 6, Language, and its project “Attention”; with MIT 6.7960 Deep Learning (Fall 2024), Lecture 8, Transformers, and Lecture 21, Language Models",
+    "short": "Harvard CS50 AI",
+    "url": "https://cs50.harvard.edu/ai/weeks/6/",
+    "license": "CC BY-NC-SA 4.0 per the course site; MIT OpenCourseWare material is CC BY-NC-SA; structure aligned only, no course text copied"
+  },
+  "assumes": "No mathematics and no programming. You have used a chatbot at least once.",
+  "map": {
+    "goal": "Explain how a chat model produces a reply, and why the reply can be fluent and still false",
+    "rooms": [
+      {
+        "id": "tokens",
+        "title": "Tokens",
+        "canDo": "Split a piece of text into tokens and say why a token is not always a word"
+      },
+      {
+        "id": "next-token-odds",
+        "title": "Odds for the next token",
+        "canDo": "Say what a language model gives back for a piece of text: odds for every possible next token"
+      },
+      {
+        "id": "word-vectors",
+        "title": "Words as lists of numbers",
+        "canDo": "Explain how a model holds the meaning of a word as a list of numbers, and where that list comes from"
+      },
+      {
+        "id": "attention",
+        "title": "Attention",
+        "canDo": "Explain how a model uses the other words in a text to settle what one word means there"
+      },
+      {
+        "id": "training",
+        "title": "Learning from text",
+        "canDo": "Explain how a model learns from plain text by predicting the next token"
+      },
+      {
+        "id": "writing-loop",
+        "title": "Writing one token at a time",
+        "canDo": "Trace how a model writes a reply: pick a token, add it, read again"
+      },
+      {
+        "id": "prompt-examples",
+        "title": "Steering with the prompt",
+        "canDo": "Explain why examples and written steps in a prompt change the reply when the model itself does not change"
+      },
+      {
+        "id": "explain-a-reply",
+        "title": "Explain a reply",
+        "canDo": "Explain step by step how a chat model produced a reply, and why a reply can be fluent and still false",
+        "goal": true
+      }
+    ],
+    "doors": [
+      {
+        "from": "tokens",
+        "to": "next-token-odds",
+        "kind": "hard",
+        "why": "The odds are odds over tokens, so the learner must know what a token is."
+      },
+      {
+        "from": "tokens",
+        "to": "word-vectors",
+        "kind": "hard",
+        "why": "The model keeps one list of numbers for each token."
+      },
+      {
+        "from": "word-vectors",
+        "to": "attention",
+        "kind": "hard",
+        "why": "Attention blends the lists of numbers of the tokens in a text."
+      },
+      {
+        "from": "next-token-odds",
+        "to": "training",
+        "kind": "hard",
+        "why": "Training pushes up the odds of the true next token, so the learner must know what those odds are."
+      },
+      {
+        "from": "attention",
+        "to": "training",
+        "kind": "soft",
+        "why": "Attention is one of the things that training tunes. Training can be understood without it."
+      },
+      {
+        "from": "next-token-odds",
+        "to": "writing-loop",
+        "kind": "hard",
+        "why": "The loop picks each token from the odds for the next token."
+      },
+      {
+        "from": "training",
+        "to": "writing-loop",
+        "kind": "soft",
+        "why": "Knowing where the odds come from helps, but the loop can be traced with the odds taken as given."
+      },
+      {
+        "from": "writing-loop",
+        "to": "prompt-examples",
+        "kind": "hard",
+        "why": "A prompt steers the reply because every new token is picked given all the text before it."
+      },
+      {
+        "from": "attention",
+        "to": "explain-a-reply",
+        "kind": "hard",
+        "why": "The goal task needs how the model reads the whole prompt together."
+      },
+      {
+        "from": "training",
+        "to": "explain-a-reply",
+        "kind": "hard",
+        "why": "The goal task explains right and wrong replies from what training did and did not give the model."
+      },
+      {
+        "from": "prompt-examples",
+        "to": "explain-a-reply",
+        "kind": "hard",
+        "why": "The goal task explains why pasted text changes the reply, and it rests on the writing loop."
+      }
+    ]
+  },
+  "rooms": [
+    {
+      "room": "tokens",
+      "source": "Harvard CS50 AI, Week 6, Language: tokenization; Harvard CS50 AI, Week 6, project “Attention”",
+      "lesson": "A language model does not read letters or whole sentences. It first cuts the text into small pieces called tokens. A common word is often one token, and a long or rare word is cut into several: “intelligently” can become “intelligent” and “ly”.",
+      "checks": [
+        {
+          "prompt": "A model cuts the sentence “The cat sat.” into tokens. Name the tokens it is most likely to make.",
+          "keyIdeas": [
+            "“The”, “cat” and “sat”, one token each",
+            "the full stop is a token too"
+          ]
+        },
+        {
+          "prompt": "A model has a token for “play” and a token for “ing”, but no token for the whole word “replaying”. How can it still read “replaying”?",
+          "keyIdeas": [
+            "it cuts the word into smaller pieces that it does know, such as “re”, “play” and “ing”",
+            "any word can be built from pieces, so no word is unreadable"
+          ]
+        },
+        {
+          "prompt": "Why do language models use pieces of words as tokens, instead of one token for every whole word in the language?",
+          "keyIdeas": [
+            "there are too many words, and new ones keep appearing, so a fixed list of whole words would miss some",
+            "a limited set of pieces can spell any word"
+          ]
+        },
+        {
+          "prompt": "A service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?",
+          "keyIdeas": [
+            "a token is not a word: some words take several tokens, and punctuation marks count",
+            "1,000 tokens hold fewer than 1,000 words of normal text"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "next-token-odds",
+      "source": "MIT 6.7960, Lecture 21, Language Models: next-word prediction; Harvard CS50 AI, Week 6, Language: Markov models",
+      "lesson": "A language model does one job: given the text so far, it gives odds for the token that comes next. Every token it knows gets a number, and the numbers add to 100%. After “The sky is”, the token “blue” gets high odds and “spoon” gets odds near zero.",
+      "checks": [
+        {
+          "prompt": "A language model reads “I drink my coffee with milk and”. What does the model give back at this point?",
+          "keyIdeas": [
+            "odds for every possible next token, not one fixed word",
+            "a fitting token such as “sugar” gets high odds, and unfitting tokens get low odds"
+          ]
+        },
+        {
+          "prompt": "After the text “Once upon a”, a model gives the token “time” odds of 90%. What must be true of the odds of all the other tokens together, and why?",
+          "keyIdeas": [
+            "together they are 10%",
+            "the odds over all tokens add to 100%"
+          ]
+        },
+        {
+          "prompt": "A model gives the token “bat” high odds after “The cricketer swung his” and low odds after “The cook cracked an”. What decides the odds that a token gets?",
+          "keyIdeas": [
+            "the text that comes before it",
+            "the same token gets different odds after different text"
+          ]
+        },
+        {
+          "prompt": "A friend says: “A language model stores sentences and gives back the one that matches my question.” What does a language model give back instead?",
+          "keyIdeas": [
+            "odds for the next token, given the text so far",
+            "it does not look up stored sentences"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "word-vectors",
+      "source": "Harvard CS50 AI, Week 6, Language: word representation, word2vec",
+      "lesson": "Inside the model, each token is a list of numbers, called a vector. Tokens that are used in similar ways get similar lists, so “wrote” sits close to “authored” and far from “banana”. Nobody types these numbers in: the model learns them from a large amount of text.",
+      "checks": [
+        {
+          "prompt": "Inside a language model, the lists of numbers for “breakfast”, “lunch” and “dinner” are close to each other. What does that closeness tell you about the three words?",
+          "keyIdeas": [
+            "they are used in similar ways and have related meanings",
+            "closeness of the lists stands for closeness of meaning"
+          ]
+        },
+        {
+          "prompt": "A model has never been told what “lunch” means. How can it learn a list of numbers for “lunch” that sits close to the list for “dinner”?",
+          "keyIdeas": [
+            "from the words that appear around each of them in text",
+            "words that keep the same company get similar lists"
+          ]
+        },
+        {
+          "prompt": "One simple scheme gives each of 50,000 words its own slot: a list of 50,000 numbers that is all zeros except for a single 1. Name two things that are wrong with this scheme.",
+          "keyIdeas": [
+            "the lists are huge and wasteful",
+            "every word is equally far from every other word, so the scheme cannot show that two words are alike"
+          ]
+        },
+        {
+          "prompt": "With learned word lists, you can take the list for “king”, subtract “man”, add “woman”, and land near “queen”. What does this show about what the numbers hold?",
+          "keyIdeas": [
+            "directions in the numbers hold relations between words, such as male to female",
+            "the relation was learned from text; nobody entered it"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "attention",
+      "source": "Harvard CS50 AI, Week 6, Language: attention, transformers; MIT 6.7960, Lecture 8, Transformers",
+      "lesson": "A token starts with the same list of numbers wherever it appears, but what it means depends on the words around it. Attention handles this: for each token, the model gives a weight to every other token and blends in the ones that matter most. To answer “What is the capital of Massachusetts?”, the model puts most of the weight on “capital” and “Massachusetts”. Attention by itself ignores word order, so the model also tags each token with where it sits.",
+      "checks": [
+        {
+          "prompt": "A model reads “The trophy did not fit in the suitcase because it was too big.” To work out what “it” means, which earlier word must get the most attention, and why?",
+          "keyIdeas": [
+            "“trophy”",
+            "the thing that is too big to fit is the trophy, so that word settles what “it” means"
+          ]
+        },
+        {
+          "prompt": "The word “bank” starts with the same list of numbers in “river bank” and in “bank loan”. How does attention let the model treat the two differently?",
+          "keyIdeas": [
+            "it blends in the nearby word, “river” or “loan”, with a high weight",
+            "after that step the two lists for “bank” are no longer the same"
+          ]
+        },
+        {
+          "prompt": "Older models read a text one word at a time and squeezed all of it into one running summary. What goes wrong with that on a long text, and what does attention do instead?",
+          "keyIdeas": [
+            "early words fade or get lost from the single summary",
+            "attention lets each token look straight at any other token, however far away"
+          ]
+        },
+        {
+          "prompt": "“Dog bites man” and “Man bites dog” hold the same three words. Attention by itself treats a text as an unordered set of tokens. What is added to each token so that the model can tell these two sentences apart?",
+          "keyIdeas": [
+            "a tag for its position in the text",
+            "with the position, the model knows which word came first"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "training",
+      "source": "MIT 6.7960, Lecture 21, Language Models: pretraining by next-word prediction; Harvard CS50 AI, Week 6, project “Attention”",
+      "lesson": "A language model starts with random numbers inside it, so its first guesses are bad. In training it reads real text with the next token hidden, gives its odds, and is then shown the true token. Its numbers are nudged so that the true token would get higher odds next time. After billions of sentences, the odds are good.",
+      "checks": [
+        {
+          "prompt": "In training, a model reads “The capital of France is” and gives the token “Paris” odds of 2%. The real text says “Paris”. What happens to the model next?",
+          "keyIdeas": [
+            "the numbers inside it (its weights) are changed a little",
+            "so that “Paris” gets higher odds after this text next time"
+          ]
+        },
+        {
+          "prompt": "Training a language model needs no person to mark each example right or wrong. Where does the right answer for each example come from?",
+          "keyIdeas": [
+            "from the text itself: the next token is already there",
+            "so any large body of text can be used for training"
+          ]
+        },
+        {
+          "prompt": "A model was only ever trained to predict the next token. Yet it finishes “The capital of France is” with “Paris”. Explain how it came to hold that fact.",
+          "keyIdeas": [
+            "to predict words well, it had to pick up patterns about the world as well as about language",
+            "the fact sits in the numbers as a pattern from many texts, not as a stored sentence"
+          ]
+        },
+        {
+          "prompt": "A model finished training in 2023. In 2025 you ask it, with no search tool, who won an election that was held in 2024. Why can it not know?",
+          "keyIdeas": [
+            "its numbers were fixed when training ended",
+            "it learned only from text written before then"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "writing-loop",
+      "source": "Harvard CS50 AI, Week 6, Language: Markov models that generate text; MIT 6.7960, Lecture 21, Language Models: autoregressive language models",
+      "lesson": "To write, the model gets the odds for the next token and picks one, most often a likely one. It adds that token to the text and reads the whole text again to get the odds for the token after. The loop runs until the model picks a special token that means stop. A whole essay is written like this, one token at a time.",
+      "checks": [
+        {
+          "prompt": "A model is given “The weather today is” and must write three more words. Describe the steps it takes.",
+          "keyIdeas": [
+            "get the odds for the next token, pick one, and add it to the text",
+            "read the longer text again, and repeat for each new token"
+          ]
+        },
+        {
+          "prompt": "You send the same prompt to a chat model twice and get two different replies. Explain how that can happen when nothing inside the model changed.",
+          "keyIdeas": [
+            "the next token is picked by chance from the odds, not always the top one",
+            "one different pick changes the text, so all the later odds change too"
+          ]
+        },
+        {
+          "prompt": "A model writes a 500-word essay and then stops. How does it know when to stop?",
+          "keyIdeas": [
+            "one of the tokens it can pick means “end”",
+            "when that token is picked, the loop stops"
+          ]
+        },
+        {
+          "prompt": "Early in a reply, a model picks a wrong word. Why does the model not go back and take it out, and what does the wrong word do to the rest of the reply?",
+          "keyIdeas": [
+            "each picked token is added to the text and stays there",
+            "later tokens are picked given that text, so the reply builds on the error"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "prompt-examples",
+      "source": "MIT 6.7960, Lecture 21, Language Models: prompting, in-context learning, chain of thought",
+      "lesson": "The prompt is the text that the model reads before it writes, so it changes the odds for every token of the reply. A few worked examples in the prompt show the model the task and the format, and it carries on the pattern. Nothing inside the model changes: a new conversation starts without them.",
+      "checks": [
+        {
+          "prompt": "A prompt reads: “sea: mer, dog: chien, house:”. The model replies “maison”. Nobody told it to translate into French. How did it know what to do?",
+          "keyIdeas": [
+            "the examples are part of the text it reads, and they set a pattern",
+            "the likely next token is the one that carries on the pattern"
+          ]
+        },
+        {
+          "prompt": "You give a model three examples in a prompt and it does the task well. In a new conversation with no examples, it does the task badly again. Explain why.",
+          "keyIdeas": [
+            "the examples changed only the text that the model read, not the numbers inside the model",
+            "the new conversation does not hold that text"
+          ]
+        },
+        {
+          "prompt": "A model often gets a sum with several steps wrong when it must give only the final number. It does better when the prompt asks it to write out its working first. Explain why, using how a model writes.",
+          "keyIdeas": [
+            "each written step becomes part of the text it reads for the next token",
+            "the answer is then picked given the working, not in one jump"
+          ]
+        },
+        {
+          "prompt": "A friend says: “I corrected the chatbot yesterday, so now it has learned the right answer for everyone.” What is wrong with this?",
+          "keyIdeas": [
+            "a correction in a chat is only text in that one conversation",
+            "the numbers inside the model change only in training"
+          ]
+        }
+      ]
+    },
+    {
+      "room": "explain-a-reply",
+      "source": "Harvard CS50 AI, Week 6, project “Attention”; MIT 6.7960, Lecture 21, Language Models",
+      "lesson": "You can now follow a reply from end to end. The prompt is cut into tokens, attention reads them together, and the model gives odds for the next token. It picks one, adds it, and repeats. At no point does it look a fact up or check one.",
+      "checks": [
+        {
+          "prompt": "A user types “Who wrote the novel Middlemarch?” and a chat model replies “George Eliot wrote Middlemarch.” Describe what the model did to produce this reply, from the typed text to the last word.",
+          "keyIdeas": [
+            "the text is cut into tokens, and attention over the whole prompt gives odds for the next token",
+            "a token is picked and added, and this repeats until a stop token",
+            "the name gets high odds because many training texts tied it to this book"
+          ]
+        },
+        {
+          "prompt": "A lawyer asks a chat model for court cases that support an argument. It replies with case names in the correct format, and the cases do not exist. The lawyer then pastes the full text of three real cases into the prompt, and the reply now cites those correctly. Explain both results.",
+          "keyIdeas": [
+            "the model picks tokens that are likely given the text, and a case-shaped name is likely there; it looks nothing up",
+            "the pasted cases are now text that the model reads, so their names and words get high odds"
+          ]
+        },
+        {
+          "prompt": "A chat model answers a question about a common medicine correctly. It answers the same kind of question about a very rare medicine wrongly, in the same sure tone. Explain both results from how the model was trained and how it writes.",
+          "keyIdeas": [
+            "the common medicine appeared in many training texts, so the right tokens get high odds",
+            "for the rare one the learned pattern is weak, and the model still picks tokens that sound right",
+            "the sure tone is the style of the text it learned from, not a measure of how sure it is"
+          ]
+        },
+        {
+          "prompt": "A student says: “A chat model is a search engine that finds the page with my answer and reads it back.” Give two things a chat model does that this account cannot explain, and say what the model does instead.",
+          "keyIdeas": [
+            "it can write text that is on no page, and it can give different replies to the same prompt",
+            "it writes one token at a time from learned odds, and without a search tool it looks nothing up"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -150,7 +150,7 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
 	const card = front(page);
 	const seen = [];
-	for (let n = 0; n < 4; n += 1) {
+	for (let n = 0; n < 5; n += 1) {
 		await expect(page.locator('.discovery-card:visible')).toHaveCount(1);
 		seen.push(await card.locator('.discovery-field, .discovery-ideas, .discovery-hook, .discovery-caption').evaluateAll((each) => each.map((line) => line.textContent)));
 		await page.getByRole('button', { name: 'Next card' }).click();
@@ -159,7 +159,8 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 		['Computer science', '7 rooms', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
 		['Psychology', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC\u00a0110'],
 		['Humanities', '7 rooms', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
-		['Computer science', '8 rooms', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
+		['Artificial intelligence', '8 rooms', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z'],
+		['Artificial intelligence', '8 rooms', 'What is a chatbot doing when it answers you?', 'Harvard CS50 AI']]);
 	// A paper card: the header's ink rule sits over the question, and cards peek out behind the front one.
 	assert.ok((await card.locator('.discovery-field').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
 	assert.notEqual(await page.locator('.discovery-cards > li[data-front]').evaluate((li) => getComputedStyle(li, '::after').content), 'none');
@@ -299,7 +300,7 @@ test('the phone deck opens on the card the learner last looked at, and an unknow
 test('a card sent from another page opens Home on its map, once, so placement is the way in', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
 	// Home clears the key when it mounts, so let the first Home mount before the key is set.
-	await expect(page.locator('.discovery-card:visible')).toHaveCount(4);
+	await expect(page.locator('.discovery-card:visible')).toHaveCount(5);
 	await page.evaluate((key) => localStorage.setItem(key, 'ai-agents'), appConfig.homeCardOpenStorageKey);
 	await page.reload();
 	const heading = page.getByRole('heading', { level: 1, name: 'What turns a language model into an agent that can do real work?' });
@@ -308,11 +309,11 @@ test('a card sent from another page opens Home on its map, once, so placement is
 	await expect(page.getByRole('button', { name: 'Find where I stand' })).toBeVisible();
 	assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.homeCardOpenStorageKey), null, 'the card opens once');
 	await page.reload();
-	await expect(page.locator('.discovery-card:visible')).toHaveCount(4);
+	await expect(page.locator('.discovery-card:visible')).toHaveCount(5);
 	// A card gone from the library opens the cards as they are.
 	await page.evaluate((key) => localStorage.setItem(key, 'a-map-no-longer-in-the-library'), appConfig.homeCardOpenStorageKey);
 	await page.reload();
-	await expect(page.locator('.discovery-card:visible')).toHaveCount(4);
+	await expect(page.locator('.discovery-card:visible')).toHaveCount(5);
 	// On a phone Home can mount before the page shows it; the heading still takes focus once it shows.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.evaluate((key) => localStorage.setItem(key, 'ai-agents'), appConfig.homeCardOpenStorageKey);
@@ -320,29 +321,31 @@ test('a card sent from another page opens Home on its map, once, so placement is
 	await expect(heading).toBeFocused();
 });
 
-test('between a phone and a wide screen the four cards sit two by two', async (t) => {
+test('between a phone and a wide screen the cards sit in rows of two', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1024, height: 768 } });
 	const cards = page.locator('.discovery-card:visible');
-	await expect(cards).toHaveCount(4);
+	await expect(cards).toHaveCount(5);
 	const tops = await cards.evaluateAll((all) => all.map((card) => Math.round(card.closest('li').getBoundingClientRect().top)));
-	assert.equal(new Set(tops).size, 2, `rows at ${tops}`);
-	assert.equal(tops.filter((top) => top === tops[0]).length, 2, `rows at ${tops}`);
+	assert.equal(new Set(tops).size, 3, `rows at ${tops}`);
+	for (const top of tops.slice(0, 4)) assert.equal(tops.filter((each) => each === top).length, 2, `rows at ${tops}`);
 });
 
-test('on a wide screen the library lays every card out side by side, and a card opens its map', async (t) => {
+test('on a wide screen the library lays the cards out four to a row, and a card opens its map', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
 	const cards = page.locator('.discovery-card:visible');
-	await expect(cards).toHaveCount(4);
-	assert.deepEqual(await cards.locator('.discovery-field').allTextContents(), ['Computer science', 'Psychology', 'Humanities', 'Computer science']);
+	await expect(cards).toHaveCount(5);
+	assert.deepEqual(await cards.locator('.discovery-field').allTextContents(), ['Computer science', 'Psychology', 'Humanities', 'Artificial intelligence', 'Artificial intelligence']);
 	await expect(page.getByRole('button', { name: 'Next card' })).toBeHidden();
 	await expect(page.getByText('Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.')).toBeVisible();
 	await expect(page.getByText(/stored and reviewed|privacy/i), 'Home carries no privacy or retention text').toHaveCount(0);
-	// One line, all on screen, each card right of the one before.
+	// Four to a line, all on screen, each card right of the one before it on its line; a fifth card starts the next line.
 	const boxes = await cards.evaluateAll((each) => each.map((card) => card.getBoundingClientRect().toJSON()));
 	for (const [index, box] of boxes.entries()) {
+		const first = boxes[index - (index % 4)];
 		assert.ok(box.x >= 0 && box.x + box.width <= 1440, `card ${index} on screen`);
-		assert.ok(Math.abs(box.y - boxes[0].y) < 12, `card ${index} on the first card's line`);
-		if (index) assert.ok(box.x > boxes[index - 1].x + boxes[index - 1].width, `card ${index} right of the one before`);
+		assert.ok(Math.abs(box.y - first.y) < 12, `card ${index} on its row's line`);
+		if (index % 4) assert.ok(box.x > boxes[index - 1].x + boxes[index - 1].width, `card ${index} right of the one before`);
+		else if (index) assert.ok(box.y > boxes[0].y + boxes[0].height, `card ${index} below the first row`);
 	}
 	await page.locator('#discovery-topic-ai-agents').click();
 	await expect(page.getByRole('heading', { level: 1, name: 'What turns a language model into an agent that can do real work?' })).toBeVisible();
