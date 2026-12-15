@@ -502,6 +502,36 @@ test('a due room says Ready to check on its key alone, and its words link names 
 	await expect(dialog.locator('.skill-map-practice .skill-map-quiet')).toHaveText('Check this room opens a new conversation. It counts on this map.');
 });
 
+// Final dogfood 2026-12-15, item 12: before any answer in a room was read, Your words said "Everything you wrote …,
+// room by room", then showed no room and only a closed "Other things you wrote", over blank paper. Words with no room
+// yet are all there is: they show open, and the line under the title says when rooms come. With rooms, as before.
+test('Your words with no room yet shows what the learner wrote, open, and says when rooms come', async (t) => {
+	const { page } = await openApp(t);
+	const words = { submissionId: 'room-1', words: 'It stops when n is zero, which is the base case.', question: 'When does it stop?' };
+	let journal = { title: 'Recursion', rooms: [], other: [words] };
+	await page.route('**/journal', (route) => route.fulfill({ json: { journal } }));
+	const open = async () => {
+		await page.locator('#menu-trigger').click();
+		await page.locator('#journal-trigger').click();
+		await expect(page.locator('#journal-dialog')).toBeVisible();
+	};
+	await open();
+	const sheet = page.locator('#journal-dialog');
+	await expect(sheet.locator('#journal-summary')).toHaveText('What you wrote on your map for Recursion. It shows room by room once Socratink has read it.');
+	await expect(sheet.getByText(words.words)).toBeVisible();
+	await expect(sheet.locator('details.journal-other')).toHaveCount(0);
+	await closeSheet(page, '#journal-dialog');
+
+	const room = { id: 'base-case', title: 'Base case', goal: false, due: false,
+		entries: [{ submissionId: 'room-2', words: 'When there is nothing left to split.', note: { mark: 'own' } }] };
+	journal = { title: 'Recursion', rooms: [room], other: [words] };
+	await open();
+	await expect(sheet.locator('#journal-summary')).toHaveText('Everything you wrote on your map for Recursion, room by room.');
+	await expect(sheet.getByText(room.entries[0].words)).toBeVisible();
+	await expect(sheet.locator('details.journal-other')).not.toHaveAttribute('open');
+	await expect(sheet.getByText(words.words)).toBeHidden();
+});
+
 /** A computed box-shadow as its layers, each with its inset flag and its x, y, blur and spread in px. */
 function shadowLayers(value) {
 	if (value === 'none') return [];
