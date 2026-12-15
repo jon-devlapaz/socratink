@@ -384,6 +384,44 @@ for (const height of [844, 659]) {
 	});
 }
 
+/** A computed box-shadow as its layers, each with its inset flag and its x, y, blur and spread in px. */
+function shadowLayers(value) {
+	if (value === 'none') return [];
+	return value.split(/,(?![^(]*\))/).map((layer) => {
+		const [x, y, blur = 0, spread = 0] = layer.replace(/[a-z-]+\([^)]*\)/gi, '').match(/-?[\d.]+px/g).map(parseFloat);
+		return { inset: /\binset\b/.test(layer), x, y, blur, spread };
+	});
+}
+
+// Primary key, 2026-12-15 (Jon: "the primary buttons are still kind of not what i think they should be the raised
+// looking ones", then picked "A: Solid ink, flat"). The forward key was stamped: a fine ring inside its ink, a paper
+// gap around it, and a solid sheet under it that a press went 4px down onto. It is one flat face of ink now, lying on
+// one soft shadow, and a press moves it 1px. Failure cases: the ring (an inset shadow) or the paper gap (a spread
+// shadow) comes back; a hard sheet (a shadow with no blur) sits under the key; a press travels more than 1px.
+test('the forward key is one flat face of ink: one soft shadow, no ring or sheet, and a press moves it 1px', async (t) => {
+	const { page } = await openApp(t);
+	const flat = async (key, name) => {
+		const { shadow, travel } = await key.evaluate(async (element) => {
+			// A key that has just turned on is still easing into its shadow.
+			await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => {})));
+			const style = getComputedStyle(element);
+			return { shadow: style.boxShadow, travel: style.getPropertyValue('--key-travel').trim() };
+		});
+		const layers = shadowLayers(shadow);
+		assert.equal(layers.length, 1, `${name} lies on one shadow, not a ring, a gap and a sheet: ${shadow}`);
+		const [{ inset, y, blur, spread }] = layers;
+		assert.deepEqual({ inset, spread }, { inset: false, spread: 0 }, `${name} has no ring inside it and no gap around it: ${shadow}`);
+		assert.ok(blur > 0 && y > 0 && y <= 2, `${name}'s shadow is soft and close, not a sheet under it: ${shadow}`);
+		assert.equal(travel, '1px', `a press moves ${name} 1px`);
+	};
+	await page.locator('#message').fill('It stops at the base case.');
+	const send = page.getByRole('button', { name: 'Send message', exact: true });
+	await expect(send).toBeEnabled();
+	await flat(send, 'Send');
+	await openMap(page);
+	await flat(page.locator('#skill-map-practice'), 'the map page\'s key');
+});
+
 // Map cards build, 2026-12-14: rooms sat at fixed points with their names centred under them, 112px a row, so on a
 // phone long names ran into their neighbours, and on Engineering AI agents the door from Context window to Retrieval
 // ran under Workflow or agent. Names now fit the row they sit in, and a door turns in the strip under each row and
