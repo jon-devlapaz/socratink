@@ -31,6 +31,9 @@
 	--radius-pill: 999px;
 	--paper: #fffcf0;
 	--paper-2: #f2f0e9;
+	/* A map card's face (the map page, Your maps). In dark it sits a step lighter than the desk, so the card lifts off
+	 * it with no shadow to help: #1c1b1a read flat at 1.11:1 (Astra, map cards jam 2026-12-14). */
+	--deck-face: var(--paper);
 	--ui: #e6e4d9;
 	--ink: #100f0f;
 	--muted: #575653;
@@ -638,6 +641,7 @@ body.questionnaire-active .stage {
 	--grain-opacity: 0.5;
 	--grain-blend: overlay;
 	--paper-2: #1c1b1a;
+	--deck-face: #292825;
 	--ui: #282726;
 	--ink: #cecdc3;
 	--muted: #aaa69e;
@@ -658,6 +662,7 @@ body.questionnaire-active .stage {
 	--grain-opacity: 0.5;
 	--grain-blend: overlay;
 		--paper-2: #1c1b1a;
+		--deck-face: #292825;
 		--ui: #282726;
 		--ink: #cecdc3;
 		--muted: #aaa69e;

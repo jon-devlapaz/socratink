@@ -152,7 +152,7 @@
 	box-sizing: border-box;
 	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
 	border-radius: var(--radius-sm);
-	background: var(--card-face);
+	background: var(--deck-face);
 	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 3px 8px color-mix(in srgb, black 8%, transparent);
 }
 
@@ -161,7 +161,7 @@
 .maps-face .maps-cover {
 	flex: none;
 	width: 4rem;
-	background: color-mix(in srgb, var(--ink) 4%, var(--card-face));
+	background: color-mix(in srgb, var(--ink) 4%, var(--deck-face));
 	border-radius: var(--radius-sm);
 }
 

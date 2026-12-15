@@ -22,7 +22,7 @@ const userId = 'map-page-test';
 const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 
-async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, source = recursion, shape = (view) => view, library = false } = {}) {
+async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, source = recursion, shape = (view) => view, library = false, colorScheme = 'light' } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -31,7 +31,7 @@ async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, 
 	await listenOnFreePort(server);
 	browser = await chromium.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-	const context = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' });
+	const context = await browser.newContext({ viewport, colorScheme, reducedMotion: 'reduce', serviceWorkers: 'block' });
 	const saved = { title, archived: false };
 	const patches = [];
 	const posts = [];
@@ -192,6 +192,39 @@ test('the map card turns over to All rooms: every room in words, and a row picks
 	await face.click();
 	await expect(dialog.locator('.skill-map-rows')).toHaveCount(0);
 	await expect(dialog.locator('.skill-map-graph button[aria-pressed="true"]')).toHaveAccessibleName(/^Recursive step/);
+});
+
+/** WCAG contrast of a card's face, and of its edge drawn over the face, against the page behind it. */
+function cardLift(page, card, behind) {
+	return page.evaluate(([card, behind]) => {
+		const rgb = (value) => {
+			const n = (value.match(/-?[\d.]+/g) ?? []).map(Number);
+			return value.startsWith('color(') ? [n[0] * 255, n[1] * 255, n[2] * 255, n[3] ?? 1] : [n[0], n[1], n[2], n[3] ?? 1];
+		};
+		const over = ([r, g, b, a], [r2, g2, b2]) => [r * a + r2 * (1 - a), g * a + g2 * (1 - a), b * a + b2 * (1 - a)];
+		const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+		const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+		const page = over(rgb(getComputedStyle(document.querySelector(behind)).backgroundColor), [255, 255, 255]);
+		const style = getComputedStyle(document.querySelector(card));
+		const face = over(rgb(style.backgroundColor), page);
+		return { face: +ratio(face, page).toFixed(2), edge: +ratio(over(rgb(style.borderTopColor), face), page).toFixed(2) };
+	}, [card, behind]);
+}
+
+// Map cards build, step 8 (2026-12-15): in dark a card has no shadow to lift it, and the map's card read flat on the
+// desk (face 1.11:1 against the page, Astra). The map deck's face (the map page, Your maps) now sits a step lighter in
+// dark. Failure case: the dark card's face or edge melts into the page.
+test('in dark, the map\'s card and the shelf\'s cards lift off the page', async (t) => {
+	const { page } = await openApp(t, { colorScheme: 'dark', library: true });
+	await openMap(page);
+	const map = await cardLift(page, '#skill-map-dialog .skill-map-card', '#skill-map-dialog');
+	assert.ok(map.face >= 1.25 && map.edge >= 1.5, `the map's card stands off the page (face ${map.face}:1, edge ${map.edge}:1)`);
+	await openShelf(page);
+	await expect(page.locator('#maps-list .maps-book')).toBeVisible();
+	for (const card of ['#maps-list .maps-book', '#maps-library .maps-question']) {
+		const lift = await cardLift(page, card, '#maps-dialog');
+		assert.ok(lift.face >= 1.25 && lift.edge >= 1.5, `${card} stands off the page (face ${lift.face}:1, edge ${lift.edge}:1)`);
+	}
 });
 
 test('the map page renames and archives its own map, and Archive can be taken back', async (t) => {

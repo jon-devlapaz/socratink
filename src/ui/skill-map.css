@@ -79,7 +79,7 @@
  * straight. The same face, edge and lift; its head gives the field and size over an ink rule; its question sits on
  * ruled lines. The card sets the map's face, so doors, the paper behind names and the stones all match it. */
 .skill-map-card {
-	--map-face: var(--card-face);
+	--map-face: var(--deck-face);
 	flex: none;
 	display: flex;
 	flex-direction: column;
