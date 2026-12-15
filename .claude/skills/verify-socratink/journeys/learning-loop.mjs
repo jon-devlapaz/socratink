@@ -48,6 +48,8 @@ const plan = maps[mapId];
 if (!plan) throw new Error(`learning-loop knows no map "${mapId}". Known: ${Object.keys(maps).join(', ')}.`);
 const curated = JSON.parse(readFileSync(new URL(`../../../../src/learning/curated-maps/${mapId}.json`, import.meta.url), 'utf8'));
 const [solid, room, third] = curated.map.rooms;
+// The subject as Home's pile tab prints it: the broad field only, in sentence case (curated-maps.ts fieldName).
+const field = curated.field.replace(/\s*\(.*$/u, '').replace(/^\p{Ll}/u, (first) => first.toUpperCase());
 const { lesson, checks } = curated.rooms.find((entry) => entry.room === room.id);
 const written = checks.map((check) => check.prompt);
 const escaped = (words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -134,10 +136,20 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	// Day 1. Home, the pilot map's library card, its preview.
 	const card = tab.locator('.discovery-card:visible', { hasText: plan.card });
 	await tab.locator('.discovery-card:visible').first().waitFor();
+	// Home shows one pile for each subject. A map that is not its pile's top card is reached through the pile.
+	const pile = tab.locator('.discovery-cards > li:visible', { has: tab.locator('.discovery-tab', { hasText: field }) }).locator('.discovery-card');
 	// On a phone the cards are a deck: let each one finish sliding in before reading which is on top.
-	for (let i = 0; i < 10 && await card.count() === 0; i += 1) {
-		await tab.getByRole('button', { name: 'Next card' }).click();
-		await tab.waitForTimeout(600);
+	const deal = async (wanted) => {
+		for (let i = 0; i < 10 && await wanted.count() === 0; i += 1) {
+			await tab.getByRole('button', { name: 'Next card' }).click();
+			await tab.waitForTimeout(600);
+		}
+	};
+	await deal(pile);
+	if (await card.count() === 0) {
+		await pile.click();
+		await tab.getByRole('button', { name: 'All subjects' }).waitFor();
+		await deal(card);
 	}
 	await card.click();
 	await tab.getByRole('button', { name: 'Find where I stand' }).click();

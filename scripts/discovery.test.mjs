@@ -150,19 +150,37 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeHidden();
 	const card = front(page);
 	const seen = [];
-	for (let n = 0; n < 5; n += 1) {
+	for (let n = 0; n < 4; n += 1) {
 		await expect(page.locator('.discovery-card:visible')).toHaveCount(1);
-		seen.push(await card.locator('.discovery-field, .discovery-ideas, .discovery-hook, .discovery-caption').evaluateAll((each) => each.map((line) => line.textContent)));
+		seen.push(await page.locator('.discovery-cards > li[data-front]').locator('.discovery-field, .discovery-tab-count, .discovery-ideas, .discovery-hook, .discovery-caption').evaluateAll((each) => each.map((line) => line.textContent)));
 		await page.getByRole('button', { name: 'Next card' }).click();
 	}
 	assert.deepEqual(seen, [
-		['Computer science', '7 rooms', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
-		['Psychology', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC\u00a0110'],
-		['Humanities', '7 rooms', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
-		['Artificial intelligence', '8 rooms', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z'],
-		['Artificial intelligence', '8 rooms', 'What is a chatbot doing when it answers you?', 'Harvard CS50 AI']]);
+		['Computer science', '1 map', '7 rooms', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
+		['Psychology', '1 map', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC\u00a0110'],
+		['Humanities', '1 map', '7 rooms', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
+		['Artificial intelligence', '2 maps', '8 rooms', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
 	// A paper card: the header's ink rule sits over the question, and cards peek out behind the front one.
-	assert.ok((await card.locator('.discovery-field').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
+	assert.ok((await card.locator('.discovery-ideas').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
+	// The last pile in the deck holds two maps: a press opens it onto a deck of its own cards, and the way back shuts it.
+	for (let n = 0; n < 3; n += 1) {
+		await page.getByRole('button', { name: 'Next card' }).click();
+		await expect(page.locator('.discovery-pager i[data-on]')).toHaveCount(1);
+		await expect(page.locator('.discovery-pager i').nth(n + 1)).toHaveAttribute('data-on', /.*/);
+	}
+	await expect(page.locator('.discovery-cards > li[data-front] .discovery-tab')).toHaveText('Artificial intelligence 2 maps');
+	await card.click();
+	await expect(page.getByRole('button', { name: 'All subjects' })).toBeVisible();
+	await expect(card.locator('.discovery-hook')).toHaveText('What turns a language model into an agent that can do real work?');
+	await page.getByRole('button', { name: 'Next card' }).click();
+	await expect(card.locator('.discovery-hook')).toHaveText('What is a chatbot doing when it answers you?');
+	await expect(page.locator('.discovery-pager i')).toHaveCount(2);
+	await page.getByRole('button', { name: 'All subjects' }).click();
+	await expect(page.locator('.discovery-pager i')).toHaveCount(4);
+	await expect(page.locator('.discovery-cards > li[data-front] .discovery-tab')).toHaveText('Artificial intelligence 2 maps');
+	// The deck goes round: the first pile comes after the last.
+	await page.getByRole('button', { name: 'Next card' }).click();
+	await expect(card.locator('.discovery-hook')).toHaveText(/How can a function/);
 	assert.notEqual(await page.locator('.discovery-cards > li[data-front]').evaluate((li) => getComputedStyle(li, '::after').content), 'none');
 	// Round again, and a swipe left deals the next card.
 	await expect(card.locator('.discovery-hook')).toHaveText(/How can a function/);
@@ -300,7 +318,7 @@ test('the phone deck opens on the card the learner last looked at, and an unknow
 test('a card sent from another page opens Home on its map, once, so placement is the way in', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
 	// Home clears the key when it mounts, so let the first Home mount before the key is set.
-	await expect(page.locator('.discovery-card:visible')).toHaveCount(5);
+	await expect(page.locator('.discovery-card:visible')).toHaveCount(4);
 	await page.evaluate((key) => localStorage.setItem(key, 'ai-agents'), appConfig.homeCardOpenStorageKey);
 	await page.reload();
 	const heading = page.getByRole('heading', { level: 1, name: 'What turns a language model into an agent that can do real work?' });
@@ -309,11 +327,11 @@ test('a card sent from another page opens Home on its map, once, so placement is
 	await expect(page.getByRole('button', { name: 'Find where I stand' })).toBeVisible();
 	assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.homeCardOpenStorageKey), null, 'the card opens once');
 	await page.reload();
-	await expect(page.locator('.discovery-card:visible')).toHaveCount(5);
+	await expect(page.locator('.discovery-card:visible')).toHaveCount(4);
 	// A card gone from the library opens the cards as they are.
 	await page.evaluate((key) => localStorage.setItem(key, 'a-map-no-longer-in-the-library'), appConfig.homeCardOpenStorageKey);
 	await page.reload();
-	await expect(page.locator('.discovery-card:visible')).toHaveCount(5);
+	await expect(page.locator('.discovery-card:visible')).toHaveCount(4);
 	// On a phone Home can mount before the page shows it; the heading still takes focus once it shows.
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.evaluate((key) => localStorage.setItem(key, 'ai-agents'), appConfig.homeCardOpenStorageKey);
@@ -321,34 +339,72 @@ test('a card sent from another page opens Home on its map, once, so placement is
 	await expect(heading).toBeFocused();
 });
 
-test('between a phone and a wide screen the cards sit in rows of two', async (t) => {
+test('between a phone and a wide screen the four piles sit two by two', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1024, height: 768 } });
 	const cards = page.locator('.discovery-card:visible');
-	await expect(cards).toHaveCount(5);
+	await expect(cards).toHaveCount(4);
 	const tops = await cards.evaluateAll((all) => all.map((card) => Math.round(card.closest('li').getBoundingClientRect().top)));
-	assert.equal(new Set(tops).size, 3, `rows at ${tops}`);
-	for (const top of tops.slice(0, 4)) assert.equal(tops.filter((each) => each === top).length, 2, `rows at ${tops}`);
+	assert.equal(new Set(tops).size, 2, `rows at ${tops}`);
+	assert.equal(tops.filter((top) => top === tops[0]).length, 2, `rows at ${tops}`);
 });
 
-test('on a wide screen the library lays the cards out four to a row, and a card opens its map', async (t) => {
+test('on a wide screen the library is one pile for each subject, side by side, and a pile of one opens its map', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
 	const cards = page.locator('.discovery-card:visible');
-	await expect(cards).toHaveCount(5);
-	assert.deepEqual(await cards.locator('.discovery-field').allTextContents(), ['Computer science', 'Psychology', 'Humanities', 'Artificial intelligence', 'Artificial intelligence']);
+	await expect(cards).toHaveCount(4);
+	assert.deepEqual(await page.locator('.discovery-tab').allTextContents(), ['Computer science 1 map', 'Psychology 1 map', 'Humanities 1 map', 'Artificial intelligence 2 maps']);
+	// Only a pile that holds more than one map draws cards under its top card.
+	assert.deepEqual(await page.locator('.discovery-cards > li').evaluateAll((all) => all.map((li) => getComputedStyle(li, '::before').content !== 'none')), [false, false, false, true]);
+	// Each tab stands on its own card's top edge, inside the card's width.
+	for (const li of await page.locator('.discovery-cards > li').all()) {
+		const [tab, face] = [await li.locator('.discovery-tab').boundingBox(), await li.locator('.discovery-card').boundingBox()];
+		assert.ok(tab.x >= face.x - 4 && tab.x + tab.width <= face.x + face.width + 4 && Math.abs(tab.y + tab.height - face.y) < 12, JSON.stringify({ tab, face }));
+	}
 	await expect(page.getByRole('button', { name: 'Next card' })).toBeHidden();
 	await expect(page.getByText('Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.')).toBeVisible();
 	await expect(page.getByText(/stored and reviewed|privacy/i), 'Home carries no privacy or retention text').toHaveCount(0);
-	// Four to a line, all on screen, each card right of the one before it on its line; a fifth card starts the next line.
+	// One line, all on screen, each pile right of the one before.
 	const boxes = await cards.evaluateAll((each) => each.map((card) => card.getBoundingClientRect().toJSON()));
 	for (const [index, box] of boxes.entries()) {
-		const first = boxes[index - (index % 4)];
 		assert.ok(box.x >= 0 && box.x + box.width <= 1440, `card ${index} on screen`);
-		assert.ok(Math.abs(box.y - first.y) < 12, `card ${index} on its row's line`);
-		if (index % 4) assert.ok(box.x > boxes[index - 1].x + boxes[index - 1].width, `card ${index} right of the one before`);
-		else if (index) assert.ok(box.y > boxes[0].y + boxes[0].height, `card ${index} below the first row`);
+		assert.ok(Math.abs(box.y - boxes[0].y) < 12, `card ${index} on the first card's line`);
+		if (index) assert.ok(box.x > boxes[index - 1].x + boxes[index - 1].width, `card ${index} right of the one before`);
 	}
+	await page.locator('#discovery-topic-recursion').click();
+	await expect(page.getByRole('heading', { level: 1, name: 'How can a function solve a problem by calling itself?' })).toBeVisible();
+});
+
+// Failure cases: a subject with several maps shows only its top map, so the others cannot be reached; opening a pile
+// loses the keyboard's place; Back from a pile's cards, or from one of its maps, leaves Socratink or lands on the wrong cards.
+test('a pile that holds several maps opens onto its cards, and Back, Escape and All subjects shut it again', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
+	const cards = page.locator('.discovery-card:visible');
+	const pile = page.locator('#discovery-topic-ai-agents');
+	await expect(pile).toHaveAttribute('aria-expanded', 'false');
+	await pile.focus();
+	await page.keyboard.press('Enter');
+	await expect(cards).toHaveCount(2);
+	assert.deepEqual(await cards.locator('.discovery-hook').allTextContents(), ['What turns a language model into an agent that can do real work?', 'What is a chatbot doing when it answers you?']);
+	await expect(page.locator('.discovery-pile-head .discovery-field')).toHaveText('Artificial intelligence');
+	await expect(page.locator('.discovery-tab')).toHaveCount(0);
+	await expect(pile).toBeFocused();
+	// Escape shuts the pile and the keyboard is back on it.
+	await page.keyboard.press('Escape');
+	await expect(cards).toHaveCount(4);
+	await expect(pile).toBeFocused();
+	// A map of the pile: Back from it lands on the pile's cards, and Back again on the subjects, still in Socratink.
+	await pile.click();
+	await page.locator('#discovery-topic-language-models').click();
+	await expect(page.getByRole('heading', { level: 1, name: 'What is a chatbot doing when it answers you?' })).toBeVisible();
+	await page.goBack();
+	await expect(cards).toHaveCount(2);
+	await expect(page.locator('#discovery-topic-language-models')).toBeFocused();
+	await page.goBack();
+	await expect(cards).toHaveCount(4);
 	await page.locator('#discovery-topic-ai-agents').click();
-	await expect(page.getByRole('heading', { level: 1, name: 'What turns a language model into an agent that can do real work?' })).toBeVisible();
+	await page.getByRole('button', { name: 'All subjects' }).click();
+	await expect(cards).toHaveCount(4);
+	await expect(page.locator('.discovery-tab').last()).toHaveText('Artificial intelligence 2 maps');
 });
 
 test('questions slide: the card leaves and the next comes in, and a short drag snaps back', async (t) => {
