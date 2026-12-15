@@ -120,3 +120,11 @@ test('a begun room states what the learner will be able to do, in their own sent
 		'By the end you can name the case where a recursion stops, and say why it must exist.');
 	assert.equal(goalLine('PCA in two steps'), 'By the end you can PCA in two steps.', 'an acronym keeps its capitals');
 });
+
+test('a free topic that only mentions a chatbot, GPT or a transformer does not start the language model map', () => {
+	for (const text of ['Build a chatbot in Python', 'How does a transformer step voltage down?', 'Write GPT prompts for my shop', 'transformers the film'])
+		assert.equal(curatedFor(text), undefined, text);
+	for (const text of ['How does a language model work?', 'large language models', 'What is an LLM?', 'LLMs'])
+		assert.equal(curatedFor(text)?.id, 'language-models', text);
+	assert.equal(curatedFor('How do LLM agents work?')?.id, 'ai-agents', 'the agents map still wins its own words');
+});

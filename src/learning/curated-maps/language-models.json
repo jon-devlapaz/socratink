@@ -2,17 +2,9 @@
   "topic": "How a language model writes",
   "hook": "What is a chatbot doing when it answers you?",
   "aliases": [
-    "llm",
-    "llms",
-    "large language model",
-    "large language models",
     "language model",
-    "language models",
-    "chatbot",
-    "chatbots",
-    "transformer",
-    "transformers",
-    "gpt"
+    "large language model",
+    "llm"
   ],
   "field": "artificial intelligence",
   "source": {
