@@ -23,7 +23,7 @@ type JournalProps = { open: boolean; conversationId: string; onClose: () => void
 export function JournalDialog({ open, onClose, onCloseFocus, ...page }: JournalProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-			<DialogContent id="journal-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
+			<DialogContent id="journal-dialog" aria-describedby="journal-summary" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
 				<JournalPage onClose={onClose} {...page} />
 			</DialogContent>
 		</Dialog>

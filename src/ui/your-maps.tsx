@@ -22,7 +22,7 @@ type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => v
 export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onLibrary }: YourMapsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-			<DialogContent id="maps-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
+			<DialogContent id="maps-dialog" aria-describedby="maps-summary maps-empty" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
 				<MapsPage onClose={onClose} onSelect={onSelect} onLibrary={onLibrary} />
 			</DialogContent>
 		</Dialog>
@@ -112,7 +112,7 @@ function Shelf({ parts, library, heading, busy, onOpen, onEntry, onRestore }: { 
 	return (
 		<>
 			<h3 ref={heading} tabIndex={-1} className="maps-sr-only">In use</h3>
-			<DialogDescription id={empty ? 'maps-empty' : undefined} className="history-note">
+			<DialogDescription id={empty ? 'maps-empty' : 'maps-summary'} className="history-note">
 				{!empty ? 'Choose a map to open it.'
 					: parts.archived.length ? 'Every map is archived. Restore one below to use it again.'
 						: library ? 'No maps yet. Add one from the library, or ask Socratink about any topic.' : 'Your maps appear here after Socratink draws one.'}

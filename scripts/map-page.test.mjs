@@ -359,7 +359,9 @@ function sheetHead(page, dialog) {
 		return { type: { family: style.fontFamily.split(',')[0].replaceAll('"', ''), size: style.fontSize, lineHeight: style.lineHeight, weight: style.fontWeight },
 			head: head.getBoundingClientRect().toJSON(), title: title.getBoundingClientRect().toJSON(), done: done?.getBoundingClientRect().toJSON(),
 			first: lines[0]?.toJSON(), lines: new Set(lines.map((rect) => Math.round(rect.top))).size,
-			rule: getComputedStyle(head).borderBottomWidth, top: getComputedStyle(root).paddingTop };
+			rule: getComputedStyle(head).borderBottomWidth, top: getComputedStyle(root).paddingTop,
+			// What a screen reader hears as the sheet's description: the elements its aria-describedby names.
+			described: (root.getAttribute('aria-describedby') ?? '').split(/\s+/).map((id) => id && document.getElementById(id)?.textContent.trim()).filter(Boolean).join(' ') };
 	});
 }
 
@@ -415,6 +417,9 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 		assert.ok(middle >= head.first.top && middle <= head.first.bottom, `${name}: Done sits beside the title's first line`);
 		// Settings is a drawer with a grab bar, not a page: it keeps its frame and has no rule under its head.
 		assert.equal(head.rule, name === 'settings' ? '0px' : '1px', `${name}: the head rule`);
+		// Map cards build, 2026-12-15: a description with its own id left the sheet's aria-describedby on Radix's id,
+		// which named nothing, so a screen reader heard no status line on four sheets.
+		assert.ok(head.described, `${name}: its status line describes the sheet to a screen reader`);
 	}
 
 	// From 48rem every full-page sheet starts the same distance down the page.

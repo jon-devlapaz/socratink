@@ -30,7 +30,7 @@ type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: st
 export function SkillMapDialog({ open, conversationId, offeredRoomId, known, onClose, onCloseFocus, onMaps, onSwitch, onLibrary, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-			<DialogContent id="skill-map-dialog" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
+			<DialogContent id="skill-map-dialog" aria-describedby="skill-map-summary" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
 				// Escape in the name field cancels the rename (the form handles it), and Escape with the map switcher
 				// open closes the switcher (it handles it), instead of closing the page.
 				onEscapeKeyDown={(event) => {
