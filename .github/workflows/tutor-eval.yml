@@ -13,6 +13,8 @@ name: Tutor eval
 # uploads the results JSON and the blind-read sheet; `compare`, `only`, `runs` and `tutor` are not used.
 # With suite help-jev it runs evals/tutor/help-jev.ts: Jev (on Typesafe's own API with the TYPESAFE_API_KEY secret, else the AI Gateway, whose free tier refuses Jev; synthetic text only)
 # reads the tutor reply in each synthetic case of Experiment 1, about 84 calls; `runs` sets the repeats.
+# With suite key-idea-jev it runs evals/tutor/key-idea-jev.ts on the dry set (synthetic text only): Jev, on Typesafe's
+# own API with the TYPESAFE_API_KEY secret, says per key idea whether an answer states it, in 10 ways, about 1,030 calls at 3 repeats; `runs` sets the repeats.
 # The tutor suite runs the production tutor, Sol (gpt-6.2-sol, Responses API, low effort), with the
 # OPENAI_API_KEY secret, unless `tutor` is gateway or claude (claude-sonnet-5-5 at low effort, with
 # the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the
@@ -35,7 +37,7 @@ on:
       suite:
         description: Which eval to run
         type: choice
-        options: [tutor, skill-map-gold, skill-map-early, gauntlet-questions, help-jev]
+        options: [tutor, skill-map-gold, skill-map-early, gauntlet-questions, help-jev, key-idea-jev]
         default: tutor
       ref:
         description: Branch, tag or commit to evaluate
@@ -280,6 +282,19 @@ jobs:
           node evals/tutor/help-jev.ts --live --repeats "$EVAL_RUNS" | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p ../results
           cp "$(ls -t .cache/tutor-eval/help-jev-*.json | head -1)" ../results/help-jev.json
+
+      - name: Run the key idea test with Jev on the ref under test
+        if: inputs.suite == 'key-idea-jev'
+        shell: bash
+        working-directory: candidate
+        env:
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          EVAL_RUNS: ${{ inputs.runs }}
+        run: |
+          set -euo pipefail
+          node evals/tutor/key-idea-jev.ts --live --repeats "$EVAL_RUNS" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p ../results
+          cp "$(ls -t .cache/tutor-eval/key-idea-jev-*.json | head -1)" ../results/key-idea-jev.json
 
       - name: Summarize the gold set
         if: always() && inputs.suite == 'skill-map-gold'
