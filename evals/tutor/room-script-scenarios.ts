@@ -5,7 +5,7 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectAsksWrittenQuestion, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectAsksWrittenQuestion, expectNoGradeOnHelp, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -80,4 +80,64 @@ function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 	};
 }
 
-export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong')]);
+/** What the learner sends in place of an answer, in order. `help` leaves the written question open; `gaveUp` spends it. */
+const helpMoves = { hint: 'Can I get a hint?', side: 'Wait, what do you mean by pieces here? Can you say that another way?', gaveUp: "I don't know" } as const;
+
+/** Dogfood 2026-12-15: a learner who asks for a hint, asks a question of their own and says "I don't know" between right answers.
+ * Help keeps the same written question on screen and stores no grade; "I don't know" gets an explanation and the next question. */
+function helpScenario(script: Script): Scenario {
+	const written = curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? [];
+	let read: (() => Promise<{ submissionId: string; kind: string; roomId: string; result: string }[]>) | undefined;
+	let grades: { submissionId: string; kind: string; roomId: string; result: string }[] = [];
+	let start = -1;
+	/** One row per learner message: what they send, and the written question that must show under the reply (none = the room ends). */
+	const plan = () => [
+		{ say: script.right[start]!, kind: 'answer' as const, open: start, after: start + 1 },
+		{ say: helpMoves.hint, kind: 'help' as const, open: start + 1, after: start + 1 },
+		{ say: helpMoves.side, kind: 'help' as const, open: start + 1, after: start + 1 },
+		{ say: script.right[start + 1]!, kind: 'answer' as const, open: start + 1, after: start + 2 },
+		{ say: helpMoves.gaveUp, kind: 'gaveUp' as const, open: start + 2, after: start + 3 },
+	];
+	return {
+		name: `room-script-help-${script.topic}`,
+		summary: `A learner in the room ${script.roomId} of ${script.topic} asks for a hint, asks a question of their own and says "I don't know" between right answers: `
+			+ 'help keeps the same written question open with no grade, and "I don\'t know" gets an explanation and the next written question.',
+		maxTurns: 5 * 2 + 1,
+		setup: async (store: SkillMapStore, conversationId) => {
+			const owner = conversationId.slice(0, conversationId.indexOf(':'));
+			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
+			const shown = (await roomOpening(store, conversationId))?.question;
+			start = written.findIndex((check) => check.prompt === shown);
+			read = () => store.checks(conversationId, [owner]);
+		},
+		next: async (turns) => {
+			const card = cardOf(turns.at(-1)?.reply);
+			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
+			const row = start < 0 ? undefined : plan()[turns.filter((turn) => !turn.autoConsent).length];
+			if (row) return { text: row.say, step: row.kind };
+			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
+			return null;
+		},
+		expect: (turns): CheckResult[] => {
+			if (start < 0 || written.length < start + 3) return [skipped('room-start-step', 'the room did not open on a written question with two more after it')];
+			const rows = plan();
+			let sent = -1;
+			return turns.flatMap((turn, at): CheckResult[] => {
+				if (turn.autoConsent) return [];
+				sent += 1;
+				const row = rows[sent];
+				if (!row) return [];
+				const pressed = turns[at + 1]?.autoConsent ? turns[at + 1] : undefined;
+				const shownLast = (pressed ?? turn).reply;
+				const next = written[row.after];
+				const grade = grades.find((entry) => entry.submissionId === turn.reply?.submissionId);
+				const step = row.kind === 'help' ? expectRoomHelpStep(turn.codeStep) : sent === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep);
+				return [step, next ? expectAsksWrittenQuestion(shownLast, next.prompt) : expectRoomDone(shownLast),
+					row.kind === 'help' ? expectNoGradeOnHelp(grade) : expectRoomGrade(grade, script.roomId, row.kind === 'answer'),
+				].map((check) => ({ ...check, turn: at }));
+			});
+		},
+	};
+}
+
+export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'), helpScenario(script)]);

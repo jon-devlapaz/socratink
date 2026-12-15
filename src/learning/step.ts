@@ -13,7 +13,7 @@ import type { Reading } from './curated-maps.ts';
  *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`.
  *   With `noAttempt`, the learner said they do not know or asked for the answer: the reply explains, then Socratink shows `next`. That question is spent with help.
  * `room-help`: the learner asked for a hint or chose how to go on while a written question (`open`) is on their screen. Code showed that question,
- *   so the tutor never wrote it: the note names it. It stays open, and the reply ends on no question. */
+ *   so the tutor never wrote it: the note names it. It stays open, and Socratink shows it again under the reply. So does a message that code can tell is not an answer (room-start.ts). */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
@@ -25,7 +25,9 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		/** The room's next written question: the reply ends on it in place of a question of the tutor's own. */
 		next?: FixedQuestion }
 	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
-	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion };
+	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
+		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
+		start?: Extract<Step, { kind: 'room-start' }> };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -59,9 +61,9 @@ function showsConsentCard(reply: Reply | undefined): boolean {
 }
 
 /** The learner asked for help with the question in front of them, or chose how to go on, without trying it or giving it up:
- * a card press, a steering key, a hint request. The question stays open. */
+ * a card press (a hint, Try once more, See it), a steering key, a hint request. The question stays open. */
 export function asksHelp(input: StepInput): boolean {
-	return Boolean(input.cardHelp || input.tryOnceMore) || input.text.startsWith(steeringPrefix) || asksForHint(input.text);
+	return Boolean(input.cardHelp || input.tryOnceMore || input.seeIt) || input.text.startsWith(steeringPrefix) || asksForHint(input.text);
 }
 
 /** The learner gave the question up: "I don't know", "just tell me". */
@@ -94,6 +96,8 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	const kept = keptRoomStep(state);
 	let open: FixedQuestion | undefined;
 	for (const { step, outcome } of state.submissions) {
+		// Help on a room's first message, before any answer: the opening question it names is the open one.
+		if (step?.kind === 'room-help' && outcome === 'completed') open ??= step.open;
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
 		open = outcome !== 'completed' ? undefined : step === kept ? answered(step) : step.next;
 	}
@@ -126,6 +130,8 @@ export function withWrittenEnding(text: string, step: Step | undefined): string 
 
 /** The words Socratink shows under the reply to this step, if any. */
 export function writtenEnding(step: Step | undefined): string | undefined {
+	// Help leaves the question open: the same one shows again, so the reply still ends on the one question to answer.
+	if (step?.kind === 'room-help') return step.open.question;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
 	return step.next?.question ?? (step.kind === 'room-next' ? roomDoneLine : undefined);
 }
@@ -215,10 +221,10 @@ export function stepNote(step: Step): string {
 	}
 	if (step.kind === 'room-help') {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed the learner this written question on their screen, outside your messages: "${step.open.question}" `
-			+ 'They have not answered it yet. Their message asks for help with it, or says how they want to go on: it is not an answer. '
+			+ 'They have not answered it yet. Their message asks for help with it, asks something of their own, or says how they want to go on: it is not an answer. '
 			+ `For your eyes only, the key ideas of a right answer: ${step.open.keyIdeas.join('; ')}. Do not state them. `
-			+ 'Give the help that they asked for, as your rules allow: for a hint, one clue about the situation and not the answer. '
-			+ 'Ask no question of your own and do not write the written question again: it stays open, and their next message answers it. Never mention this note.';
+			+ 'Give what they asked for, as your rules allow: for a hint, one clue about the situation and not the answer; for a question of their own, a short plain answer. '
+			+ 'Ask no question of your own and do not write the written question: Socratink shows it again under your reply, and their next message answers it. Never mention this note.';
 	}
 	if (step.kind === 'room-next' && step.noAttempt) {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `

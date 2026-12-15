@@ -1,5 +1,6 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, placementRooms, type Reading } from '../learning/curated-maps.ts';
+import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
 import { asksHelp, keptRoomStep, noAttempt, openFixedQuestion, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
@@ -65,7 +66,8 @@ export async function conversationOpening(store: SkillMapStore, conversationId: 
 	const first = (await options.snapshot?.(conversationId))?.submissions[0];
 	const step = first ? first.step : await dueCheckStep(store, conversationId, options.now?.());
 	if (step?.kind === 'due-check') return { move: 'due', roomTitle: step.title, ...(step.question ? { question: step.question } : {}) };
-	return step?.kind === 'room-start' ? publicOpening(step) : roomOpening(store, conversationId);
+	const start = step?.kind === 'room-help' ? step.start : step;
+	return start?.kind === 'room-start' ? publicOpening(start) : roomOpening(store, conversationId);
 }
 
 /** The authored study question without the private grading key. */
@@ -88,6 +90,19 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 	return { kind: 'room-start', ...step };
 }
 
+/** A message that leaves the written question open: a request for help, or one that code can tell is not an answer
+ * (a bare "ok", a short request, a question of the learner's own). "I don't know" and "just tell me" give the question up instead. */
+function leavesOpen(input: StepInput): boolean {
+	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text)));
+}
+
+/** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
+export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput): Promise<Step | undefined> {
+	const start = await roomStartStep(store, conversationId);
+	if (start?.kind !== 'room-start' || !leavesOpen(input)) return start;
+	return { kind: 'room-help', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, start };
+}
+
 /** After the first answer in a begun room: the learner answers the written question the last reply ended on.
  * The tutor judges it against that question's key ideas and ends on the room's next written question, if one
  * is left. A request for help leaves the question open (room-help). "I don't know" or "just tell me" spends it: the tutor explains, and the next question shows. */
@@ -107,6 +122,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	const at = checks.findIndex((check) => check.prompt === open.question);
 	const after = at < 0 ? undefined : checks[at + 1];
 	// A hint or another choice of how to go on leaves the question open. Code showed it, so the note must name it for the tutor.
-	if (asksHelp(input)) return { kind: 'room-help', roomTitle: room.title, open };
+	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
+	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
 	return { kind: 'room-next', roomTitle: room.title, open, ...(after ? { next: { question: after.prompt, keyIdeas: after.keyIdeas } } : {}), ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
 }

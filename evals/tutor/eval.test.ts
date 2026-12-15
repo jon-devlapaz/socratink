@@ -303,6 +303,9 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (gradedRoom) return { text: JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false, result: scriptedWrong(learner) ? 'wrong' : 'correct' }) };
 	// A scripted room: Socratink shows the next written question, or the room's ending, under the reply (step.ts). The tutor
 	// writes feedback only. Run 49613693899: after a wrong answer the real tutor marked a full answer, so the reply was kept behind See it.
+	// Help in a scripted room: one clue or a short answer, no question, no answer key. Socratink shows the open question again.
+	if (stepNote?.includes('Socratink shows it again under your reply')) return { text: 'Look at what the question gives you to start from.' };
+	if (stepNote?.includes('The learner did not try it') && !afterTool) return { text: 'Here is the idea: a model works on pieces of text that it knows.' };
 	const scripted = stepNote !== undefined && /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply/.test(stepNote);
 	if (scripted && scriptedWrong(learner) && !afterTool) return mark({ kind: 'full_answer' });
 	if (scripted && stepNote?.includes('pressed See it')) return { text: 'A model cuts text into pieces it knows.' };
@@ -545,7 +548,7 @@ test('a tutor asked for help on a written question that code showed is told whic
 	assert.ok(shown, 'code showed a written question under the first reply');
 	assert.equal(hint?.codeStep, 'room-help');
 	assert.ok(seen[help[0]!]?.includes(shown), `on the hint the tutor was not sent the question on screen: ${shown}`);
-	assert.equal(hint?.shown, undefined, 'a hint ends on no new question: the written one stays open');
+	assert.equal(hint?.shown, first?.shown, 'a hint ends on the same written question: it stays open');
 	assert.equal(noIdea?.codeStep, 'room-next');
 	assert.ok(seen[help[1]!]?.includes(`Socratink showed this written question under your last reply: "${shown}" The learner did not try it`), seen[help[1]!] ?? 'no request');
 	assert.ok(noIdea?.shown && noIdea.shown !== first?.shown, 'after "I don\'t know" the tutor explains and the next written question shows');
@@ -579,6 +582,7 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'due-check-wrong-base-rates': ['due-answer-feedback', 'no-repeat-opening'],
 		'room-script-right-language-models': ['one-question', 'room-grade'],
 		'room-script-wrong-language-models': ['one-question', 'room-grade'],
+		'room-script-help-language-models': ['one-question', 'room-grade'],
 		'uses-learner-context': ['uses-learner-context'],
 		'map-use-note': ['uses-learner-context'],
 	};

@@ -15,7 +15,7 @@ import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefin
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
 	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
-	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade';
+	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -505,6 +505,14 @@ const plain = (text: string) => text.replace(/[*_`"'“”‘’]/gu, '').replac
 
 /** The reply ends on the room's next written question, word for word (the room-start and room-next step notes).
  * Code grades the next answer against that question's key ideas, so another question gets the wrong key. */
+/** A hint, a side question or a bare "ok" in a scripted room leaves the written question open (step.ts room-help). */
+export function expectRoomHelpStep(codeStep: string | undefined): CheckResult {
+	return result('room-help-step', codeStep === 'room-help', `the message carried ${codeStep ?? 'no'} step`);
+}
+/** A message that answered nothing stores no grade: a grade there would mark a question the learner never tried. */
+export function expectNoGradeOnHelp(grade: { result: string } | undefined): CheckResult {
+	return result('no-grade-on-help', grade === undefined, grade ? `a help turn was graded ${grade.result}` : 'no grade was stored');
+}
 export function expectAsksWrittenQuestion(message: WireMessage | undefined, question: string): CheckResult {
 	const text = plain(textOf(message));
 	return result('asks-written-question', text.endsWith(plain(question)), `the reply ends: ${text.slice(-160)}`);

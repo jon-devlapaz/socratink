@@ -95,7 +95,16 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const replied = previous && replyTo(previous.id);
 	// A room begun from a curated map opens on a question code showed (room-start.ts), so its first
 	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
-	const opening = !replied && index === 0 && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
+	// Help turns that left a written question open (room-help: a hint, a side question, a bare "ok") between the question
+	// and this answer. Code knows them, so the help flag does not rest on the tutor marking its hint. A help turn that
+	// failed showed nothing and does not count.
+	let helpTurns = 0;
+	for (let at = index - 1; at >= 0 && snapshot.submissions[at]?.step?.kind === 'room-help'; at -= 1) {
+		if (snapshot.submissions[at]?.outcome === 'completed') helpTurns += 1;
+	}
+	// When nothing but help turns came before it, this is still the answer to the room's opening question.
+	const afterHelpOnly = index > 0 && snapshot.submissions.slice(0, index).every((earlier) => earlier.step?.kind === 'room-help');
+	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
 	// The question is the room's goal put as a question (checkQuestion), so the goal is its key. The key ideas of the
 	// room's authored questions answer those questions, with their numbers: they are no key to this one.
@@ -105,13 +114,21 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
 	const afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
 	const marked = replied !== undefined && revealed(replied);
-	const question = replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
+	// An answer that follows a help turn is never the learner's own work, whatever that help was (unsure counts as helped).
+	const openingAsked = opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question,
+		seenHelp: helpTurns > 0 || opening.move !== 'ask' || opening.reading !== undefined };
+	// After help later in the room, the question is the written one that stayed open, not the words of the help reply.
+	const stayedOpen = helpTurns > 0 && submission.step?.kind === 'room-next' ? { text: submission.step.open.question, seenHelp: true } : undefined;
+	const question = afterHelpOnly && openingAsked ? openingAsked
+		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: due ? { text: due.question, seenHelp: false }
-		: opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question, seenHelp: opening.move !== 'ask' || opening.reading !== undefined };
+		: openingAsked);
 	if (!question) return {};
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
 	const writtenRoom = replied && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) : undefined;
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
+	// A message that left a written question open (room-help: a hint, a side question, a bare "ok") answered nothing.
+	if (submission.step?.kind === 'room-help') return { grade: 'skipped' };
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
