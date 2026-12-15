@@ -1,7 +1,7 @@
 // The learning loop is "flawless" only when it runs start to finish many times in a row with no failure: pass^k, not an
 // average (Jon, 2026-12-15, pilot on hold until then). Launches one disposable app on the scripted model and runs the
 // learning-loop journey k times, each as a new learner, alternating desktop and phone widths. Free: no paid model.
-//   node scripts/learning-loop.mjs [k]     default k = 10
+//   node scripts/learning-loop.mjs [k] [map]     default k = 10, map = base-rates (a file name in src/learning/curated-maps)
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +25,7 @@ const runs = [];
 try {
 	for (let round = 0; round < k; round += 1) {
 		const started = Date.now();
-		const result = run([`${skill}/journeys/learning-loop.mjs`], { LOOP_ROUND: String(round) });
+		const result = run([`${skill}/journeys/learning-loop.mjs`], { LOOP_ROUND: String(round), ...(process.argv[3] ? { LOOP_MAP: process.argv[3] } : {}) });
 		const output = `${result.stdout}${result.stderr}`;
 		const passed = result.status === 0;
 		runs.push({ round, passed, seconds: Math.round((Date.now() - started) / 1000), output });

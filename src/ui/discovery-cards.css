@@ -30,8 +30,82 @@
 	display: flex;
 }
 
-/* The card under this one: paper-2 with a hairline, set a little askew. */
-.discovery-cards > li::before {
+/* A pile's divider tab: the subject and how many maps it holds, standing up behind the top card's edge. */
+.discovery-tab {
+	position: absolute;
+	bottom: calc(100% - 1px);
+	left: 0.875rem;
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	padding: 0.3125rem 0.75rem 0.375rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+	border-bottom: 0;
+	border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+	background: var(--paper-2);
+	white-space: nowrap;
+}
+
+.discovery-tab .discovery-field {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.discovery-tab-count {
+	color: var(--muted);
+	font-size: calc(0.6875rem * var(--type-scale, 1));
+}
+
+/* Shut piles leave room above each card for its tab. */
+.discovery-cards:not([data-pile-open]) > li {
+	margin-top: 1.5rem;
+}
+
+/* An open pile: the way back to the subjects and the subject's name, on the cards' edge. */
+.discovery-pile-head {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 1rem;
+	margin: 2rem 0 0;
+}
+
+/* The way back sits on the row's line here, without the room it keeps under it on a map's own screens. */
+.discovery-pile-head > .discovery-back {
+	align-self: center;
+	margin: 0;
+}
+
+.discovery-pile-head + .discovery-cards {
+	margin-top: 1.5rem;
+}
+
+/* An opened pile's cards arrive once, a short way up; with Reduce Motion they only fade in. */
+.discovery-cards[data-pile-open] > li {
+	animation: discovery-pile-in 260ms var(--ease-out) both;
+}
+
+.discovery-cards[data-pile-open] > li:nth-child(2) { animation-delay: 50ms; }
+.discovery-cards[data-pile-open] > li:nth-child(n + 3) { animation-delay: 90ms; }
+
+@keyframes discovery-pile-in {
+	from { opacity: 0; translate: 0 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.discovery-cards[data-pile-open] > li {
+		animation-name: discovery-pile-fade;
+		animation-delay: 0ms;
+	}
+
+	@keyframes discovery-pile-fade {
+		from { opacity: 0; }
+	}
+}
+
+/* The cards under a pile's top card: paper-2 with a hairline, set a little askew. Only a pile that holds more
+ * than one map draws them, so what looks like a pile is one. */
+.discovery-cards > li[data-pile='many']::before {
 	position: absolute;
 	inset: 0;
 	border: 1px solid var(--rule);
@@ -40,6 +114,20 @@
 	content: '';
 	rotate: 1.8deg;
 	translate: 6px 6px;
+}
+
+@media (min-width: 640px) {
+	.discovery-cards > li[data-pile='many']::after {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
+		background: var(--paper-2);
+		content: '';
+		rotate: -1.2deg;
+		translate: -4px 9px;
+	}
 }
 
 .discovery-card {
@@ -98,7 +186,7 @@
 .discovery-card-head {
 	display: flex;
 	align-items: baseline;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 1rem;
 	padding-bottom: 0.625rem;
 	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
@@ -196,9 +284,15 @@
 		translate: -4px 9px;
 	}
 
+	/* The deck's own under-cards say there are more cards to turn to, whatever the front card's pile holds. */
 	.discovery-cards > li::before {
+		position: absolute;
+		inset: 0;
 		z-index: 1;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-sm);
 		background: var(--paper);
+		content: '';
 		rotate: 2.2deg;
 		translate: 4px 5px;
 	}

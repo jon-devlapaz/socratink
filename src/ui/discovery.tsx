@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Poin
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
+import { libraryPiles, pileCount } from '../learning/library-piles.ts';
 import { roomCount } from '../learning/skill-map-view.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
@@ -62,7 +63,8 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 	element.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
 	element.style.opacity = opacity === 1 ? '' : String(opacity);
 }
-const stepsTo = (screen: Screen) => screen === 'library' ? 0 : screen === 'preview' ? 1 : 2;
+/** An open pile is one step in from the piles, and each screen of a map is one step more. */
+const stepsTo = (screen: Screen, pile: boolean) => (screen === 'library' ? 0 : screen === 'preview' ? 1 : 2) + (pile ? 1 : 0);
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
 export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
@@ -70,7 +72,15 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
 	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : 'library');
 	// The phone deck opens on the card the learner last looked at; a card gone from the library falls back to the first.
-	const [entry, setEntry] = useState(() => sent ?? library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!);
+	/** One pile of cards for each subject (library-piles.ts). With no pile open the cards on show are the piles' top
+	 * cards; a pile that holds several maps opens into its own cards, and a pile of one is its map. */
+	const piles = libraryPiles(library);
+	const pileOf = (topic: LibraryEntry) => piles.find((pile) => pile.field === topic.field)!;
+	const [open, setOpen] = useState<string>();
+	/** The open pile as `go` and Back see it at once, before the next render. */
+	const opened = useRef<string>(undefined);
+	// The piles start shut, so the card last looked at stands for its pile: the pile's top card.
+	const [entry, setEntry] = useState(() => sent ?? pileOf(library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!).maps[0]!);
 	const [answers, setAnswers] = useState<Answer[]>([]);
 	const [draft, setDraft] = useState('');
 	/** Where the learner will use this map: one optional line on the preview, kept with the map (map-use.ts). It is asked
@@ -101,7 +111,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 	 * so a Back pressed in that frame steps back from where the learner is going, not from where they were. */
 	const target = useRef(screen);
 	/** Back's history entries follow the target at once, so Back works from the moment a screen is chosen. */
-	const [steps, setSteps] = useState(() => stepsTo(screen));
+	const [steps, setSteps] = useState(() => stepsTo(screen, false));
 	/** Back from a map to the cards: that card takes its question back from the heading. */
 	const returning = useRef(false);
 	/** A sideways drag on the phone deck is not a press on its card. */
@@ -147,7 +157,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 			focusShown(true);
 			return () => cancelAnimationFrame(frame);
 		}
-	}, [screen, entry]);
+	}, [screen, entry, open]);
 
 	// The next question comes in from the side the last one left toward, already moving, and settles.
 	useLayoutEffect(() => {
@@ -174,8 +184,12 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 		returning.current = target.current === 'preview' && next === 'library';
 		const from = target.current;
 		target.current = next;
-		setSteps(stepsTo(next));
+		// Back from a map lands among the cards of its pile, also for a map another page sent the learner to.
+		if (next === 'library' && from !== 'library') opened.current = pileOf(topic).maps.length > 1 ? topic.field : undefined;
+		const pile = opened.current;
+		setSteps(stepsTo(next, pile !== undefined));
 		const apply = () => {
+			setOpen(pile);
 			// A sent answer shown through the hold is not a draft: it must not wait in the field for the next question.
 			if (lifting) setDraft('');
 			setEntry(topic);
@@ -192,7 +206,17 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 	};
 
 	// Browser Back does what the screen's own Back does, and leaves Socratink only from the cards.
-	const stepBack = () => go(target.current === 'preview' ? 'library' : 'preview');
+	/** Opens a pile onto its cards, or shuts the open one: focus lands on the pile's first card, then back on the pile. */
+	const setPile = (field: string | undefined, top: LibraryEntry) => {
+		if (leaving.current !== undefined) return;
+		moved.current = true;
+		opened.current = field;
+		setOpen(field);
+		setEntry(top);
+		setSteps(stepsTo('library', field !== undefined));
+	};
+	const shutPile = () => setPile(undefined, pileOf(entry).maps[0]!);
+	const stepBack = () => target.current === 'library' ? shutPile() : go(target.current === 'preview' ? 'library' : 'preview');
 	useBackSteps(steps, stepBack);
 
 	const record = (said?: string) => {
@@ -247,11 +271,13 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 	);
 
 	if (screen === 'library') {
-		const at = Math.max(0, library.findIndex((topic) => topic.id === entry.id));
+		const pile = open === undefined ? undefined : piles.find((each) => each.field === open);
+		const shown = pile ? pile.maps : piles.map((each) => each.maps[0]!);
+		const at = Math.max(0, shown.findIndex((topic) => topic.id === entry.id));
 		/** Sends the question off toward `step`'s far side (1 = forward, off to the left), from where a drag
 		 * left it and at the drag's speed, then brings the next one in. */
 		const flip = (step: 1 | -1, from = 0, speed = 0) => {
-			const next = library[(at + step + library.length) % library.length]!;
+			const next = shown[(at + step + shown.length) % shown.length]!;
 			const element = card.current;
 			if (next.id === entry.id || leaving.current !== undefined) return;
 			const done = () => { leaving.current = undefined; flipping.current = true; go('library', next); };
@@ -303,27 +329,36 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 			else place(element, 0, 1, snapMs);
 		};
 		return (
-			<section className="discovery discovery-library" aria-labelledby={desk ? undefined : 'discovery-title'} data-desk={desk ? '' : undefined}>
+			<section className="discovery discovery-library" aria-labelledby={desk ? undefined : 'discovery-title'} data-desk={desk ? '' : undefined}
+				onKeyDown={(event) => { if (pile && event.key === 'Escape') { event.stopPropagation(); shutPile(); } }}>
 				{desk}
 				{desk ? <h2 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-new">Start something new</h2>
 					: <h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>}
-				<ul className="discovery-cards" aria-label="Questions">
-					{library.map((topic, index) => {
+				{pile && (
+					<p className="discovery-pile-head">
+						<Button variant="ghost" className="discovery-quiet discovery-back" type="button" onClick={shutPile}>{backIcon}All subjects</Button>
+						<span className="discovery-field">{pile.field}</span>
+					</p>
+				)}
+				<ul className="discovery-cards" aria-label={pile ? `${pile.field} questions` : 'Questions'} data-pile-open={pile ? '' : undefined}>
+					{shown.map((topic, index) => {
 						const front = topic.id === entry.id;
+						const size = pile ? 1 : pileOf(topic).maps.length;
 						return (
-							<li key={topic.id} data-front={front || undefined}>
+							<li key={topic.id} data-front={front || undefined} data-pile={pile ? undefined : size > 1 ? 'many' : 'one'}>
+								{!pile && <span className="discovery-tab" id={`discovery-tab-${topic.id}`}><span className="discovery-field">{topic.field}</span> <span className="discovery-tab-count">{pileCount(size)}</span></span>}
 								<button ref={front ? card : undefined} id={`discovery-topic-${topic.id}`} type="button" className="discovery-card"
-									aria-describedby={`discovery-ideas-${topic.id}`} data-tilt={index % 3}
+									aria-describedby={pile ? `discovery-ideas-${topic.id}` : `discovery-tab-${topic.id} discovery-ideas-${topic.id}`} data-tilt={index % 3}
+									aria-expanded={size > 1 ? false : undefined}
 									onPointerDown={front ? down : undefined} onPointerMove={front ? move : undefined}
 									onPointerUp={front ? up : undefined} onPointerCancel={front ? up : undefined}
 									onClick={(event) => {
 										// Only the card pressed carries its question onto the map page; the others fade with the page.
 										event.currentTarget.querySelector<HTMLElement>('.discovery-hook-words')?.style.setProperty('--flow-name', `question-${topic.id}`);
-										if (!dragged.current) go('preview', topic);
+										if (!dragged.current) { if (size > 1) setPile(topic.field, topic); else go('preview', topic); }
 										dragged.current = false;
 									}}>
 									<span className="discovery-card-head">
-										<span className="discovery-field">{topic.field}</span>
 										<span className="discovery-ideas" id={`discovery-ideas-${topic.id}`}>{roomCount(topic.rooms.length)}</span>
 									</span>
 									<span className="discovery-hook"><span className="discovery-hook-words" style={returning.current && front ? flowName(`question-${topic.id}`) : undefined}>{topic.hook}</span></span>
@@ -333,10 +368,10 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 						);
 					})}
 				</ul>
-				{library.length > 1 && (
+				{shown.length > 1 && (
 					<div className="discovery-deck-row">
 						<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => flip(1)}>Next card</Button>
-						<span className="discovery-pager" aria-hidden="true">{library.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
+						<span className="discovery-pager" aria-hidden="true">{shown.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
 					</div>
 				)}
 				<p className="discovery-footnote">Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.</p>

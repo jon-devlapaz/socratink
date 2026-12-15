@@ -29,6 +29,20 @@ export const roomScripts: readonly Script[] = [{
 		'The base case is the biggest folder at the top, since the search starts there and calls itself from it.',
 		'Yes, it protects it. The check n == 0 is there, so the function always stops at some point.',
 	],
+}, {
+	topic: 'language-models', roomId: 'tokens', placed: ['tokens', 'next-token-odds', 'word-vectors'],
+	right: [
+		'Probably "The", "cat" and "sat" as one token each, and the full stop is a token of its own too.',
+		'It cuts the word into smaller pieces that it does know, like "re", "play" and "ing". Any word can be built from pieces, so no word is unreadable.',
+		'There are too many words and new ones keep appearing, so a fixed list of whole words would always miss some. A limited set of pieces can spell any word.',
+		'A token is not a word. Some words take several tokens and punctuation marks count too, so 1,000 tokens hold fewer than 1,000 words of normal text.',
+	],
+	wrong: [
+		'It makes one token for each letter, so T, h, e and so on. About ten tokens.',
+		'It cannot read it. A word with no token of its own is skipped, so the model ignores "replaying".',
+		'Because short pieces are faster to type out. A list with one token for every whole word would cover the language just as well.',
+		'Nothing is wrong with it. One token is one word, so 1,000 tokens is exactly 1,000 words.',
+	],
 }];
 
 function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {

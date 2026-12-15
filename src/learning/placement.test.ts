@@ -17,8 +17,8 @@ const context = (answer?: string) => ({ map: recursion.map, checks: [], roomId: 
 
 test('the library lists each curated map with its hook, rooms and placement questions, and no key ideas', () => {
 	const library = curatedLibrary();
-	assert.deepEqual(library.map((entry) => entry.id), ['recursion', 'base-rates', 'utilitarianism', 'ai-agents']);
-	assert.deepEqual(library.map((entry) => entry.field), ['Computer science', 'Psychology', 'Humanities', 'Computer science']);
+	assert.deepEqual(library.map((entry) => entry.id), ['recursion', 'base-rates', 'utilitarianism', 'ai-agents', 'language-models']);
+	assert.deepEqual(library.map((entry) => entry.field), ['Computer science', 'Psychology', 'Humanities', 'Artificial intelligence', 'Artificial intelligence']);
 	const entry = library[0]!;
 	assert.equal(entry.hook, 'How can a function solve a problem by calling itself?');
 	assert.equal(entry.course, 'Harvard CS50x');
@@ -119,4 +119,12 @@ test('a begun room states what the learner will be able to do, in their own sent
 	assert.equal(goalLine('Name the case where a recursion stops, and say why it must exist.'),
 		'By the end you can name the case where a recursion stops, and say why it must exist.');
 	assert.equal(goalLine('PCA in two steps'), 'By the end you can PCA in two steps.', 'an acronym keeps its capitals');
+});
+
+test('a free topic that only mentions a chatbot, GPT or a transformer does not start the language model map', () => {
+	for (const text of ['Build a chatbot in Python', 'How does a transformer step voltage down?', 'Write GPT prompts for my shop', 'transformers the film'])
+		assert.equal(curatedFor(text), undefined, text);
+	for (const text of ['How does a language model work?', 'large language models', 'What is an LLM?', 'LLMs'])
+		assert.equal(curatedFor(text)?.id, 'language-models', text);
+	assert.equal(curatedFor('How do LLM agents work?')?.id, 'ai-agents', 'the agents map still wins its own words');
 });

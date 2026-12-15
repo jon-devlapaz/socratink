@@ -597,6 +597,9 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'room-script-right-recursion': ['one-question', 'room-grade'],
 		'room-script-wrong-recursion': ['one-question', 'room-grade'],
 		'room-script-help-recursion': ['one-question', 'room-grade'],
+		'room-script-right-language-models': ['one-question', 'room-grade'],
+		'room-script-wrong-language-models': ['one-question', 'room-grade'],
+		'room-script-help-language-models': ['one-question', 'room-grade'],
 		'uses-learner-context': ['uses-learner-context'],
 		'map-use-note': ['uses-learner-context'],
 	};
