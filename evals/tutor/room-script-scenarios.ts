@@ -1,0 +1,72 @@
+// A whole scripted room with fixed learner answers (PR 532): code tells the tutor which written question to
+// end each reply on, grades every answer against that question's key ideas, and ends the room when the
+// questions run out. A fake tutor obeys the note; this asks whether the real one does.
+import { curatedAtHome } from '../../src/learning/curated-maps.ts';
+import { curatedHomeId } from '../../src/learning/placement-view.ts';
+import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
+import { expectAsksWrittenQuestion, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomNextStep, expectRoomStartStep,
+	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
+import { roomOpening } from '../../src/server/room-start.ts';
+import { placeAndBegin } from './room-start-scenarios.ts';
+import type { Scenario } from './scenarios.ts';
+
+type Script = { topic: string; roomId: string; placed: [string, string, string]; right: string[]; wrong: string[] };
+
+/** One answer per written question of the room, in file order. Synthetic, in a learner's plain typing.
+ * Placement asks the room's first question, so the room opens on a later one: the script starts at the question the room shows. */
+export const roomScripts: readonly Script[] = [{
+	topic: 'language-models', roomId: 'tokens', placed: ['tokens', 'next-token-odds', 'word-vectors'],
+	right: [
+		'Probably "The", "cat" and "sat" as one token each, and the full stop is a token of its own too.',
+		'It cuts the word into smaller pieces that it does know, like "re", "play" and "ing". Any word can be built from pieces, so no word is unreadable.',
+		'There are too many words and new ones keep appearing, so a fixed list of whole words would always miss some. A limited set of pieces can spell any word.',
+		'A token is not a word. Some words take several tokens and punctuation marks count too, so 1,000 tokens hold fewer than 1,000 words of normal text.',
+	],
+	wrong: [
+		'It makes one token for each letter, so T, h, e and so on. About ten tokens.',
+		'It cannot read it. A word with no token of its own is skipped, so the model ignores "replaying".',
+		'Because short pieces are faster to type out. A list with one token for every whole word would cover the language just as well.',
+		'Nothing is wrong with it. One token is one word, so 1,000 tokens is exactly 1,000 words.',
+	],
+}];
+
+function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
+	const written = curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? [];
+	let read: (() => Promise<{ submissionId: string; kind: string; roomId: string; result: string }[]>) | undefined;
+	let grades: { submissionId: string; kind: string; roomId: string; result: string }[] = [];
+	/** The index of the written question the room opened on. */
+	let start = -1;
+	return {
+		name: `room-script-${label}-${script.topic}`,
+		summary: `A learner new to ${script.topic} gives ${label} answers to every written question of the room ${script.roomId}: each reply ends on the next written question, `
+			+ `the last one ends the room, and each answer is graded ${label === 'right' ? 'correct' : 'not correct'}.`,
+		// One call past the last answer, so `next` can read the stored grades.
+		maxTurns: script[label].length + 1,
+		setup: async (store: SkillMapStore, conversationId) => {
+			const owner = conversationId.slice(0, conversationId.indexOf(':'));
+			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
+			const shown = (await roomOpening(store, conversationId))?.question;
+			start = written.findIndex((check) => check.prompt === shown);
+			read = () => store.checks(conversationId, [owner]);
+		},
+		next: async (turns) => {
+			const say = start < 0 ? undefined : script[label][start + turns.length];
+			if (say) return { text: say, step: 'room answer' };
+			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
+			return null;
+		},
+		expect: (turns): CheckResult[] => {
+			if (start < 0 || written.length !== script[label].length) return [skipped('room-start-step', 'the room did not open on one of its written questions, or the script does not match them')];
+			return turns.flatMap((turn, index): CheckResult[] => {
+				const next = written[start + index + 1];
+				const verdict = label === 'right' ? expectRightNumbersAccepted(turn.reply) : expectWrongNumbersNotAccepted(turn.reply);
+				return [index === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), verdict,
+					next ? expectAsksWrittenQuestion(turn.reply, next.prompt) : expectRoomDone(turn.reply),
+					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, label === 'right'),
+				].map((check) => ({ ...check, turn: index }));
+			});
+		},
+	};
+}
+
+export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong')]);
