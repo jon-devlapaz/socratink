@@ -92,7 +92,7 @@
       "reading": {
         "title": "Utilitarianism",
         "author": "John Stuart Mill (1863)",
-        "section": "Chapter\u00a01, General Remarks",
+        "section": "Chapter 1, General Remarks",
         "minutes": 10,
         "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
       },
@@ -110,6 +110,20 @@
           "keyIdeas": [
             "five lives outweigh one",
             "only the outcome counts, not who acts"
+          ]
+        },
+        {
+          "prompt": "Two people refuse to break a promise. One says: “A promise is a promise.” The other says: “If people broke promises, nobody could trust anyone.” Which reason is about consequences, and why?",
+          "keyIdeas": [
+            "the second: it points to what would happen",
+            "the first treats breaking a promise as wrong in itself"
+          ]
+        },
+        {
+          "prompt": "Someone says: “Stealing is wrong because it is against the rules.” Rewrite this as a reason a person who judges by consequences could give.",
+          "keyIdeas": [
+            "a reason that points to results, such as the harm to the owner or the loss of trust",
+            "it must not rest on the rule itself"
           ]
         }
       ]
@@ -138,6 +152,20 @@
           "keyIdeas": [
             "add up the pleasure and pain for everyone affected",
             "choose whichever gives the larger total"
+          ]
+        },
+        {
+          "prompt": "A town can fund fireworks that 10,000 people enjoy a little, or a ramp that lets 20 wheelchair users reach the library. What would Bentham need to find out before he chose?",
+          "keyIdeas": [
+            "how much pleasure or pain each option brings to each person affected",
+            "which option gives the larger total"
+          ]
+        },
+        {
+          "prompt": "A mayor says: “My happiness should count double, because I carry the responsibility.” What would Bentham reply?",
+          "keyIdeas": [
+            "each person counts for one and nobody for more than one",
+            "the mayor's pleasure weighs the same as anyone else's"
           ]
         }
       ]
@@ -168,6 +196,20 @@
             "it treats people as numbers to be traded off"
           ],
           "keyIdeasMode": "any"
+        },
+        {
+          "prompt": "A government values a quiet neighbourhood at a sum of money so it can weigh it against a new road. What is it assuming about pleasures and pains?",
+          "keyIdeas": [
+            "that they can all be put on one scale",
+            "so that they can be added up and compared"
+          ]
+        },
+        {
+          "prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give one reason the numbers may mislead.",
+          "keyIdeas": [
+            "what people say they would accept may not measure the pain itself",
+            "some things may not have a price on the same scale at all"
+          ]
         }
       ]
     },
@@ -195,6 +237,20 @@
             "consent or a fair lottery changes many people's verdict, though the total is the same",
             "so the wrong lies in what is done to the person, not in the sum"
           ]
+        },
+        {
+          "prompt": "A crowd of 50,000 enjoys watching one unwilling person fight a lion. On a simple sum the crowd’s pleasure wins. Give the rights objection to this result.",
+          "keyIdeas": [
+            "the person has a right not to be used this way, whatever the total",
+            "adding up pleasures treats the victim only as a means to the crowd's enjoyment"
+          ]
+        },
+        {
+          "prompt": "A utilitarian replies: “Count the fear everyone would feel if this were allowed, and the sum comes out against it.” Does this reply answer the rights objection? Explain.",
+          "keyIdeas": [
+            "it gives the right verdict only when the sums happen to fall that way",
+            "the objection is that the act is wrong even if the total favours it"
+          ]
         }
       ]
     },
@@ -204,7 +260,7 @@
       "reading": {
         "title": "Utilitarianism",
         "author": "John Stuart Mill (1863)",
-        "section": "Chapter\u00a02, What Utilitarianism Is: from “It is quite compatible with the principle of utility” to the end of the competent-judges test",
+        "section": "Chapter 2, What Utilitarianism Is: from “It is quite compatible with the principle of utility” to the end of the competent-judges test",
         "minutes": 8,
         "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
       },
@@ -222,6 +278,20 @@
             "Mill adds quality: some pleasures are higher than others",
             "so a small amount of a higher pleasure can outweigh more of a lower one"
           ]
+        },
+        {
+          "prompt": "Someone enjoys both reality television and Shakespeare, and says the television is more fun but the plays are better. How would Mill use this person as evidence?",
+          "keyIdeas": [
+            "a person who knows both and ranks one higher shows it is the higher pleasure",
+            "even though it gives less plain enjoyment"
+          ]
+        },
+        {
+          "prompt": "Most people who have tried both would sooner watch a comedy show than read Hamlet tonight. Is that a problem for Mill’s test? Explain.",
+          "keyIdeas": [
+            "yes: if judges who know both pick the lower pleasure, the test gives the wrong answer or needs another standard",
+            "Mill would say they still judge the play to be of higher worth, which appeals to more than preference"
+          ]
         }
       ]
     },
@@ -231,7 +301,7 @@
       "reading": {
         "title": "Utilitarianism",
         "author": "John Stuart Mill (1863)",
-        "section": "Chapter\u00a05, On the Connexion between Justice and Utility: from “To have a right, then, is” to the end",
+        "section": "Chapter 5, On the Connexion between Justice and Utility: from “To have a right, then, is” to the end",
         "minutes": 10,
         "url": "https://www.gutenberg.org/files/11224/11224-h/11224-h.htm"
       },
@@ -248,6 +318,20 @@
           "keyIdeas": [
             "rights still depend on the totals",
             "a case could arise where violating a right really maximises utility"
+          ]
+        },
+        {
+          "prompt": "A doctor could quietly break one patient’s confidence to help several others. Using Mill’s argument, why might a utilitarian still refuse?",
+          "keyIdeas": [
+            "trust in confidentiality gives everyone security, and breaking it weakens that",
+            "the long-run harm outweighs the gain in the single case"
+          ]
+        },
+        {
+          "prompt": "Mill says rights rest on utility. What would have to be true of a case for his own view to permit violating a right?",
+          "keyIdeas": [
+            "the violation would have to raise total happiness even in the long run",
+            "for example if it stayed secret and did no harm to trust"
           ]
         }
       ]
@@ -269,6 +353,21 @@
             "the sum favours framing him",
             "it violates his rights",
             "Mill: trust in justice is worth more in the long run, with a judgment on whether that is enough"
+          ]
+        },
+        {
+          "prompt": "A city can torture one captured bomber’s innocent daughter to make him reveal where a bomb is. What does Bentham’s sum say, what is the strongest objection, and what is your verdict?",
+          "keyIdeas": [
+            "the sum may favour it if many lives are saved",
+            "she is innocent and has a right not to be harmed",
+            "a defended personal verdict"
+          ]
+        },
+        {
+          "prompt": "A new medicine helps 1,000 people a little and badly harms 1 person. Give the utilitarian case for approving it, then the best reply from someone who stresses rights.",
+          "keyIdeas": [
+            "the total benefit to 1,000 outweighs the harm to 1",
+            "the one person should not be sacrificed for others' gain without consent, whatever the total"
           ]
         }
       ]

@@ -10,7 +10,7 @@ const folder = 'src/learning/curated-maps';
 const files = readdirSync(folder).filter((name) => name.endsWith('.json'));
 
 for (const name of files) {
-	test(`${name}: a valid map whose every room has two fixed unaided checks`, () => {
+	test(`${name}: a valid map whose every room has four fixed unaided checks`, () => {
 		const curated = JSON.parse(readFileSync(join(folder, name), 'utf8'));
 		const drawn = drawMap(curated.map);
 		assert.ok(drawn.ok, JSON.stringify(drawn));
@@ -18,7 +18,8 @@ for (const name of files) {
 		const ids = curated.map.rooms.map((room) => room.id);
 		assert.deepEqual(curated.rooms.map((room) => room.room), ids, 'one check entry per room, in map order');
 		for (const room of curated.rooms) {
-			assert.equal(room.checks.length, 2, room.room);
+			assert.equal(room.checks.length, 4, room.room);
+			assert.equal(new Set(room.checks.map((check) => check.prompt)).size, 4, `${room.room}: four different questions`);
 			for (const check of room.checks) {
 				assert.match(check.prompt, /\?|\b(Write|Rewrite|Name|Give|Describe|Explain)\b/iu, `${room.room}: a question or a task`);
 				assert.ok(check.keyIdeas.length >= 1 && check.keyIdeas.every((idea) => idea.trim()), `${room.room}: key ideas to grade against`);
@@ -38,7 +39,8 @@ for (const name of files) {
 			// The room then asks its second check, so the lesson must not state its answer. Key ideas are for the grader
 			// and keep straight apostrophes, so both sides compare without the lesson's curly ones.
 			const plain = (text) => text.toLowerCase().replaceAll('’', "'");
-			for (const idea of room.checks[1].keyIdeas) assert.ok(!plain(room.lesson).includes(plain(idea)), `${room.room}: lesson gives away "${idea}"`);
+			// The room goes on to its later checks in the same sitting (room-next), so the lesson must not state their answers either.
+			for (const check of room.checks.slice(1)) for (const idea of check.keyIdeas) assert.ok(!plain(room.lesson).includes(plain(idea)), `${room.room}: lesson gives away "${idea}"`);
 		}
 	});
 
