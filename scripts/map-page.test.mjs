@@ -384,6 +384,60 @@ for (const height of [844, 659]) {
 	});
 }
 
+/** Share of each pixel row, in a strip from 3px above the bottom of `name` to 6px under it, that differs from the
+ * strip's most common colour (the card's face). A 2px rule under the name fills its rows edge to edge; letters never do. */
+async function ruleRows(page, name) {
+	const box = await name.boundingBox();
+	const png = await page.screenshot({ clip: { x: Math.round(box.x), y: Math.round(box.y + box.height) - 3, width: Math.round(box.width), height: 9 } });
+	return page.evaluate(async (base64) => {
+		const image = new Image();
+		image.src = `data:image/png;base64,${base64}`;
+		await image.decode();
+		const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+		const context = canvas.getContext('2d');
+		context.drawImage(image, 0, 0);
+		const { data } = context.getImageData(0, 0, image.width, image.height);
+		const colour = (i) => [data[i], data[i + 1], data[i + 2]];
+		const counts = new Map();
+		for (let i = 0; i < data.length; i += 4) counts.set(colour(i).join(), (counts.get(colour(i).join()) ?? 0) + 1);
+		const face = [...counts].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+		const rows = [];
+		for (let y = 0; y < image.height; y += 1) {
+			let marked = 0;
+			for (let x = 0; x < image.width; x += 1) {
+				const [r, g, b] = colour((y * image.width + x) * 4);
+				if (Math.abs(r - face[0]) + Math.abs(g - face[1]) + Math.abs(b - face[2]) > 90) marked += 1;
+			}
+			rows.push(marked / image.width);
+		}
+		return rows;
+	}, png.toString('base64'));
+}
+
+// Final dogfood, 2026-12-15: a tapped room showed no mark on the map. DESIGN.md marks the chosen room with a 2px rule
+// under its name, but the two-line clamp on room names (overflow: hidden) clipped the underline: a one-line name showed
+// nothing, a two-line name underlined only its first line. Failure cases: no rule under a picked one-line name, or
+// under the last line of a picked two-line name; a rule under a room that is not picked; the pick moves the name.
+test('a picked room shows its rule under its whole name, one line or two, and the pick moves nothing', async (t) => {
+	const long = 'Write and trace a recursion of your own, from the base case up';
+	const { page } = await openApp(t, { shape: (view) => ({ ...view, rooms: view.rooms.map((room) => room.goal ? { ...room, title: long } : room) }) });
+	await openMap(page);
+	const goal = page.getByRole('button', { name: new RegExp(`^${long}, goal`) });
+	const name = goal.locator('.skill-map-name');
+	assert.ok((await name.boundingBox()).height > 30, 'the goal\'s long name takes two lines');
+	assert.ok(Math.max(...await ruleRows(page, name)) < 0.5, 'no rule under a room that is not picked');
+	const was = await goal.boundingBox();
+	await goal.click();
+	await expect(goal).toHaveAttribute('aria-pressed', 'true');
+	assert.ok(Math.max(...await ruleRows(page, name)) > 0.85, 'a rule runs under the last line of the picked two-line name');
+	assert.deepEqual(await goal.boundingBox(), was, 'the pick moves nothing');
+	const step = page.locator('.skill-map-graph button', { hasText: /^Base case/ });
+	await step.click();
+	await expect(step).toHaveAttribute('aria-pressed', 'true');
+	assert.ok(Math.max(...await ruleRows(page, step.locator('.skill-map-name'))) > 0.85, 'a rule runs under a picked one-line name');
+	assert.ok(Math.max(...await ruleRows(page, name)) < 0.5, 'the rule leaves the room no longer picked');
+});
+
 /** A computed box-shadow as its layers, each with its inset flag and its x, y, blur and spread in px. */
 function shadowLayers(value) {
 	if (value === 'none') return [];

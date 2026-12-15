@@ -322,18 +322,22 @@
 	transition-duration: 100ms;
 }
 
-/* The chosen room: a 2px ink rule under its name (DESIGN.md), so the second ring stays the due mark alone. */
+/* The chosen room: a 2px ink rule under its name (DESIGN.md), so the second ring stays the due mark alone. The name is
+ * clamped to two lines, and the clamp clips an underline (final dogfood, 2026-12-15: a tapped room showed no mark), so
+ * the rule is the name's own bottom border: never clipped, under its last line, and the negative margin pays back the
+ * padding and border, so the pick moves nothing. */
 .skill-map-node-button[aria-pressed='true'] .skill-map-name {
-	text-decoration: underline 2px var(--ink);
-	text-underline-offset: 0.3em;
+	padding-bottom: 1px;
+	border-bottom: 2px solid var(--ink);
+	margin-bottom: -3px;
 }
 
 .skill-map-room[data-here] .skill-map-node-button[aria-pressed='true'] .skill-map-name {
-	text-decoration-color: var(--here);
+	border-bottom-color: var(--here);
 }
 
 .skill-map-room[data-goal]:not([data-here]) .skill-map-node-button[aria-pressed='true'] .skill-map-name {
-	text-decoration-color: var(--goal);
+	border-bottom-color: var(--goal);
 }
 
 /* A cleared room: a moss stone with its check, ground the learner holds (map pins, Jon 2026-12-14). Only the stone
