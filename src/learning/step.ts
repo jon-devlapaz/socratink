@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
+import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
 /** A teaching move code owns: the tutor writes the words, code says when (code-mode slice 1).
@@ -10,7 +10,10 @@ import type { Reading } from './curated-maps.ts';
  * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
  * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there.
  * `room-next`: the learner answers a written question of the room that Socratink showed under the tutor's last reply (`next` of the step before, withWrittenEnding).
- *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`. */
+ *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`.
+ *   With `noAttempt`, the learner said they do not know or asked for the answer: the reply explains, then Socratink shows `next`. That question is spent with help.
+ * `room-help`: the learner asked for a hint or chose how to go on while a written question (`open`) is on their screen. Code showed that question,
+ *   so the tutor never wrote it: the note names it. It stays open, and the reply ends on no question. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
@@ -21,7 +24,8 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[];
 		/** The room's next written question: the reply ends on it in place of a question of the tutor's own. */
 		next?: FixedQuestion }
-	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true };
+	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
+	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -54,9 +58,20 @@ function showsConsentCard(reply: Reply | undefined): boolean {
 	return parseQuestionnaireDefinition(reply?.data?.questionnaire?.at(-1))?.kind === 'reveal-consent';
 }
 
-/** The learner chose how to go on (a card press, a steering key, "I don't know", "just tell me"): no step interrupts that. */
-export function ownMove(input: StepInput): boolean {
-	return Boolean(input.cardHelp || input.tryOnceMore) || input.text.startsWith(steeringPrefix) || saysNoIdea(input.text) || asksForAnswer(input.text);
+/** The learner asked for help with the question in front of them, or chose how to go on, without trying it or giving it up:
+ * a card press, a steering key, a hint request. The question stays open. */
+export function asksHelp(input: StepInput): boolean {
+	return Boolean(input.cardHelp || input.tryOnceMore) || input.text.startsWith(steeringPrefix) || asksForHint(input.text);
+}
+
+/** The learner gave the question up: "I don't know", "just tell me". */
+export function noAttempt(input: StepInput): boolean {
+	return !asksHelp(input) && (saysNoIdea(input.text) || asksForAnswer(input.text));
+}
+
+/** The learner chose how to go on (a card press, a steering key, a hint, "I don't know", "just tell me"): no re-check interrupts that. */
+function ownMove(input: StepInput): boolean {
+	return asksHelp(input) || noAttempt(input);
 }
 
 /** The written question a room step's message answered. */
@@ -196,6 +211,20 @@ export function stepNote(step: Step): string {
 		return `Socratink step: in the room "${step.roomTitle}", the learner answered this written question: "${step.open.question}" `
 			+ 'Your reply to it held the answer, so Socratink kept it back, and the learner has not seen it. They now pressed See it. '
 			+ 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. '
+			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
+	}
+	if (step.kind === 'room-help') {
+		return `Socratink step: in the room "${step.roomTitle}", Socratink showed the learner this written question on their screen, outside your messages: "${step.open.question}" `
+			+ 'They have not answered it yet. Their message asks for help with it, or says how they want to go on: it is not an answer. '
+			+ `For your eyes only, the key ideas of a right answer: ${step.open.keyIdeas.join('; ')}. Do not state them. `
+			+ 'Give the help that they asked for, as your rules allow: for a hint, one clue about the situation and not the answer. '
+			+ 'Ask no question of your own and do not write the written question again: it stays open, and their next message answers it. Never mention this note.';
+	}
+	if (step.kind === 'room-next' && step.noAttempt) {
+		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `
+			+ 'The learner did not try it: they said that they do not know, or asked for the answer. Do not make them guess. '
+			+ answerKey(step.open.keyIdeas)
+			+ 'Explain the idea in a few sentences, as an explanation that you mark. '
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	if (step.kind === 'room-next') {
