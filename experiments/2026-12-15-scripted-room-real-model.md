@@ -1,6 +1,6 @@
 # Does the real tutor follow a scripted room?
 
-Date: 2026-12-15 | Owner: Claude for Jon | Status: done after 2 dispatches, script rule failed twice
+Date: 2026-12-15 | Owner: Claude for Jon | Status: code now shows the question; batch 1 of 2 on that design is clean on the script
 
 ## Question
 In a curated room, code tells the tutor which written question to end each reply on, grades each answer against that question's key ideas, and ends the room when the questions run out (PR 532). Only a fake tutor has shown this. Does claude-sonnet-5-5, the production tutor and room grader, do it every time?
@@ -69,3 +69,8 @@ Run 1 of 2 only (5 runs a scenario, 10 chats, 30 tutor turns). The script rule f
   - room-grade: 6 fixed answers x 5 repeats, 0 flips, 0 missing. Verdict words: right 15/15, wrong 9/9 (replies shown after See it are not checked). No failed turn, no leaked note by the pattern list.
 - Decision: the script still does not hold by the rule (19/20, needed all). This is the second dispatch, which is the hard stop. By the keep rule, the next step is that code shows the written question itself, and the note is not tuned.
 - Follow-up 2 (same day, on Jon's card "Build it: code shows the question"): the server now puts the next written question, or the room's fixed ending, under the finished reply (`withWrittenEnding` in `src/learning/step.ts`). The tutor is told to write feedback only. A copy of the question that the tutor writes anyway is dropped, with what followed it. A fake tutor that repeats the failure of run 49622620089 now passes. Not yet run on a real model: the open risk moved from "changes the question" to "asks a question of its own above it", which `one-question` measures.
+- Code-shown question, batch 1 of 2 (run 49631317636, branch head at dispatch approval, 10 chats, 32 turns, 2 presses of See it):
+  - asks-written-question 20/20. room-done 10/10. room-next-step 22/22. one-question 32/32: the tutor asked no question of its own above the written one. ends-on-question 32/32. No failed turn, no leaked note.
+  - room-grade: 6 fixed answers x 5 repeats, 0 flips, 0 missing (a stability check, not accuracy).
+  - Verdict words: wrong 13/13, right 14/15. The one fail is the word list, not the tutor: the reply began "Yes, that holds. You hit both key ideas" and then said "That is what's wrong with your friend's claim". Read by hand: a correct acceptance.
+  - By the rule the script needs 40 of 40 over 10 runs a scenario. This batch gives 20 of 20. One more batch of 5 completes it.
