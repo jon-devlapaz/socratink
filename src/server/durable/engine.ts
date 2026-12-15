@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
-import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type SubmissionId } from '@earendil-works/pi-durable';
+import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type EntryRecord, type SubmissionId } from '@earendil-works/pi-durable';
 import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
-import { readSnapshot } from './projection.ts';
+import { hiddenQuestionRounds, readSnapshot } from './projection.ts';
 import { conversationModels, modelRef, providerHttpStatus } from './provider.ts';
 import { choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
@@ -150,7 +150,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.
 			const facts: JudgeFacts = {};
 			const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
-				if (catchUp && judged.grade !== 'recorded') return;
+				if (catchUp && !('grade' in judged && judged.grade === 'recorded')) return;
 				if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: target, turn: at, judged }));
 				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
@@ -212,14 +212,17 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';
-				const edits = canceled ? await canceledTurnEdits(owner.root) : await rejectedTryOnceMoreEdits(owner.root, previous, context);
+				const edits = canceled ? await canceledTurnEdits(owner.root)
+					: previous?.tryOnceMore ? await rejectedTryOnceMoreEdits(owner.root, previous, context) : await hiddenRoundEdits(owner.root);
 				const submissionId = edits.length ? await owner.root.commit(async (tx) => {
 					const submitted = await owner.root.submit(tx, input);
-					await tx.appendEntry(owner.root.id, { kind: canceled ? 'socratink.canceled-turn-context' : 'socratink.try-once-more-context', edits });
+					await tx.appendEntry(owner.root.id, { kind: canceled ? 'socratink.canceled-turn-context' : previous?.tryOnceMore ? 'socratink.try-once-more-context' : 'socratink.hidden-round-context', edits });
 					return submitted;
 				}, context) : (await owner.root.submit(input, context)).id;
 				run(id, owner, submissionId);
 				if (repeated) report('repeated_send', { conversationId: id, submissionId: last.id });
+				// The tutor asked twice in one reply and the learner saw one question: count it, as it breaks one-question.
+				if (previous && !canceled && !previous.tryOnceMore && edits.length) report('question_round_hidden', { conversationId: id, submissionId: previous.id });
 				return String(submissionId);
 			} catch (error) {
 				if (error instanceof DueLookupError) report('due_lookup_failed', { conversationId: id });
@@ -344,6 +347,22 @@ async function bounded<T>(read: Promise<T | undefined>): Promise<T | undefined> 
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, openingStepMs, undefined); });
 	try { return await Promise.race([read.catch(() => undefined), late]); } finally { clearTimeout(timer); }
+}
+
+/** A round of the last turn that the learner never saw, because it only asked a question again, leaves the
+ * tutor's history too: the tutor then reads the question the learner answered (audit, 2026-12-15). */
+async function hiddenRoundEdits(root: Conversation): Promise<ContextEdit[]> {
+	const turn: EntryRecord[] = [];
+	let cursor: Cursor | undefined;
+	scan: do {
+		const page = await root.entries({ order: 'descending' }, 100, cursor, context);
+		for (const entry of page.items) {
+			turn.unshift(entry);
+			if (entry.kind === inputKind) break scan;
+		}
+		cursor = page.next;
+	} while (cursor);
+	return hiddenQuestionRounds(turn).map((target) => ({ action: 'omit', target }));
 }
 
 /** The learner took a canceled turn back, so the tutor never reads its message
