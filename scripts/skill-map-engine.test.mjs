@@ -239,3 +239,41 @@ test('a failed or timed-out due lookup admits no request; a retry still starts f
 			assert.deepEqual(graded.map((check) => [check.roomId, check.aided]), [['base-case', false]], 'graded unaided on the due room');
 		} finally { await engine.close(); await store.close(); }
 	}));
+
+/** A room conversation on a saved map: every answer after the first message is graded, and no map is drawn. */
+async function roomFixture(judge, run) {
+	const { drawMap } = await import('../src/learning/skill-map.ts');
+	return fixture(judge, async ({ options, requests, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		await store.saveMap(`${owners[0]}:home`, drawMap(JSON.parse(mapReply)).value);
+		await store.linkMap(id, `${owners[0]}:home`, 'base-case');
+		const logged = [];
+		const engine = await openEngine({ ...options, skillMap: store, logJudged: (record) => logged.push(record) });
+		try { await run({ engine, store, logged, requests, settle }); } finally { await engine.close(); await store.close(); }
+	});
+}
+const rightGrade = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+
+test('a grade call the provider fails is made once more in the same turn, so the answer is graded', async () => {
+	let calls = 0;
+	await roomFixture(() => (calls += 1) === 1 ? undefined : rightGrade, async ({ engine, store, logged, settle }) => {
+		await turn(engine, settle, 'I want to practise the base case.');
+		const answered = await turn(engine, settle, 'It stops when n reaches zero.');
+		assert.deepEqual((await store.checks(id, owners)).map((check) => [check.submissionId, check.result]), [[answered, 'correct']]);
+		assert.deepEqual(logged.map((record) => record.judged), [{ grade: 'recorded' }], 'the turn logs its final outcome once');
+	});
+});
+
+test('an answer left ungraded in a room is graded when the next turn ends, each answer once', async () => {
+	let calls = 0;
+	await roomFixture(() => (calls += 1) <= 2 ? undefined : rightGrade, async ({ engine, store, requests, settle }) => {
+		await turn(engine, settle, 'I want to practise the base case.');
+		const lost = await turn(engine, settle, 'It stops when n reaches zero.');
+		assert.deepEqual(await store.checks(id, owners), [], 'both tries of the grade call failed');
+		const next = await turn(engine, settle, 'Because zero has no smaller case.');
+		assert.deepEqual((await store.checks(id, owners)).map((check) => check.submissionId).sort(), [lost, next].sort());
+		const before = requests.judge;
+		await turn(engine, settle, 'It returns one there.');
+		assert.equal(requests.judge, before + 1, 'a graded answer is not graded again');
+	});
+});

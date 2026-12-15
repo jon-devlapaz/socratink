@@ -90,7 +90,20 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 	return assistant;
 }
 
-function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<string, ProductTool>, tryOnceMore: boolean, silenced: boolean): boolean {
+/** The entries of one learner turn whose round the learner never saw because it only asked again (appendAssistant).
+ * The engine leaves them out of the tutor's next request, so the tutor reads the question the learner answered. */
+export function hiddenQuestionRounds(turn: readonly EntryRecord[]): EntryRecord['id'][] {
+	const scratch: ProductMessage = { role: 'assistant', submissionId: '', text: '' };
+	const hidden: EntryRecord['id'][] = [];
+	let silenced = false;
+	for (const entry of turn) {
+		if (entry.kind !== inputKind) silenced = appendEntry(scratch, entry, new Map(), false, silenced, () => hidden.push(entry.id));
+	}
+	return hidden;
+}
+
+function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<string, ProductTool>, tryOnceMore: boolean, silenced: boolean,
+	onHidden?: () => void): boolean {
 	for (const message of entry.model ?? []) {
 		if (message.role === 'user' && asksForNoText(messageText(message))) silenced = true;
 		if (message.role === 'assistant') {
@@ -103,7 +116,7 @@ function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<s
 				delete assistant.metadata;
 				tools.clear();
 			}
-			appendAssistant(assistant, message, silenced, true);
+			if (appendAssistant(assistant, message, silenced, true)) onHidden?.();
 			for (const call of message.content.filter((block) => block.type === 'toolCall')) {
 				const tool: ProductTool = { id: `${entry.id}:${call.id}`, name: call.name, input: call.arguments, state: 'running' };
 				(assistant.tools ??= []).push(tool);
@@ -124,7 +137,8 @@ function appendResult(assistant: ProductMessage, message: Extract<Message, { rol
 	}
 }
 
-function appendAssistant(target: ProductMessage, message: AssistantMessage, silenced: boolean, complete = false) {
+/** Returns true when the round was hidden as a question asked again. */
+function appendAssistant(target: ProductMessage, message: AssistantMessage, silenced: boolean, complete = false): boolean {
 	const split = splitReasoning(messageText(message));
 	// A finished round that only asks again, after text that already ends on its question, asks twice (Opus, prod 2026-12-15).
 	const repeat = complete && endsOnQuestion(target.text) && !withoutQuestionBesideCard(split.text);
@@ -136,6 +150,7 @@ function appendAssistant(target: ProductMessage, message: AssistantMessage, sile
 	if (reasoning) target.reasoning = `${target.reasoning ? `${target.reasoning}\n\n` : ''}${reasoning}`;
 	const route = messageRoute(message);
 	if (route) target.metadata = { socratink: route };
+	return repeat && !silenced && split.text.trim().length > 0;
 }
 
 function settlement(record: SubmissionRecord): { outcome?: 'completed' | 'failed' | 'aborted'; error?: string } {

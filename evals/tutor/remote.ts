@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--grader gateway|sol] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--grader gateway|sol|claude] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval
@@ -34,7 +34,7 @@ export function dispatchArgs(options: RemoteOptions): string[] {
 	const learner = options.learner?.trim() || 'tutor';
 	if (!['tutor', 'haiku'].includes(learner)) throw new Error('--learner must be tutor or haiku.');
 	const grader = options.grader?.trim() || 'gateway';
-	if (!['gateway', 'sol'].includes(grader)) throw new Error('--grader must be gateway or sol.');
+	if (!['gateway', 'sol', 'claude'].includes(grader)) throw new Error('--grader must be gateway, sol or claude.');
 	if (grader !== 'gateway' && options.suite !== 'skill-map-gold') throw new Error('--grader is only for --suite skill-map-gold.');
 	return ['workflow', 'run', workflowFile, '--ref', 'main', '-f', `suite=${options.suite}`,
 		'-f', `ref=${options.ref.trim()}`, '-f', `compare=${options.compare.trim()}`, '-f', `only=${only}`, '-f', `runs=${runs}`, '-f', `tutor=${tutor}`,

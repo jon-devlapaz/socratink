@@ -82,8 +82,9 @@ test('what was missing shows on an answer that was not there yet, with help or w
 });
 
 test('sure and wrong, then right on their own later: the note says when it was fixed', () => {
-	const checks = checksFor([{ result: 'wrong', confidence: 'sure' }, { result: 'correct', aided: true }, { result: 'correct', hours: 30 }]);
-	const [sure, helped] = room(journal(checks, said(3)), 'base-case').entries;
+	// The later answer comes in a later sitting and well past the help: turn 9, so the help no longer reaches it (`helpInForce`).
+	const checks = checksFor([{ result: 'wrong', confidence: 'sure' }, { result: 'correct', aided: true }, { submission: 's9', result: 'correct', hours: 30 }]);
+	const [sure, helped] = room(journal(checks, said(10)), 'base-case').entries;
 	assert.equal(sure.note.fixedAt, new Date(start + 30 * hour).toISOString(), 'a helped right answer does not count as the fix');
 	assert.equal(helped.note.fixedAt, undefined);
 	const unsure = checksFor([{ result: 'wrong', confidence: 'unsure' }, { result: 'correct' }]);
@@ -93,9 +94,12 @@ test('sure and wrong, then right on their own later: the note says when it was f
 test('the growth pair needs two answers without help at least 12 hours apart', () => {
 	const sameSitting = checksFor([{ result: 'partial' }, { result: 'correct', hours: 6 }]);
 	assert.equal(room(journal(sameSitting, said(2)), 'base-case').growth, undefined);
-	const spaced = checksFor([{ result: 'partial' }, { result: 'correct', aided: true, hours: 20 }, { result: 'correct', hours: 26 }]);
-	const growth = room(journal(spaced, said(3)), 'base-case').growth;
-	assert.deepEqual([growth.first.words, growth.latest.words], ['answer 0', 'answer 2'], 'a helped answer is never one of the pair');
+	// The last answer is a later sitting than the help (16 hours on, turn 9), so the help no longer reaches it (`helpInForce`).
+	const spaced = checksFor([{ result: 'partial' }, { result: 'correct', aided: true, hours: 10 }, { submission: 's9', result: 'correct', hours: 26 }]);
+	const growth = room(journal(spaced, said(10)), 'base-case').growth;
+	assert.deepEqual([growth.first.words, growth.latest.words], ['answer 0', 'answer 9'], 'a helped answer is never one of the pair');
+	const reached = checksFor([{ result: 'partial' }, { result: 'correct', aided: true, hours: 20 }, { result: 'correct', hours: 26 }]);
+	assert.equal(room(journal(reached, said(3)), 'base-case').growth, undefined, 'an answer the help still reaches is not one of the pair either');
 	const placed = checksFor([{ kind: 'placement', unprompted: false, result: 'partial' }, { result: 'correct', hours: 26 }]);
 	assert.equal(room(journal(placed, said(2)), 'base-case').growth, undefined, 'a placement from the opener is not an answer');
 	assert.equal(room(journal(placed, said(2)), 'base-case').entries[0].at, undefined, 'a placement is stamped when the map is drawn, so it shows no time');

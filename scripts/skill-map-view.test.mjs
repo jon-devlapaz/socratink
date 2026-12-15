@@ -503,7 +503,8 @@ test('rail news belongs to one answer: the next answer takes it down until its o
 	assert.equal(sent.view, helped);
 	const moved = mapView(map, checksFor(answers.slice(0, 1)), 'base-case');
 	assert.equal(railAfterRead(sent, moved).news, undefined, 'a changed map with no new mark says nothing about the new answer');
-	assert.deepEqual(railAfterRead(railAfterRead(sent, moved), own).news, { roomId: 'call-stack', text: 'Last answer: on your own' });
+	// The answer right after help does not count as the learner's own, so its mark says so (audit, 2026-12-15).
+	assert.deepEqual(railAfterRead(railAfterRead(sent, moved), own).news, { roomId: 'call-stack', text: 'Last answer: with help' });
 	// Without a send, a later read with no new mark keeps the news: it is still about the latest answer.
 	assert.deepEqual(railAfterRead(shown, moved).news, shown.news);
 	assert.equal(railAfterSend(undefined), undefined, 'no map yet, nothing to take down');
@@ -650,4 +651,26 @@ test('a room shows what is left to clear it as the rules that clear it, never a 
 	assert.equal(toClearLine({ steps: [], waitsOnDoors: true }), 'Clears once the rooms before it are cleared.');
 	assert.equal(toClearLine({ finals: { right: 0, of: 5 } }), 'Clears on a final check: one right answer for each of the 5 rooms.');
 	assert.equal(toClearLine({ finals: { right: 2, of: 5 } }), 'Final check: 2 of 5 rooms right.');
+});
+
+// Audit 2026-12-15: after help, the next right answer in the room did not count to clear it, yet its mark said
+// "on your own" and the schedule climbed a rung, so the room got a week's gap one check early.
+test('an answer that help still reaches reads the same for credit, mark and schedule', () => {
+	const base = { roomId: 'base-case', kind: 'explain', unprompted: true, response: 'free', early: false };
+	const at = (minutes) => new Date(Date.UTC(2026, 11, 15, 10, minutes)).toISOString();
+	const checks = [
+		{ ...base, aided: true, result: 'wrong', submissionId: 'a', callId: 'a', turn: 1, at: at(0) },
+		{ ...base, aided: false, result: 'correct', submissionId: 'b', callId: 'b', turn: 2, at: at(2) },
+	];
+	const taught = room(mapView(map, checks), 'base-case');
+	assert.equal(taught.toClear.steps.find((each) => each.step === 'own').done, false, 'the right answer after help does not count');
+	assert.deepEqual(taught.marks, ['helped', 'helped'], 'so its mark is not "on your own"');
+	// The first answer of the learner's own comes a day later: it is the first rep, so the next check is a day on, not a week.
+	const nextDay = { ...base, aided: false, result: 'correct', submissionId: 'c', callId: 'c', turn: 9, at: at(24 * 60) };
+	const later = room(mapView(map, [...checks, nextDay]), 'base-case');
+	assert.deepEqual(later.marks, ['helped', 'helped', 'own']);
+	assert.equal(later.nextCheckAt, at(48 * 60));
+	// A miss in the help's reach keeps its own word: "with help" is for an answer that was right.
+	const miss = { ...base, aided: false, result: 'partial', submissionId: 'b', callId: 'b', turn: 2, at: at(2) };
+	assert.deepEqual(room(mapView(map, [checks[0], miss]), 'base-case').marks, ['helped', 'partly']);
 });

@@ -1,5 +1,5 @@
 import { helpedFor } from './help.ts';
-import { latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
+import { helpInForce, latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
 import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
 
 /** The learner's journal (#395 stage 1): everything they wrote on a map, room by room, with a margin
@@ -47,6 +47,8 @@ export function journalView(view: MapView, checks: readonly Check[], words: read
 	const rooms = view.rooms.filter((room): room is typeof room & { title: string } => room.title !== undefined);
 	const known = new Set(rooms.map((room) => room.id));
 	const judged = new Set(standing.filter((check) => known.has(check.roomId)).map((check) => check.submissionId));
+	const helped = helpInForce(checks, (roomId) => view.rooms.some((room) => room.id === roomId));
+	const own = (check: Check) => !helped(check) && unhelped(check);
 	const spoken = new Map(words.map((each) => [each.submissionId, each]));
 	return {
 		title: mapTitle(view),
@@ -55,9 +57,9 @@ export function journalView(view: MapView, checks: readonly Check[], words: read
 			if (!inRoom.length) return [];
 			const byId = new Map(inRoom.map((check) => [check.submissionId, check]));
 			const entries = words.filter((each) => byId.has(each.submissionId))
-				.map((each) => entryOf(each, byId.get(each.submissionId)!, inRoom));
-			const growth = growthOf(inRoom, (check) => entries.find((entry) => entry.submissionId === check.submissionId)!);
-			const share = room.state === 'cleared' ? shareOf(inRoom, spoken) : undefined;
+				.map((each) => entryOf(each, byId.get(each.submissionId)!, inRoom, own, helped));
+			const growth = growthOf(inRoom, own, (check) => entries.find((entry) => entry.submissionId === check.submissionId)!);
+			const share = room.state === 'cleared' ? shareOf(inRoom, spoken, own) : undefined;
 			return [{ id: room.id, title: room.title, goal: room.goal, entries,
 				due: room.nextCheckAt !== undefined && Date.parse(room.nextCheckAt) <= now, ...(growth ? { growth } : {}),
 				...(share ? { share } : {}) }];
@@ -66,31 +68,33 @@ export function journalView(view: MapView, checks: readonly Check[], words: read
 	};
 }
 
-function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[]): JournalEntry {
+type Verdict = (check: Check) => boolean;
+
+function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[], own: Verdict, helped: Verdict): JournalEntry {
 	// "I don't know" is honest, and it never lowers a level (#290 decision 3): it gets no mark against it.
 	// A placement is stamped when the map is drawn, not when the learner wrote: it carries no time.
 	const at = check.kind === 'placement' ? {} : { at: check.at };
 	if (check.dontKnow) return { ...words, ...at };
 	const fixed = check.confidence === 'sure' && check.result === 'wrong'
-		? inRoom.find((later) => later.turn > check.turn && later.result === 'correct' && unhelped(later)) : undefined;
-	const note: JournalNote = { mark: markOf(check),
+		? inRoom.find((later) => later.turn > check.turn && later.result === 'correct' && own(later)) : undefined;
+	const note: JournalNote = { mark: markOf(check, helped(check)),
 		...(check.result !== 'correct' && check.misconception ? { missing: check.misconception } : {}),
 		...(fixed ? { fixedAt: fixed.at } : {}) };
 	return { ...words, ...at, note };
 }
 
-/** An answer with no help the grader or code saw. Placements are the drafter's guess from an opener, not an answer. */
+/** An answer with no help of its own that the grader or code saw; `journalView` adds help on the room that still holds. Placements are the drafter's guess from an opener, not an answer. */
 function unhelped(check: Check): boolean {
 	return !helpedFor('journalEvidence', check) && !check.dontKnow && check.kind !== 'placement';
 }
 
-function shareOf(checks: readonly Check[], spoken: ReadonlyMap<string, LearnerWords>): string | undefined {
-	const own = checks.filter((check) => unhelped(check) && check.result === 'correct').sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+function shareOf(checks: readonly Check[], spoken: ReadonlyMap<string, LearnerWords>, isOwn: Verdict): string | undefined {
+	const own = checks.filter((check) => isOwn(check) && check.result === 'correct').sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 	return own.length ? spoken.get(own.at(-1)!.submissionId)!.words : undefined;
 }
 
-function growthOf(checks: readonly Check[], entry: (check: Check) => JournalEntry): JournalRoom['growth'] {
-	const own = checks.filter(unhelped).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+function growthOf(checks: readonly Check[], isOwn: Verdict, entry: (check: Check) => JournalEntry): JournalRoom['growth'] {
+	const own = checks.filter(isOwn).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 	const first = own[0];
 	const latest = own.at(-1);
 	if (!first || !latest || Date.parse(latest.at) - Date.parse(first.at) < spacedClearMs) return undefined;

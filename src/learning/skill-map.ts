@@ -249,7 +249,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 			if (check.helpFrom !== 'reading') room.otherHelp = true;
 		}
 		noteMisconception(room, check);
-		const unhelped = !helped && check.kind !== 'placement' && !stillHelped(help, effective, check);
+		const unhelped = check.kind !== 'placement' && !reachedByHelp(help, effective, check);
 		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
 		if (counts) room.lastChecked = check.at;
 		if (check.kind === 'final') room.finals.set(check.covers!, counts && check.result === 'correct');
@@ -390,6 +390,21 @@ function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[]): 
 		...checks.flatMap((check) => check.helpRoomId === undefined ? [] : [{ roomId: check.helpRoomId, turn: check.turn - 1, at: check.at }]),
 		...checks.filter((check) => helpedFor('roomCredit', check)).flatMap((check) => [check.roomId, ...(check.covers ? [check.covers] : [])]
 			.map((roomId) => ({ roomId, turn: check.turn - 1, at: check.at })))];
+}
+
+/** One verdict for each standing answer: did help reach it. Its own help (the grader's judgment, the tutor's mark,
+ * teaching code saw), or help on its room that still holds (`stillHelped`). Room credit reads it in `deriveMap`;
+ * marks, the schedule and Your words read it here, so a learner never sees "on your own" on an answer that did
+ * not count (audit, 2026-12-15). `onMap` leaves out checks on rooms the map no longer has, as `deriveMap` does. */
+export function helpInForce(checks: readonly Check[], onMap: (roomId: string) => boolean = () => true): (check: Check) => boolean {
+	const effective = latestJudgments([...checks].sort((a, b) => a.turn - b.turn)).filter((check) => onMap(check.roomId));
+	const help = helpOnRooms([], effective);
+	const reached = new Set(effective.filter((check) => reachedByHelp(help, effective, check)));
+	return (check) => reached.has(check) || helpedFor('roomCredit', check);
+}
+
+function reachedByHelp(help: readonly RoomReveal[], effective: readonly Check[], check: Check): boolean {
+	return helpedFor('roomCredit', check) || stillHelped(help, effective, check);
 }
 
 /** Help on a room holds for the next few turns. Past those it holds until a question on another room comes
