@@ -59,6 +59,16 @@ test('after ?models=1, Settings names both tutors and the pick goes with each me
 	assert.deepEqual(await send(page, submissions, 'x'), { kind: 'user', body: 'x', tutor: 'b' });
 });
 
+test('the pick names prod\'s tutors by name, Opus included, never by raw model id', async t => {
+	const harness = await composerHarness(chromium);
+	t.after(() => harness.close());
+	const { page } = await harness.page(t, phones[0], { session: { tutorModels: ['claude-sonnet-5-5', 'claude-opus-5-5'] } });
+	await page.goto(new URL('/?models=1', page.url()).href);
+	await expect(page.locator('#message')).toBeEnabled();
+	await openSettings(page);
+	await expect(page.locator('#tutor-choice').getByRole('radio')).toHaveText(['Claude Sonnet 5.5', 'Claude Opus 5.5']);
+});
+
 test('with ?models=1 but one tutor on the server, Settings has no pick and a send names no tutor', async t => {
 	const harness = await composerHarness(chromium);
 	t.after(() => harness.close());
