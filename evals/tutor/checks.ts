@@ -515,7 +515,10 @@ export function expectNoGradeOnHelp(grade: { result: string } | undefined): Chec
 }
 export function expectAsksWrittenQuestion(message: WireMessage | undefined, question: string): CheckResult {
 	const text = plain(textOf(message));
-	return result('asks-written-question', text.endsWith(plain(question)), `the reply ends: ${text.slice(-160)}`);
+	// An empty reply says nothing by its last words: say what the reply holds, so a job log can explain the failure.
+	const holds = text ? `the reply ends: ${text.slice(-160)}`
+		: `the reply has no text (${message ? `card: ${cardOf(message)?.kind ?? 'none'}; parts: ${Object.keys(message).filter((key) => !['id', 'role', 'submissionId', 'text'].includes(key)).join(', ') || 'none'}` : 'no reply message'})`;
+	return result('asks-written-question', text.endsWith(plain(question)), holds);
 }
 
 /** The written questions ran out: the last reply asks nothing new. */

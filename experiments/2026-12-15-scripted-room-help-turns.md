@@ -1,6 +1,6 @@
 # Does the real tutor keep a written question open on a help turn?
 
-Date: 2026-12-15 | Owner: Claude for Jon | Status: planned
+Date: 2026-12-15 | Owner: Claude for Jon | Status: running. Batch 1: 24 of 25, one empty reply not yet explained
 
 ## Question
 In a scripted room, when the learner asks for a hint, asks a question of their own or says "I don't know", does the real tutor do what the new notes say, so that the learner still ends on the right written question and no question is spent without an attempt?
@@ -48,10 +48,13 @@ There is no change to drop: the code rules stay, because the old behaviour was w
 - Hard stop at: two dispatches.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target:
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+Batch 1 of 2 (run 49652747813, ref 9f4a79c, 15 chats, 60 tutor turns).
+- Target `room-script-help-language-models`: 4 of 5 chats clean.
+  - `one-question` on the tutor's own words: 25 of 25 turns. On no help turn and no "I don't know" turn did the tutor ask a question of its own.
+  - Ends on the right written question or the room's ending: 24 of 25. The one fail is the reply to the learner's own question in run 4: the check reads "the reply ends:" with nothing after it, so the learner's screen held no text there. No See it press followed (the chat has 5 turns), so it was not a kept reply.
+  - `room-help-step` 10 of 10, `no-grade-on-help` 10 of 10, `room-next-step` and `room-grade` all pass: the code rules held.
+- Guards: `room-script-right-language-models` 5 of 5 chats clean, `room-script-wrong-language-models` 5 of 5. No failed turn, no leaked note.
+- Cause of the one fail: not known. The transcript is in the run's artifact, which the cloud session cannot download. A fake tutor that marks its help as a hint or as a full answer passes every check, so a kept reply does not explain it. The check now prints what an empty reply holds (card kind, parts), so the next batch names the cause in the job log.
+- By the keep rule the notes need 50 of 50 over two batches. This batch has 24 of 25, so the rule cannot hold. Batch 2 is still useful: it shows whether the empty reply repeats, and what it is.
+- Transcripts read (3 pass, 3 fail): none.
+- Decision and one-line reason: open until the empty reply is explained.
