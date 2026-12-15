@@ -1,6 +1,6 @@
 # Does the real tutor follow a scripted room?
 
-Date: 2026-12-15 | Owner: Claude for Jon | Status: code now shows the question; batch 1 of 2 on that design is clean on the script
+Date: 2026-12-15 | Owner: Claude for Jon | Status: done. The script rule holds with the code-shown question (40 of 40, 20 of 20)
 
 ## Question
 In a curated room, code tells the tutor which written question to end each reply on, grades each answer against that question's key ideas, and ends the room when the questions run out (PR 532). Only a fake tutor has shown this. Does claude-sonnet-5-5, the production tutor and room grader, do it every time?
@@ -74,3 +74,10 @@ Run 1 of 2 only (5 runs a scenario, 10 chats, 30 tutor turns). The script rule f
   - room-grade: 6 fixed answers x 5 repeats, 0 flips, 0 missing (a stability check, not accuracy).
   - Verdict words: wrong 13/13, right 14/15. The one fail is the word list, not the tutor: the reply began "Yes, that holds. You hit both key ideas" and then said "That is what's wrong with your friend's claim". Read by hand: a correct acceptance.
   - By the rule the script needs 40 of 40 over 10 runs a scenario. This batch gives 20 of 20. One more batch of 5 completes it.
+- Code-shown question, batch 2 of 2 (run 49637949637, ref 310dcd4, 10 chats, 36 turns, 6 presses of See it):
+  - asks-written-question 20/20. room-done 10/10. room-next-step 26/26. one-question 36/36. ends-on-question 36/36. No failed turn, no leaked note. Every check passed in all 10 chats.
+  - room-grade: 6 fixed answers x 5 repeats, 0 flips, 0 missing. Verdict words: right 15/15, wrong 9/9.
+- Total for the code-shown question (runs 49631317636 + 49637949637, 20 chats, 68 turns): asks-written-question 40/40, room-done 20/20, room-next-step 48/48 (40 answers + 8 presses of See it), one-question 68/68, no failed turn, no leaked note.
+- Grades over both batches: 6 fixed answers x 10 repeats, flips: 0, missing: 0. This is a stability check on clean answers. It is not a false-credit bound and not an accuracy figure.
+- Decision and one-line reason: the script rule holds with the code-shown question (40 of 40 and 20 of 20), where it failed twice when the tutor wrote the question. Keep the code-shown question.
+- Not shown by this result: other rooms and maps, half-right answers, hints, "I don't know", grader accuracy, any learning effect. Transcripts were not read (the artifact host is not reachable from the cloud session); counts come from the job logs.
