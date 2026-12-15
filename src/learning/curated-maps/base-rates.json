@@ -58,31 +58,51 @@
     "doors": [
       {
         "from": "base-rate",
-        "to": "counting-cases"
+        "to": "counting-cases",
+        "kind": "hard",
+        "why": "Counting starts from the base rate: it sets how many of the 1,000 people have the condition."
       },
       {
         "from": "test-accuracy",
-        "to": "counting-cases"
+        "to": "counting-cases",
+        "kind": "hard",
+        "why": "Counting applies the hit rate to the people who have the condition and the false-alarm rate to the rest."
       },
       {
         "from": "counting-cases",
-        "to": "updating"
+        "to": "updating",
+        "kind": "hard",
+        "why": "The chance after a positive test is the true positives divided by all positives, which are counts."
+      },
+      {
+        "from": "base-rate",
+        "to": "base-rate-neglect",
+        "kind": "hard",
+        "why": "Spotting a dropped base rate needs the idea of a base rate and where to find it in a case."
       },
       {
         "from": "updating",
-        "to": "base-rate-neglect"
+        "to": "base-rate-neglect",
+        "kind": "soft",
+        "why": "Having worked the sum makes the mistake easier to see, but a learner can spot it without the sum."
       },
       {
         "from": "updating",
-        "to": "rare-vs-common"
+        "to": "rare-vs-common",
+        "kind": "hard",
+        "why": "Predicting how the answer moves needs the worked chance for at least one base rate."
       },
       {
         "from": "base-rate-neglect",
-        "to": "judge-evidence"
+        "to": "judge-evidence",
+        "kind": "hard",
+        "why": "The goal cases ask the learner to catch a judgment that leaves out the base rate."
       },
       {
         "from": "rare-vs-common",
-        "to": "judge-evidence"
+        "to": "judge-evidence",
+        "kind": "soft",
+        "why": "Helps the learner sense-check the answer. No goal question changes the base rate."
       }
     ]
   },

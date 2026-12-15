@@ -44,6 +44,21 @@ for (const name of files) {
 		}
 	});
 
+	// Failure case: a door was a bare pair, so nothing told a door a room needs from one that only helps, and no
+	// reviewer could check the claim (map audit, 2026-12-15). Each curated door now says its kind and its reason.
+	test(`${name}: every door says whether it is hard or soft and why, and no hard door repeats a longer hard way`, () => {
+		const { doors } = JSON.parse(readFileSync(join(folder, name), 'utf8')).map;
+		for (const door of doors) {
+			assert.match(door.kind ?? '', /^(hard|soft)$/u, `${door.from} to ${door.to}: a kind`);
+			assert.ok((door.why ?? '').trim().length >= 20, `${door.from} to ${door.to}: a reason`);
+		}
+		const hard = doors.filter((door) => door.kind === 'hard');
+		const reaches = (from, to, skip, seen = new Set()) => hard.some((door) => door !== skip && door.from === from && !seen.has(door.to)
+			&& (door.to === to || reaches(door.to, to, skip, seen.add(door.to))));
+		assert.deepEqual(hard.filter((door) => reaches(door.from, door.to, door)).map((door) => `${door.from} to ${door.to}`), [],
+			'a hard door that a chain of hard doors already makes is redundant');
+	});
+
 	// Final dogfood of the map cards (2026-12-15): authored questions showed a straight apostrophe and a hyphen for minus
 	// ("doesn't", "n - 1") beside the app's curly words, and the preview broke "Week 3" between the word and its number.
 	test(`${name}: words a learner reads are set as type: curly quotes, a minus sign, a label kept with its number`, () => {

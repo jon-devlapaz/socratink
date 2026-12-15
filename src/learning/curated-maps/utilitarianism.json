@@ -57,31 +57,45 @@
     "doors": [
       {
         "from": "consequences",
-        "to": "principle-of-utility"
+        "to": "principle-of-utility",
+        "kind": "soft",
+        "why": "The contrast with duties gives the principle its place, but Bentham can be stated and applied without it."
       },
       {
         "from": "principle-of-utility",
-        "to": "measuring-pleasure"
+        "to": "measuring-pleasure",
+        "kind": "hard",
+        "why": "The common scale exists so that the principle can add pleasures and pains up."
       },
       {
         "from": "principle-of-utility",
-        "to": "rights-objection"
+        "to": "rights-objection",
+        "kind": "hard",
+        "why": "The objection is aimed at the sum that the principle of utility makes."
       },
       {
         "from": "measuring-pleasure",
-        "to": "higher-pleasures"
+        "to": "higher-pleasures",
+        "kind": "hard",
+        "why": "Mill adds quality to the single scale of amount, so the single scale comes first."
       },
       {
         "from": "rights-objection",
-        "to": "mill-on-justice"
+        "to": "mill-on-justice",
+        "kind": "hard",
+        "why": "Mill on justice is a reply to the rights objection."
       },
       {
         "from": "higher-pleasures",
-        "to": "defend-a-verdict"
+        "to": "defend-a-verdict",
+        "kind": "soft",
+        "why": "A side branch: the goal questions use the sum, the rights objection and Mill on justice."
       },
       {
         "from": "mill-on-justice",
-        "to": "defend-a-verdict"
+        "to": "defend-a-verdict",
+        "kind": "hard",
+        "why": "Each goal case asks for Mill’s reply or the rights objection it answers."
       }
     ]
   },

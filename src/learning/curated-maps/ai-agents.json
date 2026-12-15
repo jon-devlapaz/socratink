@@ -66,39 +66,63 @@
     "doors": [
       {
         "from": "agent-loop",
-        "to": "tool-calls"
+        "to": "tool-calls",
+        "kind": "soft",
+        "why": "The loop shows where a tool call sits, but how a call works can be learned first."
       },
       {
         "from": "agent-loop",
-        "to": "workflow-or-agent"
+        "to": "workflow-or-agent",
+        "kind": "hard",
+        "why": "Choosing an agent over a workflow needs the idea of what an agent loop is."
+      },
+      {
+        "from": "agent-loop",
+        "to": "agent-evals",
+        "kind": "hard",
+        "why": "A test task for an agent needs its loop: the surroundings it acts in and the rule that stops it."
       },
       {
         "from": "context-window",
-        "to": "retrieval"
+        "to": "retrieval",
+        "kind": "soft",
+        "why": "Limited context is one reason to fetch text, but retrieval can be learned first."
       },
       {
         "from": "tool-calls",
-        "to": "retrieval"
+        "to": "retrieval",
+        "kind": "soft",
+        "why": "Retrieval is often a tool, but the retrieval questions do not use how a tool call works."
       },
       {
         "from": "tool-calls",
-        "to": "prompt-injection"
+        "to": "prompt-injection",
+        "kind": "hard",
+        "why": "The harm of an injection comes from the tools the agent can call, and the limits act on those calls."
       },
       {
         "from": "workflow-or-agent",
-        "to": "agent-evals"
+        "to": "agent-evals",
+        "kind": "soft",
+        "why": "A side order: no evaluation question uses the choice between a workflow and an agent."
       },
       {
         "from": "retrieval",
-        "to": "design-agent"
+        "to": "design-agent",
+        "kind": "hard",
+        "why": "The goal designs include retrieval over documents."
       },
       {
         "from": "prompt-injection",
-        "to": "design-agent"
+        "to": "design-agent",
+        "kind": "hard",
+        "why": "The goal designs must guard against text that steers the agent."
       },
       {
         "from": "agent-evals",
-        "to": "design-agent"
+        "to": "design-agent",
+        "kind": "hard",
+        "why": "The goal designs must say how the agent is tested."
       }
     ]
   },
