@@ -438,6 +438,22 @@ test('a picked room shows its rule under its whole name, one line or two, and th
 	assert.ok(Math.max(...await ruleRows(page, name)) < 0.5, 'the rule leaves the room no longer picked');
 });
 
+// Final dogfood of the map cards (2026-12-15): words and the map card scrolling under the pinned key stopped at its
+// hairline like a cut. The page now fades into the key's paper just above it, as Home's shut bar does.
+test('the pinned key fades the page into its paper above it, and taps pass through the fade', async (t) => {
+	const { page } = await openApp(t);
+	await openMap(page);
+	const fade = await page.locator('.skill-map-bar').evaluate((bar) => {
+		const before = getComputedStyle(bar, '::before');
+		return { image: before.backgroundImage, height: parseFloat(before.height), events: before.pointerEvents,
+			paper: getComputedStyle(bar).backgroundColor, barTop: bar.getBoundingClientRect().top };
+	});
+	assert.match(fade.image, /^linear-gradient\(/, 'a gradient sits over the page above the key');
+	assert.ok(fade.image.endsWith(`${fade.paper})`), `it ends in the key's own paper (${fade.image})`);
+	assert.ok(fade.height >= 16, `tall enough to read as an edge (${fade.height}px)`);
+	assert.equal(fade.events, 'none', 'taps on the page under the fade still land');
+});
+
 /** A computed box-shadow as its layers, each with its inset flag and its x, y, blur and spread in px. */
 function shadowLayers(value) {
 	if (value === 'none') return [];

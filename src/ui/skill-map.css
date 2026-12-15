@@ -18,8 +18,8 @@
 	display: flex;
 	justify-content: center;
 	overflow-y: auto;
-	/* The pinned room key covers the foot of the screen: focus and a picked room's title scroll in above it. */
-	scroll-padding-block-end: 7rem;
+	/* The pinned room key and the fade over it cover the foot of the screen: focus and a picked room's title scroll in above both. */
+	scroll-padding-block-end: calc(8.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* As tall as its content, not the screen: the pinned key can only stick inside the page's own box. */
@@ -577,6 +577,19 @@
 	padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
 	border-top: 1px solid var(--rule);
 	background: var(--paper);
+}
+
+/* Just above the key the page fades into its paper, as a page edge, so words and the map card scrolling under it never
+ * stop at a hard line (final dogfood of the map cards, 2026-12-15), as above Home's shut bar. At rest, above the map's
+ * tools, it covers only the page's gap. */
+.skill-map-bar::before {
+	position: absolute;
+	inset-inline: 0;
+	bottom: 100%;
+	height: 1.25rem;
+	background: linear-gradient(to bottom, transparent, var(--paper));
+	content: '';
+	pointer-events: none;
 }
 
 .skill-map-bar > p {
