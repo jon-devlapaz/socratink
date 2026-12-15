@@ -62,3 +62,4 @@ Run 1 of 2 only (5 runs a scenario, 10 chats, 30 tutor turns). The script rule f
 - Failed turns and leaks: 0 and 0.
 - Transcripts read (3 pass, 3 fail): none yet. Cause of the 4 failures is not confirmed.
 - Decision and one-line reason: the script does not hold by the rule (19/20 and 7/10, needed all). Next: read the 4 failed replies, then plan the change where code shows the written question itself.
+- Follow-up (same day, on Jon's card "Fix the See it gap"): code now treats a reply kept behind a See it card as having asked nothing. A press of See it gets its own step (explain, then the written question), and Try once more keeps the question the learner saw open. The two scenarios now press See it as a learner would. Shown with fake tutors only. The fix needs a new run of 10 a scenario before the script rule can be called held.

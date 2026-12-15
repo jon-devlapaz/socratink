@@ -9,7 +9,8 @@ import type { Reading } from './curated-maps.ts';
  *   (`question`, the same words Home showed), so the learner's first message is the unaided answer.
  * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
  * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there.
- * `room-next`: the learner answers a written question of the room that the tutor's last reply asked word for word (`next` of the step before). */
+ * `room-next`: the learner answers a written question of the room that the tutor's last reply asked word for word (`next` of the step before).
+ *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
@@ -20,14 +21,16 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[];
 		/** The room's next written question: the reply ends on it in place of a question of the tutor's own. */
 		next?: FixedQuestion }
-	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion };
+	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
 type Sent = { id: string; outcome?: string; step?: Step };
 export type StepState = { messages: readonly Reply[]; submissions: readonly Sent[] };
 /** What the learner did with the message being submitted now. */
-export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean };
+export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean;
+	/** The learner pressed See it on the card that keeps the last reply back (reveal-consent.ts). */
+	seeIt?: boolean };
 
 const dueAfter = 3;
 const sameIdeaWithin = 2;
@@ -56,13 +59,28 @@ export function ownMove(input: StepInput): boolean {
 	return Boolean(input.cardHelp || input.tryOnceMore) || input.text.startsWith(steeringPrefix) || saysNoIdea(input.text) || asksForAnswer(input.text);
 }
 
+/** The written question a room step's message answered. */
+function answered(step: Extract<Step, { kind: 'room-start' | 'room-next' }>): FixedQuestion {
+	return step.kind === 'room-next' ? step.open : { question: step.question, keyIdeas: step.keyIdeas };
+}
+
+/** The last room step, when its reply was kept behind a See it card: the learner saw none of it (run 49613693899). */
+export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-start' | 'room-next' }> | undefined {
+	const last = state.submissions.findLast(({ step }) => step?.kind === 'room-start' || step?.kind === 'room-next');
+	const step = last?.step;
+	if (!last || last.outcome !== 'completed' || (step?.kind !== 'room-start' && step?.kind !== 'room-next')) return undefined;
+	return showsConsentCard(state.messages.find((message) => message.role === 'assistant' && message.submissionId === last.id)) ? step : undefined;
+}
+
 /** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
- * another move of the learner's own leaves it open; a reply that failed asked nothing. */
-export function openFixedQuestion(submissions: readonly Sent[]): FixedQuestion | undefined {
+ * another move of the learner's own leaves it open; a reply that failed asked nothing. A reply kept behind
+ * a See it card asked nothing either: the question the learner answered stays open for their second try. */
+export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
+	const kept = keptRoomStep(state);
 	let open: FixedQuestion | undefined;
-	for (const { step, outcome } of submissions) {
+	for (const { step, outcome } of state.submissions) {
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
-		open = outcome === 'completed' ? step.next : undefined;
+		open = outcome !== 'completed' ? undefined : step === kept ? answered(step) : step.next;
 	}
 	return open;
 }
@@ -148,6 +166,13 @@ export function stepNote(step: Step): string {
 		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
 			+ key + reply + asksNext(step.next, '')
 			+ 'They have been placed already: run no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.';
+	}
+	if (step.kind === 'room-next' && step.seeIt) {
+		return `Socratink step: in the room "${step.roomTitle}", the learner answered this written question: "${step.open.question}" `
+			+ 'Your reply to it held the answer, so Socratink kept it back, and the learner has not seen it. They now pressed See it. '
+			+ 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. '
+			+ asksNext(step.next, 'That was the last written question of this room for today. Ask no new question. '
+				+ 'End by saying in one sentence that this room is done for now and that Socratink will ask about it again later, from memory. ') + 'Never mention this note.';
 	}
 	if (step.kind === 'room-next') {
 		return `Socratink step: in the room "${step.roomTitle}", your last reply asked this written question: "${step.open.question}" `
