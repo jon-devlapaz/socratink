@@ -10,6 +10,7 @@ import { openEngine } from '../../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
 import { operatorComplete } from '../../src/server/durable/provider.ts';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
+import { writtenEnding } from '../../src/learning/step.ts';
 import { project } from '../../src/server/durable/browser-projection.ts';
 import { replyChecks, skipped, type CheckName, type CheckResult } from './checks.ts';
 import { chatText, examPrompt, type AskLearner, type Scenario, type Turn } from './scenarios.ts';
@@ -43,14 +44,15 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 		const seen = outcome === 'completed' ? [] : [...new Set(providerErrors())];
 		const error = outcome === 'completed' ? '' : [submission?.error, status ? `provider status ${status}` : undefined,
 			seen.length ? `request errors: ${seen.join(' | ')}` : undefined, `after ${Date.now() - started} ms`].filter(Boolean).join(' ');
-		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}) });
+		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}),
+			...(outcome === 'completed' && writtenEnding(submission?.step) ? { shown: writtenEnding(submission?.step)! } : {}) });
 		if (outcome !== 'completed') break;
 	}
 	const checks: CheckResult[] = [
 		...turns.flatMap((turn, index) => [
 			{ check: 'turn-completed' as const, status: turn.outcome === 'completed' ? 'pass' as const : 'fail' as const, turn: index,
 				...(turn.outcome === 'completed' ? {} : { detail: `turn ended ${turn.outcome}${turn.error ? `: ${turn.error}` : ''}` }) },
-			...(turn.reply ? replyChecks(turn.reply).map((c) => ({ ...c, turn: index })) : []),
+			...(turn.reply ? replyChecks(turn.reply, turn.shown).map((c) => ({ ...c, turn: index })) : []),
 		]),
 		...scenario.expect(turns),
 	];

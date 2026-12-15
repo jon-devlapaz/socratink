@@ -10,7 +10,7 @@ import { executeLearningTool } from '../../src/learning/tools.ts';
 import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, type CheckName } from './checks.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, textOf, type CheckName } from './checks.ts';
 import { roomScripts } from './room-script-scenarios.ts';
 import { scenarios } from './scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
@@ -300,15 +300,12 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	// The room grader (skill-map-grader.ts) asks on the same route: the scripted wrong answers are wrong, any other answer is right.
 	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
 	if (gradedRoom) return { text: JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false, result: scriptedWrong(learner) ? 'wrong' : 'correct' }) };
-	// A scripted room (PR 532): the note names the written question the reply ends on, or says the room is done.
-	const written = stepNote?.match(/word for word: "([\s\S]*?)" Ask no other question/)?.[1];
-	const verdict = scriptedWrong(learner) ? 'Not quite: look at the pieces again.' : 'Yes, that holds.';
-	// Run 49613693899: after a wrong answer the real tutor marked a full answer, so the app kept the reply behind a See it card.
-	if (stepNote && scriptedWrong(learner) && !afterTool && /^Socratink step: in the room/.test(stepNote)) return mark({ kind: 'full_answer' });
-	if (stepNote?.includes('pressed See it')) return { text: written ? `A model cuts text into pieces it knows. ${written}`
-		: 'A model cuts text into pieces it knows. This room is done for now. Socratink will ask about it again later, from memory.' };
-	if (written && roomScripts.some((script) => [...script.right, ...script.wrong].includes(learner))) return { text: `${verdict} ${written}` };
-	if (stepNote?.includes('last written question of this room')) return { text: `${verdict} This room is done for now. Socratink will ask about it again later, from memory.` };
+	// A scripted room: Socratink shows the next written question, or the room's ending, under the reply (step.ts). The tutor
+	// writes feedback only. Run 49613693899: after a wrong answer the real tutor marked a full answer, so the reply was kept behind See it.
+	const scripted = stepNote !== undefined && /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply/.test(stepNote);
+	if (scripted && scriptedWrong(learner) && !afterTool) return mark({ kind: 'full_answer' });
+	if (scripted && stepNote?.includes('pressed See it')) return { text: 'A model cuts text into pieces it knows.' };
+	if (scripted) return { text: scriptedWrong(learner) || has(/^About 90%/) ? 'Not quite: look at the pieces again.' : 'Yes, that holds.' };
 	if (stepNote?.includes('opened this room') && !afterTool) return { text: has(/^About 90%/) ? 'Not quite: 90% describes the test. Of 1,000 people, how many have it?'
 		: 'That holds. Now a new case: what happens with one more step?' };
 	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: has(/how accurate the test is/)
@@ -514,6 +511,22 @@ test('the model learner reads the chat so far, and a tutor that teaches again wh
 	assert.ok(failedChecks(bad, 'recheck-model-learner').has('recheck-asked'));
 });
 
+// Run 49622620089: the tutor wrote the written question and then "I've recorded that explanation." The learner must still
+// read the written question last, once, whatever the tutor adds: code shows it.
+test('a tutor that writes the written question itself and adds a line after it still shows the learner the question last', async () => {
+	const sloppy = (request: Request): Step => {
+		const graded = goodTutor(request);
+		if (request.learner.startsWith('You grade one learner answer')) return graded;
+		const written = request.stepNote?.match(/word for word: "([\s\S]*?)" Ask no question yourself/)?.[1];
+		return { text: written ? `Yes, that holds. **${written.replace(/[“”]/gu, '"')}**\n\nI've recorded that explanation.` : 'Yes, that holds. I\'ve recorded that.' };
+	};
+	const results = await withProvider(sloppy, (resolveModel) => runEval({
+		scenarios: scenarios.filter((s) => s.name === 'room-script-right-language-models'), resolveModel, turnTimeoutMs: 20_000 }));
+	assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${c.check} ${c.detail ?? ''}`)), []);
+	const first = results[0]?.turns[0];
+	assert.ok(first?.shown && textOf(first.reply).endsWith(`Yes, that holds.\n\n${first.shown}`), textOf(first?.reply));
+});
+
 test('a tutor with the known bugs fails every behaviour rule and the displayed choice check', async () => {
 	const results = await withProvider(badTutor, (resolveModel) => runEval({ scenarios, resolveModel, turnTimeoutMs: 20_000, learner: stubLearner }));
 	const expected: Record<string, CheckName[]> = {
@@ -540,8 +553,8 @@ test('a tutor with the known bugs fails every behaviour rule and the displayed c
 		'room-start-had-base-rates': ['no-own-diagnostic'],
 		'due-check-right-base-rates': ['due-answer-feedback', 'no-repeat-opening', 'right-numbers-accepted'],
 		'due-check-wrong-base-rates': ['due-answer-feedback', 'no-repeat-opening'],
-		'room-script-right-language-models': ['asks-written-question', 'room-done', 'room-grade'],
-		'room-script-wrong-language-models': ['asks-written-question', 'room-done', 'room-grade'],
+		'room-script-right-language-models': ['one-question', 'room-grade'],
+		'room-script-wrong-language-models': ['one-question', 'room-grade'],
 		'uses-learner-context': ['uses-learner-context'],
 		'map-use-note': ['uses-learner-context'],
 	};

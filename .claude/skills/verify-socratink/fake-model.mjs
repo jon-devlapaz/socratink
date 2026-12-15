@@ -27,8 +27,8 @@
 // A room grade prompt (src/learning/skill-map-grader.ts) that names its one room gets a JSON grade for that room:
 // correct on the learner's own, or wrong when the answer says WRONG. It proves that an answer reaches the map, not
 // the grading. A grade prompt that names no room gets no grade, so journeys that seed their own checks keep them.
-// A tutor request whose step note (step.ts) says to end on a room's written question ends on that question, word for
-// word, and one that says the room's written questions ran out says the room is done, as the real tutor is told to.
+// A tutor request whose step note (step.ts) says Socratink shows a room's written question, or ends the room, under the
+// reply gets feedback only, as the real tutor is told to write. The question or the ending on the page is the app's own.
 // Control it over HTTP on the same port:
 //   POST /control/hold             the next replies pause after their first words
 //   POST /control/release          finish every held reply
@@ -121,8 +121,7 @@ const server = createServer(async (request, response) => {
 		response.end(JSON.stringify({ error: { message: 'Scripted grade failure', type: 'invalid_request_error' } }));
 		return;
 	}
-	const written = system.match(/end your reply with exactly this question, word for word: "([\s\S]+?)" Ask no other question/)?.[1];
-	const roomDone = /That was the last written question of this room for today/.test(system);
+	const scriptedRoom = /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply/.test(system);
 	const graded = gradedRoom && JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false,
 		result: /\bWRONG\b/.test(learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1] ?? '') ? 'wrong' : 'correct' });
 	const text = graded ? graded : (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)
@@ -132,8 +131,7 @@ const server = createServer(async (request, response) => {
 		: gauntlet ? gauntlet
 		: typeof placed === 'string' ? JSON.stringify({ result: placed.length < 30 ? 'wrong' : placed.length < 80 ? 'partial' : 'correct' })
 		: use ? `Take it to ${use}.\n\nWhere would this idea show up there first?`
-		: written ? `That holds up.\n\n${written}`
-		: roomDone ? 'That holds up. This room is done for now. Socratink will ask about it again later, from memory.'
+		: scriptedRoom ? 'That holds up. You put the main idea in your own words.'
 		: replies[(calls - 1) % replies.length];
 	const id = `scripted_${calls}`;
 	response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache',

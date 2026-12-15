@@ -8,6 +8,7 @@ import { messageRoute } from './provider.ts';
 import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { revealToolName } from '../../reveal.ts';
+import { withWrittenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import type { CommittedStorage } from './storage.ts';
@@ -50,6 +51,12 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		if (message.role === 'assistant' && message.data?.questionnaire?.length) message.text = withoutQuestionBesideCard(message.text);
 		// Only once settled: a live reply only appends, so moving text while it streams would repeat it.
 		else if (message.role === 'assistant' && settled.has(message.submissionId)) message.text = instructionBeforeQuestion(message.text);
+	}
+	// A scripted room: code shows the next written question, or the room's ending, under the finished reply (step.ts).
+	for (const submission of snapshot.submissions) {
+		if (submission.outcome !== 'completed' || !submission.step) continue;
+		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
+		if (reply) reply.text = withWrittenEnding(reply.text, submission.step);
 	}
 	const projected = withRevealConsent(snapshot, consentRequired);
 	withoutRestoredQuestion(projected, hintCards);
