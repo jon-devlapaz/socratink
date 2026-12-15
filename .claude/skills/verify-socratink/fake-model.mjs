@@ -131,6 +131,7 @@ const server = createServer(async (request, response) => {
 		: gauntlet ? gauntlet
 		: typeof placed === 'string' ? JSON.stringify({ result: placed.length < 30 ? 'wrong' : placed.length < 80 ? 'partial' : 'correct' })
 		: use ? `Take it to ${use}.\n\nWhere would this idea show up there first?`
+		: /Socratink shows it again under your reply/.test(system) ? 'Here is one thing to look at: what the question gives you to start from.'
 		: scriptedRoom ? 'That holds up. You put the main idea in your own words.'
 		: replies[(calls - 1) % replies.length];
 	const id = `scripted_${calls}`;

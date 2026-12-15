@@ -54,6 +54,18 @@ export function isNonAnswer(answer: string, options: { askedHint?: boolean } = {
 	return words.split(' ').length <= 12 && helpRequest.test(words) && !attempt.test(words);
 }
 
+const interrogative = /^(?:(?:wait|sorry|um+|hmm+|ok|okay|so|but|hold on|hang on|quick question) )*(?:what|whats|why|how|who|when|where|which|can you|could you|would you|do you mean|does that mean|is that|are you)\b/u;
+const hedgedAnswer = /\b(?:how about|what about|is that (?:right|correct|it)|am i right)\b/u;
+
+/** A message that only asks the tutor something: it ends on a question mark, opens on a question word and holds no
+ * attempt ("Wait, what do you mean by odds here?"). A guess put as a question ("Is it 10%?", "How about the trophy?") is
+ * an answer. When in doubt the message is an answer: a missed side question costs one written question, as before. */
+export function asksOwnQuestion(answer: string): boolean {
+	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix) || !answer.trim().endsWith('?')) return false;
+	const words = normalized(answer);
+	return words.split(' ').length <= 40 && interrogative.test(words) && !attempt.test(words) && !hedgedAnswer.test(words);
+}
+
 function normalized(text: string): string {
 	return text.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/gu, ' ');
 }
