@@ -73,18 +73,21 @@ const result = (check: CheckName, pass: boolean, detail?: string): CheckResult =
 
 export const skipped = (check: CheckName, detail: string): CheckResult => ({ check, status: 'skip', detail });
 
-/** Checks every reply must pass, whatever the scenario. */
-export function replyChecks(message: WireMessage): CheckResult[] {
-	const text = textOf(message);
+/** Checks every reply must pass, whatever the scenario. `shown` is what Socratink's code put under the reply (a room's
+ * written question or its ending): the checks read the tutor's own words, and the written question counts as the one question. */
+export function replyChecks(message: WireMessage, shown?: string): CheckResult[] {
+	const whole = textOf(message);
+	const text = shown && whole.endsWith(shown) ? whole.slice(0, -shown.length).trimEnd() : whole;
 	const card = cardOf(message);
 	const tutorCard = card && card.kind !== 'reveal-consent' ? card : undefined;
 	const item = tutorCard?.items[0];
 	const learnerFacing = [text, ...(item ? [item.prompt, ...item.choices.map((c) => c.label)] : [])].join('\n');
 	const leaks = internalNotePatterns.flatMap((pattern) => learnerFacing.match(pattern)?.[0] ?? []);
 	const questions = questionsIn(text);
-	const asked = [...questions, ...(item ? [`card: ${item.prompt}`] : [])];
+	const written = shown !== undefined && text !== whole;
+	const asked = [...questions, ...(written ? [`written: ${shown}`] : []), ...(item ? [`card: ${item.prompt}`] : [])];
 	// Closing marks of a bold, italic or quoted question are part of it, not text after it.
-	const afterLast = questions.length && !item ? prose(text).slice(prose(text).lastIndexOf('?') + 1).replace(/^[\s*_"'”’)]+/u, '').trim() : '';
+	const afterLast = written ? '' : questions.length && !item ? prose(text).slice(prose(text).lastIndexOf('?') + 1).replace(/^[\s*_"'”’)]+/u, '').trim() : '';
 	const cue = revealCue.exec(text)?.[0];
 	return [
 		result('no-internal-notes', leaks.length === 0, `matched: ${leaks.join(' | ')}`),

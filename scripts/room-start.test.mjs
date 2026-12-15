@@ -356,7 +356,7 @@ test('a reply kept behind a See it card asked nothing: See it shows the explanat
 		const lastKept = { submissions: [{ id: '1', outcome: 'completed', step: start }, { id: '2', outcome: 'completed', step: onLast }], messages: [...shown, kept('2')] };
 		const end = await roomNextStep(store, id, lastKept, { text: 'Questionnaire answers:\n- See the answer?: See it', seeIt: true });
 		assert.deepEqual(end, { ...onLast, seeIt: true });
-		assert.match(stepNote(end), /pressed See it[\s\S]*Ask no new question\. End by saying in one sentence that this room is done for now/);
+		assert.match(stepNote(end), /pressed See it[\s\S]*Ask no new question\. Socratink ends the room under your reply/);
 	} finally {
 		await store.close();
 	}
@@ -378,8 +378,8 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		const start = await begin(store, roomId);
 		assert.deepEqual(start.next, second, 'the room start names the written question that follows');
 		const startNote = stepNote(start);
-		assert.ok(startNote.includes(`end your reply with exactly this question, word for word: "${second.question}"`), startNote);
-		assert.match(startNote, /Ask no other question/);
+		assert.ok(startNote.includes(`Socratink shows the room's next written question under your reply, word for word: "${second.question}"`), startNote);
+		assert.match(startNote, /Ask no question yourself/);
 		assert.doesNotMatch(startNote, /go on from there in this room/);
 		for (const idea of second.keyIdeas) assert.ok(!startNote.includes(idea), 'the key to the next question stays out of the note that asks it');
 
@@ -403,7 +403,7 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		const onLast = { submissions: [...state.submissions, { id: '2', outcome: 'completed', step: next }, { id: '3', outcome: 'completed', step: onThird }], messages: state.messages };
 		const end = await roomNextStep(store, id, onLast, { text: 'An answer.' });
 		assert.deepEqual(end, { kind: 'room-next', roomTitle: start.roomTitle, open: last });
-		assert.match(stepNote(end), /Ask no new question\. End by saying in one sentence that this room is done for now/);
+		assert.match(stepNote(end), /Ask no new question\. Socratink ends the room under your reply/);
 		const done = { submissions: [...onLast.submissions, { id: '4', outcome: 'completed', step: end }], messages: state.messages };
 		assert.equal(await roomNextStep(store, id, done, { text: 'An answer.' }), undefined, 'after the last written question the room has none open');
 		assert.equal(await roomNextStep(store, id, { submissions: [{ id: '1', outcome: 'failed', step: start }], messages: [] }, { text: 'An answer.' }), undefined,

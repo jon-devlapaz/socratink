@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
-import { nextStep, stepNote, type Step, type StepState } from './step.ts';
+import { nextStep, stepNote, withWrittenEnding, type Step, type StepState } from './step.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
 // learner's own move, repeats on back-to-back turns, counts a hidden reveal or a
@@ -95,5 +95,42 @@ describe('stepNote', () => {
 		assert.match(note, /4 learner messages ago \("why the near side bulges"\)/);
 		assert.match(note, /skip the re-check/);
 		assert.match(note, /Never mention this note\./);
+	});
+});
+
+// Real-model runs 49613693899 and 49622620089 (2026-12-15): told to end on the written question word for word, the tutor
+// did so in 19 of 20 replies, then once added "I've recorded that explanation." after it. Code shows the question itself.
+describe('withWrittenEnding', () => {
+	const open = { question: 'What is a token?', keyIdeas: ['a piece of text'] };
+	const next = { question: 'A friend says: “So I can send exactly 1,000 words.” What is wrong with this?', keyIdeas: ['a token is not a word'] };
+	const asking: Step = { kind: 'room-next', roomTitle: 'Tokens', open, next };
+	const last: Step = { kind: 'room-next', roomTitle: 'Tokens', open };
+
+	it('puts the next written question under the tutor\'s feedback, word for word', () => {
+		assert.equal(withWrittenEnding('Yes, that holds.', asking), `Yes, that holds.\n\n${next.question}`);
+	});
+
+	it('shows the question once and last when the tutor wrote it too, with other quote marks or a line after it', () => {
+		const typed = next.question.replace(/[“”]/gu, '"');
+		assert.equal(withWrittenEnding(`Yes, that holds. ${next.question}`, asking), `Yes, that holds.\n\n${next.question}`);
+		assert.equal(withWrittenEnding(`Yes, that holds.\n\n**${typed}**\n\nI've recorded that explanation.`, asking), `Yes, that holds.\n\n${next.question}`);
+	});
+
+	it('ends the room in fixed words after the last written question', () => {
+		assert.equal(withWrittenEnding('Not quite: a token is a piece.', last), 'Not quite: a token is a piece.\n\nThis room is done for now. Socratink will ask about it again later, from memory.');
+	});
+
+	it('tells the tutor to leave the question and the ending to Socratink', () => {
+		const note = stepNote(asking);
+		assert.match(note, /Socratink shows the room's next written question under your reply/);
+		assert.match(note, /Ask no question yourself/);
+		assert.ok(note.includes(`word for word: "${next.question}"`));
+		for (const idea of next.keyIdeas) assert.ok(!note.includes(idea));
+		assert.match(stepNote(last), /Ask no new question\. Socratink ends the room under your reply/);
+	});
+
+	it('leaves any other reply as it is', () => {
+		assert.equal(withWrittenEnding('A hint.', undefined), 'A hint.');
+		assert.equal(withWrittenEnding('', asking), '', 'a reply with no text, such as a card, gets nothing');
 	});
 });

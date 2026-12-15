@@ -9,7 +9,7 @@ import type { Reading } from './curated-maps.ts';
  *   (`question`, the same words Home showed), so the learner's first message is the unaided answer.
  * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
  * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there.
- * `room-next`: the learner answers a written question of the room that the tutor's last reply asked word for word (`next` of the step before).
+ * `room-next`: the learner answers a written question of the room that Socratink showed under the tutor's last reply (`next` of the step before, withWrittenEnding).
  *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
@@ -85,9 +85,34 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	return open;
 }
 
-/** How a reply ends when the room has a written question to ask next. */
+/** The fixed words Socratink shows when a room's written questions ran out. */
+const roomDoneLine = 'This room is done for now. Socratink will ask about it again later, from memory.';
+
+/** How the note ends when Socratink shows the room's next written question under the reply. */
 function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
-	return next ? `Then end your reply with exactly this question, word for word: "${next.question}" Ask no other question, and give no clue to its answer. ` : otherwise;
+	return next ? `Socratink shows the room's next written question under your reply, word for word: "${next.question}" Ask no question yourself, do not write that question, and give no clue to its answer. ` : otherwise;
+}
+
+const lastQuestion = 'That was the last written question of this room for today. Ask no new question. Socratink ends the room under your reply, so do not say that it is done. ';
+
+/** The same words in any quote marks, emphasis or spacing. */
+const loosely = (words: string) => new RegExp((words.match(/[\p{L}\p{N}]+/gu) ?? []).join('[^\\p{L}\\p{N}]+'), 'iu');
+
+/** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
+ * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
+ * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it. */
+export function withWrittenEnding(text: string, step: Step | undefined): string {
+	const ending = writtenEnding(step);
+	if (!text.trim() || !ending) return text;
+	const own = text.search(loosely(ending));
+	const feedback = (own < 0 ? text : text.slice(0, own)).replace(/[\s*_"“>]+$/u, '');
+	return feedback ? `${feedback}\n\n${ending}` : ending;
+}
+
+/** The words Socratink shows under the reply to this step, if any. */
+export function writtenEnding(step: Step | undefined): string | undefined {
+	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
+	return step.next?.question ?? (step.kind === 'room-next' ? roomDoneLine : undefined);
 }
 
 /** The re-check due on this turn, or none. The learner's own move always comes first. */
@@ -158,7 +183,7 @@ export function stepNote(step: Step): string {
 			: step.lesson ? `this short lesson, "${step.lesson}", then ` : '';
 		const shown = `Socratink then opened this room on the learner's screen, outside your messages: ${first}the question "${step.question}". `;
 		const reply = step.reading
-			? 'Their answer is what they recall from that reading. Say in a sentence what it got right, name what it left out or got wrong, and ask one question on that gap. Do not explain again what they already recalled. '
+			? `Their answer is what they recall from that reading. Say in a sentence what it got right${step.next ? ' and name what it left out or got wrong' : ', name what it left out or got wrong, and ask one question on that gap'}. Do not explain again what they already recalled. `
 			: `Reply to it as you would to any answer: say in a sentence whether it holds${step.next ? '' : ', and go on from there in this room'}. `;
 		// A tutor that did the sum itself told a right "9 out of 108" it was wrong, quoting numbers the
 		// learner never wrote (first-visit walk, 2026-12-09). The fixed key ideas are the answer key.
@@ -171,16 +196,14 @@ export function stepNote(step: Step): string {
 		return `Socratink step: in the room "${step.roomTitle}", the learner answered this written question: "${step.open.question}" `
 			+ 'Your reply to it held the answer, so Socratink kept it back, and the learner has not seen it. They now pressed See it. '
 			+ 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. '
-			+ asksNext(step.next, 'That was the last written question of this room for today. Ask no new question. '
-				+ 'End by saying in one sentence that this room is done for now and that Socratink will ask about it again later, from memory. ') + 'Never mention this note.';
+			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	if (step.kind === 'room-next') {
-		return `Socratink step: in the room "${step.roomTitle}", your last reply asked this written question: "${step.open.question}" `
+		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `
 			+ 'The learner\'s message is their answer to it, unless it plainly asks something else. '
 			+ answerKey(step.open.keyIdeas)
 			+ 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. '
-			+ asksNext(step.next, 'That was the last written question of this room for today. Ask no new question. '
-				+ 'End by saying in one sentence that this room is done for now and that Socratink will ask about it again later, from memory. ') + 'Never mention this note.';
+			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
 	return `Socratink step: a re-check is due on the idea you explained ${step.turnsAgo} learner messages ago${idea}. `
