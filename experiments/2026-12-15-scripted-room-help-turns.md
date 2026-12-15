@@ -1,6 +1,6 @@
 # Does the real tutor keep a written question open on a help turn?
 
-Date: 2026-12-15 | Owner: Claude for Jon | Status: running. Batch 1: 24 of 25, one empty reply not yet explained
+Date: 2026-12-15 | Owner: Claude for Jon | Status: done. Tutor asked no own question 50 of 50; ending 49 of 50 (one empty reply, cause not known)
 
 ## Question
 In a scripted room, when the learner asks for a hint, asks a question of their own or says "I don't know", does the real tutor do what the new notes say, so that the learner still ends on the right written question and no question is spent without an attempt?
@@ -56,5 +56,9 @@ Batch 1 of 2 (run 49652747813, ref 9f4a79c, 15 chats, 60 tutor turns).
 - Guards: `room-script-right-language-models` 5 of 5 chats clean, `room-script-wrong-language-models` 5 of 5. No failed turn, no leaked note.
 - Cause of the one fail: not known. The transcript is in the run's artifact, which the cloud session cannot download. A fake tutor that marks its help as a hint or as a full answer passes every check, so a kept reply does not explain it. The check now prints what an empty reply holds (card kind, parts), so the next batch names the cause in the job log.
 - By the keep rule the notes need 50 of 50 over two batches. This batch has 24 of 25, so the rule cannot hold. Batch 2 is still useful: it shows whether the empty reply repeats, and what it is.
-- Transcripts read (3 pass, 3 fail): none.
-- Decision and one-line reason: open until the empty reply is explained.
+- Batch 2 of 2 (run 49658891691, ref 898c3f7, 15 chats, 63 tutor turns): every check passed in all 15 chats. Target 5 of 5 chats clean, both guards 5 of 5. The empty reply did not repeat, so the new failure message printed nothing.
+- Total over both batches (30 chats, 123 tutor turns):
+  - Target: `one-question` 50 of 50 help and "I don't know" turns with no question of the tutor's own. Ends on the right written question or the room's ending: 49 of 50. `room-help-step` 20 of 20, `no-grade-on-help` 20 of 20. 9 of 10 chats clean.
+  - Guards: right answers 10 of 10 chats clean, wrong answers 10 of 10. No failed turn, no leaked note.
+- Transcripts read (3 pass, 3 fail): none (the artifact host is not reachable from the cloud session).
+- Decision and one-line reason: the notes hold on what the tutor writes (50 of 50 with no own question). The pre-registered rule also needed 50 of 50 on the ending and got 49: one reply with no text, seen once, cause not known. By the rule the notes are not tuned. The empty reply is an open fault to watch: the check now names what such a reply holds, and the next real run or Jon's own use will show whether it returns.
