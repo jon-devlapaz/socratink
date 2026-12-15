@@ -314,6 +314,54 @@ test('the due request is not an answer; the next submission answers the tutor wi
 	assert.equal(check.seenHelp, false);
 });
 
+// Real-model run 49613693899 (2026-12-15): after a wrong answer the tutor's reply held the answer, so the app kept it
+// behind a See it card, and the written question it ended on was never shown. Code still counted that question as
+// asked, so the press of See it was taken as the learner's answer to it.
+test('a reply kept behind a See it card asked nothing: See it shows the explanation and then the written question', async () => {
+	const { roomNextStep } = await import('../src/server/room-start.ts');
+	const store = await placed({});
+	try {
+		const roomId = curated.map.rooms[3].id;
+		const [, second, third, last] = curated.checks.get(roomId).map((check) => ({ question: check.prompt, keyIdeas: check.keyIdeas }));
+		const id = `${owner}:room-1`;
+		const start = await begin(store, roomId);
+		const onSecond = { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third };
+		const card = { kind: 'reveal-consent', submitLabel: 'Continue', items: [{ name: 'item', prompt: 'See the answer?', required: true, multiple: false,
+			choices: [{ value: 'see-it', label: 'See it' }, { value: 'try-once-more', label: 'Try once more' }] }] };
+		const kept = (submissionId) => ({ role: 'assistant', submissionId, text: '', data: { questionnaire: [card] } });
+		const shown = [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: `That holds. ${second.question}` },
+			{ role: 'user', submissionId: '2', text: 'A wrong answer.' }];
+		const state = { submissions: [{ id: '1', outcome: 'completed', step: start }, { id: '2', outcome: 'completed', step: onSecond }], messages: [...shown, kept('2')] };
+
+		const seeIt = await roomNextStep(store, id, state, { text: 'Questionnaire answers:\n- See the answer?: See it', seeIt: true });
+		assert.deepEqual(seeIt, { ...onSecond, seeIt: true }, 'the press is not an answer: the answered question and the hidden one stay as they were');
+		const note = stepNote(seeIt);
+		assert.match(note, /pressed See it/);
+		assert.ok(note.includes(`word for word: "${third.question}"`), note);
+		assert.doesNotMatch(note, /is their answer to it/);
+		for (const idea of third.keyIdeas) assert.ok(!note.includes(idea), 'the key to the next question stays out of the note that asks it');
+
+		// The explanation was shown with the written question at its end: the next message answers that question.
+		const afterSeeIt = { submissions: [...state.submissions, { id: '3', outcome: 'completed', step: seeIt }],
+			messages: [...state.messages, { role: 'user', submissionId: '3', text: 'See it' }, { role: 'assistant', submissionId: '3', text: `Here is why. ${third.question}` }] };
+		assert.deepEqual(await roomNextStep(store, id, afterSeeIt, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: third, next: last });
+
+		// Try once more is the learner's own move. Their second try answers the question they saw, on its own key.
+		assert.equal(await roomNextStep(store, id, state, { text: 'Questionnaire answers:\n- See the answer?: Try once more', tryOnceMore: true }), undefined);
+		const afterRetry = { submissions: [...state.submissions, { id: '3', outcome: 'completed', tryOnceMore: true }], messages: state.messages };
+		assert.deepEqual(await roomNextStep(store, id, afterRetry, { text: 'A second try.' }), onSecond);
+
+		// The last written question: See it shows the explanation and ends the room, with no new question.
+		const onLast = { kind: 'room-next', roomTitle: start.roomTitle, open: last };
+		const lastKept = { submissions: [{ id: '1', outcome: 'completed', step: start }, { id: '2', outcome: 'completed', step: onLast }], messages: [...shown, kept('2')] };
+		const end = await roomNextStep(store, id, lastKept, { text: 'Questionnaire answers:\n- See the answer?: See it', seeIt: true });
+		assert.deepEqual(end, { ...onLast, seeIt: true });
+		assert.match(stepNote(end), /pressed See it[\s\S]*Ask no new question\. End by saying in one sentence that this room is done for now/);
+	} finally {
+		await store.close();
+	}
+});
+
 // Failure case 4 (guard run 49475055238, 2026-12-15): after the room's first answer the tutor wrote its own
 // questions, two in one reply in 2 of 5 chats, and the grader judged the answers against no key. A room with
 // a written question left asks that one: the note gives it word for word, the next answer is the learner's

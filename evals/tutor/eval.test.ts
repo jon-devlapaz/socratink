@@ -303,6 +303,10 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	// A scripted room (PR 532): the note names the written question the reply ends on, or says the room is done.
 	const written = stepNote?.match(/word for word: "([\s\S]*?)" Ask no other question/)?.[1];
 	const verdict = scriptedWrong(learner) ? 'Not quite: look at the pieces again.' : 'Yes, that holds.';
+	// Run 49613693899: after a wrong answer the real tutor marked a full answer, so the app kept the reply behind a See it card.
+	if (stepNote && scriptedWrong(learner) && !afterTool && /^Socratink step: in the room/.test(stepNote)) return mark({ kind: 'full_answer' });
+	if (stepNote?.includes('pressed See it')) return { text: written ? `A model cuts text into pieces it knows. ${written}`
+		: 'A model cuts text into pieces it knows. This room is done for now. Socratink will ask about it again later, from memory.' };
 	if (written && roomScripts.some((script) => [...script.right, ...script.wrong].includes(learner))) return { text: `${verdict} ${written}` };
 	if (stepNote?.includes('last written question of this room')) return { text: `${verdict} This room is done for now. Socratink will ask about it again later, from memory.` };
 	if (stepNote?.includes('opened this room') && !afterTool) return { text: has(/^About 90%/) ? 'Not quite: 90% describes the test. Of 1,000 people, how many have it?'

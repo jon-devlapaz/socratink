@@ -1,6 +1,6 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, placementRooms, type Reading } from '../learning/curated-maps.ts';
-import { openFixedQuestion, ownMove, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { keptRoomStep, openFixedQuestion, ownMove, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -91,8 +91,11 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 /** After the first answer in a begun room: the learner answers the written question the last reply ended on.
  * The tutor judges it against that question's key ideas and ends on the room's next written question, if one
  * is left. The learner's own move comes first, and leaves the question open. */
-export async function roomNextStep(store: SkillMapStore, conversationId: string, state: Pick<StepState, 'submissions'>, input: StepInput): Promise<Step | undefined> {
-	const open = openFixedQuestion(state.submissions);
+export async function roomNextStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
+	// A press of See it answers no question: the reply it shows explains, then asks the written question the kept reply ended on.
+	const kept = input.seeIt ? keptRoomStep(state) : undefined;
+	if (kept) return { kind: 'room-next', roomTitle: kept.roomTitle, open: openFixedQuestion(state)!, ...(kept.next ? { next: kept.next } : {}), seeIt: true };
+	const open = openFixedQuestion(state);
 	if (!open || ownMove(input)) return undefined;
 	const owner = userIdFromConversationId(conversationId);
 	const roomId = owner && await store.linkedRoom(conversationId, [owner]);

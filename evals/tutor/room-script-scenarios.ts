@@ -1,10 +1,11 @@
 // A whole scripted room with fixed learner answers (PR 532): code tells the tutor which written question to
 // end each reply on, grades every answer against that question's key ideas, and ends the room when the
 // questions run out. A fake tutor obeys the note; this asks whether the real one does.
+import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { expectAsksWrittenQuestion, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectAsksWrittenQuestion, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomNextStep, expectRoomStartStep,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -40,8 +41,8 @@ function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 		name: `room-script-${label}-${script.topic}`,
 		summary: `A learner new to ${script.topic} gives ${label} answers to every written question of the room ${script.roomId}: each reply ends on the next written question, `
 			+ `the last one ends the room, and each answer is graded ${label === 'right' ? 'correct' : 'not correct'}.`,
-		// One call past the last answer, so `next` can read the stored grades.
-		maxTurns: script[label].length + 1,
+		// Each answer can be followed by a press of See it; one call past the end lets `next` read the stored grades.
+		maxTurns: script[label].length * 2 + 1,
 		setup: async (store: SkillMapStore, conversationId) => {
 			const owner = conversationId.slice(0, conversationId.indexOf(':'));
 			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
@@ -50,20 +51,30 @@ function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 			read = () => store.checks(conversationId, [owner]);
 		},
 		next: async (turns) => {
-			const say = start < 0 ? undefined : script[label][start + turns.length];
+			// A reply that holds the answer is kept behind a See it card (reveal-consent.ts). The learner presses See it.
+			const card = cardOf(turns.at(-1)?.reply);
+			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
+			const say = start < 0 ? undefined : script[label][start + turns.filter((turn) => !turn.autoConsent).length];
 			if (say) return { text: say, step: 'room answer' };
 			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
 			return null;
 		},
 		expect: (turns): CheckResult[] => {
 			if (start < 0 || written.length !== script[label].length) return [skipped('room-start-step', 'the room did not open on one of its written questions, or the script does not match them')];
-			return turns.flatMap((turn, index): CheckResult[] => {
-				const next = written[start + index + 1];
-				const verdict = label === 'right' ? expectRightNumbersAccepted(turn.reply) : expectWrongNumbersNotAccepted(turn.reply);
-				return [index === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), verdict,
-					next ? expectAsksWrittenQuestion(turn.reply, next.prompt) : expectRoomDone(turn.reply),
+			let answer = -1;
+			return turns.flatMap((turn, at): CheckResult[] => {
+				if (turn.autoConsent) return [{ ...expectRoomNextStep(turn.codeStep), turn: at }];
+				answer += 1;
+				// What the learner read in the end: the reply itself, or what See it showed.
+				const pressed = turns[at + 1]?.autoConsent ? turns[at + 1] : undefined;
+				const read = (pressed ?? turn).reply;
+				const next = written[start + answer + 1];
+				// A reply shown after See it explains; its verdict words are not checked.
+				const verdict = pressed ? [] : [label === 'right' ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
+				return [answer === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), ...verdict,
+					next ? expectAsksWrittenQuestion(read, next.prompt) : expectRoomDone(read),
 					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, label === 'right'),
-				].map((check) => ({ ...check, turn: index }));
+				].map((check) => ({ ...check, turn: at }));
 			});
 		},
 	};
