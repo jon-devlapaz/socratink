@@ -7,7 +7,7 @@ const unlockKey = 'socratink-models';
 // Not the old 'socratink-tutor' key, so a pick from the removed trial is never sent.
 const pickKey = 'socratink-tutor-model';
 
-const modelNames: Record<string, string> = { 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'gpt-6.2-sol': 'GPT-6.2 Sol' };
+const modelNames: Record<string, string> = { 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'claude-opus-5-5': 'Claude Opus 5.5', 'gpt-6.2-sol': 'GPT-6.2 Sol' };
 
 /** Remembers ?models=1 in this browser. */
 export function unlockTutorPickFromUrl(search: string): void {
