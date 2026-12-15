@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { nextCheckAt } from '../../src/learning/check-schedule.ts';
 import { journalView } from '../../src/learning/journal-view.ts';
 import { mapView, markOf } from '../../src/learning/skill-map-view.ts';
-import { deriveMap, type Check, type SkillMap } from '../../src/learning/skill-map.ts';
+import { deriveMap, helpInForce, type Check, type SkillMap } from '../../src/learning/skill-map.ts';
 import { taughtThenRight } from '../../src/learning/taught-then-right.ts';
 import { loadGold, type GoldConversation } from './skill-map-gold.ts';
 
@@ -64,13 +64,14 @@ function outcomes(map: SkillMap, checks: Check[], roomId: string, answer: Check 
 	const journal = journalView(mapView(map, checks), checks, words, now).rooms.find((each) => each.id === roomId);
 	const recall = room.toClear && 'steps' in room.toClear ? room.toClear.steps.find((each) => each.step === 'recall')?.done : undefined;
 	const north = taughtThenRight(checks);
+	const helped = helpInForce(checks);
 	return {
 		'clear wrongly given': String(room.cleared),
 		'clear withheld': String(room.cleared),
 		level: String(room.level),
 		'recall step': room.cleared ? 'cleared' : String(recall ?? 'n/a'),
-		mark: answer ? markOf(answer) : 'none',
-		schedule: nextCheckAt(inRoom) ?? 'none',
+		mark: answer ? markOf(answer, helped(answer)) : 'none',
+		schedule: nextCheckAt(inRoom, helped) ?? 'none',
 		journal: JSON.stringify(journal ? { due: journal.due, growth: journal.growth ? [journal.growth.first.submissionId, journal.growth.latest.submissionId] : null,
 			share: journal.share ?? null, marks: journal.entries.map((entry) => entry.note?.mark ?? null) } : null),
 		'north star': `${north.helped} helped, ${north.rightSameSitting} right same sitting, ${north.triedLater} tried later, ${north.rightLater} right later`,

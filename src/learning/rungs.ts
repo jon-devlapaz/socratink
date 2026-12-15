@@ -27,11 +27,12 @@ export type RoomRungs = {
 
 type Answer = Pick<Check, 'at' | 'result' | 'aided' | 'seenHelp' | 'kind' | 'response' | 'reasoned'>;
 
-const helped = (answer: Answer) => helpedFor('schedule', answer);
+const ownHelp = (answer: Answer) => helpedFor('schedule', answer);
 /** An answer that can be a rep: the learner's own words, not a placement question or a bare card pick. */
 const canBeRep = (answer: Answer) => answer.kind !== 'placement' && (answer.response === 'free' || answer.reasoned === true);
 
-export function roomRungs(answers: readonly Answer[], rule: Rule): RoomRungs {
+/** `helped` is the one verdict on help (`helpInForce` in skill-map.ts) where the caller has the map's checks; alone, an answer's own help. */
+export function roomRungs<A extends Answer>(answers: readonly A[], rule: Rule, helped: (answer: A) => boolean = ownHelp): RoomRungs {
 	const inOrder = [...answers].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 	const count: RoomRungs = { rung: 0, top: 0, climbs: 0, resets: 0, resetsAfterClimb: 0 };
 	let climbedAt: number | undefined;
@@ -68,13 +69,15 @@ export type LadderCount = {
 	resetsAfterClimb: number;
 };
 
-/** `checks` are every stored check of one map. A later judgment of the same submission and room replaces the earlier one, as on the map. */
+/** `checks` are every stored check of one map. A later judgment of the same submission and room replaces the earlier one, as on the map.
+ * Stored rows from several conversations have no shared turn order, so this count reads each answer's own help only; the
+ * schedule on the map also reads help that still holds from an earlier answer (`helpInForce`). */
 export function ladder(checks: readonly Check[], rule: Rule): LadderCount {
 	const byRoom = new Map<string, Check[]>();
 	for (const check of latestJudgments(checks)) byRoom.set(check.roomId, [...(byRoom.get(check.roomId) ?? []), check]);
 	const count: LadderCount = { rooms: 0, day: 0, week: 0, month: 0, climbs: 0, resets: 0, resetsAfterClimb: 0 };
 	for (const answers of byRoom.values()) {
-		if (!answers.some(helped)) continue;
+		if (!answers.some(ownHelp)) continue;
 		const room = roomRungs(answers, rule);
 		count.rooms += 1;
 		if (room.top >= 1) count.day += 1;
