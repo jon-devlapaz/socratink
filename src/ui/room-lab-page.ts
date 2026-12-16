@@ -201,6 +201,7 @@ async function start() {
 			save();
 			paint();
 			compose(true, { placeholder: 'Your reply' });
+			if (teach.worked.length >= last.gaps.length) next(button('Done for today', false, home));
 		};
 		onSend = async (text) => {
 			if (text === undefined) return;

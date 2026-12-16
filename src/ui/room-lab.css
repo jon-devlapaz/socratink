@@ -139,6 +139,6 @@
 	justify-content: center;
 }
 
-.room-lab .gauntlet-answer textarea {
-	border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+.room-lab .gauntlet-answer textarea#message {
+	border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
 }

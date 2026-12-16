@@ -79,7 +79,7 @@ const text = (maxLength: number) => ({ type: 'string', minLength: 1, maxLength }
 const teachTools = (room: LabRoom): Tool[] => [
 	{ name: 'read_room_notes', description: `Read the written notes of one room of this map: what the room is for, its short lesson and its assigned reading. Rooms: ${room.curated.map.rooms.map((entry) => entry.id).join(', ')}.`,
 		parameters: { type: 'object', required: ['room'], additionalProperties: false, properties: { room: text(80) } } },
-	{ name: 'ask_question', description: 'Put one question to the learner on a card. Use it for every question you want an answer to. One per reply, and it ends your reply.',
+	{ name: 'ask_question', description: 'Put one question to the learner on a card. The card holds the question alone, in one or two sentences: write your feedback and any setup as your normal reply text first. Use it for every question you want an answer to. One per reply, and it ends your reply.',
 		parameters: { type: 'object', required: ['question'], additionalProperties: false, properties: { question: text(400) } } },
 	{ name: 'show_worked_example', description: 'Show a worked example on a card: a title and 2 to 5 short steps. Follow it with a question that makes the learner use it on a new case.',
 		parameters: { type: 'object', required: ['title', 'steps'], additionalProperties: false, properties: { title: text(120), steps: { type: 'array', minItems: 2, maxItems: 5, items: text(300) } } } },
@@ -100,7 +100,8 @@ How to teach:
 - Work one gap at a time. Keep them thinking: give a case, a contrast or a counterexample and ask what they make of it. When they are wrong, say so in plain words, then show why.
 - When they are stuck or say they do not know, explain directly or show a worked example. Then have them use it on a new case.
 - Use new cases of your own. Do not drill the test's own questions back at them.
-- One question per reply, always through ask_question. Keep replies short: a few sentences, plain words, no praise they did not earn.
+- One question per reply, always through ask_question. Say your feedback in your reply text first; the card holds only the question.
+- Keep replies short: a few sentences, plain words, no praise they did not earn. Write plain text: no Markdown, no asterisks, no bullet lists.
 - When they state a gap's idea in their own words without you handing it to them, call mark_gap_worked with their exact words. Never mark a gap from your words or from a bare "yes".
 - When every gap is worked, tell them in one or two sentences what they now hold, and stop asking.`;
 }
