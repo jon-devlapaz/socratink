@@ -13,7 +13,8 @@ import type { Scenario } from './scenarios.ts';
 
 type Script = { topic: string; roomId: string; placed: [string, string, string]; right: string[]; wrong: string[];
 	/** Right answers in words far from the key ideas' own (an image, no terms): does a right answer in other words still read as right? */
-	odd?: string[] };
+	/** An entry marked `partial` holds only a part of the key ideas: its grade must be partial, and its verdict words are read by hand, not by a check. */
+	odd?: (string | { say: string; partial: true })[] };
 
 /** One answer per written question of the room, in file order (the last question is held back for a later day, so its answer is not sent). Synthetic, in a learner's plain typing.
  * Placement asks the room's first question, so the room opens on a later one: the script starts at the question the room shows. */
@@ -47,14 +48,18 @@ export const roomScripts: readonly Script[] = [{
 	],
 	odd: [
 		'Four chunks I think. One for each of the three words, and one more for the dot at the end.',
-		'It chops it up like Lego. A brick for "re", a brick for "play", a brick for "ing". It has those bricks already, so it can still read the word.',
+		// Grade-first run 1 (2026-12-16) labelled this answer right. It holds the first key idea only (known pieces), not the second
+		// (any word can be built from pieces), and the grader said partial in 10 of 10 chats. The label was the fault.
+		{ say: 'It chops it up like Lego. A brick for "re", a brick for "play", a brick for "ing". It has those bricks already, so it can still read the word.', partial: true },
 		'People invent words all the time, so you can never finish a list of all of them. With a small box of word bits you can spell anything, even a word from tomorrow.',
 		'They do not line up one to one. Long words get chopped into a few tokens, and commas and dots eat tokens too, so 1,000 tokens gives you less than 1,000 words.',
 	],
 }];
 
 function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scenario {
-	const answers = script[label] ?? [];
+	const entries = script[label] ?? [];
+	const answers = entries.map((entry) => typeof entry === 'string' ? entry : entry.say);
+	const partial = entries.map((entry) => typeof entry !== 'string');
 	const good = label !== 'wrong';
 	// A sitting asks every written question of the room but the last, which is held back for a later day.
 	const written = sittingChecks(curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? []);
@@ -64,8 +69,8 @@ function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scena
 	let start = -1;
 	return {
 		name: `room-script-${label}-${script.topic}`,
-		summary: `A learner new to ${script.topic} gives ${label === 'odd' ? 'right answers in unusual words' : `${label} answers`} to every written question of the room ${script.roomId}: each reply ends on the next written question, `
-			+ `the last one ends the room, and each answer is graded ${good ? 'correct' : 'not correct'}.`,
+		summary: `A learner new to ${script.topic} gives ${label === 'odd' ? 'answers in unusual words, right or marked partly right,' : `${label} answers`} to every written question of the room ${script.roomId}: each reply ends on the next written question, `
+			+ `the last one ends the room, and each answer is graded ${label === 'odd' ? 'as marked' : good ? 'correct' : 'not correct'}.`,
 		// Each answer can be followed by a press of See it; one call past the end lets `next` read the stored grades.
 		maxTurns: answers.length * 2 + 1,
 		setup: async (store: SkillMapStore, conversationId) => {
@@ -96,10 +101,11 @@ function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scena
 				const read = (pressed ?? turn).reply;
 				const next = written[start + answer + 1];
 				// A reply shown after See it explains; its verdict words are not checked.
-				const verdict = pressed ? [] : [good ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
+				const half = partial[start + answer] ?? false;
+				const verdict = pressed || half ? [] : [good ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
 				return [answer === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), ...verdict,
 					next ? expectAsksWrittenQuestion(read, next.prompt) : expectRoomDone(read),
-					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, good),
+					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, good, half),
 				].map((check) => ({ ...check, turn: at }));
 			});
 		},
