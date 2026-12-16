@@ -10,11 +10,19 @@ const set = JSON.parse(await readFile(new URL('../key-idea-jev/dev-set-fable.jso
 const jev = JSON.parse(await readFile(new URL('../key-idea-jev/dev-run-49731259118.json', import.meta.url), 'utf8')) as Record<string, Record<string, number>>;
 const map = (() => { const drawn = drawMap(languageModels.map); assert.ok(drawn.ok); return drawn.value; })();
 
-test('the dev set still matches the map the grader reads, and a changed key idea is caught', () => {
-	assert.deepEqual(checkQuestions(set, languageModels.rooms), []);
+/** The map's rooms as the dev set froze them: the live map may change after the set was written, and then
+ * the script refuses to run rather than this test failing. */
+const frozenRooms = Object.entries(set.questions).reduce<{ room: string; checks: { prompt: string; keyIdeas: string[] }[] }[]>((rooms, [id, question]) => {
+	const room = rooms.find((entry) => entry.room === roomOf(id)) ?? rooms[rooms.push({ room: roomOf(id), checks: [] }) - 1]!;
+	room.checks[Number(/-q(\d+)$/u.exec(id)![1]) - 1] = question;
+	return rooms;
+}, []);
+
+test('a dev-set question that no longer matches the map is caught', () => {
+	assert.deepEqual(checkQuestions(set, frozenRooms), []);
 	const changed = structuredClone(set);
 	changed.questions['tokens-q1']!.keyIdeas[0] = 'something else';
-	assert.deepEqual(checkQuestions(changed, languageModels.rooms), ['tokens-q1']);
+	assert.deepEqual(checkQuestions(changed, frozenRooms), ['tokens-q1']);
 	assert.equal(roomOf('next-token-odds-q2'), 'next-token-odds');
 });
 

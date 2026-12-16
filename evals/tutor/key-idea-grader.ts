@@ -110,7 +110,7 @@ export function report(set: DataSet, graded: readonly Graded[], jev: Record<stri
 		lines.push('', `${design}${design === 'D8' ? ' (decides)' : ' (report only)'} at cut-off ${threshold}, ${counts.answers} sure answers`,
 			`  grader false credit: ${counts.falseCredit.length} [${counts.falseCredit.join(', ')}]; on half-right answers ${counts.falseCreditHalf.length}`,
 			`  caught by the veto: ${counts.caught.length} of ${counts.falseCredit.length} [${counts.caught.join(', ')}]`,
-			`  withheld from fully right answers graded correct: ${counts.withheld.length} of ${counts.rightCredited} (95% ${Math.round(low * 100)}-${Math.round(high * 100)}%) [${counts.withheld.join(', ')}]`,
+			`  withheld from fully right answers graded correct: ${counts.withheld.length} of ${counts.rightCredited} (95% ${Math.round(low)}-${Math.round(high)}%) [${counts.withheld.join(', ')}]`,
 			`  grader missed credit (fully right, not graded correct): ${counts.graderMissed.length} [${counts.graderMissed.join(', ')}]`);
 		for (const row of scoreCredit(withGrades, savedRows(withGrades, jev[design]!, design))) lines.push(`  cost ${row.design}: ${row.cost} (false credit ${row.falseCredit.length} x 5 + missed ${row.missedCredit.length})`);
 		if (design === 'D8') decision = decide(counts);
