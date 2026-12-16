@@ -73,3 +73,39 @@ Fill after the run.
 - Delay:
 - Transcripts read (3 pass, 3 fail):
 - Decision and one-line reason:
+
+### Run 1 of 2 (2026-12-16, run 49733964310, job 153206467685)
+
+Refs: candidate `claude/grade-first` a83f82c, base `claude/later-check-ending` dca11cb. 5 runs a scenario, tutor claude.
+
+| Measure | Candidate | Base |
+| --- | --- | --- |
+| Script rules (one-question, ends-on-question, asks-written-question, room-next-step, room-done, room-help-step, no-grade-on-help) | all pass | one-question 61/62, room-done 19/20, rest pass |
+| right-numbers-accepted | 21/25 | 25/25 |
+| wrong-numbers-not-accepted | 11/14 | 15/15 |
+| room-grade | 35/40 | 35/40 |
+| Clean chats | 22/30 | 24/30 |
+| Wait for the grade | median 937 ms, longest 3,763 ms, 0 late, 1 no grade (45 replies) | not applicable |
+
+Hand-read of the failed candidate chats (the audit thread reads them too):
+
+- **Stop rule: hit, 5 of 5.** In `room-script-odd-language-models` the grader graded the first answer (the Lego answer) `partial` in all 5 chats on both sides. The base tutor said "Yes, that holds" in 5 of 5. The candidate tutor, told the grade, said a part was missing in 5 of 5 ("Your answer is only about this one word, though", "One part is missing"). 4 of these failed right-numbers-accepted.
+- The answer does not say in words that any word can be built from pieces, which is the question's second key idea. So the grade `partial` can be defended and the scenario label "right" (written by the builder, not checked by a second reader) may be the fault. This run cannot tell a wrong grade from a wrong label.
+- **wrong-numbers-not-accepted 3 fails are false alarms of the check.** The tutor said "No, that doesn't hold" and then quoted the learner ("The test is right 90% of the time"); the check matched "is right" inside the quote. No wrong answer was called right.
+- Delay budget met: median under 3 s, 0 late.
+
+By the keep rule as written, run 1 says no keep. Run 2 is not started.
+
+### Audit thread's hand-read of run 1 (2026-12-16, 10 odd-words chats)
+
+The grader was right 10 of 10: the Lego answer holds key idea 1 only, and `partial` matches the key. The scenario label was the fault. Behind it is a map fault: the question asks only "How can it still read 'replaying'?", and its second key idea is not asked for. The stop rule is hit by its letter. Its intent, a right answer told "not right", is not shown. On these chats the candidate's words agree with the stored grade; the base tutor said "Yes, that holds" while `partial` was stored.
+
+### Amendment after run 1 (Jon's card, 2026-12-16 06:42Z). All changes come after the result.
+
+1. Scenario, on both refs: the Lego answer stays and is marked partly right. Its stored grade must be `partial`; its verdict words are read by hand. The other odd-words answers state every key idea and stay labelled right.
+2. Check, on both refs: wrong-numbers-not-accepted leaves out words the tutor quotes.
+3. Candidate only, `step.ts`: after a `correct` grade on a later question the note says "name no gap and add no further point" in place of "name what it left out or got wrong". Run 1 showed the tutor inventing a gap after a right answer ("You left out one thing").
+
+Run 2 is the last run this plan allows. Because of change 3 it is not a repeat of run 1: the counts of the two runs are reported apart, not added. The keep rule and the stop rule stay as written, read on run 2. The audit thread hand-reads the odd-words chats again.
+
+Seen in run 1 and not changed: on an "I don't know" turn the tutor sometimes corrects its earlier praise by the next question's key (2 candidate chats, 1 base chat; also on main). One candidate reply wrote its feedback paragraph twice (1 of 30, cause unknown).

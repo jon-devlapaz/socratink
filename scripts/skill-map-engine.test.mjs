@@ -360,3 +360,22 @@ test('a reply that fails after its answer was graded stores no grade; the answer
 		assert.deepEqual((await store.checks(id, owners)).map((check) => [check.submissionId, check.result]), [[again, 'correct']]);
 	});
 });
+
+// Grade-first run 1 (2026-12-16): after a `correct` grade the tutor still wrote "You left out one thing", about a point that
+// is not in the key. The note asked it to "name what it left out or got wrong" on every answer.
+test('after a right grade the tutor is not asked to name a gap; after a miss it is', async () => {
+	const results = ['correct', 'correct', 'partial'];
+	let grade;
+	await curatedRoom(() => grade(results.shift()), async (room) => {
+		grade = room.grade;
+		const { engine, requests, settle } = room;
+		await turn(engine, settle, 'A first answer.');
+		await turn(engine, settle, 'A second answer.');
+		const right = requests.tutorSystem.at(-1);
+		assert.match(right, /already graded the learner's answer against them: it is right\./u);
+		assert.match(right, /The answer holds every key idea: name no gap and add no further point\./u);
+		assert.doesNotMatch(right, /left out or got wrong/u);
+		await turn(engine, settle, 'A third answer.');
+		assert.match(requests.tutorSystem.at(-1), /name what it left out or got wrong/u);
+	});
+});

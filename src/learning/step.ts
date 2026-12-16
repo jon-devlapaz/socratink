@@ -281,7 +281,9 @@ export function stepNote(step: Step, graded?: Graded): string {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `
 			+ 'The learner\'s message is their answer to it, unless it plainly asks something else. '
 			+ answerKey(step.open.keyIdeas, graded)
-			+ 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. '
+			// A tutor told "it is right" and asked to name what the answer left out made up a gap (grade-first run 1, 2026-12-16).
+			+ (graded?.result === 'correct' ? 'Say in one or two sentences what in it holds. The answer holds every key idea: name no gap and add no further point. '
+				: 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. ')
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
