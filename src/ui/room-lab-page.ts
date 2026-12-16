@@ -173,13 +173,20 @@ async function start() {
 		next();
 		const gaps = el('p', 'room-lab-gaps');
 		const log = el('div', 'room-lab-log');
+		let painted = teach.turns.length;
+		let shownWorked = teach.worked.length;
 		const paint = () => {
 			const left = last.gaps.length - teach.worked.length;
 			setState(left === 0 ? 'Gaps worked' : 'With the tutor', 'teach');
 			gaps.textContent = left === 0 ? `All ${last.gaps.length} gaps worked today. This does not open the door: tomorrow's test does.`
 				: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the door · ${teach.worked.length} worked. Nothing here is graded.`;
-			log.replaceChildren(...teach.turns.map(turnNode));
-			log.lastElementChild?.scrollIntoView({ block: 'end' });
+			// Only a turn that is new since the last paint arrives; a repaint of old turns stays still.
+			log.replaceChildren(...teach.turns.map((turn, at) => { const node = turnNode(turn); if (at >= painted) node.dataset.new = ''; return node; }));
+			if (teach.worked.length > shownWorked) { gaps.removeAttribute('data-bump'); void gaps.offsetWidth; gaps.dataset.bump = ''; }
+			// A tutor reply is read from its first line, so it scrolls to its start; the learner's own words to their end.
+			log.lastElementChild?.scrollIntoView({ block: teach.turns.length > painted && teach.turns.at(-1)?.who === 'tutor' ? 'start' : 'end' });
+			painted = teach.turns.length;
+			shownWorked = teach.worked.length;
 		};
 		show(gaps, log);
 		paint();

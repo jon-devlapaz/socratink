@@ -63,6 +63,7 @@
 	border-bottom: 1px solid var(--rule);
 	color: var(--muted);
 	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
 }
 
 .room-lab-log {
@@ -78,14 +79,55 @@
 }
 
 .room-lab-turn p {
+	max-width: 65ch;
 	margin: 0;
 	white-space: pre-wrap;
+	text-wrap: pretty;
 }
 
+/* The learner's words sit on a quiet wash at the right: several lines read from the left, as writing does. */
 .room-lab-turn.is-learner {
 	align-self: flex-end;
 	max-width: 85%;
-	text-align: right;
+	padding: 0.625rem 0.875rem;
+	border-radius: var(--radius-card);
+	background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+/* A new turn arrives once: a short rise out of nothing (ease-out, 220ms). Cards follow their words by a beat. */
+.room-lab-turn[data-new] > * {
+	animation: room-lab-arrive 220ms var(--ease-out) backwards;
+}
+
+.room-lab-turn[data-new] > :nth-child(2) {
+	animation-delay: 50ms;
+}
+
+.room-lab-turn[data-new] > :nth-child(3) {
+	animation-delay: 90ms;
+}
+
+.room-lab-turn[data-new] > :nth-child(n + 4) {
+	animation-delay: 120ms;
+}
+
+@keyframes room-lab-arrive {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+/* A gap that gets worked is rare: the count line turns to ink for a moment, then rests. */
+.room-lab-gaps[data-bump] {
+	/* long-motion: marks the rare moment a gap is worked */
+	animation: room-lab-bump 900ms var(--ease-out);
+}
+
+@keyframes room-lab-bump {
+	from {
+		color: var(--ink);
+	}
 }
 
 .room-lab-example {
@@ -129,8 +171,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.room-lab-stage[data-in] {
+	.room-lab-stage[data-in],
+	.room-lab-gaps[data-bump] {
 		animation: none;
+	}
+
+	/* Reduced motion keeps the fade and drops the rise. */
+	.room-lab-turn[data-new] > * {
+		animation-name: room-lab-fade;
+	}
+}
+
+@keyframes room-lab-fade {
+	from {
+		opacity: 0;
 	}
 }
 
@@ -139,6 +193,33 @@
 	justify-content: center;
 }
 
+/* The main composer styles #message too (styles.css): its bottom fade and its inset do not belong on this box. */
 .room-lab .gauntlet-answer textarea#message {
+	min-height: 5.5rem;
+	padding: 0.75rem 0.875rem;
 	border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+	background: var(--paper);
+	-webkit-mask-image: none;
+	mask-image: none;
+	transition:
+		border-color 150ms ease,
+		opacity 150ms ease;
+}
+
+.room-lab .gauntlet-answer textarea#message:focus-visible {
+	border-color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+
+.room-lab-reset {
+	transition: opacity 120ms ease;
+}
+
+.room-lab-reset:active {
+	opacity: 0.55;
+}
+
+.room-lab-reset:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+	border-radius: var(--radius-sm);
 }
