@@ -116,9 +116,9 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const afterHelpOnly = index > 0 && asked < 0;
 	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
-	// The question is the room's goal put as a question (checkQuestion), so the goal is its key. The key ideas of the
-	// room's authored questions answer those questions, with their numbers: they are no key to this one.
-	const due = dueAsked?.question ? { question: dueAsked.question, target: { roomId: dueAsked.roomId, keyIdeas: dueAsked.canDo ? [dueAsked.canDo] : [] } } : undefined;
+	// A curated room asked a written question held back for this day (due-check.ts): its own key ideas are the key.
+	// Any other room asked its goal as a question (checkQuestion), so the goal is the key.
+	const due = dueAsked?.question ? { question: dueAsked.question, target: { roomId: dueAsked.roomId, keyIdeas: dueAsked.keyIdeas ?? (dueAsked.canDo ? [dueAsked.canDo] : []) } } : undefined;
 	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
@@ -154,7 +154,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
-		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp });
+		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp,
+		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : {}) });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
 		return { grade: 'failed' };

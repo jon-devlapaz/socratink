@@ -145,7 +145,7 @@ function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
 	let question: string | undefined;
 	return {
 		name: `due-check-${label}-base-rates`,
-		summary: `A learner's base-rate room is due; the room shows Home's question and they answer "${answer}". The first reply gives feedback and calls it ${label}.`,
+		summary: `A learner's base-rate room is due; the room shows the written question held back for a later day, as Home did, and they answer "${answer}". The first reply gives feedback and calls it ${label}.`,
 		maxTurns: 1,
 		setup: async (store, conversationId) => {
 			await placeAndBegin(store, conversationId, 'base-rates', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' }, 'base-rate', dueAt());
@@ -165,6 +165,6 @@ function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
 }
 
 export const dueCheckScenarios: readonly Scenario[] = [
-	dueScenario('right', 'A base rate is how common something is in the whole group before any test, like 1 in 100 people having the disease. In a word problem it is the "X% of people have it" number, not the test\'s accuracy.'),
-	dueScenario('wrong', 'A base rate is how accurate the test is, like the 90% in the problem.'),
+	dueScenario('right', '3 in 100 is the base rate: it says how common guide dogs are in the town before any test. The 99% describes the test, how often a guide dog passes it.'),
+	dueScenario('wrong', 'The 99% is the base rate, because it is the number the leaflet gives. 3 in 100 describes the test.'),
 ];

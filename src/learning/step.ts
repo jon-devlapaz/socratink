@@ -1,6 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
+import { roomDoneLine } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -17,7 +18,9 @@ import type { Reading } from './curated-maps.ts';
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
-export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string }
+export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
+		/** A curated room: `question` is a written question held back for a later day, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
+		keyIdeas?: string[]; later?: number }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
 	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string;
 		/** The fixed key ideas of a right answer to `question`, so the tutor judges the answer against them, not its own working. */
@@ -104,8 +107,6 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	return open;
 }
 
-/** The fixed words Socratink shows when a room's written questions ran out. */
-const roomDoneLine = 'This room is done for now. Socratink will ask about it again later, from memory.';
 
 /** How the note ends when Socratink shows the room's next written question under the reply. */
 function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
@@ -179,8 +180,11 @@ export function stepNote(step: Step): string {
 		// Home and the room showed this question before the learner wrote (due-check.ts), so their first message
 		// answers it from memory. A stored step from before that has no question: the tutor asks one.
 		if (step.question) {
-			return `${lead}Socratink showed the learner this question on their screen, outside your messages: "${step.question.replace(/\s+/g, ' ').slice(0, 240)}". `
+			// A written question (a curated room) goes whole, with its key; a goal put as a question is one short line.
+			const shown = step.keyIdeas ? step.question : step.question.replace(/\s+/g, ' ').slice(0, 240);
+			return `${lead}Socratink showed the learner this question on their screen, outside your messages: "${shown}". `
 				+ 'The learner\'s message is their answer to that question, from memory, unless it plainly asks something else. '
+				+ (step.keyIdeas ? answerKey(step.keyIdeas) : '')
 				+ 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. '
 				+ 'Do not repeat the question. Never mention this note.';
 		}

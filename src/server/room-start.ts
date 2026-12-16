@@ -1,5 +1,5 @@
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, placementRooms, type Reading } from '../learning/curated-maps.ts';
+import { curatedAtHome, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
 import { asksHelp, keptRoomStep, noAttempt, openFixedQuestion, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
@@ -33,7 +33,8 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 	const home = knownHome ?? await store.mapHome(conversationId, [owner]);
 	const curated = curatedAtHome(home);
 	const room = curated?.map.rooms.find((entry) => entry.id === roomId);
-	const checks = curated?.checks.get(roomId) ?? [];
+	// The room's last written question is held back for its check on a later day (curated-maps.ts).
+	const checks = sittingChecks(curated?.checks.get(roomId) ?? []);
 	if (!curated || !room || !checks[0]) return undefined;
 	const owners = mapOwners(owner, home);
 	const placed = (await store.checks(home, owners)).filter((check) => check.kind === 'placement');
@@ -118,7 +119,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	const curated = curatedAtHome(await store.mapHome(conversationId, [owner]));
 	const room = curated?.map.rooms.find((entry) => entry.id === roomId);
 	if (!curated || !room) return undefined;
-	const checks = curated.checks.get(roomId) ?? [];
+	const checks = sittingChecks(curated.checks.get(roomId) ?? []);
 	const at = checks.findIndex((check) => check.prompt === open.question);
 	const after = at < 0 ? undefined : checks[at + 1];
 	// A hint or another choice of how to go on leaves the question open. Code showed it, so the note must name it for the tutor.

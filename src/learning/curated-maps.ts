@@ -4,7 +4,7 @@ import languageModels from './curated-maps/language-models.json' with { type: 'j
 import recursion from './curated-maps/recursion.json' with { type: 'json' };
 import utilitarianism from './curated-maps/utilitarianism.json' with { type: 'json' };
 import { curatedHomeTopic } from './placement-view.ts';
-import { drawMap, type SkillMap } from './skill-map.ts';
+import { drawMap, type Check, type SkillMap } from './skill-map.ts';
 
 /** Hand-made maps aligned to open courses (src/learning/curated-maps/*.json). A conversation whose first
  * message names one starts on it, so placement uses fixed questions instead of a model-drafted map.
@@ -21,6 +21,22 @@ export type Curated = { id: string; topic: string; hook: string; course: string;
 	lessons: Map<string, string>;
 	/** The room's assigned reading, for rooms that have one. */
 	readings: Map<string, Reading> };
+
+/** The written questions a sitting in the room asks: all but the last, which is held back for a later day
+ * (laterQuestion), so that day's check asks something the learner has not seen. A room with one question asks it. */
+export function sittingChecks(checks: readonly CuratedCheck[]): readonly CuratedCheck[] {
+	return checks.length > 1 ? checks.slice(0, -1) : checks;
+}
+
+/** The written question a room's check on a later day asks, with its key. The first such check of a room asks the
+ * held-back last question, the second asks the room's first question again, and so on in turn. `later` counts the
+ * room's later checks already answered (stored on each one), so it says which this is: 0 is the unseen question. */
+export function laterQuestion(curated: Curated | undefined, roomId: string, checks: readonly Pick<Check, 'roomId' | 'later'>[]): (CuratedCheck & { later: number }) | undefined {
+	const written = curated?.checks.get(roomId);
+	if (!written?.length) return undefined;
+	const later = checks.reduce((next, check) => check.roomId === roomId && check.later !== undefined ? Math.max(next, check.later + 1) : next, 0);
+	return { ...(later % 2 === 0 ? written.at(-1)! : written[0]!), later };
+}
 
 /** Placement asks the first fixed check of this many rooms, from the start of the map. */
 export const placementRooms = 3;

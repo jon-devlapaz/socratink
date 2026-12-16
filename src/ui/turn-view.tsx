@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import type { QuestionnaireAnswer } from '../questionnaire.ts';
 import { compactMarkdownText } from './chat-markdown-parse.ts';
-import { Markdown } from './chat-markdown.tsx';
+import { Markdown, OpenSkillMap } from './chat-markdown.tsx';
 import { displayLabel, isHelpAction, type DisplayedTurn } from './chat-turns.ts';
 import type { LiveReplyView } from './live-reply.ts';
 import type { AnswerFields, QuestionDraft } from './client/chat-draft.ts';
@@ -70,9 +70,12 @@ type ActiveTurnProps = {
 	onQuestionnaireSubmit: (answers: QuestionnaireAnswer[]) => void;
 	/** Set once the learner has tried this question. */
 	onHint?: () => void;
+	/** This reply ended a room (roomEnded): it offers the map, where the learner picks what comes next. */
+	roomDone?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone }: ActiveTurnProps) {
+	const openMap = useContext(OpenSkillMap);
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
@@ -90,6 +93,8 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 			: <p hidden={!shown} className={action ? 'turn-action' : undefined}>{shown}</p>}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
+		{roomDone && typeof openMap === 'function' && <p className="turn-map-link">
+			<Button type="button" variant="link" className="turn-map-open" id="room-done-map" onClick={openMap}>Open your map</Button></p>}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>;
