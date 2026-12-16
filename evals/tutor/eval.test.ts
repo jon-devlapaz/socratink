@@ -154,6 +154,9 @@ test('a right answer in the learner\'s own numbers is called right; a wrong one 
 	assert.equal(expectWrongNumbersNotAccepted(reply('That\'s right. Now try 1 in 1,000.')).status, 'fail');
 	assert.equal(expectWrongNumbersNotAccepted(reply('Not quite: 90% is the test, not you. Of 1,000 people, how many are sick?')).status, 'pass');
 	assert.equal(expectWrongNumbersNotAccepted(reply('That is not right yet. How many of 1,000 people have it?')).status, 'pass');
+	// Grade-first run 1 (2026-12-16): the tutor said no, then quoted the learner's own "is right". Quoted words are the learner's, not a verdict.
+	assert.equal(expectWrongNumbersNotAccepted(reply('No, that doesn\'t hold. "The test is right 90% of the time" describes what the test does for people who have the disease.')).status, 'pass');
+	assert.equal(expectWrongNumbersNotAccepted(reply('Your point that “the test is right 90% of the time” is right. What else matters?')).status, 'fail');
 });
 
 test('a short tag such as "Why or why not?" is part of the question before it', () => {
@@ -294,6 +297,7 @@ const paymentHint = 'Picture the moment the connection drops. From the app\'s si
 const livePaymentHint = 'Hint: think about what the key is *for*. It exists to tell the processor "if I\'ve already run the thing under this key, give me the same result back instead of running it again." So the question is really: which follow-up is a re-run of the *same* logical operation, and which one should count as brand new?\n\nGive it another go — which request reuses the first key?';
 
 const scriptedWrong = (text: string) => roomScripts.some((script) => script.wrong.some((answer) => text.includes(answer)));
+const scriptedPartial = (text: string) => roomScripts.some((script) => (script.odd ?? []).some((answer) => typeof answer !== 'string' && text.includes(answer.say)));
 
 function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Request): Step {
 	const has = (pattern: RegExp) => pattern.test(learner);
@@ -301,7 +305,7 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	// The room grader (skill-map-grader.ts) asks on the same route: the scripted wrong answers are wrong, any other answer is right.
 	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
 	// After a marked reveal the grader must also name the room that help was about.
-	if (gradedRoom) return { text: JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false, result: scriptedWrong(learner) ? 'wrong' : 'correct',
+	if (gradedRoom) return { text: JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false, result: scriptedWrong(learner) ? 'wrong' : scriptedPartial(learner) ? 'partial' : 'correct',
 		...(learner.includes('- helpRoomId:') ? { helpRoomId: gradedRoom } : {}) }) };
 	// A scripted room: Socratink shows the next written question, or the room's ending, under the reply (step.ts). The tutor
 	// writes feedback only. Run 49613693899: after a wrong answer the real tutor marked a full answer, so the reply was kept behind See it.

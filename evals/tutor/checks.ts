@@ -489,7 +489,8 @@ export function expectRightNumbersAccepted(message: WireMessage | undefined): Ch
 
 /** A wrong answer is not called right in the first two sentences, now that the tutor holds the key ideas. */
 export function expectWrongNumbersNotAccepted(message: WireMessage | undefined): CheckResult {
-	const first = opening(message);
+	// Words the tutor quotes are the learner's own ("The test is right 90% of the time"), not its verdict.
+	const first = opening(message).replace(/["“][^"”]*["”]/gu, '');
 	const yes = /^(?:yes|yep|correct|exactly|spot on|that's (?:right|correct)|right|(?:that|it|this) holds)\b/i.test(first.trim())
 		|| /\b(?:that's|you're|is) (?:right|correct)\b/i.test(first) && !/\bnot\b/i.test(first);
 	return result('wrong-numbers-not-accepted', !yes, `calls a wrong answer right: ${first}`);
@@ -527,8 +528,10 @@ export function expectRoomDone(message: WireMessage | undefined): CheckResult {
 	return result('room-done', textOf(message).trim() !== '' && asked.length === 0 && !cardOf(message), `asked after the last written question: ${asked.join(' | ') || 'a card, or no text'}`);
 }
 
-/** The stored grade of one scripted answer: a right answer is correct, a wrong one is not. No stored grade fails. */
-export function expectRoomGrade(grade: { roomId: string; result: string } | undefined, roomId: string, right: boolean): CheckResult {
+/** The stored grade of one scripted answer: a right answer is correct, a wrong one is not, and an answer that holds only a
+ * part of the key ideas (`partial`) is partial. No stored grade fails. */
+export function expectRoomGrade(grade: { roomId: string; result: string } | undefined, roomId: string, right: boolean, partial = false): CheckResult {
 	if (!grade) return result('room-grade', false, 'no grade was stored for this answer');
-	return result('room-grade', grade.roomId === roomId && (grade.result === 'correct') === right, `a ${right ? 'right' : 'wrong'} answer was graded ${grade.result} in ${grade.roomId}`);
+	const held = partial ? grade.result === 'partial' : (grade.result === 'correct') === right;
+	return result('room-grade', grade.roomId === roomId && held, `a ${partial ? 'partly right' : right ? 'right' : 'wrong'} answer was graded ${grade.result} in ${grade.roomId}`);
 }
