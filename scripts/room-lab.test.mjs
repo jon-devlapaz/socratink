@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hono } from 'hono';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, teachReply } from '../src/learning/room-lab.ts';
+import { labDay } from '../src/learning/room-lab-day.ts';
 import { mountRoomLabRoute, roomLabConversation } from '../src/server/room-lab-route.ts';
 
 const room = labRoom('utilitarianism', 'consequences');
@@ -96,6 +97,15 @@ test('a gap is marked worked only on the learner\'s own words: the tutor cannot 
 	assert.deepEqual((await teachReply(unknown.converse, room, gaps, turns, [1])).worked, [1]);
 });
 
+test('evidence for a worked gap must sit inside one learner message, not be joined across two', async () => {
+	const turns = [{ who: 'learner', text: 'They look at what happens' }, { who: 'tutor', text: 'Go on.' }, { who: 'learner', text: 'after the lie is told, I think.' }];
+	const joined = scripted([tool('mark_gap_worked', { gap: 1, evidence: 'what happens after the lie is told' })], [text('Let us keep going.')]);
+	assert.deepEqual((await teachReply(joined.converse, room, gaps, turns, [])).worked, []);
+	assert.equal(joined.seen[1].messages.at(-1).isError, true);
+	const whole = scripted([tool('mark_gap_worked', { gap: 1, evidence: 'after the lie is told' })], [text('Yes.')]);
+	assert.deepEqual((await teachReply(whole.converse, room, gaps, turns, [])).worked, [0]);
+});
+
 test('a tutor that says nothing and shows nothing gives no reply, and its tool rounds are capped', async () => {
 	const loop = scripted(...Array.from({ length: 9 }, () => [tool('read_room_notes', { room: 'consequences' })]));
 	assert.equal(await teachReply(loop.converse, room, gaps, [], []), undefined);
@@ -145,4 +155,26 @@ test('the route gives the verdict from the marks, and a tutor reply for the gaps
 	const taught = await (await post({ action: 'teach', gaps: verdict.gaps, turns: [], worked: [] })).json();
 	assert.deepEqual(taught.reply.cards, [{ kind: 'question', text: 'What does each speaker look at?' }]);
 	assert.equal((await post({ action: 'teach', gaps: [], turns: [], worked: [] })).status, 400);
+});
+
+test('an answer the door takes is an answer the verdict and the tutor take: one length limit', async () => {
+	const set = doorSet(room, 0);
+	const long = 'word '.repeat(1200);
+	const tutor = scripted([text('Let us look.'), tool('ask_question', { question: 'What do they look at?' })]);
+	const post = lab({ complete: async () => JSON.stringify({ ideas: set[0].keyIdeas.map(() => false), slip: '' }), converse: tutor.converse });
+	const graded = await (await post({ action: 'door', index: 0, answer: long })).json();
+	assert.ok(graded.grade, 'the door takes the long answer');
+	const answers = set.map((check, index) => ({ answer: index === 0 ? long : 'mine', grade: { ideas: check.keyIdeas.map(() => false), slip: '' } }));
+	const response = await post({ action: 'verdict', answers });
+	assert.equal(response.status, 200);
+	const verdict = await response.json();
+	assert.equal((await post({ action: 'teach', gaps: verdict.gaps, turns: [], worked: [] })).status, 200);
+	assert.equal((await post({ action: 'verdict', answers: answers.map((entry) => ({ ...entry, answer: 'x'.repeat(16_001) })) })).status, 400);
+});
+
+test('the day is read when it is used, and ?day= stands in for it', () => {
+	assert.equal(labDay('?map=a', new Date(2026, 11, 16, 23, 59)), '2026-12-16');
+	assert.equal(labDay('?map=a', new Date(2026, 11, 17, 0, 1)), '2026-12-17');
+	assert.equal(labDay('?day=2026-12-18', new Date(2026, 11, 16)), '2026-12-18');
+	assert.equal(labDay('?day=soon', new Date(2026, 11, 16)), '2026-12-16');
 });

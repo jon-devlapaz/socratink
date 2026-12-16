@@ -1,5 +1,5 @@
 import { appConfig } from '../config/app.config.ts';
-import { doorOpen } from '../learning/room-lab-day.ts';
+import { doorOpen, labDay } from '../learning/room-lab-day.ts';
 import type { DoorGrade, Gap, TeachCard, TeachReply } from '../learning/room-lab.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
@@ -17,8 +17,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => requireElement<T>
 const query = new URLSearchParams(location.search);
 const mapId = query.get('map') ?? 'utilitarianism';
 const roomId = query.get('room') ?? 'consequences';
-/** The learner's calendar day. `?day=2026-12-18` stands in for a later day, to try the next-day door now. */
-const today = /^\d{4}-\d{2}-\d{2}$/.test(query.get('day') ?? '') ? query.get('day')! : new Date().toLocaleDateString('en-CA');
+/** The learner's calendar day, read each time it is used: a visit can run past midnight. */
+const today = () => labDay(location.search);
 
 type Answer = { answer: string; grade: DoorGrade };
 type Try = { day: string; passed: boolean; gaps: Gap[] };
@@ -100,21 +100,21 @@ async function start() {
 		row.append(...Array.from({ length: total }, (_, at) => el('span', at < filled ? 'is-filled' : '')));
 		return row;
 	};
-	const stamp = (word: string) => { const mark = el('p', 'room-lab-stamp'); mark.append(el('span', '', word), el('span', 'room-lab-stamp-day', new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))); return mark; };
+	const stamp = (word: string) => { const mark = el('p', 'room-lab-stamp'); mark.append(el('span', '', word), el('span', 'room-lab-stamp-day', new Date(`${today()}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))); return mark; };
 
 	function home() {
 		compose(false);
 		const last = state.tries.at(-1);
 		if (last?.passed) return passed();
 		if (state.door) return door();
-		if (last && !doorOpen(state.tries, today)) return shut(last);
+		if (last && !doorOpen(state.tries, today())) return shut(last);
 		setState('The door', 'door');
 		setMode('threshold');
 		const returning = state.tries.length > 0;
 		show(el('p', 'gauntlet-who', returning ? 'A NEW DAY' : 'THE DOOR'),
 			el('h1', 'gauntlet-q', returning ? `The door to ${opened!.title} is open for a new try.` : `To enter ${opened!.title}, show you can ${opened!.goal}.`),
 			el('p', 'gauntlet-small', `${opened!.questions.length} written questions${state.tries.length === 1 ? ' you have not seen' : state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea and the room opens. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
-		next(button('Step up to the door', true, () => { state.door = []; delete state.teach; save(); door(); }));
+		next(button('Step up to the door', true, () => { state.door = []; save(); door(); }));
 	}
 
 	function door() {
@@ -137,13 +137,20 @@ async function start() {
 		};
 	}
 
+	let judging = false;
 	async function verdict() {
+		// One verdict a try: a second press while the first is read must not record a second try.
+		if (judging || !state.door) return;
+		judging = true;
+		try { await judge(); } finally { judging = false; }
+	}
+	async function judge() {
 		compose(false);
 		setMode('threshold');
 		show(el('p', 'gauntlet-small gauntlet-checking', 'Reading your answers…'));
 		const result = await call<{ passed: boolean; gaps: Gap[] }>({ action: 'verdict', answers: state.door });
 		if (!result) { show(el('p', 'gauntlet-small', 'The door could not read your answers.')); return next(button('Try again', true, () => void verdict())); }
-		state.tries.push({ day: today, passed: result.passed, gaps: result.gaps });
+		state.tries.push({ day: today(), passed: result.passed, gaps: result.gaps });
 		delete state.door;
 		if (!result.passed) state.teach = { turns: [], worked: [] };
 		save();

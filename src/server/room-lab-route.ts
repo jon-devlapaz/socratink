@@ -75,12 +75,14 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 }
 
 const short = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
+/** One limit for a learner's answer on every action: what the door takes, the verdict and the tutor take. */
+const learnerAnswer = (value: unknown): value is string => typeof value === 'string' && !learnerMessageLengthError(value);
 
 function doorAnswers(value: unknown, count: number): Omit<DoorAnswer, 'prompt'>[] | undefined {
 	if (!Array.isArray(value) || value.length !== count) return undefined;
 	const answers = value.map((entry: { answer?: unknown; grade?: { ideas?: unknown; slip?: unknown } }) => {
 		const ideas = entry?.grade?.ideas;
-		return short(entry?.answer, 4000) && Array.isArray(ideas) && ideas.every((idea) => typeof idea === 'boolean') && short(entry.grade?.slip ?? '', 400)
+		return learnerAnswer(entry?.answer) && Array.isArray(ideas) && ideas.every((idea) => typeof idea === 'boolean') && short(entry.grade?.slip ?? '', 400)
 			? { answer: entry.answer, grade: { ideas: ideas as boolean[], slip: (entry.grade?.slip ?? '') as string } } : undefined;
 	});
 	return answers.every((answer) => answer !== undefined) ? answers : undefined;
@@ -88,7 +90,7 @@ function doorAnswers(value: unknown, count: number): Omit<DoorAnswer, 'prompt'>[
 
 function teachGaps(value: unknown): Gap[] | undefined {
 	if (!Array.isArray(value) || value.length === 0 || value.length > 12) return undefined;
-	const ok = value.every((gap: Partial<Gap>) => short(gap?.prompt, 1000) && short(gap.idea, 400) && short(gap.answer, 4000) && short(gap.slip, 400));
+	const ok = value.every((gap: Partial<Gap>) => short(gap?.prompt, 1000) && short(gap.idea, 400) && learnerAnswer(gap.answer) && short(gap.slip, 400));
 	return ok ? value.map(({ prompt, idea, answer, slip }: Gap) => ({ prompt, idea, answer, slip })) : undefined;
 }
 

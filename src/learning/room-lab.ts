@@ -109,11 +109,11 @@ How to teach:
 const squash = (words: string) => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** One tutor reply: the model may call tools for a few rounds; code runs each tool and owns what counts. A gap is
- * marked only when the quoted evidence is in the learner's own messages. */
+ * marked only when the quoted evidence sits inside one of the learner's own messages. */
 export async function teachReply(converse: Converse, room: LabRoom, gaps: readonly Gap[], turns: readonly TeachTurn[], workedBefore: readonly number[],
 	rounds = 4): Promise<TeachReply | undefined> {
 	const worked = new Set(workedBefore.filter((index) => index >= 0 && index < gaps.length));
-	const learnerWords = squash(turns.filter((turn) => turn.who === 'learner').map((turn) => turn.text).join(' \n '));
+	const learnerWords = turns.filter((turn) => turn.who === 'learner').map((turn) => squash(turn.text));
 	const transcript = turns.length === 0 ? 'The learner has just arrived from the test. Open the session.'
 		: `The session so far:\n${turns.map((turn) => `${turn.who === 'learner' ? 'Learner' : 'You'}: ${turn.text}`).join('\n\n')}\n\nReply to the learner's last message.`;
 	const messages: Message[] = [{ role: 'user', content: transcript, timestamp: Date.now() }];
@@ -144,7 +144,7 @@ export async function teachReply(converse: Converse, room: LabRoom, gaps: readon
 	return { text: said.join('\n\n'), cards: shown, worked: [...worked].sort((a, b) => a - b) };
 }
 
-type ToolState = { room: LabRoom; gaps: readonly Gap[]; worked: Set<number>; learnerWords: string; cards: TeachCard[] };
+type ToolState = { room: LabRoom; gaps: readonly Gap[]; worked: Set<number>; learnerWords: readonly string[]; cards: TeachCard[] };
 function runTool(name: string, args: Record<string, unknown>, state: ToolState): { text: string; isError: boolean } {
 	const fail = (why: string) => ({ text: why, isError: true });
 	if (name === 'read_room_notes') {
@@ -169,7 +169,7 @@ function runTool(name: string, args: Record<string, unknown>, state: ToolState):
 		const index = typeof args.gap === 'number' ? args.gap - 1 : -1;
 		if (!state.gaps[index]) return fail('No gap has that number.');
 		const evidence = typeof args.evidence === 'string' ? squash(args.evidence) : '';
-		if (evidence.length < 8 || !state.learnerWords.includes(evidence)) return fail('Not recorded: the evidence must be the learner\'s exact words from this session.');
+		if (evidence.length < 8 || !state.learnerWords.some((words) => words.includes(evidence))) return fail('Not recorded: the evidence must be the learner\'s exact words from one of their messages.');
 		state.worked.add(index);
 		const left = state.gaps.length - state.worked.size;
 		return { isError: false, text: left === 0 ? 'Recorded. Every gap is worked: close the session.' : `Recorded. ${left} left.` };

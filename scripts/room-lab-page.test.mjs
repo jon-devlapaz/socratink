@@ -8,6 +8,9 @@ import { doorSet, labRoom } from '../src/learning/room-lab.ts';
 import { mountRoomLabRoute } from '../src/server/room-lab-route.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
+/** Set to make the stand-in server fail the verdict, as a dropped connection would. */
+const net = { verdictDown: false };
+
 // The room lab page in a real browser, on the real route with a stand-in model. Failure cases: a miss at the door
 // opens the room; teaching shows at the door; the door can be tried again on the day of a miss; the next day asks
 // the same questions; a reload loses the session; a key idea reaches the page before the tutor; the page runs off
@@ -57,6 +60,7 @@ async function lab(t, { width, height }) {
 		if (url.origin !== origin) return route.abort();
 		if (url.pathname === '/api/session') return route.fulfill({ json: { userId: 'guest-room-lab', aliases: [], kind: 'guest' } });
 		if (url.pathname.endsWith('/room-lab') && route.request().method() === 'POST') {
+			if (net.verdictDown && route.request().postDataJSON().action === 'verdict') return route.fulfill({ status: 500, json: {} });
 			const response = await app.request(`/${url.pathname.split('/').at(-2)}/room-lab`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: route.request().postData() });
 			const body = await response.text();
 			sent.push(body);
@@ -129,11 +133,19 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await shot('next-day');
 		await page.getByRole('button', { name: 'Step up to the door' }).click();
 		await expect(page.locator('.room-lab-card-q')).toHaveText(tomorrow[0].prompt);
+		const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((key) => key.startsWith('socratink-room-lab-')))));
+		assert.ok((await stored()).teach.turns.length > 0, 'a new try keeps the lesson from the miss');
 		await answer(page, 'RIGHT: the second one points to what would happen');
 		await expect(page.locator('.room-lab-card-q')).toHaveText(tomorrow[1].prompt);
+		// The verdict fails once; two fast presses on Try again still record one try.
+		net.verdictDown = true;
 		await answer(page, 'RIGHT: stealing harms the owner');
+		await expect(page.locator('#stage')).toContainText('could not read your answers');
+		net.verdictDown = false;
+		await page.getByRole('button', { name: 'Try again' }).dblclick();
 		await expect(page.locator('#stage')).toContainText('You are through the door');
 		await expect(page.locator('#room-state')).toHaveText('Door passed');
+		assert.equal((await stored()).tries.length, 2, 'one try a day');
 		await shot('door-passed');
 		await fits();
 	}
