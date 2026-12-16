@@ -167,7 +167,7 @@
     {
       "room": "next-token-odds",
       "source": "MIT 6.7960, Lecture 21, Language Models: next-word prediction; Harvard CS50 AI, Week 6, Language: Markov models",
-      "lesson": "A language model does one job: given the text so far, it gives odds for the token that comes next. Every token it knows gets a number, and the numbers add to 100%. After “The sky is”, the token “blue” gets high odds and “spoon” gets odds near zero.",
+      "lesson": "A language model does one job: given the text so far, it gives odds for the token that comes next. Every token it knows gets a number, its chance, and the numbers add to 100%. After “The sky is”, the token “blue” gets high odds and “spoon” gets odds near zero.",
       "checks": [
         {
           "prompt": "A language model reads “I drink my coffee with milk and”. What does the model give back at this point?",
@@ -177,10 +177,10 @@
           ]
         },
         {
-          "prompt": "After the text “Once upon a”, a model gives the token “time” odds of 90%. What must be true of the odds of all the other tokens together, and why?",
+          "prompt": "After the text “Once upon a”, a model gives the token “time” a chance of 90%. What must be true of the chances of all the other tokens together, and why?",
           "keyIdeas": [
             "together they are 10%",
-            "the odds over all tokens add to 100%"
+            "the chances over all tokens add to 100%"
           ]
         },
         {
@@ -191,10 +191,10 @@
           ]
         },
         {
-          "prompt": "A friend says: “A language model stores sentences and gives back the one that matches my question.” What does a language model give back instead?",
+          "prompt": "A friend says: “A language model stores sentences and gives back the one that matches my question.” You give a model the start of a sentence that you just made up, which no one has written before. It still continues it. Why can it do that, and what does that show about the friend’s claim?",
           "keyIdeas": [
-            "odds for the next token, given the text so far",
-            "it does not look up stored sentences"
+            "it gives odds for the next token after any text, also text it has never seen",
+            "so it does not look up stored sentences"
           ]
         }
       ]
@@ -275,7 +275,7 @@
       "lesson": "A language model starts with random numbers inside it, so its first guesses are bad. In training it reads real text with the next token hidden, gives its odds, and is then shown the true token. Its numbers are nudged so that the true token would get higher odds next time. After billions of sentences, the odds are good.",
       "checks": [
         {
-          "prompt": "In training, a model reads “The capital of France is” and gives the token “Paris” odds of 2%. The real text says “Paris”. What happens to the model next?",
+          "prompt": "In training, a model reads “The capital of France is” and gives the token “Paris” a chance of 2%. The real text says “Paris”. What happens to the model next?",
           "keyIdeas": [
             "the numbers inside it (its weights) are changed a little",
             "so that “Paris” gets higher odds after this text next time"
