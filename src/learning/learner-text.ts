@@ -222,3 +222,9 @@ function objectEnd(text: string, start: number): number {
 	}
 	return -1;
 }
+
+/** The fixed words Socratink shows when a room's written questions ran out (step.ts adds them under the last reply). */
+export const roomDoneLine = 'This room is done for now. Socratink will ask about it again later, from memory.';
+
+/** A reply that ends on those words: the room has no question left to answer. */
+export const endsRoom = (text: string) => text.trimEnd().endsWith(roomDoneLine);

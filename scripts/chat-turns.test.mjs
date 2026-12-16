@@ -8,11 +8,13 @@ import {
 	isHelpAction,
 	offersHint,
 	questionsWithDrafts,
+	roomEnded,
 	keepsQuestionDraft,
 	splitCurrentTurns,
 	visibleTurnsFromHistory,
 } from '../src/ui/chat-turns.ts';
 import { learnerVisibleText } from '../src/learning/learner-text.ts';
+import { withWrittenEnding } from '../src/learning/step.ts';
 import { formatSteeringMessage } from '../src/ui/steering.ts';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
 
@@ -702,4 +704,20 @@ test('a Hint press on a free-text question shows as an action, as the card Hint 
 	assert.equal(isHelpAction(press), true);
 	assert.equal(isHelpAction(displayedLearnerTurn('Asked for a hint.', undefined, { kind: 'hint', sourceId: 'card' })), true);
 	assert.equal(isHelpAction(displayedLearnerTurn('I think the Moon')), false);
+});
+
+// Dogfood 2026-12-15, finding 5: a room that ran out of written questions was a dead end. The reply that ends the room
+// offers the map, where the learner picks what comes next.
+test('the reply that ends a room offers the map, and no other reply does', () => {
+	const you = (text) => ({ role: 'You', text });
+	const tutor = (text, extra = {}) => ({ role: 'Assistant', text, ...extra });
+	const lastStep = { kind: 'room-next', roomTitle: 'Tokens', open: { question: 'What is a token?', keyIdeas: [] } };
+	const ended = withWrittenEnding('Yes, that holds.', lastStep);
+	assert.equal(roomEnded([you('an answer'), tutor(ended)]), true, 'the ending that code wrote under the last reply');
+	assert.equal(offersHint([you('one'), tutor('What?'), you('two'), tutor(ended)]), false, 'no question waits, so no Hint');
+	const asks = withWrittenEnding('Yes.', { ...lastStep, next: { question: 'Why are tokens pieces?', keyIdeas: [] } });
+	assert.equal(roomEnded([you('an answer'), tutor(asks)]), false, 'a written question follows');
+	assert.equal(roomEnded([you('an answer'), tutor(ended), you('one more thing')]), false, 'the learner went on');
+	assert.equal(roomEnded([you('an answer'), tutor('', { questionnaire: {} })]), false, 'a reply kept behind a card shows no ending');
+	assert.equal(roomEnded([]), false);
 });
