@@ -234,8 +234,9 @@ try {
 	for (const line of failureLines) {
 		const record = JSON.parse(line);
 		assert.ok(['submission_failed', 'submission_recovery'].includes(record.category));
-		assert.deepEqual(Object.keys(record).filter((key) => !['event', 'category', 'session', 'submission', 'model', 'providerStatus'].includes(key)), [],
-			'a failure record names only its hashed session, submission, model and provider status');
+		assert.deepEqual(Object.keys(record).filter((key) => !['event', 'category', 'session', 'submission', 'model', 'providerStatus', 'providerError'].includes(key)), [],
+			'a failure record names only its hashed session, submission, model, provider status and error type');
+		if (record.providerError) assert.match(record.providerError, /^[a-z_]+$/, 'the error type is a fixed word, never provider or learner text');
 		assert.match(record.session, /^[0-9a-f]{12}$/);
 	}
 	for (const privateValue of [privatePrompt, ...Object.values(syntheticKeys), failureSession.userId,

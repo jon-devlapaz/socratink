@@ -206,7 +206,7 @@ for (const failures of [1, 3]) test(`native retry monitoring: ${failures === 1 ?
 		if (failures === 3) assert.equal(completed.submissions[0].error, 'Your message is saved. Try again.');
 		for (const detail of details) assert.equal(detail.conversationId, 'learner:failure', 'each failure names its conversation for hashing');
 		if (failures === 3) assert.deepEqual(details.at(-1), { conversationId: 'learner:failure', submissionId: turns[0].submissionId,
-			model: 'synthetic', providerStatus: 500 }, 'a failed submission reports the submission, model and provider status its turn logs');
+			model: 'synthetic', providerStatus: 500, providerError: 'other' }, 'a failed submission reports the submission, model, provider status and error type its turn logs');
 		assert.deepEqual(turns.map((turn) => turn.status), [failures === 1 ? 'completed' : 'failed']);
 		assert.equal(turns[0].model, failures === 1 ? 'synthetic-route' : 'synthetic', 'a turn without a routed reply logs the configured model');
 		assert.equal(turns[0].providerStatus, failures === 1 ? undefined : 500, 'a failed turn records the provider HTTP status');
@@ -860,7 +860,7 @@ test('a failure log line names hashed session, submission, model and provider st
 	console.error = (line) => errors.push(line);
 	console.log = (line) => lines.push(line);
 	try {
-		reportFailure('submission_failed', { conversationId: 'guest-user:nonce', submissionId: '5', model: 'synthetic/model', providerStatus: 429 });
+		reportFailure('submission_failed', { conversationId: 'guest-user:nonce', submissionId: '5', model: 'synthetic/model', providerStatus: 429, providerError: 'rate_limit_error' });
 		reportFailure('submission_recovery', { conversationId: 'guest-user:nonce' });
 		reportFailure('request_failed');
 		reportFailure('probe_failed', { providerStatus: null });
@@ -869,7 +869,7 @@ test('a failure log line names hashed session, submission, model and provider st
 	const [failed, recovery, request, probe] = errors.map((line) => JSON.parse(line));
 	const turn = JSON.parse(lines[0]);
 	assert.deepEqual(failed, { event: 'socratink_failure', category: 'submission_failed', session: turn.session,
-		submission: '5', model: 'synthetic/model', providerStatus: 429 }, 'a failure line joins its turn line by session and submission');
+		submission: '5', model: 'synthetic/model', providerStatus: 429, providerError: 'rate_limit_error' }, 'a failure line joins its turn line by session and submission');
 	assert.deepEqual(recovery, { event: 'socratink_failure', category: 'submission_recovery', session: turn.session });
 	assert.deepEqual(request, { event: 'socratink_failure', category: 'request_failed' });
 	assert.deepEqual(probe, { event: 'socratink_failure', category: 'probe_failed', providerStatus: null });
@@ -883,7 +883,7 @@ test('a turn log line names route, hashed session, model, latency and status, ne
 	console.log = (line) => lines.push(line);
 	try {
 		logTurn({ conversationId: 'guest-user:nonce', submissionId: '4', latencyMs: 812, model: 'synthetic/model', status: 'completed' });
-		logTurn({ conversationId: 'guest-user:nonce', submissionId: '5', latencyMs: 90, status: 'failed', providerStatus: 429 });
+		logTurn({ conversationId: 'guest-user:nonce', submissionId: '5', latencyMs: 90, status: 'failed', providerStatus: 429, providerError: 'rate_limit_error' });
 	} finally { console.log = log; }
 	const [completed, failed] = lines.map((line) => JSON.parse(line));
 	assert.deepEqual(Object.keys(completed), ['event', 'route', 'session', 'submission', 'model', 'latencyMs', 'status']);
@@ -892,8 +892,8 @@ test('a turn log line names route, hashed session, model, latency and status, ne
 	assert.match(completed.session, /^[0-9a-f]{12}$/);
 	assert.equal(failed.session, completed.session, 'turns of one conversation share a session hash');
 	assert.equal(lines.join('').includes('guest-user'), false);
-	assert.deepEqual({ model: failed.model, status: failed.status, error: failed.error, providerStatus: failed.providerStatus },
-		{ model: null, status: 'failed', error: 'model_request_failed', providerStatus: 429 });
+	assert.deepEqual({ model: failed.model, status: failed.status, error: failed.error, providerStatus: failed.providerStatus, providerError: failed.providerError },
+		{ model: null, status: 'failed', error: 'model_request_failed', providerStatus: 429, providerError: 'rate_limit_error' });
 });
 
 test('a completed reply that wrote a tool input as text is counted, and a clean one is not', async () => fixture(async ({ responses, options }) => {

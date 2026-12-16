@@ -16,7 +16,8 @@ export function reportFailure(category: FailureCategory,
 		...(conversationId ? { session: sessionHash(conversationId) } : {}),
 		...(detail.submissionId ? { submission: detail.submissionId } : {}),
 		...(detail.model ? { model: detail.model } : {}),
-		...(detail.providerStatus !== undefined ? { providerStatus: detail.providerStatus } : {}) }));
+		...(detail.providerStatus !== undefined ? { providerStatus: detail.providerStatus } : {}),
+		...(detail.providerError ? { providerError: detail.providerError } : {}) }));
 }
 
 function sessionHash(conversationId: string): string {
@@ -39,5 +40,6 @@ export function logTurn(turn: TurnRecord): void {
 		session: sessionHash(turn.conversationId),
 		submission: turn.submissionId, model: turn.model ?? null, latencyMs: turn.latencyMs, status: turn.status,
 		...(error ? { error } : {}), ...(turn.providerStatus ? { providerStatus: turn.providerStatus } : {}),
+		...(turn.providerError ? { providerError: turn.providerError } : {}),
 		...(turn.tokens ? { tokens: turn.tokens } : {}) }));
 }

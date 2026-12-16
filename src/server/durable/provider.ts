@@ -41,7 +41,7 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 		const options = { ...request, apiKey: selected.config.apiKey, ...effortOptions(selected.config),
 			maxTokens: Math.min(request?.maxTokens ?? selected.model.maxTokens, selected.model.maxTokens),
 			onPayload: async (params: unknown, model: Model<Api>) => {
-				const next = (await request?.onPayload?.(params, model)) ?? params;
+				const next = fitToolChoice((await request?.onPayload?.(params, model)) ?? params, selected.model.api);
 				const fallbacks = selected.config.fallbackModelIds;
 				const hostedTutor = selected.model.baseUrl === appConfig.vercelAiGatewayBaseUrl
 					&& selected.model.id === appConfig.vercelAiGatewayModelId;
@@ -139,6 +139,13 @@ function operatorApiModel(config: ModelConfig): OperatorModel {
 		compat: { supportsReasoningEffort: config.baseUrl === appConfig.vercelAiGatewayBaseUrl } };
 }
 
+/** A hook edits the built body without knowing which API is called (extension.ts writes `tool_choice: 'none'`).
+ * Anthropic's Messages API takes an object there and rejects the word with a 400 (prod, 2026-12-16). */
+function fitToolChoice(payload: unknown, api: OperatorModel['api']): unknown {
+	const choice = (payload as { tool_choice?: unknown } | undefined)?.tool_choice;
+	return api === 'anthropic-messages' && typeof choice === 'string' ? { ...(payload as object), tool_choice: { type: choice } } : payload;
+}
+
 /** The Pi transport that matches an operator model. */
 function operatorApi(model: OperatorModel) {
 	if (model.api === 'anthropic-messages') return anthropicMessagesApi();
@@ -200,6 +207,16 @@ function credentialRedactor(apiKey: string | undefined): (text: string) => strin
 	const encoded = encodeURIComponent(apiKey);
 	const variants = [...new Set([apiKey, encoded, encoded.replace(/%[\dA-F]{2}/g, (part) => part.toLowerCase())])];
 	return (text) => variants.reduce((result, secret) => result.split(secret).join('[redacted]'), text);
+}
+
+const providerErrorTypes = ['invalid_request_error', 'authentication_error', 'permission_error', 'not_found_error',
+	'request_too_large', 'rate_limit_error', 'overloaded_error', 'api_error', 'insufficient_quota', 'server_error'] as const;
+export type ProviderError = typeof providerErrorTypes[number] | 'other';
+
+/** The provider's own error type, from a fixed list. A log line can carry it: it is never free text. */
+export function providerErrorType(errorMessage: string | undefined): ProviderError | undefined {
+	if (!errorMessage) return undefined;
+	return providerErrorTypes.find((type) => errorMessage.includes(type)) ?? 'other';
 }
 
 export function providerHttpStatus(errorMessage: string | undefined): number | undefined {

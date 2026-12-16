@@ -306,3 +306,81 @@ for (const kind of ['hint', 'partial']) test(`${kind} arrives without a consent 
 	assert.equal(reply.parts.find((p) => p.type === 'text').text, `Consider the units. ${beforeMark}`);
 	assert.deepEqual(reply.parts.find((p) => p.type === 'data-reveal').data, { kind });
 }));
+
+const claudeEvent = (response, event, data) => response.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`);
+function claudeReply(response, text, tool) {
+	response.writeHead(200, { 'content-type': 'text/event-stream' });
+	claudeEvent(response, 'message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [],
+		stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } });
+	claudeEvent(response, 'content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+	claudeEvent(response, 'content_block_delta', { index: 0, delta: { type: 'text_delta', text } });
+	claudeEvent(response, 'content_block_stop', { index: 0 });
+	if (tool) {
+		claudeEvent(response, 'content_block_start', { index: 1, content_block: { type: 'tool_use', id: 'toolu_1', name: 'mark_reveal', input: {} } });
+		claudeEvent(response, 'content_block_delta', { index: 1, delta: { type: 'input_json_delta', partial_json: JSON.stringify(tool) } });
+		claudeEvent(response, 'content_block_stop', { index: 1 });
+	}
+	claudeEvent(response, 'message_delta', { delta: { stop_reason: tool ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 5 } });
+	claudeEvent(response, 'message_stop', {});
+	response.end();
+}
+
+// Anthropic's Messages API takes tool_choice as an object and rejects the word "none" with a 400.
+// The first fixture speaks Chat Completions, so it never saw that body (prod, 2026-12-16).
+test('Try once more on the Claude route sends a tool choice the Messages API accepts, and a rejected body logs its error type', async () => {
+	await mkdir('.cache', { recursive: true });
+	const directory = await mkdtemp(resolve('.cache/try-once-more-claude-'));
+	const requests = [];
+	const script = [{ text: protectedText, tool: { kind: 'full_answer', target: 'the sum' } }, { text: protectedText }];
+	const rejection = 'tool_choice: Input should be a valid dictionary. Synthetic private learner text.';
+	let reject = false;
+	const server = createServer(async (request, response) => {
+		let input = '';
+		for await (const chunk of request) input += chunk;
+		requests.push(JSON.parse(input));
+		if (reject) {
+			response.writeHead(400, { 'content-type': 'application/json' });
+			return response.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: rejection } }));
+		}
+		const next = script.shift() ?? { text: 'What does your idea predict here?' };
+		claudeReply(response, next.text, next.tool);
+	});
+	await new Promise((done) => server.listen(0, '127.0.0.1', done));
+	const work = [], turns = [], failures = [];
+	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') },
+		resolveModel: async () => ({ provider: 'jon-local', modelId: 'claude-sonnet-5-5', apiKey: 'synthetic', api: 'anthropic-messages',
+			baseUrl: `http://127.0.0.1:${server.address().port}`, contextWindow: 128000, maxTokens: 4096 }),
+		keepAlive: (promise) => work.push(promise), logTurn: (turn) => turns.push(turn),
+		report: (category, detail) => { if (category === 'submission_failed') failures.push(detail); } });
+	const id = 'learner:claude-consent';
+	const settled = async (submissionId) => {
+		for (let n = 0; n < 500; n++) {
+			const state = project(id, await engine.snapshot(id));
+			if (state.settlements.some((s) => s.submissionId === submissionId)) return state;
+			await delay(20);
+		}
+		throw new Error('The Claude-route turn did not settle.');
+	};
+	try {
+		const first = await settled(await engine.submit(id, 'I think it is 41'));
+		const card = questionnaireFromParts(first.messages.at(-1).parts);
+		assert.equal(card?.kind, 'reveal-consent');
+		const tryOnceMore = formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['try-once-more'] }]);
+		const before = requests.length;
+		const again = await settled(await engine.submit(id, tryOnceMore));
+		assert.deepEqual(requests[before].tool_choice, { type: 'none' }, 'the Messages API takes tool_choice as an object');
+		assert.doesNotMatch(JSON.stringify(requests[before].messages), /The answer is 42/, 'the withheld answer is absent from the request');
+		assert.equal(again.settlements.at(-1).outcome, 'completed');
+		reject = true;
+		const failed = await settled(await engine.submit(id, 'Then is it 43?'));
+		await Promise.all(work);
+		assert.equal(failed.settlements.at(-1).outcome, 'failed');
+		assert.deepEqual({ status: turns.at(-1).providerStatus, error: turns.at(-1).providerError }, { status: 400, error: 'invalid_request_error' },
+			'a failed turn names the provider error type, so a rejected body is not mistaken for an outage');
+		assert.equal(failures.at(-1).providerError, 'invalid_request_error');
+		assert.equal(JSON.stringify([turns, failures]).includes('Input should be'), false, 'the provider message itself stays out of the records');
+	} finally {
+		await Promise.all(work); await engine.close(); server.close();
+		await rm(directory, { recursive: true, force: true });
+	}
+});

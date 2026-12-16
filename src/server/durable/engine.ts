@@ -6,7 +6,7 @@ import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot } from './projection.ts';
-import { conversationModels, modelRef, providerHttpStatus } from './provider.ts';
+import { conversationModels, modelRef, providerErrorType, providerHttpStatus } from './provider.ts';
 import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
@@ -85,12 +85,13 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		const started = Date.now();
 		owner.takeTokens();
 		owner.setSubmission(String(submissionId));
-		let ended: Pick<TurnRecord, 'status' | 'model' | 'providerStatus'> = { status: 'unsettled' };
+		let ended: Pick<TurnRecord, 'status' | 'model' | 'providerStatus' | 'providerError'> = { status: 'unsettled' };
 		const reportFailed = () => {
 			if (failed || owner.interrupted) return;
 			failed = true;
 			report('submission_failed', { conversationId: id, submissionId: String(submissionId),
-				model: ended.model ?? owner.modelId(), providerStatus: ended.providerStatus });
+				model: ended.model ?? owner.modelId(), providerStatus: ended.providerStatus,
+				...(ended.providerError ? { providerError: ended.providerError } : {}) });
 		};
 		const checkCancellation = () => {
 			if (cancellation || cancelled || owner.interrupted) return;
@@ -124,6 +125,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 							.find((message) => message.role === 'assistant' && message.stopReason === 'error');
 						const status = reply?.role === 'assistant' ? providerHttpStatus(reply.errorMessage) : undefined;
 						if (status) ended.providerStatus = status;
+						const kind = reply?.role === 'assistant' ? providerErrorType(reply.errorMessage) : undefined;
+						if (kind) ended.providerError = kind;
 						reportFailed();
 					}
 				}
