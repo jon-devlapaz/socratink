@@ -123,3 +123,16 @@ The dev run cannot show what the veto adds: the grader was not run on these answ
   - Otherwise DROP.
   - Any failed grade: the run exits 2 and decides nothing.
 - Limits: the dev set is model-written and model-labelled, so a KEEP earns a shadow plan only, never a live gate.
+
+## Result (amendment 3, grader check)
+- Run 49741871205 on main 31f6896 (12-16, Jon approved), grader claude-sonnet-5-5, 112 answers x 3 repeats. Log: job 153232236384.
+- The run exited 2: 4 of 336 grades failed. Each failure is the grader writing a misconception longer than 140 characters, twice in a row (code rejects it). All 4 are on wrong or trap answers whose other 2 repeats said wrong, so no failure can change a majority or any count below. By the letter of the rule the run decides nothing; the counts are reported as read.
+- Grader, majority of repeats (107 sure answers): right 32/32 correct, paraphrase 16/16 correct, wrong 17/17 wrong, trap 12 wrong and 2 partial, half-right 25 partial and 3 correct. Grader missed credit 0. Flips 5 of 112 (4 of them the failed repeats).
+- False credit before the hand-read: 3, all on half-right answers (tokens-q4-a3, next-token-odds-q3-a1, attention-q4-a2). D8 and D4 each veto 2 of them (next-token-odds-q3-a1, attention-q4-a2) and withhold 0 of 48 fully right answers graded correct.
+- Hand-read ("does the prompt ask for the missing idea?"):
+  - tokens-q4-a3: yes, the prompt asks what is wrong with "exactly 1,000 words". But the answer says some words take 2 or 3 tokens and punctuation counts, which implies fewer words; the "absent" label is doubtful (it is item A on Jon's spot-check sheet). D8 did not veto it (0.73).
+  - next-token-odds-q3-a1: no. The prompt asks what decides the odds; "the same token gets different odds after different text" is stated in the prompt itself, not asked for. Content fault.
+  - attention-q4-a2: no. The prompt asks what is added to each token; "with the position, the model knows which word came first" is not asked for. Content fault.
+- Decision and one-line reason: by the letter of amendment 3 the run decides nothing (exit 2); in substance it is STOP, read by hand, not made by the rule. After the hand-read, the grader gave false credit on at most 1 half-right answer (tokens-q4-a3, with a doubtful label), and the veto caught 0 answers whose missing idea the prompt asks for. Both answers the veto caught are key ideas the prompt does not ask for, so the veto there would have withheld credit from answers that answered the question. Jev work stops until real learner answers exist.
+- Side findings: the two content faults go to the course-maps thread. The production grader can fail a grade twice on a misconception over 140 characters (4 of 336 here); code could shorten it instead of rejecting.
+- The dev set mirrors the map text as of main 31f6896. Map text fixes after that (key-idea audit, 12-16) change about 22 questions, 7 of them on this map; the set is not rebuilt, and key-idea-grader.ts refuses to run on changed text.
