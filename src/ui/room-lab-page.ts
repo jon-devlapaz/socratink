@@ -95,7 +95,7 @@ async function start() {
 		const returning = state.tries.length > 0;
 		show(el('p', 'gauntlet-who', returning ? 'A NEW DAY' : 'THE DOOR'),
 			el('h1', 'gauntlet-q', returning ? `The door to ${opened!.title} is open for a new try.` : `To enter ${opened!.title}, show you can ${opened!.goal}.`),
-			el('p', 'gauntlet-small', `${opened!.questions.length} written questions${returning ? ' you have not seen' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea and the room opens. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
+			el('p', 'gauntlet-small', `${opened!.questions.length} written questions${state.tries.length === 1 ? ' you have not seen' : state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea and the room opens. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
 		next(button('Step up to the door', true, () => { state.door = []; delete state.teach; save(); door(); }));
 	}
 
@@ -144,8 +144,8 @@ async function start() {
 		const done = teach.worked.length >= last.gaps.length;
 		show(el('p', 'gauntlet-who', 'THE DOOR'), el('h1', 'gauntlet-q', 'Not through today.'),
 			el('p', 'gauntlet-small', missed.length === 1 ? 'The door did not see every idea in this answer:' : 'The door did not see every idea in these answers:'), list,
-			el('p', 'gauntlet-small', done ? 'You have worked every gap with the tutor today. The door opens again tomorrow, on new questions. Other rooms stay open.'
-				: 'A tutor will work these with you now. The door opens again tomorrow, on new questions. Other rooms stay open.'));
+			el('p', 'gauntlet-small', done ? `You have worked every gap with the tutor today. The door opens again tomorrow, ${state.tries.length === 1 ? 'on new questions' : 'on the room’s other set of questions'}. Other rooms stay open.`
+				: `A tutor will work these with you now. The door opens again tomorrow, ${state.tries.length === 1 ? 'on new questions' : 'on the room’s other set of questions'}. Other rooms stay open.`));
 		next(button(teach.turns.length === 0 ? 'Go to the tutor' : done ? 'Read the session again' : 'Back to the tutor', true, () => void teachView(last)));
 	}
 

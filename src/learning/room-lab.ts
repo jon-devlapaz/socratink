@@ -90,7 +90,7 @@ const teachTools = (room: LabRoom): Tool[] => [
 function teachPrompt(room: LabRoom, gaps: readonly Gap[], worked: readonly number[]): string {
 	return `You are a tutor, one to one with a learner in Socratink. They just took the entry test for the room "${room.title}" (${room.topic}) and did not pass. The room's goal: the learner can ${room.goal}.
 
-Your job is that they come to understand what they missed, so that tomorrow they pass a new entry test on their own, on questions neither of you has seen. Nothing here is graded or counted. Teach the way a good paid tutor would.
+Your job is that they come to understand what they missed, so that tomorrow they pass a new entry test on their own, on other questions. Nothing here is graded or counted. Teach the way a good paid tutor would.
 
 What the test found (their gaps, numbered):
 ${gaps.map((gap, index) => `${index + 1}. ${worked.includes(index) ? '[worked] ' : ''}Question: ${gap.prompt}\n   They wrote: ${gap.answer ? JSON.stringify(gap.answer) : '(no answer)'}\n   Idea not shown: ${gap.idea}${gap.slip ? `\n   Marker's note: ${gap.slip}` : ''}`).join('\n')}
