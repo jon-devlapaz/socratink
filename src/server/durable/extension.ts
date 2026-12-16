@@ -14,7 +14,7 @@ import { executeLearningTool as executeTool, learningToolDefinitions as toolDefi
 import { repeatedCardToolResult } from './card-hint.ts';
 import { createCardHelpContext } from './card-help-context.ts';
 import { hintCardSource, inputKind, type InputData, type ProductMessage, type Snapshot } from './contract.ts';
-import { isTryOnceMoreQuestion, tryOnceMoreCorrection } from './reveal-consent.ts';
+import { tryOnceMoreRule } from './reveal-consent.ts';
 
 const retryBodies: readonly string[] = Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies });
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
@@ -38,15 +38,16 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 		hooks: [
 			hook(ToolTask, {
 				beforeTool: async (_call, api, context) => {
-					if (isTryOnceMore(await currentInputEntries(api, context))) return { block: tryOnceMoreCorrection };
+					const entries = await currentInputEntries(api, context);
+					if (isTryOnceMore(entries)) return { block: ruleFor(entries).correction };
 				},
 				afterTool: async (call, result, api, context) => {
 					const entries = await currentInputEntries(api, context);
 					const assistantIndex = entries.findLastIndex((entry) => entry.kind === 'pi.assistant');
 					const earlier = entries.slice(0, assistantIndex);
 					if (isTryOnceMore(entries)) return {
-						isError: true, output: [{ type: 'text', text: tryOnceMoreCorrection }],
-						control: { terminate: triedCorrection(earlier) },
+						isError: true, output: [{ type: 'text', text: ruleFor(entries).correction }],
+						control: { terminate: triedCorrection(earlier, ruleFor(entries).correction) },
 					};
 					// The learner's own words asked for the answer, so the reveal they got was requested,
 					// whether or not the tutor set the flag (#133).
@@ -95,8 +96,9 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						&& message.timestamp === prior.timestamp && messageText(message) === messageText(prior)) : -1;
 					// Leave the withheld answer and any rejected replies out of this question request.
 					const history = boundary < 0 ? messages.filter((message) => message.role === 'system') : messages.slice(0, boundary + 1);
-					const content = triedCorrection(entries.slice(input))
-						? `${tryOnceMoreCorrection} The previous reply did not meet this format.` : tryOnceMoreCorrection;
+					const { correction } = ruleFor(entries.slice(input));
+					const content = triedCorrection(entries.slice(input), correction)
+						? `${correction} The previous reply did not meet this format.` : correction;
 					return { messages: [...history, { role: 'user', content, timestamp: Date.now() }] };
 				},
 				beforeProviderRequest: async ({ payload }, api, context) => {
@@ -107,8 +109,9 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 				onYield: async (answer, api, context) => {
 					const entries = await currentInputEntries(api, context);
 					if (isTryOnceMore(entries)) {
-						const valid = !answer.content.some((block) => block.type === 'toolCall') && isTryOnceMoreQuestion(messageText(answer));
-						return valid || triedCorrection(entries) ? undefined : { continue: tryOnceMoreCorrection };
+						const rule = ruleFor(entries);
+						const valid = !answer.content.some((block) => block.type === 'toolCall') && rule.accepts(messageText(answer));
+						return valid || triedCorrection(entries, rule.correction) ? undefined : { continue: rule.correction };
 					}
 					const messages = entries.flatMap((entry) => entry.model ?? []);
 					const alreadyRetried = corrections(entries).length > 0;
@@ -139,9 +142,14 @@ function isTryOnceMore(entries: readonly EntryRecord[]): boolean {
 	return inputData(entries[0])?.tryOnceMore === true;
 }
 
-function triedCorrection(entries: readonly EntryRecord[]): boolean {
+/** The Try once more rule for this turn: a scripted room's written question changes what the reply must be. */
+function ruleFor(entries: readonly EntryRecord[]) {
+	return tryOnceMoreRule(inputData(entries[0])?.step);
+}
+
+function triedCorrection(entries: readonly EntryRecord[], correction: string): boolean {
 	return entries.some((entry) => entry.model?.some((message) => (message.role === 'user' || message.role === 'toolResult')
-		&& messageText(message) === tryOnceMoreCorrection));
+		&& messageText(message) === correction));
 }
 
 function corrections(entries: readonly EntryRecord[]): string[] {

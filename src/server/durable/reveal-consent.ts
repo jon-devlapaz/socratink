@@ -3,9 +3,10 @@ import type { ContextEdit, Conversation, Cursor } from '@earendil-works/pi-durab
 import { formatQuestionnaireAnswers, parseQuestionnaireDefinition, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../../reveal.ts';
 import { asksForAnswer, revealCue } from '../../learning/mark-reveal.ts';
+import type { Step } from '../../learning/step.ts';
 import { inputKind, type ProductMessage, type Snapshot } from './contract.ts';
 
-export const tryOnceMoreCorrection = 'The learner chose Try once more. Ask one short, open-ended question about the exact situation in their last substantive message. Ask them what their own idea predicts in that situation. Do not switch topics or examples. Use only the question, ending with a question mark. Give no new facts, hints, options, preface, or comment about the choice. Do not use tools.';
+const tryOnceMoreCorrection = 'The learner chose Try once more. Ask one short, open-ended question about the exact situation in their last substantive message. Ask them what their own idea predicts in that situation. Do not switch topics or examples. Use only the question, ending with a question mark. Give no new facts, hints, options, preface, or comment about the choice. Do not use tools.';
 
 export function choseTryOnceMore(snapshot: Snapshot, text: string): boolean {
 	const last = snapshot.submissions.at(-1);
@@ -25,11 +26,29 @@ export function choseSeeIt(snapshot: Snapshot, text: string): boolean {
 	return card?.kind === 'reveal-consent' && text === formatQuestionnaireAnswers(card, [{ name: card.items[0]!.name, values: ['see-it'] }]);
 }
 
-export function isTryOnceMoreQuestion(text: string): boolean {
+function isTryOnceMoreQuestion(text: string): boolean {
 	const question = text.trim().replace(/^\*\*(.+)\*\*$/u, '$1');
 	const body = question.slice(0, -1);
 	return /[?？]$/u.test(question) && /\p{L}/u.test(body) && !/[\n:!?：！？]|[.。](?:\s|$)/u.test(body)
 		&& !revealCue.test(body);
+}
+
+/** In a scripted room Socratink shows the written question again under the reply, so the tutor only invites. */
+const roomTryOnceMoreCorrection = 'The learner chose Try once more on the written question. Socratink shows that question again under your reply. Reply with one short sentence that invites them to try it again. Give no facts, hints, options or answer, and ask no question. Do not use tools.';
+
+/** Shown in place of a room reply that still breaks the rule after its correction, so the key never ends in a failure. */
+export const roomTryOnceMoreLine = 'Try it once more.';
+
+function isRoomTryOnceMoreInvitation(text: string): boolean {
+	const line = text.trim();
+	return /\p{L}/u.test(line) && !/[\n?？:：]/u.test(line) && line.split(/\s+/u).length <= 30 && !revealCue.test(line);
+}
+
+/** What a Try once more reply must be: the correction the tutor gets, and the test its reply must pass. */
+export function tryOnceMoreRule(step: Step | undefined): { correction: string; accepts: (text: string) => boolean; fallback?: string } {
+	return step?.kind === 'room-help'
+		? { correction: roomTryOnceMoreCorrection, accepts: isRoomTryOnceMoreInvitation, fallback: roomTryOnceMoreLine }
+		: { correction: tryOnceMoreCorrection, accepts: isTryOnceMoreQuestion };
 }
 
 export async function rejectedTryOnceMoreEdits(root: Conversation, previous: Snapshot['submissions'][number] | undefined,
@@ -79,7 +98,7 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 	let pending: RevealDefinition | undefined;
 	let permission = false;
 	const completed = new Set(snapshot.submissions.filter((s) => s.outcome === 'completed').map((s) => s.id));
-	const attempts = new Set(snapshot.submissions.filter((s) => s.tryOnceMore).map((s) => s.id));
+	const attempts = new Map(snapshot.submissions.filter((s) => s.tryOnceMore).map((s) => [s.id, tryOnceMoreRule(s.step)]));
 	const failed = new Set<string>();
 	const messages = snapshot.messages.flatMap((message): ProductMessage[] => {
 		if (message.role === 'user') {
@@ -89,9 +108,11 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 			pending = undefined;
 			return [message];
 		}
-		if (attempts.has(message.submissionId)) {
+		const rule = attempts.get(message.submissionId);
+		if (rule) {
 			if (!completed.has(message.submissionId)) return [];
-			if (!message.tools?.length && !message.data?.reveal?.length && isTryOnceMoreQuestion(message.text)) return [message];
+			if (!message.tools?.length && !message.data?.reveal?.length && rule.accepts(message.text)) return [message];
+			if (rule.fallback) return [{ role: 'assistant', submissionId: message.submissionId, text: rule.fallback, metadata: message.metadata }];
 			failed.add(message.submissionId);
 			return [];
 		}

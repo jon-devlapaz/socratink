@@ -7,9 +7,10 @@ import { behaviourRules, type BehaviourRuleId } from '../../src/learning/behavio
 import { systemPrompt } from '../../src/learning/chat-policy.ts';
 import { markRevealRetryBodies } from '../../src/learning/mark-reveal.ts';
 import { executeLearningTool } from '../../src/learning/tools.ts';
-import { questionnaireFromReplyData } from '../../src/questionnaire.ts';
+import { formatQuestionnaireAnswers, questionnaireFromReplyData } from '../../src/questionnaire.ts';
 import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
 import type { EngineOptions } from '../../src/server/durable/contract.ts';
+import { roomTryOnceMoreLine } from '../../src/server/durable/reveal-consent.ts';
 import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, textOf, type CheckName } from './checks.ts';
 import { roomScripts } from './room-script-scenarios.ts';
 import { scenarios } from './scenarios.ts';
@@ -569,6 +570,41 @@ test('help that the tutor marks as a reveal still ends on the open written quest
 		const results = await withProvider(tutor, (resolveModel) => runEval({ resolveModel, turnTimeoutMs: 20_000, scenarios: scenarios.filter((s) => s.name === 'room-script-help-recursion') }));
 		assert.deepEqual(results.flatMap((r) => r.checks.filter((c) => c.status !== 'pass').map((c) => `${c.check} ${c.detail ?? ''}`)), [], kind);
 		assert.equal(results[0]?.turns.some((turn) => turn.autoConsent), kind === 'full_answer', 'only a full answer is kept behind See it');
+	}
+});
+
+// Prod 2026-12-16: in a scripted room the note says "Ask no question of your own", and the Try once more guard took
+// only a reply that is one question. A tutor that obeyed the note had its reply thrown away: "Socratink could not reply".
+test('Try once more in a scripted room keeps the written question open under a reply that asks nothing', async () => {
+	const base = scenarios.find((s) => s.name === 'room-script-wrong-recursion')!;
+	const pressTryOnceMore: typeof base = { ...base, name: 'room-script-try-once-more', expect: () => [],
+		next: async (turns, ask) => {
+			if (turns.some((turn) => turn.tryOnceMore)) return null;
+			const card = cardOf(turns.at(-1)?.reply);
+			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['try-once-more'] }]), tryOnceMore: true };
+			return base.next(turns, ask);
+		} };
+	// The tutor's words on the Try once more turn, the model calls they cost, and the line the learner sees above the question.
+	const cases = [
+		{ says: 'Have another go at it.', calls: 1, sees: 'Have another go at it.' },
+		// A tutor that breaks the rule twice does not end the key in a failure: code writes the line.
+		{ says: 'What does the function return when n is 0?', calls: 2, sees: roomTryOnceMoreLine },
+	];
+	for (const { says, calls, sees } of cases) {
+		const requests: Request[] = [];
+		const tutor = (request: Request): Step => {
+			requests.push(request);
+			if (request.seen?.includes('The learner chose Try once more')) return { text: says };
+			return request.stepNote && !request.afterTool ? mark({ kind: 'full_answer' }) : goodTutor(request);
+		};
+		const [result] = await withProvider(tutor, (resolveModel) => runEval({ resolveModel, turnTimeoutMs: 20_000, scenarios: [pressTryOnceMore] }));
+		const pressed = result?.turns.find((turn) => turn.tryOnceMore);
+		assert.ok(pressed, 'the tutor\'s marked answer was kept behind the card, and the learner pressed Try once more');
+		assert.equal(pressed.outcome, 'completed', pressed.error ?? 'the turn did not complete');
+		assert.equal(pressed.codeStep, 'room-help');
+		assert.ok(pressed.shown, 'code shows the written question again under the reply');
+		assert.equal(textOf(pressed.reply), `${sees}\n\n${pressed.shown}`, says);
+		assert.equal(requests.filter((request) => request.seen?.includes('The learner chose Try once more')).length, calls, says);
 	}
 });
 
