@@ -1,6 +1,6 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
-import { drawMap, recordCheck, type Check, type CheckSource, type RoomReveal, type SkillMap } from './skill-map.ts';
+import { drawMap, misconceptionLimit, recordCheck, type Check, type CheckSource, type RoomReveal, type SkillMap } from './skill-map.ts';
 
 /** Judges one learner answer in its own model call, outside the tutor, so every answer gets a
  * judgment whether or not the tutor remembers to record one (#290 slice 2; the paid probe of a
@@ -124,6 +124,15 @@ export function parseGrade(reply: string): unknown {
 	try { return JSON.parse(reply.slice(start, end + 1)); } catch { return undefined; }
 }
 
+/** The grader's note on a wrong idea, cut to the stored limit at the end of a word. */
+function cutNote(text: string, limit = misconceptionLimit): string {
+	const note = text.trim();
+	if (note.length <= limit) return note;
+	const head = note.slice(0, limit - 1);
+	const space = head.lastIndexOf(' ');
+	return `${(space > 0 ? head.slice(0, space) : head).trimEnd()}…`;
+}
+
 /** Grades an answer; on a reply that fails validation, asks once more with the problems named. A message
  * that code finds is no answer is skipped with no model call (attempts 0). When the question carried a
  * reveal with no room (`reveals` at the turn before the answer), the grader names the room of that help,
@@ -155,6 +164,9 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 			problems = ['helpRoomId must name the room the tutor\'s help was about.'];
 			continue;
 		}
+		// A note a few characters over the limit is no reason to reject a grade and pay for a second call (4 of 336 grades
+		// were lost this way, run 49741871205): code cuts it.
+		if (typeof input.misconception === 'string') input.misconception = cutNote(input.misconception);
 		if (dontKnow) {
 			delete input.misconception;
 			Object.assign(input, { result: 'wrong', dontKnow: true });

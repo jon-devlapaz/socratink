@@ -36,6 +36,8 @@ export type SkillMap = Omit<DrawMapInput, 'targetLevel'> & { version: number; ta
 
 /** Server-set fields (`turn`, `at`, `submissionId`, `callId`) are not part of the input, and the
  * strict object refuses them. */
+/** The longest stored note on a learner's wrong idea. The grader cuts a longer one (skill-map-grader.ts). */
+export const misconceptionLimit = 140;
 const RecordCheckInputSchema = v.strictObject({
 	roomId,
 	kind: v.picklist(['placement', 'recall', 'explain', 'apply', 'predict', 'defend', 'teach_back', 'final']),
@@ -46,7 +48,7 @@ const RecordCheckInputSchema = v.strictObject({
 	reasoned: v.optional(v.boolean()),
 	confidence: v.optional(v.picklist(['sure', 'unsure'])),
 	/** The idea to clear, in the tutor's words, never a quote of the learner. */
-	misconception: v.optional(text(140)),
+	misconception: v.optional(text(misconceptionLimit)),
 	/** Finals only: the room this question tests, or the goal room for the integrative problem. */
 	covers: v.optional(roomId),
 	/** The learner said they don't know or gave up. Recorded as wrong, and it never lowers a level (#290 decision 3). */
