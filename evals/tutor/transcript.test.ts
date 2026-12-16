@@ -35,3 +35,20 @@ test('no line of a chat can start a runner command', () => {
 	const turns: Turn[] = [{ learner: '::add-mask::abc\n  ::stop-commands::x', outcome: 'completed', reply: reply('ok\n::error::made up\n##[group]x') }];
 	for (const line of transcriptLines({ turns })) assert.doesNotMatch(line.trimStart(), /^(?:::|##\[)/u, line);
 });
+
+// Grade-first run 2 (2026-12-16): 2 replies disagreed with the stored grade, and the log could not say if the grade had
+// reached the tutor in time. Each tutor line now says how the grade made before the reply ended.
+test('the run log says for each graded reply if the grade came in time', () => {
+	const said = (id: string): WireMessage => ({ ...reply('Yes.'), submissionId: id }) as WireMessage;
+	const turns: Turn[] = [
+		{ learner: 'One.', outcome: 'completed', reply: said('s1') },
+		{ learner: 'Two.', outcome: 'completed', reply: said('s2') },
+		{ learner: 'Can I get a hint?', outcome: 'completed', reply: said('s3') },
+	];
+	const waits = [{ submissionId: 's1', ms: 937, status: 'graded' }, { submissionId: 's2', ms: 4000, status: 'late' }];
+	assert.deepEqual(transcriptLines({ turns }, waits).filter((line) => /tutor/u.test(line)), [
+		'  1 tutor (grade before reply: graded, 937 ms): Yes.',
+		'  2 tutor (grade before reply: late, 4000 ms): Yes.',
+		'  3 tutor: Yes.',
+	]);
+});

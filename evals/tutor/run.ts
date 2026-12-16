@@ -208,7 +208,8 @@ export function summarize(results: readonly ScenarioResult[]): Partial<Record<Ch
  * A paid run's results file is an artifact that not every reader can open, so the log carries the chat itself
  * (run 49652747813: a reply with no text could not be read). Synthetic chats only: an eval has no real learner.
  * Only what the learner's screen showed is printed: no step note and no key ideas. An error is cut to its first 200 characters. */
-export function transcriptLines(result: Pick<ScenarioResult, 'turns'>): string[] {
+/** `waits` holds how the grade made before each reply ended (engine.ts gradeAhead): in time, late, or none (the grader call gave no grade). */
+export function transcriptLines(result: Pick<ScenarioResult, 'turns'>, waits: readonly { submissionId: string; ms: number; status: string }[] = []): string[] {
 	// Every line opens on a label or a gutter, never on the chat's own words: the runner reads a log line that starts
 	// with "::" as a command, and a model writes these words.
 	const block = (label: string, text: string) => text.split('\n').map((line, at) => `  ${at ? '|' : label} ${line}`.trimEnd());
@@ -217,7 +218,8 @@ export function transcriptLines(result: Pick<ScenarioResult, 'turns'>): string[]
 		const card = cardOf(turn.reply);
 		const item = card?.items[0];
 		const marks = revealsOf(turn.reply).map((reveal) => reveal.kind);
-		const notes = [marks.length ? `marked as ${marks.join(', ')}` : '', turn.outcome === 'completed' ? '' : `ended ${turn.outcome}${turn.error ? `: ${turn.error.slice(0, 200)}` : ''}`].filter(Boolean).join('; ');
+		const wait = waits.find((entry) => entry.submissionId === turn.reply?.submissionId);
+		const notes = [marks.length ? `marked as ${marks.join(', ')}` : '', wait ? `grade before reply: ${wait.status}, ${wait.ms} ms` : '', turn.outcome === 'completed' ? '' : `ended ${turn.outcome}${turn.error ? `: ${turn.error.slice(0, 200)}` : ''}`].filter(Boolean).join('; ');
 		return [
 			...block(`${at + 1} learner${sent ? ` (${sent})` : ''}:`, turn.learner),
 			...block(`${at + 1} tutor${notes ? ` (${notes})` : ''}:`, textOf(turn.reply) || '(no text)'),

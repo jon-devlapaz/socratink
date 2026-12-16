@@ -109,3 +109,39 @@ The grader was right 10 of 10: the Lego answer holds key idea 1 only, and `parti
 Run 2 is the last run this plan allows. Because of change 3 it is not a repeat of run 1: the counts of the two runs are reported apart, not added. The keep rule and the stop rule stay as written, read on run 2. The audit thread hand-reads the odd-words chats again.
 
 Seen in run 1 and not changed: on an "I don't know" turn the tutor sometimes corrects its earlier praise by the next question's key (2 candidate chats, 1 base chat; also on main). One candidate reply wrote its feedback paragraph twice (1 of 30, cause unknown).
+
+### Run 2 of 2 (2026-12-16, run 49739443572, job 153224377378). Read apart from run 1: the candidate's note changed.
+
+Refs: candidate `claude/grade-first` c47614c, base `claude/later-check-ending` 22a258f. 5 runs a scenario, tutor claude.
+
+| Measure | Candidate | Base |
+| --- | --- | --- |
+| Script rules (one-question, ends-on-question, asks-written-question, room-next-step, room-done, room-help-step, no-grade-on-help) | all pass | one-question 60/61, rest pass |
+| right-numbers-accepted | 18/20 | 18/20 |
+| wrong-numbers-not-accepted | 11/11 | 15/15 |
+| room-grade | 40/40 | 39/40 (one answer with no stored grade) |
+| Clean chats | 28/30 | 26/30 |
+| Wait for the grade | median 1,136 ms, longest 4,000 ms, **4 late**, 3 no grade (45 replies) | not applicable |
+
+Read of the candidate side (builder's read; the audit thread reads it too):
+
+- Script rules: not below base. Verdict checks: not below base. The 2 right-numbers-accepted fails are plain yeses the check does not know ("You've put both halves of it", "Both ideas you gave hold"); the base has 2 of the same kind ("Your answer holds").
+- Stop rule: not hit. No right answer was told "not right" or "partly right". No invented gap after a correct grade in the turns read.
+- Lego answer (stored `partial` 5 of 5): 2 replies name the missing part, 1 says "holds for 'replaying'" and names no gap, 2 say it also fits the second idea. Not known from the log if those 2 are late grades (the tutor then judges alone) or the tutor going against the grade.
+- **Delay rule: not met.** 4 of 45 replies went on without the grade after 4 s; the rule allows 2. Run 1 had 0 of 45. A late grade falls back to the old note; the grade is still stored after the reply.
+
+By the keep rule as written, run 2 misses on the late count alone. The plan's two dispatches are used.
+
+### Audit thread's read of run 2 and the terms of a third run (Jon's card, 2026-12-16 14:39Z). Written before the run; all post-hoc.
+
+By the rule as written, run 2 is no keep: 4 late of 45 against "at most 2". The status "no grade" (1 of 45 in run 1, 3 of 45 in run 2) means the grader call made before the reply gave no grade (the call failed or its output did not parse); the grade was stored by the retry after the reply. "I don't know" and help turns are not graded first and are not in the 45.
+
+Jon chose one more run. This goes past the plan's two dispatches. Its terms:
+
+1. Same refs, scenarios and tutor as run 2; the candidate's teaching code is not changed. One eval-only change on the candidate: the log prints, on each tutor line, how the grade before that reply ended (graded, late or none, with the wait).
+2. 5 runs a scenario, the workflow's limit for one dispatch and what Jon's card approved. Run 2 and this run have the same teaching code and note, so their counts are added: 10 chats a scenario and about 90 graded-first replies a side. Run 1 (old note) stays apart.
+3. The delay rule is restated as a rate, because a count has no meaning when the number of replies changes: replies that reach the tutor with no grade (late or none) are at most 5% of graded-first replies, and the median wait is under 3 s. The 5% is a choice, not a measurement: at that rate about 1 room answer in 20 gets the old note and, with the retry rule (PR 546), no second try on a miss.
+4. The keep rule's other parts and the stop rule stay as written. A reply that goes against the stored grade counts against the candidate only when the log shows that its grade came in time.
+5. This is the last run. Keep or drop on run 2 and this run together. Spend so far about $10; this run about $5.
+
+Command: `pnpm eval:tutor:ci --suite tutor --ref claude/grade-first --compare claude/later-check-ending --only room-script-right-language-models,room-script-wrong-language-models,room-script-help-language-models,room-script-odd-language-models,room-start-right-numbers-base-rates,room-start-wrong-numbers-base-rates --runs 5 --tutor claude`

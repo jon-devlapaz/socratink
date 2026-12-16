@@ -75,7 +75,7 @@ console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
 const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
-const waits: { ms: number; status: string }[] = [];
+const waits: { submissionId: string; ms: number; status: string }[] = [];
 const results = await runEval({ scenarios, runs, resolveModel: async () => config, learnerModel: learner.config, onGradeAhead: (wait) => waits.push(wait), onTokens: (turn) => {
 	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
 }, onResult: (entry) => {
@@ -86,7 +86,7 @@ const results = await runEval({ scenarios, runs, resolveModel: async () => confi
 	// The chat itself, so a reader of the run log needs no artifact. GitHub folds each one under its own line.
 	const folds = process.env.GITHUB_ACTIONS === 'true';
 	console.log(folds ? `::group::Transcript: ${entry.scenario} run ${entry.run}` : `  Transcript: ${entry.scenario} run ${entry.run}`);
-	for (const line of transcriptLines(entry)) console.log(line);
+	for (const line of transcriptLines(entry, waits)) console.log(line);
 	if (folds) console.log('::endgroup::');
 }, onStop: (reason) => console.error(`\nStopped early: ${reason}`) });
 
