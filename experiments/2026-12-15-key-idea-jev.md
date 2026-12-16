@@ -110,3 +110,16 @@ Jon asked that Fable label instead of him. This is a DEV set (phase 2F), not the
 - Choice option-order lean: average 0.007, largest 0.27 (one item).
 - Attempt question: not measured. The dev set has no attempt items.
 - Decision and one-line reason: D8 keeps for a shadow run. It is the only design inside every limit (false present 2 of 93, missed 3 of 132, 0 of 16 paraphrase answers, flips 1.8%). D4 misses by one false present (3 of 93); D1 fails with 6. This is a model-written, model-labelled dev set, so it earns a shadow run only. It does not show what the veto adds, because the grader was not run on these answers.
+
+## Amendment 3 (Jon card 12-16 06:35Z "Commit, then plan grader check"), before any grader data on the dev set
+The dev run cannot show what the veto adds: the grader was not run on these answers. A veto only matters on an answer the grader credits that misses a key idea. In the dry run the grader made 0 errors, and that can happen again, so the stop rule comes first.
+- Run: `evals/tutor/key-idea-grader.ts` through suite key-idea-grader. The production room grader (claude-sonnet-5-5 with ANTHROPIC_API_KEY, `gradeAnswer` with the room's id and key ideas as target, graderVersion grade-2026-12-11) grades each of the 112 dev answers 3 times; the majority result counts. No Jev call: D8 and D4 chances are the saved ones from run 49731259118 (evals/key-idea-jev/dev-run-49731259118.json). About 340 grader calls, under $2 (estimate). One dispatch.
+- Differs from production: the tutor message is the bare written question (in the app a later question sits under feedback on the last answer), no earlier checks, and seenHelp false on every answer (in the app most room answers after the first are graded with help in force). The saved Jev chance per idea is the mean of run 49731259118's 3 repeats, as printed in its log; D8 flipped on 4 items, so a mean near 0.7 is a coin toss.
+- Counts on the sure answers (unsure answers out): grader false credit = graded correct with any labelled-absent idea (also on half-right answers alone); caught = those the D8 veto withholds at 0.7; withheld = fully right answers graded correct that D8 vetoes; grader missed credit = fully right answers not graded correct (report only, not Jev's harm).
+- Decision, on D8 (D4 reported beside it, never decides):
+  - STOP if the grader gives false credit on at most 1 half-right answer: the veto has nothing to catch. Stop Jev work until real learner answers exist, and report that as the result.
+  - Hand-read first: "false credit" can be a fault in the map's key, not the grader (audit, 12-16: tokens Q2's second key idea is not asked for by its prompt). Every false-credit answer is read by hand and marked "missing idea asked by the prompt: yes/no". Only the yes answers count as false credit and as caught. The no answers go to the course-maps thread as content faults.
+  - KEEP for a shadow plan (its own card) if caught (yes answers only) is at least 2, AND 5 x caught > withheld, AND withheld is at most 10% of fully right answers graded correct.
+  - Otherwise DROP.
+  - Any failed grade: the run exits 2 and decides nothing.
+- Limits: the dev set is model-written and model-labelled, so a KEEP earns a shadow plan only, never a live gate.

@@ -191,7 +191,7 @@ export async function askAll(set: DataSet, decide: Decide, repeats: number, chos
 /** Pre-registered cut-off: an idea counts as stated at this chance or more (Typesafe's starting threshold).
  * 0.5 is reported beside it, never used to decide. Escalation band: under `veto` Jev withholds credit, from
  * `veto` up to `pass` it only flags the answer for the full grader or a person (probability routing). */
-const threshold = 0.7;
+export const threshold = 0.7;
 const band = { veto: 0.3, pass: 0.9 };
 
 /** Per key idea for one design: false present, missed, flips, escalations. In a veto-only design, false
