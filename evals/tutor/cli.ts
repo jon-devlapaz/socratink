@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import { modelConfig } from '../../src/inference/index.ts';
 import { resolveChatModel } from '../../src/inference/operator.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
-import { runEval, summarize } from './run.ts';
+import { runEval, summarize, transcriptLines } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
 import { gradeWaitLine, passAllRuns, runCounts, scenarioRuns } from './ci.ts';
 import { provenance } from './provenance.ts';
@@ -83,6 +83,11 @@ const results = await runEval({ scenarios, runs, resolveModel: async () => confi
 	const skippedCount = entry.checks.filter((c) => c.status === 'skip').length;
 	console.log(`${failed.length ? 'FAIL' : 'PASS'} ${entry.scenario} run ${entry.run}: ${entry.turns.length} turn(s)${skippedCount ? `, ${skippedCount} skipped` : ''}`);
 	for (const c of failed) console.log(`  - ${c.check}${c.turn === undefined ? '' : ` (turn ${c.turn + 1})`}: ${c.detail ?? ''}`);
+	// The chat itself, so a reader of the run log needs no artifact. GitHub folds each one under its own line.
+	const folds = process.env.GITHUB_ACTIONS === 'true';
+	console.log(folds ? `::group::Transcript: ${entry.scenario} run ${entry.run}` : `  Transcript: ${entry.scenario} run ${entry.run}`);
+	for (const line of transcriptLines(entry)) console.log(line);
+	if (folds) console.log('::endgroup::');
 }, onStop: (reason) => console.error(`\nStopped early: ${reason}`) });
 
 const summary = summarize(results);
