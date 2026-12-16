@@ -6,6 +6,7 @@ import type { Judged } from '../skill-map-judge.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
 import type { Step } from '../../learning/step.ts';
 import type { TraceStore } from '../trace-store.ts';
+import type { ProviderError } from './provider.ts';
 
 export const inputKind = 'socratink.input';
 
@@ -42,10 +43,11 @@ export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;
 	status: Outcome | 'interrupted' | 'error' | 'unsettled';
 	providerStatus?: number;
+	providerError?: ProviderError;
 	tokens?: TurnTokens;
 };
 /** What a failure log may name: never learner text or the raw conversation id. */
-export type FailureDetail = { conversationId: string; submissionId?: string; model?: string; providerStatus?: number };
+export type FailureDetail = { conversationId: string; submissionId?: string; model?: string; providerStatus?: number; providerError?: ProviderError };
 export type EngineOptions = {
 	target: DatabaseTarget;
 	resolveModel: (conversationId: string, selection?: ModelSelection) => Promise<ModelConfig>;

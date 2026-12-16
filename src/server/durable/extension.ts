@@ -100,7 +100,7 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					return { messages: [...history, { role: 'user', content, timestamp: Date.now() }] };
 				},
 				beforeProviderRequest: async ({ payload }, api, context) => {
-					// The product's provider adapter builds a Chat Completions body for the selected model.
+					// OpenAI's word form. The model here is a placeholder, so provider.ts fits it to the API that is called.
 					if (!isTryOnceMore(await currentInputEntries(api, context))) return;
 					return { payload: { ...(payload as object), tool_choice: 'none' } };
 				},
