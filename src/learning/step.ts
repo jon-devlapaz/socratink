@@ -90,8 +90,8 @@ export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-star
 }
 
 /** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
- * another move of the learner's own leaves it open; a reply that failed asked nothing. A reply kept behind
- * a See it card asked nothing either: the question the learner answered stays open for their second try. */
+ * another move of the learner's own leaves it open. A reply that failed, that Cancel stopped or that is kept behind
+ * a See it card asked nothing: the question the learner answered stays open for their next try. */
 export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	const kept = keptRoomStep(state);
 	let open: FixedQuestion | undefined;
@@ -99,7 +99,7 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 		// Help on a room's first message, before any answer: the opening question it names is the open one.
 		if (step?.kind === 'room-help' && outcome === 'completed') open ??= step.open;
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
-		open = outcome !== 'completed' ? undefined : step === kept ? answered(step) : step.next;
+		open = outcome !== 'completed' || step === kept ? answered(step) : step.next;
 	}
 	return open;
 }

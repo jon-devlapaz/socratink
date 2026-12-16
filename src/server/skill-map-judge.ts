@@ -95,15 +95,25 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const replied = previous && replyTo(previous.id);
 	// A room begun from a curated map opens on a question code showed (room-start.ts), so its first
 	// message is an answer too. The room's lesson or assigned reading above that question is help (PEDAGOGY.md rule 5).
-	// Help turns that left a written question open (room-help: a hint, a side question, a bare "ok") between the question
-	// and this answer. Code knows them, so the help flag does not rest on the tutor marking its hint. A help turn that
-	// failed showed nothing and does not count.
+	// Turns between the written question and this answer that left it open. Help turns (room-help: a hint, a side
+	// question, a bare "ok"): code knows them, so the help flag does not rest on the tutor marking its hint; one that
+	// failed showed nothing and does not count. And room replies that failed or that Cancel stopped: they asked nothing,
+	// but words that such a reply had already shown may have been help.
 	let helpTurns = 0;
-	for (let at = index - 1; at >= 0 && snapshot.submissions[at]?.step?.kind === 'room-help'; at -= 1) {
-		if (snapshot.submissions[at]?.outcome === 'completed') helpTurns += 1;
+	let lost = 0;
+	let partial = false;
+	let asked = index - 1;
+	for (; asked >= 0; asked -= 1) {
+		const earlier = snapshot.submissions[asked]!;
+		const done = earlier.outcome === 'completed';
+		if (earlier.step?.kind === 'room-help') helpTurns += done ? 1 : 0;
+		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next')) {
+			lost += 1;
+			partial ||= Boolean(replyTo(earlier.id)?.text.trim());
+		} else break;
 	}
-	// When nothing but help turns came before it, this is still the answer to the room's opening question.
-	const afterHelpOnly = index > 0 && snapshot.submissions.slice(0, index).every((earlier) => earlier.step?.kind === 'room-help');
+	// When nothing but such turns came before it, this is still the answer to the room's opening question.
+	const afterHelpOnly = index > 0 && asked < 0;
 	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
 	// The question is the room's goal put as a question (checkQuestion), so the goal is its key. The key ideas of the
@@ -116,16 +126,22 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const marked = replied !== undefined && revealed(replied);
 	// An answer that follows a help turn is never the learner's own work, whatever that help was (unsure counts as helped).
 	const openingAsked = opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question,
-		seenHelp: helpTurns > 0 || opening.move !== 'ask' || opening.reading !== undefined };
-	// After help later in the room, the question is the written one that stayed open, not the words of the help reply.
-	const stayedOpen = helpTurns > 0 && submission.step?.kind === 'room-next' ? { text: submission.step.open.question, seenHelp: true } : undefined;
+		seenHelp: helpTurns > 0 || partial || opening.move !== 'ask' || opening.reading !== undefined };
+	// After such turns later in the room, the question is the written one that stayed open, not the words of the last
+	// reply. With no help turn between, the help is what the reply that showed the question held.
+	const asker = snapshot.submissions[asked];
+	const askerReply = asker && replyTo(asker.id);
+	const askerHelped = () => !askerReply || sawHelp({ text: askerReply.text, revealed: revealed(askerReply),
+		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') });
+	const stayedOpen = (helpTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
+		? { text: submission.step.open.question, seenHelp: helpTurns > 0 || partial || askerHelped() } : undefined;
 	const question = afterHelpOnly && openingAsked ? openingAsked
 		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: due ? { text: due.question, seenHelp: false }
 		: openingAsked);
 	if (!question) return {};
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
-	const writtenRoom = replied && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) : undefined;
+	const writtenRoom = (replied || stayedOpen) && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) : undefined;
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
 	// A message that left a written question open (room-help: a hint, a side question, a bare "ok") answered nothing.
 	if (submission.step?.kind === 'room-help') return { grade: 'skipped' };
