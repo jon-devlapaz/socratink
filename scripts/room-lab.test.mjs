@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hono } from 'hono';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, teachReply } from '../src/learning/room-lab.ts';
-import { labDay } from '../src/learning/room-lab-day.ts';
+import { acceptedDay, labDay } from '../src/learning/room-lab-day.ts';
+import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { mountRoomLabRoute, roomLabConversation } from '../src/server/room-lab-route.ts';
 
 const room = labRoom('utilitarianism', 'consequences');
@@ -114,62 +115,148 @@ test('a tutor that says nothing and shows nothing gives no reply, and its tool r
 	assert.deepEqual((await teachReply(two.converse, room, gaps, [], [])).cards, [{ kind: 'question', text: 'Second?' }], 'one question a reply');
 });
 
-function lab(model) {
+function lab(model, { standIn = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
 	const app = new Hono();
-	mountRoomLabRoute(app, { modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
-	return (body, to = id) => app.request(`/${encodeURIComponent(to)}/room-lab`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ map: 'utilitarianism', room: 'consequences', tries: 0, ...body }) });
+	mountRoomLabRoute(app, { store, standIn, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
+	const post = (body, to = id) => app.request(`/${encodeURIComponent(to)}/room-lab`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ map: 'utilitarianism', room: 'consequences', day: '2026-12-16', ...body }) });
+	return Object.assign(post, { store, json: async (body, to) => (await post(body, to)).json() });
 }
+/** A grader stand-in: an answer that says RIGHT shows every idea. */
+const marker = (count = { calls: 0 }) => async (prompt) => {
+	count.calls += 1;
+	const ideas = JSON.parse(prompt.match(/Key ideas: (\[.*\])/)[1]);
+	return JSON.stringify({ ideas: ideas.map(() => /RIGHT/.test(prompt.match(/Answer: (".*")/)[1])), slip: 'half' });
+};
+const allIdeas = [...room.curated.checks.get('consequences')].flatMap((check) => check.keyIdeas);
+const noIdeas = (value) => { for (const idea of allIdeas) assert.ok(!JSON.stringify(value).includes(idea), 'no key idea reaches the page'); };
 
-test('the route opens a room with its questions and never sends a key idea to the page', async () => {
-	const post = lab({ complete: async () => '{"ideas":[true,true],"slip":""}', converse: scripted().converse });
-	const opened = await (await post({ action: 'open' })).json();
-	assert.deepEqual(opened.questions, doorSet(room, 0).map((check) => check.prompt));
-	assert.deepEqual((await (await post({ action: 'open', tries: 1 })).json()).questions, doorSet(room, 1).map((check) => check.prompt));
-	for (const check of room.curated.checks.get('consequences')) for (const idea of check.keyIdeas) assert.ok(!JSON.stringify(opened).includes(idea));
+test('the store writes only from the version that was read, so a second tab cannot overwrite a miss', async () => {
+	const store = createSqliteRoomLabStore(':memory:');
+	assert.deepEqual(await store.read('u', 'm', 'r'), { record: { tries: [] }, version: 0 });
+	assert.equal(await store.write('u', 'm', 'r', { tries: [], door: [] }, 0), true);
+	assert.equal(await store.write('u', 'm', 'r', { tries: [] }, 0), false, 'a first write that lost');
+	const miss = { tries: [{ day: '2026-12-16', passed: false, gaps: [] }] };
+	assert.equal(await store.write('u', 'm', 'r', miss, 1), true);
+	assert.equal(await store.write('u', 'm', 'r', { tries: [] }, 1), false, 'an old tab');
+	assert.deepEqual(await store.read('u', 'm', 'r'), { record: miss, version: 2 });
+	assert.deepEqual((await store.read('other', 'm', 'r')).record, { tries: [] });
+	await store.clear('u', 'm', 'r');
+	assert.equal((await store.read('u', 'm', 'r')).version, 0);
+});
+
+test('the route opens a room, shows the door questions only during a try, and never sends a key idea', async () => {
+	const post = lab({ complete: marker(), converse: scripted().converse });
+	const opened = await post.json({ action: 'open' });
+	assert.equal(opened.title, room.title);
+	assert.equal(opened.count, doorSet(room, 0).length);
+	assert.equal(opened.questions, undefined);
+	const stepped = await post.json({ action: 'step' });
+	assert.deepEqual(stepped.questions, doorSet(room, 0).map((check) => check.prompt));
+	assert.equal(stepped.door, 0);
+	noIdeas(stepped);
 	assert.equal((await post({ action: 'open' }, 'learner-lab:chat-1')).status, 400);
 	assert.equal((await post({ action: 'open', room: 'nope' })).status, 400);
+	assert.equal((await post({ action: 'verdict', answers: [] })).status, 400, 'the page cannot ask for a verdict');
 });
 
-test('the route grades a door answer, takes "I don\'t know" with no model call, and reports a failed grade as unchecked', async () => {
-	let calls = 0;
-	const post = lab({ complete: async () => { calls += 1; return '{"ideas":[true,false],"slip":"half"}'; }, converse: scripted().converse });
-	assert.deepEqual(await (await post({ action: 'door', index: 0, answer: 'the second' })).json(), { grade: { ideas: [true, false], slip: 'half' } });
-	const none = await (await post({ action: 'door', index: 0, dontKnow: true })).json();
-	assert.deepEqual(none.grade.ideas, [false, false]);
-	assert.equal(calls, 1);
-	assert.equal((await post({ action: 'door', index: 9, answer: 'x' })).status, 400);
+test('the server keeps the try: a miss shuts the door for the day, the next day asks the other set, a pass is recorded', async () => {
+	const count = { calls: 0 };
+	const post = lab({ complete: marker(count), converse: scripted().converse });
+	await post.json({ action: 'step' });
+	assert.equal((await post.json({ action: 'door', answer: 'RIGHT: the second' })).door, 1);
+	assert.equal(count.calls, 1);
+	const missed = await post.json({ action: 'door', dontKnow: true });
+	assert.equal(count.calls, 1, '"I don\'t know" needs no model call');
+	assert.equal(missed.door, undefined);
+	assert.equal(missed.questions, undefined, 'the next set stays on the server');
+	assert.deepEqual(missed.tries.map((entry) => [entry.day, entry.passed]), [['2026-12-16', false]]);
+	assert.deepEqual(missed.tries[0].gaps, doorSet(room, 0)[1].keyIdeas.map(() => ({ prompt: doorSet(room, 0)[1].prompt })));
+	noIdeas(missed);
+	// The same day: the door stays shut whatever the page sends.
+	assert.equal((await post.json({ action: 'step' })).door, undefined);
+	assert.equal((await post.json({ action: 'door', answer: 'RIGHT' })).tries.length, 1);
+	assert.equal((await post.json({ action: 'step', tries: 0, answers: [], passed: true })).tries.length, 1, 'fields a page adds are not read');
+	// The next day: the other set, and a pass.
+	const next = await post.json({ action: 'step', day: '2026-12-17' });
+	assert.deepEqual(next.questions, doorSet(room, 1).map((check) => check.prompt));
+	await post.json({ action: 'door', day: '2026-12-17', answer: 'RIGHT one' });
+	const through = await post.json({ action: 'door', day: '2026-12-17', answer: 'RIGHT two' });
+	assert.deepEqual(through.tries.map((entry) => entry.passed), [false, true]);
+	assert.equal((await post.json({ action: 'step', day: '2026-12-18' })).door, undefined, 'a passed door is not taken again');
+	// Another learner starts clean.
+	assert.deepEqual((await post.json({ action: 'open' }, roomLabConversation('someone-else'))).tries, []);
+});
+
+test('a grade that fails records nothing, and two sends of one answer record one answer and one try', async () => {
 	const broken = lab({ complete: async () => { throw new Error('provider down'); }, converse: scripted().converse });
-	assert.deepEqual(await (await broken({ action: 'door', index: 0, answer: 'x' })).json(), { unchecked: true });
+	await broken.json({ action: 'step' });
+	assert.deepEqual(await broken.json({ action: 'door', answer: 'x' }), { unchecked: true });
+	assert.equal((await broken.json({ action: 'open' })).door, 0);
+
+	let release;
+	const gate = new Promise((resolve) => { release = resolve; });
+	const grade = marker();
+	const post = lab({ complete: async (prompt) => { await gate; return grade(prompt); }, converse: scripted().converse });
+	await post.json({ action: 'step' });
+	const twice = [post.json({ action: 'door', answer: 'first' }), post.json({ action: 'door', answer: 'first' })];
+	release();
+	assert.deepEqual((await Promise.all(twice)).map((view) => view.door), [1, 1]);
+	const last = await Promise.all([post.json({ action: 'door', dontKnow: true }), post.json({ action: 'door', dontKnow: true })]);
+	assert.deepEqual(last.map((view) => view.tries.length), [1, 1], 'one try');
 });
 
-test('the route gives the verdict from the marks, and a tutor reply for the gaps', async () => {
-	const set = doorSet(room, 0);
+test('the tutor works from the gaps the server holds; the learner\'s message is kept once, also when the tutor fails', async () => {
 	const tutor = scripted([text('Let us look at what you wrote.'), tool('ask_question', { question: 'What does each speaker look at?' })]);
-	const post = lab({ complete: async () => '', converse: tutor.converse });
-	const answers = set.map((check, index) => ({ answer: 'mine', grade: { ideas: check.keyIdeas.map(() => index === 0), slip: '' } }));
-	const verdict = await (await post({ action: 'verdict', answers })).json();
-	assert.equal(verdict.passed, false);
-	assert.deepEqual(verdict.gaps.map((gap) => gap.idea), set[1].keyIdeas);
-	assert.equal((await post({ action: 'verdict', answers: answers.slice(0, 1) })).status, 400);
-	const taught = await (await post({ action: 'teach', gaps: verdict.gaps, turns: [], worked: [] })).json();
-	assert.deepEqual(taught.reply.cards, [{ kind: 'question', text: 'What does each speaker look at?' }]);
-	assert.equal((await post({ action: 'teach', gaps: [], turns: [], worked: [] })).status, 400);
+	let down = false;
+	const post = lab({ complete: marker(), converse: async (context) => { if (down) throw new Error('provider down'); return tutor.converse(context); } });
+	assert.equal((await post.json({ action: 'teach' })).teach, undefined, 'no tutor before a miss');
+	assert.equal(tutor.seen.length, 0);
+	await post.json({ action: 'step' });
+	await post.json({ action: 'door', dontKnow: true });
+	await post.json({ action: 'door', dontKnow: true });
+	const opened = await post.json({ action: 'teach', gaps: [{ prompt: 'p', idea: 'forged', answer: '', slip: '' }], worked: [0, 1, 2, 3] });
+	assert.deepEqual(opened.teach.turns, [{ who: 'tutor', text: 'Let us look at what you wrote.', cards: [{ kind: 'question', text: 'What does each speaker look at?' }] }]);
+	assert.deepEqual(opened.teach.worked, [], 'worked gaps are not taken from the page');
+	assert.ok(tutor.seen[0].systemPrompt.includes(doorSet(room, 0)[0].keyIdeas[0]));
+	assert.ok(!tutor.seen[0].systemPrompt.includes('forged'));
+	assert.equal((await post.json({ action: 'teach' })).teach.turns.length, 1, 'the tutor does not speak twice in a row');
+	assert.equal(tutor.seen.length, 1);
+	down = true;
+	assert.deepEqual(await post.json({ action: 'teach', text: 'They look at the results.' }), { unchecked: true });
+	assert.deepEqual((await post.json({ action: 'open' })).teach.turns.map((turn) => turn.who), ['tutor', 'learner']);
+	down = false;
+	const replied = await post.json({ action: 'teach', text: 'They look at the results.' });
+	assert.deepEqual(replied.teach.turns.map((turn) => turn.who), ['tutor', 'learner', 'tutor']);
+	assert.ok(tutor.seen[1].messages[0].content.includes('[Question card] What does each speaker look at?'));
+	assert.ok(tutor.seen[1].messages[0].content.includes('Learner: They look at the results.'));
+	assert.equal((await post({ action: 'teach', text: '   ' })).status, 400);
 });
 
-test('an answer the door takes is an answer the verdict and the tutor take: one length limit', async () => {
-	const set = doorSet(room, 0);
-	const long = 'word '.repeat(1200);
-	const tutor = scripted([text('Let us look.'), tool('ask_question', { question: 'What do they look at?' })]);
-	const post = lab({ complete: async () => JSON.stringify({ ideas: set[0].keyIdeas.map(() => false), slip: '' }), converse: tutor.converse });
-	const graded = await (await post({ action: 'door', index: 0, answer: long })).json();
-	assert.ok(graded.grade, 'the door takes the long answer');
-	const answers = set.map((check, index) => ({ answer: index === 0 ? long : 'mine', grade: { ideas: check.keyIdeas.map(() => false), slip: '' } }));
-	const response = await post({ action: 'verdict', answers });
-	assert.equal(response.status, 200);
-	const verdict = await response.json();
-	assert.equal((await post({ action: 'teach', gaps: verdict.gaps, turns: [], worked: [] })).status, 200);
-	assert.equal((await post({ action: 'verdict', answers: answers.map((entry) => ({ ...entry, answer: 'x'.repeat(16_001) })) })).status, 400);
+test('an answer the door takes never leaves the try stuck: one length limit', async () => {
+	const post = lab({ complete: marker(), converse: scripted().converse });
+	await post.json({ action: 'step' });
+	assert.equal((await post.json({ action: 'door', answer: 'word '.repeat(1200) })).door, 1);
+	assert.equal((await post({ action: 'door', answer: 'x'.repeat(16_001) })).status, 400);
+	assert.equal((await post.json({ action: 'door', answer: 'short' })).tries.length, 1);
+});
+
+test('outside a preview the page cannot name a far day or start the room over', async () => {
+	const now = new Date('2026-12-16T22:00:00Z');
+	assert.equal(acceptedDay('2026-12-17', false, now), '2026-12-17');
+	assert.equal(acceptedDay('2026-12-15', false, now), '2026-12-15');
+	assert.equal(acceptedDay('2026-12-18', false, now), undefined);
+	assert.equal(acceptedDay('2026-12-18', true, now), '2026-12-18');
+	assert.equal(acceptedDay('2026-13-45', true, now), undefined);
+	assert.equal(acceptedDay(undefined, true, now), undefined);
+	const live = lab({ complete: marker(), converse: scripted().converse }, { standIn: false });
+	const utc = new Date().toISOString().slice(0, 10);
+	assert.equal((await live({ action: 'open', day: '2031-01-01' })).status, 400);
+	assert.equal((await live.json({ action: 'open', day: utc })).standIn, false);
+	assert.equal((await live({ action: 'reset', day: utc })).status, 400);
+	const preview = lab({ complete: marker(), converse: scripted().converse });
+	await preview.json({ action: 'step' });
+	assert.equal((await preview.json({ action: 'reset' })).door, undefined);
 });
 
 test('the day is read when it is used, and ?day= stands in for it', () => {

@@ -1,6 +1,6 @@
 import { appConfig } from '../config/app.config.ts';
 import { doorOpen, labDay } from '../learning/room-lab-day.ts';
-import type { DoorGrade, Gap, TeachCard, TeachReply } from '../learning/room-lab.ts';
+import type { LabView, StoredTurn } from '../learning/room-lab.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
 import { tutorTurn } from './room-lab-turn.tsx';
@@ -12,7 +12,7 @@ import './chat-markdown.css';
 import './room-lab.css';
 
 /** The room lab page (src/learning/room-lab.ts): a door test, then a tutor for what the door did not see, then
- * the door again on a later day. The learner's tries stay in this browser; the server stores nothing. */
+ * the door again on a later day. The server holds the learner's tries (room-lab-store.ts); the page shows what it sends back. */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => requireElement<T>(`#${id}`);
 const query = new URLSearchParams(location.search);
 const mapId = query.get('map') ?? 'utilitarianism';
@@ -20,11 +20,10 @@ const roomId = query.get('room') ?? 'consequences';
 /** The learner's calendar day, read each time it is used: a visit can run past midnight. */
 const today = () => labDay(location.search);
 
-type Answer = { answer: string; grade: DoorGrade };
-type Try = { day: string; passed: boolean; gaps: Gap[] };
-type Turn = { who: 'learner' | 'tutor'; text: string; cards?: TeachCard[] };
-type State = { tries: Try[]; door?: Answer[]; teach?: { turns: Turn[]; worked: number[] } };
-type Opened = { title: string; goal: string; topic: string; questions: string[] };
+/** What the server holds for this learner and room, as it lets the page see it. The page keeps nothing itself. */
+type State = LabView & { standIn?: boolean };
+type Try = State['tries'][number];
+type Turn = StoredTurn;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) => {
 	const node = document.createElement(tag);
@@ -32,17 +31,12 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 	if (text !== undefined) node.textContent = text;
 	return node;
 };
-/** What a tutor turn reads as in the session sent back to the tutor: its words, then what its cards showed. */
-const turnText = (turn: Turn) => [turn.text, ...(turn.cards ?? []).map((card) => card.kind === 'question' ? `[Question card] ${card.text}`
-	: `[Worked example card] ${card.title}: ${card.steps.join(' / ')}`)].filter(Boolean).join('\n');
-
 async function start() {
 	watchSystemAppearance();
 	const user = await readOrCreateSession();
 	if (!user) return location.replace('/login.html');
 	offerTutorPick(user.tutorModels);
 	$<HTMLImageElement>('wordmark').src = wordmark;
-	const key = `socratink-room-lab-${mapId}-${roomId}-${user.userId}`;
 	const path = `${appConfig.chatAgentPath}/${encodeURIComponent(`${user.userId}:room-lab`)}/room-lab`;
 	const stage = $('stage');
 	// Two places to write: the test paper's ruled answer, and the tutor's composer (the live room's own).
@@ -52,15 +46,14 @@ async function start() {
 	const writing = () => mode === 'desk' ? desk : paper;
 	const dontKnow = $<HTMLButtonElement>('dont-know');
 	const status = $('status');
-	let state: State = { tries: [] };
-	try { state = { tries: [], ...(JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<State>) }; } catch { /* a fresh room */ }
-	const save = () => { try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* private mode: lasts this visit */ } };
-	let opened: Opened | undefined;
+	let state: State = { title: '', goal: '', topic: '', count: 0, tries: [] };
+	/** Every reply from the server is the whole room as it now stands. False when the reply is not one. */
+	const take = (reply: Partial<State> | undefined): reply is State => { if (!reply || !Array.isArray(reply.tries)) return false; state = reply as State; return true; };
 	let busy = false;
 	let onSend: (text: string | undefined) => Promise<void> = async () => {};
 
 	const call = async <T>(body: Record<string, unknown>): Promise<T | undefined> => fetch(path, { method: 'POST', credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, tries: state.tries.length, ...tutorField(), ...body }),
+		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, day: today(), ...tutorField(), ...body }),
 	}).then((response) => response.ok ? response.json() as Promise<T> : undefined).catch(() => undefined);
 
 	const show = (...nodes: HTMLElement[]) => {
@@ -106,61 +99,40 @@ async function start() {
 		compose(false);
 		const last = state.tries.at(-1);
 		if (last?.passed) return passed();
-		if (state.door) return door();
+		if (state.door !== undefined) return door();
 		if (last && !doorOpen(state.tries, today())) return shut(last);
 		setState('The door', 'door');
 		setMode('threshold');
 		const returning = state.tries.length > 0;
 		show(el('p', 'gauntlet-who', returning ? 'A NEW DAY' : 'THE DOOR'),
-			el('h1', 'gauntlet-q', returning ? `The door to ${opened!.title} is open for a new try.` : `To enter ${opened!.title}, show you can ${opened!.goal}.`),
-			el('p', 'gauntlet-small', `${opened!.questions.length} written questions${state.tries.length === 1 ? ' you have not seen' : state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea and the room opens. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
-		next(button('Step up to the door', true, () => { state.door = []; save(); door(); }));
+			el('h1', 'gauntlet-q', returning ? `The door to ${state.title} is open for a new try.` : `To enter ${state.title}, show you can ${state.goal}.`),
+			el('p', 'gauntlet-small', `${state.count} written questions${state.tries.length === 1 ? ' you have not seen' : state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea and the room opens. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
+		next(button('Step up to the door', true, async () => { if (take(await call<State>({ action: 'step' }))) home(); }));
 	}
 
 	function door() {
-		const at = state.door!.length;
-		if (at >= opened!.questions.length) return void verdict();
-		setState(`Door · ${at + 1} of ${opened!.questions.length}`, 'door');
+		const at = state.door!;
+		const questions = state.questions ?? [];
+		setState(`Door · ${at + 1} of ${questions.length}`, 'door');
 		next();
 		setMode('paper');
 		const head = el('div', 'room-lab-paper-head');
-		head.append(el('span', '', `Entry test · ${opened!.title}`), pips('is-ink', opened!.questions.length, at + 1, `Question ${at + 1} of ${opened!.questions.length}`));
-		show(head, el('p', 'room-lab-paper-n', `Question ${at + 1}`), el('p', 'room-lab-card-q room-lab-paper-q', opened!.questions[at]!));
+		head.append(el('span', '', `Entry test · ${state.title}`), pips('is-ink', questions.length, at + 1, `Question ${at + 1} of ${questions.length}`));
+		show(head, el('p', 'room-lab-paper-n', `Question ${at + 1}`), el('p', 'room-lab-card-q room-lab-paper-q', questions[at] ?? ''));
 		compose(true, { dontKnow: true });
 		onSend = async (text) => {
 			status.textContent = 'Recording…';
-			const reply = await call<{ grade?: DoorGrade }>({ action: 'door', index: at, ...(text === undefined ? { dontKnow: true } : { answer: text }) });
-			if (!reply?.grade) { status.textContent = 'This answer could not be recorded. Send it again.'; return; }
-			state.door!.push({ answer: text ?? '', grade: reply.grade });
-			save();
-			door();
+			// The server marks the answer and keeps it; the last answer of a try comes back with the verdict.
+			const reply = await call<State>({ action: 'door', ...(text === undefined ? { dontKnow: true } : { answer: text }) });
+			if (!take(reply)) { status.textContent = 'This answer could not be recorded. Send it again.'; return; }
+			home();
 		};
-	}
-
-	let judging = false;
-	async function verdict() {
-		// One verdict a try: a second press while the first is read must not record a second try.
-		if (judging || !state.door) return;
-		judging = true;
-		try { await judge(); } finally { judging = false; }
-	}
-	async function judge() {
-		compose(false);
-		setMode('threshold');
-		show(el('p', 'gauntlet-small gauntlet-checking', 'Reading your answers…'));
-		const result = await call<{ passed: boolean; gaps: Gap[] }>({ action: 'verdict', answers: state.door });
-		if (!result) { show(el('p', 'gauntlet-small', 'The door could not read your answers.')); return next(button('Try again', true, () => void verdict())); }
-		state.tries.push({ day: today(), passed: result.passed, gaps: result.gaps });
-		delete state.door;
-		if (!result.passed) state.teach = { turns: [], worked: [] };
-		save();
-		home();
 	}
 
 	function passed() {
 		setState('Door passed', 'open');
 		setMode('threshold');
-		show(stamp('Through'), el('h1', 'gauntlet-q', `You are through the door to ${opened!.title}.`),
+		show(stamp('Through'), el('h1', 'gauntlet-q', `You are through the door to ${state.title}.`),
 			el('p', 'gauntlet-small', 'You showed every idea on your own, with no help. Next for this room is the gauntlet: explain it to five listeners to clear it. The gauntlet is not joined to this prototype yet.'));
 		next();
 	}
@@ -196,30 +168,35 @@ async function start() {
 	}
 
 	async function teachView(last: Try) {
-		const teach = state.teach ??= { turns: [], worked: [] };
+		// What the server holds, plus a message of the learner's that is on its way there.
+		let sending: string | undefined;
+		const held = () => state.teach ?? { turns: [], worked: [] };
+		const turns = () => sending !== undefined && held().turns.at(-1)?.who !== 'learner' ? [...held().turns, { who: 'learner' as const, text: sending }] : held().turns;
 		next();
 		setMode('desk');
 		const gaps = el('p', 'room-lab-gaps');
 		const log = el('div', 'room-lab-log');
-		let painted = teach.turns.length;
-		let shownWorked = teach.worked.length;
+		let painted = turns().length;
+		let shownWorked = held().worked.length;
 		const paint = () => {
-			const left = last.gaps.length - teach.worked.length;
+			const all = turns();
+			const { worked } = held();
+			const left = last.gaps.length - worked.length;
 			setState(left === 0 ? 'Gaps worked' : 'With the tutor', 'teach');
-			gaps.replaceChildren(pips('is-help', last.gaps.length, teach.worked.length, `${teach.worked.length} of ${last.gaps.length} gaps worked`),
+			gaps.replaceChildren(pips('is-help', last.gaps.length, worked.length, `${worked.length} of ${last.gaps.length} gaps worked`),
 				el('span', '', left === 0 ? `All ${last.gaps.length} gaps worked today. This does not open the door: tomorrow's test does.`
-					: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the door · ${teach.worked.length} worked. Nothing here is graded.`));
+					: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the door · ${worked.length} worked. Nothing here is graded.`));
 			// The last tutor turn is the active one, as in the live room: its question sits on the card (#active-turn).
-			const lastTutor = teach.turns.at(-1)?.who === 'tutor' ? teach.turns.length - 1 : -1;
+			const lastTutor = all.at(-1)?.who === 'tutor' ? all.length - 1 : -1;
 			const active = el('div', '');
 			active.id = 'active-turn';
-			if (lastTutor >= 0) active.append(turnNode(teach.turns[lastTutor]!, true, lastTutor >= painted));
-			log.replaceChildren(...teach.turns.filter((_, at) => at !== lastTutor).map((turn) => turnNode(turn, false, false)), ...(lastTutor >= 0 ? [active] : []));
-			if (teach.worked.length > shownWorked) { gaps.removeAttribute('data-bump'); void gaps.offsetWidth; gaps.dataset.bump = ''; }
+			if (lastTutor >= 0) active.append(turnNode(all[lastTutor]!, true, lastTutor >= painted));
+			log.replaceChildren(...all.filter((_, at) => at !== lastTutor).map((turn) => turnNode(turn, false, false)), ...(lastTutor >= 0 ? [active] : []));
+			if (worked.length > shownWorked) { gaps.removeAttribute('data-bump'); void gaps.offsetWidth; gaps.dataset.bump = ''; }
 			// A tutor reply is read from its first line, so it scrolls to its start; the learner's own words to their end.
 			log.lastElementChild?.scrollIntoView({ block: lastTutor >= painted ? 'start' : 'end' });
-			painted = teach.turns.length;
-			shownWorked = teach.worked.length;
+			painted = all.length;
+			shownWorked = worked.length;
 		};
 		show(gaps, log);
 		paint();
@@ -232,30 +209,26 @@ async function start() {
 			waiting.append(label);
 			log.append(waiting);
 			waiting.scrollIntoView({ block: 'end' });
-			const reply = await call<{ reply?: TeachReply }>({ action: 'teach', gaps: last.gaps, worked: teach.worked,
-				turns: teach.turns.map((turn) => ({ who: turn.who, text: turnText(turn) })) });
+			const reply = await call<State>({ action: 'teach', ...(sending === undefined ? {} : { text: sending }) });
 			lock(false);
-			if (!reply?.reply) {
+			if (!take(reply)) {
 				waiting.className = 'turn error';
 				waiting.replaceChildren(el('p', '', 'The tutor could not reply.'));
 				return next(button('Try again', true, () => { next(); void ask(); }));
 			}
-			teach.turns.push({ who: 'tutor', text: reply.reply.text, cards: reply.reply.cards });
-			teach.worked = reply.reply.worked;
-			save();
+			sending = undefined;
 			paint();
 			compose(true, { placeholder: 'Your reply' });
-			if (teach.worked.length >= last.gaps.length) next(button('Done for today', false, home));
+			if (held().worked.length >= last.gaps.length) next(button('Done for today', false, home));
 		};
 		onSend = async (text) => {
 			if (text === undefined) return;
-			teach.turns.push({ who: 'learner', text });
-			save();
+			sending = text;
 			paint();
 			desk.input.value = '';
 			await ask();
 		};
-		if (teach.turns.at(-1)?.who === 'tutor') compose(true, { placeholder: 'Your reply' });
+		if (held().turns.at(-1)?.who === 'tutor') compose(true, { placeholder: 'Your reply' });
 		else await ask();
 	}
 
@@ -272,16 +245,14 @@ async function start() {
 		});
 	}
 	dontKnow.addEventListener('click', () => void submit(undefined));
-	$('reset').addEventListener('click', () => { state = { tries: [] }; save(); void open(); });
+	$('reset').addEventListener('click', async () => { if (take(await call<State>({ action: 'reset' }))) home(); });
 
-	async function open() {
-		opened = await call<Opened>({ action: 'open' });
-		if (!opened) { show(el('p', 'gauntlet-small', 'This room could not be opened.')); return; }
-		$('room-title').textContent = opened.title;
-		document.title = `${opened.title} · Socratink`;
-		home();
-	}
-	await open();
+	if (!take(await call<State>({ action: 'open' }))) { show(el('p', 'gauntlet-small', 'This room could not be opened.')); return; }
+	$('room-title').textContent = state.title;
+	document.title = `${state.title} · Socratink`;
+	// Starting over is a preview tool: a recorded miss stands in the real thing.
+	$('reset').hidden = !state.standIn;
+	home();
 }
 
 void start();

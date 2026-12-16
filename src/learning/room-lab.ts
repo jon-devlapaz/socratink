@@ -44,6 +44,26 @@ export function doorResult(set: readonly CuratedCheck[], answers: readonly DoorA
 
 export { doorOpen } from './room-lab-day.ts';
 
+/** What the server keeps for one learner and room (room-lab-store.ts): finished door tries, the answers of a try in
+ * progress, and the tutor session after the last miss. Only code on the server writes it. */
+export type StoredTurn = { who: 'learner' | 'tutor'; text: string; cards?: TeachCard[] };
+export type LabRecord = { tries: { day: string; passed: boolean; gaps: Gap[] }[]; door?: Omit<DoorAnswer, 'prompt'>[]; teach?: { turns: StoredTurn[]; worked: number[] } };
+/** What the page gets: no key idea, no mark, and the door's questions only while a try is in progress. */
+export type LabView = { title: string; goal: string; topic: string; count: number; questions?: string[]; door?: number;
+	tries: { day: string; passed: boolean; gaps: { prompt: string }[] }[]; teach?: { turns: StoredTurn[]; worked: number[] } };
+
+export function labView(room: LabRoom, record: LabRecord): LabView {
+	const set = doorSet(room, record.tries.length);
+	return { title: room.title, goal: room.goal, topic: room.topic, count: set.length,
+		...(record.door ? { questions: set.map((check) => check.prompt), door: record.door.length } : {}),
+		tries: record.tries.map(({ day, passed, gaps }) => ({ day, passed, gaps: gaps.map(({ prompt }) => ({ prompt })) })),
+		...(record.teach ? { teach: record.teach } : {}) };
+}
+
+/** A stored turn as the tutor reads it back: its words, then what its cards showed. */
+export const sessionTurn = (turn: StoredTurn): TeachTurn => ({ who: turn.who, text: [turn.text, ...(turn.cards ?? []).map((card) => card.kind === 'question'
+	? `[Question card] ${card.text}` : `[Worked example card] ${card.title}: ${card.steps.join(' / ')}`)].filter(Boolean).join('\n') });
+
 export const noAttempt: DoorGrade = { ideas: [], slip: 'The learner said they did not know.' };
 
 /** Grades one door answer against its question's key ideas. Two tries at valid JSON; undefined when neither parses. */
@@ -70,7 +90,7 @@ Reply with JSON only: {"ideas":[true or false for each key idea, in order],"slip
 // ---- Teach mode: a tutor agent with tools ----
 
 export type TeachTurn = { who: 'learner' | 'tutor'; text: string };
-export type TeachCard = { kind: 'question'; text: string } | { kind: 'example'; title: string; steps: string[] };
+type TeachCard = { kind: 'question'; text: string } | { kind: 'example'; title: string; steps: string[] };
 export type TeachReply = { text: string; cards: TeachCard[]; worked: number[] };
 /** One model call with tools: the route supplies it (room-lab-route.ts), a test supplies a stand-in. */
 export type Converse = (context: Context) => Promise<{ content: readonly ({ type: 'text'; text: string } | { type: 'toolCall'; id: string; name: string; arguments: Record<string, unknown> } | { type: string })[] }>;

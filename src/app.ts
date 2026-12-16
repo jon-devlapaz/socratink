@@ -7,6 +7,7 @@ import { appInference } from './inference/index.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { mountGauntletRoute } from './server/gauntlet-route.ts';
 import { mountRoomLabRoute } from './server/room-lab-route.ts';
+import { createRoomLabStore } from './server/room-lab-store.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
@@ -36,8 +37,9 @@ mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor
 // The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).
 mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)),
 	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
-// The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model and stores nothing.
-mountRoomLabRoute(chat, { modelFor: async (id, tutor) => {
+// The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
+// socratink_room_lab (room-lab-store.ts). Stand-in days and "start over" are for previews, never production.
+mountRoomLabRoute(chat, { store: createRoomLabStore(target), standIn: process.env.VERCEL_ENV !== 'production', modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	const scope = { store: trace, conversationId: id, operation: 'room_lab' } as const;
 	return { complete: completeWith(config, scope), converse: converseWith(config, scope) };
