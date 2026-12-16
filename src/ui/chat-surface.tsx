@@ -37,6 +37,7 @@ import {
 	groupEarlierSteps,
 	hintRequestText,
 	offersHint,
+	roomEnded,
 	splitCurrentTurns,
 	submittedCardAnswer,
 	visibleTurnsFromHistory,
@@ -297,6 +298,7 @@ export function mountChatSurface(options: Readonly<{
 			const deal = dealReply && hasEntered;
 			dealReply = false;
 			const hint = offersHint(turns) && !composerClosed();
+			const ended = roomEnded(turns);
 			visibleTurns = current.map((item, index) => {
 				const last = index === current.length - 1;
 				return <ActiveTurn key={`${earlier.length + index}-${item.role}`}
@@ -307,6 +309,7 @@ export function mountChatSurface(options: Readonly<{
 					dealt={deal && last && item.role === 'Assistant'}
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
+					roomDone={last && ended}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;

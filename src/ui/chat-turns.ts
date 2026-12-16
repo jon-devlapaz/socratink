@@ -2,7 +2,7 @@ import { revealFromParts, type RevealDefinition } from '../reveal.ts';
 import type { WireSnapshot } from '../config/chat-wire.ts';
 import { modelRouteLabel } from '../config/model-route.ts';
 import { assistantTurnHasVisibleContent } from './assistant-text.ts';
-import { learnerVisibleText } from '../learning/learner-text.ts';
+import { endsRoom, learnerVisibleText } from '../learning/learner-text.ts';
 import {
 	cardReasoningLead,
 	questionnaireAnswerPrefix,
@@ -113,6 +113,12 @@ export function offersHint(turns: readonly DisplayedTurn[]): boolean {
 	if (!/\?[\s*_)\]"”’]*$/.test(last.text.trim())) return false;
 	const answers = turns.filter((turn) => turn.role === 'You' && turn.learnerKind !== 'steering');
 	return answers.length >= 2;
+}
+
+/** The last reply ended a room: its written questions ran out, so the way on is the map (dogfood 2026-12-15, finding 5). */
+export function roomEnded(turns: readonly DisplayedTurn[]): boolean {
+	const last = turns.at(-1);
+	return last?.role === 'Assistant' && !last.questionnaire && endsRoom(last.text);
 }
 
 type SentAnswer = { answer: string; item?: QuestionnaireItem };

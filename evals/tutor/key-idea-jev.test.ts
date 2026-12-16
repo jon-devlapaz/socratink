@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { askAll, attemptAsk, designs, leaderboard, scoreAttempts, scoreCredit, scoreIdeas, typesafeDecide, yesChance, type DataSet, type Decide, type IdeaRow } from './key-idea-jev.ts';
+import { askAll, attemptAsk, designs, leaderboard, scoreAttempts, scoreCredit, scoreIdeas, typesafeDecide, wilson, yesChance, type DataSet, type Decide, type IdeaRow } from './key-idea-jev.ts';
 
 const set = JSON.parse(await readFile(new URL('../key-idea-jev/dry-set.json', import.meta.url), 'utf8')) as DataSet;
 
@@ -108,4 +108,28 @@ test('the Typesafe route sends a Choice in the asked order and a Noul with its c
 	const reasons: string[] = [];
 	assert.equal(await typesafeDecide('k', (async () => new Response('nope', { status: 401 })) as typeof fetch, (r) => reasons.push(r))(noul, 'forward'), undefined);
 	assert.deepEqual(reasons, ['HTTP 401: nope']);
+});
+
+test('Wilson intervals match known values', () => {
+	assert.deepEqual(wilson(0, 0), [0, 100]);
+	const [lo, hi] = wilson(0, 98);
+	assert.equal(lo, 0);
+	assert.ok(hi > 3.7 && hi < 3.8, `0 of 98 upper bound ${hi}`);
+	const [lo2, hi2] = wilson(3, 98);
+	assert.ok(lo2 > 1 && lo2 < 1.1 && hi2 > 8.6 && hi2 < 8.8, `3 of 98: ${lo2} to ${hi2}`);
+});
+
+test('the Fable dev set is whole and its labels fit its questions', async () => {
+	const dev = JSON.parse(await readFile(new URL('../key-idea-jev/dev-set-fable.json', import.meta.url), 'utf8')) as DataSet;
+	assert.equal(dev.answers.length, 112);
+	assert.equal(dev.answers.filter((answer) => answer.kind === 'paraphrase').length, 16);
+	assert.equal(Object.keys(dev.questions).length, 32);
+	for (const answer of dev.answers) assert.equal(answer.present.length, dev.questions[answer.question]!.keyIdeas.length, answer.id);
+	assert.equal(dev.answers.reduce((sum, answer) => sum + answer.present.length, 0), 230);
+});
+
+test('ideas the labeller marked unsure are left out of every score and counted', () => {
+	const row = (idea: number, label: boolean, chance: number, unsure?: boolean): IdeaRow => ({ design: 'D1-choice', answer: 'a', source: 't', idea, label, chance, parts: [], ...(unsure ? { unsure } : {}) });
+	const ideas = scoreIdeas([row(0, false, 0.99, true), row(1, true, 0.1, true), row(2, false, 0.1)]);
+	assert.deepEqual([ideas.falsePresent, ideas.missed, ideas.absent, ideas.present, ideas.unsure, ideas.unscored], [[], [], 1, 0, 2, 0]);
 });
