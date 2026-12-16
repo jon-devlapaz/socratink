@@ -64,11 +64,12 @@ test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol
 	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 });
 
-test('the Anthropic key reaches only the two tutor eval steps, when that side\'s tutor is claude or Haiku plays the learner, and the two gold steps when the grader is claude', () => {
+test('the Anthropic key reaches only the two tutor eval steps, when that side\'s tutor is claude or Haiku plays the learner, the two gold steps when the grader is claude, and the key idea grader check', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.ANTHROPIC_API_KEY'));
 	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref',
-		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref']);
-	const [candidate, base] = holders;
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the key idea grader check on the ref under test']);
+	const [candidate, base, , , keyIdeaGrader] = holders;
+	assert.match(keyIdeaGrader?.body ?? '', /if: inputs\.suite == 'key-idea-grader'\n/u, 'only its own suite gets the key');
 	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(inputs\.tutor == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
 	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(\(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
 });

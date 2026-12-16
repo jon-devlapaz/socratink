@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions|key-idea-jev] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--grader gateway|sol|claude] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions|key-idea-jev|key-idea-grader] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude] [--compare-tutor sol|gateway|claude] [--learner tutor|haiku] [--grader gateway|sol|claude] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval
@@ -14,7 +14,7 @@ import { parseRuns } from './ci.ts';
 export const workflowFile = 'tutor-eval.yml';
 /** The workflow's `suite` choices: the tutor behaviour eval, the skill map gold set, or the early map test
  * (the last two ignore --only and --runs). */
-const suites = ['tutor', 'skill-map-gold', 'skill-map-early', 'gauntlet-questions', 'key-idea-jev'];
+const suites = ['tutor', 'skill-map-gold', 'skill-map-early', 'gauntlet-questions', 'key-idea-jev', 'key-idea-grader'];
 const tutors = ['sol', 'gateway', 'claude'];
 
 export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string; tutor?: string; compareTutor?: string; learner?: string; grader?: string };
@@ -106,7 +106,8 @@ async function main() {
 	console.log(`Started: ${run.url}`);
 	console.log(`Evaluating ${options.ref}${options.compare ? ` against ${options.compare}` : ''}, `
 		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': `the skill map gold set, 3 repeats, graded on ${options.grader}.`,
-			'gauntlet-questions': 'the gauntlet question test, about 350 calls.', 'key-idea-jev': `the Jev key idea test on its default set, ${options.runs} repeats.` }[options.suite]
+			'gauntlet-questions': 'the gauntlet question test, about 350 calls.', 'key-idea-jev': `the Jev key idea test on its default set, ${options.runs} repeats.`,
+			'key-idea-grader': 'the production grader on the Jev dev set, 3 repeats, about 340 calls.' }[options.suite]
 			?? 'the early map test, about 64 calls.'));
 	console.log('It waits for approval in the tutor-eval environment: open the link and choose "Review deployments", then "Approve and deploy".');
 	if (values['no-wait']) return;
