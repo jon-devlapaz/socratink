@@ -1,12 +1,39 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ownersFor, traceOf } from './trace-export.mjs';
+import { ownersFor, readRows, traceOf } from './trace-export.mjs';
 
 test('an invite code finds every learner who opened it, and the guest ids they signed in from', () => {
 	const rows = { invites: [{ code: 'pilot-a1b2c3', user_id: 'guest-1' }, { code: 'other-xyz123', user_id: 'guest-9' }],
 		aliases: [{ guest_user_id: 'guest-1', durable_user_id: 'user-1' }] };
 	assert.deepEqual(ownersFor('pilot-a1b2c3', rows), ['guest-1', 'user-1']);
 	assert.throws(() => ownersFor('nobody-000000', rows), /No learner opened invite/u);
+});
+
+// Jon 2026-12-16: "i dont want invite links anymore". A signed-in learner has no invite code, so the export could not find them.
+test('an email finds the signed-in learner and the guest ids they signed in from, with no invite link', async () => {
+	const rows = { invites: [{ code: 'pilot-a1b2c3', user_id: 'guest-9' }], accounts: [{ id: 'user-1', email: 'Learner@Example.com' }],
+		aliases: [{ guest_user_id: 'guest-1', durable_user_id: 'user-1' }] };
+	assert.deepEqual(ownersFor('learner@example.com', rows), ['user-1', 'guest-1']);
+	assert.throws(() => ownersFor('nobody@example.com', rows), /No account has the email/u);
+
+	// The reader is asked for the account by email, never for an invite, and then only for that learner's rows.
+	const asked = [];
+	const reader = { list: (count) => `(${Array.from({ length: count }, () => '?').join(', ') || 'NULL'})`,
+		query: async (store, text, values = []) => {
+			asked.push({ store, text, values });
+			if (/FROM socratink_users/u.test(text)) return [{ id: 'user-1', email: 'learner@example.com' }];
+			if (/FROM socratink_user_aliases/u.test(text)) return [{ guest_user_id: 'guest-1', durable_user_id: 'user-1' }];
+			if (/FROM socratink_conversations/u.test(text)) return [{ id: 'c1', owner_user_id: 'user-1', created_at: '2026-12-16T16:00:00.000Z' }];
+			return [];
+		} };
+	const { rows: read, ids } = await readRows(reader, ' Learner@Example.com ');
+	assert.deepEqual(ids, ['c1']);
+	assert.deepEqual(read.accounts, [{ id: 'user-1', email: 'learner@example.com' }]);
+	assert.equal(asked.some((query) => /socratink_invites/u.test(query.text)), false, 'no invite is read for an email');
+	const account = asked.find((query) => /FROM socratink_users/u.test(query.text));
+	assert.deepEqual([account.store, account.values], ['auth', ['learner@example.com']]);
+	const events = asked.find((query) => /FROM socratink_events/u.test(query.text));
+	assert.deepEqual(events.values, ['user-1', 'guest-1']);
 });
 
 const snapshot = {

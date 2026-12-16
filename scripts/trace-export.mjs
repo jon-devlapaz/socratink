@@ -3,7 +3,8 @@
 // (socratink_events: each model call's request and raw reply, and what judging did). Read-only.
 // Prints JSON with the learner's words: keep the output private and delete it with the study notes.
 //
-//   node scripts/trace-export.mjs <invite code from the participant's link, /?invite=<code>>
+//   node scripts/trace-export.mjs <the learner's sign-in email>
+//   node scripts/trace-export.mjs <invite code from a study link, /?invite=<code>>
 //
 // A turn with no stored grade is marked unknown unless a judge event says why. A model call with a start
 // event and no end event was cut off (listed under unfinished). Each turn keeps its step: what Socratink showed
@@ -80,15 +81,20 @@ async function openReader(target, authTarget) {
 	};
 }
 
-/** Reads only this participant's rows: the invite and aliases first, then what those learners own. */
-async function readRows(reader, code) {
+/** A key with an @ is a sign-in email; any other key is a study invite code. */
+const isEmail = (key) => key.includes('@');
+
+/** Reads only this learner's rows: the account (by email) or the invite, the aliases, then what those learners own. */
+export async function readRows(reader, key) {
+	const code = isEmail(key) ? key.trim().toLowerCase() : key.trim();
 	const one = reader.list(1);
-	const invites = await reader.query('app', `SELECT code, user_id FROM socratink_invites WHERE code IN ${one}`, [code]);
-	const invited = invites.map((row) => row.user_id);
+	const accounts = isEmail(code) ? await reader.query('auth', `SELECT id, email FROM socratink_users WHERE LOWER(email) IN ${one}`, [code]) : [];
+	const invites = isEmail(code) ? [] : await reader.query('app', `SELECT code, user_id FROM socratink_invites WHERE code IN ${one}`, [code]);
+	const invited = [...accounts.map((row) => row.id), ...invites.map((row) => row.user_id)];
 	const invitedList = reader.list(invited.length);
 	const aliases = invited.length ? await reader.query('auth', `SELECT guest_user_id, durable_user_id FROM socratink_user_aliases
 		WHERE guest_user_id IN ${invitedList} OR durable_user_id IN ${invitedList}`, invited) : [];
-	const rows = { invites, aliases };
+	const rows = { accounts, invites, aliases };
 	const owners = ownersFor(code, rows);
 	const ownerList = reader.list(owners.length);
 	rows.events = await reader.query('app', `SELECT * FROM socratink_events WHERE owner_user_id IN ${ownerList} ORDER BY at, id`, owners);
@@ -105,10 +111,12 @@ async function readRows(reader, code) {
 	return { rows, ids };
 }
 
-/** Every learner who opened this invite link, with the guest ids that became them on sign-in. */
-export function ownersFor(code, rows) {
-	const invited = rows.invites.filter((row) => row.code === code).map((row) => row.user_id);
-	if (invited.length === 0) throw new Error(`No learner opened invite ${code}.`);
+/** The learner with this sign-in email, or every learner who opened this invite link, with the guest ids that became them on sign-in. */
+export function ownersFor(key, rows) {
+	const invited = isEmail(key)
+		? (rows.accounts ?? []).filter((row) => row.email?.toLowerCase() === key.trim().toLowerCase()).map((row) => row.id)
+		: rows.invites.filter((row) => row.code === key).map((row) => row.user_id);
+	if (invited.length === 0) throw new Error(isEmail(key) ? `No account has the email ${key}.` : `No learner opened invite ${key}.`);
 	const linked = rows.aliases.filter((row) => invited.includes(row.durable_user_id) || invited.includes(row.guest_user_id))
 		.flatMap((row) => [row.guest_user_id, row.durable_user_id]);
 	return [...new Set([...invited, ...linked])];
@@ -149,7 +157,7 @@ export async function exportTrace(code, target = resolveDatabaseTarget(process.e
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 	const code = process.argv[2];
 	if (!code) {
-		console.error('Usage: node scripts/trace-export.mjs <invite code>');
+		console.error('Usage: node scripts/trace-export.mjs <sign-in email | invite code>');
 		process.exit(2);
 	}
 	console.log(JSON.stringify(await exportTrace(code), null, 2));
