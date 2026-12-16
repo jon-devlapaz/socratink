@@ -79,6 +79,9 @@ Phase 1, dry run.
 - At 0.5 (report only): D2, D4 and D9 had 1 to 2 false present (trap-pieces-named#1, wrong-1#2, half-several-tokens#2). D7 had 0 false present and 0 missed.
 - Choice option-order lean: average 0.001, largest 0.07. Experiment 2's first-option lean did not show here.
 - Attempt: 0 of 8 non-answers called attempts. 3 of 11 guesses put as questions called not an answer ("How about the trophy?", "What about a stack overflow?", "The text before it. Is that right?"). "I don't know" scored 0.90 attempt. Code's rule (asksOwnQuestion, on main since PR 537) passes this list by construction, so Jev does not beat it here. Jev's misses are in the safe direction: the question stays open.
+- On half-right answers only (where a veto can matter: the grader rarely credits wrong or trap answers): false present D8 2 of 28 absent ideas, D4 3 of 28, D1 6 of 28. So D8 lets about 1 in 14 missing ideas through on the answers that count.
+- D8 and D4 differ by one item and their intervals overlap (1-8% vs 1-9%), so this run does not rank them. D8 also flips most (4 vs 2).
+- The three items that fail in all three designs may be label faults, not reader faults. They go first on Jon's spot-check sheet. They are not relabelled here after seeing the data; if Jon flips one, both readings get reported.
 - Decision and one-line reason: all 10 designs pass the phase 1 rule. The pre-registered ranking ends in a 4-way tie (D1, D2, D4, D9: 0 false present, 1 missed, 0 flips). So the dry set cannot separate the designs. With 28 items and a grader that made no error, it also cannot show what the veto adds. Only the phase 2 test on Jon's labelled answers can. Which designs go to phase 2 is open: the rule says at most 3, and 4 are tied.
 
 ## Amendment after phase 1, before any phase 2 data
@@ -97,3 +100,13 @@ Jon asked that Fable label instead of him. This is a DEV set (phase 2F), not the
 - Measures: per-idea false present and missed with Wilson 95% intervals, the number of answers they fall in, a per-question table (the 230 ideas sit in 112 answers on 32 questions, so they are not independent), a breakdown by answer kind (right, half, wrong, trap, paraphrase), flips.
 - Keep for a shadow run if, on the sure items: false present (missed catch) on at most 2 of the about 98 absent ideas (2 of 98 still allows a true rate near 7%), missed (withheld credit, the harm) on at most 15% of the present ideas and at most 3 of the 16 paraphrase answers, and flips on at most 5% of items. Ties go to D1. Results are also shown without room next-token-odds, which has open content faults; the rule reads all items.
 - Limits: Fable wrote and labelled the answers, not a learner and not Jon. A keep here earns a shadow run only, never a live gate. Real answers and Jon's own labels still decide anything live.
+
+## Result (phase 2F, DEV set)
+- Run 49731259118 on main 57406c8 (12-16, Jon approved), jev-1.14.0, 3,450 calls, 0 failed, 3 repeats. 225 sure ideas (93 absent, 132 present), 5 unsure ideas left out. Log: job 153197651175.
+- At 0.7 (decides): D8 false present 2/93 (Wilson 1-8%), missed 3/132 (1-6%), flips 4. D4 false present 3/93 (1-9%), missed 2/132 (0-5%), flips 2. D1 false present 6/93 (3-13%), missed 1/132 (0-4%), flips 2. Paraphrase answers: 0 missed in every design. Flips are at most 4 of 225 items (1.8%).
+- Every error sits on a half-right answer. Right, wrong, trap and paraphrase answers: 0 errors in all three designs. Three items fail in every design: tokens-q4-a3#2 and word-vectors-q2-a3#2 (false present) and tokens-q1-a1#1 (missed).
+- Without room next-token-odds: D4 2/82 and 2/114, D8 2/82 and 3/114, D1 4/82 and 1/114.
+- At 0.5 (report only): false present goes up for every design (D8 7, D1 9, D4 12).
+- Choice option-order lean: average 0.007, largest 0.27 (one item).
+- Attempt question: not measured. The dev set has no attempt items.
+- Decision and one-line reason: D8 keeps for a shadow run. It is the only design inside every limit (false present 2 of 93, missed 3 of 132, 0 of 16 paraphrase answers, flips 1.8%). D4 misses by one false present (3 of 93); D1 fails with 6. This is a model-written, model-labelled dev set, so it earns a shadow run only. It does not show what the veto adds, because the grader was not run on these answers.
