@@ -76,7 +76,7 @@ async function lab(t, { width, height }) {
 	return { page, sent, shot, fits };
 }
 
-const answer = async (page, words) => { await page.locator('#message').fill(words); await page.getByRole('button', { name: 'Send' }).click(); };
+const answer = async (page, words) => { await page.locator('#message').fill(words); await page.locator('#send').click(); };
 
 test('a miss at the door sends the learner to the tutor and shuts the door for the day; the next day asks new questions and a pass opens the room', async (t) => {
 	for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {

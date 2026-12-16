@@ -227,3 +227,157 @@
 .room-lab-code {
 	font: 0.9375em/1 var(--font-mono);
 }
+
+/* ---- Three places. The threshold is a still statement. The paper is a test: one sheet, formal, no talk.
+   The desk is a lesson: the tutor speaks in the serif, ochre marks the help. ---- */
+.room-lab-sheet {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1.5rem;
+}
+
+/* Pips: ink counts test questions, ochre counts gaps worked. */
+.room-lab-pips {
+	display: inline-flex;
+	gap: 0.375rem;
+	align-items: center;
+}
+
+.room-lab-pips > span {
+	width: 0.5rem;
+	height: 0.5rem;
+	border: 1px solid currentcolor;
+	border-radius: 50%;
+	transition: background-color 200ms var(--ease-out);
+}
+
+.room-lab-pips > .is-filled {
+	background: currentcolor;
+}
+
+.room-lab-pips.is-help {
+	color: var(--tutor-help);
+}
+
+/* The paper: one sheet on the desk, a second sheet's edge under it. It does not stretch; the desk shows around it. */
+.room-lab[data-mode='paper'] .room-lab-sheet {
+	flex: 0 1 auto;
+	gap: 1.25rem;
+	margin-block: auto;
+	padding: 1.5rem 1.5rem 1.25rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+	border-radius: var(--radius-sm);
+	background: var(--deck-face);
+	box-shadow:
+		0 1px 0 var(--paper),
+		0 4px 0 -1px var(--deck-face),
+		0 4px 0 0 color-mix(in srgb, var(--ink) 16%, transparent),
+		0 14px 30px -18px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.room-lab[data-mode='paper'] .room-lab-stage {
+	flex: 0 0 auto;
+	justify-content: flex-start;
+	gap: 0.5rem;
+	padding-top: 0;
+}
+
+.room-lab-paper-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 1rem;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--ink);
+	font-size: 0.75rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.room-lab-paper-n {
+	margin: 0;
+	color: var(--muted);
+	font: 500 0.75rem/1.4 var(--font-mono);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.room-lab-paper-q {
+	font-size: clamp(1.25rem, 4.6vw, 1.5rem);
+	line-height: 1.4;
+}
+
+/* The answer is written on ruled lines, in the serif, as on an exam sheet. The lines darken while writing. */
+.room-lab[data-mode='paper'] .gauntlet-answer textarea#message {
+	--line: color-mix(in srgb, var(--ink) 14%, transparent);
+	min-height: 7rem;
+	padding: 0 0.125rem;
+	border: 0;
+	border-radius: 0;
+	background: repeating-linear-gradient(to bottom, transparent 0 calc(1.75rem - 1px), var(--line) calc(1.75rem - 1px) 1.75rem) local;
+	font: 400 1.0625rem/1.75rem var(--font-serif);
+}
+
+.room-lab[data-mode='paper'] .gauntlet-answer textarea#message:focus-visible {
+	--line: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+
+/* A handed-in test is stamped: ink, a little askew, once. */
+.room-lab-stamp {
+	display: inline-flex;
+	align-self: flex-start;
+	flex-direction: column;
+	gap: 0.125rem;
+	margin: 0 0 0.75rem;
+	padding: 0.4rem 0.7rem 0.35rem;
+	border: 1.5px solid currentcolor;
+	border-radius: var(--radius-sm);
+	color: color-mix(in srgb, var(--ink) 78%, transparent);
+	font: 600 0.8125rem/1.2 var(--font-mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	transform: rotate(-3deg);
+}
+
+.room-lab-stage[data-in] .room-lab-stamp {
+	animation: room-lab-stamp 260ms var(--ease-out) 120ms backwards;
+}
+
+@keyframes room-lab-stamp {
+	from {
+		opacity: 0;
+		transform: rotate(-3deg) scale(1.12);
+	}
+}
+
+.room-lab-stamp-day {
+	font-weight: 400;
+	font-size: 0.6875rem;
+	letter-spacing: 0.08em;
+}
+
+/* The desk: the tutor's words are spoken in the serif; the learner's stay in the sans, on their wash. */
+.room-lab[data-mode='desk'] .room-lab-turn.is-tutor > p {
+	font: 400 1.125rem/1.6 var(--font-serif);
+}
+
+.room-lab[data-mode='desk'] .room-lab-gaps {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.625rem;
+}
+
+/* On the desk a question card is the tutor's own note: an ochre hairline, not the test's ink. */
+.room-lab[data-mode='desk'] .room-lab-card {
+	border-color: color-mix(in srgb, var(--tutor-help) 35%, transparent);
+	box-shadow: 0 1px 0 color-mix(in srgb, var(--tutor-help) 25%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.room-lab-stage[data-in] .room-lab-stamp {
+		animation: none;
+	}
+}

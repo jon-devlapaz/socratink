@@ -84,6 +84,16 @@ async function start() {
 	};
 	const lock = (locked: boolean) => { busy = locked; input.readOnly = locked; send.disabled = locked; dontKnow.disabled = locked; };
 	const setState = (word: string, tone: 'door' | 'teach' | 'open' | 'shut') => { $('room-state').textContent = word; $('room-state').dataset.tone = tone; };
+	/** The page is three places: the threshold (before and after a test), the test paper, and the tutor's desk. */
+	const setMode = (mode: 'threshold' | 'paper' | 'desk') => { requireElement<HTMLElement>('main').dataset.mode = mode; send.textContent = mode === 'paper' ? 'Hand in' : 'Send'; };
+	const pips = (className: string, total: number, filled: number, label: string) => {
+		const row = el('span', `room-lab-pips ${className}`);
+		row.setAttribute('role', 'img');
+		row.setAttribute('aria-label', label);
+		row.append(...Array.from({ length: total }, (_, at) => el('span', at < filled ? 'is-filled' : '')));
+		return row;
+	};
+	const stamp = (word: string) => { const mark = el('p', 'room-lab-stamp'); mark.append(el('span', '', word), el('span', 'room-lab-stamp-day', new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))); return mark; };
 
 	function home() {
 		compose(false);
@@ -92,6 +102,7 @@ async function start() {
 		if (state.door) return door();
 		if (last && !doorOpen(state.tries, today)) return shut(last);
 		setState('The door', 'door');
+		setMode('threshold');
 		const returning = state.tries.length > 0;
 		show(el('p', 'gauntlet-who', returning ? 'A NEW DAY' : 'THE DOOR'),
 			el('h1', 'gauntlet-q', returning ? `The door to ${opened!.title} is open for a new try.` : `To enter ${opened!.title}, show you can ${opened!.goal}.`),
@@ -104,7 +115,10 @@ async function start() {
 		if (at >= opened!.questions.length) return void verdict();
 		setState(`Door · ${at + 1} of ${opened!.questions.length}`, 'door');
 		next();
-		show(el('p', 'gauntlet-who', `QUESTION ${at + 1} OF ${opened!.questions.length}`), questionCard(opened!.questions[at]!));
+		setMode('paper');
+		const head = el('div', 'room-lab-paper-head');
+		head.append(el('span', '', `Entry test · ${opened!.title}`), pips('is-ink', opened!.questions.length, at + 1, `Question ${at + 1} of ${opened!.questions.length}`));
+		show(head, el('p', 'room-lab-paper-n', `Question ${at + 1}`), el('p', 'room-lab-card-q room-lab-paper-q', opened!.questions[at]!));
 		compose(true, { dontKnow: true });
 		onSend = async (text) => {
 			status.textContent = 'Recording…';
@@ -118,6 +132,7 @@ async function start() {
 
 	async function verdict() {
 		compose(false);
+		setMode('threshold');
 		show(el('p', 'gauntlet-small gauntlet-checking', 'Reading your answers…'));
 		const result = await call<{ passed: boolean; gaps: Gap[] }>({ action: 'verdict', answers: state.door });
 		if (!result) { show(el('p', 'gauntlet-small', 'The door could not read your answers.')); return next(button('Try again', true, () => void verdict())); }
@@ -130,7 +145,8 @@ async function start() {
 
 	function passed() {
 		setState('Door passed', 'open');
-		show(el('p', 'gauntlet-who', 'THE DOOR'), el('h1', 'gauntlet-q', `You are through the door to ${opened!.title}.`),
+		setMode('threshold');
+		show(stamp('Through'), el('h1', 'gauntlet-q', `You are through the door to ${opened!.title}.`),
 			el('p', 'gauntlet-small', 'You showed every idea on your own, with no help. Next for this room is the gauntlet: explain it to five listeners to clear it. The gauntlet is not joined to this prototype yet.'));
 		next();
 	}
@@ -142,7 +158,8 @@ async function start() {
 		list.append(...missed.map((prompt) => el('li', '', prompt)));
 		const teach = state.teach ?? { turns: [], worked: [] };
 		const done = teach.worked.length >= last.gaps.length;
-		show(el('p', 'gauntlet-who', 'THE DOOR'), el('h1', 'gauntlet-q', 'Not through today.'),
+		setMode('threshold');
+		show(stamp('Not through'), el('h1', 'gauntlet-q', 'Not through today.'),
 			el('p', 'gauntlet-small', missed.length === 1 ? 'The door did not see every idea in this answer:' : 'The door did not see every idea in these answers:'), list,
 			el('p', 'gauntlet-small', done ? `You have worked every gap with the tutor today. The door opens again tomorrow, ${state.tries.length === 1 ? 'on new questions' : 'on the room’s other set of questions'}. Other rooms stay open.`
 				: `A tutor will work these with you now. The door opens again tomorrow, ${state.tries.length === 1 ? 'on new questions' : 'on the room’s other set of questions'}. Other rooms stay open.`));
@@ -176,6 +193,7 @@ async function start() {
 	async function teachView(last: Try) {
 		const teach = state.teach ??= { turns: [], worked: [] };
 		next();
+		setMode('desk');
 		const gaps = el('p', 'room-lab-gaps');
 		const log = el('div', 'room-lab-log');
 		let painted = teach.turns.length;
@@ -183,8 +201,9 @@ async function start() {
 		const paint = () => {
 			const left = last.gaps.length - teach.worked.length;
 			setState(left === 0 ? 'Gaps worked' : 'With the tutor', 'teach');
-			gaps.textContent = left === 0 ? `All ${last.gaps.length} gaps worked today. This does not open the door: tomorrow's test does.`
-				: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the door · ${teach.worked.length} worked. Nothing here is graded.`;
+			gaps.replaceChildren(pips('is-help', last.gaps.length, teach.worked.length, `${teach.worked.length} of ${last.gaps.length} gaps worked`),
+				el('span', '', left === 0 ? `All ${last.gaps.length} gaps worked today. This does not open the door: tomorrow's test does.`
+					: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the door · ${teach.worked.length} worked. Nothing here is graded.`));
 			// Only a turn that is new since the last paint arrives; a repaint of old turns stays still.
 			log.replaceChildren(...teach.turns.map((turn, at) => { const node = turnNode(turn); if (at >= painted) node.dataset.new = ''; return node; }));
 			if (teach.worked.length > shownWorked) { gaps.removeAttribute('data-bump'); void gaps.offsetWidth; gaps.dataset.bump = ''; }
