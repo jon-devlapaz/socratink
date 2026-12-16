@@ -106,7 +106,7 @@ async function main() {
 	console.log(`Started: ${run.url}`);
 	console.log(`Evaluating ${options.ref}${options.compare ? ` against ${options.compare}` : ''}, `
 		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': `the skill map gold set, 3 repeats, graded on ${options.grader}.`,
-			'gauntlet-questions': 'the gauntlet question test, about 350 calls.', 'key-idea-jev': `the Jev key idea test on the dry set, ${options.runs} repeats.` }[options.suite]
+			'gauntlet-questions': 'the gauntlet question test, about 350 calls.', 'key-idea-jev': `the Jev key idea test on its default set, ${options.runs} repeats.` }[options.suite]
 			?? 'the early map test, about 64 calls.'));
 	console.log('It waits for approval in the tutor-eval environment: open the link and choose "Review deployments", then "Approve and deploy".');
 	if (values['no-wait']) return;
