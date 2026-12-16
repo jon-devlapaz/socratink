@@ -39,6 +39,21 @@ describe('skill map grader', () => {
 		await draftMap(async (prompt) => { prompts.push(prompt); return '{"skip": true}'; }, [{ learner: escape, tutor: escape }]);
 		assert.equal(fences(prompts[0]), 2);
 	});
+	// Failure case (grader check run 49741871205, 2026-12-16): Sonnet wrote a misconception of 143 to 149 characters on both
+	// attempts in 4 of 336 grades. Code rejected the whole grade twice, so a wrong answer was stored ungraded after two paid calls.
+	it('keeps a grade whose misconception runs long: the note is cut at a word, with no second call', async () => {
+		const long = 'Thinks that the recursion stops by itself once the list is long enough, because the computer notices that the numbers are getting too large to hold';
+		assert.ok(long.length > 140);
+		let calls = 0;
+		const graded = await gradeAnswer(async () => { calls += 1; return JSON.stringify({ ...valid, result: 'wrong', misconception: long }); }, context('It stops when the list is long.'));
+		assert.equal(graded.ok, true, graded.ok ? '' : graded.problems.join(' '));
+		assert.equal(calls, 1, 'a long note is not a reason to pay for a second call');
+		assert.equal(graded.check.result, 'wrong');
+		assert.ok(graded.check.misconception.length <= 140);
+		assert.ok(long.startsWith(graded.check.misconception.replace(/…$/u, '')), 'the note is the start of what the grader wrote');
+		assert.match(graded.check.misconception, /\S…$/u, 'cut at the end of a word and marked as cut');
+		assert.ok(long[graded.check.misconception.length - 1] === ' ', 'the cut falls between words');
+	});
 	it('finds a bare "I don\'t know" and grades it wrong with no misconception, whatever the model says', async () => {
 		for (const said of ["I don't know.", 'idk', 'Honestly no idea', "I'm stuck", 'not sure, sorry', 'I dont know what is it?', 'I give up']) {
 			assert.equal(saysDontKnow(said), true, said);
