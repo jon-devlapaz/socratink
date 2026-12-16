@@ -2,7 +2,7 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { LiveDoc, ROOT_CONVERSATION_ID, type Cursor, type EntryRecord, type LiveState, type SubmissionRecord } from '@earendil-works/pi-durable';
 import type { AssistantMessage, Message } from '@earendil-works/pi-ai';
 import type { InputData, ProductMessage, ProductTool, Snapshot } from './contract.ts';
-import { inputKind } from './contract.ts';
+import { gradedKind, inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
 import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
@@ -31,6 +31,10 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 				tryOnceMore = (entry.data as InputData).tryOnceMore === true;
 				tools.clear();
 				silenced = false;
+			} else if (entry.kind === gradedKind) {
+				const result = (entry.data as { result?: unknown } | undefined)?.result;
+				const submission = snapshot.submissions.at(-1);
+				if (submission && (result === 'correct' || result === 'partial' || result === 'wrong')) submission.graded = result;
 			} else if (assistant) silenced = appendEntry(assistant, entry, tools, tryOnceMore, silenced);
 		}
 		cursor = page.next;
@@ -56,7 +60,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	for (const submission of snapshot.submissions) {
 		if (submission.outcome !== 'completed' || !submission.step) continue;
 		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
-		if (reply) reply.text = withWrittenEnding(reply.text, submission.step);
+		if (reply) reply.text = withWrittenEnding(reply.text, submission.step, submission.graded);
 	}
 	const projected = withRevealConsent(snapshot, consentRequired);
 	withoutRestoredQuestion(projected, hintCards);

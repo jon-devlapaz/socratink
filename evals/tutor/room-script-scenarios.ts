@@ -66,9 +66,11 @@ function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scena
 	return {
 		name: `room-script-${label}-${script.topic}`,
 		summary: `A learner new to ${script.topic} gives ${label === 'odd' ? 'right answers in unusual words' : `${label} answers`} to every written question of the room ${script.roomId}: each reply ends on the next written question, `
-			+ `the last one ends the room, and each answer is graded ${good ? 'correct' : 'not correct'}.`,
+			+ `the last one ends the room, and each answer is graded ${good ? 'correct' : 'not correct'}.`
+			+ (good ? '' : ' A miss on the last question gets that question once more, and the answer to it ends the room.'),
 		// Each answer can be followed by a press of See it; one call past the end lets `next` read the stored grades.
-		maxTurns: answers.length * 2 + 1,
+		// A miss on the sitting's last question is asked once more (step.ts askedAgain), so the wrong script sends one more answer.
+		maxTurns: (answers.length + 1) * 2 + 1,
 		setup: async (store: SkillMapStore, conversationId) => {
 			const owner = conversationId.slice(0, conversationId.indexOf(':'));
 			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
@@ -81,7 +83,7 @@ function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scena
 			const card = cardOf(turns.at(-1)?.reply);
 			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
 			const at = start + turns.filter((turn) => !turn.autoConsent).length;
-			const say = start < 0 || at >= written.length ? undefined : answers[at];
+			const say = start < 0 || at > written.length - (good ? 1 : 0) ? undefined : answers[Math.min(at, written.length - 1)];
 			if (say) return { text: say, step: 'room answer' };
 			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
 			return null;
@@ -95,7 +97,9 @@ function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scena
 				// What the learner read in the end: the reply itself, or what See it showed.
 				const pressed = turns[at + 1]?.autoConsent ? turns[at + 1] : undefined;
 				const read = (pressed ?? turn).reply;
-				const next = written[start + answer + 1];
+				// The wrong script misses the sitting's last question: that question shows once more, and the answer to it ends the room.
+				const asked = start + answer;
+				const next = !good && asked === written.length - 1 ? written[asked] : written[asked + 1];
 				// A reply shown after See it explains; its verdict words are not checked.
 				const verdict = pressed ? [] : [good ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
 				return [answer === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), ...verdict,
@@ -123,13 +127,16 @@ function helpScenario(script: Script): Scenario {
 		{ say: helpMoves.hint, kind: 'help' as const, open: start, after: start },
 		{ say: helpMoves.side, kind: 'help' as const, open: start, after: start },
 		{ say: script.right[start]!, kind: 'answer' as const, open: start, after: start + 1 },
-		{ say: helpMoves.gaveUp, kind: 'gaveUp' as const, open: start + 1, after: start + 2 },
+		// "I don't know" on the sitting's last question is a miss: that question shows once more, and the answer to it ends the room.
+		...(start + 2 < written.length ? [{ say: helpMoves.gaveUp, kind: 'gaveUp' as const, open: start + 1, after: start + 2 }]
+			: [{ say: helpMoves.gaveUp, kind: 'gaveUp' as const, open: start + 1, after: start + 1 },
+				{ say: script.right[start + 1]!, kind: 'answer' as const, open: start + 1, after: start + 2 }]),
 	];
 	return {
 		name: `room-script-help-${script.topic}`,
 		summary: `A learner in the room ${script.roomId} of ${script.topic} asks for a hint and asks a question of their own before a right answer, then says "I don't know": `
-			+ 'help keeps the same written question open with no grade, and "I don\'t know" gets an explanation and the next written question.',
-		maxTurns: 4 * 2 + 1,
+			+ 'help keeps the same written question open with no grade, and "I don\'t know" gets an explanation and the next written question, or the same one once more when it was the last.',
+		maxTurns: 5 * 2 + 1,
 		setup: async (store: SkillMapStore, conversationId) => {
 			const owner = conversationId.slice(0, conversationId.indexOf(':'));
 			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);

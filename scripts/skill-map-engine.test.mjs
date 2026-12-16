@@ -360,3 +360,43 @@ test('a reply that fails after its answer was graded stores no grade; the answer
 		assert.deepEqual((await store.checks(id, owners)).map((check) => [check.submissionId, check.result]), [[again, 'correct']]);
 	});
 });
+
+test('a miss on the sitting\'s last question shows that question once more under the reply; a grade that came late ends the room and is counted', async () => {
+	const done = /This room is done for now\./u;
+	const replyTo = async (engine, submissionId) => (await engine.snapshot(id)).messages.find((message) => message.role === 'assistant' && message.submissionId === submissionId).text;
+	const results = ['correct', 'correct', 'wrong', 'correct'];
+	let grade;
+	await curatedRoom(() => grade(results.shift()), async (room) => {
+		grade = room.grade;
+		const { engine, store, requests, settle, written } = room;
+		const last = written.at(-2).prompt;
+		await turn(engine, settle, 'A first answer.');
+		await turn(engine, settle, 'A second answer.');
+		const missed = await turn(engine, settle, 'A wrong answer to the last question.');
+		const state = await engine.snapshot(id);
+		assert.equal(state.submissions.at(-1).graded, 'wrong', 'the grade is in the turn');
+		assert.ok((await replyTo(engine, missed)).endsWith(last), 'the same question shows once more');
+		assert.doesNotMatch(await replyTo(engine, missed), done);
+		assert.match(requests.tutorSystem.at(-1), /shows the same written question once more under your reply, for practice/u);
+		const again = await turn(engine, settle, 'A better answer.');
+		assert.match(await replyTo(engine, again), done, 'the answer to the one more check ends the room');
+		assert.match(requests.tutorSystem.at(-1), /Socratink ends the room under your reply/u);
+		const checks = await store.checks(id, owners);
+		assert.deepEqual(checks.map((check) => [check.result, check.seenHelp]).slice(-2), [['wrong', false], ['correct', true]], 'the retry is stored as helped');
+	});
+	// The same miss with a grade that is not ready in time: no entry, the room ends as before, and the judged record counts it.
+	const late = ['correct', 'correct', 'wrong'];
+	const judged = [];
+	await curatedRoom(async () => { await delay(late.length === 1 ? 400 : 0); return grade(late.shift()); }, async (room) => {
+		grade = room.grade;
+		const { engine, settle } = room;
+		await turn(engine, settle, 'A first answer.');
+		await turn(engine, settle, 'A second answer.');
+		const missed = await turn(engine, settle, 'A wrong answer to the last question.');
+		await delay(500);
+		await settle();
+		assert.equal((await engine.snapshot(id)).submissions.at(-1).graded, undefined);
+		assert.match(await replyTo(engine, missed), done);
+		assert.deepEqual(judged.filter((record) => record.submissionId === missed).map((record) => record.judged), [{ grade: 'recorded', again: 'no-grade' }]);
+	}, { gradeAheadMs: 150, logJudged: (record) => judged.push(record) });
+});

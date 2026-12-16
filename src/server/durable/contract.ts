@@ -8,6 +8,8 @@ import type { Step } from '../../learning/step.ts';
 import type { TraceStore } from '../trace-store.ts';
 
 export const inputKind = 'socratink.input';
+/** The grade made before a reply, written into the turn so that what code shows under the reply can follow it. It holds the result only, never learner text. */
+export const gradedKind = 'socratink.graded';
 
 export type ModelSelection = { provider: string; modelId: string };
 export type CardHelp = CardHelpAction & { target: string };
@@ -36,7 +38,9 @@ export type ProductMessage = {
 	role: 'user' | 'assistant'; submissionId: string; text: string; reasoning?: string;
 	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
 };
-type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step };
+type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
+	/** The grade of this message's answer, when it was made before the reply (engine.ts gradeAhead, entry `socratink.graded`). */
+	graded?: 'correct' | 'partial' | 'wrong' };
 export type Snapshot = { revision: number; messages: ProductMessage[]; submissions: Submission[] };
 export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;

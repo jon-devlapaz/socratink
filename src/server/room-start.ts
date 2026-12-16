@@ -103,7 +103,7 @@ function leavesOpen(input: StepInput): boolean {
 export function dueOpeningStep(due: Step, input: StepInput): Step {
 	if (due.kind !== 'due-check' || !due.question || !due.keyIdeas || !leavesOpen(input)) return due;
 	return { kind: 'room-help', roomTitle: due.title, due,
-		open: { question: due.question, keyIdeas: due.keyIdeas, ...(due.later !== undefined ? { later: due.later } : {}) } };
+		open: { question: due.question, keyIdeas: due.keyIdeas, ...(due.later !== undefined ? { later: due.later } : {}), ...(due.onMiss ? { onMiss: due.onMiss } : {}) } };
 }
 
 /** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
@@ -119,7 +119,12 @@ export async function roomOpeningStep(store: SkillMapStore, conversationId: stri
 export async function roomNextStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
 	// A press of See it answers no question: the reply it shows explains, then asks the written question the kept reply ended on.
 	const kept = input.seeIt ? keptRoomStep(state) : undefined;
-	if (kept) return { kind: 'room-next', roomTitle: roomTitleOf(kept), open: openFixedQuestion(state)!, ...(kept.kind !== 'due-check' && kept.next ? { next: kept.next } : {}), seeIt: true };
+	if (kept) {
+		// The grade of the answer whose reply was kept, when it was made before that reply: a miss gets one more check (step.ts askedAgain).
+		const graded = state.submissions.findLast(({ step }) => step === kept)?.graded;
+		return { kind: 'room-next', roomTitle: roomTitleOf(kept), open: openFixedQuestion(state)!, ...(kept.kind !== 'due-check' && kept.next ? { next: kept.next } : {}), seeIt: true,
+			...(graded === 'wrong' || graded === 'partial' ? { missed: true as const } : {}) };
+	}
 	const open = openFixedQuestion(state);
 	if (!open) return undefined;
 	const owner = userIdFromConversationId(conversationId);
@@ -130,9 +135,12 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	if (!curated || !room) return undefined;
 	const checks = sittingChecks(curated.checks.get(roomId) ?? []);
 	const at = checks.findIndex((check) => check.prompt === open.question);
-	const after = at < 0 ? undefined : checks[at + 1];
+	// A later check and the one more check after a miss are one question each: nothing of the sitting follows them.
+	const after = at < 0 || open.later !== undefined || open.retry ? undefined : checks[at + 1];
+	// The sitting's last question is asked once more when its answer is a miss (step.ts askedAgain).
+	const asks = after || open.onMiss || open.retry || open.later !== undefined ? open : { ...open, onMiss: { question: open.question, keyIdeas: open.keyIdeas } };
 	// A hint or another choice of how to go on leaves the question open. Code showed it, so the note must name it for the tutor.
 	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
 	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
-	return { kind: 'room-next', roomTitle: room.title, open, ...(after ? { next: { question: after.prompt, keyIdeas: after.keyIdeas } } : {}), ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
+	return { kind: 'room-next', roomTitle: room.title, open: asks, ...(after ? { next: { question: after.prompt, keyIdeas: after.keyIdeas } } : {}), ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
 }

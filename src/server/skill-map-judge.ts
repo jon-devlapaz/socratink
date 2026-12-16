@@ -1,3 +1,4 @@
+import { askedAgain } from '../learning/step.ts';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { isCurated } from '../learning/curated-maps.ts';
@@ -31,7 +32,9 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
  * waiting means the trigger never fired, as when the tutor's map looks different from what code expects. */
-export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' };
+export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already';
+	/** The answer was a miss that should get one more check (step.ts askedAgain), but its grade was not ready before the reply, so none was asked. */
+	again?: 'no-grade' };
 
 /** A dogfood run on the hosted tutor went 13 turns without the tutor showing its map, so the learner
  * never got one. A diagnostic is usually three to five questions, so after this many learner replies
@@ -147,6 +150,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		: due ? { text: due.question, seenHelp: false }
 		: openingAsked);
 	if (!question) return {};
+	// One more check after a miss (step.ts askedAgain) follows an explanation that is still on screen: practice, never the learner's own work.
+	const practice = submission.step?.kind === 'room-next' && submission.step.open.retry === true;
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
 	const writtenRoom = (replied || stayedOpen) && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) : undefined;
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
@@ -158,16 +163,19 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	// Graded before the reply: store that grade. A reply that failed never comes here, so its answer has no grade, as before.
 	const ready = await options.held;
+	// A miss whose grade was not in the turn when the reply was written got no second check (PEDAGOGY.md rule 6 unmet): count it.
+	const unasked = (result: Check['result']): Pick<Judged, 'again'> =>
+		!options.hold && askedAgain(submission.step, result) && !askedAgain(submission.step, submission.graded) ? { again: 'no-grade' } : {};
 	if (ready) {
 		await store.recordCheck(conversationId, ready);
-		return { grade: 'recorded' };
+		return { grade: 'recorded', ...unasked(ready.result) };
 	}
 	options.why?.({ 'socratink.help.marked': marked,
 		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
-		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp,
+		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp || practice,
 		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : laterOpen !== undefined ? { later: laterOpen } : {}) });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
@@ -181,7 +189,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		return {};
 	}
 	await store.recordCheck(conversationId, check);
-	return { grade: 'recorded' };
+	return { grade: 'recorded', ...unasked(check.result) };
 }
 
 /** The text of the latest tutor reply before learner turn `index` that showed a skill map. */

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type EntryRecord, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
+import { gradedKind, inputKind, type Engine, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { feedbackExtension } from './feedback-extension.ts';
@@ -319,7 +319,13 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 			reasoning: (tokens?.reasoning ?? 0) + used.reasoning };
 	}, () => submissionId);
 	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }),
-		options.skillMap && options.curatedMaps === true ? async () => gradeAhead(await readSnapshot(storage)) : undefined);
+		options.skillMap && options.curatedMaps === true ? async () => {
+			const graded = await gradeAhead(await readSnapshot(storage));
+			// The grade goes into the turn before the reply, so what code shows under the reply (one more check after a miss)
+			// reads the same on every later read. If it cannot be written, the reply goes on as with no grade.
+			if (graded) await root.commit((tx) => tx.appendEntry(root.id, { kind: gradedKind, data: { result: graded.result } }), context);
+			return graded;
+		} : undefined);
 	const feedback = await feedbackExtension(id);
 	if (feedback) registry.install(feedback);
 	const harness = await Harness.open(storage, { models, registry,

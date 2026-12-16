@@ -129,7 +129,7 @@ const server = createServer(async (request, response) => {
 		response.end(JSON.stringify({ error: { message: 'Scripted grade failure', type: 'invalid_request_error' } }));
 		return;
 	}
-	const scriptedRoom = /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply/.test(system);
+	const scriptedRoom = /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply|under your reply, for practice/.test(system);
 	const graded = gradedRoom && JSON.stringify({ roomId: gradedRoom, kind: 'recall', unprompted: true, aided: false,
 		result: /\bWRONG\b/.test(learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1] ?? '') ? 'wrong' : 'correct' });
 	const text = graded ? graded : (/\bFULLANSWER\b/.test(learner) || seeIt) ? fullAnswer : marked ? markHint : /\bMARKJSON\b/.test(learner) ? JSON.stringify(mark)

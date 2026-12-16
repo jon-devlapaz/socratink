@@ -17,18 +17,26 @@ import type { Reading } from './curated-maps.ts';
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[];
 	/** The question is a room's written check on a later day (due-check.ts): which later check of the room it is. Its grade stores this. */
-	later?: number };
+	later?: number;
+	/** The written question that Socratink asks once more when the answer to this one is a miss (PEDAGOGY.md rule 6: after a
+	 * failed check, teach and check again in the same sitting). The last question of a sitting names itself; a later check names
+	 * the room's last question of the sitting, so the held-back questions stay unseen. */
+	onMiss?: { question: string; keyIdeas: string[] };
+	/** This is that one more check: practice after an explanation. Its answer is stored as helped, and it is never asked a third time. */
+	retry?: true };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
 		/** A curated room: `question` is a written question held back for a later day, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
-		keyIdeas?: string[]; later?: number }
+		keyIdeas?: string[]; later?: number; onMiss?: FixedQuestion['onMiss'] }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
 	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string;
 		/** The fixed key ideas of a right answer to `question`, so the tutor judges the answer against them, not its own working. */
 		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[];
 		/** The room's next written question: the reply ends on it in place of a question of the tutor's own. */
 		next?: FixedQuestion }
-	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
+	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; noAttempt?: true; seeIt?: true;
+		/** With `seeIt`: the answer whose reply was kept was graded a miss before that reply (room-start.ts). */
+		missed?: true }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
 		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
 		start?: Extract<Step, { kind: 'room-start' }>;
@@ -45,7 +53,9 @@ export const roomTitleOf = (step: Asked): string => step.kind === 'due-check' ? 
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
-type Sent = { id: string; outcome?: string; step?: Step };
+type Sent = { id: string; outcome?: string; step?: Step;
+	/** The grade of this message's answer, when it was made before the reply (engine.ts gradeAhead). */
+	graded?: Graded['result'] };
 export type StepState = { messages: readonly Reply[]; submissions: readonly Sent[] };
 /** What the learner did with the message being submitted now. */
 export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean;
@@ -93,7 +103,24 @@ function ownMove(input: StepInput): boolean {
 /** The written question a room step's message answered. */
 function answered(step: Asked): FixedQuestion {
 	if (step.kind === 'room-next') return step.open;
-	return { question: step.question, keyIdeas: step.keyIdeas, ...(step.kind === 'due-check' && step.later !== undefined ? { later: step.later } : {}) };
+	return { question: step.question, keyIdeas: step.keyIdeas, ...(step.kind === 'due-check' && step.later !== undefined ? { later: step.later } : {}),
+		...(step.kind === 'due-check' && step.onMiss ? { onMiss: step.onMiss } : {}) };
+}
+
+/** Whether code knows, when the reply is written, that this message missed its written question: the learner gave it up,
+ * or its grade, made before the reply, is not "correct". A grade that came late is not known: that turn ends as it did before. */
+function missed(step: Asked, graded: Graded['result'] | undefined): boolean {
+	if (step.kind === 'room-next' && step.noAttempt) return true;
+	if (step.kind === 'room-next' && step.seeIt) return step.missed === true;
+	return graded === 'wrong' || graded === 'partial';
+}
+
+/** The written question Socratink asks once more under the reply to this step, or none: the answer was a miss and the
+ * question names one (`onMiss`). One more check only: the answer to it ends the room, whatever its grade. */
+export function askedAgain(step: Step | undefined, graded: Graded['result'] | undefined): FixedQuestion | undefined {
+	if (!asked(step)) return undefined;
+	const open = answered(step);
+	return open.onMiss && !open.retry && missed(step, graded) ? { ...open.onMiss, retry: true } : undefined;
 }
 
 /** The last room step, when its reply was kept behind a See it card: the learner saw none of it (run 49613693899). */
@@ -110,12 +137,13 @@ export function keptRoomStep(state: StepState): Asked | undefined {
 export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	const kept = keptRoomStep(state);
 	let open: FixedQuestion | undefined;
-	for (const { step, outcome } of state.submissions) {
+	for (const { step, outcome, graded } of state.submissions) {
 		// Help on a room's first message, before any answer: the opening question it names is the open one.
 		if (step?.kind === 'room-help' && outcome === 'completed') open ??= step.open;
 		if (!asked(step)) continue;
 		// A later check asks one question: once its reply showed, nothing is open.
-		open = outcome !== 'completed' || step === kept ? answered(step) : step.kind === 'due-check' ? undefined : step.next;
+		// A miss on a question that names one more check opens that check.
+		open = outcome !== 'completed' || step === kept ? answered(step) : askedAgain(step, graded) ?? (step.kind === 'due-check' ? undefined : step.next);
 	}
 	return open;
 }
@@ -130,14 +158,21 @@ function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
 
 const lastQuestion = 'That was the last written question of this room for today. Ask no new question. Socratink ends the room under your reply, so do not say that it is done. ';
 
+/** How the note ends when the answer was a miss and Socratink asks one more written question under the reply (askedAgain). */
+function asksAgain(again: FixedQuestion, open: FixedQuestion): string {
+	return 'Explain in a few sentences what a right answer holds. '
+		+ `Socratink then shows ${again.question === open.question ? 'the same written question once more' : `one more written question, word for word: "${again.question}"`} under your reply, for practice. `
+		+ 'Ask no question yourself, do not write that question, and do not say that the room is done. ';
+}
+
 /** The same words in any quote marks, emphasis or spacing. */
 const loosely = (words: string) => new RegExp((words.match(/[\p{L}\p{N}]+/gu) ?? []).join('[^\\p{L}\\p{N}]+'), 'iu');
 
 /** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
  * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
  * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it. */
-export function withWrittenEnding(text: string, step: Step | undefined): string {
-	const ending = writtenEnding(step);
+export function withWrittenEnding(text: string, step: Step | undefined, graded?: Graded['result']): string {
+	const ending = writtenEnding(step, graded);
 	if (!text.trim() || !ending) return text;
 	const own = text.search(loosely(ending));
 	const feedback = (own < 0 ? text : text.slice(0, own)).replace(/[\s*_"“>]+$/u, '');
@@ -145,10 +180,13 @@ export function withWrittenEnding(text: string, step: Step | undefined): string 
 }
 
 /** The words Socratink shows under the reply to this step, if any. */
-export function writtenEnding(step: Step | undefined): string | undefined {
+export function writtenEnding(step: Step | undefined, graded?: Graded['result']): string | undefined {
 	// Help leaves the question open: the same one shows again, so the reply still ends on the one question to answer.
 	if (step?.kind === 'room-help') return step.open.question;
 	if (!asked(step)) return undefined;
+	// A miss gets one more check before the room ends (askedAgain).
+	const again = askedAgain(step, graded);
+	if (again) return again.question;
 	// A later check is one written question: the reply to its answer ends it, as the last question of a sitting ends the room.
 	if (step.kind === 'due-check') return roomDoneLine;
 	return step.next?.question ?? (step.kind === 'room-next' ? roomDoneLine : undefined);
@@ -206,8 +244,14 @@ const plainLine = (text: string) => text.replace(/["“”«»`]/gu, "'").replac
 
 /** Whether a grade is made before the tutor's reply to this step: an answer to a written question of a sitting.
  * Help, a press of See it and "I don't know" are known to code already and make no such call. */
-export function gradedFirst(step: Step | undefined): step is Extract<Step, { kind: 'room-start' | 'room-next' }> {
-	return step?.kind === 'room-start' || (step?.kind === 'room-next' && !step.seeIt && !step.noAttempt);
+export function gradedFirst(step: Step | undefined): boolean {
+	return asked(step) && !(step.kind === 'room-next' && (step.seeIt || step.noAttempt));
+}
+
+/** The end of a room note: one more check after a miss, or what the step ends on otherwise. */
+function ending(step: Step, graded: Graded | undefined, otherwise: string): string {
+	const again = askedAgain(step, graded?.result);
+	return again && asked(step) ? asksAgain(again, answered(step)) : otherwise;
 }
 
 /** The per-turn note for the tutor. It is added to the request only, never to the chat history.
@@ -225,7 +269,7 @@ export function stepNote(step: Step, graded?: Graded): string {
 				+ 'The learner\'s message is their answer to that question, from memory, unless it plainly asks something else. '
 				+ (step.keyIdeas
 					// One written question, then the check is over: no Socratic chat opens on the one answer that is measured.
-					? `${answerKey(step.keyIdeas)}Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences. ${lastQuestion}`
+					? `${answerKey(step.keyIdeas, graded)}Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences. ${ending(step, graded, lastQuestion)}`
 					: 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. ')
 				+ 'Do not repeat the question. Never mention this note.';
 		}
@@ -262,7 +306,7 @@ export function stepNote(step: Step, graded?: Graded): string {
 		return `Socratink step: in the room "${step.roomTitle}", the learner answered this written question: "${step.open.question}" `
 			+ 'Your reply to it held the answer, so Socratink kept it back, and the learner has not seen it. They now pressed See it. '
 			+ 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. '
-			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
+			+ ending(step, graded, asksNext(step.next, lastQuestion)) + 'Never mention this note.';
 	}
 	if (step.kind === 'room-help') {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed the learner this written question on their screen, outside your messages: "${step.open.question}" `
@@ -276,14 +320,14 @@ export function stepNote(step: Step, graded?: Graded): string {
 			+ 'The learner did not try it: they said that they do not know, or asked for the answer. Do not make them guess. '
 			+ answerKey(step.open.keyIdeas)
 			+ 'Explain the idea in a few sentences, as an explanation that you mark. '
-			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
+			+ ending(step, graded, asksNext(step.next, lastQuestion)) + 'Never mention this note.';
 	}
 	if (step.kind === 'room-next') {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `
 			+ 'The learner\'s message is their answer to it, unless it plainly asks something else. '
 			+ answerKey(step.open.keyIdeas, graded)
 			+ 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. '
-			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
+			+ ending(step, graded, asksNext(step.next, lastQuestion)) + 'Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
 	return `Socratink step: a re-check is due on the idea you explained ${step.turnsAgo} learner messages ago${idea}. `

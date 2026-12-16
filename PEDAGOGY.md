@@ -6,7 +6,7 @@ Diagnose before teaching. **Teach** states the idea or shows a worked example. *
 
 1. **Understanding is shown, not claimed.** Use the learner's answers. Require unprompted recall away from the explanation. A confidence rating, a bare choice or “I understand” cannot substitute for it.
 2. **Ask more than tell.** Ask one question per turn. Have the learner predict, explain, find a flaw or apply the idea. A question card is that turn's question.
-3. **Teach when the learner has no footing.** “I don't know” or a miss showing no starting knowledge calls for a short explanation or worked example, then a different question. Do not make the learner guess repeatedly.
+3. **Teach when the learner has no footing.** “I don't know” or a miss showing no starting knowledge calls for a short explanation or worked example, then a different question. When the room has no other question, the same question may be asked once more; that retry is practice. Do not make the learner guess repeatedly.
 4. **Hints only when asked.** A Hint press or a request in words gets one clue about the situation, not the answer. Rule 3 does not require a hint request.
 5. **Help is marked.** Record hints, explanations, worked examples and supplied answers. A correction that supplies the answer is help; confirming a correct answer is not. On an explicit “just tell me”, the [current policy](src/learning/chat-policy.ts) permits a marked answer followed by a different check. This is not independent credit.
 6. **Come back later.** Ask again from memory without showing the lesson. After a failed recheck, teach and check again in the same sitting. Mark the help. A successful retry is practice, not proof of retention. See [the three clocks](NORTH-STAR.md).

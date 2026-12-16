@@ -312,7 +312,7 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: has(/99% is the base rate/)
 		? 'Not quite: 99% is how often a guide dog passes the test. The base rate is how common guide dogs are before any test.'
 		: 'Yes, that holds: it is how common guide dogs are before any test.' };
-	const scripted = stepNote !== undefined && /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply/.test(stepNote);
+	const scripted = stepNote !== undefined && /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply|under your reply, for practice/.test(stepNote);
 	if (scripted && scriptedWrong(learner) && !afterTool) return mark({ kind: 'full_answer' });
 	if (scripted && stepNote?.includes('pressed See it')) return { text: 'A model cuts text into pieces it knows.' };
 	if (scripted) return { text: scriptedWrong(learner) || has(/^About 90%/) ? 'Not quite: look at the pieces again.' : 'Yes, that holds.' };
@@ -554,7 +554,8 @@ test('a tutor asked for help on a written question that code showed is told whic
 	assert.equal(hint?.shown, first?.shown, 'a hint ends on the same written question: it stays open');
 	assert.equal(noIdea?.codeStep, 'room-next');
 	assert.ok(seen[help[1]!]?.includes(`Socratink showed this written question under your last reply: "${shown}" The learner did not try it`), seen[help[1]!] ?? 'no request');
-	assert.ok(noIdea?.shown && noIdea.shown !== first?.shown, 'after "I don\'t know" the tutor explains and the next written question shows');
+	// This room's sitting has one question left at that point, so "I don't know" is a miss on its last question (step.ts askedAgain).
+	assert.equal(noIdea?.shown, first?.shown, 'after "I don\'t know" on the sitting\'s last question the tutor explains and the same question shows once more');
 });
 
 // The tutor is told to mark a hint, and may mark more than it should. Either way the learner ends on the same written
