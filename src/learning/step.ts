@@ -1,6 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
+import { roomDoneLine } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -106,8 +107,6 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	return open;
 }
 
-/** The fixed words Socratink shows when a room's written questions ran out. */
-const roomDoneLine = 'This room is done for now. Socratink will ask about it again later, from memory.';
 
 /** How the note ends when Socratink shows the room's next written question under the reply. */
 function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
