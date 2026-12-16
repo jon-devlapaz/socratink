@@ -13,7 +13,7 @@ import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { nextStep, type Step } from '../../learning/step.ts';
 import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
-import { roomNextStep, roomOpeningStep } from '../room-start.ts';
+import { dueOpeningStep, roomNextStep, roomOpeningStep } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission, type JudgeFacts } from '../skill-map-judge.ts';
@@ -338,7 +338,8 @@ async function openingStep(store: SkillMapStore, id: string, text: string, curat
 	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
 		checked = true;
-		return due ?? (curated ? await roomOpeningStep(store, id, { text }) ?? await curatedStartStep(store, id, text) : undefined);
+		if (due) return dueOpeningStep(due, { text });
+		return (curated ? await roomOpeningStep(store, id, { text }) ?? await curatedStartStep(store, id, text) : undefined);
 	})());
 	if (!checked) throw new DueLookupError();
 	return step;

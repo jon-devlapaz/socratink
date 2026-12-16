@@ -255,7 +255,8 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	await tab.locator('.room-opening-question, #room-opening-question').first().waitFor();
 	assert.ok((await text(tab.locator('#active-turn'))).includes(squash(written[3])), 'the check opens on the same held-back question');
 	const { due } = plan;
-	await answer(due);
+	const dueReply = squash(await answer(due));
+	assert.match(dueReply, /This room is done for now/, `the later check is one question: it ends under the reply: ${dueReply}`);
 	const day2 = await mapUntil((seen) => /on your own/.test(seen.answers ?? ''), 'the due check reaches the map');
 	record('day2', day2);
 	assert.match(day2.answers, /^1 on your own/, 'an unaided due check counts on your own');

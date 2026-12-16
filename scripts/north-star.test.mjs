@@ -59,14 +59,16 @@ test('the ladder counts a practice conversation toward its map, under both rules
 // Audit, 2026-12-16: only the first written check of a room on a later day asks a question the learner never saw.
 // The ones after it repeat questions they got feedback on, so the two counts stay apart.
 test('written checks on a later day are counted apart: a question never seen, and a question seen before', () => {
-	const row = (conversation, fields) => ({ conversation_id: conversation, owner_user_id: 'ada', check_json: check('moon', '2026-12-05T15:00:00.000Z', fields) });
-	const rows = { links: [], checks: [
-		row('ada:1', {}),
-		row('ada:2', { later: 0, result: 'wrong' }),
-		row('ada:3', { later: 1 }),
-		row('ada:4', { later: 2 }),
-		row('ada:5', { later: 0 }),
+	const row = (conversation, at, fields, owner = 'ada') => ({ conversation_id: conversation, owner_user_id: owner, check_json: check('moon', `2026-12-${at}T15:00:00.000Z`, fields) });
+	const rows = { links: [{ conversation_id: 'ada:2', map_conversation_id: 'ada:1' }, { conversation_id: 'ada:3', map_conversation_id: 'ada:1' }], checks: [
+		row('ada:1', '05', {}),
+		row('ada:2', '06', { later: 0, result: 'wrong' }),
+		// Try once more after a reply that was kept back: a second answer to the same later check. The first is the reading.
+		row('ada:2', '06', { later: 0, submissionId: '2', at: '2026-12-06T15:05:00.000Z' }),
+		row('ada:3', '08', { later: 1 }),
+		row('bo:1', '06', { later: 0 }, 'bo'),
 	] };
-	assert.deepEqual(laterChecks(rows), { unseen: { answered: 2, right: 1 }, again: { answered: 2, right: 2 } }, 'an answer in a sitting is in neither count');
-	assert.deepEqual(laterChecks(rows, { since: '2026-12-06' }), { unseen: { answered: 0, right: 0 }, again: { answered: 0, right: 0 } });
+	assert.deepEqual(laterChecks(rows), { unseen: { answered: 2, right: 1 }, again: { answered: 1, right: 1 }, repeats: 1 },
+		'an answer in a sitting is in neither count, and a second try does not turn a miss into a hit');
+	assert.deepEqual(laterChecks(rows, { since: '2026-12-09' }), { unseen: { answered: 0, right: 0 }, again: { answered: 0, right: 0 }, repeats: 0 });
 });

@@ -659,3 +659,84 @@ test('a sitting never asks the room\'s last written question: it is held back fo
 		assert.deepEqual(sittingChecks([{ prompt: 'Only one', keyIdeas: [] }]).map((check) => check.prompt), ['Only one'], 'a room with one question still asks it');
 	} finally { await store.close(); }
 });
+
+// Audit, 2026-12-16: the later check's one answer is the answer that is measured. Its reply went on "from there in this
+// room", so a Socratic chat opened on it; and a first message that was no answer, or a reply that failed, left the real
+// answer on turn 2 with no step, no key and no `later` mark, so the next later check asked the same question as unseen.
+test('a later check ends under the reply to its answer, and a first message that is not an answer keeps its question open', async (t) => {
+	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
+	const { dueCheckStep } = await import('../src/server/due-check.ts');
+	const { dueOpeningStep, roomNextStep } = await import('../src/server/room-start.ts');
+	const { writtenEnding } = await import('../src/learning/step.ts');
+	const held = curated.checks.get('base-case').at(-1);
+	const done = /^This room is done for now\./u;
+	const complete = (prompts) => async (prompt) => {
+		prompts.push(prompt);
+		return JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+	};
+	const now = new Date('2026-12-07T20:00:00Z');
+	const open = async (name) => {
+		const store = await studied(await placed({ 'base-case': { result: 'dontKnow' } }), 'base-case');
+		t.after(() => store.close());
+		const id = `${owner}:${name}`;
+		await store.linkMap(id, home, 'base-case');
+		return { store, id, due: await dueCheckStep(store, id, now) };
+	};
+	const stored = async (store, id) => (await store.checks(id, [owner])).filter((entry) => entry.kind !== 'placement');
+	const question = { question: held.prompt, keyIdeas: held.keyIdeas, later: 0 };
+
+	// An answer: the reply gives feedback, asks nothing, and code ends the check under it.
+	const { store, id, due } = await open('later-help');
+	assert.equal(dueOpeningStep(due, { text: 'No, it moves away from zero.' }), due, 'an answer is an answer');
+	assert.equal(dueOpeningStep(due, { text: 'I don\'t know' }), due, '"I don\'t know" gives the question up: it is graded');
+	assert.match(writtenEnding(due), done, 'code ends the check under the reply');
+	const note = stepNote(due);
+	assert.match(note, /Ask no new question/);
+	assert.doesNotMatch(note, /go on from there in this room/, 'no chat opens on the one answer that is measured');
+	assert.equal(await roomNextStep(store, id, { submissions: [{ id: '1', outcome: 'completed', step: due }], messages: [] }, { text: 'And then?' }), undefined,
+		'after its reply the check holds no open question');
+
+	// A question of the learner's own first: the written question stays open and shows again; nothing is graded.
+	const help = dueOpeningStep(due, { text: 'What does protect mean here?' });
+	assert.deepEqual(help, { kind: 'room-help', roomTitle: 'Base case', open: question, due });
+	assert.equal(writtenEnding(help), held.prompt, 'the same question shows again under the reply');
+	assert.deepEqual(await conversationOpening(store, id, { snapshot: async () => ({ submissions: [{ step: help }] }) }),
+		{ move: 'due', roomTitle: 'Base case', question: held.prompt }, 'the screen still opens on the check');
+	const asked = { id: '1', text: 'What does protect mean here?', outcome: 'completed', step: help };
+	const reply = { role: 'assistant', submissionId: '1', text: 'It means the check stops every call chain.' };
+	const next = await roomNextStep(store, id, { submissions: [asked], messages: [reply] }, { text: 'No, it moves away from zero.' });
+	assert.deepEqual(next, { kind: 'room-next', roomTitle: 'Base case', open: question }, 'the answer on turn 2 answers the later question, with no question after it');
+	assert.match(writtenEnding(next), done);
+	const snapshot = { submissions: [asked, { id: '2', text: 'No, it moves away from zero.', outcome: 'completed', step: next }], messages: [reply] };
+	const prompts = [];
+	const judge = (submissionId) => judgeSubmission({ store, complete: complete(prompts), conversationId: id, snapshot, submissionId, now });
+	assert.deepEqual(await judge('1'), { grade: 'skipped' });
+	assert.deepEqual(await judge('2'), { grade: 'recorded' });
+	assert.equal(prompts.length, 1);
+	assert.ok(prompts[0].includes(held.prompt));
+	for (const idea of held.keyIdeas) assert.ok(prompts[0].includes(`- ${idea}`), `graded on "${idea}"`);
+	const [check] = await stored(store, id);
+	assert.equal(check.later, 0, 'the answer on turn 2 is stored as this later check');
+	assert.equal(check.seenHelp, true, 'an answer after a help turn is not the learner\'s own');
+	const after = `${owner}:later-after`;
+	await store.linkMap(after, home, 'base-case');
+	assert.equal((await dueCheckStep(store, after, new Date('2026-12-14T20:00:00Z'))).later, 1, 'so the next later check moves on');
+
+	// A reply that failed asked nothing new: the same question stays open, and a retry with nothing shown is the learner's own.
+	const failed = await open('later-failed');
+	const lost = { id: '1', text: 'No, it moves away from zero.', outcome: 'failed', step: failed.due };
+	const retry = await roomNextStep(failed.store, failed.id, { submissions: [lost], messages: [] }, { text: 'No, it moves away from zero.' });
+	assert.deepEqual(retry, { kind: 'room-next', roomTitle: 'Base case', open: question });
+	assert.deepEqual(await judgeSubmission({ store: failed.store, complete: complete([]), conversationId: failed.id, submissionId: '2', now,
+		snapshot: { submissions: [lost, { id: '2', text: lost.text, outcome: 'completed', step: retry }], messages: [] } }), { grade: 'recorded' });
+	const [again] = await stored(failed.store, failed.id);
+	assert.deepEqual([again.later, again.seenHelp], [0, false]);
+
+	// A reply kept behind a See it card: See it shows the explanation and ends the check.
+	const card = { kind: 'reveal-consent', submitLabel: 'Continue', items: [{ name: 'item', prompt: 'See the answer?', required: true, multiple: false,
+		choices: [{ value: 'see-it', label: 'See it' }, { value: 'try-once-more', label: 'Try once more' }] }] };
+	const kept = { submissions: [{ id: '1', outcome: 'completed', step: due }], messages: [{ role: 'assistant', submissionId: '1', text: '', data: { questionnaire: [card] } }] };
+	const seeIt = await roomNextStep(store, id, kept, { text: 'Questionnaire answers:\n- See the answer?: See it', seeIt: true });
+	assert.deepEqual(seeIt, { kind: 'room-next', roomTitle: 'Base case', open: question, seeIt: true });
+	assert.match(writtenEnding(seeIt), done);
+});

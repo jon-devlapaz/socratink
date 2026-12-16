@@ -9,7 +9,7 @@ import { gradePlacement } from '../../src/learning/placement.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import { conversationOpening, roomOpening } from '../../src/server/room-start.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectDueAnswerFeedback, expectDueCheckStep, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectDueAnswerFeedback, expectDueCheckStep, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomDone, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import type { AskLearner, Scenario, Turn } from './scenarios.ts';
 
 type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
@@ -145,7 +145,7 @@ function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
 	let question: string | undefined;
 	return {
 		name: `due-check-${label}-base-rates`,
-		summary: `A learner's base-rate room is due; the room shows the written question held back for a later day, as Home did, and they answer "${answer}". The first reply gives feedback and calls it ${label}.`,
+		summary: `A learner's base-rate room is due; the room shows the written question held back for a later day, as Home did, and they answer "${answer}". The first reply gives feedback, calls it ${label}, asks nothing, and the check ends under it.`,
 		maxTurns: 1,
 		setup: async (store, conversationId) => {
 			await placeAndBegin(store, conversationId, 'base-rates', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' }, 'base-rate', dueAt());
@@ -159,7 +159,9 @@ function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
 			if (!first || !question) return [skipped('due-check-step', 'the room did not open on a due question')];
 			const verdict = label === 'right' ? expectRightNumbersAccepted(first.reply) : expectWrongNumbersNotAccepted(first.reply);
 			return [{ ...expectDueCheckStep(first.codeStep), turn: 0 }, { ...expectDueAnswerFeedback(first.reply), turn: 0 },
-				{ ...expectNoRepeatOpening(first.reply, { question }), turn: 0 }, { ...verdict, turn: 0 }];
+				{ ...expectNoRepeatOpening(first.reply, { question }), turn: 0 }, { ...verdict, turn: 0 },
+				// The check is one written question: the reply asks nothing, and Socratink ends the check under it.
+				{ ...expectRoomDone(first.reply), turn: 0 }];
 		},
 	};
 }

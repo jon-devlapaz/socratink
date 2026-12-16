@@ -107,14 +107,16 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		const earlier = snapshot.submissions[asked]!;
 		const done = earlier.outcome === 'completed';
 		if (earlier.step?.kind === 'room-help') helpTurns += done ? 1 : 0;
-		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next')) {
+		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || (earlier.step?.kind === 'due-check' && earlier.step.keyIdeas))) {
 			lost += 1;
 			partial ||= Boolean(replyTo(earlier.id)?.text.trim());
 		} else break;
 	}
 	// When nothing but such turns came before it, this is still the answer to the room's opening question.
 	const afterHelpOnly = index > 0 && asked < 0;
-	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
+	// A later check that stayed open (help first, or a reply that failed): this message answers its one written question.
+	const laterOpen = submission.step?.kind === 'room-next' ? submission.step.open.later : undefined;
+	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked && laterOpen === undefined ? await findOpening(store, conversationId, home) : undefined;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
 	// A curated room asked a written question held back for this day (due-check.ts): its own key ideas are the key.
 	// Any other room asked its goal as a question (checkQuestion), so the goal is the key.
@@ -134,7 +136,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	const askerHelped = () => !askerReply || sawHelp({ text: askerReply.text, revealed: revealed(askerReply),
 		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') });
 	const stayedOpen = (helpTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
-		? { text: submission.step.open.question, seenHelp: helpTurns > 0 || partial || askerHelped() } : undefined;
+		// With no turn before it that asked (a later check's own question opened the conversation), nothing above the question helped.
+		? { text: submission.step.open.question, seenHelp: helpTurns > 0 || partial || (asked >= 0 && askerHelped()) } : undefined;
 	const question = afterHelpOnly && openingAsked ? openingAsked
 		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: due ? { text: due.question, seenHelp: false }
@@ -155,7 +158,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp,
-		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : {}) });
+		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : laterOpen !== undefined ? { later: laterOpen } : {}) });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
 		return { grade: 'failed' };

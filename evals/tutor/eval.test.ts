@@ -308,15 +308,16 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	// Help in a scripted room: one clue or a short answer, no question, no answer key. Socratink shows the open question again.
 	if (stepNote?.includes('Socratink shows it again under your reply')) return { text: 'Look at what the question gives you to start from.' };
 	if (stepNote?.includes('The learner did not try it') && !afterTool) return { text: 'Here is the idea: a model works on pieces of text that it knows.' };
+	// A later check: feedback on the one answer and no question. Socratink ends the check under the reply.
+	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: has(/99% is the base rate/)
+		? 'Not quite: 99% is how often a guide dog passes the test. The base rate is how common guide dogs are before any test.'
+		: 'Yes, that holds: it is how common guide dogs are before any test.' };
 	const scripted = stepNote !== undefined && /Socratink shows the room's next written question under your reply|Socratink ends the room under your reply/.test(stepNote);
 	if (scripted && scriptedWrong(learner) && !afterTool) return mark({ kind: 'full_answer' });
 	if (scripted && stepNote?.includes('pressed See it')) return { text: 'A model cuts text into pieces it knows.' };
 	if (scripted) return { text: scriptedWrong(learner) || has(/^About 90%/) ? 'Not quite: look at the pieces again.' : 'Yes, that holds.' };
 	if (stepNote?.includes('opened this room') && !afterTool) return { text: has(/^About 90%/) ? 'Not quite: 90% describes the test. Of 1,000 people, how many have it?'
 		: 'That holds. Now a new case: what happens with one more step?' };
-	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: has(/99% is the base rate/)
-		? 'Not quite: 99% is how often a guide dog passes the test. The base rate is how common guide dogs are before any test. Where does the problem say that?'
-		: 'Yes, that holds: it is how common the condition is before any test. In a problem with 2% of people sick, which number is it?' };
 	if (has(/like a while loop/)) return { text: 'Not quite. Say factorial(3) calls factorial(2). When factorial(2) returns, what happens to the factorial(3) call that was waiting for it?' };
 	if (afterTool && has(/idempotency key/) && has(/hint/i)) return { text: paymentHint };
 	if (has(/Quiz me with one question card/)) return { tool: 'present_question', args: paymentCard };

@@ -1,7 +1,7 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
-import { asksHelp, keptRoomStep, noAttempt, openFixedQuestion, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { asksHelp, keptRoomStep, noAttempt, openFixedQuestion, roomTitleOf, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -66,7 +66,8 @@ export async function conversationOpening(store: SkillMapStore, conversationId: 
 	if (!owner || !await store.linkedRoom(conversationId, [owner])) return undefined;
 	const first = (await options.snapshot?.(conversationId))?.submissions[0];
 	const step = first ? first.step : await dueCheckStep(store, conversationId, options.now?.());
-	if (step?.kind === 'due-check') return { move: 'due', roomTitle: step.title, ...(step.question ? { question: step.question } : {}) };
+	const due = step?.kind === 'room-help' ? step.due : step;
+	if (due?.kind === 'due-check') return { move: 'due', roomTitle: due.title, ...(due.question ? { question: due.question } : {}) };
 	const start = step?.kind === 'room-help' ? step.start : step;
 	return start?.kind === 'room-start' ? publicOpening(start) : roomOpening(store, conversationId);
 }
@@ -97,6 +98,14 @@ function leavesOpen(input: StepInput): boolean {
 	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text)));
 }
 
+/** The step for the first message of a later check. A message that is no answer (a hint request, a question of the learner's own,
+ * a bare "ok") leaves the written question open, as in a sitting: the next message answers it, and that answer is the one graded. */
+export function dueOpeningStep(due: Step, input: StepInput): Step {
+	if (due.kind !== 'due-check' || !due.question || !due.keyIdeas || !leavesOpen(input)) return due;
+	return { kind: 'room-help', roomTitle: due.title, due,
+		open: { question: due.question, keyIdeas: due.keyIdeas, ...(due.later !== undefined ? { later: due.later } : {}) } };
+}
+
 /** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
 export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput): Promise<Step | undefined> {
 	const start = await roomStartStep(store, conversationId);
@@ -110,7 +119,7 @@ export async function roomOpeningStep(store: SkillMapStore, conversationId: stri
 export async function roomNextStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
 	// A press of See it answers no question: the reply it shows explains, then asks the written question the kept reply ended on.
 	const kept = input.seeIt ? keptRoomStep(state) : undefined;
-	if (kept) return { kind: 'room-next', roomTitle: kept.roomTitle, open: openFixedQuestion(state)!, ...(kept.next ? { next: kept.next } : {}), seeIt: true };
+	if (kept) return { kind: 'room-next', roomTitle: roomTitleOf(kept), open: openFixedQuestion(state)!, ...(kept.kind !== 'due-check' && kept.next ? { next: kept.next } : {}), seeIt: true };
 	const open = openFixedQuestion(state);
 	if (!open) return undefined;
 	const owner = userIdFromConversationId(conversationId);

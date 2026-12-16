@@ -15,7 +15,9 @@ import type { Reading } from './curated-maps.ts';
  * `room-help`: the learner asked for a hint or chose how to go on while a written question (`open`) is on their screen. Code showed that question,
  *   so the tutor never wrote it: the note names it. It stays open, and Socratink shows it again under the reply. So does a message that code can tell is not an answer (room-start.ts). */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
-export type FixedQuestion = { question: string; keyIdeas: string[] };
+export type FixedQuestion = { question: string; keyIdeas: string[];
+	/** The question is a room's written check on a later day (due-check.ts): which later check of the room it is. Its grade stores this. */
+	later?: number };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
 		/** A curated room: `question` is a written question held back for a later day, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
@@ -29,7 +31,17 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
 		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
-		start?: Extract<Step, { kind: 'room-start' }> };
+		start?: Extract<Step, { kind: 'room-start' }>;
+		/** On a later check's first message: the check the screen opened on, kept for the same reason. */
+		due?: Extract<Step, { kind: 'due-check' }> };
+
+/** A step whose message answers a written question that code showed: in a room's sitting, or on its later check. */
+type Asked = Extract<Step, { kind: 'room-start' | 'room-next' }> | (Extract<Step, { kind: 'due-check' }> & { question: string; keyIdeas: string[] });
+function asked(step: Step | undefined): step is Asked {
+	return step?.kind === 'room-start' || step?.kind === 'room-next' || (step?.kind === 'due-check' && step.question !== undefined && step.keyIdeas !== undefined);
+}
+/** The room's title, whichever step names it. */
+export const roomTitleOf = (step: Asked): string => step.kind === 'due-check' ? step.title : step.roomTitle;
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -79,15 +91,16 @@ function ownMove(input: StepInput): boolean {
 }
 
 /** The written question a room step's message answered. */
-function answered(step: Extract<Step, { kind: 'room-start' | 'room-next' }>): FixedQuestion {
-	return step.kind === 'room-next' ? step.open : { question: step.question, keyIdeas: step.keyIdeas };
+function answered(step: Asked): FixedQuestion {
+	if (step.kind === 'room-next') return step.open;
+	return { question: step.question, keyIdeas: step.keyIdeas, ...(step.kind === 'due-check' && step.later !== undefined ? { later: step.later } : {}) };
 }
 
 /** The last room step, when its reply was kept behind a See it card: the learner saw none of it (run 49613693899). */
-export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-start' | 'room-next' }> | undefined {
-	const last = state.submissions.findLast(({ step }) => step?.kind === 'room-start' || step?.kind === 'room-next');
+export function keptRoomStep(state: StepState): Asked | undefined {
+	const last = state.submissions.findLast(({ step }) => asked(step));
 	const step = last?.step;
-	if (!last || last.outcome !== 'completed' || (step?.kind !== 'room-start' && step?.kind !== 'room-next')) return undefined;
+	if (!last || last.outcome !== 'completed' || !asked(step)) return undefined;
 	return showsConsentCard(state.messages.find((message) => message.role === 'assistant' && message.submissionId === last.id)) ? step : undefined;
 }
 
@@ -100,8 +113,9 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	for (const { step, outcome } of state.submissions) {
 		// Help on a room's first message, before any answer: the opening question it names is the open one.
 		if (step?.kind === 'room-help' && outcome === 'completed') open ??= step.open;
-		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
-		open = outcome !== 'completed' || step === kept ? answered(step) : step.next;
+		if (!asked(step)) continue;
+		// A later check asks one question: once its reply showed, nothing is open.
+		open = outcome !== 'completed' || step === kept ? answered(step) : step.kind === 'due-check' ? undefined : step.next;
 	}
 	return open;
 }
@@ -134,7 +148,9 @@ export function withWrittenEnding(text: string, step: Step | undefined): string 
 export function writtenEnding(step: Step | undefined): string | undefined {
 	// Help leaves the question open: the same one shows again, so the reply still ends on the one question to answer.
 	if (step?.kind === 'room-help') return step.open.question;
-	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
+	if (!asked(step)) return undefined;
+	// A later check is one written question: the reply to its answer ends it, as the last question of a sitting ends the room.
+	if (step.kind === 'due-check') return roomDoneLine;
 	return step.next?.question ?? (step.kind === 'room-next' ? roomDoneLine : undefined);
 }
 
@@ -185,8 +201,10 @@ export function stepNote(step: Step): string {
 			const shown = step.keyIdeas ? step.question : step.question.replace(/\s+/g, ' ').slice(0, 240);
 			return `${lead}Socratink showed the learner this question on their screen, outside your messages: "${shown}". `
 				+ 'The learner\'s message is their answer to that question, from memory, unless it plainly asks something else. '
-				+ (step.keyIdeas ? answerKey(step.keyIdeas) : '')
-				+ 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. '
+				+ (step.keyIdeas
+					// One written question, then the check is over: no Socratic chat opens on the one answer that is measured.
+					? `${answerKey(step.keyIdeas)}Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences. ${lastQuestion}`
+					: 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. ')
 				+ 'Do not repeat the question. Never mention this note.';
 		}
 		return lead
