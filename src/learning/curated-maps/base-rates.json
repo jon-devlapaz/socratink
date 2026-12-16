@@ -180,7 +180,7 @@
       "lesson": "Percentages are easier as counts. Picture 1,000 people. If 2% have a disease, that is 20 people, and a test that catches 90% of them finds 18. If it flags 10% of the other 980, that is 98 false alarms, so 116 people test positive and only 18 of them are sick.",
       "checks": [
         {
-          "prompt": "Out of 1,000 people, 2% have a disease. A test catches 90% of them and flags 10% of the rest. How many people test positive in total?",
+          "prompt": "Out of 1,000 people, 2% have a disease. A test catches 90% of them and flags 10% of the rest. How many true positives are there, how many false positives, and how many people test positive in total?",
           "keyIdeas": [
             "18 true positives",
             "98 false positives",
@@ -195,7 +195,7 @@
           ]
         },
         {
-          "prompt": "Out of 1,000 emails, 30% are spam. A filter catches 90% of spam and flags 5% of the rest. How many emails get flagged, and how many of those are spam?",
+          "prompt": "Out of 1,000 emails, 30% are spam. A filter catches 90% of spam and flags 5% of the rest. How many spam emails get flagged, how many good emails get flagged, and how many in total?",
           "keyIdeas": [
             "270 spam emails flagged",
             "35 good emails flagged",
@@ -215,7 +215,7 @@
       "room": "updating",
       "checks": [
         {
-          "prompt": "1 in 100 people has a disease. A test is positive for 90% of people who have it and for 10% of people who do not. Your test is positive. Roughly what is the chance you have it?",
+          "prompt": "1 in 100 people has a disease. A test is positive for 90% of people who have it and for 10% of people who do not. Your test is positive. Roughly what is the chance you have it, and which counts did you use to get it?",
           "keyIdeas": [
             "per 1,000: about 9 true positives and 99 false positives",
             "about 8%, far below 90%"
@@ -229,7 +229,7 @@
           ]
         },
         {
-          "prompt": "2 in 100 people have a condition. A test is positive for 80% of those who have it and for 10% of those who do not. Your test is positive. Roughly what is the chance you have it?",
+          "prompt": "2 in 100 people have a condition. A test is positive for 80% of those who have it and for 10% of those who do not. Your test is positive. Roughly what is the chance you have it, and which counts did you use to get it?",
           "keyIdeas": [
             "per 1,000: 16 true positives and 98 false positives",
             "about 14%"
@@ -303,7 +303,7 @@
           ]
         },
         {
-          "prompt": "A test flags 5% of healthy people and catches every sick person. In a group where 1 in 1,000 is sick, roughly what share of positives are real?",
+          "prompt": "A test flags 5% of healthy people and catches every sick person. In a group where 1 in 1,000 is sick, roughly what share of positives are real, and which counts did you use to get it?",
           "keyIdeas": [
             "per 1,000: 1 true positive and about 50 false positives",
             "about 2%"
@@ -322,7 +322,7 @@
           ]
         },
         {
-          "prompt": "A friend says a new airport scanner flags 99% of weapons, so anyone it flags is probably armed. What would you ask first, and why?",
+          "prompt": "A friend says a new airport scanner flags 99% of weapons, so anyone it flags is probably armed. What two things would you ask, and why?",
           "keyIdeas": [
             "how rare weapons are among passengers",
             "how often it flags people who are not armed"

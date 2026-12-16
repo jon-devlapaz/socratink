@@ -142,7 +142,7 @@
           ]
         },
         {
-          "prompt": "A model has a token for “play” and a token for “ing”, but no token for the whole word “replaying”. How can it still read “replaying”?",
+          "prompt": "A model has a token for “play” and a token for “ing”, but no token for the whole word “replaying”. How can it still read “replaying”, and would this work for any word?",
           "keyIdeas": [
             "it cuts the word into smaller pieces that it does know, such as “re”, “play” and “ing”",
             "any word can be built from pieces, so no word is unreadable"
@@ -170,7 +170,7 @@
       "lesson": "A language model does one job: given the text so far, it gives odds for the token that comes next. Every token it knows gets a number, its chance, and the numbers add to 100%. After “The sky is”, the token “blue” gets high odds and “spoon” gets odds near zero.",
       "checks": [
         {
-          "prompt": "A language model reads “I drink my coffee with milk and”. What does the model give back at this point?",
+          "prompt": "A language model reads “I drink my coffee with milk and”. What does the model give back at this point, and which token would get high odds and which low odds?",
           "keyIdeas": [
             "odds for every possible next token, not one fixed word",
             "a fitting token such as “sugar” gets high odds, and unfitting tokens get low odds"
@@ -186,8 +186,7 @@
         {
           "prompt": "A model gives the token “bat” high odds after “The cricketer swung his” and low odds after “The cook cracked an”. What decides the odds that a token gets?",
           "keyIdeas": [
-            "the text that comes before it",
-            "the same token gets different odds after different text"
+            "the text that comes before it"
           ]
         },
         {
@@ -226,7 +225,7 @@
           ]
         },
         {
-          "prompt": "With learned word lists, you can take the list for “king”, subtract “man”, add “woman”, and land near “queen”. What does this show about what the numbers hold?",
+          "prompt": "With learned word lists, you can take the list for “king”, subtract “man”, add “woman”, and land near “queen”. What does this show about what the numbers hold, and where did that relation come from?",
           "keyIdeas": [
             "directions in the numbers hold relations between words, such as male to female",
             "the relation was learned from text; nobody entered it"
@@ -263,8 +262,7 @@
         {
           "prompt": "“Dog bites man” and “Man bites dog” hold the same three words. Attention by itself treats a text as an unordered set of tokens. What is added to each token so that the model can tell these two sentences apart?",
           "keyIdeas": [
-            "a tag for its position in the text",
-            "with the position, the model knows which word came first"
+            "a tag for its position in the text"
           ]
         }
       ]
@@ -282,7 +280,7 @@
           ]
         },
         {
-          "prompt": "Training a language model needs no person to mark each example right or wrong. Where does the right answer for each example come from?",
+          "prompt": "Training a language model needs no person to mark each example right or wrong. Where does the right answer for each example come from, and what does that make possible?",
           "keyIdeas": [
             "from the text itself: the next token is already there",
             "so any large body of text can be used for training"
@@ -380,7 +378,7 @@
       "lesson": "You can now follow a reply from end to end. The prompt is cut into tokens, attention reads them together, and the model gives odds for the next token. It picks one, adds it, and repeats. At no point does it look a fact up or check one.",
       "checks": [
         {
-          "prompt": "A user types “Who wrote the novel Middlemarch?” and a chat model replies “George Eliot wrote Middlemarch.” Describe what the model did to produce this reply, from the typed text to the last word.",
+          "prompt": "A user types “Who wrote the novel Middlemarch?” and a chat model replies “George Eliot wrote Middlemarch.” Describe what the model did to produce this reply, from the typed text to the last word, and say why that name came out.",
           "keyIdeas": [
             "the text is cut into tokens, and attention over the whole prompt gives odds for the next token",
             "a token is picked and added, and this repeats until a stop token",

@@ -136,8 +136,7 @@
         {
           "prompt": "Someone says: “Stealing is wrong because it is against the rules.” Rewrite this as a reason a person who judges by consequences could give.",
           "keyIdeas": [
-            "a reason that points to results, such as the harm to the owner or the loss of trust",
-            "it must not rest on the rule itself"
+            "a reason that points to results, such as the harm to the owner or the loss of trust"
           ]
         }
       ]
@@ -204,7 +203,7 @@
           ]
         },
         {
-          "prompt": "Give one reason it is hard to put a price on a human life, as cost-benefit studies try to.",
+          "prompt": "Give two reasons it is hard to put a price on a human life, as cost-benefit studies try to.",
           "keyIdeas": [
             "some values may not be comparable on one scale",
             "it treats people as numbers to be traded off"
@@ -219,7 +218,7 @@
           ]
         },
         {
-          "prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give one reason the numbers may mislead.",
+          "prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give two reasons the numbers may mislead.",
           "keyIdeas": [
             "what people say they would accept may not measure the pain itself",
             "some things may not have a price on the same scale at all"
@@ -301,7 +300,7 @@
           ]
         },
         {
-          "prompt": "Most people who have tried both would sooner watch a comedy show than read Hamlet tonight. Is that a problem for Mill’s test? Explain.",
+          "prompt": "Most people who have tried both would sooner watch a comedy show than read Hamlet tonight. Is that a problem for Mill’s test, and how might Mill reply?",
           "keyIdeas": [
             "yes: if judges who know both pick the lower pleasure, the test gives the wrong answer or needs another standard",
             "Mill would say they still judge the play to be of higher worth, which appeals to more than preference"
@@ -330,8 +329,7 @@
         {
           "prompt": "Does Mill’s answer fully meet the rights objection? Give one reason it might not.",
           "keyIdeas": [
-            "rights still depend on the totals",
-            "a case could arise where violating a right really maximises utility"
+            "rights still depend on the totals, so a case could arise where violating a right really maximises utility"
           ]
         },
         {
@@ -342,7 +340,7 @@
           ]
         },
         {
-          "prompt": "Mill says rights rest on utility. What would have to be true of a case for his own view to permit violating a right?",
+          "prompt": "Mill says rights rest on utility. What would have to be true of a case for his own view to permit violating a right, and what is an example of such a case?",
           "keyIdeas": [
             "the violation would have to raise total happiness even in the long run",
             "for example if it stayed secret and did no harm to trust"

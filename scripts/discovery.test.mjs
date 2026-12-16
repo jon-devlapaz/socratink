@@ -848,7 +848,7 @@ test('on a phone, long answers never push the next writing field off the screen'
 		await expect(answer).toHaveValue('');
 		await expect(answer).toBeEditable();
 	}
-	await expect(page.getByText(/How many people test positive/)).toBeVisible();
+	await expect(page.getByText(/how many people test positive in total/)).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Send answer' })).toBeInViewport({ ratio: 1 });
 	await expect(page.getByRole('button', { name: 'I don’t know yet' })).toBeInViewport({ ratio: 1 });
 });
