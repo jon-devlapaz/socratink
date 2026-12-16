@@ -52,13 +52,14 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		// Only once settled: a live reply only appends, so moving text while it streams would repeat it.
 		else if (message.role === 'assistant' && settled.has(message.submissionId)) message.text = instructionBeforeQuestion(message.text);
 	}
+	const projected = withRevealConsent(snapshot, consentRequired);
+	// After the Try once more check, which reads the tutor's own words.
 	// A scripted room: code shows the next written question, or the room's ending, under the finished reply (step.ts).
-	for (const submission of snapshot.submissions) {
+	for (const submission of projected.submissions) {
 		if (submission.outcome !== 'completed' || !submission.step) continue;
-		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
+		const reply = projected.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
 		if (reply) reply.text = withWrittenEnding(reply.text, submission.step);
 	}
-	const projected = withRevealConsent(snapshot, consentRequired);
 	withoutRestoredQuestion(projected, hintCards);
 	projected.messages = projected.messages.filter((message) => message.role === 'user'
 		|| message.text || message.reasoning || message.tools?.length || Object.keys(message.data ?? {}).length);
