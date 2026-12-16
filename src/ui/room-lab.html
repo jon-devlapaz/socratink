@@ -36,14 +36,27 @@
 			<section class="room-lab-stage" id="stage" aria-live="polite"></section>
 			<div class="gauntlet-controls">
 				<form class="gauntlet-answer" id="answer" hidden>
-					<label class="sr-only" for="message">Your answer</label>
-					<textarea id="message" rows="3" placeholder="Your answer"></textarea>
+					<label class="sr-only" for="door-answer">Your answer</label>
+					<textarea id="door-answer" rows="3" placeholder="Your answer"></textarea>
 					<div class="gauntlet-answer-row">
 						<span class="gauntlet-small room-lab-status" id="status" role="status"></span>
-						<button class="gauntlet-button" id="dont-know" type="button" hidden>I don’t know</button>
-						<button class="gauntlet-button is-primary" id="send" type="submit">Send</button>
+						<button class="gauntlet-button" id="dont-know" type="button">I don’t know</button>
+						<button class="gauntlet-button is-primary" id="hand-in" type="submit">Hand in</button>
 					</div>
 				</form>
+				<!-- The tutor's composer is the live room's own (conversation-layout.tsx): same ids and classes, so styles.css draws it. -->
+				<div class="composer-shell room-lab-composer" id="desk-composer" hidden>
+					<form id="chat">
+						<label class="sr-only" for="message">Message the tutor</label>
+						<textarea id="message" name="message" rows="2" placeholder="Your reply" autocomplete="off"></textarea>
+						<div class="composer-footer">
+							<div class="composer-send">
+								<span class="composer-hint">⌘ / Ctrl + Enter to send</span>
+								<button id="send" type="submit" aria-label="Send message"><span aria-hidden="true">↑</span></button>
+							</div>
+						</div>
+					</form>
+				</div>
 				<div class="gauntlet-row" id="next" hidden></div>
 			</div>
 			</div>

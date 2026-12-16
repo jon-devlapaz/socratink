@@ -32,15 +32,6 @@
 	color: var(--tutor-help);
 }
 
-/* A written question sits on an index card: paper, a hairline, ruled once under the words. */
-.room-lab-card {
-	padding: 1.1rem 1.25rem 1.25rem;
-	border: 1px solid var(--rule);
-	border-radius: var(--radius-card);
-	background: var(--deck-face);
-	box-shadow: 0 1px 0 var(--rule);
-}
-
 .room-lab-card-q {
 	margin: 0;
 	font: 400 clamp(1.125rem, 4.2vw, 1.3125rem) / 1.45 var(--font-serif);
@@ -67,55 +58,7 @@
 }
 
 .room-lab-log {
-	display: flex;
-	flex-direction: column;
-	gap: 1.25rem;
-}
-
-.room-lab-turn {
-	display: flex;
-	flex-direction: column;
-	gap: 0.75rem;
-}
-
-.room-lab-turn p {
-	max-width: 65ch;
-	margin: 0;
-	white-space: pre-wrap;
-	text-wrap: pretty;
-}
-
-/* The learner's words sit on a quiet wash at the right: several lines read from the left, as writing does. */
-.room-lab-turn.is-learner {
-	align-self: flex-end;
-	max-width: 85%;
-	padding: 0.625rem 0.875rem;
-	border-radius: var(--radius-card);
-	background: color-mix(in srgb, var(--ink) 5%, transparent);
-}
-
-/* A new turn arrives once: a short rise out of nothing (ease-out, 220ms). Cards follow their words by a beat. */
-.room-lab-turn[data-new] > * {
-	animation: room-lab-arrive 220ms var(--ease-out) backwards;
-}
-
-.room-lab-turn[data-new] > :nth-child(2) {
-	animation-delay: 50ms;
-}
-
-.room-lab-turn[data-new] > :nth-child(3) {
-	animation-delay: 90ms;
-}
-
-.room-lab-turn[data-new] > :nth-child(n + 4) {
-	animation-delay: 120ms;
-}
-
-@keyframes room-lab-arrive {
-	from {
-		opacity: 0;
-		transform: translateY(6px);
-	}
+	display: block;
 }
 
 /* A gap that gets worked is rare: the count line turns to ink for a moment, then rests. */
@@ -128,28 +71,6 @@
 	from {
 		color: var(--ink);
 	}
-}
-
-.room-lab-example {
-	padding: 0.9rem 1.1rem;
-	border: 1px dashed var(--rule);
-	border-radius: var(--radius-card);
-}
-
-.room-lab-example-label {
-	color: var(--tutor-help);
-	font-size: 0.75rem;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-}
-
-.room-lab-example-title {
-	font-weight: 600;
-}
-
-.room-lab-example ol {
-	margin: 0.4rem 0 0;
-	padding-left: 1.2rem;
 }
 
 .room-lab-status {
@@ -176,16 +97,6 @@
 		animation: none;
 	}
 
-	/* Reduced motion keeps the fade and drops the rise. */
-	.room-lab-turn[data-new] > * {
-		animation-name: room-lab-fade;
-	}
-}
-
-@keyframes room-lab-fade {
-	from {
-		opacity: 0;
-	}
 }
 
 /* The door stands in the middle of the page; a session with the tutor rests on the composer, as a conversation does. */
@@ -193,21 +104,8 @@
 	justify-content: center;
 }
 
-/* The main composer styles #message too (styles.css): its bottom fade and its inset do not belong on this box. */
-.room-lab .gauntlet-answer textarea#message {
-	min-height: 5.5rem;
-	padding: 0.75rem 0.875rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
-	background: var(--paper);
-	-webkit-mask-image: none;
-	mask-image: none;
-	transition:
-		border-color 150ms ease,
-		opacity 150ms ease;
-}
-
-.room-lab .gauntlet-answer textarea#message:focus-visible {
-	border-color: color-mix(in srgb, var(--ink) 60%, transparent);
+.room-lab .gauntlet-answer textarea {
+	transition: opacity 150ms ease;
 }
 
 .room-lab-reset {
@@ -222,10 +120,6 @@
 	outline: 2px solid var(--ink);
 	outline-offset: 2px;
 	border-radius: var(--radius-sm);
-}
-
-.room-lab-code {
-	font: 0.9375em/1 var(--font-mono);
 }
 
 /* ---- Three places. The threshold is a still statement. The paper is a test: one sheet, formal, no talk.
@@ -310,7 +204,7 @@
 }
 
 /* The answer is written on ruled lines, in the serif, as on an exam sheet. The lines darken while writing. */
-.room-lab[data-mode='paper'] .gauntlet-answer textarea#message {
+.room-lab[data-mode='paper'] .gauntlet-answer textarea {
 	--line: color-mix(in srgb, var(--ink) 14%, transparent);
 	min-height: 7rem;
 	padding: 0 0.125rem;
@@ -320,7 +214,7 @@
 	font: 400 1.0625rem/1.75rem var(--font-serif);
 }
 
-.room-lab[data-mode='paper'] .gauntlet-answer textarea#message:focus-visible {
+.room-lab[data-mode='paper'] .gauntlet-answer textarea:focus-visible {
 	--line: color-mix(in srgb, var(--ink) 34%, transparent);
 }
 
@@ -358,11 +252,8 @@
 	letter-spacing: 0.08em;
 }
 
-/* The desk: the tutor's words are spoken in the serif; the learner's stay in the sans, on their wash. */
-.room-lab[data-mode='desk'] .room-lab-turn.is-tutor > p {
-	font: 400 1.125rem/1.6 var(--font-serif);
-}
-
+/* The desk is the live room's conversation: its turns, its question card and its composer, drawn by transcript.css
+   and styles.css. Only the gap count above it is the lab's own. */
 .room-lab[data-mode='desk'] .room-lab-gaps {
 	display: flex;
 	flex-wrap: wrap;
@@ -370,14 +261,28 @@
 	gap: 0.625rem;
 }
 
-/* On the desk a question card is the tutor's own note: an ochre hairline, not the test's ink. */
-.room-lab[data-mode='desk'] .room-lab-card {
-	border-color: color-mix(in srgb, var(--tutor-help) 35%, transparent);
-	box-shadow: 0 1px 0 color-mix(in srgb, var(--tutor-help) 25%, transparent);
+/* The live room sets this inset on its own layout (styles.css); the lab's desk takes the same value. */
+.room-lab[data-mode='desk'] {
+	--conversation-text-inset: 1.25rem;
+}
+
+.room-lab[data-mode='desk'] .room-lab-log > .turn {
+	padding-inline: var(--conversation-text-inset);
+}
+
+
+
+.room-lab-composer {
+	width: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.room-lab-stage[data-in] .room-lab-stamp {
 		animation: none;
 	}
+}
+
+/* The live room shows one turn at a time; the lab keeps the session in view, so the active turn keeps the turn gap. */
+.room-lab[data-mode='desk'] .room-lab-log > .turn + #active-turn {
+	margin-top: 0.6rem;
 }

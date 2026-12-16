@@ -76,7 +76,7 @@ async function lab(t, { width, height }) {
 	return { page, sent, shot, fits };
 }
 
-const answer = async (page, words) => { await page.locator('#message').fill(words); await page.locator('#send').click(); };
+const answer = async (page, words) => { const box = page.locator('#door-answer:visible, #message:visible'); await box.fill(words); await page.locator('#hand-in:visible, #send:visible').click(); };
 
 test('a miss at the door sends the learner to the tutor and shuts the door for the day; the next day asks new questions and a pass opens the room', async (t) => {
 	for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
@@ -91,7 +91,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await fits();
 		await answer(page, 'the first one');
 		await expect(page.locator('.room-lab-card-q')).toHaveText(today[1].prompt);
-		assert.equal(await page.locator('.room-lab-turn').count(), 0, 'no teaching at the door');
+		assert.equal(await page.locator('#stage .turn').count(), 0, 'no teaching at the door');
 		await page.getByRole('button', { name: 'I don’t know' }).click();
 
 		await expect(page.locator('#stage')).toContainText('Not through today.');
@@ -100,16 +100,18 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await shot('door-missed');
 		await fits();
 		await page.getByRole('button', { name: 'Go to the tutor' }).click();
-		await expect(page.locator('.room-lab-turn.is-tutor')).toContainText('You wrote "the first one"');
-		await expect(page.locator('.room-lab-example')).toContainText('Two reasons not to steal');
-		await expect(page.locator('.room-lab-turn .room-lab-card-q')).toContainText('A doctor lies to calm a patient');
+		await expect(page.locator('#stage .turn.assistant')).toContainText('You wrote "the first one"');
+		await expect(page.locator('#stage .turn.assistant ol')).toContainText('judges the act');
+		// As in the live room, the closing question alone sits on the card; its lead-in stays plain above it.
+		await expect(page.locator('#active-turn .turn.assistant')).toContainText('A doctor lies to calm a patient');
+		await expect(page.locator('#active-turn .turn-question')).toHaveText('Which speaker would allow it, and what do they look at?');
 		await expect(page.locator('.room-lab-gaps')).toContainText('4 gaps from the door · 0 worked');
 		await shot('tutor-opens');
 		await fits();
 		await answer(page, 'The second, because it looks at the results for the patient.');
-		await expect(page.locator('.room-lab-turn.is-tutor').last()).toContainText('You said it yourself');
-		await expect(page.locator('.room-lab-turn.is-tutor').last().locator('code')).toHaveText('judge(results)');
-		await expect(page.locator('.room-lab-turn.is-tutor').last()).not.toContainText('`');
+		await expect(page.locator('#stage .turn.assistant').last()).toContainText('You said it yourself');
+		await expect(page.locator('#stage .turn.assistant').last().locator('code')).toHaveText('judge(results)');
+		await expect(page.locator('#stage .turn.assistant').last()).not.toContainText('`');
 		await expect(page.locator('.room-lab-gaps')).toContainText('1 worked');
 		await shot('tutor-gap-worked');
 		for (const check of tomorrow) assert.ok(!sent.some((body) => body.includes(check.prompt)), 'tomorrow\'s questions have not reached the page');
@@ -119,7 +121,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await expect(page.locator('#stage')).toContainText('Not through today.');
 		assert.equal(await page.getByRole('button', { name: 'Step up to the door' }).count(), 0);
 		await page.getByRole('button', { name: 'Back to the tutor' }).click();
-		await expect(page.locator('.room-lab-turn.is-learner')).toContainText('it looks at the results');
+		await expect(page.locator('#stage .turn.you')).toContainText('it looks at the results');
 
 		// The next day: a new try on the other questions; showing every idea opens the room.
 		await page.goto(`${origin}/room-lab.html?day=2026-12-17`);

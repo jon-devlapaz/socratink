@@ -3,9 +3,12 @@ import { doorOpen } from '../learning/room-lab-day.ts';
 import type { DoorGrade, Gap, TeachCard, TeachReply } from '../learning/room-lab.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
+import { tutorTurn } from './room-lab-turn.tsx';
 import { readOrCreateSession } from './session.ts';
 import { offerTutorPick, tutorField } from './tutor-pick.ts';
 import { watchSystemAppearance } from './theme.ts';
+import './transcript.css';
+import './chat-markdown.css';
 import './room-lab.css';
 
 /** The room lab page (src/learning/room-lab.ts): a door test, then a tutor for what the door did not see, then
@@ -42,9 +45,11 @@ async function start() {
 	const key = `socratink-room-lab-${mapId}-${roomId}-${user.userId}`;
 	const path = `${appConfig.chatAgentPath}/${encodeURIComponent(`${user.userId}:room-lab`)}/room-lab`;
 	const stage = $('stage');
-	const form = $<HTMLFormElement>('answer');
-	const input = $<HTMLTextAreaElement>('message');
-	const send = $<HTMLButtonElement>('send');
+	// Two places to write: the test paper's ruled answer, and the tutor's composer (the live room's own).
+	const paper = { form: $<HTMLFormElement>('answer'), shell: $('answer'), input: $<HTMLTextAreaElement>('door-answer'), send: $<HTMLButtonElement>('hand-in') };
+	const desk = { form: $<HTMLFormElement>('chat'), shell: $('desk-composer'), input: $<HTMLTextAreaElement>('message'), send: $<HTMLButtonElement>('send') };
+	let mode: 'threshold' | 'paper' | 'desk' = 'threshold';
+	const writing = () => mode === 'desk' ? desk : paper;
 	const dontKnow = $<HTMLButtonElement>('dont-know');
 	const status = $('status');
 	let state: State = { tries: [] };
@@ -65,7 +70,9 @@ async function start() {
 		stage.setAttribute('data-in', '');
 	};
 	const compose = (on: boolean, options: { placeholder?: string; dontKnow?: boolean } = {}) => {
-		form.hidden = !on;
+		const { shell, input } = writing();
+		paper.shell.hidden = desk.shell.hidden = true;
+		shell.hidden = !on;
 		dontKnow.hidden = !options.dontKnow;
 		input.placeholder = options.placeholder ?? 'Your answer';
 		status.textContent = '';
@@ -82,10 +89,10 @@ async function start() {
 		node.addEventListener('click', onClick);
 		return node;
 	};
-	const lock = (locked: boolean) => { busy = locked; input.readOnly = locked; send.disabled = locked; dontKnow.disabled = locked; };
+	const lock = (locked: boolean) => { busy = locked; for (const { input, send } of [paper, desk]) { input.readOnly = locked; send.disabled = locked; } dontKnow.disabled = locked; };
 	const setState = (word: string, tone: 'door' | 'teach' | 'open' | 'shut') => { $('room-state').textContent = word; $('room-state').dataset.tone = tone; };
 	/** The page is three places: the threshold (before and after a test), the test paper, and the tutor's desk. */
-	const setMode = (mode: 'threshold' | 'paper' | 'desk') => { requireElement<HTMLElement>('main').dataset.mode = mode; send.textContent = mode === 'paper' ? 'Hand in' : 'Send'; };
+	const setMode = (next: typeof mode) => { mode = next; requireElement<HTMLElement>('main').dataset.mode = next; };
 	const pips = (className: string, total: number, filled: number, label: string) => {
 		const row = el('span', `room-lab-pips ${className}`);
 		row.setAttribute('role', 'img');
@@ -166,27 +173,18 @@ async function start() {
 		next(button(teach.turns.length === 0 ? 'Go to the tutor' : done ? 'Read the session again' : 'Back to the tutor', true, () => void teachView(last)));
 	}
 
-	function questionCard(text: string) {
-		const card = el('div', 'room-lab-card');
-		card.append(el('p', 'room-lab-card-q', text));
-		return card;
-	}
-	function turnNode(turn: Turn) {
-		const node = el('div', `room-lab-turn is-${turn.who}`);
-		// The tutor is told to write plain text, but still marks code with backticks: show those words as code, not as marks.
-		if (turn.text) node.append(...turn.text.split(/\n{2,}/).map((part) => {
-			const line = el('p', '');
-			line.append(...part.split(/`([^`\n]+)`/).map((piece, at) => at % 2 ? el('code', 'room-lab-code', piece) : piece));
-			return line;
-		}));
-		for (const card of turn.cards ?? []) {
-			if (card.kind === 'question') { node.append(questionCard(card.text)); continue; }
-			const example = el('div', 'room-lab-example');
-			const steps = el('ol', '');
-			steps.append(...card.steps.map((step) => el('li', '', step)));
-			example.append(el('p', 'room-lab-example-label', 'Worked example'), el('p', 'room-lab-example-title', card.title), steps);
-			node.append(example);
-		}
+	/** A tutor turn as the live room writes one: its words, a worked example as a numbered list, and its question last,
+	 * where the room's Markdown sets it on the question card. */
+	const tutorWords = (turn: Turn) => {
+		const cards = turn.cards ?? [];
+		const examples = cards.flatMap((card) => card.kind === 'question' ? [] : [`**Worked example: ${card.title}**\n\n${card.steps.map((step, at) => `${at + 1}. ${step}`).join('\n')}`]);
+		const questions = cards.flatMap((card) => card.kind === 'question' ? [card.text] : []);
+		return [turn.text, ...examples, ...questions].filter(Boolean).join('\n\n');
+	};
+	function turnNode(turn: Turn, active: boolean, dealt: boolean) {
+		if (turn.who === 'tutor') return tutorTurn(tutorWords(turn), active, dealt);
+		const node = el('div', 'turn you');
+		node.append(el('p', '', turn.text));
 		return node;
 	}
 
@@ -204,11 +202,15 @@ async function start() {
 			gaps.replaceChildren(pips('is-help', last.gaps.length, teach.worked.length, `${teach.worked.length} of ${last.gaps.length} gaps worked`),
 				el('span', '', left === 0 ? `All ${last.gaps.length} gaps worked today. This does not open the door: tomorrow's test does.`
 					: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the door · ${teach.worked.length} worked. Nothing here is graded.`));
-			// Only a turn that is new since the last paint arrives; a repaint of old turns stays still.
-			log.replaceChildren(...teach.turns.map((turn, at) => { const node = turnNode(turn); if (at >= painted) node.dataset.new = ''; return node; }));
+			// The last tutor turn is the active one, as in the live room: its question sits on the card (#active-turn).
+			const lastTutor = teach.turns.at(-1)?.who === 'tutor' ? teach.turns.length - 1 : -1;
+			const active = el('div', '');
+			active.id = 'active-turn';
+			if (lastTutor >= 0) active.append(turnNode(teach.turns[lastTutor]!, true, lastTutor >= painted));
+			log.replaceChildren(...teach.turns.filter((_, at) => at !== lastTutor).map((turn) => turnNode(turn, false, false)), ...(lastTutor >= 0 ? [active] : []));
 			if (teach.worked.length > shownWorked) { gaps.removeAttribute('data-bump'); void gaps.offsetWidth; gaps.dataset.bump = ''; }
 			// A tutor reply is read from its first line, so it scrolls to its start; the learner's own words to their end.
-			log.lastElementChild?.scrollIntoView({ block: teach.turns.length > painted && teach.turns.at(-1)?.who === 'tutor' ? 'start' : 'end' });
+			log.lastElementChild?.scrollIntoView({ block: lastTutor >= painted ? 'start' : 'end' });
 			painted = teach.turns.length;
 			shownWorked = teach.worked.length;
 		};
@@ -216,15 +218,19 @@ async function start() {
 		paint();
 		const ask = async () => {
 			lock(true);
-			const waiting = el('p', 'gauntlet-small gauntlet-checking', 'The tutor is thinking…');
+			const waiting = el('div', 'turn pending gauntlet-checking');
+			waiting.setAttribute('role', 'status');
+			const label = el('p', 'thinking-label', 'Thinking');
+			label.prepend(el('span', 'thinking-dots', '•••'));
+			waiting.append(label);
 			log.append(waiting);
 			waiting.scrollIntoView({ block: 'end' });
 			const reply = await call<{ reply?: TeachReply }>({ action: 'teach', gaps: last.gaps, worked: teach.worked,
 				turns: teach.turns.map((turn) => ({ who: turn.who, text: turnText(turn) })) });
 			lock(false);
 			if (!reply?.reply) {
-				waiting.classList.remove('gauntlet-checking');
-				waiting.textContent = 'The tutor could not reply.';
+				waiting.className = 'turn error';
+				waiting.replaceChildren(el('p', '', 'The tutor could not reply.'));
 				return next(button('Try again', true, () => { next(); void ask(); }));
 			}
 			teach.turns.push({ who: 'tutor', text: reply.reply.text, cards: reply.reply.cards });
@@ -239,7 +245,7 @@ async function start() {
 			teach.turns.push({ who: 'learner', text });
 			save();
 			paint();
-			compose(false);
+			desk.input.value = '';
 			await ask();
 		};
 		if (teach.turns.at(-1)?.who === 'tutor') compose(true, { placeholder: 'Your reply' });
@@ -251,11 +257,14 @@ async function start() {
 		lock(true);
 		await onSend(text).finally(() => lock(false));
 	};
-	form.addEventListener('submit', (event) => { event.preventDefault(); void submit(input.value.trim()); });
+	for (const { form, input } of [paper, desk]) {
+		form.addEventListener('submit', (event) => { event.preventDefault(); void submit(input.value.trim()); });
+		// As in the live room: Enter starts a new line, and ⌘ or Ctrl with Enter sends.
+		input.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
+		});
+	}
 	dontKnow.addEventListener('click', () => void submit(undefined));
-	input.addEventListener('keydown', (event) => {
-		if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
-	});
 	$('reset').addEventListener('click', () => { state = { tries: [] }; save(); void open(); });
 
 	async function open() {
