@@ -1,0 +1,144 @@
+@import './gauntlet.css';
+
+/* The room lab: a door (test) and a tutor (teach) for one room. Paper, ink, one column. Ochre marks help. */
+.room-lab {
+	max-width: 40rem;
+}
+
+.room-lab-stage {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: 0.75rem;
+	padding-top: 2rem;
+}
+
+.room-lab-stage[data-in] {
+	animation: gauntlet-in 200ms var(--ease-out);
+}
+
+.room-lab-state {
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+/* Through the door is ink, not moss: moss is a cleared room, and the gauntlet clears it. */
+.room-lab-state[data-tone='open'] {
+	color: var(--ink);
+}
+
+.room-lab-state[data-tone='teach'] {
+	color: var(--tutor-help);
+}
+
+/* A written question sits on an index card: paper, a hairline, ruled once under the words. */
+.room-lab-card {
+	padding: 1.1rem 1.25rem 1.25rem;
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-card);
+	background: var(--deck-face);
+	box-shadow: 0 1px 0 var(--rule);
+}
+
+.room-lab-card-q {
+	margin: 0;
+	font: 400 clamp(1.125rem, 4.2vw, 1.3125rem) / 1.45 var(--font-serif);
+	text-wrap: pretty;
+}
+
+.room-lab-missed {
+	margin: 0;
+	padding-left: 1.1rem;
+	font: 400 1rem/1.5 var(--font-serif);
+}
+
+.room-lab-missed li + li {
+	margin-top: 0.5rem;
+}
+
+.room-lab-gaps {
+	margin: 0;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--rule);
+	color: var(--muted);
+	font-size: 0.8125rem;
+}
+
+.room-lab-log {
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+}
+
+.room-lab-turn {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.room-lab-turn p {
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+.room-lab-turn.is-learner {
+	align-self: flex-end;
+	max-width: 85%;
+	text-align: right;
+}
+
+.room-lab-example {
+	padding: 0.9rem 1.1rem;
+	border: 1px dashed var(--rule);
+	border-radius: var(--radius-card);
+}
+
+.room-lab-example-label {
+	color: var(--tutor-help);
+	font-size: 0.75rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.room-lab-example-title {
+	font-weight: 600;
+}
+
+.room-lab-example ol {
+	margin: 0.4rem 0 0;
+	padding-left: 1.2rem;
+}
+
+.room-lab-status {
+	margin: 0 auto 0 0;
+}
+
+.room-lab-foot {
+	margin: 0;
+}
+
+.room-lab-reset {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.room-lab-stage[data-in] {
+		animation: none;
+	}
+}
+
+/* The door stands in the middle of the page; a session with the tutor rests on the composer, as a conversation does. */
+.room-lab-stage:not(:has(.room-lab-log)) {
+	justify-content: center;
+}
+
+.room-lab .gauntlet-answer textarea {
+	border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+		<meta name="theme-color" id="theme-color" content="#fffcf0" />
+		<meta name="robots" content="noindex" />
+		<script>
+			(function () {
+				var stored = null;
+				try { stored = localStorage.getItem('%SOCRATINK_THEME_STORAGE_KEY%'); } catch {}
+				var dark = stored === 'dark' ||
+					(stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+				if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = stored;
+				document.getElementById('theme-color').setAttribute('content', dark ? '#100f0f' : '#fffcf0');
+			})();
+		</script>
+		<title>Room · Socratink</title>
+		<link
+			rel="icon"
+			type="image/svg+xml"
+			href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23050505'/%3E%3C/svg%3E"
+		/>
+	</head>
+</html>
+	<body class="gauntlet-page room-lab-page">
+		<main class="gauntlet room-lab">
+			<header class="gauntlet-head">
+				<a class="brand-lockup" href="/"><span class="brand-mark" aria-hidden="true"></span><img class="brand-name" id="wordmark" alt="" /><span class="sr-only">Socratink home</span></a>
+				<span class="gauntlet-head-end">
+					<span class="gauntlet-quiet" id="room-title"></span>
+					<span class="room-lab-state" id="room-state"></span>
+				</span>
+			</header>
+			<section class="room-lab-stage" id="stage" aria-live="polite"></section>
+			<div class="gauntlet-controls">
+				<form class="gauntlet-answer" id="answer" hidden>
+					<label class="sr-only" for="message">Your answer</label>
+					<textarea id="message" rows="3" placeholder="Your answer"></textarea>
+					<div class="gauntlet-answer-row">
+						<span class="gauntlet-small room-lab-status" id="status" role="status"></span>
+						<button class="gauntlet-button" id="dont-know" type="button" hidden>I don’t know</button>
+						<button class="gauntlet-button is-primary" id="send" type="submit">Send</button>
+					</div>
+				</form>
+				<div class="gauntlet-row" id="next" hidden></div>
+			</div>
+			<footer class="room-lab-foot gauntlet-small">A prototype room. Nothing here changes your map. <button class="room-lab-reset" id="reset" type="button">Start this room over</button></footer>
+		</main>
+		<script type="module" src="/room-lab-page.ts"></script>
+	</body>
+</html>

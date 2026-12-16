@@ -65,6 +65,9 @@ export function curatedLibrary(): LibraryEntry[] {
 		questions: map.rooms.slice(0, placementRooms).map((room) => ({ roomId: room.id, prompt: checks.get(room.id)![0]!.prompt })) }));
 }
 
+/** One curated map by its id, such as `utilitarianism`. */
+export const curatedById = (id: string): Curated | undefined => curated.find((entry) => entry.id === id);
+
 /** The curated map a home conversation id names (placement-view.ts), if it is one. */
 export function curatedAtHome(conversationId: string): Curated | undefined {
 	const topic = curatedHomeTopic(conversationId);

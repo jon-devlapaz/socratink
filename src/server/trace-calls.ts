@@ -6,7 +6,7 @@ import { reportFailure } from './logging.ts';
 import type { TraceEvent, TraceStore } from './trace-store.ts';
 
 /** Where a model call belongs: its learner turn when there is one, and what it was for. */
-export type CallScope = { store: TraceStore; conversationId: string; submissionId?: string; operation: 'tutor' | 'skill_map' | 'placement' | 'gauntlet' };
+export type CallScope = { store: TraceStore; conversationId: string; submissionId?: string; operation: 'tutor' | 'skill_map' | 'placement' | 'gauntlet' | 'room_lab' };
 
 /** Writes the start row of one model call and returns what writes its end row. Both writes are awaited,
  * so a function that stops cannot drop a finished call; a write that fails is reported and never fails
