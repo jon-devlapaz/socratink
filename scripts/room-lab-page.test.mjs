@@ -37,7 +37,7 @@ function model() {
 	const converse = async (context) => {
 		const said = context.messages[0].content;
 		const results = context.messages.filter((message) => message.role === 'toolResult').length;
-		if (results > 0) return { content: [{ type: 'text', text: 'Yes. You said it yourself: it is the results that count for that speaker.' }] };
+		if (results > 0) return { content: [{ type: 'text', text: 'Yes. You said it yourself: it is the results that count for that speaker. Call it `judge(results)`.' }] };
 		if (/Learner: .*results/s.test(said)) return { content: [{ type: 'toolCall', id: 'm', name: 'mark_gap_worked', arguments: { gap: 1, evidence: 'it looks at the results' } }] };
 		return { content: [{ type: 'text', text: 'You wrote "the first one". That speaker calls the act wrong whatever follows.' },
 			{ type: 'toolCall', id: 'e', name: 'show_worked_example', arguments: { title: 'Two reasons not to steal', steps: ['"It is against the rules" judges the act.', '"The owner is harmed" judges what follows.'] } },
@@ -108,6 +108,8 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await fits();
 		await answer(page, 'The second, because it looks at the results for the patient.');
 		await expect(page.locator('.room-lab-turn.is-tutor').last()).toContainText('You said it yourself');
+		await expect(page.locator('.room-lab-turn.is-tutor').last().locator('code')).toHaveText('judge(results)');
+		await expect(page.locator('.room-lab-turn.is-tutor').last()).not.toContainText('`');
 		await expect(page.locator('.room-lab-gaps')).toContainText('1 worked');
 		await shot('tutor-gap-worked');
 		for (const check of tomorrow) assert.ok(!sent.some((body) => body.includes(check.prompt)), 'tomorrow\'s questions have not reached the page');

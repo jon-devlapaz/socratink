@@ -156,7 +156,12 @@ async function start() {
 	}
 	function turnNode(turn: Turn) {
 		const node = el('div', `room-lab-turn is-${turn.who}`);
-		if (turn.text) node.append(...turn.text.split(/\n{2,}/).map((part) => el('p', '', part)));
+		// The tutor is told to write plain text, but still marks code with backticks: show those words as code, not as marks.
+		if (turn.text) node.append(...turn.text.split(/\n{2,}/).map((part) => {
+			const line = el('p', '');
+			line.append(...part.split(/`([^`\n]+)`/).map((piece, at) => at % 2 ? el('code', 'room-lab-code', piece) : piece));
+			return line;
+		}));
 		for (const card of turn.cards ?? []) {
 			if (card.kind === 'question') { node.append(questionCard(card.text)); continue; }
 			const example = el('div', 'room-lab-example');
