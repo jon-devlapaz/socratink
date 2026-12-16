@@ -3,8 +3,9 @@
 // Jev may only withhold credit (veto) or escalate; it never grants credit, so the decision scored is
 // "grader AND Jev", compared with "grader alone", against blind labels.
 //
-//   node evals/tutor/key-idea-jev.ts [--set evals/key-idea-jev/dry-set.json]   free: prints the plan, calls nothing
+//   node evals/tutor/key-idea-jev.ts [--set <file>] [--designs D1,D4,D8]   free: prints the plan, calls nothing
 //   TYPESAFE_API_KEY=... node evals/tutor/key-idea-jev.ts --live [--repeats 3]  paid: only through tutor-eval.yml
+// The defaults are the current step of the experiment: the Fable dev set and the three designs amendment 1 carried.
 //
 // A Choice is asked `repeats` times in each option order (Jev leans to the first option); a Noul has no
 // order, so it is asked `repeats` times. Writes .cache/tutor-eval/key-idea-jev-<time>.json. Any failed call exits 2.
@@ -13,7 +14,9 @@ import { parseArgs } from 'node:util';
 
 type Question = { prompt: string; keyIdeas: string[] };
 /** `present`: the blind label per key idea, in key-idea order. `grader`: today's stored verdict, or null when none exists. */
-export type Answer = { id: string; source: string; question: string; answer: string; present: boolean[]; grader: 'correct' | 'partial' | 'wrong' | null };
+export type Answer = { id: string; source: string; question: string; answer: string; present: boolean[]; grader: 'correct' | 'partial' | 'wrong' | null;
+	/** The writer's intent (right, half, wrong, trap, paraphrase), for breakdowns only. `unsure`: the labeller could not decide; left out of every score. */
+	kind?: string; unsure?: boolean[] };
 /** `attempt`: the blind label; null = a diagnostic, asked but not scored ("I don't know"). */
 type AttemptItem = { id: string; text: string; attempt: boolean | null };
 export type DataSet = { questions: Record<string, Question>; answers: Answer[]; attempts: AttemptItem[] };
@@ -151,7 +154,7 @@ async function judge(decide: Decide, ask: Ask, repeats: number): Promise<Verdict
 }
 
 /** One design's verdict on one key idea of one answer: its combined chance from the mean of each question. */
-export type IdeaRow = { design: string; answer: string; source: string; idea: number; label: boolean; chance: number; parts: Verdict[] };
+export type IdeaRow = { design: string; answer: string; source: string; idea: number; label: boolean; chance: number; parts: Verdict[]; question?: string; kind?: string; unsure?: boolean };
 type AttemptRow = { id: string; label: boolean | null; verdict: Verdict };
 
 /** Asks each design once per key idea. Identical questions (D8 reuses D2-D4, D10 is the same for every
@@ -175,7 +178,8 @@ export async function askAll(set: DataSet, decide: Decide, repeats: number, chos
 				const parts: Verdict[] = [];
 				for (const ask of design.asks(question, text, answer.answer)) parts.push(await once(ask));
 				const chance = parts.some((part) => part.failed) ? Number.NaN : design.combine(parts.map((part) => part.mean));
-				ideas.push({ design: design.id, answer: answer.id, source: answer.source, idea, label: answer.present[idea]!, chance, parts });
+				ideas.push({ design: design.id, answer: answer.id, source: answer.source, idea, label: answer.present[idea]!, chance, parts, question: answer.question,
+					...(answer.kind ? { kind: answer.kind } : {}), ...(answer.unsure?.[idea] ? { unsure: true } : {}) });
 			}
 		}
 	}
@@ -190,10 +194,11 @@ export async function askAll(set: DataSet, decide: Decide, repeats: number, chos
 const threshold = 0.7;
 const band = { veto: 0.3, pass: 0.9 };
 
-/** Per key idea for one design: false present (the harmful error), missed, flips, escalations. Items
- * with any failed call are left out and counted. */
+/** Per key idea for one design: false present, missed, flips, escalations. In a veto-only design, false
+ * present means a missed catch (no veto where one was due) and missed means withheld credit, the harm.
+ * Items with any failed call, and items the labeller marked unsure, are left out and counted. */
 export function scoreIdeas(rows: readonly IdeaRow[], cut = threshold) {
-	const scored = rows.filter((row) => !Number.isNaN(row.chance));
+	const scored = rows.filter((row) => !Number.isNaN(row.chance) && !row.unsure);
 	const said = (row: IdeaRow) => row.chance >= cut;
 	const absent = scored.filter((row) => !row.label), present = scored.filter((row) => row.label);
 	return {
@@ -201,7 +206,7 @@ export function scoreIdeas(rows: readonly IdeaRow[], cut = threshold) {
 		missed: present.filter((row) => !said(row)).map(name), present: present.length,
 		flips: scored.filter((row) => row.parts.some((part) => part.flips)).map(name),
 		escalated: scored.filter((row) => row.chance >= band.veto && row.chance < band.pass).map(name),
-		unscored: rows.length - scored.length,
+		unscored: rows.filter((row) => Number.isNaN(row.chance)).length, unsure: rows.filter((row) => row.unsure).length,
 	};
 }
 const name = (row: IdeaRow) => `${row.answer}#${row.idea + 1}`;
@@ -247,9 +252,18 @@ export function leaderboard(set: DataSet, rows: readonly IdeaRow[], cut = thresh
 	}).sort((a, b) => a.falsePresent - b.falsePresent || a.missed - b.missed || a.flips - b.flips);
 }
 
+/** Wilson 95% interval for k of n, as percentages. */
+export function wilson(k: number, n: number): [number, number] {
+	if (n === 0) return [0, 100];
+	const z = 1.96, p = k / n, d = 1 + z * z / n;
+	const mid = (p + z * z / (2 * n)) / d, half = (z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / d;
+	return [Math.max(0, (mid - half) * 100), Math.min(100, (mid + half) * 100)];
+}
+const pct = (k: number, n: number) => { const [lo, hi] = wilson(k, n); return `${k}/${n} (95% ${lo.toFixed(0)}-${hi.toFixed(0)}%)`; };
+
 function report(set: DataSet, result: Awaited<ReturnType<typeof askAll>>): string {
 	const lines = [`Calls: ${result.calls}`, '', 'Key ideas: chance stated per design (P present, A absent by label)'];
-	const ids = designs.map((design) => design.id);
+	const ids = designs.map((design) => design.id).filter((id) => result.ideas.some((row) => row.design === id));
 	lines.push(`${'item'.padEnd(26)} L  ${ids.map((id) => id.split('-')[0]!.padStart(5)).join(' ')}`);
 	for (const answer of set.answers) {
 		for (const idea of set.questions[answer.question]!.keyIdeas.keys()) {
@@ -264,6 +278,27 @@ function report(set: DataSet, result: Awaited<ReturnType<typeof askAll>>): strin
 			lines.push(`${row.design.padEnd(18)} ${row.falsePresent}/${row.absent}  ${row.missed}/${row.present}  flips ${row.flips}  esc ${row.escalated}  cost ${row.vetoCost}${row.unscored ? `  unscored ${row.unscored}` : ''}  FP [${row.falsePresentIds.join(', ')}]  MISS [${row.missedIds.join(', ')}]`);
 		}
 	}
+	for (const [title, keep] of [['All items', () => true], ['Without room next-token-odds (open content faults)', (row: IdeaRow) => !row.source.endsWith('next-token-odds')]] as const) {
+		lines.push('', `${title}, cut-off ${threshold}: missed catch (false present) and withheld credit (missed), Wilson 95%; answers with any such error`);
+		for (const row of leaderboard(set, result.ideas.filter(keep))) {
+			const answersOf = (ids: string[]) => new Set(ids.map((id) => id.split('#')[0])).size;
+			lines.push(`${row.design.padEnd(18)} false present ${pct(row.falsePresent, row.absent)} in ${answersOf(row.falsePresentIds)} answers  missed ${pct(row.missed, row.present)} in ${answersOf(row.missedIds)} answers  flips ${row.flips}`);
+		}
+	}
+	const kinds = [...new Set(set.answers.map((answer) => answer.kind).filter((kind): kind is string => Boolean(kind)))];
+	if (kinds.length) {
+		lines.push('', `By answer kind, cut-off ${threshold}: false present / absent ideas, missed / present ideas`);
+		for (const id of ids) {
+			lines.push(`${id.padEnd(18)} ${kinds.map((kind) => { const ideas = scoreIdeas(result.ideas.filter((row) => row.design === id && row.kind === kind)); return `${kind} ${ideas.falsePresent.length}/${ideas.absent} ${ideas.missed.length}/${ideas.present}`; }).join('  ')}`);
+		}
+		lines.push('', 'Questions with any error (design: false present, missed)');
+		for (const question of Object.keys(set.questions)) {
+			const cells = ids.map((id) => { const ideas = scoreIdeas(result.ideas.filter((row) => row.design === id && row.question === question)); return ideas.falsePresent.length || ideas.missed.length ? `${id.split('-')[0]} ${ideas.falsePresent.length},${ideas.missed.length}` : ''; }).filter(Boolean);
+			if (cells.length) lines.push(`${question.padEnd(22)} ${cells.join('  ')}`);
+		}
+		const unsure = result.ideas.filter((row) => row.unsure && row.design === ids[0]).map(name);
+		lines.push('', `Left out as unsure (${unsure.length}): ${unsure.join(', ')}`);
+	}
 	const leans = result.ideas.flatMap((row) => row.parts.map((part) => part.lean)).filter((lean): lean is number => lean !== undefined);
 	if (leans.length) lines.push('', `Choice option-order lean (forward minus reversed mean): average ${(leans.reduce((a, b) => a + b, 0) / leans.length).toFixed(3)}, largest ${Math.max(...leans.map(Math.abs)).toFixed(2)}`);
 	const attempts = scoreAttempts(result.attempts);
@@ -274,13 +309,17 @@ function report(set: DataSet, result: Awaited<ReturnType<typeof askAll>>): strin
 }
 
 if (import.meta.main) {
-	const { values } = parseArgs({ options: { live: { type: 'boolean' }, repeats: { type: 'string', default: '3' }, set: { type: 'string', default: 'evals/key-idea-jev/dry-set.json' } } });
+	const { values } = parseArgs({ options: { live: { type: 'boolean' }, repeats: { type: 'string', default: '3' }, set: { type: 'string', default: 'evals/key-idea-jev/dev-set-fable.json' },
+		designs: { type: 'string', default: 'D1,D4,D8' } } });
+	const wanted = values.designs!.split(',').map((id) => id.trim());
+	const chosen = designs.filter((design) => wanted.includes(design.id.split('-')[0]!));
+	if (chosen.length !== wanted.length) throw new Error(`--designs: unknown id in ${values.designs}`);
 	const repeats = Number(values.repeats);
 	if (!Number.isInteger(repeats) || repeats < 1 || repeats > 5) throw new Error('--repeats must be 1 to 5');
 	const set = JSON.parse(await readFile(values.set!, 'utf8')) as DataSet;
 	if (!values.live) {
-		const { calls } = await askAll(set, async () => 0.5, repeats);
-		console.log(`Plan: ${designs.length} designs, ${set.answers.length} answers, ${set.attempts.length} attempt items, ${calls} Jev calls at ${repeats} repeats on ${values.set}. Add --live to run.`);
+		const { calls } = await askAll(set, async () => 0.5, repeats, chosen);
+		console.log(`Plan: ${chosen.map((design) => design.id).join(', ')}, ${set.answers.length} answers, ${set.attempts.length} attempt items, ${calls} Jev calls at ${repeats} repeats on ${values.set}. Add --live to run.`);
 		process.exit(0);
 	}
 	const key = process.env.TYPESAFE_API_KEY;
@@ -290,13 +329,13 @@ if (import.meta.main) {
 	const decide = typesafeDecide(key, fetch, (reason) => errors.set(reason, (errors.get(reason) ?? 0) + 1), (model) => models.add(model));
 	// Probe: one real call must answer before the run spends anything more (paid-run preflight).
 	const first = set.answers[0]!, firstQuestion = set.questions[first.question]!;
-	const probe = await decide(designs[1]!.asks(firstQuestion, firstQuestion.keyIdeas[0]!, first.answer)[0]!, 'forward');
+	const probe = await decide(designs.find((design) => design.id === 'D2-noul')!.asks(firstQuestion, firstQuestion.keyIdeas[0]!, first.answer)[0]!, 'forward');
 	console.log(`Probe: ${probe === undefined ? 'FAILED' : `noul ${probe.toFixed(2)}`}; resolved model: ${[...models].join(', ') || 'none'}`);
 	if (probe === undefined) {
 		for (const [reason, count] of errors) console.log(`Failed calls (${count}): ${reason}`);
 		process.exit(2);
 	}
-	const result = await askAll(set, decide, repeats);
+	const result = await askAll(set, decide, repeats, chosen);
 	console.log(`Resolved model: ${[...models].join(', ') || 'none'}`);
 	for (const [reason, count] of errors) console.log(`Failed calls (${count}): ${reason}`);
 	console.log(report(set, result));
