@@ -33,6 +33,12 @@ export function logJudged(record: JudgeRecord): void {
 		submission: record.submissionId, ...record.judged }));
 }
 
+/** One line per room answer graded before its reply: how long the reply waited for the grade, and how that ended. */
+export function logGradeAhead(record: { conversationId: string; submissionId: string; ms: number; status: string }): void {
+	console.log(JSON.stringify({ event: 'socratink_grade_ahead', session: sessionHash(record.conversationId),
+		submission: record.submissionId, waitMs: record.ms, status: record.status }));
+}
+
 export function logTurn(turn: TurnRecord): void {
 	const error = turnErrors[turn.status];
 	console.log(JSON.stringify({ event: 'socratink_turn', route: appConfig.chatAgentPath,

@@ -33,6 +33,7 @@
 //   POST /control/hold             the next replies pause after their first words
 //   POST /control/release          finish every held reply
 //   POST /control/fail-grades?n=2  the next n room grade calls fail with HTTP 400, as a provider error does
+//   POST /control/slow-grades?ms=1500  every room grade call answers after this wait (0 = at once)
 //   GET  /control/calls            {"calls": n, "held": n, "grades": n, "failedGrades": n}
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -60,6 +61,7 @@ let calls = 0;
 let grades = 0;
 let failGrades = 0;
 let failedGrades = 0;
+let slowGrades = 0;
 let holding = false;
 const held = new Set();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -91,6 +93,11 @@ const server = createServer(async (request, response) => {
 		response.end(JSON.stringify({ failGrades }));
 		return;
 	}
+	if (request.url.startsWith('/control/slow-grades')) {
+		slowGrades = Number(new URL(request.url, 'http://x').searchParams.get('ms') ?? 0);
+		response.end(JSON.stringify({ slowGrades }));
+		return;
+	}
 	if (request.url !== '/v1/chat/completions') { response.writeHead(404); response.end(); return; }
 
 	const body = JSON.parse(raw);
@@ -114,6 +121,7 @@ const server = createServer(async (request, response) => {
 	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
 	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
 	if (gradedRoom) grades += 1;
+	if (gradedRoom && slowGrades > 0) await sleep(slowGrades);
 	if (gradedRoom && failGrades > 0) {
 		failGrades -= 1;
 		failedGrades += 1;

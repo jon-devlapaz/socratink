@@ -15,7 +15,7 @@ import { resolveChatModel } from '../../src/inference/operator.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { runEval, summarize } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
-import { passAllRuns, runCounts, scenarioRuns } from './ci.ts';
+import { gradeWaitLine, passAllRuns, runCounts, scenarioRuns } from './ci.ts';
 import { provenance } from './provenance.ts';
 import { learnerModel } from './learner-model.ts';
 
@@ -75,7 +75,8 @@ console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
 const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
-const results = await runEval({ scenarios, runs, resolveModel: async () => config, learnerModel: learner.config, onTokens: (turn) => {
+const waits: { ms: number; status: string }[] = [];
+const results = await runEval({ scenarios, runs, resolveModel: async () => config, learnerModel: learner.config, onGradeAhead: (wait) => waits.push(wait), onTokens: (turn) => {
 	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
 }, onResult: (entry) => {
 	const failed = entry.checks.filter((c) => c.status === 'fail');
@@ -102,6 +103,8 @@ const file = `.cache/tutor-eval/${started.toISOString().replace(/[:.]/g, '-')}.j
 await writeFile(file, JSON.stringify({ model: config.modelId, learnerModel: learner.config?.modelId ?? config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], ...provenance(), startedAt: started.toISOString(),
 	runs, tokens, summary, results }, null, 2));
 // Tutor turns only: the model learner and skill map grader calls are not counted.
+const waitLine = gradeWaitLine(waits);
+if (waitLine) console.log(waitLine);
 console.log(`Tutor tokens: ${tokens.input} in (${tokens.cacheRead} cached), ${tokens.output} out (${tokens.reasoning} reasoning)`);
 console.log(`\nTranscripts and results: ${file}`);
 console.log('A pass shows the rule held in these synthetic runs only. It does not establish learning effectiveness.');

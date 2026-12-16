@@ -206,3 +206,14 @@ if (process.argv[1]?.endsWith('evals/tutor/ci.ts')) {
 		process.exit(2);
 	}
 }
+
+/** How long replies to room answers waited for the grade made before them (engine.ts gradeAhead): the
+ * median and the longest wait, and how many replies went on without a grade. Nothing when no reply waited. */
+export function gradeWaitLine(waits: readonly { ms: number; status: string }[]): string | undefined {
+	if (!waits.length) return undefined;
+	const sorted = waits.map((wait) => wait.ms).sort((a, b) => a - b);
+	const median = sorted[Math.floor((sorted.length - 1) / 2)]!;
+	const count = (status: string) => waits.filter((wait) => wait.status === status).length;
+	return `Grade before reply: ${waits.length} replies waited, median ${median} ms, longest ${sorted.at(-1)} ms; `
+		+ `${count('graded')} had the grade, ${count('late')} went on without it (too slow), ${count('none')} had no grade.`;
+}

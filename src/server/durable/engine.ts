@@ -10,7 +10,8 @@ import { conversationModels, modelRef, providerHttpStatus } from './provider.ts'
 import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
-import { nextStep, type Step } from '../../learning/step.ts';
+import { nextStep, type Graded, type Step } from '../../learning/step.ts';
+import type { Check } from '../../learning/skill-map.ts';
 import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { dueOpeningStep, roomNextStep, roomOpeningStep } from '../room-start.ts';
@@ -41,10 +42,42 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	const active = new Map<string, Owner>();
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
+	/** Grades made before the reply (gradeAhead), by conversation and submission, until the judge stores them after it. */
+	const held = new Map<string, Promise<Check | undefined>>();
 	let closed = false;
 	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
 		bestEffort(() => options.report?.(category, detail));
 	};
+	/** Grade first: the answer to a written room question is graded before the tutor's reply, so the reply's note
+	 * carries the verdict and the feedback cannot disagree with the stored grade. The reply waits at most
+	 * `gradeAheadMs`; after that it goes on with today's note, and the same call still gives the grade that is stored.
+	 * Nothing is stored here: a reply that fails leaves no grade, as before. */
+	async function gradeAhead(id: string, state: Snapshot): Promise<Graded | undefined> {
+		const store = options.skillMap;
+		const pending = state.submissions.find((entry) => !entry.outcome);
+		if (!store || !pending) return undefined;
+		const started = Date.now();
+		const key = `${id}:${pending.id}`;
+		let grading = held.get(key);
+		if (!grading) {
+			grading = (async () => {
+				const config = await options.resolveModel(id);
+				const scope = options.trace && { store: options.trace, conversationId: id, submissionId: pending.id, operation: 'skill_map' as const };
+				let check: Check | undefined;
+				await judgeSubmission({ store, complete: completeWith(config, scope), conversationId: id, submissionId: pending.id, model: config.modelId,
+					snapshot: { ...state, submissions: state.submissions.map((entry) => entry === pending ? { ...entry, outcome: 'completed' as const } : entry) },
+					hold: (made) => { check = made; } });
+				return check;
+			})().catch(() => undefined);
+			held.set(key, grading);
+		}
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const late = new Promise<'late'>((resolve) => { timer = setTimeout(resolve, options.gradeAheadMs ?? gradeAheadMs, 'late'); });
+		const check = await Promise.race([grading, late]).finally(() => clearTimeout(timer));
+		const status = check === 'late' ? 'late' : check ? 'graded' : 'none';
+		bestEffort(() => options.logGradeAhead?.({ conversationId: id, submissionId: pending.id, ms: Date.now() - started, status }));
+		return check === 'late' || !check ? undefined : { result: check.result, ...(check.misconception ? { misconception: check.misconception } : {}) };
+	}
 	async function snapshot(id: string): Promise<Snapshot> {
 		const reader = await manager.read(id);
 		try { return await readSnapshot(reader); } finally { await reader.close(context); }
@@ -69,7 +102,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			const storage = await manager.acquire(id);
 			if (!storage) return undefined;
 			try {
-				const owner = await openOwner(id, storage, options, () => report('submission_recovery', { conversationId: id }));
+				const owner = await openOwner(id, storage, options, () => report('submission_recovery', { conversationId: id }), (state) => gradeAhead(id, state));
 				active.set(id, owner);
 				return owner;
 			} catch (error) { await storage.close(context); throw error; }
@@ -130,6 +163,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			} catch { ended = { status: 'error' }; reportFailed(); }
 			finally {
 				clearInterval(poll); clearTimeout(timer);
+				held.delete(`${id}:${String(submissionId)}`);
 				bestEffort(() => options.logTurn?.({ conversationId: id, submissionId: String(submissionId), latencyMs: Date.now() - started,
 					...ended, ...(owner.interrupted ? { status: 'interrupted' } : {}), ...tokensOf(owner) }));
 				await cancellation?.catch(() => {});
@@ -144,6 +178,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore) {
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
+		// The grade made before this reply, if one was (gradeAhead): still pending when it missed the limit, and then awaited here.
+		const ahead = held.get(`${id}:${submissionId}`);
 		const one = async (target: string, at: number, catchUp: boolean) => {
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
 			const scope = options.trace && { store: options.trace, conversationId: id, submissionId: target };
@@ -157,7 +193,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			};
 			const config = await options.resolveModel(id);
 			const attempt = () => judgeSubmission({ store, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
-				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
+				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); },
+				...(ahead && target === submissionId ? { held: ahead } : {}) });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
 		const earlier = snapshot.submissions[turn - 1];
@@ -261,7 +298,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	};
 }
 
-async function openOwner(id: string, storage: OwnedStorage, options: EngineOptions, reportRetry: () => void): Promise<Owner> {
+async function openOwner(id: string, storage: OwnedStorage, options: EngineOptions, reportRetry: () => void,
+	gradeAhead: (state: Snapshot) => Promise<Graded | undefined>): Promise<Owner> {
 	let root: Conversation;
 	let modelId: string | undefined;
 	let tokens: TurnTokens | undefined;
@@ -280,7 +318,8 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 			cacheRead: (tokens?.cacheRead ?? 0) + used.cacheRead, cacheWrite: (tokens?.cacheWrite ?? 0) + used.cacheWrite,
 			reasoning: (tokens?.reasoning ?? 0) + used.reasoning };
 	}, () => submissionId);
-	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }));
+	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }),
+		options.skillMap && options.curatedMaps === true ? async () => gradeAhead(await readSnapshot(storage)) : undefined);
 	const feedback = await feedbackExtension(id);
 	if (feedback) registry.install(feedback);
 	const harness = await Harness.open(storage, { models, registry,
@@ -330,6 +369,8 @@ function bestEffort(hook: () => void) {
 }
 
 const openingStepMs = 2_000;
+/** The longest a reply waits for its answer's grade. A guess until it is measured (experiments/2026-12-16-grade-first.md). */
+const gradeAheadMs = 4_000;
 
 /** A missing due decision is not a decision that nothing is due. Do not admit a request
  * that could be graded as a lesson answer. Keep the optional study lookup best effort. */

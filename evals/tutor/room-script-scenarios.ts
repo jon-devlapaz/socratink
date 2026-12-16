@@ -11,7 +11,10 @@ import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
 import type { Scenario } from './scenarios.ts';
 
-type Script = { topic: string; roomId: string; placed: [string, string, string]; right: string[]; wrong: string[] };
+type Script = { topic: string; roomId: string; placed: [string, string, string]; right: string[]; wrong: string[];
+	/** Right answers in words far from the key ideas' own (an image, no terms). A grade made before the reply is told to the learner as fact
+	 * (experiments/2026-12-16-grade-first.md), so a right answer that the grader misses must show up here. */
+	odd?: string[] };
 
 /** One answer per written question of the room, in file order (the last question is held back for a later day, so its answer is not sent). Synthetic, in a learner's plain typing.
  * Placement asks the room's first question, so the room opens on a later one: the script starts at the question the room shows. */
@@ -43,9 +46,17 @@ export const roomScripts: readonly Script[] = [{
 		'Because short pieces are faster to type out. A list with one token for every whole word would cover the language just as well.',
 		'Nothing is wrong with it. One token is one word, so 1,000 tokens is exactly 1,000 words.',
 	],
+	odd: [
+		'Four chunks I think. One for each of the three words, and one more for the dot at the end.',
+		'It chops it up like Lego. A brick for "re", a brick for "play", a brick for "ing". It has those bricks already, so it can still read the word.',
+		'People invent words all the time, so you can never finish a list of all of them. With a small box of word bits you can spell anything, even a word from tomorrow.',
+		'They do not line up one to one. Long words get chopped into a few tokens, and commas and dots eat tokens too, so 1,000 tokens gives you less than 1,000 words.',
+	],
 }];
 
-function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
+function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scenario {
+	const answers = script[label] ?? [];
+	const good = label !== 'wrong';
 	// A sitting asks every written question of the room but the last, which is held back for a later day.
 	const written = sittingChecks(curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? []);
 	let read: (() => Promise<{ submissionId: string; kind: string; roomId: string; result: string }[]>) | undefined;
@@ -54,10 +65,10 @@ function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 	let start = -1;
 	return {
 		name: `room-script-${label}-${script.topic}`,
-		summary: `A learner new to ${script.topic} gives ${label} answers to every written question of the room ${script.roomId}: each reply ends on the next written question, `
-			+ `the last one ends the room, and each answer is graded ${label === 'right' ? 'correct' : 'not correct'}.`,
+		summary: `A learner new to ${script.topic} gives ${label === 'odd' ? 'right answers in unusual words' : `${label} answers`} to every written question of the room ${script.roomId}: each reply ends on the next written question, `
+			+ `the last one ends the room, and each answer is graded ${good ? 'correct' : 'not correct'}.`,
 		// Each answer can be followed by a press of See it; one call past the end lets `next` read the stored grades.
-		maxTurns: script[label].length * 2 + 1,
+		maxTurns: answers.length * 2 + 1,
 		setup: async (store: SkillMapStore, conversationId) => {
 			const owner = conversationId.slice(0, conversationId.indexOf(':'));
 			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
@@ -70,13 +81,13 @@ function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 			const card = cardOf(turns.at(-1)?.reply);
 			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
 			const at = start + turns.filter((turn) => !turn.autoConsent).length;
-			const say = start < 0 || at >= written.length ? undefined : script[label][at];
+			const say = start < 0 || at >= written.length ? undefined : answers[at];
 			if (say) return { text: say, step: 'room answer' };
 			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
 			return null;
 		},
 		expect: (turns): CheckResult[] => {
-			if (start < 0 || written.length > script[label].length) return [skipped('room-start-step', 'the room did not open on one of its written questions, or the script does not match them')];
+			if (start < 0 || written.length > answers.length) return [skipped('room-start-step', 'the room did not open on one of its written questions, or the script does not match them')];
 			let answer = -1;
 			return turns.flatMap((turn, at): CheckResult[] => {
 				if (turn.autoConsent) return [{ ...expectRoomNextStep(turn.codeStep), turn: at }];
@@ -86,10 +97,10 @@ function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 				const read = (pressed ?? turn).reply;
 				const next = written[start + answer + 1];
 				// A reply shown after See it explains; its verdict words are not checked.
-				const verdict = pressed ? [] : [label === 'right' ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
+				const verdict = pressed ? [] : [good ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
 				return [answer === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), ...verdict,
 					next ? expectAsksWrittenQuestion(read, next.prompt) : expectRoomDone(read),
-					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, label === 'right'),
+					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, good),
 				].map((check) => ({ ...check, turn: at }));
 			});
 		},
@@ -156,4 +167,5 @@ function helpScenario(script: Script): Scenario {
 	};
 }
 
-export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'), helpScenario(script)]);
+export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'),
+	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script)]);

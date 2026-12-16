@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { guardVerdict, markdownSummary, passAllRuns, runCounts, maxRuns, parseRuns, planScenarios, scenarioNames, scenarioRuns } from './ci.ts';
+import { gradeWaitLine, guardVerdict, markdownSummary, passAllRuns, runCounts, maxRuns, parseRuns, planScenarios, scenarioNames, scenarioRuns } from './ci.ts';
 
 // Failure cases: a ref under test lacks a named scenario and the run fails late,
 // "all" runs scenarios one ref cannot run, an unbounded --runs, and a summary
@@ -90,4 +90,10 @@ test('the guard pack passes only when every guard scenario is clean on every run
 	assert.ok(broken.lines.includes('FAIL b: 2 / 3 clean'));
 	assert.ok(broken.lines.includes('Guard pack: 1 of 2 scenarios clean on every run.'));
 	assert.equal(guardVerdict([]).pass, false, 'a run that measured nothing is not a pass');
+});
+
+test('the wait for a grade before the reply is reported as median, longest and how many went without', () => {
+	assert.equal(gradeWaitLine([]), undefined);
+	assert.equal(gradeWaitLine([{ ms: 900, status: 'graded' }, { ms: 4000, status: 'late' }, { ms: 1200, status: 'graded' }, { ms: 30, status: 'none' }]),
+		'Grade before reply: 4 replies waited, median 900 ms, longest 4000 ms; 2 had the grade, 1 went on without it (too slow), 1 had no grade.');
 });

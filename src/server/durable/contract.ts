@@ -53,12 +53,17 @@ export type EngineOptions = {
 	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden' | 'question_round_hidden' | 'due_lookup_failed', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
+	/** The longest a reply waits for its answer's grade (engine.ts). Tests set it low. */
+	gradeAheadMs?: number;
 	/** When set, each completed learner turn is judged into this store (#290 slice 2). Off when absent. */
 	skillMap?: SkillMapStore;
 	/** On in the app: a first message that names a curated topic starts on its map (curated-start.ts). */
 	curatedMaps?: boolean;
 	/** What judging did with one turn: a map drawn or skipped, a grade stored, skipped or failed. */
 	logJudged?: (record: JudgeRecord) => void;
+	/** How long the reply to a room answer waited for that answer's grade (engine.ts gradeAhead), and how it ended:
+	 * `graded`, `late` (not ready within the limit: the reply went on without it) or `none` (nothing to grade, or the call failed). */
+	logGradeAhead?: (record: { conversationId: string; submissionId: string; ms: number; status: 'graded' | 'late' | 'none' }) => void;
 	/** When set, every model call (tutor and judging) and every judging outcome is written here (trace-store.ts). */
 	trace?: TraceStore;
 };

@@ -90,7 +90,9 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	/** The model that plays the learner, when it is not the tutor's own (SOCRATINK_LEARNER_MODEL). */
 	learnerModel?: ModelConfig;
 	/** The tokens of each settled tutor turn, so a paid run can report what it used. */
-	onTokens?: (tokens: TurnTokens) => void }): Promise<ScenarioResult[]> {
+	onTokens?: (tokens: TurnTokens) => void;
+	/** How long each reply to a room answer waited for that answer's grade, so a paid run can report the delay. */
+	onGradeAhead?: EngineOptions['logGradeAhead'] }): Promise<ScenarioResult[]> {
 	await mkdir('.cache', { recursive: true });
 	const directory = await mkdtemp(resolve('.cache/tutor-eval-db-'));
 	const work: Promise<void>[] = [];
@@ -102,7 +104,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 			const config = await options.resolveModel(...args);
 			if (config.apiKey) keys.add(config.apiKey);
 			return config;
-		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, logJudged: options.logJudged,
+		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, logJudged: options.logJudged, logGradeAhead: options.onGradeAhead,
 		logTurn: (turn) => {
 			if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus);
 			if (turn.tokens) options.onTokens?.(turn.tokens);

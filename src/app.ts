@@ -8,7 +8,7 @@ import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { mountGauntletRoute } from './server/gauntlet-route.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
 import { openEngine } from './server/durable/engine.ts';
-import { logJudged, logTurn, reportFailure } from './server/logging.ts';
+import { logGradeAhead, logJudged, logTurn, reportFailure } from './server/logging.ts';
 import { mountLibraryRoute, mountPlacementRoute } from './server/placement-route.ts';
 import { completeWith } from './server/skill-map-judge.ts';
 import { mountSkillMapRoute } from './server/skill-map-route.ts';
@@ -23,7 +23,7 @@ const inference = appInference(process.env);
 const skillMap = createSkillMapStore(target);
 // Every model call and judging outcome goes to socratink_events (trace-store.ts), so each learner's session can be read back whole.
 const trace = getTraceStore();
-const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps: true, trace });
+const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, logGradeAhead, curatedMaps: true, trace });
 const chat = new Hono();
 
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId));

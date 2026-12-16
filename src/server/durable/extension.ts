@@ -13,6 +13,7 @@ import { revealToolName } from '../../reveal.ts';
 import { executeLearningTool as executeTool, learningToolDefinitions as toolDefinitions } from '../../learning/tools.ts';
 import { repeatedCardToolResult } from './card-hint.ts';
 import { createCardHelpContext } from './card-help-context.ts';
+import type { Graded } from '../../learning/step.ts';
 import { hintCardSource, inputKind, type InputData, type ProductMessage, type Snapshot } from './contract.ts';
 import { isTryOnceMoreQuestion, tryOnceMoreCorrection } from './reveal-consent.ts';
 
@@ -20,9 +21,9 @@ const retryBodies: readonly string[] = Object.values({ ...presentQuestionRetryBo
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
 const revealBodies: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked];
 
-export function productRegistry(readState: () => Promise<Snapshot>) {
+export function productRegistry(readState: () => Promise<Snapshot>, gradeAhead?: () => Promise<Graded | undefined>) {
 	const registry = createRegistry();
-	const cardHelpContext = createCardHelpContext();
+	const cardHelpContext = createCardHelpContext(gradeAhead);
 	registry.install({
 		name: 'socratink',
 		sections: [{ key: 'product', tag: false, render: () => systemPrompt }],

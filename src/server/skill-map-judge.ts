@@ -2,7 +2,7 @@ import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
-import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
+import { recordCheck, type Check, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
@@ -45,7 +45,11 @@ export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
-	catchUp?: boolean }): Promise<Judged> {
+	catchUp?: boolean;
+	/** Grade first (engine.ts gradeAhead): make the grade and hand it over without storing it. The reply has not been written yet. */
+	hold?: (check: Check) => void;
+	/** The grade made before the reply, if it was: it is stored as it is, with no second call. */
+	held?: Promise<Check | undefined> }): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
@@ -152,6 +156,12 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
+	// Graded before the reply: store that grade. A reply that failed never comes here, so its answer has no grade, as before.
+	const ready = await options.held;
+	if (ready) {
+		await store.recordCheck(conversationId, ready);
+		return { grade: 'recorded' };
+	}
 	options.why?.({ 'socratink.help.marked': marked,
 		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
@@ -165,8 +175,12 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	}
 	if ('skipped' in graded) return { grade: 'skipped' };
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
-	await store.recordCheck(conversationId, aboveQuestion
-		? { ...graded.check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : graded.check);
+	const check: Check = aboveQuestion ? { ...graded.check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : graded.check;
+	if (options.hold) {
+		options.hold(check);
+		return {};
+	}
+	await store.recordCheck(conversationId, check);
 	return { grade: 'recorded' };
 }
 

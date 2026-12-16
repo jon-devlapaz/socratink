@@ -3,7 +3,7 @@ import { contentText, type Message, type UserMessage } from '@earendil-works/pi-
 import type { Cursor, EntryId, EntryRecord, HookApi } from '@earendil-works/pi-durable';
 import { questionnaireAnswerPrefix, type QuestionnaireHelp } from '../../questionnaire.ts';
 import { mapUseNote } from '../../learning/map-use.ts';
-import { stepNote } from '../../learning/step.ts';
+import { gradedFirst, stepNote, type Graded } from '../../learning/step.ts';
 import { inputKind, type InputData } from './contract.ts';
 
 const buttons: Record<QuestionnaireHelp, string> = { hint: 'Hint', unknown: "I don't know" };
@@ -34,8 +34,10 @@ async function earlierActions(api: HookApi, context: Context, inputId: EntryId, 
 }
 
 /** Each owner handles one submission. Tool rounds and provider retries reuse its immutable earlier actions. */
-export function createCardHelpContext() {
+export function createCardHelpContext(gradeAhead?: () => Promise<Graded | undefined>) {
 	let cached: { inputId: EntryId; actions: Map<string, QuestionnaireHelp> } | undefined;
+	// One grade per submission: a tool round or a provider retry sends the same note again.
+	let graded: { inputId: EntryId; grade: Promise<Graded | undefined> } | undefined;
 	return async (messages: readonly Message[], input: EntryRecord | undefined, api: HookApi, context: Context) => {
 		if (input?.kind !== inputKind) return;
 		const users = messages.filter((message) => message.role === 'user');
@@ -66,7 +68,8 @@ export function createCardHelpContext() {
 		// The provider folds later system messages into the leading one, so the step note
 		// goes with the other notes instead of beside the learner's message.
 		const step = (input.data as InputData).step;
-		if (step) notes.push(stepNote(step));
+		if (step && gradeAhead && gradedFirst(step) && graded?.inputId !== input.id) graded = { inputId: input.id, grade: gradeAhead().catch(() => undefined) };
+		if (step) notes.push(stepNote(step, gradedFirst(step) && graded?.inputId === input.id ? await graded.grade : undefined));
 		const use = (input.data as InputData).use;
 		if (use) notes.push(mapUseNote(use));
 		if (!notes.length) return;
