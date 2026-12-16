@@ -21,6 +21,8 @@ export type GradeContext = {
 	model?: string;
 	/** Code's own view of help before the answer, stored on the check unchanged. */
 	seenHelp?: boolean;
+	/** The answer is to a room's written check on a later day: which one, stored on the check unchanged. */
+	later?: number;
 };
 
 /** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
@@ -163,7 +165,8 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 			...(revealed ? { helpRoomId: helpRoomId as string } : {}),
 			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at,
 			...(context.model ? { by: { grader: graderVersion, model: context.model } satisfies CheckSource } : {}),
-			...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp }) });
+			...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp }),
+			...(context.later === undefined ? {} : { later: context.later }) });
 		if (judged.ok) return { ok: true, check: judged.value, attempts: attempt };
 		problems = judged.problems;
 	}

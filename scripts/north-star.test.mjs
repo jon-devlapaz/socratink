@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { helpAgreement, ladderRows, northStar } from './north-star.mjs';
+import { helpAgreement, ladderRows, laterChecks, northStar } from './north-star.mjs';
 
 const check = (roomId, at, fields = {}) => JSON.stringify({ roomId, kind: 'explain', unprompted: false, aided: false,
 	result: 'correct', response: 'free', early: false, submissionId: '1', callId: 'c', turn: 1, at, ...fields });
@@ -54,4 +54,19 @@ test('the ladder counts a practice conversation toward its map, under both rules
 	assert.deepEqual(strip(ladderRows(rows)), [{ rooms: 1, day: 1, week: 1, month: 0, climbs: 2, resets: 1, resetsAfterClimb: 1 }]);
 	assert.deepEqual(strip(ladderRows(rows, { rule: 'fair' })), [{ rooms: 1, day: 1, week: 1, month: 0, climbs: 2, resets: 0, resetsAfterClimb: 0 }]);
 	assert.doesNotMatch(JSON.stringify(ladderRows(rows)), /di|moon/u);
+});
+
+// Audit, 2026-12-16: only the first written check of a room on a later day asks a question the learner never saw.
+// The ones after it repeat questions they got feedback on, so the two counts stay apart.
+test('written checks on a later day are counted apart: a question never seen, and a question seen before', () => {
+	const row = (conversation, fields) => ({ conversation_id: conversation, owner_user_id: 'ada', check_json: check('moon', '2026-12-05T15:00:00.000Z', fields) });
+	const rows = { links: [], checks: [
+		row('ada:1', {}),
+		row('ada:2', { later: 0, result: 'wrong' }),
+		row('ada:3', { later: 1 }),
+		row('ada:4', { later: 2 }),
+		row('ada:5', { later: 0 }),
+	] };
+	assert.deepEqual(laterChecks(rows), { unseen: { answered: 2, right: 1 }, again: { answered: 2, right: 2 } }, 'an answer in a sitting is in neither count');
+	assert.deepEqual(laterChecks(rows, { since: '2026-12-06' }), { unseen: { answered: 0, right: 0 }, again: { answered: 0, right: 0 } });
 });

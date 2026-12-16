@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Hono } from 'hono';
 import { appConfig } from '../src/config/app.config.ts';
 import { createApp } from '../src/app-factory.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedAtHome, curatedFor } from '../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
@@ -221,7 +221,7 @@ test('a due room returns its question, never a lesson or reading; history keeps 
 		now = new Date('2026-12-09T12:00:00Z');
 		const step = await dueCheckStep(store, id, now);
 		const neutral = { move: 'due', roomTitle: step.title, question: step.question };
-		assert.match(neutral.question, /^Can you .+\?$/u, 'the question Home showed, not the authored check with its key');
+		assert.equal(neutral.question, curatedAtHome(from).checks.get(roomId).at(-1).prompt, 'the written question held back for a later day, without its key');
 		assert.deepEqual(await get(), neutral);
 		histories.set(id, [{ step: { kind: 'room-start', ...ordinary, keyIdeas: ['private'] } }]);
 		assert.deepEqual(await get(), ordinary, 'a later due date cannot replace the original opening');

@@ -107,6 +107,21 @@ export function helpAgreement(rows, { since } = {}) {
 	return tally;
 }
 
+/** Answers to a room's written check on a later day (due-check.ts), kept in two counts that must not be added up.
+ * `unseen`: the held-back question, which the learner had never seen (the stored check says `later: 0`).
+ * `again`: a question the learner has answered before, with feedback (`later` of 1 or more): spaced practice. */
+export function laterChecks(rows, { since } = {}) {
+	const tally = { unseen: { answered: 0, right: 0 }, again: { answered: 0, right: 0 } };
+	const checks = latestJudgments(rows.checks.map((row) => ({ ...JSON.parse(row.check_json), submissionId: `${row.conversation_id}/${JSON.parse(row.check_json).submissionId}` })));
+	for (const check of checks) {
+		if (check.later === undefined || (since && check.at < since)) continue;
+		const count = tally[check.later === 0 ? 'unseen' : 'again'];
+		count.answered += 1;
+		if (check.result === 'correct') count.right += 1;
+	}
+	return tally;
+}
+
 function argument(name) {
 	const at = process.argv.indexOf(name);
 	return at > 0 ? process.argv[at + 1] : undefined;
@@ -134,5 +149,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 	}
 	const agree = helpAgreement(stored, { since });
 	console.log(`\nThe two views of help: both ${agree.both}, graded only ${agree.gradedOnly}, code only ${agree.seenOnly}, neither ${agree.neither}; ${agree.notSeen} older checks have no code view.`);
+	const later = laterChecks(stored, { since });
+	console.log(`\nWritten checks on a later day. A question never seen before: ${later.unseen.right} right of ${later.unseen.answered}. A question seen before: ${later.again.right} right of ${later.again.answered}.`);
+	console.log('The unseen question is the last of its room and often the hardest, so a miss on it can mean harder, not forgotten.');
+	console.log('"Never seen" means never answered, with no feedback seen: Home shows the question before the check opens. This count cannot tell if the learner answered that question in a sitting before 2026-12-16, when sittings still asked it.');
 	console.log('Right or wrong still comes from the map grader. Its accuracy is not yet measured on the current tutor model.');
 }

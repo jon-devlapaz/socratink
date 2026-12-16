@@ -65,8 +65,9 @@ type StartRoom = { id: string; title: string; canDo: string;
 	/** The learner is in this room (`next` only), so the shelf's card can say "You are here". */
 	here?: true };
 
-/** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question. */
-export type DueRoom = { id: string; title: string; at: string; canDo?: string };
+/** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question.
+ * `question` is the written question a curated room's check will open on (due-check.ts), set by the server; Home shows it instead. */
+export type DueRoom = { id: string; title: string; at: string; canDo?: string; question?: string };
 
 /** A map's rooms and doors, without names or evidence: what a cover draws. */
 export type MapShape = { rooms: { id: string; state: RoomView['state']; goal: boolean; due: boolean }[]; doors: MapView['doors'] };

@@ -74,6 +74,9 @@ export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
 	/** Code showed this answer's question under the room's assigned reading or written lesson (room-start.ts),
 	 * so the answer is aided. The map names a reading as such, so a learner who had no hint sees why. Absent on older checks. */
 	helpFrom?: 'reading' | 'lesson';
+	/** This answers a room's written check on a later day (due-check.ts): the count of that room's later checks answered
+	 * before it. 0 is the held-back question the learner had not seen; from 1 on the questions come round again. Set by code. */
+	later?: number;
 };
 
 /** The grader prompt version and the model asked. Stamped by the server, never by the model. */
@@ -133,7 +136,7 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
  * never unprompted. */
 export function recordCheck(input: unknown, context: {
 	map: SkillMap; checks: readonly Check[]; reveals: readonly RoomReveal[];
-	submissionId: string; callId: string; turn: number; at: string; by?: CheckSource; seenHelp?: boolean; helpRoomId?: string;
+	submissionId: string; callId: string; turn: number; at: string; by?: CheckSource; seenHelp?: boolean; helpRoomId?: string; later?: number;
 }): Result<Check> {
 	const parsed = v.safeParse(RecordCheckInputSchema, input);
 	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
@@ -162,7 +165,8 @@ export function recordCheck(input: unknown, context: {
 	return { ok: true, value: { ...check, aided, unprompted,
 		submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at, early,
 		...(context.by ? { by: context.by } : {}), ...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp }),
-		...(context.helpRoomId === undefined ? {} : { helpRoomId: context.helpRoomId }) } };
+		...(context.helpRoomId === undefined ? {} : { helpRoomId: context.helpRoomId }),
+		...(context.later === undefined ? {} : { later: context.later }) } };
 }
 
 type Level = 0 | 1 | 2 | 3 | 4 | 5;

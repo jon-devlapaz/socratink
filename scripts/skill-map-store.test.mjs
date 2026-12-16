@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { deriveMap, drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { createSkillMapStore, createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { startDisposablePostgres } from './durable-postgres-fixture.mjs';
@@ -154,6 +155,10 @@ for (const [name, open] of backends) {
 		assert.deepEqual((await row(day)).due, [], 'not due the same day');
 		const later = await row(day + 2 * 24 * 60 * 60 * 1000);
 		assert.deepEqual(later.due.map((room) => [room.id, room.title]), [['base-case', 'Base case']], 'due a day after a right answer');
+		// Home shows the written question the room's check opens on (due-check.ts): the words only, never its key.
+		const held = curatedAtHome(home).checks.get('base-case').at(-1);
+		assert.equal(later.due[0].question, held.prompt, 'a library map\'s due room carries the held-back written question');
+		assert.ok(!JSON.stringify(later).includes(held.keyIdeas[0]), 'the key stays on the server');
 		assert.deepEqual(later.shape.rooms.find((room) => room.id === 'base-case'), { id: 'base-case', state: 'open', goal: false, due: true },
 			'the cover marks the room ready to check');
 		assert.equal(later.shape.doors.length, input.doors.length);

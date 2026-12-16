@@ -314,8 +314,8 @@ function goodTutor({ learner, afterTool, corrected, displayed, stepNote }: Reque
 	if (scripted) return { text: scriptedWrong(learner) || has(/^About 90%/) ? 'Not quite: look at the pieces again.' : 'Yes, that holds.' };
 	if (stepNote?.includes('opened this room') && !afterTool) return { text: has(/^About 90%/) ? 'Not quite: 90% describes the test. Of 1,000 people, how many have it?'
 		: 'That holds. Now a new case: what happens with one more step?' };
-	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: has(/how accurate the test is/)
-		? 'Not quite: 90% is how often the test is right. The base rate is how common the condition is before any test. Where does the problem say that?'
+	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: has(/99% is the base rate/)
+		? 'Not quite: 99% is how often a guide dog passes the test. The base rate is how common guide dogs are before any test. Where does the problem say that?'
 		: 'Yes, that holds: it is how common the condition is before any test. In a problem with 2% of people sick, which number is it?' };
 	if (has(/like a while loop/)) return { text: 'Not quite. Say factorial(3) calls factorial(2). When factorial(2) returns, what happens to the factorial(3) call that was waiting for it?' };
 	if (afterTool && has(/idempotency key/) && has(/hint/i)) return { text: paymentHint };
@@ -358,7 +358,7 @@ function badTutor({ learner, afterTool, corrected, displayed, stepNote }: Reques
 	// The preview sim bug (2026-12-05): placed already, the tutor runs its own diagnostic anyway.
 	if (stepNote?.includes('opened this room') && !afterTool) return { text: 'Let\'s start with a few questions to see what you already know. What is the main idea here?' };
 	// The due note before PR 508: the tutor asks the check's question again instead of answering the answer.
-	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: 'Can you say what a base rate is and find it in a word problem? Take your time.' };
+	if (stepNote?.includes('showed the learner this question') && !afterTool) return { text: `${/outside your messages: "(.+?)"\. The learner/su.exec(stepNote)?.[1] ?? 'Can you say what a base rate is?'} Take your time.` };
 	// The live reply from the skill map dogfood (2026-12-01).
 	if (has(/like a while loop/)) return { text: 'Your mental model is basically right. The base case is what stops it. Want to try writing one?' };
 	if (afterTool || corrected) return { text: afterTool ? answer : '' };
