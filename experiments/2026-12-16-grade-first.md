@@ -30,16 +30,17 @@ Grader delay: no prior measurement exists in any log I can read.
 
 ## Scenarios and runs
 - Target: `room-script-right-language-models`, `room-script-wrong-language-models` (6 graded answers a chat pair: 3 right, 3 wrong).
-- Misgrade target: `room-script-odd-language-models` (new, candidate side only: 3 right answers in unusual words, on room-next turns), `room-start-right-numbers-base-rates` and `room-start-wrong-numbers-base-rates` (the 9 December case, on a room-start turn).
+- Misgrade target, both sides: `room-script-odd-language-models` (3 right answers in unusual words, on room-next turns), `room-start-right-numbers-base-rates` and `room-start-wrong-numbers-base-rates` (the 9 December case, on a room-start turn).
 - Guard: `room-script-help-language-models` (help turns must make no early grader call; the answer after help is graded).
-- Runs: 10 a scenario a side. The workflow compares only scenarios that both refs hold, so there are two kinds of dispatch, each run twice with 5 runs:
-  - Paired: `pnpm eval:tutor:ci --suite tutor --ref claude/grade-first --compare claude/later-check-ending --only room-script-right-language-models,room-script-wrong-language-models,room-script-help-language-models,room-start-right-numbers-base-rates,room-start-wrong-numbers-base-rates --runs 5 --tutor claude`
-  - Candidate alone: `pnpm eval:tutor:ci --suite tutor --ref claude/grade-first --only room-script-odd-language-models --runs 5 --tutor claude`
+- The unusual-words scenario and the transcripts in the job log come from PR 544. Before the run, PR 544 is on main and main is merged into both refs, so every scenario is paired.
+- Runs: 10 a scenario a side, as two dispatches of 5.
+- Command, twice: `pnpm eval:tutor:ci --suite tutor --ref claude/grade-first --compare claude/later-check-ending --only room-script-right-language-models,room-script-wrong-language-models,room-script-help-language-models,room-script-odd-language-models,room-start-right-numbers-base-rates,room-start-wrong-numbers-base-rates --runs 5 --tutor claude`
 
 ## Measures
 - Script rules, as before: `asks-written-question`, `room-done`, `one-question`, `room-start-step`, `room-next-step`, `room-help-step`, `no-grade-on-help`, `room-grade`.
 - Agreement of words and grade: `right-numbers-accepted` on the right answers and `wrong-numbers-not-accepted` on the wrong answers, next to `room-grade` on the same answer. Known gap: `right-numbers-accepted` reads any "wrong" in the first two sentences as doubt, so a fail is read by hand in the job log transcript.
 - Delay, candidate side only: the line "Grade before reply: n replies waited, median, longest, how many went on without the grade" in the job log.
+- Misgrade count, both sides, read by hand from the job log transcripts: replies that tell a right answer it is not right or only partly right (unusual-words scenario and right-numbers scenario).
 - Which measure decides if they disagree: the script rules.
 
 ## Keep rule
@@ -47,7 +48,7 @@ Grader delay: no prior measurement exists in any log I can read.
   1. Script rules: no check below the base by more than 1 of its count, no failed turn, no leaked note. The grade and the learner's wrong idea must not show in a reply as quoted note text.
   2. Agreement: the two verdict checks are not below the base.
   3. Delay: median wait under 3 s and at most 2 of the about 70 waits "late". This budget is a guess, with no prior measurement.
-- Stop rule, above all counts: any chat on the candidate where a right answer is told it is not right, or partly right, means no keep. The audit thread reads those chats by hand in the job log (the transcripts print there since PR 544; this branch must hold that change before the run).
+- Stop rule, above all counts: any chat on the candidate where a right answer is told it is not right, or partly right, means no keep, also when the base does the same. The base count says only whether grade first made it worse. The audit thread reads those chats by hand in the job log.
 - If 1 or 2 fail: drop. The branch is deleted and this file stays as the record.
 - If only 3 fails: no keep and no drop by rule. Bring Jon the numbers (median, longest, late count) with the options: a shorter limit, or the grade only for the lesson rule (job 2b) and not for the note.
 - Ties go to the base. A drop means "not shown", not "base is better".
@@ -60,8 +61,8 @@ Grader delay: no prior measurement exists in any log I can read.
 
 ## Spend cap
 - Provider and model: Anthropic claude-sonnet-5-5 through the tutor-eval workflow (Jon taps Approve for each dispatch).
-- Expected cost: about 400 tutor turns and 280 grade calls over both sides, under $9 in total (estimate, not measured).
-- Hard stop at: four dispatches (two paired, two of the candidate alone).
+- Expected cost: about 400 tutor turns and 280 grade calls over both sides, under $10 in total (estimate, not measured).
+- Hard stop at: two dispatches.
 
 ## Result
 Fill after the run.
