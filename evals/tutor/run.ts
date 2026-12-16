@@ -12,7 +12,7 @@ import { operatorComplete } from '../../src/server/durable/provider.ts';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { writtenEnding } from '../../src/learning/step.ts';
 import { project } from '../../src/server/durable/browser-projection.ts';
-import { replyChecks, skipped, type CheckName, type CheckResult } from './checks.ts';
+import { cardOf, replyChecks, revealsOf, skipped, textOf, type CheckName, type CheckResult } from './checks.ts';
 import { chatText, examPrompt, type AskLearner, type Scenario, type Turn } from './scenarios.ts';
 
 export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; checks: CheckResult[];
@@ -200,4 +200,28 @@ export function summarize(results: readonly ScenarioResult[]): Partial<Record<Ch
 		counts[status] += 1;
 	}
 	return summary;
+}
+
+/** One chat as plain lines for the run log: what the learner sent and what their screen showed, turn by turn.
+ * A paid run's results file is an artifact that not every reader can open, so the log carries the chat itself
+ * (run 49652747813: a reply with no text could not be read). Synthetic chats only: an eval has no real learner.
+ * Only what the learner's screen showed is printed: no step note and no key ideas. An error is cut to its first 200 characters. */
+export function transcriptLines(result: Pick<ScenarioResult, 'turns'>): string[] {
+	// Every line opens on a label or a gutter, never on the chat's own words: the runner reads a log line that starts
+	// with "::" as a command, and a model writes these words.
+	const block = (label: string, text: string) => text.split('\n').map((line, at) => `  ${at ? '|' : label} ${line}`.trimEnd());
+	return result.turns.flatMap((turn, at) => {
+		const sent = [turn.codeStep && `code step ${turn.codeStep}`, turn.step, turn.autoConsent && 'card press', turn.tryOnceMore && 'try once more'].filter(Boolean).join(', ');
+		const card = cardOf(turn.reply);
+		const item = card?.items[0];
+		const marks = revealsOf(turn.reply).map((reveal) => reveal.kind);
+		const notes = [marks.length ? `marked as ${marks.join(', ')}` : '', turn.outcome === 'completed' ? '' : `ended ${turn.outcome}${turn.error ? `: ${turn.error.slice(0, 200)}` : ''}`].filter(Boolean).join('; ');
+		return [
+			...block(`${at + 1} learner${sent ? ` (${sent})` : ''}:`, turn.learner),
+			...block(`${at + 1} tutor${notes ? ` (${notes})` : ''}:`, textOf(turn.reply) || '(no text)'),
+			...(card ? block(`${at + 1} card (${card.kind}):`, [item?.prompt, ...(item?.choices.map((choice) => `- ${choice.label}`) ?? [])].filter(Boolean).join('\n')) : []),
+			// The reply text above already ends on these words; this names them as code's, not the tutor's.
+			...(turn.shown ? block(`${at + 1} shown by Socratink under the reply:`, turn.shown) : []),
+		];
+	});
 }

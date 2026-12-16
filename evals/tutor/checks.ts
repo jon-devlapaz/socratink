@@ -39,7 +39,7 @@ export function textOf(message: WireMessage | undefined): string {
 }
 
 /** Reveals the reply recorded: the app's data parts plus mark_reveal tool parts. */
-function revealsOf(message: WireMessage | undefined): RevealDefinition[] {
+export function revealsOf(message: WireMessage | undefined): RevealDefinition[] {
 	return (message?.parts ?? []).flatMap((part) => {
 		if (part.type === `data-${revealDataName}` && 'data' in part) return [part.data];
 		if (part.type === 'dynamic-tool' && part.toolName === revealToolName && part.state !== 'output-error') return [part.input];
