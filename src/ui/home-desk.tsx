@@ -50,7 +50,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 						<div className="home-desk-card-text">
 							<p className="home-desk-eyebrow">{first.mapTitle} · {readySince(first.at, now)}</p>
 							<h2 className="home-desk-room" id="home-desk-room">{first.title}</h2>
-							{first.canDo && <p className="home-desk-question">{checkQuestion(first.canDo)}</p>}
+							{(first.question || first.canDo) && <p className="home-desk-question">{first.question ?? checkQuestion(first.canDo!)}</p>}
 						</div>
 						{lead && <MapCover shape={lead.shape} className="home-desk-cover" />}
 						<div className="home-desk-action">

@@ -240,44 +240,53 @@ test('the tutor judges the first answer in a begun room against its key ideas, n
 	} finally { await store.close(); }
 });
 
-test('a due room opens on the question Home showed, and the first message is graded as the unaided answer', async (t) => {
+test('a due room opens on a written question held back for that day, and the first message is graded on that question\'s key', async (t) => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const { dueCheckStep } = await import('../src/server/due-check.ts');
 	const store = await studied(await placed({ 'base-case': { result: 'dontKnow' } }), 'base-case');
 	t.after(() => store.close());
-	const id = `${owner}:due-asked`;
-	await store.linkMap(id, home, 'base-case');
-	const now = new Date('2026-12-07T20:00:00Z');
-	const step = await dueCheckStep(store, id, now);
-	assert.equal(step.kind, 'due-check');
-	assert.match(step.question, /^Can you .+\?$/u);
-	const opening = await conversationOpening(store, id, { now: () => now });
-	assert.deepEqual(opening, { move: 'due', roomTitle: step.title, question: step.question }, 'the screen shows the question, never a key');
-	const note = stepNote(step);
-	assert.ok(note.includes(`"${step.question}"`), 'the tutor knows what the screen asked');
-	assert.match(note, /answer to that question/);
-	assert.doesNotMatch(note, /Make this reply one unaided question/, 'the tutor does not ask a second question first');
-	const snapshot = { submissions: [{ id: 'answer', text: 'It stops when the count reaches zero.', outcome: 'completed', step }], messages: [] };
-	const prompts = [];
-	const complete = async (prompt) => {
+	const written = curatedAtHome(home).checks.get('base-case');
+	const complete = (prompts) => async (prompt) => {
 		prompts.push(prompt);
 		return JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
 	};
-	assert.deepEqual(await judgeSubmission({ store, complete, conversationId: id, snapshot, submissionId: 'answer', now }), { grade: 'recorded' });
-	assert.equal(prompts.length, 1);
-	assert.ok(prompts[0].includes(step.question), 'graded against the question the screen showed');
-	assert.match(prompts[0], /roomId: must be "base-case"/, 'graded on the due room only');
-	// Failure case (engine audit, 2026-12-14): the due question is the room's goal put as a question, but the grader's
-	// key was every key idea of the room's authored questions. A learner cannot give "1 in 200, or 0.5%" or
-	// "about 45 sick people" to a question that states no numbers, so a right answer could not hold the key.
-	assert.ok(prompts[0].includes(`- ${step.canDo}`), 'the key is the room\'s goal, which is what the question asks');
-	for (const idea of curatedAtHome(home).checks.get('base-case').flatMap((check) => check.keyIdeas)) {
-		assert.ok(!prompts[0].includes(idea), `not "${idea}", the key to an authored question the screen never asked`);
+	// Three later checks, days apart: the held-back last question, then the first question again, then round again.
+	for (const [later, expected, day] of [[0, written.at(-1), '07'], [1, written[0], '14'], [2, written.at(-1), '28']]) {
+		const id = `${owner}:due-asked-${later}`;
+		await store.linkMap(id, home, 'base-case');
+		const now = new Date(`2026-12-${day}T20:00:00Z`);
+		const step = await dueCheckStep(store, id, now);
+		assert.deepEqual(step, { kind: 'due-check', roomId: 'base-case', title: 'Base case', canDo: step.canDo, question: expected.prompt, keyIdeas: expected.keyIdeas, later },
+			`later check ${later}`);
+		if (later === 0) assert.ok(!(await roomStartStep(store, id) ?? {}).question?.includes(step.question), 'a question no sitting in the room asks');
+		const opening = await conversationOpening(store, id, { now: () => now });
+		assert.deepEqual(opening, { move: 'due', roomTitle: step.title, question: step.question }, 'the screen shows the question, never a key');
+		const note = stepNote(step);
+		assert.ok(note.includes(`"${step.question}"`), 'the tutor knows what the screen asked, word for word');
+		assert.match(note, /answer to that question/);
+		assert.doesNotMatch(note, /Make this reply one unaided question/, 'the tutor does not ask a second question first');
+		// Failure case (first-visit walk, 2026-12-09): a tutor with no key did the sum itself and called a right answer wrong.
+		for (const idea of expected.keyIdeas) assert.ok(note.includes(`"${idea}"`), `the tutor judges against "${idea}"`);
+		const snapshot = { submissions: [{ id: 'answer', text: 'It stops when the count reaches zero.', outcome: 'completed', step }], messages: [] };
+		const prompts = [];
+		assert.deepEqual(await judgeSubmission({ store, complete: complete(prompts), conversationId: id, snapshot, submissionId: 'answer', now }), { grade: 'recorded' });
+		assert.equal(prompts.length, 1);
+		assert.ok(prompts[0].includes(step.question), 'graded against the question the screen showed');
+		assert.match(prompts[0], /roomId: must be "base-case"/, 'graded on the due room only');
+		for (const idea of expected.keyIdeas) assert.ok(prompts[0].includes(`- ${idea}`), `the key holds "${idea}"`);
+		// Failure case (engine audit, 2026-12-14): a key that does not belong to the question asked cannot be met.
+		assert.ok(!prompts[0].includes(`- ${step.canDo}`), 'the room\'s goal is not the key to a written question');
+		for (const idea of written.filter((check) => check !== expected).flatMap((check) => check.keyIdeas)) {
+			assert.ok(!prompts[0].includes(idea), `not "${idea}", the key to a question the screen did not ask`);
+		}
+		const [check] = (await store.checks(id, [owner])).filter((entry) => entry.kind !== 'placement');
+		assert.equal(check.roomId, 'base-case');
+		assert.equal(check.aided, false, 'nothing above the question helped');
+		assert.equal(check.seenHelp, false);
+		assert.equal(check.later, later, 'the stored answer says which later check it was, so the north star can count the unseen one');
 	}
-	const [check] = (await store.checks(id, [owner])).filter((entry) => entry.kind !== 'placement');
-	assert.equal(check.roomId, 'base-case');
-	assert.equal(check.aided, false, 'nothing above the question helped');
-	assert.equal(check.seenHelp, false);
+	// No other stored answer carries the mark.
+	assert.ok((await store.mapChecks(home, [owner])).filter((entry) => entry.later === undefined).length >= 2);
 });
 
 test('the due request is not an answer; the next submission answers the tutor without opening help', async (t) => {
@@ -344,7 +353,8 @@ test('a reply kept behind a See it card asked nothing: See it shows the explanat
 		// The explanation was shown with the written question at its end: the next message answers that question.
 		const afterSeeIt = { submissions: [...state.submissions, { id: '3', outcome: 'completed', step: seeIt }],
 			messages: [...state.messages, { role: 'user', submissionId: '3', text: 'See it' }, { role: 'assistant', submissionId: '3', text: `Here is why. ${third.question}` }] };
-		assert.deepEqual(await roomNextStep(store, id, afterSeeIt, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: third, next: last });
+		assert.deepEqual(await roomNextStep(store, id, afterSeeIt, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: third },
+			'the room\'s last written question is held back for a later day: the sitting ends on the third');
 
 		// Try once more is the learner's own move. Their second try answers the question they saw, on its own key.
 		assert.deepEqual(await roomNextStep(store, id, state, { text: 'Questionnaire answers:\n- See the answer?: Try once more', tryOnceMore: true }),
@@ -615,5 +625,37 @@ test('a room placement asked about opens on its second written question and goes
 		const checks = curated.checks.get('base-case');
 		assert.equal(start.question, checks[1].prompt);
 		assert.equal(start.next.question, checks[2].prompt, 'the spent placement question is never the next one');
+	} finally { await store.close(); }
+});
+
+// Jon's pick, 2026-12-16: the check on a later day asked "Can you <goal>?", which a learner can answer with "yes" and
+// which has no key. It now asks a written question the learner has not seen: the room's last one, held back from every sitting.
+test('a sitting never asks the room\'s last written question: it is held back for the check on a later day', async () => {
+	const { roomNextStep } = await import('../src/server/room-start.ts');
+	const { sittingChecks } = await import('../src/learning/curated-maps.ts');
+	const store = await placed({ 'base-case': { result: 'correct' } });
+	try {
+		for (const [n, roomId] of ['base-case', curated.map.rooms[3].id].entries()) {
+			const written = curated.checks.get(roomId);
+			const held = written.at(-1).prompt;
+			assert.deepEqual(sittingChecks(written), written.slice(0, -1));
+			const id = `${owner}:room-${n + 1}`;
+			let step = await begin(store, roomId, n + 1);
+			const submissions = [];
+			const messages = [];
+			const asked = [step.question];
+			// Answer every question the room shows until it ends.
+			for (let turn = 1; step; turn += 1) {
+				submissions.push({ id: `${turn}`, outcome: 'completed', step });
+				messages.push({ role: 'user', submissionId: `${turn}`, text: 'An answer.' }, { role: 'assistant', submissionId: `${turn}`, text: 'That holds.' });
+				if (!step.next) break;
+				asked.push(step.next.question);
+				step = await roomNextStep(store, id, { submissions, messages }, { text: 'An answer.' });
+			}
+			assert.ok(!asked.includes(held), `${roomId}: the held-back question is not asked in the sitting`);
+			// Placement spent the first question of a placed room, so its sitting asks two; a room placement never asked about asks three.
+			assert.deepEqual(asked, written.slice(n === 0 ? 1 : 0, -1).map((check) => check.prompt));
+		}
+		assert.deepEqual(sittingChecks([{ prompt: 'Only one', keyIdeas: [] }]).map((check) => check.prompt), ['Only one'], 'a room with one question still asks it');
 	} finally { await store.close(); }
 });

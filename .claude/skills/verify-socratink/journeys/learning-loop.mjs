@@ -28,9 +28,8 @@ const maps = {
 		answers: [
 			'A 90% hit rate flags 90 percent of the sick, so 45 of 50 sick people; a 10% false-alarm rate flags 20 of 200 healthy people.',
 			'The hit rate is the share of sick people the test catches; the false-alarm rate is the share of healthy people it wrongly flags.',
-			'No. Each rate describes a different group, so a high hit rate says nothing about the false alarms among healthy people.',
 		],
-		due: 'The hit rate is the share of people with the condition who test positive. The false-alarm rate is the share of healthy people flagged.',
+		due: 'I would ask for the hit rate and the false-alarm rate. One figure is not enough, since a test can catch most real cases and still flag many healthy people.',
 	},
 	'language-models': {
 		card: /chatbot doing/,
@@ -38,9 +37,8 @@ const maps = {
 		answers: [
 			'The other tokens share the 10 percent that is left, because the odds over every possible next token add up to 100 percent.',
 			'The text that comes before the token decides its odds, so the same token gets different odds after a different text.',
-			'It gives back odds for the next token given the text so far. It does not look up a stored sentence and return it.',
 		],
-		due: 'The model gives back odds for every possible next token, so a fitting word like sugar gets high odds and others get low odds.',
+		due: 'It gives back odds for the next token given the text so far. It does not look up a stored sentence and return it.',
 	},
 };
 const mapId = process.env.LOOP_MAP || 'base-rates';
@@ -177,18 +175,10 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	assert.ok(opening.includes(squash(lesson).slice(0, 40)), 'a room new to the learner opens on its lesson');
 	await shot(tab, `r${round}-2-opening`);
 
-	// Written question 1, and its grade call fails once: the judge makes it again.
-	await model.failGrades(1);
-	const reply1 = squash(await answer(answers[0]));
-	assert.ok(reply1.includes(squash(written[2])), `the reply ends on the room's next written question: ${reply1}`);
-	const afterFirst = await mapUntil((seen) => /^1 with help/.test(seen.answers ?? ''), 'a grade that failed once is retried');
-	record('afterFirst', afterFirst);
-	await tab.keyboard.press('Escape');
-
-	// Written question 2: both grade calls fail, and the network drops as the learner sends.
+	// Written question 1: both grade calls fail, and the network drops as the learner sends.
 	await model.failGrades(2);
 	network.drop();
-	await tab.locator('#message').fill(answers[1]);
+	await tab.locator('#message').fill(answers[0]);
 	await sendKey().click();
 	const reconnect = tab.getByRole('button', { name: 'Reconnect' });
 	await reconnect.waitFor({ timeout: 30_000 });
@@ -197,33 +187,36 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	await reconnect.click();
 	// Words that never arrived go back to the composer; the learner sends them again. Words that did arrive show their reply.
 	await tab.waitForFunction(() => document.querySelector('#message')?.value || document.querySelector('#active-turn .turn.assistant:last-child'));
-	const resent = (await tab.locator('#message').inputValue()) === answers[1];
+	const resent = (await tab.locator('#message').inputValue()) === answers[0];
 	if (resent) await sendKey().click();
-	const reply2 = squash(await waitForReply(tab, { after: answers[1] }));
+	const reply1 = squash(await waitForReply(tab, { after: answers[0] }));
 	record('lostSend', { resent });
-	assert.ok(reply2.includes(squash(written[3])), `after Reconnect the reply ends on the last written question: ${reply2}`);
+	assert.ok(reply1.includes(squash(written[2])), `after Reconnect the reply ends on the room's next written question: ${reply1}`);
 
-	// Written question 3, the last: the page reloads while the reply streams. The ungraded answer before it is caught up.
+	// Written question 2, the last of the sitting (the room's last question is held back for a later day): its grade call
+	// fails once and the judge makes it again, and the page reloads while the reply streams. The ungraded answer before it is caught up.
 	const callsBefore = (await model.calls()).calls;
+	await model.failGrades(1);
 	await model.hold();
-	await tab.locator('#message').fill(answers[2]);
+	await tab.locator('#message').fill(answers[1]);
 	await sendKey().click();
 	await tab.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
 	await tab.reload();
 	await tab.locator('#message').waitFor();
 	await model.release();
-	const reply3 = squash(await waitForReply(tab, { after: answers[2] }));
-	assert.match(reply3, /This room is done for now/, `the room ends when its written questions run out: ${reply3}`);
+	const reply2 = squash(await waitForReply(tab, { after: answers[1] }));
+	assert.match(reply2, /This room is done for now/, `the sitting ends when its written questions run out: ${reply2}`);
+	assert.ok(!squash(await tab.locator('.active-scroll').textContent()).includes(squash(written[3])), 'the held-back question is never shown in the sitting');
 	// Earlier steps fold away above the active turn; their text is still on the page.
 	const transcript = squash(await tab.locator('.active-scroll').textContent());
 	for (const words of answers) assert.equal(transcript.split(words).length - 1, 1, `each answer shows once: ${words.slice(0, 30)}`);
 	await shot(tab, `r${round}-4-room-done`);
 
-	// The map: three answers with help (the lesson came first), none lost or counted twice, next check tomorrow.
-	const day1 = await mapUntil((seen) => /^3 with help/.test(seen.answers ?? ''), 'every room answer reaches the map');
+	// The map: two answers with help (the lesson came first), none lost or counted twice, next check tomorrow.
+	const day1 = await mapUntil((seen) => /^2 with help/.test(seen.answers ?? ''), 'every room answer reaches the map');
 	record('day1', day1);
 	assert.equal(day1.state, 'You are here');
-	assert.match(day1.answers, /^3 with help/, 'help in the room counts as help');
+	assert.match(day1.answers, /^2 with help/, 'help in the room counts as help');
 	assert.doesNotMatch(day1.answers, /on your own/, 'nothing in a taught room counts as on your own on day 1');
 	assert.match(day1.next, /, without help$/);
 	assert.notEqual(day1.next, 'Now, without help', 'the room is not due on the day it was taught');
@@ -241,7 +234,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 	const moved = passDays(state.appDir, conversationId.split(':')[0], 2);
 	record('movedAnswers', moved);
-	assert.ok(moved >= 5, `placement and room answers moved back (${moved})`);
+	assert.ok(moved >= 4, `placement and room answers moved back (${moved})`);
 
 	// Day 2. Home leads with the due room; its check is answered from memory.
 	await tab.reload();
@@ -257,14 +250,16 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	await shot(tab, `r${round}-6-home-due`);
 	record('home', readyText);
 	assert.ok(readyText.includes(room.title), 'Home leads with the due room');
+	assert.ok(readyText.includes(squash(written[3])), `Home asks the written question held back for this day: ${readyText}`);
 	await ready.locator('.ink-key').first().click();
 	await tab.locator('.room-opening-question, #room-opening-question').first().waitFor();
+	assert.ok((await text(tab.locator('#active-turn'))).includes(squash(written[3])), 'the check opens on the same held-back question');
 	const { due } = plan;
 	await answer(due);
 	const day2 = await mapUntil((seen) => /on your own/.test(seen.answers ?? ''), 'the due check reaches the map');
 	record('day2', day2);
 	assert.match(day2.answers, /^1 on your own/, 'an unaided due check counts on your own');
-	assert.match(day2.answers, /3 with help/, 'day 1 stays as it was');
+	assert.match(day2.answers, /2 with help/, 'day 1 stays as it was');
 	assert.notEqual(day2.state, 'Ready to check', 'an answered check is no longer due');
 	assert.match(day2.next, /, without help$/);
 	assert.notEqual(day2.next, 'Now, without help');
@@ -272,7 +267,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	const words2 = await yourWords();
 	assert.equal(words2.split(due).length - 1, 1, 'Your words keeps the due answer once');
 	const count = (words, label) => words.split(label).length - 1;
-	assert.deepEqual({ own: count(words2, 'On your own.'), helped: count(words2, 'With help.') }, { own: 1, helped: 3 },
+	assert.deepEqual({ own: count(words2, 'On your own.'), helped: count(words2, 'With help.') }, { own: 1, helped: 2 },
 		'Your words gives each answer the verdict the map counts');
 	const shelf2 = await yourMaps();
 	record('day2Views', { words: words2, shelf: shelf2 });

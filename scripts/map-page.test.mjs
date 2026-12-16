@@ -801,7 +801,8 @@ test('on a phone, Check this room opens on the room\'s question with an empty dr
 	await expect(room).toHaveAttribute('aria-busy', 'false');
 	await expect(room.locator('.room-opening-question')).toBeVisible();
 	assert.equal(posts.find((post) => post.action === 'map/link')?.body.roomId, 'base-case');
-	await expect(page.locator('.room-opening-question')).toHaveText(/^Can you .+\?$/u);
+	// The written question held back for a later day (due-check.ts), never the room's goal put as "Can you ...?".
+	await expect(page.locator('.room-opening-question')).toHaveText(recursion.checks.get('base-case').at(-1).prompt);
 	await expect(page.locator('.room-opening-hint')).toHaveText('Answer from memory, without help.');
 	await expect(page.locator('.room-opening-lesson, .room-opening-goal')).toHaveCount(0);
 	const draft = page.locator('#message');
@@ -829,7 +830,7 @@ test('the offered check opens the oldest due room and waits for consent before l
 	await expect(page.locator('#skill-map-dialog')).toHaveCount(0);
 	assert.deepEqual(posts.find((post) => post.action === 'map/link')?.body, { from: home, roomId: 'recursive-step' });
 	await expect(page.getByRole('region', { name: 'Room: Recursive step' })).toHaveAttribute('aria-busy', 'false');
-	await expect(page.locator('.room-opening-question')).toHaveText(/^Can you .+\?$/u);
+	await expect(page.locator('.room-opening-question')).toHaveText(recursion.checks.get('recursive-step').at(-1).prompt);
 	await expect(page.locator('#message')).toHaveValue('');
 	assert.equal(posts.filter((post) => post.action === '').length, 0);
 });

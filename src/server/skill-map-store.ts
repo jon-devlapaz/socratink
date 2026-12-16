@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import type { Check, SkillMap } from '../learning/skill-map.ts';
-import { curatedAtHome } from '../learning/curated-maps.ts';
+import { curatedAtHome, laterQuestion } from '../learning/curated-maps.ts';
 import { curatedHomeTopic } from '../learning/placement-view.ts';
 import { listingOf, mapTitle, mapView, startedRoom, type MapListing, type RoomStart } from '../learning/skill-map-view.ts';
 import type { AuthPgClient } from './auth-db.ts';
@@ -350,7 +350,13 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 		const lastActiveAt = checks.reduce((latest, check) => check.at > latest ? check.at : latest, home.drawn_at);
 		const library = curatedHomeTopic(id);
 		// A library copy keeps the name the learner chose it by in the library.
-		return { id, title: name?.title ?? curatedAtHome(id)?.topic ?? mapTitle(view), ...listingOf(view, now),
+		const listed = listingOf(view, now);
+		// Home asks the written question the room's check will open on (due-check.ts): the words only, never the key.
+		const due = listed.due.map((room) => {
+			const question = laterQuestion(curatedAtHome(id), room.id, checks)?.prompt;
+			return question ? { ...room, question } : room;
+		});
+		return { id, title: name?.title ?? curatedAtHome(id)?.topic ?? mapTitle(view), ...listed, due,
 			lastActiveAt, ...(name?.archived && { archived: true as const }), ...(library && { library }) };
 	}));
 	return rows.filter((row) => row !== undefined)

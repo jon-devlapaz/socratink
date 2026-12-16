@@ -36,6 +36,12 @@ test('the room that has waited longest is the top card, asked as a question, wit
 	assert.deepEqual(texts(document, '.home-desk-map-due'), ['Ready to check']);
 });
 
+test('a due room of a library map shows the written question its check opens on, not its goal as a question', () => {
+	const room = { ...due('Base case', '2026-12-08T12:00:00.000Z', 'Name the case where a recursion stops'), question: 'A function counts down from n. What must it check first?' };
+	const document = render([map('Recursion', { due: [room] })]);
+	assert.equal(document.querySelector('.home-desk-question').textContent, 'A function counts down from n. What must it check first?');
+});
+
 test('a room with no goal words shows no question; one map shows no other maps and no "See all"', () => {
 	const document = render([map('Mine', { due: [due('Loops', '2026-12-13T08:00:00.000Z')] })]);
 	assert.equal(document.querySelector('.home-desk-eyebrow').textContent, 'Mine · Ready today');

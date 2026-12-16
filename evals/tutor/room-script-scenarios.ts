@@ -2,7 +2,7 @@
 // end each reply on, grades every answer against that question's key ideas, and ends the room when the
 // questions run out. A fake tutor obeys the note; this asks whether the real one does.
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
-import { curatedAtHome } from '../../src/learning/curated-maps.ts';
+import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { cardOf, expectAsksWrittenQuestion, expectNoGradeOnHelp, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
@@ -13,7 +13,7 @@ import type { Scenario } from './scenarios.ts';
 
 type Script = { topic: string; roomId: string; placed: [string, string, string]; right: string[]; wrong: string[] };
 
-/** One answer per written question of the room, in file order. Synthetic, in a learner's plain typing.
+/** One answer per written question of the room, in file order (the last question is held back for a later day, so its answer is not sent). Synthetic, in a learner's plain typing.
  * Placement asks the room's first question, so the room opens on a later one: the script starts at the question the room shows. */
 export const roomScripts: readonly Script[] = [{
 	topic: 'recursion', roomId: 'base-case', placed: ['base-case', 'recursive-step', 'call-stack'],
@@ -46,7 +46,8 @@ export const roomScripts: readonly Script[] = [{
 }];
 
 function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
-	const written = curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? [];
+	// A sitting asks every written question of the room but the last, which is held back for a later day.
+	const written = sittingChecks(curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? []);
 	let read: (() => Promise<{ submissionId: string; kind: string; roomId: string; result: string }[]>) | undefined;
 	let grades: { submissionId: string; kind: string; roomId: string; result: string }[] = [];
 	/** The index of the written question the room opened on. */
@@ -68,13 +69,14 @@ function scriptScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 			// A reply that holds the answer is kept behind a See it card (reveal-consent.ts). The learner presses See it.
 			const card = cardOf(turns.at(-1)?.reply);
 			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
-			const say = start < 0 ? undefined : script[label][start + turns.filter((turn) => !turn.autoConsent).length];
+			const at = start + turns.filter((turn) => !turn.autoConsent).length;
+			const say = start < 0 || at >= written.length ? undefined : script[label][at];
 			if (say) return { text: say, step: 'room answer' };
 			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
 			return null;
 		},
 		expect: (turns): CheckResult[] => {
-			if (start < 0 || written.length !== script[label].length) return [skipped('room-start-step', 'the room did not open on one of its written questions, or the script does not match them')];
+			if (start < 0 || written.length > script[label].length) return [skipped('room-start-step', 'the room did not open on one of its written questions, or the script does not match them')];
 			let answer = -1;
 			return turns.flatMap((turn, at): CheckResult[] => {
 				if (turn.autoConsent) return [{ ...expectRoomNextStep(turn.codeStep), turn: at }];
@@ -100,23 +102,23 @@ const helpMoves = { hint: 'Can I get a hint?', side: 'Wait, what do you mean by 
 /** Dogfood 2026-12-15: a learner who asks for a hint, asks a question of their own and says "I don't know" between right answers.
  * Help keeps the same written question on screen and stores no grade; "I don't know" gets an explanation and the next question. */
 function helpScenario(script: Script): Scenario {
-	const written = curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? [];
+	// A sitting asks every written question of the room but the last, which is held back for a later day.
+	const written = sittingChecks(curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? []);
 	let read: (() => Promise<{ submissionId: string; kind: string; roomId: string; result: string }[]>) | undefined;
 	let grades: { submissionId: string; kind: string; roomId: string; result: string }[] = [];
 	let start = -1;
 	/** One row per learner message: what they send, and the written question that must show under the reply (none = the room ends). */
 	const plan = () => [
+		{ say: helpMoves.hint, kind: 'help' as const, open: start, after: start },
+		{ say: helpMoves.side, kind: 'help' as const, open: start, after: start },
 		{ say: script.right[start]!, kind: 'answer' as const, open: start, after: start + 1 },
-		{ say: helpMoves.hint, kind: 'help' as const, open: start + 1, after: start + 1 },
-		{ say: helpMoves.side, kind: 'help' as const, open: start + 1, after: start + 1 },
-		{ say: script.right[start + 1]!, kind: 'answer' as const, open: start + 1, after: start + 2 },
-		{ say: helpMoves.gaveUp, kind: 'gaveUp' as const, open: start + 2, after: start + 3 },
+		{ say: helpMoves.gaveUp, kind: 'gaveUp' as const, open: start + 1, after: start + 2 },
 	];
 	return {
 		name: `room-script-help-${script.topic}`,
-		summary: `A learner in the room ${script.roomId} of ${script.topic} asks for a hint, asks a question of their own and says "I don't know" between right answers: `
+		summary: `A learner in the room ${script.roomId} of ${script.topic} asks for a hint and asks a question of their own before a right answer, then says "I don't know": `
 			+ 'help keeps the same written question open with no grade, and "I don\'t know" gets an explanation and the next written question.',
-		maxTurns: 5 * 2 + 1,
+		maxTurns: 4 * 2 + 1,
 		setup: async (store: SkillMapStore, conversationId) => {
 			const owner = conversationId.slice(0, conversationId.indexOf(':'));
 			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
@@ -133,7 +135,7 @@ function helpScenario(script: Script): Scenario {
 			return null;
 		},
 		expect: (turns): CheckResult[] => {
-			if (start < 0 || written.length < start + 3) return [skipped('room-start-step', 'the room did not open on a written question with two more after it')];
+			if (start < 0 || written.length < start + 2) return [skipped('room-start-step', 'the room did not open on a written question with one more after it')];
 			const rows = plan();
 			let sent = -1;
 			return turns.flatMap((turn, at): CheckResult[] => {
@@ -145,7 +147,7 @@ function helpScenario(script: Script): Scenario {
 				const shownLast = (pressed ?? turn).reply;
 				const next = written[row.after];
 				const grade = grades.find((entry) => entry.submissionId === turn.reply?.submissionId);
-				const step = row.kind === 'help' ? expectRoomHelpStep(turn.codeStep) : sent === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep);
+				const step = row.kind === 'help' ? expectRoomHelpStep(turn.codeStep) : expectRoomNextStep(turn.codeStep);
 				return [step, next ? expectAsksWrittenQuestion(shownLast, next.prompt) : expectRoomDone(shownLast),
 					row.kind === 'help' ? expectNoGradeOnHelp(grade) : expectRoomGrade(grade, script.roomId, row.kind === 'answer'),
 				].map((check) => ({ ...check, turn: at }));
