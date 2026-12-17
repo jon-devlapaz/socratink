@@ -302,7 +302,8 @@ for (const viewport of [desktop, phone]) {
 		]);
 		const linked = page.waitForRequest((request) => request.url().endsWith('/map/link'));
 		await practice.click();
-		assert.deepEqual((await linked).postDataJSON(), { from: home, roomId: room.roomId });
+		// Practice on a room that is not due asks for the conversation left open in it (skill-map-route.ts, 2026-12-17).
+		assert.deepEqual((await linked).postDataJSON(), { from: home, roomId: room.roomId, resume: true });
 	});
 }
 
