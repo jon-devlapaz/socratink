@@ -8,7 +8,7 @@
 //   TYPESAFE_API_KEY=... node evals/tutor/help-jev.ts --live [--repeats 3]   Typesafe's own API (preferred)
 //   AI_GATEWAY_API_KEY=... node evals/tutor/help-jev.ts --live                 AI Gateway (paid plan only)
 //
-// Paid runs go only through tutor-eval.yml (suite help-jev), after Jon approves.
+// Paid runs went through tutor-eval.yml (suite help-jev), removed after the #550 STOP; restore that step from git history first.
 // Each repeat asks once with the options in order and once reversed, to show Jev's option-order lean.
 // Writes .cache/tutor-eval/help-jev-<time>.json.
 import { mkdir, writeFile } from 'node:fs/promises';

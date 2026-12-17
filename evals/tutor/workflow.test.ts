@@ -110,3 +110,9 @@ test('the guard pack gate runs only for --only guards and holds no key', () => {
 	assert.match(gate?.body ?? '', /ci\.ts guard results\/candidate\.json/u);
 	assert.doesNotMatch(gate?.body ?? '', /secrets\./u);
 });
+
+test('pnpm eval:tutor:ci accepts exactly the suites the workflow offers', async () => {
+	const { suites } = await import('./remote.ts');
+	const options = /suite:\n(?:\s+.*\n)*?\s+options: \[([^\]]+)\]/u.exec(workflow)?.[1]?.split(',').map((name) => name.trim());
+	assert.deepEqual([...suites].sort(), [...(options ?? [])].sort(), 'a CLI suite the workflow lacks makes GitHub refuse the dispatch');
+});
