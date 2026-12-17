@@ -127,6 +127,8 @@ describe('withWrittenEnding', () => {
 			'A token is a piece.\n\n*Practice · Not graded*\n\nHow many tokens might "unhappiness" be?');
 		assert.equal(withWrittenEnding('Try this one.', over, true), 'Try this one.\n\n*Practice · Not graded*', 'a question on a card is labelled too');
 		assert.equal(withWrittenEnding('', over, true), '*Practice · Not graded*');
+		assert.equal(withWrittenEnding('Here is one.\n\nWhat should it return? Pick a value, then test it by hand.', over),
+			'Here is one.\n\n*Practice · Not graded*\n\nWhat should it return? Pick a value, then test it by hand.', 'a question that is not the last sentence is labelled too (real tutor, preview walk 2026-12-17)');
 		const labelled = withWrittenEnding('Good.\n\nWhy?', over);
 		assert.equal(withWrittenEnding(labelled, over), labelled, 'the label is added once');
 	});

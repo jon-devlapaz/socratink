@@ -50,6 +50,7 @@ None with a real model. It comes from the base side of the same paired run. With
 
 ## Result
 Fill after the run.
+- Note, written before the run started: run 50184544500 tests candidate `e59daa72714d5b34a701531bbd23cc4186ed85ca`. A later commit on the branch changes only where code puts the "Practice · Not graded" label (a preview walk showed it was missed when the question was not the last sentence). It does not change the note or any tutor input, and no check reads the label.
 - Workflow run ids:
 - Prompt hash:
 - Target: base x/n, candidate x/n

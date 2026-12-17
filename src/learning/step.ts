@@ -157,7 +157,8 @@ function withPracticeLabel(text: string, card: boolean): string {
 	if (card) return text.trim() ? `${text.trimEnd()}\n\n${label}` : label;
 	if (!text.trim()) return text;
 	const paragraphs = text.trimEnd().split(/\n[ \t]*\n/);
-	if (!/\?[\s*_)\]"”’]*$/u.test(paragraphs.at(-1)!)) return text;
+	// The question need not be the last sentence: the real tutor often adds "Pick a value, then test it." after it.
+	if (!paragraphs.at(-1)!.includes('?')) return text;
 	return [...paragraphs.slice(0, -1), label, paragraphs.at(-1)].join('\n\n');
 }
 
