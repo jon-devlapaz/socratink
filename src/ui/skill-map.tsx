@@ -147,8 +147,19 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 		(target ?? document.getElementById('skill-map-face'))?.focus({ preventScroll: true });
 		card.current?.scrollIntoView({ block: 'nearest' });
 	}, [face, turned]);
+	/** How far the card's swing had come when it was turned again, in ms: the next face goes on from there. Each face
+	 * began its swing from the start, so a second tap inside the 260ms made the card blink from nearly flat back to
+	 * edge-on (interrupt-ui, 2026-12-17). */
+	const swung = useRef(0);
+	useLayoutEffect(() => {
+		const from = swung.current;
+		swung.current = 0;
+		if (from > 0) for (const swing of card.current?.getAnimations() ?? []) swing.currentTime = from;
+	}, [face]);
 	const turnTo = (next: typeof face) => {
 		toPick.current = face === 'room';
+		const swing = card.current?.getAnimations().find((each) => each.playState !== 'finished');
+		swung.current = swing ? Number(swing.currentTime ?? 0) : 0;
 		setTurned(true);
 		setFace(next);
 	};

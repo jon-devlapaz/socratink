@@ -36,3 +36,20 @@ for (const [name, engine] of Object.entries(engines)) {
 		});
 	}
 }
+
+// Failure case (break-ui, 2026-12-17): the learner was told a pasted draft was over the 16,000 character limit
+// only after pressing Send.
+test('a draft over the length limit says so above the writing card until it is shorter', async t => {
+	const harness = await composerHarness(engines.chromium);
+	t.after(() => harness.close());
+	const { page } = await harness.page(t, phones[0]);
+	const input = page.locator('#message');
+	const send = page.locator('#chat button[type="submit"]');
+	const over = page.locator('#composer-over');
+	await input.fill(`${'word '.repeat(3200)}x`);
+	await expect(over).toBeVisible();
+	await expect(over).toHaveText('That message is 16,001 characters. Keep it under 16,000 characters.');
+	await input.fill('word '.repeat(3200));
+	await expect(over).toBeHidden();
+	await expect(send).toBeEnabled();
+});

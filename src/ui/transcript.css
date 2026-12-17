@@ -378,6 +378,17 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	text-align: right;
 }
 
+/* The learner's words keep to the right, and read from the left: a short answer is a block at the right edge, and a
+ * long one fills the column with a straight left edge, so pasted code keeps its indent (break-ui, 2026-12-17: a
+ * 1,700 character answer was ragged on the left). */
+.turn.you > p,
+.history-turn.you p {
+	width: fit-content;
+	max-width: 100%;
+	margin-inline-start: auto;
+	text-align: left;
+}
+
 /* You always answer on a card (Home, placement, here). The question is the flash card: the tutor's lead-in
  * stays plain conversation above it, and the question alone sits large on ruled lines. The room's opening
  * question (room-opening.tsx) is the same card, so every question in a room is one (Jon, 2026-12-15). The card

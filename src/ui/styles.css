@@ -351,7 +351,8 @@ body.questionnaire-active .stage {
 }
 
 #storage-notice,
-#guest-turns-notice {
+#guest-turns-notice,
+#composer-over {
 	margin: 0 1.25rem;
 	color: var(--muted);
 	font-size: 0.875rem;
@@ -359,7 +360,8 @@ body.questionnaire-active .stage {
 }
 
 #storage-notice:not(:empty),
-#guest-turns-notice:not(:empty) {
+#guest-turns-notice:not(:empty),
+#composer-over:not(:empty) {
 	padding-bottom: 0.75rem;
 }
 
@@ -536,6 +538,15 @@ body.questionnaire-active .stage {
 	}
 }
 
+/* A short phone (568px high, or less with the keyboard up): the writing card starts and stops lower, so the question
+ * above it keeps more than a line (break-ui, 2026-12-17: 320x568 at Big text showed one line of the question). */
+@media (max-height: 600px) {
+	#message {
+		min-height: 4rem;
+		max-height: min(28dvh, 18rem);
+	}
+}
+
 @media (max-height: 720px) {
 	.stage {
 		padding-bottom: calc(var(--dock-closed) + var(--composer-grow, 0px) + 0.75rem);
@@ -587,7 +598,10 @@ body.questionnaire-active .stage {
 	font-size: 1.65rem;
 	font-weight: 400;
 	line-height: 1.2;
-	overflow-wrap: break-word;
+	/* A name of one long word breaks inside the title's own column: as a flex item it kept its whole width and
+	 * pushed the sheet's keys onto a row of their own (break-ui, 2026-12-17: an 80 character map name). */
+	min-width: 0;
+	overflow-wrap: anywhere;
 	text-wrap: balance;
 }
 
