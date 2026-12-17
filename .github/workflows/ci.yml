@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -20,6 +24,10 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      # Pull first, with one retry: on 2026-12-16 a 1-second Docker Hub failure was
+      # found after about 11 minutes of passing work, three times in one afternoon.
+      - name: Prepare disposable PostgreSQL
+        run: docker pull postgres:17-alpine || (sleep 10 && docker pull postgres:17-alpine)
 
       - name: Set up pnpm
         uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
@@ -73,9 +81,6 @@ jobs:
         run: pnpm smoke:durable
         env:
           DURABLE_SMOKE_OUT: .cache/browser-proof/durable
-
-      - name: Prepare disposable PostgreSQL
-        run: docker pull postgres:17-alpine
 
       - name: Verify PostgreSQL ownership and existing account continuity
         # Reuses dist/ from `pnpm check`; `pnpm smoke:durable:postgres` would build again.
