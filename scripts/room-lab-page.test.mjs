@@ -288,8 +288,10 @@ for (const viewport of [desktop, phone]) {
 		await page.getByRole('button', { name: 'Go to the tutor' }).click();
 		await expect(page.locator('#active-turn .turn-question')).toBeVisible();
 		await back.click();
-		// A door missed today is stamped on the card; the filled key is the room's conversation, which is open now.
-		await expect(stamp).toHaveText('Door · Not through today');
+		// A door missed today is a quiet line that says when it opens again, not a stamp that reads like a verdict (map page
+		// dogfood, 2026-12-17); the filled key is the room's conversation, which is open now.
+		await expect(stamp).toHaveCount(0);
+		await expect(page.locator('.skill-map-details .skill-map-door-line')).toHaveText('Door: opens again tomorrow.');
 		await expect(step).toHaveCount(0);
 		await expect(practice).toHaveClass(/maps-primary/u);
 		await fits();
@@ -423,10 +425,16 @@ for (const viewport of [desktop, phone]) {
 		await expect(page.locator('#room-state')).toHaveText('Door passed');
 		await page.goto(`${origin}/#${new URLSearchParams({ map: copy, room: room.roomId })}`);
 		const bar = page.locator('.skill-map-bar');
-		await expect(bar).toContainText('Passed on another map');
-		await expect(page.locator('#skill-map-answers')).toHaveText('No answers here yet');
+		// The room opens on its back (map page redesign, 2026-12-17): the pass is stamped there, and viewing it is a
+		// pencil, since it is not the next step. The room's conversation keeps the filled key.
+		await expect(page.locator('.skill-map-details .skill-map-stamp')).toHaveText('Door · Passed on another map');
+		await expect(page.locator('#skill-map-answers')).toHaveText('None here yet');
+		await expect(bar.getByRole('link', { name: 'View pass' })).toHaveClass(/maps-manage/u);
+		await expect(bar.locator('.maps-primary')).toHaveCount(1);
 		await fits();
 		await shot('other-map');
+		// The back turns to the drawing, then the drawing to All rooms.
+		await page.locator('#skill-map-face').click();
 		await page.locator('#skill-map-face').click();
 		await expect(page.locator('.skill-map-rows [data-id="consequences"]')).toContainText('Passed on another map');
 		await bar.getByRole('link', { name: 'View pass' }).click();

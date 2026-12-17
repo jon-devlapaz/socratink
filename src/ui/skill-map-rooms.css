@@ -144,6 +144,14 @@
 	line-height: 1.35;
 }
 
+/* Due, said in teal on a row whose group does not say it (the learner's own room). */
+.skill-map-rows li[data-due] .skill-map-row-due {
+	color: var(--accent);
+	font-size: 0.85rem;
+	font-weight: 500;
+	line-height: 1.35;
+}
+
 [data-room='later'] .skill-map-row-name,
 .skill-map-hidden .skill-map-row-name {
 	color: var(--muted);

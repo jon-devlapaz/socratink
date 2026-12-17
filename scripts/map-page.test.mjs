@@ -185,17 +185,48 @@ test('the map card turns over to All rooms: every room in words, and a row picks
 		'4 more roomsNamed once a door to them opens.']);
 	await expect(rows.locator('.skill-map-goal')).toHaveText('GoalWrite and trace recursive functions');
 	// The room the page opened on is the chosen row; another row turns the card to that room's back (map page redesign,
-	// 2026-12-17), with focus on the switch, which keeps its place.
+	// 2026-12-17). Focus goes to the room's name, so a screen reader says which room the card turned to (map page
+	// dogfood, 2026-12-17: it said only "Map, button"), and the switch, which keeps its place, leads back to the list.
 	await expect(rows.getByRole('button', { pressed: true })).toHaveAccessibleName(/^Base case/);
 	await rows.locator('li[data-id="recursive-step"] button').click();
 	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Recursive step');
-	await expect(face).toHaveText('Map');
-	await expect(face).toBeFocused();
+	await expect(dialog.locator('.skill-map-details h3')).toBeFocused();
+	await expect(face).toHaveText('All 7 rooms');
 	assert.ok(Math.abs((await top(face)) - before) <= 1, 'the switch keeps its place on the room\'s back');
-	// Back to the drawing, with the pick kept.
+	// Back to the list it came from, with focus on the row it opened.
+	await face.click();
+	await expect(rows.locator('li[data-id="recursive-step"] button')).toBeFocused();
+	// The switch then turns the list to the drawing, with the pick kept.
 	await face.click();
 	await expect(dialog.locator('.skill-map-rows, .skill-map-details')).toHaveCount(0);
 	await expect(dialog.locator('.skill-map-graph button[aria-pressed="true"]')).toHaveAccessibleName(/^Recursive step/);
+	// From the drawing a room's back leads back to the drawing, to the stone it opened, so a keyboard learner does not
+	// Tab through the drawing again.
+	await dialog.locator('.skill-map-graph button[aria-pressed="true"]').click();
+	await expect(face).toHaveText('Map');
+	await face.click();
+	await expect(dialog.locator('.skill-map-graph button[aria-pressed="true"]')).toBeFocused();
+});
+
+// Map page dogfood (2026-12-17): the goal's back said "Comes after every other room" over a filled "Practice this room",
+// so the page said "not yet" and "go" at once. A room that comes after rooms not yet cleared still opens, from a pencil;
+// the filled key stays for a room the learner can work on now. The list also kept a due room that is the learner's own
+// under "You are here" with no word that it was due.
+test('a room that comes after uncleared rooms opens from a pencil, and the list says when the learner\'s own room is due', async (t) => {
+	const { page } = await openApp(t, { due: await placedRooms(t), shape: (view) => ({ ...view, rooms: view.rooms.map((room) => ({ ...room, here: room.id === 'base-case' })) }) });
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	const bar = dialog.locator('.skill-map-bar');
+	await expect(bar.locator('#skill-map-practice')).toHaveClass(/maps-primary/u);
+	await dialog.locator('.skill-map-graph li[data-goal] button').click();
+	await expect(dialog.locator('.skill-map-details')).toContainText('Comes after every other room.');
+	await expect(bar.locator('#skill-map-practice')).toHaveText('Practice this room');
+	await expect(bar.locator('#skill-map-practice')).toHaveClass(/maps-manage/u);
+	await expect(bar.locator('.maps-primary')).toHaveCount(0);
+	await dialog.locator('#skill-map-face').click();
+	await dialog.locator('#skill-map-face').click();
+	const own = dialog.locator('.skill-map-rows li[data-id="base-case"]');
+	await expect(own.locator('.skill-map-row-due')).toHaveText('Ready to check');
 });
 
 /** WCAG contrast of a card's face, and of its edge drawn over the face, against the page behind it. */

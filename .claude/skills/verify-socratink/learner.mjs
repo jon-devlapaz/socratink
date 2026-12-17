@@ -198,15 +198,15 @@ export function roomState(dialog) {
 }
 
 /** Turns the map card to a room's back (map page redesign, 2026-12-17: a tapped room turns the card over; the band's
- * "Map" turns it back). With a name, picks that room from the drawing; without one, the room the page picked. Journeys
+ * switch turns it back to the face it came from). With a name, picks that room from the drawing; without one, the room the page picked. Journeys
  * that read a room's facts (Answers, Next check, Your words here) call this first: those live on the room's back now. */
 export async function roomBack(dialog, name) {
 	const face = dialog.locator('#skill-map-face');
 	if (name === undefined && await dialog.locator('.skill-map-details').count()) return;
-	if (await face.textContent() === 'Map' && (name !== undefined || !(await dialog.locator('.skill-map-graph').count()))) {
-		await face.click();
-		await dialog.locator('.skill-map-graph').waitFor();
-	}
+	// A room's back turns back to the face it came from (the drawing or All rooms), so at most two turns reach the drawing.
+	const graph = dialog.locator('.skill-map-graph');
+	for (let turns = 0; turns < 2 && !(await graph.count()); turns += 1) await face.click();
+	await graph.waitFor();
 	const stone = name === undefined ? dialog.locator('.skill-map-graph button[aria-pressed="true"]')
 		: dialog.locator('.skill-map-graph button', { hasText: name instanceof RegExp ? name : new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first();
 	await stone.click();
