@@ -933,6 +933,17 @@
 	padding-inline: 0;
 	border-inline-width: 0;
 	font-size: 0.875rem;
+	/* One weight and one underline with the links beside them (Your words, Your maps): the quiet pencil. */
+	font-weight: inherit;
+	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+	text-underline-offset: 0.25em;
+}
+
+/* The links sit on the pencils' line, not half a pixel under it. */
+.skill-map-tool-row .skill-map-all {
+	display: inline-flex;
+	align-items: center;
+	line-height: 1;
 }
 
 @keyframes skill-map-tools-in {
