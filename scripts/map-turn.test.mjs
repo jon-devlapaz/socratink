@@ -8,7 +8,7 @@ import { curatedFor } from '../src/learning/curated-maps.ts';
 import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
-// The map page's card as it turns, in a real browser with the server's routes scripted (as
+// The map page's card as it turns, and what Escape closes, in a real browser with the server's routes scripted (as
 // map-page.test.mjs, which is at its size limit). The turn test runs with motion on: the fault it guards shows only
 // while the card swings.
 const expect = baseExpect.configure({ timeout: 15_000 });
@@ -125,4 +125,31 @@ test('the doors meet their stones after the card turns, drawn as on the first op
 	assert.equal(turn[0].state, 'running');
 	assert.ok(turn[0].at < 100, `the turn is at its start (${turn[0].at} ms of 260)`);
 	meets(await drawing(), 'after a turn read at its start');
+});
+
+// Phone dogfood of production (2026-12-17): Escape with the map's tools open closed the whole page. Escape closes what
+// is open on the page first: the tools row, or the title's list of maps; the page closes when neither is open.
+test('Escape closes the map\'s tools or the list of maps first, and the page only when neither is open', async (t) => {
+	const page = await openApp(t);
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	const tools = page.locator('#skill-map-tools');
+	await tools.click();
+	await expect(page.locator('#skill-map-tool-row')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#skill-map-tool-row')).toHaveCount(0);
+	await expect(dialog).toBeVisible();
+	await expect(tools).toBeFocused();
+	await expect(tools).toHaveAttribute('aria-expanded', 'false');
+	// The list of maps under the title, the same.
+	const title = page.locator('#skill-map-switch');
+	await title.click();
+	await expect(page.locator('#skill-map-switcher')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('#skill-map-switcher')).toHaveCount(0);
+	await expect(dialog).toBeVisible();
+	await expect(title).toBeFocused();
+	// With neither open, Escape closes the page.
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
 });

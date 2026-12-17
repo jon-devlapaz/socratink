@@ -34,10 +34,10 @@ export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoom
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" aria-describedby="skill-map-summary" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
-				// Escape in the name field cancels the rename (the form handles it), and Escape with the map switcher
-				// open closes the switcher (it handles it), instead of closing the page.
+				// Escape in the name field cancels the rename (the form handles it), and Escape with the map switcher or
+				// the map's tools open closes that (each handles it), instead of closing the page.
 				onEscapeKeyDown={(event) => {
-					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher')) event.preventDefault();
+					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher') || document.getElementById('skill-map-tool-row')) event.preventDefault();
 				}}>
 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
 				<SkillMapPage key={`${conversationId}${whole ? ':whole' : ''}`} conversationId={conversationId} offeredRoomId={offeredRoomId} returnRoomId={returnRoomId} known={known} whole={whole}
@@ -108,6 +108,18 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 	/** The map's own tools (Your words, Rename, Archive) behind one quiet key in the head, so the page below holds the
 	 * map and one room alone (map page redesign, Jon 2026-12-17: "so much chrome and noise"). */
 	const [tools, setTools] = useState(false);
+	// Escape closes the open tools and keeps the page (phone dogfood, 2026-12-17: it closed the whole page). In the
+	// name field it cancels the rename alone.
+	useEffect(() => {
+		if (!tools) return;
+		const close = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || document.activeElement?.id === 'skill-map-name') return;
+			setTools(false);
+			document.getElementById('skill-map-tools')?.focus();
+		};
+		document.addEventListener('keydown', close);
+		return () => document.removeEventListener('keydown', close);
+	}, [tools]);
 	const toolsKey = (
 		<button type="button" id="skill-map-tools" className="skill-map-more" aria-label="Manage map" aria-expanded={tools}
 			aria-controls="skill-map-tool-row" onClick={() => setTools((value) => !value)}>
