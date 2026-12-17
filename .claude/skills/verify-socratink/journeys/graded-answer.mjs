@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { journey, roomState, send, waitForReply } from '../learner.mjs';
+import { journey, roomBack, roomState, send, waitForReply } from '../learner.mjs';
 
 const r = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 const drawn = drawMap({ goal: 'Explain the seasons', rooms: [
@@ -34,10 +34,11 @@ await journey('graded-answer', async ({ state, newLearner, record, shot }) => {
 	const dialog = tab.locator('#skill-map-dialog');
 	const details = async () => {
 		await dialog.locator('.skill-map-graph').waitFor();
-		await dialog.getByRole('button', { name: /^Opposite seasons/ }).click();
+		await roomBack(dialog, 'Opposite seasons');
 		await tab.waitForTimeout(300);
+		const next = dialog.locator('#skill-map-next-check');
 		return { kicker: await roomState(dialog), answers: await dialog.locator('#skill-map-answers').textContent(),
-			next: await dialog.locator('#skill-map-next-check').textContent() };
+			next: await next.count() ? await next.textContent() : null };
 	};
 	await tab.locator('#menu-trigger').click();
 	await tab.locator('#map-trigger').click();
@@ -60,10 +61,11 @@ await journey('graded-answer', async ({ state, newLearner, record, shot }) => {
 	record('before', before);
 	record('after', after);
 	assert.equal(before.kicker, 'Ready to check');
-	assert.equal(before.next, 'Now, without help');
+	// A due room says so once, on its band; its back gives no Next check line (map page redesign, 2026-12-17).
+	assert.equal(before.next, null);
 	assert.match(before.answers, /^1 on your own/);
 	assert.notEqual(after.kicker, 'Ready to check', 'an answered check is no longer due');
 	assert.match(after.answers, /^2 on your own/, 'the map counts the answer just given');
 	assert.match(after.next, /, without help$/);
-	assert.notEqual(after.next, 'Now, without help');
+	assert.notEqual(after.next, null);
 });

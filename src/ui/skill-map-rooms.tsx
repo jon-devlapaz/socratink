@@ -2,7 +2,7 @@ import { dueRooms, roomGroups, type MapView, type RoomGroupKey } from '../learni
 
 type Room = MapView['rooms'][number];
 
-export const doorWords = { untried: 'Not tried', trying: 'Try in progress', missed: 'Not through today', again: 'Open again', through: 'Through', elsewhere: 'Passed on another map' };
+export const doorWords = { untried: 'Not tried', trying: 'Try in progress', missed: 'Opens again tomorrow', again: 'Open again', through: 'Through', elsewhere: 'Passed on another map' };
 
 const groupLabel: Record<RoomGroupKey, string> = { here: 'You are here', due: 'Ready to check', open: 'Open doors',
 	later: 'Suggested later', fogged: 'Unexplored', cleared: 'Cleared' };
@@ -13,8 +13,8 @@ export function allRoomsLabel(count: number): string {
 }
 
 /** The map card's back face, All rooms (map cards build, 2026-12-15): every room in words, grouped by what to do there,
- * each with what it asks the learner to do, so the whole map reads in one tap. A row picks its room as its stone on the
- * drawing does: the pinned key names it and the page stays still. Rooms past the frontier have no names yet, so the
+ * each with what it asks the learner to do, so the whole map reads in one tap. A row turns the card to its room's back,
+ * as its stone on the drawing does, and the back's switch leads back to this list. Rooms past the frontier have no names yet, so the
  * back counts them. The map's goal closes the list. */
 export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; selected?: string; onSelect: (id: string) => void;
 	/** A row's spoken name: the room's name, then its state and answers, as its stone on the drawing says them. */
@@ -38,6 +38,8 @@ export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; se
 											<span className="skill-map-row-title">{room.title}</span>
 											{room.goal && room.state !== 'cleared' && <span className="skill-map-row-goal"> · Goal</span>}
 										</span>
+										{/* The learner's own room is listed under "You are here", so its row says when it is due. */}
+										{key !== 'due' && due.has(room.id) && <span className="skill-map-row-due">Ready to check</span>}
 										{room.door && <span className="skill-map-row-can">Door: {doorWords[room.door]}</span>}
 										<span className="skill-map-row-can" id={`skill-map-can-${room.id}`}>{room.canDo}</span>
 									</span>
@@ -57,6 +59,8 @@ export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; se
 				</div>
 			))}
 			<p className="skill-map-goal"><span>Goal</span><span>{map.goal}</span></p>
+			{/* The map's source, credited once, with the whole map in words rather than under its drawing. */}
+			{map.course && <p className="skill-map-note skill-map-course">Rooms from {map.course}.</p>}
 		</div>
 	);
 }

@@ -197,6 +197,30 @@ export function roomState(dialog) {
 	return dialog.locator('.skill-map-bar-state, .skill-map-kicker').first().textContent();
 }
 
+/** Turns the map card to a room's back (map page redesign, 2026-12-17: a tapped room turns the card over; the band's
+ * switch turns it back to the face it came from). With a name, picks that room from the drawing; without one, the room the page picked. Journeys
+ * that read a room's facts (Answers, Next check, Your words here) call this first: those live on the room's back now. */
+export async function roomBack(dialog, name) {
+	const face = dialog.locator('#skill-map-face');
+	if (name === undefined && await dialog.locator('.skill-map-details').count()) return;
+	// A room's back turns back to the face it came from (the drawing or All rooms), so at most two turns reach the drawing.
+	const graph = dialog.locator('.skill-map-graph');
+	for (let turns = 0; turns < 2 && !(await graph.count()); turns += 1) await face.click();
+	await graph.waitFor();
+	const stone = name === undefined ? dialog.locator('.skill-map-graph button[aria-pressed="true"]')
+		: dialog.locator('.skill-map-graph button', { hasText: name instanceof RegExp ? name : new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first();
+	await stone.click();
+	await dialog.locator('.skill-map-details').waitFor();
+	await cardSettled(dialog);
+}
+
+/** Waits for the map card's turn to end. The new face deals in with a fade (260ms, 180ms with reduced motion), and
+ * a contrast check part-way through it measures muted text at part opacity: #575653 at 0.78 read as #7c7a75 on the
+ * paper, 4.17:1 (CI 2026-12-17). Waits on the card's own animations, not a timer. */
+export async function cardSettled(dialog) {
+	await dialog.locator('.skill-map-card').evaluate((card) => Promise.all(card.getAnimations().map((animation) => animation.finished)));
+}
+
 /** Snapshot of what the learner sees in a tab, for result files. */
 export function view(page) {
 	return page.evaluate(() => ({

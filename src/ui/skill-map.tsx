@@ -4,8 +4,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
+import { placeRooms, routeDoor } from './skill-map-layout.ts';
 import { usedLabel } from './history.tsx';
-import { legendKeys, placeRooms, routeDoor, type LegendKey } from './skill-map-layout.ts';
 import { MapSwitcher } from './map-switcher.tsx';
 import { allRoomsLabel, doorWords, RoomsFace } from './skill-map-rooms.tsx';
 
@@ -105,37 +105,81 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 	};
 	const title = map ? mapTitle(map) : 'Your map';
 	const close = <Button id="skill-map-close" type="button" variant="secondary" onClick={onClose}>Done</Button>;
-	/** A tapped room names itself on the pinned key at once, and the drawing stays where the learner tapped it: the
-	 * page no longer scrolls to the room's details, which follow the drawing (2026-12-14). Nor does the page shrink
-	 * under the tap: a room with fewer facts would pull a page scrolled to its end down by the difference. */
-	const page = useRef<HTMLDivElement>(null);
-	const [floor, setFloor] = useState(0);
-	const pick = (id: string) => {
-		setFloor((before) => Math.max(before, page.current?.scrollHeight ?? 0));
-		setSelected(id);
-	};
-	/** The card's face: the drawing, or All rooms in words on its back (map cards build, 2026-12-15). Turning it changes
-	 * the whole card, so the page may change length with it. */
-	const [face, setFace] = useState<'map' | 'rooms'>('map');
+	/** The map's own tools (Your words, Rename, Archive) behind one quiet key in the head, so the page below holds the
+	 * map and one room alone (map page redesign, Jon 2026-12-17: "so much chrome and noise"). */
+	const [tools, setTools] = useState(false);
+	const toolsKey = (
+		<button type="button" id="skill-map-tools" className="skill-map-more" aria-label="Manage map" aria-expanded={tools}
+			aria-controls="skill-map-tool-row" onClick={() => setTools((value) => !value)}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+		</button>
+	);
+	/** The card has three faces (map page redesign, Jon 2026-12-17, direction A "Turn the card"): the drawing, one room's
+	 * back, and All rooms in words. A tapped room turns the card to its back, with focus on the room's name so a screen
+	 * reader says which room it is; the band's switch turns it back to the face it came from, with focus on the room it
+	 * opened. Between the drawing and the list the switch keeps its place, and focus with it, so a second tap goes back. */
+	// A room the learner came back from, or was offered, opens on its back; the drawing is one tap away.
+	const offered = Boolean(offeredRoomId) && map?.id === conversationId && chosen?.id === offeredRoomId;
+	const [turnedTo, setFace] = useState<'map' | 'room' | 'rooms'>();
+	const face = turnedTo ?? (returned || offered ? 'room' : 'map');
+	const [from, setFrom] = useState<'map' | 'rooms'>('map');
 	const [turned, setTurned] = useState(false);
-	const turn = () => {
-		setFloor(0);
+	/** Set when the card turns back from a room's back: focus goes to that room on the face it came from. */
+	const toPick = useRef(false);
+	const card = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (!turned) return;
+		const target = face === 'room' ? card.current?.querySelector<HTMLElement>('.skill-map-details h3')
+			: toPick.current ? card.current?.querySelector<HTMLElement>('button[aria-pressed="true"]') : undefined;
+		toPick.current = false;
+		(target ?? document.getElementById('skill-map-face'))?.focus({ preventScroll: true });
+		card.current?.scrollIntoView({ block: 'nearest' });
+	}, [face, turned]);
+	const turnTo = (next: typeof face) => {
+		toPick.current = face === 'room';
 		setTurned(true);
-		setFace((now) => (now === 'map' ? 'rooms' : 'map'));
+		setFace(next);
 	};
+	const pick = (id: string) => {
+		setSelected(id);
+		if (face !== 'room') setFrom(face);
+		turnTo('room');
+	};
+	/** The face the band's switch turns to: a room's back goes back where it came from; the drawing and the list swap. */
+	const switchTo = face === 'room' ? from : face === 'map' ? 'rooms' : 'map';
+	const due = map ? dueRooms(map, Date.now()) : [];
 	return (
-		<div ref={page} className="skill-map-page" style={floor ? { minHeight: floor } : undefined}>
+		<div className="skill-map-page">
 			<div className="sheet-head">
 				{onMaps && onSwitch ? (
 					<MapSwitcher title={title} openId={map?.id} onMaps={onMaps} onLibrary={onLibrary}
 						onSwitch={(id) => { onSwitch(id); requestAnimationFrame(() => document.getElementById('skill-map-switch')?.focus()); }}>
-						{close}
+						{toolsKey}{close}
 					</MapSwitcher>
 				) : (
 					<>
 						<DialogTitle>{title}</DialogTitle>
-						{close}
+						{toolsKey}{close}
 					</>
+				)}
+			</div>
+			{tools && (
+				<MapTools title={title} busy={busy} canEdit={Boolean(map?.id)}
+					onRename={(name) => void change(() => updateMap(map!.id!, { title: name }), 'Name saved.')}
+					onArchive={() => { setTools(false); void change(() => updateMap(map!.id!, { archived: true }), `${title} moved to Archived. Your answers are kept.`, true, 'skill-map-undo'); }}>
+					{onMaps && !onSwitch && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>Your maps</button>}
+					{onWords && journal && (journal.rooms.length > 0 || journal.other.length > 0) && (
+						<button type="button" className="skill-map-all" id="skill-map-journal" onClick={() => onWords()}>Your words</button>
+					)}
+				</MapTools>
+			)}
+			<div className="maps-news-row">
+				<p id="skill-map-news" className="maps-news" role="status">{news}</p>
+				{undo && map?.id && (
+					<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
+						onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back in Your maps.`, false, 'skill-map-tools')}>
+						Undo
+					</Button>
 				)}
 			</div>
 			{!map && (
@@ -150,70 +194,48 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 					Try again
 				</Button>
 			)}
-			{/* The map's card (map cards build, 2026-12-14): the card the learner picked on Home, with its head (field and
-			 * size over a rule) and its question on ruled lines over the drawing. The map's status line follows it. The size
-			 * turns the card over to All rooms, every room in words, and back (2026-12-15); it keeps its place as it does. */}
+			{/* The map's card: the card the learner picked on Home, its head over an ink rule. The drawing needs no legend:
+			  * each mark it uses is named in words under its room, and a room's back says the rest. Keyed by its face, so a
+			  * turn deals the new face in. */}
 			{map && (
 				<>
-					<div className="skill-map-card" data-face={face} data-turned={turned || undefined}>
+					<div ref={card} key={face} className="skill-map-card" data-face={face} data-turned={turned || undefined}>
 						<p className="skill-map-band">
-							{map.field && <span className="skill-map-field">{map.field}</span>}
-							<button type="button" id="skill-map-face" className="skill-map-size" onClick={turn}>
-								{face === 'rooms' ? 'Map' : allRoomsLabel(map.rooms.length)}
+							{face === 'room' && chosen
+								? <RoomState room={chosen} due={due.includes(chosen)} />
+								: map.field && <span className="skill-map-field">{map.field}</span>}
+							<button type="button" id="skill-map-face" className="skill-map-size" onClick={() => turnTo(switchTo)}>
+								{switchTo === 'rooms' ? allRoomsLabel(map.rooms.length) : 'Map'}
 							</button>
 						</p>
-						{face === 'map' ? (
+						{face === 'map' && (
 							<>
 								{map.hook && <p className="skill-map-question">{map.hook}</p>}
 								<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
-								<Legend map={map} />
 							</>
-						) : <RoomsFace map={map} selected={chosen?.id} onSelect={pick} label={roomLabel} />}
-						<p className="skill-map-note">{map.course
-							? `Rooms from ${map.course}. They open as you answer.`
-							: 'Socratink’s plan, drawn from your first answers. It changes as you learn.'}</p>
+						)}
+						{face === 'rooms' && <RoomsFace map={map} selected={chosen?.id} onSelect={pick} label={roomLabel} />}
+						{face === 'room' && chosen && <RoomDetails map={map} room={chosen} onWords={onWords} journal={journal} />}
 					</div>
-					<DialogDescription className="skill-map-note" id="skill-map-summary">{mapSummary(map, Date.now())}</DialogDescription>
+					{/* Said to a screen reader with the page; on screen the drawing and its words already say it. */}
+					<DialogDescription className="sr-only" id="skill-map-summary">{mapSummary(map, Date.now())}</DialogDescription>
 				</>
 			)}
-			{/* The drawing leads (map cards build, 2026-12-14), the room's facts follow it, and the room's key stays
-			 * pinned at the foot of the screen, so the next step is one tap away wherever the page scrolls. */}
-			{map && chosen && (
-				<>
-					<div className="skill-map-next">
-						<RoomDetails key={chosen.id} map={map} room={chosen} onPractice={onPractice} onWords={onWords} journal={journal} />
-					</div>
-					<RoomKey key={chosen.id} map={map} room={chosen} onPractice={onPractice} />
-				</>
-			)}
-			{/* The page's foot: other maps when the title cannot switch, then this map's own tools, where the shelf's close-up kept them (map consolidation, 2026-12-11). */}
-			<div className="skill-map-foot">
-				{onMaps && !onSwitch && <button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>Your maps</button>}
-				{onWords && journal && (journal.rooms.length > 0 || journal.other.length > 0) && (
-					<button type="button" className="skill-map-all" id="skill-map-journal" onClick={() => onWords()}>Your words</button>
-				)}
-				{map?.id && (
-					<MapTools title={title} busy={busy}
-						onRename={(name) => void change(() => updateMap(map.id!, { title: name }), 'Name saved.')}
-						onArchive={() => void change(() => updateMap(map.id!, { archived: true }), `${title} moved to Archived. Your answers are kept.`, true, 'skill-map-undo')} />
-				)}
-				<div className="maps-news-row">
-					<p id="skill-map-news" className="maps-news" role="status">{news}</p>
-					{undo && map?.id && (
-						<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
-							onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back in Your maps.`, false, 'skill-map-tools')}>
-							Undo
-						</Button>
-					)}
-				</div>
-			</div>
+			{/* The picked room's key stays pinned at the foot of the screen, so the next step is one tap away. */}
+			{map && chosen && <RoomKey key={chosen.id} map={map} room={chosen} named={face !== 'room'} onPractice={onPractice} />}
 		</div>
 	);
 }
 
-/** Rename and Archive, behind one quiet key so the map stays the page's subject. Archiving deletes nothing. */
-function MapTools({ title, busy, onRename, onArchive }: { title: string; busy: boolean; onRename: (name: string) => void; onArchive: () => void }) {
-	const [open, setOpen] = useState(false);
+/** A room's state, said once: on the band of its back, or beside its name on the pinned key. */
+function RoomState({ room, due, className = 'skill-map-kicker' }: { room: Room; due: boolean; className?: string }) {
+	return <span className={className} data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</span>;
+}
+
+/** The map's tools, opened from the head's quiet key: links to the learner's words and maps, then Rename and Archive.
+ * Archiving deletes nothing. */
+function MapTools({ title, busy, canEdit, onRename, onArchive, children }: { title: string; busy: boolean; canEdit: boolean;
+	onRename: (name: string) => void; onArchive: () => void; children?: ReactNode }) {
 	const [renaming, setRenaming] = useState(false);
 	const renameButton = useRef<HTMLButtonElement>(null);
 	const refocus = useRef(false);
@@ -229,29 +251,22 @@ function MapTools({ title, busy, onRename, onArchive }: { title: string; busy: b
 		stopRenaming();
 	};
 	return (
-		<div className="skill-map-tools">
-			<Button type="button" variant="ghost" className="maps-manage" id="skill-map-tools" aria-expanded={open} aria-controls="skill-map-tool-row"
-				onClick={() => { setOpen((value) => !value); setRenaming(false); }}>
-				Manage map
-			</Button>
-			{open && (
-				<div id="skill-map-tool-row" className="skill-map-tool-row">
-					{renaming ? (
-						// Escape leaves the name as it was, and keeps the page open.
-						<form className="maps-edit" onSubmit={rename} onKeyDown={(event) => { if (event.key === 'Escape') stopRenaming(); }}>
-							<label htmlFor="skill-map-name" className="sr-only">Name</label>
-							<div className="maps-edit-row">
-								<input id="skill-map-name" name="title" className="maps-name" defaultValue={title} maxLength={mapNameLimit} autoComplete="off" autoFocus />
-								<Button type="submit" variant="secondary" className="maps-action" disabled={busy}>Save</Button>
-							</div>
-						</form>
-					) : (
-						<>
-							<Button ref={renameButton} type="button" variant="ghost" className="maps-manage" onClick={() => setRenaming(true)}>Rename</Button>
-							<Button type="button" variant="ghost" className="maps-manage" disabled={busy} onClick={() => { setOpen(false); onArchive(); }}>Archive</Button>
-						</>
-					)}
-				</div>
+		<div id="skill-map-tool-row" className="skill-map-tool-row">
+			{renaming ? (
+				// Escape leaves the name as it was, and keeps the page open.
+				<form className="maps-edit" onSubmit={rename} onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); stopRenaming(); } }}>
+					<label htmlFor="skill-map-name" className="sr-only">Name</label>
+					<div className="maps-edit-row">
+						<input id="skill-map-name" name="title" className="maps-name" defaultValue={title} maxLength={mapNameLimit} autoComplete="off" autoFocus />
+						<Button type="submit" variant="secondary" className="maps-action" disabled={busy}>Save</Button>
+					</div>
+				</form>
+			) : (
+				<>
+					{children}
+					{canEdit && <Button ref={renameButton} type="button" variant="ghost" className="maps-manage" onClick={() => setRenaming(true)}>Rename</Button>}
+					{canEdit && <Button type="button" variant="ghost" className="maps-manage" disabled={busy} onClick={onArchive}>Archive</Button>}
+				</>
 			)}
 		</div>
 	);
@@ -368,91 +383,78 @@ export function roomLabel(room: Room, due = false): string {
 		.filter(Boolean).join(', ');
 }
 
-export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'];
-	onWords?: SkillMapProps['onWords']; journal?: JournalView }) {
+/** A room's back (map page redesign, 2026-12-17): its name, what it asks on ruled lines, what is left to clear it, then
+ * one quiet line each for answers, help, the next check, what comes first and the door, only where there is one. The
+ * room's state is on the band above it and its key at the foot of the screen, so neither is said here. */
+export function RoomDetails({ map, room, onWords, journal }: { map: MapView; room: Room; onWords?: SkillMapProps['onWords']; journal?: JournalView }) {
 	const due = dueRooms(map, Date.now()).includes(room);
-	const needs = map.doors.filter((door) => door.to === room.id)
-		.map((door) => map.rooms.find((each) => each.id === door.from)!)
-		.filter((each) => each.state !== 'cleared');
-	const after = !room.here && (room.state === 'later' || room.state === 'fogged') && (room.goal || needs.length > 0);
+	const needs = unclearedNeeds(map, room);
+	const after = comesAfter(map, room);
 	const marks = room.marks ?? [];
-	const canPractice = practiceable(map, room, onPractice);
 	const said = journal && roomWords(journal, room.id);
+	// The learner's own words show on the back; the link leads to more of them, or to sharing a cleared room. Before a
+	// due check the learner tries from memory, so their old words wait until after it.
 	const words = Boolean(onWords) && marks.length > 0 && said?.kind !== 'due'
 		&& (said?.kind !== 'shown' || said.more || room.state === 'cleared');
 	// The goal's final check starts once every other room is cleared: until then "Comes after" says so.
 	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
+	// "Answers with help do not count" is the rule under every list; the help line says it where it matters.
+	const clearLine = toClear && toClearLine(toClear);
 	return (
 		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}
 			data-goal={room.goal || undefined}>
-			{/* The room's state shows once: on its pinned key when it has one (RoomKey), else here over its name. With the
-			  * learner's own room picked the page said "You are here" three times (final dogfood of the map cards, 2026-12-15). */}
-			{!canPractice && <p className="skill-map-kicker" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</p>}
-			<h3>{room.title}</h3>
-			<p>{room.canDo}</p>
-			{/* Facts in labelled rows, one line each: what you did, when to come back, what comes first. */}
-			<dl className="skill-map-facts">
-				<div>
-					<dt>Answers</dt>
-					<dd id="skill-map-answers">
-						{marks.length > 0 && (
-							<span className="skill-map-marks" aria-hidden="true">
-								{marks.map((mark, index) => <span key={index} data-mark={mark} style={{ animationDelay: `${index * 60}ms` }} />)}
-							</span>
-						)}
-						<span>{marks.length ? evidenceCounts(marks, room.helpWasReading) : room.door === 'elsewhere' ? 'No answers here yet' : 'None yet'}
-							{room.lastTried && marks.length > 0 && <span className="skill-map-quiet"> · last {usedLabel(room.lastTried)}</span>}</span>
-					</dd>
+			<h3 tabIndex={-1}>{room.title}</h3>
+			<p className="skill-map-can">{room.canDo}</p>
+			{toClear && (
+				<div id="skill-map-to-clear" className="skill-map-clear">
+					{'steps' in toClear && <p className="skill-map-clear-label" id="skill-map-clear-label">To clear this room</p>}
+					{'steps' in toClear && (
+						<ul className="skill-map-steps" aria-labelledby="skill-map-clear-label">
+							{toClear.steps.map(({ step, done }) => (
+								<li key={step} data-done={done || undefined}>
+									<span className="skill-map-step-mark" aria-hidden="true" />
+									{clearStepWords[step]}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
+								</li>
+							))}
+						</ul>
+					)}
+					{clearLine && clearLine !== 'Answers with help do not count.' && <p className="skill-map-quiet">{clearLine}</p>}
 				</div>
-				{toClear && (
-					<div>
-						<dt>To clear</dt>
-						<dd id="skill-map-to-clear">
-							{'steps' in toClear && (
-								<ul className="skill-map-steps">
-									{toClear.steps.map(({ step, done }) => (
-										<li key={step} data-done={done || undefined}>
-											<span className="skill-map-step-mark" aria-hidden="true" />
-											{clearStepWords[step]}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
-										</li>
-									))}
-								</ul>
-							)}
-							<span className="skill-map-quiet">{toClearLine(toClear)}</span>
-						</dd>
-					</div>
-				)}
-				{room.nextCheckAt && (
-					<div>
-						<dt>Next check</dt>
-						<dd id="skill-map-next-check" data-due={due || undefined}>{due ? 'Now, without help' : `${nextLabel(room.nextCheckAt)}, without help`}</dd>
-					</div>
-				)}
+			)}
+			<div className="skill-map-lines">
+				{(marks.length > 0 || room.door === 'elsewhere') && <p>Answers: <span id="skill-map-answers">{marks.length ? evidenceCounts(marks, room.helpWasReading) : 'None here yet'}</span></p>}
 				{room.helped && (
-					<div>
-						<dt>Help</dt>
-						<dd className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />{room.helpWasReading ? 'After the reading' : 'You had help here'}</dd>
-					</div>
+					<p className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />
+						{room.helpWasReading ? 'After the reading. Answers with help do not count.' : 'You had help here. Answers with help do not count.'}</p>
 				)}
-				{after && (
-					<div>
-						<dt>Comes after</dt>
-						<dd>{room.goal ? 'Every other room' : roomNames(needs)}</dd>
-					</div>
-				)}
-			</dl>
+				{room.nextCheckAt && !due && <p>Next check: <span id="skill-map-next-check">{nextLabel(room.nextCheckAt)}, without help</span></p>}
+				{after && <p>Comes after {room.goal ? 'every other room' : roomNames(needs)}.</p>}
+			</div>
 			{said && <RoomWordsShown said={said} />}
-			{(canPractice || words) && (
-				<div className="skill-map-practice">
-					{/* "Here": the map's foot has Your words for every room, and two links of one name went to two pages. */}
+			{(room.door || words) && (
+				<div className="skill-map-back-foot">
+					{/* A door missed today says when it opens again, quietly: a stamp there read like a verdict. */}
+					{room.door === 'missed' ? <span className="skill-map-door-line">Door: opens again tomorrow.</span>
+						: room.door && <span className="skill-map-stamp" data-door={room.door}>Door · {doorWords[room.door]}</span>}
 					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
 						{room.state === 'cleared' ? 'Your words and share' : 'Your words here'}</button>}
-					{/* Names the key it speaks of, which is pinned at the foot of the screen, away from these words. */}
-					{canPractice && <p className="skill-map-quiet">{due ? 'Check this room' : 'Practice this room'} opens a new conversation. It counts on this map.</p>}
 				</div>
 			)}
 		</section>
 	);
+}
+
+/** The rooms that lead into this one and are not cleared yet. */
+function unclearedNeeds(map: MapView, room: Room): Room[] {
+	return map.doors.filter((door) => door.to === room.id)
+		.map((door) => map.rooms.find((each) => each.id === door.from)!)
+		.filter((each) => each.state !== 'cleared');
+}
+
+/** A room that comes after rooms not yet cleared: its back says "Comes after", and it opens from a pencil, not the
+ * filled key, so the page never says "not yet" and "go" at once (map page dogfood, 2026-12-17). */
+function comesAfter(map: MapView, room: Room): boolean {
+	return !room.here && (room.state === 'later' || room.state === 'fogged') && (Boolean(room.goal) || unclearedNeeds(map, room).length > 0);
 }
 
 /** A room the learner can open from the map: any room not yet cleared, and a cleared room once its check is due. */
@@ -460,38 +462,40 @@ function practiceable(map: MapView, room: Room, onPractice?: SkillMapProps['onPr
 	return Boolean(onPractice) && (room.state !== 'cleared' || dueRooms(map, Date.now()).includes(room));
 }
 
-/** The picked room's key, pinned at the foot of the screen: the room's name and state, so the key says which room it
- * opens, then the key. A room that cannot open shows no key. Keyed by the room, so a new pick starts idle. */
-function RoomKey({ map, room, onPractice }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'] }) {
+/** The picked room's key, pinned at the foot of the screen. One filled key, the true next step: the door while it is
+ * open to try, else the room's conversation; on a due room, the due check. A door missed today or already passed is said on the room's back, not
+ * offered as a key (audit thread, 2026-12-17: "Door opens tomorrow" was filled and led to the tutor). Over the drawing
+ * the key names its room; on the room's back the card does. Keyed by the room, so a new pick starts idle. */
+function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; named: boolean; onPractice?: SkillMapProps['onPractice'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const chat = practiceable(map, room, onPractice);
-	const door = room.door && map.library && map.id ? {
-		state: doorWords[room.door],
-		href: `/room-lab?${new URLSearchParams({ map: map.library, room: room.id })}#${new URLSearchParams({ from: map.id })}`,
-	} : undefined;
+	// A pass on another map is not a next step, so viewing it is a pencil under the room's conversation.
+	const door = room.door && room.door !== 'missed' && room.door !== 'through' && map.library && map.id
+		? { href: `/room-lab?${new URLSearchParams({ map: map.library, room: room.id })}#${new URLSearchParams({ from: map.id })}`, filled: room.door !== 'elsewhere' } : undefined;
 	if (!chat && !door) return null;
 	const due = dueRooms(map, Date.now()).includes(room);
+	// A door pass alone never clears a room (audit thread, 2026-12-17), so on a due room the due check is the filled
+	// key and the door a pencil under it.
+	if (door && due && chat) door.filled = false;
+	const chatFilled = !door?.filled && !comesAfter(map, room);
 	return (
 		<div className="skill-map-bar" data-room={room.state} data-here={room.here || undefined} data-goal={room.goal || undefined}>
-			<p className="skill-map-bar-room" aria-live="polite">
-				<span className="skill-map-bar-name">{room.title}</span>
-				<span className="skill-map-bar-dot"> · </span>
-				{door ? <span>Door: {door.state}</span>
-					: <span className="skill-map-bar-state" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</span>}
-			</p>
+			{named && (
+				<p className="skill-map-bar-room" aria-live="polite">
+					<span className="skill-map-bar-name">{room.title}</span>
+					<span className="skill-map-bar-dot"> · </span>
+					{room.door ? <span>Door: {doorWords[room.door]}</span> : <RoomState room={room} due={due} className="skill-map-bar-state" />}
+				</p>
+			)}
 			<div className="skill-map-actions">
-				{door && (
-					<a className="maps-primary" href={door.href}>
-						{room.door === 'missed' ? 'Door opens tomorrow' : room.door === 'through' ? 'Through the door'
-							: room.door === 'elsewhere' ? 'View pass' : 'Step up to the door'}
-					</a>
-				)}
-				{chat && <Button id="skill-map-practice" variant={door ? 'secondary' : 'default'} className={door ? 'maps-action' : 'maps-primary'} type="button" disabled={practice === 'opening'} onClick={() => {
+				{door?.filled && <a className="maps-primary" href={door.href}>Step up to the door</a>}
+				{chat && <Button id="skill-map-practice" variant={chatFilled ? 'default' : 'ghost'} className={chatFilled ? 'maps-primary' : 'maps-manage'} type="button" disabled={practice === 'opening'} onClick={() => {
 					setPractice('opening');
 					void onPractice?.(map, room).then((started) => { if (!started) setPractice('failed'); });
 				}}>
 					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
 				</Button>}
+				{door && !door.filled && <a className="maps-manage" href={door.href}>{room.door === 'elsewhere' ? 'View pass' : 'Step up to the door'}</a>}
 			</div>
 			{practice === 'failed' && <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>}
 		</div>
@@ -513,6 +517,7 @@ function RoomWordsShown({ said }: { said: NonNullable<ReturnType<typeof roomWord
 	);
 }
 
+
 function roomNames(rooms: Room[]): string {
 	return names(rooms.map((room) => room.title ?? 'an unexplored room'));
 }
@@ -523,26 +528,4 @@ function nextLabel(at: string, now = new Date()): string {
 	return next.toDateString() === now.toDateString()
 		? `today at ${next.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
 		: next.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
-
-const legendMark: Record<LegendKey, ReactNode> = {
-	here: <li key="here" data-room="open" data-here><span className="skill-map-node" />Here</li>,
-	due: <li key="due" data-room="open" data-due><span className="skill-map-node" />Ready to check</li>,
-	open: <li key="open" data-room="open"><span className="skill-map-node" />Open door</li>,
-	cleared: <li key="cleared" data-room="cleared"><span className="skill-map-node" />Cleared</li>,
-	later: <li key="later" data-room="later"><span className="skill-map-node" />Suggested later</li>,
-	fogged: <li key="fogged" data-room="fogged"><span className="skill-map-node" />Unexplored</li>,
-	help: <li key="help"><span className="skill-map-help" />Had help</li>,
-	trail: <li key="trail"><span className="skill-map-trail" />Your trail</li>,
-};
-
-/** A key for the marks this map draws, and no others. */
-function Legend({ map }: { map: MapView }) {
-	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
-	return (
-		<ul className="skill-map-legend" aria-hidden="true">
-			{legendKeys(map, due).map((key) => map.library && key === 'open'
-				? <li key={key} data-room="open"><span className="skill-map-node" />Open for practice</li> : legendMark[key])}
-		</ul>
-	);
 }
