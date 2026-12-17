@@ -13,9 +13,10 @@ export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
  * takes the top card, with one key into that room. Other maps follow as covers; the lead map is not shown twice.
  * The library stays below as "Start something new" (discovery.tsx). The heading names the next step, not the
  * backlog: the count shows once, on "See all" (UX review, 2026-12-13). */
-export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: {
+export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, onAllMaps }: {
 	/** The learner's maps in use, archived maps already left out. Never empty. */
 	maps: readonly MapListing[];
+	registered?: boolean;
 	now: number;
 	/** Starts a check from memory on the room in a new conversation. False when it could not start. */
 	onCheck: (room: DeskRoom) => Promise<boolean>;
@@ -35,6 +36,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 	// Nothing due: the latest map with a room open, so the top card always has somewhere to go when any map does.
 	const latest = recent.find((map) => map.next) ?? recent[0]!;
 	const lead = first ? maps.find((map) => map.id === first.mapId) : latest;
+	const openLead = lead && <Button variant="secondary" className="home-desk-open" type="button" onClick={() => onOpen(lead.id)}>Open the map</Button>;
 	const others = recent.filter((map) => map !== lead);
 	const checkRow = async (room: DeskRoom) => {
 		setOpening(`${room.mapId}:${room.id}`);
@@ -58,6 +60,7 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 								onAction={async () => { if (!await onCheck(first)) throw new Error('not opened'); }}>
 								Start the check
 							</InkKey>
+							{registered && lead?.library && openLead}
 							<p className="home-desk-hint">Answer from memory, without help.</p>
 						</div>
 					</article>
@@ -73,16 +76,13 @@ export function HomeDesk({ maps, now, onCheck, onContinue, onOpen, onAllMaps }: 
 						</div>
 						<MapCover shape={latest.shape} className="home-desk-cover" />
 						<div className="home-desk-action">
-							{latest.next ? (
+							{latest.next && (
 								<InkKey pendingLabel="Opening…" successLabel="Opened"
 									onAction={async () => { if (!await onContinue(latest)) throw new Error('not opened'); }}>
 									{latest.start ? 'Start the room' : 'Continue'}
 								</InkKey>
-							) : (
-								<Button variant="secondary" className="home-desk-open" type="button" onClick={() => onOpen(latest.id)}>
-									Open the map
-								</Button>
 							)}
+							{(!latest.next || (registered && latest.library)) && openLead}
 						</div>
 					</article>
 				)}

@@ -9,7 +9,7 @@ import { appConfig } from '../config/app.config.ts';
 import { mapUseLimit } from '../learning/map-use.ts';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { useBackSteps } from './client/back-steps.ts';
-import { sendPlacement } from './client/discovery.ts';
+import { saveCuratedMap, sendPlacement } from './client/discovery.ts';
 import { flowName, flowTo } from './flow-transition.ts';
 
 /** Home with the library: pick a question, see its map, find where you
@@ -27,6 +27,7 @@ type Answer = { said: string; mark: PlacementMark | 'pending' };
 type DiscoveryProps = {
 	library: LibraryEntry[];
 	userId: string;
+	onOpenMap?: (id: string) => void;
 	/** Opens a conversation on the room. False when it could not open, so the page can say so. */
 	/** `said` is the learner's own placement answer for that room: '' when they said they did not know yet.
 	 * `use` is where they said they will use the map, when they said. */
@@ -67,7 +68,7 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 const stepsTo = (screen: Screen, pile: boolean) => (screen === 'library' ? 0 : screen === 'preview' ? 1 : 2) + (pile ? 1 : 0);
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
-export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
+export function Discovery({ library, userId, onBegin, onOpenMap, desk }: DiscoveryProps) {
 	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
 	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
 	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : 'library');
@@ -89,7 +90,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 	/** The answer just sent is landing on its room; the next question waits for it. */
 	const [lifting, setLifting] = useState(false);
 	const [picked, setPicked] = useState<number>();
-	const [begin, setBegin] = useState<'idle' | 'starting' | 'failed'>('idle');
+	const [begin, setBegin] = useState<'idle' | 'starting' | 'map' | 'failed'>('idle');
 	const [news, setNews] = useState('');
 	useEffect(() => { writeBrowserStorage(appConfig.homeCardStorageKey, entry.id); }, [entry.id]);
 	useEffect(() => { removeBrowserStorage(appConfig.homeCardOpenStorageKey); }, []);
@@ -250,7 +251,7 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 	/** "Start at the beginning" opens the first room at once: two presses from the card to the first question.
 	 * Placement stays the main way in, before any teaching (placement.ts grades every answer as unaided). */
 	const startHere = async () => {
-		if (begin === 'starting') return;
+		if (begin === 'starting' || begin === 'map') return;
 		const room = entry.rooms[0]!;
 		setBegin('starting');
 		const opened = await onBegin(entry, room, answers[0]?.said, use.trim() || undefined);
@@ -407,6 +408,18 @@ export function Discovery({ library, userId, onBegin, desk }: DiscoveryProps) {
 						aria-disabled={begin === 'starting' || undefined} onClick={() => { void startHere(); }}>
 						{begin === 'starting' ? 'Opening…' : 'Start at the beginning'}
 					</Button>
+					{onOpenMap && (
+						<Button variant="ghost" className="discovery-quiet" type="button" disabled={begin === 'map' || begin === 'starting'}
+							onClick={async () => {
+								const home = curatedHomeId(userId, entry.id);
+								setBegin('map');
+								try { await saveCuratedMap(home); } catch { setBegin('failed'); return; }
+								setBegin('idle');
+								if (target.current === 'preview') onOpenMap(home);
+							}}>
+							{begin === 'map' ? 'Opening…' : 'Open the map'}
+						</Button>
+					)}
 					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
 			</section>

@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hono } from 'hono';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, teachReply } from '../src/learning/room-lab.ts';
-import { acceptedDay, labDay } from '../src/learning/room-lab-day.ts';
+import { acceptedDay, labDay, serverDay } from '../src/learning/room-lab-day.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { mountRoomLabRoute, roomLabConversation } from '../src/server/room-lab-route.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 
 const room = labRoom('utilitarianism', 'consequences');
 const id = roomLabConversation('learner-lab');
@@ -310,4 +312,74 @@ test('outside a preview the lab is for signed-in learners: a guest gets no room 
 	assert.equal((await guest.store.read('learner-lab', 'utilitarianism', 'consequences')).version, 0);
 	// A preview keeps guests, for walks and tests.
 	assert.equal((await lab({ complete: marker(), converse: scripted().converse }, { registered: false })({ action: 'open' })).status, 200);
+});
+
+test('the door list reads only the requested learner and map', async (t) => {
+	const store = createSqliteRoomLabStore(':memory:');
+	t.after(() => store.close());
+	const record = { tries: [], door: [] };
+	await store.write('u', 'm', 'one', record, 0);
+	await store.write('u', 'm', 'two', record, 0);
+	await store.write('u', 'other', 'three', record, 0);
+	await store.write('other', 'm', 'four', record, 0);
+	assert.deepEqual(await store.list('u', 'm'), new Map([['one', record], ['two', record]]));
+});
+
+test('the map reads all five door states once for the signed-in learner, not the map alias, without private work', async (t) => {
+	const maps = createSqliteSkillMapStore(':memory:');
+	const store = createSqliteRoomLabStore(':memory:');
+	t.after(async () => { await maps.close(); await store.close(); });
+	const home = 'old-guest:curated-utilitarianism';
+	const typed = 'learner:typed';
+	const map = room.curated.map;
+	await maps.saveMap(home, map);
+	await maps.saveMap(typed, map);
+	await maps.linkMap('learner:chat', home, 'consequences');
+	const today = new Date().toISOString().slice(0, 10);
+	const miss = { day: today, passed: false, gaps };
+	const write = (roomId, record) => store.write('learner', room.mapId, roomId, record, 0);
+	await write('principle-of-utility', { tries: [miss], teach: { worked: [], turns: [{ who: 'learner', text: 'private' }] } });
+	await write('measuring-pleasure', { tries: [{ ...miss, day: '2020-01-01' }] });
+	await write('rights-objection', { tries: [miss, { day: today, passed: true, gaps: [] }] });
+	await write('defend-a-verdict', { tries: [{ ...miss, day: '2020-01-01' }], door: [] });
+	let learner;
+	const calls = [];
+	const app = new Hono();
+	mountSkillMapRoute(app, maps, undefined, { learner: async () => learner, store: {
+		list: (...args) => { calls.push(args); return store.list(...args); },
+	} });
+	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map;
+	const guest = await get(home);
+	assert.ok(guest.rooms.every((entry) => !('door' in entry)));
+	assert.deepEqual(calls, []);
+	learner = 'learner';
+	const view = await get(home);
+	assert.deepEqual(calls, [['learner', room.mapId]]);
+	assert.deepEqual(view.rooms.map((entry) => entry.door), ['untried', 'missed', 'again', 'through', 'untried', 'untried', 'trying']);
+	assert.deepEqual({ ...view, library: undefined, rooms: view.rooms.map(({ door, ...entry }) => entry) }, { ...guest, library: undefined });
+	assert.equal(view.library, room.mapId);
+	assert.equal((await get('learner:chat')).rooms[1].door, 'missed');
+	assert.equal((await get(typed)).rooms[1].door, 'missed');
+	// An older edition can include a room for which there are no written questions now.
+	await maps.saveMap(home, { ...map, version: map.version + 1, rooms: [...map.rooms, { id: 'old', title: 'Old', canDo: 'Explain' }] });
+	assert.equal((await get(home)).rooms.at(-1).door, undefined);
+});
+
+test('a live page cannot reopen a missed door by sending tomorrow within the accepted calendar range', async () => {
+	const post = lab({ complete: marker() }, { standIn: false });
+	const day = new Date().toISOString().slice(0, 10);
+	const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+	await post.json({ action: 'step', day });
+	for (let n = 0; n < doorSet(room, 0).length; n += 1) await post.json({ action: 'door', dontKnow: true, day });
+	const locked = await post.json({ action: 'step', day: tomorrow });
+	assert.equal(locked.door, undefined);
+	assert.equal(locked.today, day);
+	assert.equal(locked.tries.at(-1).passed, false);
+});
+
+test('the server day follows the hosted time zone across midnight and falls back to UTC', () => {
+	const now = new Date('2026-12-16T22:00:00Z');
+	assert.equal(serverDay('Asia/Manila', now), '2026-12-17');
+	assert.equal(serverDay('not a zone', now), '2026-12-16');
+	assert.equal(serverDay(undefined, now), '2026-12-16');
 });

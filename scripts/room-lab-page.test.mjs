@@ -4,6 +4,12 @@ import { Hono } from 'hono';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
+import { appConfig } from '../src/config/app.config.ts';
+import { curatedLibrary } from '../src/learning/curated-maps.ts';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { mountPlacementRoute } from '../src/server/placement-route.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { doorSet, labRoom } from '../src/learning/room-lab.ts';
 import { mountRoomLabRoute } from '../src/server/room-lab-route.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
@@ -54,15 +60,35 @@ function model() {
 	return { complete, converse };
 }
 
-async function lab(t, { width, height }) {
+async function lab(t, { width, height, colorScheme }, session) {
 	const app = new Hono();
-	mountRoomLabRoute(app, { store, standIn: true, modelFor: async () => model() });
-	const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 600, isMobile: width < 600, deviceScaleFactor: shots ? 2 : 1 });
+	const registered = session?.kind === 'registered';
+	mountRoomLabRoute(app, { store, standIn: !session, registered: async () => registered, modelFor: async () => model() });
+	if (session) {
+		mountSkillMapRoute(app, session.maps, undefined, { store, learner: async () => registered ? session.userId : undefined });
+		mountPlacementRoute(app, { store: session.maps, modelFor: async () => model() });
+	}
+	const context = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: width < 600, isMobile: width < 600, deviceScaleFactor: shots ? 2 : 1 });
 	t.after(() => context.close());
 	const sent = [];
 	await context.route('**/*', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.origin !== origin) return route.abort();
+		if (session) {
+			const { userId, kind, maps } = session;
+			if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind, library: true } });
+			if (url.pathname === appConfig.libraryPath) return route.fulfill({ json: { library: curatedLibrary() } });
+			if (url.pathname === appConfig.mapsPath) return route.fulfill({ json: { maps: await maps.listMaps([userId]) } });
+			if (url.pathname.startsWith(`${appConfig.chatAgentPath}/`) && !url.pathname.endsWith('/room-lab')) {
+				const path = url.pathname.slice(appConfig.chatAgentPath.length);
+				const [, id, action] = path.split('/');
+				if (action === 'events') return route.abort();
+				if (!action) return route.fulfill({ json: { v: 1, conversationId: decodeURIComponent(id), messages: [], settlements: [] } });
+				if (action === 'journal') return route.fulfill({ json: { journal: null } });
+				const response = await app.request(path + url.search, { method: route.request().method(), body: route.request().postData() });
+				return route.fulfill({ status: response.status, json: await response.json() });
+			}
+		}
 		if (url.pathname === '/api/session') return route.fulfill({ json: { userId: `guest-room-lab-${width}`, aliases: [], kind: 'guest' } });
 		if (url.pathname.endsWith('/room-lab') && route.request().method() === 'POST') {
 			if (net.doorDown && route.request().postDataJSON().action === 'door') return route.fulfill({ status: 500, json: {} });
@@ -178,4 +204,138 @@ test('on the live site a guest is asked to sign in, and sees no room', async (t)
 	await expect(page.locator('#reset')).toBeHidden();
 	assert.equal(await page.getByRole('button', { name: 'Step up to the door' }).count(), 0);
 	if (shots) await page.screenshot({ path: `${shots}/390-sign-in.png` });
+});
+
+async function homePage(t, viewport, { kind = 'registered', saved = true } = {}) {
+	const maps = createSqliteSkillMapStore(':memory:');
+	t.after(() => maps.close());
+	const userId = `${kind}-${viewport.width}-${saved}`;
+	const home = curatedHomeId(userId, room.mapId);
+	if (saved) await maps.saveMap(home, room.curated.map);
+	const labPage = await lab(t, viewport, { userId, kind, maps });
+	await labPage.page.goto(origin);
+	return { ...labPage, maps, home, userId };
+}
+
+const desktop = { width: 1440, height: 1000 };
+const phone = { width: 390, height: 844, colorScheme: 'dark' };
+for (const viewport of [desktop, phone]) {
+	test(`Home to a saved map, both room faces, the door and back at ${viewport.width}px`, async (t) => {
+		const { page, maps, home, userId, fits, shot } = await homePage(t, viewport);
+		await store.write(userId, room.mapId, 'measuring-pleasure', { tries: [{ day: '2020-01-01', passed: false, gaps: [] }] }, 0);
+		await expect(page.locator('.home-desk-card')).toBeVisible();
+		await page.getByRole('button', { name: 'Open the map' }).click();
+		const bar = page.locator('.skill-map-bar');
+		const step = bar.getByRole('link', { name: 'Step up to the door' });
+		const back = page.getByRole('link', { name: 'Back to your map' });
+		const practice = bar.getByRole('button', { name: 'Practice this room' });
+		await page.locator('.skill-map-room[data-id="principle-of-utility"] button').click();
+		await expect(bar).toContainText('Not tried');
+		await expect(practice).toBeVisible();
+		await expect(step).toBeInViewport();
+		await fits();
+		await shot('map-stone');
+		await step.click();
+		await expect(page.locator('#room-title')).toHaveText('Principle of utility');
+		await expect(page.locator('body')).not.toContainText('prototype');
+		await expect(page.locator('body')).toContainText('does not count as a map check or clear the room');
+		await page.getByRole('button', { name: 'Step up to the door' }).click();
+		await answer(page, 'RIGHT one');
+		await expect(page.locator('#room-state')).toContainText('2 of 2');
+		await back.click();
+		await expect(bar).toContainText('Principle of utility');
+		await expect(bar).toContainText('Try in progress');
+		await step.click();
+		await expect(page.locator('#room-state')).toContainText('2 of 2');
+		await answer(page, 'RIGHT two');
+		await expect(page.locator('#room-state')).toHaveText('Door passed');
+		await expect(page.locator('body')).not.toContainText('prototype');
+		await fits();
+		await back.click();
+		await expect(bar.getByRole('link', { name: 'Through the door' })).toBeVisible();
+		await expect(page.locator('#skill-map-answers')).toContainText('None yet');
+		await page.locator('#skill-map-face').click();
+		const rows = page.locator('.skill-map-rows');
+		await expect(rows.locator('[data-id="principle-of-utility"]')).toContainText('Through');
+		await rows.locator('[data-id="measuring-pleasure"] button').click();
+		await expect(bar).toContainText('Open again');
+		await rows.locator('[data-id="consequences"] button').click();
+		await expect(bar).toContainText('Not tried');
+		await shot('map-rows');
+		await step.click();
+		await page.getByRole('button', { name: 'Step up to the door' }).click();
+		await page.locator('#dont-know').click();
+		await expect(page.locator('#room-state')).toContainText('2 of 2');
+		await page.locator('#dont-know').click();
+		await page.getByRole('button', { name: 'Go to the tutor' }).click();
+		await expect(page.locator('#active-turn .turn-question')).toBeVisible();
+		await back.click();
+		await expect(bar).toContainText('Not through today');
+		await expect(bar.getByRole('link', { name: 'Door opens tomorrow' })).toBeVisible();
+		await fits();
+		assert.deepEqual(await maps.mapChecks(home, [userId]), []);
+		const linked = page.waitForRequest((request) => request.url().endsWith('/map/link'));
+		await practice.click();
+		assert.deepEqual((await linked).postDataJSON(), { from: home, roomId: room.roomId });
+	});
+}
+
+test('a new library card opens its map without starting chat or recording placement', async (t) => {
+	const { page, maps, home, userId } = await homePage(t, desktop, { saved: false });
+	await page.locator('#discovery-topic-utilitarianism').click();
+	await expect(page.locator('.discovery-preview')).toBeVisible();
+	await page.getByRole('button', { name: 'Open the map' }).click();
+	await expect(page.locator('.skill-map-bar a')).toHaveText('Step up to the door');
+	assert.deepEqual(await maps.mapChecks(home, [userId]), []);
+	assert.deepEqual(await maps.mapLinks(home, [userId]), []);
+});
+
+test('a guest keeps the existing map and practice key without door status or links', async (t) => {
+	const { page } = await homePage(t, desktop, { kind: 'guest' });
+	await expect(page.locator('.home-desk-card')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Open the map' })).toHaveCount(0);
+	await page.locator('#menu-trigger').click();
+	await page.locator('#map-trigger').click();
+	await page.locator('.maps-book').first().click();
+	await expect(page.locator('#skill-map-practice')).toBeVisible();
+	await expect(page.locator('.skill-map-bar')).not.toContainText('Not tried');
+	await expect(page.locator('a[href*="room-lab"]')).toHaveCount(0);
+});
+
+test('the door links back to the selected map and explains what a pass means', async (t) => {
+	const { page } = await lab(t, { width: 430, height: 844 });
+	await page.goto(`${origin}/room-lab?map=utilitarianism&room=consequences`);
+	await expect(page.locator('#room-title')).toHaveText(room.title);
+	assert.doesNotMatch(await page.locator('body').innerText(), /prototype/i);
+	await expect(page.getByRole('link', { name: 'Back to your map' })).toHaveAttribute('href', /utilitarianism.*consequences/);
+	await expect(page.locator('body')).toContainText('does not count as a map check or clear the room');
+});
+
+test('return from a door selects the original conversation map, not a different library copy', async (t) => {
+	const { page, maps, userId } = await homePage(t, desktop, { saved: false });
+	const id = `${userId}:typed`;
+	await maps.saveMap(id, room.curated.map);
+	await maps.saveMapName(id, { title: 'My philosophy notes', archived: false });
+	await page.reload();
+	await page.locator('#menu-trigger').click();
+	await page.locator('#map-trigger').click();
+	await page.locator('.maps-book').filter({ hasText: 'My philosophy notes' }).click();
+	await expect(page.locator('#skill-map-practice')).toBeVisible();
+	await page.locator('.skill-map-bar').getByRole('link', { name: 'Step up to the door' }).click();
+	await page.getByRole('link', { name: 'Back to your map' }).click();
+	await expect(page.locator('#skill-map-switch')).toContainText('My philosophy notes');
+});
+
+test('a slow session never offers Home as the map return link, and a prior pass keeps its date', async (t) => {
+	const { page } = await lab(t, { width: 420, height: 844 });
+	await store.write('guest-room-lab-420', room.mapId, room.roomId, { tries: [{ passed: true, day: '2026-12-12', gaps: [] }] }, 0);
+	let release;
+	const gate = new Promise((resolve) => { release = resolve; });
+	await page.route('**/api/session', async (route) => { await gate; await route.fallback(); });
+	await page.goto(`${origin}/room-lab?day=2026-12-19`);
+	try {
+		assert.notEqual(await page.locator('#back-map').getAttribute('href'), '/');
+	} finally { release(); }
+	await expect(page.getByRole('link', { name: 'Back to your map' })).toHaveAttribute('href', /utilitarianism.*consequences/);
+	await expect(page.locator('.room-lab-stamp-day')).toHaveText('12 Dec 2026');
 });

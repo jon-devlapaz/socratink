@@ -7,14 +7,14 @@ import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { usedLabel } from './history.tsx';
 import { legendKeys, placeRooms, routeDoor, type LegendKey } from './skill-map-layout.ts';
 import { MapSwitcher } from './map-switcher.tsx';
-import { allRoomsLabel, RoomsFace } from './skill-map-rooms.tsx';
+import { allRoomsLabel, doorWords, RoomsFace } from './skill-map-rooms.tsx';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
 
 const stateLabel = { cleared: 'Cleared', open: 'Open door', later: 'Suggested later', fogged: 'Unexplored' } as const;
 
-type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: string; onClose: () => void; onCloseFocus: () => void;
+type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: string; returnRoomId?: string; onClose: () => void; onCloseFocus: () => void;
 	/** The map as last read for this conversation (the rail's), so the page opens drawn and reads it again behind. */
 	known?: MapView;
 	/** Opened as itself, from Your maps, Home or the switcher, not as this conversation's map: the learner is where its card says. */
@@ -30,7 +30,7 @@ type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: st
 	/** Opens the learner's own words (the journal, #395): one room's, or every room's with no id. Set only while the journal is on. */
 	onWords?: (roomId?: string) => void };
 
-export function SkillMapDialog({ open, conversationId, offeredRoomId, known, whole, onClose, onCloseFocus, onMaps, onSwitch, onLibrary, onPractice, onWords }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoomId, known, whole, onClose, onCloseFocus, onMaps, onSwitch, onLibrary, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" aria-describedby="skill-map-summary" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
@@ -40,7 +40,7 @@ export function SkillMapDialog({ open, conversationId, offeredRoomId, known, who
 					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher')) event.preventDefault();
 				}}>
 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
-				<SkillMapPage key={`${conversationId}${whole ? ':whole' : ''}`} conversationId={conversationId} offeredRoomId={offeredRoomId} known={known} whole={whole}
+				<SkillMapPage key={`${conversationId}${whole ? ':whole' : ''}`} conversationId={conversationId} offeredRoomId={offeredRoomId} returnRoomId={returnRoomId} known={known} whole={whole}
 					onClose={onClose} onMaps={onMaps} onSwitch={onSwitch}
 					onLibrary={onLibrary} onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
@@ -48,7 +48,7 @@ export function SkillMapDialog({ open, conversationId, offeredRoomId, known, who
 	);
 }
 
-function SkillMapPage({ conversationId, offeredRoomId, known, whole, onClose, onMaps, onSwitch, onLibrary, onPractice, onWords }: Omit<SkillMapProps, 'open' | 'onCloseFocus'>) {
+function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whole, onClose, onMaps, onSwitch, onLibrary, onPractice, onWords }: Omit<SkillMapProps, 'open' | 'onCloseFocus'>) {
 	// Opens drawn on the map the rail already read (map cards build, 2026-12-14): "Loading your map…" showed no drawing
 	// until a second read came back, then pushed the page's foot down. The read below still replaces it.
 	const [state, setState] = useState<MapState>(known ? { kind: 'loaded', map: known } : { kind: 'loading' });
@@ -72,7 +72,8 @@ function SkillMapPage({ conversationId, offeredRoomId, known, whole, onClose, on
 		return () => { current = false; };
 	}, [conversationId, attempt, wordsOn]);
 	const map = state.kind === 'loaded' ? state.map : undefined;
-	const chosenId = selected ?? (map && startRoom(map, Date.now(), map.id === conversationId ? offeredRoomId : undefined));
+	const returned = map?.rooms.find((room) => room.id === returnRoomId && room.title);
+	const chosenId = selected ?? returned?.id ?? (map && startRoom(map, Date.now(), map.id === conversationId ? offeredRoomId : undefined));
 	const chosen = map?.rooms.find((room) => room.id === chosenId);
 	const [news, setNews] = useState('');
 	/** Archiving is one tap, so the news line offers to take it back. */
@@ -361,8 +362,8 @@ function drawOrder<T extends { kind: string }>(doors: T[]): T[] {
 /** The room the learner is in is never also "suggested later": the tutor is already there. */
 /** Starts with the words the node shows, in the same order, so a voice user can say what they see. */
 export function roomLabel(room: Room, due = false): string {
-	const state = room.here && room.state === 'later' ? undefined : stateLabel[room.state].toLowerCase();
-	return [room.title, due ? 'ready to check' : undefined, room.here ? 'you are here' : undefined, room.goal ? 'goal' : undefined, state,
+	const state = room.here && room.state === 'later' ? undefined : room.door && room.state === 'open' ? 'open for practice' : stateLabel[room.state].toLowerCase();
+	return [room.title, due ? 'ready to check' : undefined, room.here ? 'you are here' : undefined, room.goal ? 'goal' : undefined, state, room.door && `Door: ${doorWords[room.door]}`,
 		room.marks === undefined ? undefined : evidenceSentence(room.marks, room.helpWasReading).toLowerCase().replace(/\.$/u, ''), room.helped && !room.helpWasReading ? 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }
@@ -463,25 +464,35 @@ function practiceable(map: MapView, room: Room, onPractice?: SkillMapProps['onPr
  * opens, then the key. A room that cannot open shows no key. Keyed by the room, so a new pick starts idle. */
 function RoomKey({ map, room, onPractice }: { map: MapView; room: Room; onPractice?: SkillMapProps['onPractice'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
-	if (!practiceable(map, room, onPractice)) return null;
+	const chat = practiceable(map, room, onPractice);
+	const door = room.door && map.library && map.id ? {
+		state: doorWords[room.door],
+		href: `/room-lab?${new URLSearchParams({ map: map.library, room: room.id })}#${new URLSearchParams({ from: map.id })}`,
+	} : undefined;
+	if (!chat && !door) return null;
 	const due = dueRooms(map, Date.now()).includes(room);
 	return (
 		<div className="skill-map-bar" data-room={room.state} data-here={room.here || undefined} data-goal={room.goal || undefined}>
-			{practice === 'failed'
-				? <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>
-				: (
-					<p className="skill-map-bar-room">
-						<span className="skill-map-bar-name">{room.title}</span>
-						<span className="skill-map-bar-dot"> · </span>
-						<span className="skill-map-bar-state" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</span>
-					</p>
+			<p className="skill-map-bar-room" aria-live="polite">
+				<span className="skill-map-bar-name">{room.title}</span>
+				<span className="skill-map-bar-dot"> · </span>
+				{door ? <span>Door: {door.state}</span>
+					: <span className="skill-map-bar-state" data-due={due || undefined}>{due ? 'Ready to check' : room.here ? 'You are here' : stateLabel[room.state]}</span>}
+			</p>
+			<div className="skill-map-actions">
+				{door && (
+					<a className="maps-primary" href={door.href}>
+						{room.door === 'missed' ? 'Door opens tomorrow' : room.door === 'through' ? 'Through the door' : 'Step up to the door'}
+					</a>
 				)}
-			<Button id="skill-map-practice" type="button" disabled={practice === 'opening'} onClick={() => {
-				setPractice('opening');
-				void onPractice?.(map, room).then((started) => { if (!started) setPractice('failed'); });
-			}}>
-				{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
-			</Button>
+				{chat && <Button id="skill-map-practice" variant={door ? 'secondary' : 'default'} className={door ? 'maps-action' : 'maps-primary'} type="button" disabled={practice === 'opening'} onClick={() => {
+					setPractice('opening');
+					void onPractice?.(map, room).then((started) => { if (!started) setPractice('failed'); });
+				}}>
+					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
+				</Button>}
+			</div>
+			{practice === 'failed' && <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>}
 		</div>
 	);
 }
@@ -529,7 +540,8 @@ function Legend({ map }: { map: MapView }) {
 	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
 	return (
 		<ul className="skill-map-legend" aria-hidden="true">
-			{legendKeys(map, due).map((key) => legendMark[key])}
+			{legendKeys(map, due).map((key) => map.library && key === 'open'
+				? <li key={key} data-room="open"><span className="skill-map-node" />Open for practice</li> : legendMark[key])}
 		</ul>
 	);
 }
