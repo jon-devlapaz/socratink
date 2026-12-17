@@ -576,7 +576,9 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		assert.deepEqual(end, { kind: 'room-next', roomTitle: start.roomTitle, open: last });
 		assert.match(stepNote(end), /Ask no new question\. Socratink ends the room under your reply/);
 		const done = { submissions: [...onLast.submissions, { id: '4', outcome: 'completed', step: end }], messages: state.messages };
-		assert.equal(await roomNextStep(store, id, done, { text: 'An answer.' }), undefined, 'after the last written question the room has none open');
+		// Until 2026-12-17 this gave no step, and the tutor then answered with no room at all (dogfood swarm on prod).
+		assert.deepEqual(await roomNextStep(store, id, done, { text: 'An answer.' }), { kind: 'room-over', roomTitle: start.roomTitle },
+			'after the last written question the room has none open: the room is over, and the tutor is told so');
 		// A reply that failed, or that Cancel stopped, asked nothing: the written question the learner answered is still on
 		// screen and still open, so their next answer is told to the tutor and graded on it (audit, 2026-12-15).
 		for (const outcome of ['failed', 'aborted']) {
@@ -658,4 +660,53 @@ test('a sitting never asks the room\'s last written question: it is held back fo
 		}
 		assert.deepEqual(sittingChecks([{ prompt: 'Only one', keyIdeas: [] }]).map((check) => check.prompt), ['Only one'], 'a room with one question still asks it');
 	} finally { await store.close(); }
+});
+
+// Dogfood swarm, 2026-12-17 (prod, real tutor): after "This room is done for now" the writing card stays open. The next
+// message had no step, so the tutor got no room note: it said "Nobody had asked you that", asked "What topic or skill do
+// you want to master?", ran a new diagnostic and drew a fresh map over the learner's own (3 of 3 learners who kept typing).
+test('a message after the room is done still tells the tutor where it is, and the room stays done', async () => {
+	const { roomNextStep } = await import('../src/server/room-start.ts');
+	const { withWrittenEnding } = await import('../src/learning/step.ts');
+	const { roomDoneLine, endsRoom } = await import('../src/learning/learner-text.ts');
+	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
+	const store = await placed({});
+	try {
+		const roomId = curated.map.rooms[3].id;
+		const [, second] = curated.checks.get(roomId).map((check) => ({ question: check.prompt, keyIdeas: check.keyIdeas }));
+		const id = `${owner}:room-1`;
+		const start = await begin(store, roomId);
+		const onLast = { kind: 'room-next', roomTitle: start.roomTitle, open: second };
+		const done = { submissions: [{ id: '1', outcome: 'completed', step: start }, { id: '2', outcome: 'completed', step: onLast }],
+			messages: [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: `That holds. ${second.question}` },
+				{ role: 'user', submissionId: '2', text: 'Another answer.' }, { role: 'assistant', submissionId: '2', text: `Partly.\n\n${roomDoneLine}` }] };
+
+		const over = await roomNextStep(store, id, done, { text: 'no idea, sorry' });
+		assert.deepEqual(over, { kind: 'room-over', roomTitle: start.roomTitle });
+		const note = stepNote(over);
+		assert.ok(note.includes(`"${start.roomTitle}"`), note);
+		assert.match(note, /done for today/);
+		assert.match(note, /run no diagnostic/);
+		assert.match(note, /render no skill map/i);
+		assert.match(note, /Ask no question/);
+		assert.match(note, /do not take them back/);
+		assert.ok(endsRoom(withWrittenEnding('Short answer.', over)), 'the reply ends on the same fixed words, so the screen still offers the map');
+
+		// And the message after that one: the room is still done.
+		const again = { submissions: [...done.submissions, { id: '3', outcome: 'completed', step: over }],
+			messages: [...done.messages, { role: 'user', submissionId: '3', text: 'no idea, sorry' }, { role: 'assistant', submissionId: '3', text: `Sure.\n\n${roomDoneLine}` }] };
+		assert.deepEqual(await roomNextStep(store, id, again, { text: 'Map.' }), over);
+
+		// Such a message answers no question: nothing is graded.
+		let asked = 0;
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => { asked += 1; return '{}'; }, conversationId: id,
+			snapshot: { ...again, submissions: again.submissions.map((entry) => ({ ...entry, text: 'x' })) }, submissionId: '3' }), { grade: 'skipped' });
+		assert.equal(asked, 0);
+
+		// A reply that failed or was stopped ended nothing: the question it answered is still open.
+		const failed = { ...done, submissions: [done.submissions[0], { id: '2', outcome: 'failed', step: onLast }] };
+		assert.equal((await roomNextStep(store, id, failed, { text: 'Another answer.' })).kind, 'room-next');
+	} finally {
+		await store.close();
+	}
 });

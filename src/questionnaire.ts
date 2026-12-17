@@ -57,10 +57,15 @@ const helpLike = (choice: v.InferOutput<typeof PresentQuestionChoiceSchema>) =>
 	Object.values(questionnaireHelpText).some((text) =>
 		(typeof choice === 'string' ? choice : choice.label).trim().toLowerCase() === text.toLowerCase());
 
+// Filler where an answer should be: a learner was shown "placeholder one" and "placeholder two" (dogfood swarm on prod, 2026-12-17).
+const fillerLike = (choice: v.InferOutput<typeof PresentQuestionChoiceSchema>) =>
+	/^\W*(?:placeholder(?:\s+\w+)?|tbd|todo)\W*$/iu.test(typeof choice === 'string' ? choice : choice.label);
+
 export const PresentQuestionInputSchema = v.strictObject({
 	prompt: boundedString(320),
 	choices: v.pipe(v.array(PresentQuestionChoiceSchema), v.minLength(2), v.maxLength(8),
-		v.check((choices) => !choices.some(helpLike), 'A choice cannot repeat a help button; the card already offers Hint and I don\'t know.')),
+		v.check((choices) => !choices.some(helpLike), 'A choice cannot repeat a help button; the card already offers Hint and I don\'t know.'),
+		v.check((choices) => !choices.some(fillerLike), 'Every choice must be a real answer the learner can pick, written out in full.')),
 	reasoning: v.optional(v.boolean()),
 });
 

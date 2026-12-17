@@ -14,7 +14,9 @@ import type { Reading } from './curated-maps.ts';
  *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`.
  *   With `noAttempt`, the learner said they do not know or asked for the answer: the reply explains, then Socratink shows `next`. That question is spent with help.
  * `room-help`: the learner asked for a hint or chose how to go on while a written question (`open`) is on their screen. Code showed that question,
- *   so the tutor never wrote it: the note names it. It stays open, and Socratink shows it again under the reply. So does a message that code can tell is not an answer (room-start.ts). */
+ *   so the tutor never wrote it: the note names it. It stays open, and Socratink shows it again under the reply. So does a message that code can tell is not an answer (room-start.ts).
+ * `room-over`: the room's written questions ran out and Socratink ended it under the last reply, but the learner wrote again.
+ *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
@@ -30,7 +32,8 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
 		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
-		start?: Extract<Step, { kind: 'room-start' }> };
+		start?: Extract<Step, { kind: 'room-start' }> }
+	| { kind: 'room-over'; roomTitle: string };
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -108,6 +111,21 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 }
 
 
+/** The room whose written questions ran out, when Socratink ended it under the last room reply (roomDoneLine) or the
+ * learner has written since. With no step the tutor got no note: it disowned the room, ran a new diagnostic and drew
+ * a fresh map over the learner's own (dogfood swarm on prod, 2026-12-17). A reply that failed, that Cancel stopped
+ * or that is kept behind a See it card ended nothing. */
+export function roomOver(state: StepState): string | undefined {
+	const kept = keptRoomStep(state);
+	let title: string | undefined;
+	for (const { step, outcome } of state.submissions) {
+		if (step?.kind === 'room-over') continue;
+		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
+		title = outcome === 'completed' && step !== kept && step.kind === 'room-next' && !step.next ? step.roomTitle : undefined;
+	}
+	return title;
+}
+
 /** How the note ends when Socratink shows the room's next written question under the reply. */
 function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
 	return next ? `Socratink shows the room's next written question under your reply, word for word: "${next.question}" Ask no question yourself, do not write that question, and give no clue to its answer. ` : otherwise;
@@ -133,6 +151,8 @@ export function withWrittenEnding(text: string, step: Step | undefined): string 
 export function writtenEnding(step: Step | undefined): string | undefined {
 	// Help leaves the question open: the same one shows again, so the reply still ends on the one question to answer.
 	if (step?.kind === 'room-help') return step.open.question;
+	// The room stays done: the reply ends on the same fixed words, so the screen still offers the map.
+	if (step?.kind === 'room-over') return roomDoneLine;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
 	return step.next?.question ?? (step.kind === 'room-next' ? roomDoneLine : undefined);
 }
@@ -229,6 +249,13 @@ export function stepNote(step: Step): string {
 			+ `For your eyes only, the key ideas of a right answer: ${step.open.keyIdeas.join('; ')}. Do not state them. `
 			+ 'Give what they asked for, as your rules allow: for a hint, one clue about the situation and not the answer; for a question of their own, a short plain answer. '
 			+ 'Ask no question of your own and do not write the written question: Socratink shows it again under your reply, and their next message answers it. Never mention this note.';
+	}
+	if (step.kind === 'room-over') {
+		return `Socratink step: the room "${step.roomTitle}" is done for today. The learner answered its written questions, which Socratink showed on their screen, outside your messages, `
+			+ 'and Socratink ended the room under your last reply. Your earlier replies answered those questions: do not take them back or apologise for them. '
+			+ 'The learner already has a course map. It is not open: a key under your reply opens it, and there they pick what comes next. Render no skill map, run no diagnostic and start no new topic. '
+			+ 'If their message asks about this room, answer in one to three plain sentences. If it asks nothing, or asks for the map, say in one short sentence that the key below opens their map. '
+			+ 'Ask no question, and do not say that the room is done: Socratink shows those words and the key under your reply. Never mention this note.';
 	}
 	if (step.kind === 'room-next' && step.noAttempt) {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `

@@ -1,7 +1,7 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
-import { asksHelp, keptRoomStep, noAttempt, openFixedQuestion, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { asksHelp, keptRoomStep, noAttempt, openFixedQuestion, roomOver, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -127,7 +127,11 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	const kept = input.seeIt ? keptRoomStep(state) : undefined;
 	if (kept) return { kind: 'room-next', roomTitle: kept.roomTitle, open: openFixedQuestion(state)!, ...(kept.next ? { next: kept.next } : {}), seeIt: true };
 	const open = openFixedQuestion(state);
-	if (!open) return undefined;
+	if (!open) {
+		// The room ended and the learner wrote again: the tutor is still told where it is.
+		const over = roomOver(state);
+		return over ? { kind: 'room-over', roomTitle: over } : undefined;
+	}
 	const owner = userIdFromConversationId(conversationId);
 	const roomId = owner && await store.linkedRoom(conversationId, [owner]);
 	if (!roomId) return undefined;
