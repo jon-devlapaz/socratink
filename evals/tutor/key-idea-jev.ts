@@ -4,7 +4,7 @@
 // "grader AND Jev", compared with "grader alone", against blind labels.
 //
 //   node evals/tutor/key-idea-jev.ts [--set <file>] [--designs D1,D4,D8]   free: prints the plan, calls nothing
-//   TYPESAFE_API_KEY=... node evals/tutor/key-idea-jev.ts --live [--repeats 3]  paid: only through tutor-eval.yml
+//   TYPESAFE_API_KEY=... node evals/tutor/key-idea-jev.ts --live [--repeats 3]  paid: its tutor-eval.yml step was removed after the #550 STOP; restore it from git history first
 // The defaults are the current step of the experiment: the Fable dev set and the three designs amendment 1 carried.
 //
 // A Choice is asked `repeats` times in each option order (Jev leans to the first option); a Noul has no
