@@ -4,6 +4,14 @@ export function doorOpen(tries: readonly { day: string; passed: boolean }[], tod
 	return !last || last.passed || last.day < today;
 }
 
+/** Use the hosting platform's time zone, never a client-supplied clock, for a live try and its map. */
+export function serverDay(timeZone?: string, now = new Date()): string {
+	if (timeZone) {
+		try { return now.toLocaleDateString('sv-SE', { timeZone }); } catch { /* Unknown zone: use UTC. */ }
+	}
+	return now.toISOString().slice(0, 10);
+}
+
 /** The learner's calendar day, read when it is used so a visit that runs past midnight records the right day.
  * `?day=2026-12-18` stands in for a later day, to try the next-day door now. */
 export function labDay(search: string, now = new Date()): string {

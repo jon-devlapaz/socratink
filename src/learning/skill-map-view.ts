@@ -12,6 +12,8 @@ import { deriveMap, helpInForce, latestJudgments, type Check, type ClearStep, ty
 export type Mark = 'own' | 'partly' | 'helped' | 'notYet';
 
 type RoomView = {
+	/** A separate entry test, never evidence for clearing a room. */
+	door?: 'untried' | 'trying' | 'missed' | 'again' | 'through';
 	id: string;
 	goal: boolean;
 	/** `later`: its doors are not open yet and the learner has not answered in it. */
@@ -34,6 +36,8 @@ type RoomView = {
 };
 
 export type MapView = {
+	/** The library id for this map's room doors, not the conversation that owns the map. */
+	library?: string;
 	/** The map's own conversation, which "Your maps" lists and renames (set by the map route). */
 	id?: string;
 	goal: string;

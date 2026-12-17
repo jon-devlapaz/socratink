@@ -1,4 +1,5 @@
 import { appConfig } from '../config/app.config.ts';
+import { curatedHomeId } from '../learning/placement-view.ts';
 import { doorOpen, labDay } from '../learning/room-lab-day.ts';
 import type { LabView, StoredTurn } from '../learning/room-lab.ts';
 import { requireElement } from './dom.ts';
@@ -18,10 +19,10 @@ const query = new URLSearchParams(location.search);
 const mapId = query.get('map') ?? 'utilitarianism';
 const roomId = query.get('room') ?? 'consequences';
 /** The learner's calendar day, read each time it is used: a visit can run past midnight. */
-const today = () => labDay(location.search);
+const requestedDay = () => labDay(location.search);
 
 /** What the server holds for this learner and room, as it lets the page see it. The page keeps nothing itself. */
-type State = LabView & { standIn?: boolean };
+type State = LabView & { today: string; standIn?: boolean };
 type Try = State['tries'][number];
 type Turn = StoredTurn;
 
@@ -35,6 +36,8 @@ async function start() {
 	watchSystemAppearance();
 	const user = await readOrCreateSession();
 	if (!user) return location.replace('/login.html');
+	const from = new URLSearchParams(location.hash.slice(1)).get('from');
+	$<HTMLAnchorElement>('back-map').href = `/#${new URLSearchParams({ map: from || curatedHomeId(user.userId, mapId), room: roomId })}`;
 	offerTutorPick(user.tutorModels);
 	$<HTMLImageElement>('wordmark').src = wordmark;
 	const path = `${appConfig.chatAgentPath}/${encodeURIComponent(`${user.userId}:room-lab`)}/room-lab`;
@@ -46,14 +49,14 @@ async function start() {
 	const writing = () => mode === 'desk' ? desk : paper;
 	const dontKnow = $<HTMLButtonElement>('dont-know');
 	const status = $('status');
-	let state: State = { title: '', goal: '', topic: '', count: 0, tries: [] };
+	let state: State = { title: '', goal: '', topic: '', count: 0, tries: [], today: requestedDay() };
 	/** Every reply from the server is the whole room as it now stands. False when the reply is not one. */
 	const take = (reply: Partial<State> | undefined): reply is State => { if (!reply || !Array.isArray(reply.tries)) return false; state = reply as State; return true; };
 	let busy = false;
 	let onSend: (text: string | undefined) => Promise<void> = async () => {};
 
 	const call = async <T>(body: Record<string, unknown>): Promise<T | undefined> => fetch(path, { method: 'POST', credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, day: today(), ...tutorField(), ...body }),
+		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, day: requestedDay(), ...tutorField(), ...body }),
 	}).then((response) => response.ok ? response.json() as Promise<T> : undefined).catch(() => undefined);
 
 	const show = (...nodes: HTMLElement[]) => {
@@ -93,20 +96,20 @@ async function start() {
 		row.append(...Array.from({ length: total }, (_, at) => el('span', at < filled ? 'is-filled' : '')));
 		return row;
 	};
-	const stamp = (word: string) => { const mark = el('p', 'room-lab-stamp'); mark.append(el('span', '', word), el('span', 'room-lab-stamp-day', new Date(`${today()}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))); return mark; };
+	const stamp = (word: string) => { const mark = el('p', 'room-lab-stamp'); mark.append(el('span', '', word), el('span', 'room-lab-stamp-day', new Date(`${state.tries.at(-1)!.day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))); return mark; };
 
 	function home() {
 		compose(false);
 		const last = state.tries.at(-1);
 		if (last?.passed) return passed();
 		if (state.door !== undefined) return door();
-		if (last && !doorOpen(state.tries, today())) return shut(last);
+		if (last && !doorOpen(state.tries, state.today)) return shut(last);
 		setState('The door', 'door');
 		setMode('threshold');
 		const returning = state.tries.length > 0;
 		show(el('p', 'gauntlet-who', returning ? 'A NEW DAY' : 'THE DOOR'),
 			el('h1', 'gauntlet-q', returning ? `The door to ${state.title} is open for a new try.` : `To enter ${state.title}, show you can ${state.goal.charAt(0).toLowerCase()}${state.goal.slice(1)}.`),
-			el('p', 'gauntlet-small', `${state.count} written questions${state.tries.length === 1 ? ' you have not seen' : state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea and the room opens. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
+			el('p', 'gauntlet-small', `${state.count} written questions${state.tries.length === 1 ? ' you have not seen' : state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea to pass. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
 		next(button('Step up to the door', true, async () => { if (take(await call<State>({ action: 'step' }))) home(); }));
 	}
 
@@ -133,7 +136,7 @@ async function start() {
 		setState('Door passed', 'open');
 		setMode('threshold');
 		show(stamp('Through'), el('h1', 'gauntlet-q', `You are through the door to ${state.title}.`),
-			el('p', 'gauntlet-small', 'You showed every idea on your own, with no help. Next for this room is the gauntlet: explain it to five listeners to clear it. The gauntlet is not joined to this prototype yet.'));
+			el('p', 'gauntlet-small', 'You showed every idea on your own. Your map now shows “Through” at this door.'));
 		next();
 	}
 

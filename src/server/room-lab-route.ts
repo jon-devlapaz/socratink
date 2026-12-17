@@ -3,7 +3,7 @@ import { learnerMessageLengthError } from '../config/chat-message.ts';
 import { isTutor, type Tutor } from '../config/chat-model.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, labView, noAttempt, sessionTurn, teachReply, type Converse, type LabRecord } from '../learning/room-lab.ts';
-import { acceptedDay } from '../learning/room-lab-day.ts';
+import { acceptedDay, serverDay } from '../learning/room-lab-day.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 
@@ -12,6 +12,10 @@ import type { RoomLabStore } from './room-lab-store.ts';
  * record (room-lab-store.ts): the page sends an answer or a message and gets back what to show. Marks, key ideas,
  * a pass, a miss and the day lock are never taken from the page. No map, check or north-star count changes. */
 export const roomLabConversation = (userId: string) => `${userId}:room-lab`;
+
+export function roomDay(c: Context): string {
+	return serverDay(process.env.VERCEL === '1' ? c.req.header('x-vercel-ip-timezone') : undefined);
+}
 
 const gradeWithinMs = 35_000;
 const teachWithinMs = 55_000;
@@ -41,8 +45,9 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 		if (!standIn && !(await options.registered?.(c))) return c.json({ error: { type: 'sign_in', message: 'Sign in to use this room.' } }, 403);
 		const room = body && typeof body === 'object' ? labRoom(body.map, body.room) : undefined;
 		if (!body || !room) return invalid(c, 'Name a room.');
-		const day = acceptedDay(body.day, standIn);
-		if (!day) return invalid(c, 'Name the day.');
+		const requested = acceptedDay(body.day, standIn);
+		if (!requested) return invalid(c, 'Name the day.');
+		const day = standIn ? requested : roomDay(c);
 		if (body.tutor !== undefined && !isTutor(body.tutor)) return invalid(c, 'Unknown tutor.');
 		const within = async <T>(work: Promise<T>, ms: number): Promise<T | undefined> => {
 			let timer: ReturnType<typeof setTimeout> | undefined;
@@ -53,7 +58,7 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 		const model = () => options.modelFor(id, body.tutor as Tutor | undefined);
 		const at = [owner, room.mapId, room.roomId] as const;
 		const { record, version } = await store.read(...at);
-		const view = (shown: LabRecord) => c.json({ ...labView(room, shown), standIn });
+		const view = (shown: LabRecord) => c.json({ ...labView(room, shown), today: day, standIn });
 		/** Writes the record if no other request wrote first. Either way the page gets what the server now holds. */
 		const commit = async (next: LabRecord, from = version) => view(await store.write(...at, next, from) ? next : (await store.read(...at)).record);
 		const last = record.tries.at(-1);

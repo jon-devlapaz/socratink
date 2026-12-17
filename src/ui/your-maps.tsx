@@ -22,7 +22,7 @@ type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => v
 export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onLibrary }: YourMapsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-			<DialogContent id="maps-dialog" aria-describedby="maps-summary maps-empty" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
+			<DialogContent id="maps-dialog" aria-describedby="maps-summary maps-empty maps-status" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
 				<MapsPage onClose={onClose} onSelect={onSelect} onLibrary={onLibrary} />
 			</DialogContent>
 		</Dialog>

@@ -756,6 +756,8 @@ test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab
 	for (const dialog of ['#skill-map-dialog', '#maps-dialog']) {
 		if (dialog === '#maps-dialog') await openShelf(page);
 		await expect(page.locator(dialog)).toBeVisible();
+		// While the shelf loads, Done is its only control. Measure the loop after its cards arrive.
+		if (dialog === '#maps-dialog') await expect(page.locator('#maps-library .maps-question').last()).toBeVisible();
 		const controls = page.locator(`${dialog} :is(button, a[href], input):visible:not([disabled]):not([tabindex="-1"])`);
 		const name = (control) => control.evaluate((each) => each.id || each.textContent.trim().slice(0, 24));
 		const [first, last] = [await name(controls.first()), await name(controls.last())];
