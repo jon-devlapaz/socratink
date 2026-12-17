@@ -1,4 +1,4 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { learnerMessageLengthError } from '../config/chat-message.ts';
 import { isTutor, type Tutor } from '../config/chat-model.ts';
 import { userIdFromConversationId } from '../config/session.ts';
@@ -20,8 +20,11 @@ const maxTurns = 60;
 type RoomLabOptions = {
 	store: RoomLabStore;
 	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete; converse: Converse }>;
-	/** Previews only: the page may name any day (`?day=`), and may start the room over. */
+	/** Previews only: the page may name any day (`?day=`), may start the room over, and guests may use the room. */
 	standIn?: boolean;
+	/** Whether this request comes from a signed-in learner. Outside a preview only they get the room: a guest's
+	 * model calls here are not counted by the guest turn gate (guest-turns.ts). */
+	registered?: (context: Context) => Promise<boolean>;
 	gradeWithinMs?: number; teachWithinMs?: number;
 };
 type Body = { action?: unknown; map?: unknown; room?: unknown; day?: unknown; answer?: unknown; dontKnow?: unknown; text?: unknown; tutor?: unknown };
@@ -35,6 +38,7 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 		const owner = userIdFromConversationId(id);
 		const body = await c.req.json().catch(() => undefined) as Body | undefined;
 		if (!owner || id !== roomLabConversation(owner)) return invalid(c, 'Open the room from its own page.');
+		if (!standIn && !(await options.registered?.(c))) return c.json({ error: { type: 'sign_in', message: 'Sign in to use this room.' } }, 403);
 		const room = body && typeof body === 'object' ? labRoom(body.map, body.room) : undefined;
 		if (!body || !room) return invalid(c, 'Name a room.');
 		const day = acceptedDay(body.day, standIn);

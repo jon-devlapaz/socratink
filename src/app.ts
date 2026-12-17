@@ -2,6 +2,8 @@ import { waitUntil } from '@vercel/functions';
 import { Hono } from 'hono';
 import { createApp } from './app-factory.ts';
 import { getAuthDb } from './server/auth-runtime.ts';
+import { resolveSessionSecret } from './config/session.ts';
+import { readSession } from './server/session.ts';
 import { resolveDatabaseTarget } from './config/database.ts';
 import { appInference } from './inference/index.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
@@ -38,8 +40,9 @@ mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor
 mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)),
 	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
 // The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
-// socratink_room_lab (room-lab-store.ts). Stand-in days and "start over" are for previews, never production.
-mountRoomLabRoute(chat, { store: createRoomLabStore(target), standIn: process.env.VERCEL_ENV !== 'production', modelFor: async (id, tutor) => {
+// socratink_room_lab (room-lab-store.ts). Stand-in days, "start over" and guests are for previews, never production.
+mountRoomLabRoute(chat, { store: createRoomLabStore(target), standIn: process.env.VERCEL_ENV !== 'production',
+	registered: async (context) => (await readSession(context, resolveSessionSecret(process.env), getAuthDb()))?.kind === 'registered', modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	const scope = { store: trace, conversationId: id, operation: 'room_lab' } as const;
 	return { complete: completeWith(config, scope), converse: converseWith(config, scope) };

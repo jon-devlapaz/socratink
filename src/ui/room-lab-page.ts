@@ -247,7 +247,16 @@ async function start() {
 	dontKnow.addEventListener('click', () => void submit(undefined));
 	$('reset').addEventListener('click', async () => { if (take(await call<State>({ action: 'reset' }))) home(); });
 
-	if (!take(await call<State>({ action: 'open' }))) { show(el('p', 'gauntlet-small', 'This room could not be opened.')); return; }
+	$('reset').hidden = true;
+	if (!take(await call<State>({ action: 'open' }))) {
+		// On the live site the room is for signed-in learners, so their tries are kept with their account.
+		if (user.kind === 'guest') {
+			const link = el('a', 'gauntlet-button is-primary', 'Sign in');
+			link.href = '/login.html';
+			show(el('h1', 'gauntlet-q', 'Sign in to use this room.'), el('p', 'gauntlet-small', 'Your tries at the door are kept with your account.'), link);
+		} else show(el('p', 'gauntlet-small', 'This room could not be opened.'));
+		return;
+	}
 	$('room-title').textContent = state.title;
 	document.title = `${state.title} · Socratink`;
 	// Starting over is a preview tool: a recorded miss stands in the real thing.

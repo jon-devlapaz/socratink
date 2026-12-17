@@ -159,3 +159,23 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await fits();
 	}
 });
+
+test('on the live site a guest is asked to sign in, and sees no room', async (t) => {
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: shots ? 2 : 1 });
+	t.after(() => context.close());
+	await context.route('**/*', async (route) => {
+		const url = new URL(route.request().url());
+		if (url.origin !== origin) return route.abort();
+		if (url.pathname === '/api/session') return route.fulfill({ json: { userId: 'guest-live', aliases: [], kind: 'guest' } });
+		if (url.pathname.endsWith('/room-lab')) return route.fulfill({ status: 403, json: { error: { type: 'sign_in', message: 'Sign in to use this room.' } } });
+		if (url.pathname.startsWith('/api/')) return route.abort();
+		return route.continue();
+	});
+	const page = await context.newPage();
+	await page.goto(`${origin}/room-lab.html`);
+	await expect(page.locator('#stage')).toContainText('Sign in to use this room.');
+	await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login.html');
+	await expect(page.locator('#reset')).toBeHidden();
+	assert.equal(await page.getByRole('button', { name: 'Step up to the door' }).count(), 0);
+	if (shots) await page.screenshot({ path: `${shots}/390-sign-in.png` });
+});

@@ -146,9 +146,9 @@ test('a tutor that says nothing and shows nothing gives no reply, and its tool r
 	assert.deepEqual((await teachReply(two.converse, room, gaps, [], [])).cards, [{ kind: 'question', text: 'Second?' }], 'one question a reply');
 });
 
-function lab(model, { standIn = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
+function lab(model, { standIn = true, registered = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
 	const app = new Hono();
-	mountRoomLabRoute(app, { store, standIn, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
+	mountRoomLabRoute(app, { store, standIn, registered: async () => registered, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
 	const post = (body, to = id) => app.request(`/${encodeURIComponent(to)}/room-lab`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ map: 'utilitarianism', room: 'consequences', day: '2026-12-16', ...body }) });
 	return Object.assign(post, { store, json: async (body, to) => (await post(body, to)).json() });
@@ -295,4 +295,19 @@ test('the day is read when it is used, and ?day= stands in for it', () => {
 	assert.equal(labDay('?map=a', new Date(2026, 11, 17, 0, 1)), '2026-12-17');
 	assert.equal(labDay('?day=2026-12-18', new Date(2026, 11, 16)), '2026-12-18');
 	assert.equal(labDay('?day=soon', new Date(2026, 11, 16)), '2026-12-16');
+});
+
+test('outside a preview the lab is for signed-in learners: a guest gets no room and no model call', async () => {
+	const count = { calls: 0 };
+	const utc = new Date().toISOString().slice(0, 10);
+	const guest = lab({ complete: marker(count), converse: scripted().converse }, { standIn: false, registered: false });
+	const refused = await guest({ action: 'open', day: utc });
+	assert.equal(refused.status, 403);
+	assert.equal((await refused.json()).error.type, 'sign_in');
+	assert.equal((await guest({ action: 'step', day: utc })).status, 403);
+	assert.equal((await guest({ action: 'door', day: utc, answer: 'RIGHT' })).status, 403);
+	assert.equal(count.calls, 0);
+	assert.equal((await guest.store.read('learner-lab', 'utilitarianism', 'consequences')).version, 0);
+	// A preview keeps guests, for walks and tests.
+	assert.equal((await lab({ complete: marker(), converse: scripted().converse }, { registered: false })({ action: 'open' })).status, 200);
 });
