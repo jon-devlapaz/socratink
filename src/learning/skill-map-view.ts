@@ -85,8 +85,9 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title && room.canDo);
 	// The next room to work in: the open room the learner is in, else the first open room. A room just answered stays
 	// workable while its later check waits, as the tutor keeps teaching in it (seen on the preview, 2026-12-13).
+	// A room the learner chose, or placement sent them to, can be one whose doors are not open yet: it is still theirs.
 	const workable = view.rooms.filter((room) => room.state === 'open' && room.title && room.canDo);
-	const next = workable.find((room) => room.here) ?? workable[0];
+	const next = view.rooms.find((room) => room.here && room.state !== 'cleared' && room.title && room.canDo) ?? workable[0];
 	const toCome = view.rooms.map((room) => room.nextCheckAt).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0];
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },

@@ -4,13 +4,13 @@ import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
 import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
 import { doorOpen, labRoom } from '../learning/room-lab.ts';
-import { mapNameLimit, mapView, startedRoom } from '../learning/skill-map-view.ts';
+import { mapNameLimit, mapView } from '../learning/skill-map-view.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import type { RateLimiter } from './rate-limit.ts';
-import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
+import { mapOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
 
 /** `GET /api/maps`: every map the signed-in learner and their guest aliases own (saved maps,
  * slice A). The owner comes from the session only, as in History. 404 while skill maps are off. */
@@ -78,7 +78,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		// Practice, Home's Start the check) is in that room until the learner answers in it: the map's latest answer can be
 		// from another conversation, such as the placement that came before "Start with". Drafted maps too: Start the check
 		// on one marked the room of the map's latest answer (prod, 2026-12-14).
-		const here = c.req.query('whole') === '1' ? startedRoom(checks, await store.mapLinks(home, owners))
+		const here = c.req.query('whole') === '1' ? wholeMapHere(home, checks, await store.mapLinks(home, owners))
 			: home === id ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
 		const library = curatedAtHome(home);
 		const title = name?.title ?? library?.topic;

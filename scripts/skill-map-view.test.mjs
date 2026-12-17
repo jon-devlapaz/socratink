@@ -337,7 +337,8 @@ test('the map opened as itself, from Your maps, Home or the switcher, puts the l
 			assert.equal(check.ok, true, JSON.stringify(check.problems));
 			await store.recordCheck(home, check.value);
 		}
-		assert.deepEqual(await hereOf(home, '?whole=1'), ['call-stack'], 'before a start: the room of the latest answer');
+		// Before a start it was the room of the latest answer, Call stack, while "Where to begin" said Recursive step (phone dogfood, 2026-12-17).
+		assert.deepEqual(await hereOf(home, '?whole=1'), ['recursive-step'], 'before a start: the room placement told them to start in');
 		await store.linkMap(begun, home, 'recursive-step');
 		assert.deepEqual(await hereOf(home, '?whole=1'), ['recursive-step'], 'the map itself: the room the learner started');
 		assert.deepEqual((await store.listMaps([owner]))[0].next, { id: 'recursive-step', title: 'Recursive step',
