@@ -10,7 +10,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 
 async function openApp(t, viewport) {
 	const server = await createServer({
-		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
+		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)), cacheDir: new URL('../.cache/vite-landing-match', import.meta.url).pathname,
 		envDir: false,
 		define: { 'import.meta.env.VITE_MODEM_FEEDBACK_TOKEN': JSON.stringify('synthetic-feedback-token') },
 		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },

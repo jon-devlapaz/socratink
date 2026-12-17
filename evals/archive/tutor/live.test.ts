@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { livePlan } from './live.ts';
+import { livePlan } from '../../tutor/live.ts';
 
 const scenarios = [{ name: 'a' }, { name: 'b', maxTurns: 8 }];
 

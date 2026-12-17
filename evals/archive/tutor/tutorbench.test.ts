@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WireMessage, WirePart } from '../../src/config/chat-wire.ts';
-import { scenarios } from './scenarios.ts';
-import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
+import type { WireMessage, WirePart } from '../../../src/config/chat-wire.ts';
+import { scenarios } from '../../tutor/scenarios.ts';
+import { tutorBenchScenarios } from '../../tutor/tutorbench-scenarios.ts';
 
 const reply = (text: string, extra: WirePart[] = []): WireMessage =>
 	({ role: 'assistant', id: 'x:assistant', display: 'visible', submissionId: 'x', parts: [{ type: 'text', text, state: 'done' }, ...extra] });

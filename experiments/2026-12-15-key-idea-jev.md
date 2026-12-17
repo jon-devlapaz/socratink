@@ -38,7 +38,7 @@ Every design is also read with an escalation band: under 0.3 Jev withholds credi
 
 ## Scenarios and runs
 Phase 1, dry run (decides only whether to spend Jon's labelling hour):
-- `evals/key-idea-jev/dry-set.json`: 14 answers to the 4 Tokens room questions = 28 key-idea items (8 scenario answers, 6 authored traps and half-right answers), plus 20 attempt items (19 scored, 1 diagnostic). Synthetic only. Labels are Claude's, not Jon's.
+- evals/key-idea-jev/dry-set.json (deleted 2026-12-17; in git history): 14 answers to the 4 Tokens room questions = 28 key-idea items (8 scenario answers, 6 authored traps and half-right answers), plus 20 attempt items (19 scored, 1 diagnostic). Synthetic only. Labels are Claude's, not Jon's.
 - A Choice: 3 repeats x 2 option orders. A Noul: 3 repeats. About 1,030 calls in all.
 - Limit: the trap answers were written by the same author who labelled them. The attempt seeds come without their questions, and are code's own regex test list (PR 535), so code is not compared on them.
 
@@ -113,7 +113,7 @@ Jon asked that Fable label instead of him. This is a DEV set (phase 2F), not the
 
 ## Amendment 3 (Jon card 12-16 06:35Z "Commit, then plan grader check"), before any grader data on the dev set
 The dev run cannot show what the veto adds: the grader was not run on these answers. A veto only matters on an answer the grader credits that misses a key idea. In the dry run the grader made 0 errors, and that can happen again, so the stop rule comes first.
-- Run: `evals/tutor/key-idea-grader.ts` through suite key-idea-grader. The production room grader (claude-sonnet-5-5 with ANTHROPIC_API_KEY, `gradeAnswer` with the room's id and key ideas as target, graderVersion grade-2026-12-11) grades each of the 112 dev answers 3 times; the majority result counts. No Jev call: D8 and D4 chances are the saved ones from run 49731259118 (evals/key-idea-jev/dev-run-49731259118.json). About 340 grader calls, under $2 (estimate). One dispatch.
+- Run: evals/tutor/key-idea-grader.ts (deleted 2026-12-17; in git history) through suite key-idea-grader. The production room grader (claude-sonnet-5-5 with ANTHROPIC_API_KEY, `gradeAnswer` with the room's id and key ideas as target, graderVersion grade-2026-12-11) grades each of the 112 dev answers 3 times; the majority result counts. No Jev call: D8 and D4 chances are the saved ones from run 49731259118 (evals/key-idea-jev/dev-run-49731259118.json). About 340 grader calls, under $2 (estimate). One dispatch.
 - Differs from production: the tutor message is the bare written question (in the app a later question sits under feedback on the last answer), no earlier checks, and seenHelp false on every answer (in the app most room answers after the first are graded with help in force). The saved Jev chance per idea is the mean of run 49731259118's 3 repeats, as printed in its log; D8 flipped on 4 items, so a mean near 0.7 is a coin toss.
 - Counts on the sure answers (unsure answers out): grader false credit = graded correct with any labelled-absent idea (also on half-right answers alone); caught = those the D8 veto withholds at 0.7; withheld = fully right answers graded correct that D8 vetoes; grader missed credit = fully right answers not graded correct (report only, not Jev's harm).
 - Decision, on D8 (D4 reported beside it, never decides):

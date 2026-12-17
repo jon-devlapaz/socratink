@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Engine, Snapshot } from '../../src/server/durable/contract.ts';
-import { settled } from './run.ts';
+import type { Engine, Snapshot } from '../../../src/server/durable/contract.ts';
+import { settled } from '../../tutor/run.ts';
 
 // A fake tutor answers in milliseconds, so a fixed 250ms wait per turn made the offline eval tests
 // mostly sleep (95s of `pnpm check`). The wait starts short and grows, so a live turn still polls rarely.

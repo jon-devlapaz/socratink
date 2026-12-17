@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
-import { appConfig } from '../../src/config/app.config.ts';
+import { appConfig } from '../../../src/config/app.config.ts';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
-import { operatorComplete } from '../../src/server/durable/provider.ts';
-import { learnerModel } from './learner-model.ts';
+import { operatorComplete } from '../../../src/server/durable/provider.ts';
+import { learnerModel } from '../../tutor/learner-model.ts';
 
 test('the learner is the tutor\'s own model unless SOCRATINK_LEARNER_MODEL names a Claude model with its key', () => {
 	assert.deepEqual(learnerModel({}), {});

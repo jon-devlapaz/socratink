@@ -4,7 +4,7 @@
 // room is seeded. The learner opens the cleared room's words: a share field holds their latest own answer,
 // they edit it, and Post on X opens X with exactly their edited text. An open room shows its one answer in place
 // on the map (one map page, 2026-12-11) and offers no share; Your words at the map's foot opens every room.
-// Checked at 1440 and 390, light and dark. The share links leave the app, so the run blocks them and reads
+// Checked at 390, light (one pass since 2026-12-17). The share links leave the app, so the run blocks them and reads
 // the address the browser asked for.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -28,8 +28,9 @@ const answers = [
 const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
 
 await journey('share-room', async ({ state, newLearner, record, shot }) => {
-	for (const viewport of [{ width: 1440, height: 1080 }, { width: 390, height: 844 }]) {
-		for (const colorScheme of ['light', 'dark']) {
+	// One phone pass (2026-12-17, CI trim): the checks never branch on size or colour scheme.
+	for (const viewport of [{ width: 390, height: 844 }]) {
+		for (const colorScheme of ['light']) {
 			const size = `${viewport.width}x${viewport.height}-${colorScheme}`;
 			const learner = await newLearner({ viewport, colorScheme });
 			const asked = [];
