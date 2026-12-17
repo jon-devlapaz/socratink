@@ -337,9 +337,34 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 
 type Drawn = { key: string; width: number; height: number; doors: { key: string; kind: string; d: string }[] };
 
+/** Reads the page as it lies at rest. The card swings in when it turns (skill-map-rooms.css), and a place measured on
+ * screen during the swing is the swung one: the doors were drawn 115 wide for a 332 wide map, off their stones, and
+ * stayed so, as nothing measures again when the swing ends (phone dogfood, 2026-12-17). Each animation on the way up
+ * from the drawing is held at its end for the read, then put back where it was, before the page paints. */
+function atRest<T>(box: Element, read: () => T): T {
+	const held: [Animation, number][] = [];
+	for (let node: Element | null = box; node; node = node.parentElement) {
+		for (const animation of node.getAnimations()) {
+			const end = animation.effect?.getComputedTiming().endTime;
+			if (animation.playState !== 'running' || typeof end !== 'number' || !Number.isFinite(end)) continue;
+			held.push([animation, Number(animation.currentTime ?? 0)]);
+			animation.currentTime = end;
+		}
+	}
+	try {
+		return read();
+	} finally {
+		for (const [animation, time] of held) animation.currentTime = time;
+	}
+}
+
 /** The doors, from where the rooms landed: each stone's centre, how far each row's names reach below its stones, and
  * what each room covers across the width (routeDoor). */
 function drawDoors(box: HTMLElement, map: MapView): Drawn {
+	return atRest(box, () => measureDoors(box, map));
+}
+
+function measureDoors(box: HTMLElement, map: MapView): Drawn {
 	const origin = box.getBoundingClientRect();
 	const at = new Map<string, { row: number; x: number }>();
 	const rows: { y: number; below: number; spans: [number, number][] }[] = [];
