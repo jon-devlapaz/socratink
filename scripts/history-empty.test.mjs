@@ -36,7 +36,7 @@ async function click(selector) {
 }
 
 test('History through the production caller and chat surface', async (t) => {
-	const server = await createServer({ root: resolve('src/ui'), configFile: false, resolve: { alias: { '@': resolve('src/ui') } }, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom' });
+	const server = await createServer({ root: resolve('src/ui'), configFile: false, cacheDir: new URL('../.cache/vite-history-empty', import.meta.url).pathname, resolve: { alias: { '@': resolve('src/ui') } }, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom' });
 	try {
 		const { ChatPage } = await server.ssrLoadModule('/chat-page.tsx');
 		const { mountChatSurface } = await server.ssrLoadModule('/chat-surface.tsx');
