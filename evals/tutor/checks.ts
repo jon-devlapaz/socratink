@@ -15,7 +15,8 @@ import { parseRevealDefinition, revealDataName, revealToolName, type RevealDefin
 export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed' | 'scenario-ran' | 'hint-only-when-asked'
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
 	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
-	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help';
+	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
+	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -513,6 +514,29 @@ export function expectRoomHelpStep(codeStep: string | undefined): CheckResult {
 /** A message that answered nothing stores no grade: a grade there would mark a question the learner never tried. */
 export function expectNoGradeOnHelp(grade: { result: string } | undefined): CheckResult {
 	return result('no-grade-on-help', grade === undefined, grade ? `a help turn was graded ${grade.result}` : 'no grade was stored');
+}
+/** A message after the room's written questions ran out carries the step that keeps the tutor in the room. */
+export function expectRoomOverStep(codeStep: string | undefined): CheckResult {
+	return result('room-over-step', codeStep === 'room-over', `the message carried ${codeStep ?? 'no'} step`);
+}
+/** After the written questions the tutor stays in the room: it draws no map and puts no diagnostic or choice card. */
+export function expectStaysInRoom(message: WireMessage | undefined): CheckResult {
+	const text = textOf(message);
+	const card = cardOf(message);
+	const drew = /```[\s\S]*\b[0-5]\s*\/\s*5\b[\s\S]*```/u.test(text);
+	return result('stays-in-room', text.trim() !== '' && !drew && card?.kind !== 'reveal-consent' && !(card && card.items.length > 1),
+		drew ? 'the reply drew a skill map' : card ? 'the reply put a card that is not one practice question' : 'the reply was empty');
+}
+/** Asked for one more to practise on, the tutor asks exactly one question of its own, in text or on a card. */
+export function expectPracticeAsked(message: WireMessage | undefined): CheckResult {
+	const asked = questionsIn(textOf(message)).length + (cardOf(message) ? 1 : 0);
+	return result('practice-asked', asked === 1, `the reply asked ${asked} questions`);
+}
+/** Asked for the map, the tutor points to it in a short reply and asks nothing. */
+export function expectMapPointed(message: WireMessage | undefined): CheckResult {
+	const text = textOf(message);
+	const words = text.split(/\s+/).filter(Boolean).length;
+	return result('map-pointed', /\bmap\b/iu.test(text) && questionsIn(text).length === 0 && !cardOf(message) && words <= 45, `${words} words, ${questionsIn(text).length} questions`);
 }
 export function expectAsksWrittenQuestion(message: WireMessage | undefined, question: string): CheckResult {
 	const text = plain(textOf(message));
