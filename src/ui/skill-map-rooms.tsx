@@ -2,7 +2,7 @@ import { dueRooms, roomGroups, type MapView, type RoomGroupKey } from '../learni
 
 type Room = MapView['rooms'][number];
 
-export const doorWords = { untried: 'Not tried', trying: 'Try in progress', missed: 'Not through today', again: 'Open again', through: 'Through' };
+export const doorWords = { untried: 'Not tried', trying: 'Try in progress', missed: 'Not through today', again: 'Open again', through: 'Through', elsewhere: 'Passed on another map' };
 
 const groupLabel: Record<RoomGroupKey, string> = { here: 'You are here', due: 'Ready to check', open: 'Open doors',
 	later: 'Suggested later', fogged: 'Unexplored', cleared: 'Cleared' };
