@@ -786,32 +786,38 @@
 }
 
 /* The learner's own words in the room: their writing is the text, the caption stays small (one map page, PR 5). */
+/* The learner's own words on a room's back, written on the card's ruled lines under a label in the band's small type,
+ * as the room's own lines are: no box and no fill (phone dogfood, 2026-12-17: a grey rounded box read as stock app UI).
+ * Their words are the text, in ink, in the hand the journal keeps for them. */
 .skill-map-said {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-	gap: 0.75rem;
-	margin-top: 1rem;
+	gap: 1rem;
+	margin-top: 1.125rem;
 }
 
 .skill-map-said figure {
 	display: flex;
 	flex-direction: column;
-	gap: 0.35rem;
+	gap: 0.25rem;
 	margin: 0;
-	padding: 0.85rem 1rem;
-	background: var(--paper-2);
-	border-radius: var(--radius-sm);
 }
 
 .skill-map-said figcaption {
-	color: var(--quiet);
-	font-size: 0.8rem;
+	color: var(--muted);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
 }
 
 .skill-map-said blockquote {
+	--rule-step: 1.625rem;
 	margin: 0;
-	font-size: 0.95rem;
-	line-height: 1.5;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
+	font-size: 0.9375rem;
+	line-height: var(--rule-step);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
