@@ -1,25 +1,36 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { after } from 'node:test';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
+// One Vite server and one browser per test file; each test still gets its own fresh context (its own
+// storage and tabs). Starting both per test made start-over-work-at-risk take about 43 s.
+let shared;
+function sharedServerAndBrowser() {
+	shared ??= (async () => {
+		const server = await createServer({
+			configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
+			cacheDir: new URL(`../.cache/start-over-vite-${process.pid}`, import.meta.url).pathname,
+			server: { host: '127.0.0.1', port: 0 },
+		});
+		await listenOnFreePort(server);
+		const browser = await chromium.launch({ headless: true });
+		return { server, browser, origin: `http://127.0.0.1:${server.httpServer.address().port}` };
+	})();
+	return shared;
+}
+after(async () => {
+	if (!shared) return;
+	const { server, browser } = await shared;
+	await browser.close();
+	await server.close();
+});
+
 export async function startOverBrowser(t, { history = 'empty', blockedStorage = false } = {}) {
-	let browser;
-	let context;
-	const server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
-		cacheDir: new URL(`../.cache/start-over-vite-${process.pid}`, import.meta.url).pathname,
-		server: { host: '127.0.0.1', port: 0 },
-	});
-	t.after(async () => {
-		await context?.close();
-		await browser?.close();
-		await server.close();
-	});
-	await listenOnFreePort(server);
-	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-	browser = await chromium.launch({ headless: true });
-	context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+	const { browser, origin } = await sharedServerAndBrowser();
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+	t.after(() => context.close());
 	if (blockedStorage) await context.addInitScript(() => {
 		Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
 	});

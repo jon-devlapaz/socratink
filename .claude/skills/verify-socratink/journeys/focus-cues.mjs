@@ -5,7 +5,7 @@
 // with its row after a reply), Start over (after one message), Your maps, a map and its room's Your words. A map with one
 // answer two days ago is seeded, so the map page offers Check and Your words. Home's desk and its library too, for a second
 // learner whose only map has every room cleared, so the desk's one key is "Open the map" (press-and-focus pass,
-// 2026-12-14: History rows and "Open the map" showed nothing). Checked at 390 and 1440.
+// 2026-12-14: History rows and "Open the map" showed nothing). Checked at 1440 (one pass since 2026-12-17).
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
@@ -56,7 +56,8 @@ async function seedCleared(state, owner) {
 }
 
 await journey('focus-cues', async ({ state, newLearner, record, shot }) => {
-	for (const viewport of [{ width: 1440, height: 1080 }, { width: 390, height: 844 }]) {
+	// One desktop pass (2026-12-17, CI trim): keyboard focus is a desktop habit and the checks never branch on size.
+	for (const viewport of [{ width: 1440, height: 1080 }]) {
 		const size = `${viewport.width}x${viewport.height}`;
 		const tab = await (await newLearner({ viewport })).newTab();
 		await seed(state, (await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'))).split(':')[0]);

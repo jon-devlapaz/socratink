@@ -19,7 +19,7 @@ The code rules have unit tests. This run asks only what the real tutor writes on
 - Commit at pre-registration: the commit that adds this file, on `claude/project-thread-g651ro` (PR 535).
 
 ## Base score now
-None with a real model. With the fake tutors in `evals/tutor/eval.test.ts`: the tutor that obeys the notes passes every check; the tutor with the known bugs fails `one-question` and `room-grade`.
+None with a real model. With the fake tutors in `evals/archive/tutor/eval.test.ts`: the tutor that obeys the notes passes every check; the tutor with the known bugs fails `one-question` and `room-grade`.
 
 ## Scenarios and runs
 - Target: `room-script-help-language-models` (`evals/tutor/room-script-scenarios.ts`). Five learner messages in the room Tokens: a right answer, "Can I get a hint?", a question of the learner's own, a right answer, "I don't know".

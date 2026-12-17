@@ -18,7 +18,7 @@ None to the product. This is a first measurement of behaviour that is on main. I
 - Commit at pre-registration: the commit that adds this file, on `claude/project-thread-g651ro` (PR 535, which holds the map).
 
 ## Base score now
-None with a real model. With the fake tutors in `evals/tutor/eval.test.ts`: the tutor that obeys the note passes every check, and the tutor that ignores it fails `asks-written-question`, `room-done` and `room-grade`.
+None with a real model. With the fake tutors in `evals/archive/tutor/eval.test.ts`: the tutor that obeys the note passes every check, and the tutor that ignores it fails `asks-written-question`, `room-done` and `room-grade`.
 
 ## Scenarios and runs
 - Target: the two `room-script-*` scenarios. Placement asks the room's first question, so the room holds 3 written questions: 3 learner turns a chat.

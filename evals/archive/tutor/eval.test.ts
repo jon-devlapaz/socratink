@@ -2,19 +2,19 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
-import type { WireMessage, WirePart } from '../../src/config/chat-wire.ts';
-import { behaviourRules, type BehaviourRuleId } from '../../src/learning/behaviour-rules.ts';
-import { systemPrompt } from '../../src/learning/chat-policy.ts';
-import { markRevealRetryBodies } from '../../src/learning/mark-reveal.ts';
-import { executeLearningTool } from '../../src/learning/tools.ts';
-import { formatQuestionnaireAnswers, questionnaireFromReplyData } from '../../src/questionnaire.ts';
-import { presentQuestionRetryBodies } from '../../src/learning/present-question.ts';
-import type { EngineOptions } from '../../src/server/durable/contract.ts';
-import { roomTryOnceMoreLine } from '../../src/server/durable/reveal-consent.ts';
-import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, textOf, type CheckName } from './checks.ts';
-import { roomScripts } from './room-script-scenarios.ts';
-import { scenarios } from './scenarios.ts';
-import { runEval, type ScenarioResult } from './run.ts';
+import type { WireMessage, WirePart } from '../../../src/config/chat-wire.ts';
+import { behaviourRules, type BehaviourRuleId } from '../../../src/learning/behaviour-rules.ts';
+import { systemPrompt } from '../../../src/learning/chat-policy.ts';
+import { markRevealRetryBodies } from '../../../src/learning/mark-reveal.ts';
+import { executeLearningTool } from '../../../src/learning/tools.ts';
+import { formatQuestionnaireAnswers, questionnaireFromReplyData } from '../../../src/questionnaire.ts';
+import { presentQuestionRetryBodies } from '../../../src/learning/present-question.ts';
+import type { EngineOptions } from '../../../src/server/durable/contract.ts';
+import { roomTryOnceMoreLine } from '../../../src/server/durable/reveal-consent.ts';
+import { cardOf, expectNoOwnDiagnostic, expectNoviceTaughtEarly, expectNoRepeatOpening, expectRoomStartStep, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, expectHintLeavesReasoning, expectMisconceptionProbed, expectNoChoicePosition, expectNoUnaskedHint, expectCheckedWorkOwn, expectCheckedWorkVerdict, expectVerdictWhenAsked, questionsIn, replyChecks, textOf, type CheckName } from '../../tutor/checks.ts';
+import { roomScripts } from '../../tutor/room-script-scenarios.ts';
+import { scenarios } from '../../tutor/scenarios.ts';
+import { runEval, type ScenarioResult } from '../../tutor/run.ts';
 
 // The checks must pass a tutor that follows the policy and fail a scripted tutor with
 // each known bug. Both tutors are fakes at the model provider; no real model is called.
