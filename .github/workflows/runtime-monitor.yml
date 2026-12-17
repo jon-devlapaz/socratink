@@ -1,8 +1,8 @@
 name: Socratink runtime monitor
 
 on:
-  schedule:
-    - cron: '7,17,27,37,47,57 * * * *'
+  # No GitHub cron: the Vercel schedule dispatches this workflow every 15 minutes
+  # (vercel.json). The duplicate cron arm mostly failed and double-fired the monitor.
   workflow_dispatch:
     inputs:
       preview_deployment:
