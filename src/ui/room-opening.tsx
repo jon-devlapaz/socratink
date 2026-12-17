@@ -43,7 +43,7 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 		{/* The map marks an answer under the lesson or reading as help (room-start.ts). The room says so before the
 			answer: the learner was told only on the map, afterwards (phone dogfood, 2026-12-17). */}
 		{!earlier && (opening?.lesson || opening?.reading) && (
-			<p className="room-opening-hint">Answers after the {opening.reading ? 'reading' : 'lesson'} count as with help.</p>
+			<p className="room-opening-hint">Your answer after the {opening.reading ? 'reading' : 'lesson'} counts as with help.</p>
 		)}
 		{!opening && failed && !earlier && <p className="room-opening-failed" role="alert">
 			The question did not load. <Button variant="ghost" className="discovery-quiet" type="button" onClick={onRetry}>Try again</Button>
