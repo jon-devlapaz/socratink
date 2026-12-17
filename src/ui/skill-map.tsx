@@ -463,17 +463,20 @@ function practiceable(map: MapView, room: Room, onPractice?: SkillMapProps['onPr
 }
 
 /** The picked room's key, pinned at the foot of the screen. One filled key, the true next step: the door while it is
- * open to try, else the room's conversation. A door missed today or already passed is said on the room's back, not
+ * open to try, else the room's conversation; on a due room, the due check. A door missed today or already passed is said on the room's back, not
  * offered as a key (audit thread, 2026-12-17: "Door opens tomorrow" was filled and led to the tutor). Over the drawing
  * the key names its room; on the room's back the card does. Keyed by the room, so a new pick starts idle. */
 function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; named: boolean; onPractice?: SkillMapProps['onPractice'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const chat = practiceable(map, room, onPractice);
-	// A pass on another map is not a next step, so viewing it is a pencil beside the room's conversation.
+	// A pass on another map is not a next step, so viewing it is a pencil under the room's conversation.
 	const door = room.door && room.door !== 'missed' && room.door !== 'through' && map.library && map.id
 		? { href: `/room-lab?${new URLSearchParams({ map: map.library, room: room.id })}#${new URLSearchParams({ from: map.id })}`, filled: room.door !== 'elsewhere' } : undefined;
 	if (!chat && !door) return null;
 	const due = dueRooms(map, Date.now()).includes(room);
+	// A door pass alone never clears a room (audit thread, 2026-12-17), so on a due room the due check is the filled
+	// key and the door a pencil under it.
+	if (door && due && chat) door.filled = false;
 	const chatFilled = !door?.filled && !comesAfter(map, room);
 	return (
 		<div className="skill-map-bar" data-room={room.state} data-here={room.here || undefined} data-goal={room.goal || undefined}>
@@ -492,7 +495,7 @@ function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; n
 				}}>
 					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
 				</Button>}
-				{door && !door.filled && <a className="maps-manage" href={door.href}>View pass</a>}
+				{door && !door.filled && <a className="maps-manage" href={door.href}>{room.door === 'elsewhere' ? 'View pass' : 'Step up to the door'}</a>}
 			</div>
 			{practice === 'failed' && <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>}
 		</div>

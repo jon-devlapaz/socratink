@@ -547,6 +547,19 @@ test('a due room says Ready to check on its key over the drawing and on the band
 	await expect(dialog.locator('#skill-map-practice')).toHaveText('Check this room');
 });
 
+// Map page dogfood (2026-12-17, audit thread read of 266181c): a door pass alone never clears a room, so on a due room
+// the filled key is the due check, the one thing that can clear it, and the door is a pencil under it.
+test('on a due room the due check is the filled key and the door is a pencil', async (t) => {
+	const { page } = await openApp(t, { due: await placedRooms(t), shape: (view) => ({ ...view, library: 'recursion',
+		rooms: view.rooms.map((room) => (room.id === 'base-case' ? { ...room, door: 'untried' } : room)) }) });
+	await openMap(page);
+	const bar = page.locator('#skill-map-dialog .skill-map-bar');
+	await expect(bar.locator('.maps-primary')).toHaveCount(1);
+	await expect(bar.locator('#skill-map-practice')).toHaveText('Check this room');
+	await expect(bar.locator('#skill-map-practice')).toHaveClass(/maps-primary/u);
+	await expect(bar.getByRole('link', { name: 'Step up to the door' })).toHaveClass(/maps-manage/u);
+});
+
 // Final dogfood 2026-12-15, item 12: before any answer in a room was read, Your words said "Everything you wrote …,
 // room by room", then showed no room and only a closed "Other things you wrote", over blank paper. Words with no room
 // yet are all there is: they show open, and the line under the title says when rooms come. With rooms, as before.
