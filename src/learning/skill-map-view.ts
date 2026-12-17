@@ -85,8 +85,9 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title && room.canDo);
 	// The next room to work in: the open room the learner is in, else the first open room. A room just answered stays
 	// workable while its later check waits, as the tutor keeps teaching in it (seen on the preview, 2026-12-13).
+	// A room the learner chose, or placement sent them to, can be one whose doors are not open yet: it is still theirs.
 	const workable = view.rooms.filter((room) => room.state === 'open' && room.title && room.canDo);
-	const next = workable.find((room) => room.here) ?? workable[0];
+	const next = view.rooms.find((room) => room.here && room.state !== 'cleared' && room.title && room.canDo) ?? workable[0];
 	const toCome = view.rooms.map((room) => room.nextCheckAt).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0];
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },
@@ -229,6 +230,15 @@ export function mapSummary(view: MapView, now: number): string {
 	return [due.length ? `Ready to check: ${names(due.map((room) => room.title!))}. Try ${due.length === 1 ? 'it' : 'them'} without help.`
 		: here ? `Working on ${here.title}.` : next ? `Start with ${next.title}.` : '',
 		view.clearedCount === 0 ? '' : `${view.clearedCount} of ${view.rooms.length} rooms cleared.`].filter(Boolean).join(' ');
+}
+
+/** Whether the learner already knows this conversation's map, so nothing says "Your map is ready". A map is news in
+ * the conversation that drew it, until the learner opens it (`seen`, kept by the map's id or, before, the conversation's).
+ * A conversation started at a room of a map (Start with, Continue, Practice, a check) came from that map, so the map is
+ * never news there: an open room's strip read "Your map is ready", then the room, then "Your map is ready" again on
+ * reload (phone dogfood, 2026-12-17). */
+export function mapKnown(mapId: string | undefined, conversationId: string, seen: (id: string | undefined) => boolean): boolean {
+	return (mapId !== undefined && mapId !== conversationId) || seen(mapId) || seen(conversationId);
 }
 
 /** The learner's first message in a conversation started from a room: their own words, shown in the

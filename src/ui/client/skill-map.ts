@@ -15,14 +15,19 @@ export async function fetchSkillMap(conversationId: string, whole = false): Prom
 }
 
 /** Starts the new conversation `conversationId` on the map of `from`, at `roomId`, keeping `use` (where the learner
- * will use the map) when they gave one. Throws on failure. */
-export async function linkSkillMap(conversationId: string, from: string, roomId: string, use?: string): Promise<void> {
+ * will use the map) when they gave one. With `resume`, a conversation the learner left open in that room comes back
+ * instead (`resume`), and `conversationId` stays unused. `opening` says the room shows a written opening, so nothing
+ * is written in the answer box. Throws on failure. */
+export async function linkSkillMap(conversationId: string, from: string, roomId: string, use?: string, resume = false): Promise<{ resume?: string; opening: boolean }> {
 	const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map/link`, {
 		method: 'POST', cache: 'no-store', credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId, ...(use ? { use } : {}) }),
+		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId, ...(use ? { use } : {}), ...(resume ? { resume } : {}) }),
 	});
 	if (!response.ok) throw new Error(`The room could not open (${response.status}).`);
-	rememberMapStrip(conversationId, true);
+	const body = await response.json().catch(() => undefined) as { resume?: unknown; opening?: unknown } | undefined;
+	const open = typeof body?.resume === 'string' ? body.resume : undefined;
+	rememberMapStrip(open ?? conversationId, true);
+	return { ...(open ? { resume: open } : {}), opening: body?.opening === true };
 }
 
 /** Keeps whether `conversationId` has a map, so the next load of it holds the map strip's room before the map
