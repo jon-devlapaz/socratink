@@ -686,3 +686,61 @@ test('the losing hand-in gets an explicit notice, both during grading and after 
 	}
 	assert.equal((await checks()).length, 2);
 });
+
+/** A fresh chat that opens on the room's later check, with one answer graded right by a scripted grader. */
+async function freshAnswer(maps, store, name, at) {
+	const chat = `${owner}:${name}`;
+	await maps.linkMap(chat, home, room.roomId);
+	const grade = { roomId: room.roomId, kind: 'recall', result: 'correct', aided: false, unprompted: true };
+	return judgeSubmission({ store: maps, roomLab: store, conversationId: chat, complete: async () => JSON.stringify(grade), now: new Date(at),
+		submissionId: name, snapshot: { submissions: [{ id: name, outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck }], messages: [] } });
+}
+const held = doorSet(room, 1).at(-1);
+const laterCheck = { kind: 'due-check', roomId: room.roomId, title: room.title, question: held.prompt, keyIdeas: held.keyIdeas, later: 0 };
+/** One learner message after the room's written questions ran out, and the tutor's reply to it. */
+const afterRoom = (id, text) => ({ submissions: [{ id, outcome: 'completed', text, step: { kind: 'room-over', roomTitle: room.title } }],
+	messages: [{ role: 'assistant', submissionId: id, text: 'Results decide it, because the view judges an act only by what follows from it.' }] });
+
+test('tutor talk in a finished room is help for that room’s check a minute later, in another chat', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const done = `${owner}:finished-room`;
+	await maps.linkMap(done, home, room.roomId);
+	const talk = (id, text, at, catchUp = false) => judgeSubmission({ store: maps, roomLab: post.store, conversationId: done, now: new Date(at), catchUp,
+		complete: async () => { throw new Error('talk after the room is never graded'); }, submissionId: id, snapshot: afterRoom(id, text) });
+	assert.equal((await talk('ask', 'Why do only the results matter?', start)).grade, 'skipped');
+	assert.deepEqual(await checks(), [], 'the talk itself writes no check');
+	assert.equal((await freshAnswer(maps, post.store, 'soon', start + 60_000)).grade, 'recorded');
+	const soon = await checks();
+	assert.equal(helpInForce(soon)(soon.at(-1)), true, 'an answer one minute after the explanation is not the learner’s own');
+	assert.equal(soon.at(-1).unprompted, false);
+	// Twelve hours on, the same answer is the learner's own again.
+	await freshAnswer(maps, post.store, 'later', start + 12 * 3_600_000);
+	const later = (await checks()).find((check) => check.submissionId.endsWith('/later'));
+	assert.deepEqual([later.aided, later.unprompted], [false, true]);
+	// A grade that catches up later must not move the time of the help.
+	await talk('ask', 'Why do only the results matter?', start + 13 * 3_600_000, true);
+	assert.equal((await post.store.read(owner, room.mapId, room.roomId)).record.taughtAt, new Date(start).toISOString());
+});
+
+test('asking for the map in a finished room is not help', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const done = `${owner}:finished-room`;
+	await maps.linkMap(done, home, room.roomId);
+	for (const [id, text] of [['a', 'Map.'], ['b', 'open my map please']]) {
+		await judgeSubmission({ store: maps, roomLab: post.store, conversationId: done, now: new Date(start), complete: async () => '', submissionId: id, snapshot: afterRoom(id, text) });
+	}
+	await freshAnswer(maps, post.store, 'soon', start + 60_000);
+	assert.equal((await checks()).at(-1).aided, false);
+});
+
+test('help in a finished room keeps a door try in progress as it is', async (t) => {
+	const { maps, post, send } = await liveDoor(t);
+	await send({ action: 'step' });
+	await send({ ...right, question: 0, attempt: 0 });
+	const done = `${owner}:finished-room`;
+	await maps.linkMap(done, home, room.roomId);
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: done, complete: async () => '', submissionId: 'ask', snapshot: afterRoom('ask', 'Why?') });
+	const { record } = await post.store.read(owner, room.mapId, room.roomId);
+	assert.equal(record.door.length, 1);
+	assert.ok(record.taughtAt);
+});
