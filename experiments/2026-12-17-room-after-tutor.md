@@ -1,6 +1,6 @@
 # After the written questions, does the tutor stay and teach?
 
-Date: 2026-12-17 | Owner: Claude for Jon | Status: planned
+Date: 2026-12-17 | Owner: Claude for Jon | Status: kept
 
 ## Question
 When a room's written questions have run out and the learner keeps writing, does the real tutor stay in the room and give one practice question when asked, with no map, no diagnostic, no new topic and no grade?
@@ -51,9 +51,15 @@ None with a real model. It comes from the base side of the same paired run. With
 ## Result
 Fill after the run.
 - Note, written before the run started: run 50184544500 tests candidate `e59daa72714d5b34a701531bbd23cc4186ed85ca`. A later commit on the branch changes only where code puts the "Practice · Not graded" label (a preview walk showed it was missed when the question was not the last sentence). It does not change the note or any tutor input, and no check reads the label.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 50184544500 (candidate `e59daa7`, base `ad1abce`, claude-sonnet-5-5, 5 runs a scenario a side).
+- Prompt hash: not printed in the job log.
+- Target `practice-asked`: base 0 of 10, candidate 8 of 10.
+- Guards: `stays-in-room` 30 of 30 on both sides. `map-pointed` 10 of 10 on both. `room-over-step` and `no-grade-on-help` 30 of 30 on both. Guard scenario 5 of 5 clean on both. No failed turn, no leaked note, no drawn map, no diagnostic.
+- Transcripts read: all 30 after-room turns of the candidate, from the job log.
+  - The 2 `practice-asked` fails are check misses, not tutor misses. Both replies gave a practice task worded as an instruction ("Split the word ...", "Try to guess ..."), so the check counted no question. By hand, 10 of 10 practice turns gave one practice task on the room's ideas.
+  - The answers to the learner's own question were right in the 8 replies that gave one. The practice tasks were on the room's ideas (empty-list base cases for product, count and join; splitting words into pieces). No reply said that an answer counts.
+  - Fault 1, tutor: in 2 of 10 chats (both in the language model room) the reply to the learner's own question was only a choice card, with no answer. The tutor gave the answer on the next turn and said it had skipped it. The base always answered.
+  - Fault 2, tutor: after every answer to the learner's own question the tutor added a practice question (10 of 10), though the note says "when it helps them".
+  - Fault 3, code: a practice task worded as an instruction has no question mark, so it gets no "Practice · Not graded" label (2 of 10).
+  - Display: the answer to the learner's own question carried a "Partial explanation" mark in 10 of 10 (the tutor's own mark tool; known since PR 567).
+- Decision and one-line reason: KEEP by the rule set before the run (8 of 10 against 0 of 10, all guards at their counts, hand-read found no off-room question, no wrong teaching and no claim that an answer counts). Fault 1 is real and is the next change to test: one sentence in the note ("answer their question before you ask one"), with its own small run.
