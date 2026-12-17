@@ -66,6 +66,33 @@ test('with unsent text the logo asks first, and Keep keeps the draft', async (t)
 	assert.notEqual(await id(page), before);
 });
 
+// Phone dogfood 2026-12-17: a tab the phone had closed left its unsent-work flag, so the logo asked with an empty
+// writing field. The words were "Unsent work in other open tabs could be deleted", and Go to Home was red, as a
+// delete is. Failure cases: the dialog does not say what is safe; Go to Home is red when nothing here is deleted;
+// Go to Home is not red when the learner's own draft will be deleted.
+test('a flag from a closed tab: the logo says what is safe in plain words, and Go to Home is red only for a sure loss', async (t) => {
+	const ui = await startOverBrowser(t, { history: 'past' });
+	const page = await ui.open();
+	await page.evaluate(() => localStorage.setItem('socratink-unsent-work:guest-start-over-risk:closed',
+		JSON.stringify({ hasWork: true, updatedAt: Date.now() - 300_000 })));
+	const dialog = page.locator('#start-over-dialog');
+	const colours = () => dialog.evaluate((box) => [...box.querySelectorAll('.start-over-actions button')].map((key) => getComputedStyle(key).color));
+	await page.locator('#home-trigger').click();
+	await dialog.waitFor();
+	assert.equal(await dialog.locator('[data-slot="dialog-description"]').innerText(),
+		'If another Socratink tab holds text you did not send, it will be deleted. Everything you sent is saved. You can open it again from History.');
+	let [keep, go] = await colours();
+	assert.equal(go, keep, 'nothing in this tab is deleted, so Go to Home is a plain key');
+	await dialog.getByRole('button', { name: 'Keep this conversation', exact: true }).click();
+	await dialog.waitFor({ state: 'detached' });
+	await page.locator('#message').fill('A draft, not sent.');
+	await page.locator('#home-trigger').click();
+	await dialog.waitFor();
+	[keep, go] = await colours();
+	assert.notEqual(go, keep, 'the draft will be deleted, so Go to Home keeps its red letters');
+	assert.match(await dialog.locator('[data-slot="dialog-description"]').innerText(), /^Your unsent text in this tab will be deleted\. .*Everything you sent is saved\. You can open it again from History\.$/);
+});
+
 test("on a card's map the logo goes back to the question cards and keeps the composer draft", async (t) => {
 	const harness = await menuHarness();
 	t.after(() => harness.close());

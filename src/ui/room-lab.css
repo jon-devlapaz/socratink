@@ -63,14 +63,29 @@
 	text-wrap: pretty;
 }
 
+/* The missed questions: rows on a fine rule, each with its first sentence and its count. */
 .room-lab-missed {
 	margin: 0;
-	padding-left: 1.1rem;
+	padding: 0;
+	list-style: none;
 	font: 400 1rem/1.5 var(--font-serif);
 }
 
-.room-lab-missed li + li {
-	margin-top: 0.5rem;
+.room-lab-missed li {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	padding-block: 0.625rem;
+	border-top: 1px solid var(--rule);
+}
+
+.room-lab-missed li:last-child {
+	border-bottom: 1px solid var(--rule);
+}
+
+.room-lab-missed-n {
+	color: var(--muted);
+	font: 400 0.8125rem/1.4 var(--font-sans);
 }
 
 .room-lab-gaps {
@@ -127,6 +142,27 @@
 /* The door stands in the middle of the page; a session with the tutor rests on the composer, as a conversation does. */
 .room-lab-stage:not(:has(.room-lab-log)) {
 	justify-content: center;
+}
+
+/* At the threshold the words and their key are one group in the middle of the page, and the key starts on the
+ * words' left edge (DESIGN.md): stretched apart, the key read as a part of the footer. */
+.room-lab[data-mode='threshold'] .room-lab-sheet {
+	justify-content: center;
+}
+
+.room-lab[data-mode='threshold'] .room-lab-stage {
+	flex: 0 0 auto;
+}
+
+/* A key among the stage's words (Sign in) keeps its own width on their left edge, as the door's other keys do. */
+.room-lab-stage > .gauntlet-button {
+	align-self: flex-start;
+	margin-top: 0.75rem;
+}
+
+.room-lab[data-mode='threshold'] :is(.gauntlet-controls, .gauntlet-row) {
+	align-items: flex-start;
+	justify-content: flex-start;
 }
 
 .room-lab .gauntlet-answer textarea {

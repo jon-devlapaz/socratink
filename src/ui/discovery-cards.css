@@ -457,3 +457,22 @@ body.conversation-empty.discovery-on:not(.discovery-deep) .stage {
 		scale: none;
 	}
 }
+
+/* The card once opened (discovery.css draws it; these two sit here to keep that file in its size limit).
+ * The room to start in shows more of what the learner wrote there: it is the reason for the pick. */
+.discovery-pick:has(:checked) .discovery-said {
+	-webkit-line-clamp: 4;
+	line-clamp: 4;
+}
+
+/* A phone: the card's rooms are read, not pressed, so they sit a little closer, and "Start at the beginning"
+ * stays on a 390x844 screen with a seven-room map (phone dogfood, 2026-12-17). */
+@media (max-width: 639.98px) {
+	.discovery-preview .discovery-trail {
+		margin-top: 1.25rem;
+	}
+
+	.discovery-preview .discovery-room {
+		--room-pad: 0.3125rem;
+	}
+}

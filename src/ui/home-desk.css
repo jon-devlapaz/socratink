@@ -88,6 +88,12 @@
 	align-self: start;
 }
 
+/* On the desk a cover is drawn straight on its card's paper: no grey well behind the map. */
+.home-desk-cover,
+.home-desk-map-cover {
+	background: none;
+}
+
 .home-desk-action {
 	grid-area: action;
 	display: flex;
@@ -316,8 +322,22 @@
 		grid-template-columns: 2.75rem minmax(0, 1fr);
 	}
 
-	.discovery-library[data-desk] .discovery-new {
+	/* The heading and the deck's key share one line, so the key stays above the fold under the desk. */
+	.discovery-new-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0 1rem;
 		margin-top: 2.75rem;
+	}
+
+	.discovery-library[data-desk] .discovery-new {
+		margin-top: 0;
+	}
+
+	.discovery-new-row > .discovery-deck-row {
+		margin-top: 0;
 	}
 }
 

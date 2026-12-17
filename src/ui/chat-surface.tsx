@@ -617,11 +617,16 @@ export function mountChatSurface(options: Readonly<{
 			if (input.value.trim()) affected.push('Your unsent text in this tab will be deleted.');
 			if (hasCardWork()) affected.push('Your question-card work in this tab will be deleted.');
 			const elsewhere = unsentWork.elsewhere();
-			if (elsewhere === 'present') affected.push('Unsent work in your other open tabs will be deleted.');
-			if (elsewhere === 'unknown') affected.push('Unsent work in other open tabs could be deleted.');
+			if (elsewhere === 'present') affected.push(unsentOnly ? 'Text you did not send in your other Socratink tabs will be deleted.' : 'Unsent work in your other open tabs will be deleted.');
+			// A flag this old may be a tab the phone closed, so Home says it as an "if" (phone dogfood, 2026-12-17).
+			if (elsewhere === 'unknown') affected.push(unsentOnly ? 'If another Socratink tab holds text you did not send, it will be deleted.' : 'Unsent work in other open tabs could be deleted.');
 			// The logo going Home asks only about unsent work: the conversation itself stays in History.
 			if (turns.length && !unsentOnly) affected.push('This conversation will close in your open tabs.');
 			return affected.length ? affected.join(' ') : undefined;
+		},
+		/** Leaving deletes unsent work that is known to be there: red letters are for that, not for a "could". */
+		leaveDeletesWork() {
+			return Boolean(input.value.trim()) || hasCardWork() || unsentWork.elsewhere() === 'present';
 		},
 		startOver() {
 			return startNewChatConversation(options.userId, () => {

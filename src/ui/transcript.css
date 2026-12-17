@@ -417,10 +417,10 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	margin-top: 1rem;
 }
 
-/* The opening's own words sit one inset further in (discovery.css), so its card keeps the same width as the
- * tutor's and its question lines up with the room's name above it. */
-#active-turn > .room-opening > .room-opening-question {
-	--card-text-inset: calc(2 * var(--conversation-text-inset));
+/* One text column (DESIGN.md): the current step already has the text inset, so the opening's own inset
+ * (discovery.css) comes off here. Its name, lesson and question start where every later tutor line starts. */
+#active-turn > .room-opening > :not(.room-opening-question) {
+	padding-inline: 0;
 }
 
 @media (min-width: 640px) {
