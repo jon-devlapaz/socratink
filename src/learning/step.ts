@@ -252,10 +252,10 @@ export function stepNote(step: Step): string {
 	}
 	if (step.kind === 'room-over') {
 		return `Socratink step: the room "${step.roomTitle}" is done for today. The learner answered its written questions, which Socratink showed on their screen, outside your messages, `
-			+ 'and Socratink ended the room under your last reply, with a key that opens their map. Your earlier replies answered those questions: do not take them back or apologise for them. '
-			+ 'The learner already has a course map on their screen: render no skill map, run no diagnostic and start no new topic. '
-			+ 'If their message asks about this room, answer in one to three plain sentences. If it asks nothing, say in one sentence that this room is done for today. '
-			+ 'Ask no question, and do not say that the room is done in other words: Socratink shows its ending and the way to their map under your reply. Never mention this note.';
+			+ 'and Socratink ended the room under your last reply. Your earlier replies answered those questions: do not take them back or apologise for them. '
+			+ 'The learner already has a course map. It is not open: a key under your reply opens it, and there they pick what comes next. Render no skill map, run no diagnostic and start no new topic. '
+			+ 'If their message asks about this room, answer in one to three plain sentences. If it asks nothing, or asks for the map, say in one short sentence that the key below opens their map. '
+			+ 'Ask no question, and do not say that the room is done: Socratink shows those words and the key under your reply. Never mention this note.';
 	}
 	if (step.kind === 'room-next' && step.noAttempt) {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `
