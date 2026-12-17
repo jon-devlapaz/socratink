@@ -337,7 +337,8 @@ test('the map opened as itself, from Your maps, Home or the switcher, puts the l
 			assert.equal(check.ok, true, JSON.stringify(check.problems));
 			await store.recordCheck(home, check.value);
 		}
-		assert.deepEqual(await hereOf(home, '?whole=1'), ['call-stack'], 'before a start: the room of the latest answer');
+		// Before a start it was the room of the latest answer, Call stack, while "Where to begin" said Recursive step (phone dogfood, 2026-12-17).
+		assert.deepEqual(await hereOf(home, '?whole=1'), ['recursive-step'], 'before a start: the room placement told them to start in');
 		await store.linkMap(begun, home, 'recursive-step');
 		assert.deepEqual(await hereOf(home, '?whole=1'), ['recursive-step'], 'the map itself: the room the learner started');
 		assert.deepEqual((await store.listMaps([owner]))[0].next, { id: 'recursive-step', title: 'Recursive step',
@@ -673,4 +674,16 @@ test('an answer that help still reaches reads the same for credit, mark and sche
 	// A miss in the help's reach keeps its own word: "with help" is for an answer that was right.
 	const miss = { ...base, aided: false, result: 'partial', submissionId: 'b', callId: 'b', turn: 2, at: at(2) };
 	assert.deepEqual(room(mapView(map, [checks[0], miss]), 'base-case').marks, ['helped', 'partly']);
+});
+
+// Phone dogfood, 2026-12-17: a library room opened from Home read "Your map is ready" on its strip, then the room's
+// name after an answer, then "Your map is ready" again on reload, until the learner opened the map page.
+test('a map is news only in the conversation that drew it, until the learner opens it', async () => {
+	const { mapKnown } = await import('../src/learning/skill-map-view.ts');
+	const seen = (...ids) => (id) => ids.includes(id);
+	assert.equal(mapKnown('learner:chat', 'learner:chat', seen()), false, 'a map drawn in this conversation and not opened yet is news');
+	assert.equal(mapKnown('learner:chat', 'learner:chat', seen('learner:chat')), true, 'opened once, it is not');
+	assert.equal(mapKnown('learner:curated-recursion', 'learner:room', seen()), true, 'a room begun from a map came from that map: never news there');
+	assert.equal(mapKnown(undefined, 'learner:chat', seen()), false);
+	assert.equal(mapKnown(undefined, 'learner:chat', seen('learner:chat')), true, 'a mark kept by conversation still counts');
 });

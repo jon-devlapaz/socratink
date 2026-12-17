@@ -160,9 +160,16 @@ async function start() {
 
 	function shut(last: Try) {
 		setState('Door opens tomorrow', 'shut');
+		// One row for each missed question: its first sentence, and how many ideas the door did not see in the answer.
+		// The ideas themselves stay with the tutor.
 		const missed = [...new Set(last.gaps.map((gap) => gap.prompt))];
 		const list = el('ul', 'room-lab-missed');
-		list.append(...missed.map((prompt) => el('li', '', prompt)));
+		list.append(...missed.map((prompt) => {
+			const ideas = last.gaps.filter((gap) => gap.prompt === prompt).length;
+			const row = el('li', '');
+			row.append(el('span', '', prompt.match(/^.*?[.?!](?=\s)/)?.[0] ?? prompt), el('span', 'room-lab-missed-n', `${ideas} ${ideas === 1 ? 'idea' : 'ideas'} not seen`));
+			return row;
+		}));
 		const teach = state.teach ?? { turns: [], worked: [] };
 		const done = teach.worked.length >= last.gaps.length;
 		setMode('threshold');

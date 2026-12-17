@@ -40,6 +40,11 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 			<p className="room-opening-reading-how">Read it once, alone. Then close it and answer from memory.</p>
 		</figure>}
 		{opening && <p className="room-opening-question" id={earlier ? undefined : 'room-opening-question'}>{opening.question}</p>}
+		{/* The map marks an answer under the lesson or reading as help (room-start.ts). The room says so before the
+			answer: the learner was told only on the map, afterwards (phone dogfood, 2026-12-17). */}
+		{!earlier && (opening?.lesson || opening?.reading) && (
+			<p className="room-opening-hint">Your answer after the {opening.reading ? 'reading' : 'lesson'} counts as with help.</p>
+		)}
 		{!opening && failed && !earlier && <p className="room-opening-failed" role="alert">
 			The question did not load. <Button variant="ghost" className="discovery-quiet" type="button" onClick={onRetry}>Try again</Button>
 		</p>}

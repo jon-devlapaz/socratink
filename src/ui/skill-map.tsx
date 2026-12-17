@@ -34,10 +34,10 @@ export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoom
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" aria-describedby="skill-map-summary" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
-				// Escape in the name field cancels the rename (the form handles it), and Escape with the map switcher
-				// open closes the switcher (it handles it), instead of closing the page.
+				// Escape in the name field cancels the rename (the form handles it), and Escape with the map switcher or
+				// the map's tools open closes that (each handles it), instead of closing the page.
 				onEscapeKeyDown={(event) => {
-					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher')) event.preventDefault();
+					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher') || document.getElementById('skill-map-tool-row')) event.preventDefault();
 				}}>
 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
 				<SkillMapPage key={`${conversationId}${whole ? ':whole' : ''}`} conversationId={conversationId} offeredRoomId={offeredRoomId} returnRoomId={returnRoomId} known={known} whole={whole}
@@ -108,6 +108,18 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 	/** The map's own tools (Your words, Rename, Archive) behind one quiet key in the head, so the page below holds the
 	 * map and one room alone (map page redesign, Jon 2026-12-17: "so much chrome and noise"). */
 	const [tools, setTools] = useState(false);
+	// Escape closes the open tools and keeps the page (phone dogfood, 2026-12-17: it closed the whole page). In the
+	// name field it cancels the rename alone.
+	useEffect(() => {
+		if (!tools) return;
+		const close = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape' || document.activeElement?.id === 'skill-map-name') return;
+			setTools(false);
+			document.getElementById('skill-map-tools')?.focus();
+		};
+		document.addEventListener('keydown', close);
+		return () => document.removeEventListener('keydown', close);
+	}, [tools]);
 	const toolsKey = (
 		<button type="button" id="skill-map-tools" className="skill-map-more" aria-label="Manage map" aria-expanded={tools}
 			aria-controls="skill-map-tool-row" onClick={() => setTools((value) => !value)}>
@@ -337,9 +349,34 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 
 type Drawn = { key: string; width: number; height: number; doors: { key: string; kind: string; d: string }[] };
 
+/** Reads the page as it lies at rest. The card swings in when it turns (skill-map-rooms.css), and a place measured on
+ * screen during the swing is the swung one: the doors were drawn 115 wide for a 332 wide map, off their stones, and
+ * stayed so, as nothing measures again when the swing ends (phone dogfood, 2026-12-17). Each animation on the way up
+ * from the drawing is held at its end for the read, then put back where it was, before the page paints. */
+function atRest<T>(box: Element, read: () => T): T {
+	const held: [Animation, number][] = [];
+	for (let node: Element | null = box; node; node = node.parentElement) {
+		for (const animation of node.getAnimations()) {
+			const end = animation.effect?.getComputedTiming().endTime;
+			if (animation.playState !== 'running' || typeof end !== 'number' || !Number.isFinite(end)) continue;
+			held.push([animation, Number(animation.currentTime ?? 0)]);
+			animation.currentTime = end;
+		}
+	}
+	try {
+		return read();
+	} finally {
+		for (const [animation, time] of held) animation.currentTime = time;
+	}
+}
+
 /** The doors, from where the rooms landed: each stone's centre, how far each row's names reach below its stones, and
  * what each room covers across the width (routeDoor). */
 function drawDoors(box: HTMLElement, map: MapView): Drawn {
+	return atRest(box, () => measureDoors(box, map));
+}
+
+function measureDoors(box: HTMLElement, map: MapView): Drawn {
 	const origin = box.getBoundingClientRect();
 	const at = new Map<string, { row: number; x: number }>();
 	const rows: { y: number; below: number; spans: [number, number][] }[] = [];

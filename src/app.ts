@@ -36,7 +36,7 @@ async function registeredLearner(context: Context) {
 	const session = await readSession(context, resolveSessionSecret(process.env), getAuthDb());
 	return session?.kind === 'registered' ? session.userId : undefined;
 }
-mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner });
+mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine);
 mountJournalRoute(chat, skillMap, engine);
 mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
