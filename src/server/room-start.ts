@@ -71,6 +71,21 @@ export async function conversationOpening(store: SkillMapStore, conversationId: 
 	return start?.kind === 'room-start' ? publicOpening(start) : roomOpening(store, conversationId);
 }
 
+/** The learner's latest conversation in this room that still waits on them: one they never answered in, or one whose
+ * last reply ended on a written question. Home's Continue and Practice go back to it. A new conversation each time
+ * showed the room's first question again, after the learner had answered it right in the one they had left open
+ * (phone dogfood, 2026-12-17). A done sitting, a due check and a room with no written questions give none. */
+export async function openRoomConversation(store: SkillMapStore, snapshot: Engine['snapshot'], owner: string, home: string, roomId: string,
+	now?: () => Date): Promise<string | undefined> {
+	const latest = (await store.mapLinks(home, mapOwners(owner, home)))
+		.findLast((link) => link.roomId === roomId && userIdFromConversationId(link.conversationId) === owner)?.conversationId;
+	if (!latest) return undefined;
+	const state = await snapshot(latest);
+	if (state.submissions.length) return openFixedQuestion(state) ? latest : undefined;
+	const opening = await conversationOpening(store, latest, { now });
+	return opening && opening.move !== 'due' ? latest : undefined;
+}
+
 /** The authored study question without the private grading key. */
 export async function roomOpening(store: SkillMapStore, conversationId: string): Promise<RoomOpening | undefined> {
 	const found = await findOpening(store, conversationId);

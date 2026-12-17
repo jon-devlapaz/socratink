@@ -17,7 +17,7 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -204,8 +204,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const practice = async (view: MapView, room: MapView['rooms'][number]) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
-		try { await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id); } catch { return false; }
-		seedRoomPractice(next, view, room, Date.now());
+		const now = Date.now();
+		// A due room is a check from memory: always a new conversation. Any other room goes back to the one left open in it.
+		const started = await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id, undefined, !dueRooms(view, now).includes(room)).catch(() => undefined);
+		if (!started) return false;
+		if (started.resume) return session.switchConversation(started.resume);
+		seedRoomPractice(next, view, room, now, started.opening);
 		return session.switchConversation(next);
 	};
 	/** Home desk's key: a check from memory on a room ready to check, in a new conversation, as the map page starts one. */
@@ -216,12 +220,15 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		seedDueCheck(next, room);
 		return session.switchConversation(next);
 	};
-	/** Home desk's Continue: work on the map's next room in a new conversation, as the map page's Practice starts it. */
+	/** Home desk's Continue: work on the map's next room, as the map page's Practice starts it. The conversation the
+	 * learner left open in that room comes back; with none, a new one starts. */
 	const continueMap = async (listing: MapListing) => {
 		if (!session || !listing.next) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
-		try { await linkSkillMap(next, listing.id, listing.next.id); } catch { return false; }
-		seedNextRoom(next, listing, listing.next);
+		const started = await linkSkillMap(next, listing.id, listing.next.id, undefined, true).catch(() => undefined);
+		if (!started) return false;
+		if (started.resume) return session.switchConversation(started.resume);
+		seedNextRoom(next, listing, listing.next, started.opening);
 		return session.switchConversation(next);
 	};
 	const openListedMap = (id: string) => {

@@ -133,3 +133,28 @@ test('Practice and Continue on a room with no authored opening keep that room on
 	assert.equal(practiceStart('due'), undefined, 'a check opens on its own room opening');
 	assert.equal(practiceStart('nothing'), undefined);
 });
+
+// Phone dogfood, 2026-12-17: Home's Continue on a library room showed the room's written question with the machine
+// sentence 'I want to practice "Call stack" from my map for Recursion. …' in the answer box, ready to send as the answer.
+test('Practice and Continue on a room with an authored opening leave the answer box empty', async (t) => {
+	const { seedRoomPractice, seedNextRoom, mountChatDraft, practiceStart, roomStart } = await import('../src/ui/client/chat-draft.ts');
+	const { window } = new JSDOM('<textarea></textarea>', { url: 'https://example.test' });
+	for (const key of ['sessionStorage', 'localStorage']) {
+		const before = Object.getOwnPropertyDescriptor(globalThis, key);
+		Object.defineProperty(globalThis, key, { configurable: true, value: window[key] });
+		t.after(() => { if (before) Object.defineProperty(globalThis, key, before); else delete globalThis[key]; });
+	}
+	t.mock.method(performance, 'getEntriesByType', () => [{ type: 'reload' }]);
+	const room = { ...plain.rooms[0], visited: true };
+	const view = { ...plain, rooms: [room, ...plain.rooms.slice(1)] };
+	const input = window.document.querySelector('textarea');
+	seedNextRoom('continue', { title: 'Recursion' }, { id: room.id, title: room.title, canDo: room.canDo }, true);
+	seedRoomPractice('practice', view, room, 0, true);
+	for (const id of ['continue', 'practice']) {
+		input.value = '';
+		mountChatDraft(input, id);
+		assert.equal(input.value, '', `${id}: the room shows its written question, so nothing is written for the learner`);
+		assert.deepEqual(roomStart(id), { roomTitle: room.title, canDo: room.canDo }, `${id}: the room shows while its question loads`);
+		assert.equal(practiceStart(id), undefined);
+	}
+});
