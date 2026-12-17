@@ -35,17 +35,7 @@ test('no workflow expression is pasted into shell text; inputs arrive as environ
 test('the model key reaches only the doctor and the eval steps, never an install', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.AI_GATEWAY_API_KEY')).map((step) => step.name);
 	assert.deepEqual(holders, ['Check the model route (doctor)', 'Run the eval on the ref under test', 'Run the eval on the comparison ref',
-		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test',
-		'Run the help decision test with Jev on the ref under test']);
-	const jev = steps.find((step) => step.name.includes('with Jev'));
-	assert.match(jev?.body ?? '', /if: inputs\.suite == 'help-jev'\n/u, 'only its own suite gets the key');
-});
-
-test('the Typesafe key reaches only the Jev step', () => {
-	const holders = steps.filter((step) => step.body.includes('secrets.TYPESAFE_API_KEY')).map((step) => step.name);
-	assert.deepEqual(holders, ['Run the help decision test with Jev on the ref under test', 'Run the key idea test with Jev on the ref under test']);
-	const keyIdeas = steps.find((step) => step.name.includes('key idea test'));
-	assert.match(keyIdeas?.body ?? '', /if: inputs\.suite == 'key-idea-jev'\n/u, 'only its own suite gets the key');
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test']);
 });
 
 test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol, the two gold steps when the grader is Sol, and the gauntlet question test', () => {
@@ -64,12 +54,11 @@ test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol
 	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 });
 
-test('the Anthropic key reaches only the two tutor eval steps, when that side\'s tutor is claude or Haiku plays the learner, the two gold steps when the grader is claude, and the key idea grader check', () => {
+test('the Anthropic key reaches only the two tutor eval steps, when that side\'s tutor is claude or Haiku plays the learner, the two gold steps when the grader is claude', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.ANTHROPIC_API_KEY'));
 	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref',
-		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the key idea grader check on the ref under test']);
-	const [candidate, base, , , keyIdeaGrader] = holders;
-	assert.match(keyIdeaGrader?.body ?? '', /if: inputs\.suite == 'key-idea-grader'\n/u, 'only its own suite gets the key');
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref']);
+	const [candidate, base] = holders;
 	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(inputs\.tutor == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
 	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(\(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
 });
