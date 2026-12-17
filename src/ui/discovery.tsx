@@ -329,11 +329,18 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 			if (event.type === 'pointerup' && (far || flick)) flip(now.dx < 0 ? 1 : -1, now.dx, Math.abs(now.speed));
 			else place(element, 0, 1, snapMs);
 		};
+		const deckRow = shown.length > 1 && (
+			<div className="discovery-deck-row">
+				<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => flip(1)}>Next card</Button>
+				<span className="discovery-pager" aria-hidden="true">{shown.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
+			</div>
+		);
 		return (
 			<section className="discovery discovery-library" aria-labelledby={desk ? undefined : 'discovery-title'} data-desk={desk ? '' : undefined}
 				onKeyDown={(event) => { if (pile && event.key === 'Escape') { event.stopPropagation(); shutPile(); } }}>
 				{desk}
-				{desk ? <h2 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-new">Start something new</h2>
+				{/* Under the desk the deck's key rides on the heading's line: under the cards it fell below a phone's fold (phone dogfood, 2026-12-17). */}
+				{desk ? <div className="discovery-new-row"><h2 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-new">Start something new</h2>{deckRow}</div>
 					: <h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>}
 				{pile && (
 					<p className="discovery-pile-head">
@@ -369,12 +376,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 						);
 					})}
 				</ul>
-				{shown.length > 1 && (
-					<div className="discovery-deck-row">
-						<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => flip(1)}>Next card</Button>
-						<span className="discovery-pager" aria-hidden="true">{shown.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
-					</div>
-				)}
+				{!desk && deckRow}
 				<p className="discovery-footnote">Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.</p>
 			</section>
 		);
