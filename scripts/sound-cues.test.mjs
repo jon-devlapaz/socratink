@@ -22,7 +22,7 @@ before(async () => {
 	const fault = process.env.SOUND_CUES_FAULT;
 	if (fault) assert.ok(source.includes(faults[fault][0]), `fault target exists: ${fault}`);
 	server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
+		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname, cacheDir: new URL('../.cache/vite-sound-cues', import.meta.url).pathname,
 		root: new URL('../src/ui', import.meta.url).pathname,
 		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
 		plugins: [{

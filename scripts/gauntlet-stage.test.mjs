@@ -21,7 +21,7 @@ let origin;
 
 before(async () => {
 	server = await createServer({
-		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname,
+		configFile: new URL('../vite.config.ui.ts', import.meta.url).pathname, cacheDir: new URL('../.cache/vite-gauntlet-stage', import.meta.url).pathname,
 		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
 	});
 	await listenOnFreePort(server);

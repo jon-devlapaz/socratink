@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { systemPrompt } from '../../src/learning/chat-policy.ts';
-import { provenance } from './provenance.ts';
+import { systemPrompt } from '../../../src/learning/chat-policy.ts';
+import { provenance } from '../../tutor/provenance.ts';
 
 // Failure case: a saved result that does not say which commit and prompt it measured, so a
 // score drop cannot be split into a system change and a test change.

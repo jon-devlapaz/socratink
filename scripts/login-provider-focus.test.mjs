@@ -127,8 +127,10 @@ for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
 	let browser;
 	before(async () => { browser = await browserType.launch({ headless: true }); });
 	after(async () => browser?.close());
-	for (const theme of ['light', 'dark']) {
-		for (const forcedColors of ['none', 'active']) {
+	// Chromium covers every theme and forced-colors pair; WebKit checks the default pair only (2026-12-17, CI trim),
+	// since the mark's colours come from the same CSS in both engines and WebKit's own risk is touch and focus order.
+	for (const theme of engine === 'webkit' ? ['light'] : ['light', 'dark']) {
+		for (const forcedColors of engine === 'webkit' ? ['none'] : ['none', 'active']) {
 			test(`${engine} ${theme} forced-colors=${forcedColors}: keyboard mark transfers and pointer clears it`, async t => {
 				const { page, destinations } = await fixture(t, browser, theme, forcedColors);
 				if (forcedColors === 'active' && !await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WireMessage } from '../../src/config/chat-wire.ts';
-import { transcriptLines } from './run.ts';
-import type { Turn } from './scenarios.ts';
+import type { WireMessage } from '../../../src/config/chat-wire.ts';
+import { transcriptLines } from '../../tutor/run.ts';
+import type { Turn } from '../../tutor/scenarios.ts';
 
 // Failure case (runs 49613693899 and 49652747813, 2026-12-15): a reply with no text failed a check, and nobody could
 // read the chat, because the results file is an artifact on a host the cloud threads cannot reach. The run log now

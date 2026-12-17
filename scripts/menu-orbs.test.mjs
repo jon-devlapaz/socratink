@@ -24,7 +24,7 @@ async function openApp(t, { map = true, feedback = false } = {}) {
 	if (feedback) process.env.VITE_MODEM_FEEDBACK_TOKEN = 'menu-orbs-test';
 	else delete process.env.VITE_MODEM_FEEDBACK_TOKEN;
 	const server = await createServer({
-		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)),
+		configFile: fileURLToPath(new URL('../vite.config.ui.ts', import.meta.url)), cacheDir: new URL('../.cache/vite-menu-orbs', import.meta.url).pathname,
 		envDir: false,
 		server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
 	});
