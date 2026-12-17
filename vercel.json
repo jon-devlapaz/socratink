@@ -18,6 +18,11 @@
       "source": "/gauntlet",
       "destination": "/gauntlet.html",
       "permanent": false
+    },
+    {
+      "source": "/room-lab",
+      "destination": "/room-lab.html",
+      "permanent": false
     }
   ],
   "headers": [

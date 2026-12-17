@@ -2,15 +2,19 @@ import { waitUntil } from '@vercel/functions';
 import { Hono } from 'hono';
 import { createApp } from './app-factory.ts';
 import { getAuthDb } from './server/auth-runtime.ts';
+import { resolveSessionSecret } from './config/session.ts';
+import { readSession } from './server/session.ts';
 import { resolveDatabaseTarget } from './config/database.ts';
 import { appInference } from './inference/index.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { mountGauntletRoute } from './server/gauntlet-route.ts';
+import { mountRoomLabRoute } from './server/room-lab-route.ts';
+import { createRoomLabStore } from './server/room-lab-store.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
 import { mountLibraryRoute, mountPlacementRoute } from './server/placement-route.ts';
-import { completeWith } from './server/skill-map-judge.ts';
+import { completeWith, converseWith } from './server/skill-map-judge.ts';
 import { mountSkillMapRoute } from './server/skill-map-route.ts';
 import { createSkillMapStore } from './server/skill-map-store.ts';
 import { getTraceStore } from './server/trace-store.ts';
@@ -35,6 +39,14 @@ mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor
 // The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).
 mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)),
 	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
+// The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
+// socratink_room_lab (room-lab-store.ts). Stand-in days, "start over" and guests are for previews, never production.
+mountRoomLabRoute(chat, { store: createRoomLabStore(target), standIn: process.env.VERCEL_ENV !== 'production',
+	registered: async (context) => (await readSession(context, resolveSessionSecret(process.env), getAuthDb()))?.kind === 'registered', modelFor: async (id, tutor) => {
+	const config = await inference.resolveModel(id, await inference.selection(tutor));
+	const scope = { store: trace, conversationId: id, operation: 'room_lab' } as const;
+	return { complete: completeWith(config, scope), converse: converseWith(config, scope) };
+} });
 mountBrowserBridge(chat, engine, inference.selection);
 
 export default createApp(chat, inference, skillMap, mountLibraryRoute);

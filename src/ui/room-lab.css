@@ -1,0 +1,288 @@
+@import './gauntlet.css';
+
+/* The room lab: a door (test) and a tutor (teach) for one room. Paper, ink, one column. Ochre marks help. */
+.room-lab {
+	max-width: 40rem;
+}
+
+.room-lab-stage {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: 0.75rem;
+	padding-top: 2rem;
+}
+
+.room-lab-stage[data-in] {
+	animation: gauntlet-in 200ms var(--ease-out);
+}
+
+.room-lab-state {
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+/* Through the door is ink, not moss: moss is a cleared room, and the gauntlet clears it. */
+.room-lab-state[data-tone='open'] {
+	color: var(--ink);
+}
+
+.room-lab-state[data-tone='teach'] {
+	color: var(--tutor-help);
+}
+
+.room-lab-card-q {
+	margin: 0;
+	font: 400 clamp(1.125rem, 4.2vw, 1.3125rem) / 1.45 var(--font-serif);
+	text-wrap: pretty;
+}
+
+.room-lab-missed {
+	margin: 0;
+	padding-left: 1.1rem;
+	font: 400 1rem/1.5 var(--font-serif);
+}
+
+.room-lab-missed li + li {
+	margin-top: 0.5rem;
+}
+
+.room-lab-gaps {
+	margin: 0;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--rule);
+	color: var(--muted);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.room-lab-log {
+	display: block;
+}
+
+/* A gap that gets worked is rare: the count line turns to ink for a moment, then rests. */
+.room-lab-gaps[data-bump] {
+	/* long-motion: marks the rare moment a gap is worked */
+	animation: room-lab-bump 900ms var(--ease-out);
+}
+
+@keyframes room-lab-bump {
+	from {
+		color: var(--ink);
+	}
+}
+
+.room-lab-status {
+	margin: 0 auto 0 0;
+}
+
+.room-lab-foot {
+	margin: 0;
+}
+
+.room-lab-reset {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.room-lab-stage[data-in],
+	.room-lab-gaps[data-bump] {
+		animation: none;
+	}
+
+}
+
+/* The door stands in the middle of the page; a session with the tutor rests on the composer, as a conversation does. */
+.room-lab-stage:not(:has(.room-lab-log)) {
+	justify-content: center;
+}
+
+.room-lab .gauntlet-answer textarea {
+	transition: opacity 150ms ease;
+}
+
+.room-lab-reset {
+	transition: opacity 120ms ease;
+}
+
+.room-lab-reset:active {
+	opacity: 0.55;
+}
+
+.room-lab-reset:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+	border-radius: var(--radius-sm);
+}
+
+/* ---- Three places. The threshold is a still statement. The paper is a test: one sheet, formal, no talk.
+   The desk is a lesson: the tutor speaks in the serif, ochre marks the help. ---- */
+.room-lab-sheet {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1.5rem;
+}
+
+/* Pips: ink counts test questions, ochre counts gaps worked. */
+.room-lab-pips {
+	display: inline-flex;
+	gap: 0.375rem;
+	align-items: center;
+}
+
+.room-lab-pips > span {
+	width: 0.5rem;
+	height: 0.5rem;
+	border: 1px solid currentcolor;
+	border-radius: 50%;
+	transition: background-color 200ms var(--ease-out);
+}
+
+.room-lab-pips > .is-filled {
+	background: currentcolor;
+}
+
+.room-lab-pips.is-help {
+	color: var(--tutor-help);
+}
+
+/* The paper: one sheet on the desk, a second sheet's edge under it. It does not stretch; the desk shows around it. */
+.room-lab[data-mode='paper'] .room-lab-sheet {
+	flex: 0 1 auto;
+	gap: 1.25rem;
+	margin-block: auto;
+	padding: 1.5rem 1.5rem 1.25rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+	border-radius: var(--radius-sm);
+	background: var(--deck-face);
+	box-shadow:
+		0 1px 0 var(--paper),
+		0 4px 0 -1px var(--deck-face),
+		0 4px 0 0 color-mix(in srgb, var(--ink) 16%, transparent),
+		0 14px 30px -18px color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.room-lab[data-mode='paper'] .room-lab-stage {
+	flex: 0 0 auto;
+	justify-content: flex-start;
+	gap: 0.5rem;
+	padding-top: 0;
+}
+
+.room-lab-paper-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 1rem;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--ink);
+	font-size: 0.75rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.room-lab-paper-n {
+	margin: 0;
+	color: var(--muted);
+	font: 500 0.75rem/1.4 var(--font-mono);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.room-lab-paper-q {
+	font-size: clamp(1.25rem, 4.6vw, 1.5rem);
+	line-height: 1.4;
+}
+
+/* The answer is written on ruled lines, in the serif, as on an exam sheet. The lines darken while writing. */
+.room-lab[data-mode='paper'] .gauntlet-answer textarea {
+	--line: color-mix(in srgb, var(--ink) 14%, transparent);
+	min-height: 7rem;
+	padding: 0 0.125rem;
+	border: 0;
+	border-radius: 0;
+	background: repeating-linear-gradient(to bottom, transparent 0 calc(1.75rem - 1px), var(--line) calc(1.75rem - 1px) 1.75rem) local;
+	font: 400 1.0625rem/1.75rem var(--font-serif);
+}
+
+.room-lab[data-mode='paper'] .gauntlet-answer textarea:focus-visible {
+	--line: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+
+/* A handed-in test is stamped: ink, a little askew, once. */
+.room-lab-stamp {
+	display: inline-flex;
+	align-self: flex-start;
+	flex-direction: column;
+	gap: 0.125rem;
+	margin: 0 0 0.75rem;
+	padding: 0.4rem 0.7rem 0.35rem;
+	border: 1.5px solid currentcolor;
+	border-radius: var(--radius-sm);
+	color: color-mix(in srgb, var(--ink) 78%, transparent);
+	font: 600 0.8125rem/1.2 var(--font-mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	transform: rotate(-3deg);
+}
+
+.room-lab-stage[data-in] .room-lab-stamp {
+	animation: room-lab-stamp 260ms var(--ease-out) 120ms backwards;
+}
+
+@keyframes room-lab-stamp {
+	from {
+		opacity: 0;
+		transform: rotate(-3deg) scale(1.12);
+	}
+}
+
+.room-lab-stamp-day {
+	font-weight: 400;
+	font-size: 0.6875rem;
+	letter-spacing: 0.08em;
+}
+
+/* The desk is the live room's conversation: its turns, its question card and its composer, drawn by transcript.css
+   and styles.css. Only the gap count above it is the lab's own. */
+.room-lab[data-mode='desk'] .room-lab-gaps {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.625rem;
+}
+
+/* The live room sets this inset on its own layout (styles.css); the lab's desk takes the same value. */
+.room-lab[data-mode='desk'] {
+	--conversation-text-inset: 1.25rem;
+}
+
+.room-lab[data-mode='desk'] .room-lab-log > .turn {
+	padding-inline: var(--conversation-text-inset);
+}
+
+
+
+.room-lab-composer {
+	width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.room-lab-stage[data-in] .room-lab-stamp {
+		animation: none;
+	}
+}
+
+/* The live room shows one turn at a time; the lab keeps the session in view, so the active turn keeps the turn gap. */
+.room-lab[data-mode='desk'] .room-lab-log > .turn + #active-turn {
+	margin-top: 0.6rem;
+}
