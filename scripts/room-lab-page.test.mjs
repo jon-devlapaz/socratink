@@ -132,6 +132,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await expect(page.locator('#stage')).toContainText('Not through today.');
 		await expect(page.locator('#room-state')).toHaveText('Door opens tomorrow');
 		for (const idea of today.flatMap((check) => check.keyIdeas)) await expect(page.locator('#stage')).not.toContainText(idea);
+		await expect(page.locator('#stage')).not.toContainText('new questions');
 		await shot('door-missed');
 		await fits();
 		await page.getByRole('button', { name: 'Go to the tutor' }).click();
@@ -164,6 +165,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		// The next day: a new try on the other questions; showing every idea opens the room.
 		await page.goto(`${origin}/room-lab.html?day=2026-12-17`);
 		await expect(page.locator('#stage')).toContainText('open for a new try');
+		await expect(page.locator('#stage')).toContainText('2 written questions.');
 		await shot('next-day');
 		await page.getByRole('button', { name: 'Step up to the door' }).click();
 		await expect(page.locator('.room-lab-card-q')).toHaveText(tomorrow[0].prompt);
@@ -358,3 +360,72 @@ test('a slow session never offers Home as the map return link, and a prior pass 
 	await expect(page.getByRole('link', { name: 'Back to your map' })).toHaveAttribute('href', /utilitarianism.*consequences/);
 	await expect(page.locator('.room-lab-stamp-day')).toHaveText('12 Dec 2026');
 });
+
+for (const viewport of [desktop, phone]) {
+	test(`copied answers and a second tab's unsent drafts at ${viewport.width}px`, async (t) => {
+		const maps = createSqliteSkillMapStore(':memory:');
+		t.after(() => maps.close());
+		const userId = `tabs-${viewport.width}`;
+		const home = curatedHomeId(userId, room.mapId);
+		await maps.saveMap(home, room.curated.map);
+		const { page, fits, shot } = await lab(t, viewport, { maps, userId, kind: 'registered' });
+		await page.goto(`${origin}/room-lab.html`);
+		await page.getByRole('button', { name: 'Step up to the door' }).click();
+		const [first, second] = doorSet(room, 0);
+		await answer(page, first.prompt);
+		await expect(page.locator('#status')).toContainText('own words');
+		await expect(page.locator('#door-answer')).toHaveValue(first.prompt);
+		await fits();
+		await shot('copy');
+		const other = await page.context().newPage();
+		await other.goto(page.url());
+		for (const [index, draft] of ['My first reason', 'My second reason'].entries()) {
+			await page.locator('#door-answer').fill(draft);
+			await answer(other, 'RIGHT in the other tab');
+			await expect(other.locator('#room-state')).toContainText(index ? 'Door passed' : '2 of 2');
+			await page.locator('#hand-in').click();
+			await expect(page.locator('#stage')).toContainText(`Question ${index + 1} was already answered in another tab.`);
+			const unsent = page.getByRole('textbox', { name: 'Unsent answer' });
+			await expect(unsent).toHaveValue(draft);
+			await expect(unsent).toBeVisible();
+			if (!index) {
+				await expect(page.locator('.room-lab-card-q')).toHaveText(second.prompt);
+				await expect(page.locator('#door-answer')).toHaveValue('');
+			} else await expect(page.locator('#room-state')).toHaveText('Door passed');
+			await shot(`conflict-${index}`);
+			await fits();
+		}
+		assert.deepEqual((await maps.mapChecks(home, [userId])).map(({ result }) => result), ['correct', 'correct']);
+	});
+
+	test(`a pass on another saved map has no local answers or credit at ${viewport.width}px`, async (t) => {
+		const maps = createSqliteSkillMapStore(':memory:');
+		t.after(() => maps.close());
+		const userId = `copies-${viewport.width}`;
+		const home = curatedHomeId(userId, room.mapId);
+		const copy = `${userId}:typed`;
+		for (const id of [home, copy]) await maps.saveMap(id, room.curated.map);
+		const { page, fits, shot } = await lab(t, viewport, { maps, userId, kind: 'registered' });
+		await page.goto(`${origin}/room-lab.html`);
+		await page.getByRole('button', { name: 'Step up to the door' }).click();
+		await answer(page, 'RIGHT one');
+		await expect(page.locator('#room-state')).toContainText('2 of 2');
+		await answer(page, 'RIGHT two');
+		await expect(page.locator('#room-state')).toHaveText('Door passed');
+		await page.goto(`${origin}/#${new URLSearchParams({ map: copy, room: room.roomId })}`);
+		const bar = page.locator('.skill-map-bar');
+		await expect(bar).toContainText('Passed on another map');
+		await expect(page.locator('#skill-map-answers')).toHaveText('No answers here yet');
+		await fits();
+		await shot('other-map');
+		await page.locator('#skill-map-face').click();
+		await expect(page.locator('.skill-map-rows [data-id="consequences"]')).toContainText('Passed on another map');
+		await bar.getByRole('link', { name: 'View pass' }).click();
+		await expect(page.locator('#door-credit')).toContainText('passed on another map');
+		await expect(page.locator('#door-credit')).not.toContainText('does not count on a saved map');
+		await fits();
+		await shot('other-receipt');
+		assert.deepEqual(await maps.mapChecks(copy, [userId]), []);
+		assert.equal((await maps.mapChecks(home, [userId])).length, 2);
+	});
+}

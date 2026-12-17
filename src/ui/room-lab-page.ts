@@ -22,7 +22,7 @@ const roomId = query.get('room') ?? 'consequences';
 const requestedDay = () => labDay(location.search);
 
 /** What the server holds for this learner and room, as it lets the page see it. The page keeps nothing itself. */
-type State = LabView & { today: string; standIn?: boolean; counts?: boolean; goalRoom?: boolean };
+type State = LabView & { today: string; standIn?: boolean; counts?: boolean; passedElsewhere?: boolean; alreadyAnswered?: boolean; goalRoom?: boolean };
 type Try = State['tries'][number];
 type Turn = StoredTurn;
 
@@ -55,9 +55,9 @@ async function start() {
 	let busy = false;
 	let onSend: (text: string | undefined) => Promise<void> = async () => {};
 
-	const call = async <T>(body: Record<string, unknown>): Promise<T | undefined> => fetch(path, { method: 'POST', credentials: 'same-origin',
+	const call = async (body: Record<string, unknown>): Promise<(Partial<State> & { error?: { message: string } }) | undefined> => fetch(path, { method: 'POST', credentials: 'same-origin',
 		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, from: from || undefined, day: requestedDay(), ...tutorField(), ...body }),
-	}).then((response) => response.ok ? response.json() as Promise<T> : undefined).catch(() => undefined);
+	}).then((response) => response.ok || response.status === 400 ? response.json() : undefined).catch(() => undefined);
 
 	const show = (...nodes: HTMLElement[]) => {
 		stage.replaceChildren(...nodes);
@@ -101,6 +101,7 @@ async function start() {
 	function home() {
 		compose(false);
 		$('door-credit').textContent = state.standIn ? 'Preview only. Passing does not count as a map check or clear the room.'
+			: state.passedElsewhere ? 'You passed on another map. This try added no answers here.'
 			: !state.counts ? 'This try does not count on a saved map.'
 			: state.goalRoom ? 'Door answers count on your map. A final check clears the goal room.'
 			: 'Door answers count on your map. To clear this room, you need right answers at least 20 hours apart.';
@@ -113,8 +114,8 @@ async function start() {
 		const returning = state.tries.length > 0;
 		show(el('p', 'gauntlet-who', returning ? 'A NEW DAY' : 'THE DOOR'),
 			el('h1', 'gauntlet-q', returning ? `The door to ${state.title} is open for a new try.` : `To enter ${state.title}, show you can ${state.goal.charAt(0).toLowerCase()}${state.goal.slice(1)}.`),
-			el('p', 'gauntlet-small', `${state.count} written questions${state.tries.length === 1 ? ' you have not seen' : state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea to pass. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
-		next(button('Step up to the door', true, async () => { if (take(await call<State>({ action: 'step' }))) home(); }));
+			el('p', 'gauntlet-small', `${state.count} written questions${state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea to pass. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
+		next(button('Step up to the door', true, async () => { if (take(await call({ action: 'step' }))) home(); }));
 	}
 
 	function door() {
@@ -130,9 +131,22 @@ async function start() {
 		onSend = async (text) => {
 			status.textContent = 'Recording…';
 			// The server marks the answer and keeps it; the last answer of a try comes back with the verdict.
-			const reply = await call<State>({ action: 'door', attempt: state.tries.length, question: at, ...(text === undefined ? { dontKnow: true } : { answer: text }) });
-			if (!take(reply)) { status.textContent = 'This answer could not be recorded. Send it again.'; return; }
+			const reply = await call({ action: 'door', attempt: state.tries.length, question: at, ...(text === undefined ? { dontKnow: true } : { answer: text }) });
+			if (!take(reply)) { status.textContent = reply?.error?.message ?? 'This answer could not be recorded. Send it again.'; return; }
+			const draft = paper.input.value;
 			home();
+			if (reply.alreadyAnswered) {
+				// Keep the draft out of the new question's form, even if the other tab finished the paper.
+				const notice = el('p', 'gauntlet-small', `Question ${at + 1} was already answered in another tab.`);
+				if (draft) {
+					const label = el('label', 'gauntlet-answer gauntlet-small', 'Unsent answer');
+					const unsent = el('textarea', '');
+					unsent.value = draft;
+					label.append(unsent);
+					stage.prepend(label);
+				}
+				stage.prepend(notice);
+			}
 		};
 	}
 
@@ -154,8 +168,7 @@ async function start() {
 		setMode('threshold');
 		show(stamp('Not through'), el('h1', 'gauntlet-q', 'Not through today.'),
 			el('p', 'gauntlet-small', missed.length === 1 ? 'The door did not see every idea in this answer:' : 'The door did not see every idea in these answers:'), list,
-			el('p', 'gauntlet-small', done ? `You have worked every gap with the tutor today. The door opens again tomorrow, ${state.tries.length === 1 ? 'on new questions' : 'on the room’s other set of questions'}. Other rooms stay open.`
-				: `A tutor will work these with you now. The door opens again tomorrow, ${state.tries.length === 1 ? 'on new questions' : 'on the room’s other set of questions'}. Other rooms stay open.`));
+			el('p', 'gauntlet-small', `${done ? 'You have worked every gap with the tutor today.' : 'A tutor will work these with you now.'} The door opens again tomorrow with the other set of questions. Other rooms stay open.`));
 		next(button(teach.turns.length === 0 ? 'Go to the tutor' : done ? 'Read the session again' : 'Back to the tutor', true, () => void teachView(last)));
 	}
 
@@ -216,7 +229,7 @@ async function start() {
 			waiting.append(label);
 			log.append(waiting);
 			waiting.scrollIntoView({ block: 'end' });
-			const reply = await call<State>({ action: 'teach', ...(sending === undefined ? {} : { text: sending }) });
+			const reply = await call({ action: 'teach', ...(sending === undefined ? {} : { text: sending }) });
 			lock(false);
 			if (!take(reply)) {
 				waiting.className = 'turn error';
@@ -252,10 +265,10 @@ async function start() {
 		});
 	}
 	dontKnow.addEventListener('click', () => void submit(undefined));
-	$('reset').addEventListener('click', async () => { if (take(await call<State>({ action: 'reset' }))) home(); });
+	$('reset').addEventListener('click', async () => { if (take(await call({ action: 'reset' }))) home(); });
 
 	$('reset').hidden = true;
-	if (!take(await call<State>({ action: 'open' }))) {
+	if (!take(await call({ action: 'open' }))) {
 		// On the live site the room is for signed-in learners, so their tries are kept with their account.
 		if (user.kind === 'guest') {
 			const link = el('a', 'gauntlet-button is-primary', 'Sign in');

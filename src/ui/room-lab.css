@@ -99,7 +99,7 @@
 }
 
 .room-lab-status {
-	margin: 0 auto 0 0;
+	margin: 0;
 }
 
 .room-lab-foot {
@@ -229,7 +229,7 @@
 }
 
 /* The answer is written on ruled lines, in the serif, as on an exam sheet. The lines darken while writing. */
-.room-lab[data-mode='paper'] .gauntlet-answer textarea {
+.room-lab[data-mode='paper'] #door-answer {
 	--line: color-mix(in srgb, var(--ink) 14%, transparent);
 	min-height: 7rem;
 	padding: 0 0.125rem;
@@ -239,7 +239,7 @@
 	font: 400 1.0625rem/1.75rem var(--font-serif);
 }
 
-.room-lab[data-mode='paper'] .gauntlet-answer textarea:focus-visible {
+.room-lab[data-mode='paper'] #door-answer:focus-visible {
 	--line: color-mix(in srgb, var(--ink) 34%, transparent);
 }
 

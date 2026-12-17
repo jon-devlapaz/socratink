@@ -113,21 +113,21 @@
       "lesson": "Some reasons judge an act by its results: it is right if it makes things go better. Others judge the act itself: some acts are wrong whatever they lead to. “Lying is fine if everyone ends up better off” is a reason about consequences. “Lying is wrong, even to spare a friend” treats the act itself as wrong.",
       "checks": [
         {
-          "prompt": "Someone says: lying is wrong, even to save a friend’s feelings. Another says: lying is fine if it makes everyone better off. Which reason is about consequences, and why?",
+          "prompt": "Someone says: lying is wrong, even to save a friend’s feelings. Another says: lying is fine if it makes everyone better off. Which speaker judges by consequences? Explain how each speaker decides whether lying is wrong.",
           "keyIdeas": [
             "the second judges by results",
             "the first treats the act itself as wrong"
           ]
         },
         {
-          "prompt": "In the runaway trolley case, why does pulling the lever to save five appeal to someone who judges by consequences?",
+          "prompt": "Pulling a lever diverts a runaway trolley, killing one person instead of five. Why would someone who judges by consequences favour this? If the outcome stays the same, does it matter who pulls the lever? Why?",
           "keyIdeas": [
             "five lives outweigh one",
             "only the outcome counts, not who acts"
           ]
         },
         {
-          "prompt": "Two people refuse to break a promise. One says: “A promise is a promise.” The other says: “If people broke promises, nobody could trust anyone.” Which reason is about consequences, and why?",
+          "prompt": "Two people refuse to break a promise. One says: “A promise is a promise.” The other says: “If people broke promises, nobody could trust anyone.” Which speaker judges by consequences? Explain why each speaker thinks breaking a promise is wrong.",
           "keyIdeas": [
             "the second: it points to what would happen",
             "the first treats breaking a promise as wrong in itself"

@@ -13,7 +13,7 @@ export type Mark = 'own' | 'partly' | 'helped' | 'notYet';
 
 type RoomView = {
 	/** The door verdict. Only individual answers can move the steps to clear. */
-	door?: 'untried' | 'trying' | 'missed' | 'again' | 'through';
+	door?: 'untried' | 'trying' | 'missed' | 'again' | 'through' | 'elsewhere';
 	id: string;
 	goal: boolean;
 	/** `later`: its doors are not open yet and the learner has not answered in it. */
