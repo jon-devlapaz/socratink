@@ -134,13 +134,17 @@ test('the map page is the map\'s card: field and size head it, and its question 
 	await expect(card.locator('.skill-map-band > *')).toHaveText(['Computer science', 'All 7 rooms']);
 	await expect(card.locator('.skill-map-question')).toHaveText(recursion.hook);
 	assert.match(await card.locator('.skill-map-question').evaluate((p) => getComputedStyle(p).backgroundImage), /linear-gradient/, 'the question sits on ruled lines');
-	await expect(card.locator('.skill-map-legend')).toBeVisible();
-	await expect(card.locator('.skill-map-note')).toHaveText('Rooms from Harvard CS50x. They open as you answer.');
+	// No legend or notes under the drawing (map page redesign, 2026-12-17): each mark is named in words beside its room,
+	// and the map's source is credited once, on its All rooms face.
+	await expect(card.locator('.skill-map-legend, .skill-map-note')).toHaveCount(0);
 	const at = await page.locator('#skill-map-dialog').evaluate((dialog) => Object.fromEntries(['.skill-map-band', '.skill-map-question', '.skill-map-graph', '.skill-map-bar']
 		.map((selector) => [selector.slice(11), dialog.querySelector(selector).getBoundingClientRect().toJSON()])));
 	assert.ok(at.band.bottom <= at.question.top && at.question.bottom <= at.graph.top, 'head, question, then the drawing');
 	assert.ok(at.graph.bottom <= at.bar.top, `the whole drawing shows above the pinned key (drawing ends at ${at.graph.bottom}, key at ${at.bar.top})`);
-	// The map's status line follows its card.
+	await card.locator('#skill-map-face').click();
+	await expect(page.locator('#skill-map-dialog .skill-map-course')).toHaveText('Rooms from Harvard CS50x.');
+	// The map's status line follows its card, for a screen reader; on screen the drawing says it.
+	await expect(page.locator('#skill-map-summary')).toHaveClass(/sr-only/u);
 	assert.ok(await page.locator('#skill-map-summary').evaluate((summary) => Boolean(summary.compareDocumentPosition(document.querySelector('.skill-map-card')) & Node.DOCUMENT_POSITION_PRECEDING)),
 		'the status line comes after the card');
 });
@@ -152,7 +156,7 @@ test('a map Socratink drafted wears the same card, headed by its size alone', as
 	await expect(card.locator('.skill-map-band > *')).toHaveText(['All 7 rooms']);
 	await expect(card.locator('.skill-map-question')).toHaveCount(0);
 	await expect(card.locator('.skill-map-graph')).toBeVisible();
-	await expect(card.locator('.skill-map-note')).toHaveText('Socratink’s plan, drawn from your first answers. It changes as you learn.');
+	await expect(card.locator('.skill-map-note')).toHaveCount(0);
 });
 
 // Map cards build, step 7 (2026-12-15): the card's size turns it over to All rooms: every room the learner can see in
@@ -180,17 +184,17 @@ test('the map card turns over to All rooms: every room in words, and a row picks
 		'Write a recursion · GoalWrite and defend a recursive function for a new problem',
 		'4 more roomsNamed once a door to them opens.']);
 	await expect(rows.locator('.skill-map-goal')).toHaveText('GoalWrite and trace recursive functions');
-	// The room the page opened on is the chosen row; another row takes the pick and the pinned key, and stays put.
+	// The room the page opened on is the chosen row; another row turns the card to that room's back (map page redesign,
+	// 2026-12-17), with focus on the switch, which keeps its place.
 	await expect(rows.getByRole('button', { pressed: true })).toHaveAccessibleName(/^Base case/);
-	const step = rows.locator('li[data-id="recursive-step"] button');
-	const was = await top(step);
-	await step.click();
-	await expect(step).toHaveAttribute('aria-pressed', 'true');
-	await expect(dialog.locator('.skill-map-bar-name')).toHaveText('Recursive step');
-	assert.ok(Math.abs((await top(step)) - was) <= 1, 'the page stays where the learner tapped');
+	await rows.locator('li[data-id="recursive-step"] button').click();
+	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Recursive step');
+	await expect(face).toHaveText('Map');
+	await expect(face).toBeFocused();
+	assert.ok(Math.abs((await top(face)) - before) <= 1, 'the switch keeps its place on the room\'s back');
 	// Back to the drawing, with the pick kept.
 	await face.click();
-	await expect(dialog.locator('.skill-map-rows')).toHaveCount(0);
+	await expect(dialog.locator('.skill-map-rows, .skill-map-details')).toHaveCount(0);
 	await expect(dialog.locator('.skill-map-graph button[aria-pressed="true"]')).toHaveAccessibleName(/^Recursive step/);
 });
 
@@ -336,51 +340,39 @@ test('Practice on a map with no answers yet opens on the room, with nothing in t
 });
 
 // Sal Khan lens review, 2026-12-11 ("Is it the best possible version?", founder): on a phone the map opened on its
-// drawing and the room's Practice key sat a scroll below it, under the map's Rename and Archive. The room and its key
-// then moved above the drawing, which pushed the drawing a screen down: 35% of it showed at 390x844 and none of it at
-// Safari's visible height (map cards build, 2026-12-14). Now the drawing leads, the room's facts follow it, and the
-// room's key stays pinned at the foot of the screen, so the next step is one tap away wherever the page scrolls.
+// drawing and the room's Practice key sat a scroll below it, under the map's Rename and Archive. Map cards build,
+// 2026-12-14: the drawing leads and the room's key stays pinned at the foot of the screen. Map page redesign, 2026-12-17
+// (Jon: "so much chrome and noise"): the map's tools sit behind one key in the head, and a tapped room turns the card to
+// its back, with the key still at the screen's foot.
 for (const height of [844, 659]) {
-	test(`on a ${height}px phone the map leads, the room's key stays in reach, and the map's tools sit at the foot`, async (t) => {
+	test(`on a ${height}px phone the map leads, the room's key stays in reach, and the map's tools sit in the head`, async (t) => {
 		const { page } = await openApp(t, { viewport: { width: 390, height } });
 		await openMap(page);
 		const practice = page.locator('#skill-map-practice');
 		await expect(practice).toBeVisible();
 		const graph = await page.locator('.skill-map-graph').boundingBox();
 		assert.ok(graph.y < height / 2, `the drawing starts in the top half of the screen (at ${graph.y})`);
-		const order = await page.locator('#skill-map-dialog').evaluate((dialog) => {
-			const at = (selector) => [...dialog.querySelectorAll('*')].indexOf(dialog.querySelector(selector));
-			return { details: at('.skill-map-details'), graph: at('.skill-map-graph'), tools: at('#skill-map-tools') };
-		});
-		assert.ok(order.graph < order.details, 'the drawing comes before the room');
-		assert.ok(order.details < order.tools, 'Manage map comes after the room');
+		assert.ok(await page.locator('#skill-map-tools').evaluate((key) => Boolean(key.closest('.sheet-head'))), 'Manage map sits in the head');
 		const uncovered = (locator) => locator.evaluate((el) => {
 			const r = el.getBoundingClientRect();
 			const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
 			return r.top >= 0 && r.bottom <= innerHeight && Boolean(at) && el.contains(at);
 		});
 		assert.ok(await uncovered(practice), 'the key shows whole, with nothing over it, before a scroll');
-		// The pinned key reaches the screen's last row of pixels: the page never shows in a strip under it. (At the
-		// page's end the key rests above the map's tools, which then show under it.)
+		// The pinned key reaches the screen's last row of pixels: the page never shows in a strip under it.
 		const flush = () => page.evaluate(() => Boolean(document.elementFromPoint(innerWidth / 2, innerHeight - 2)?.closest('.skill-map-bar')));
 		assert.ok(await flush(), 'nothing shows under the pinned key');
 		await page.locator('#skill-map-dialog').evaluate((dialog) => { dialog.scrollTop = (dialog.scrollHeight - dialog.clientHeight) / 2; });
 		assert.ok(await flush(), 'nothing shows under the pinned key halfway down the page');
-		await page.locator('#skill-map-tools').scrollIntoViewIfNeeded();
-		assert.ok(await uncovered(practice), 'the key stays in reach at the foot of the page');
 
-		// A room tapped in the drawing names itself on the pinned key at once, and the drawing stays where it was
-		// tapped. Its details follow the drawing and scroll in clear of the pinned key.
-		await page.locator('.skill-map-graph').evaluate((graph) => graph.scrollIntoView({ block: 'start' }));
-		const before = await page.locator('.skill-map-graph').boundingBox();
+		// A room tapped in the drawing turns the card to its back: its title in view, and its key still at the foot.
 		await page.getByRole('button', { name: /^Write a recursion, goal/ }).click();
-		await expect(page.locator('.skill-map-bar')).toContainText('Write a recursion');
-		assert.ok(await uncovered(page.locator('.skill-map-bar-name')), 'the pinned key names the tapped room in view');
-		assert.equal((await page.locator('.skill-map-graph').boundingBox()).y, before.y, 'the drawing does not move under the tap');
 		const heading = page.locator('.skill-map-details h3');
 		await expect(heading).toHaveText('Write a recursion');
-		await heading.evaluate((title) => title.scrollIntoView({ block: 'nearest' }));
-		assert.ok(await uncovered(heading), 'the room\'s title scrolls in clear of the pinned key');
+		await expect(page.locator('.skill-map-graph')).toHaveCount(0);
+		assert.ok(await uncovered(heading), 'the room\'s title shows clear of the pinned key');
+		assert.ok(await uncovered(practice), 'the key stays in reach on the room\'s back');
+		assert.ok(await flush(), 'the key rests on the screen\'s foot on the room\'s back');
 	});
 }
 
@@ -427,7 +419,10 @@ test('a picked room shows its rule under its whole name, one line or two, and th
 	assert.ok((await name.boundingBox()).height > 30, 'the goal\'s long name takes two lines');
 	assert.ok(Math.max(...await ruleRows(page, name)) < 0.5, 'no rule under a room that is not picked');
 	const was = await goal.boundingBox();
+	// A tap turns the card to the room's back (map page redesign, 2026-12-17); turned back, the drawing marks the pick.
+	const toMap = page.locator('#skill-map-face');
 	await goal.click();
+	await toMap.click();
 	await expect(goal).toHaveAttribute('aria-pressed', 'true');
 	assert.ok(Math.max(...await ruleRows(page, name)) > 0.85, 'a rule runs under the last line of the picked two-line name');
 	assert.deepEqual(await goal.boundingBox(), was, 'the pick moves nothing');
@@ -437,6 +432,7 @@ test('a picked room shows its rule under its whole name, one line or two, and th
 	assert.ok(under >= 0, `the words under the name start ${under.toFixed(1)}px below its rule, not on it`);
 	const step = page.locator('.skill-map-graph button', { hasText: /^Base case/ });
 	await step.click();
+	await toMap.click();
 	await expect(step).toHaveAttribute('aria-pressed', 'true');
 	assert.ok(Math.max(...await ruleRows(page, step.locator('.skill-map-name'))) > 0.85, 'a rule runs under a picked one-line name');
 	assert.ok(Math.max(...await ruleRows(page, name)) < 0.5, 'the rule leaves the room no longer picked');
@@ -461,49 +457,63 @@ test('the pinned key fades the page into its paper above it, and taps pass throu
 // Final dogfood of the map cards (2026-12-15): with the learner's own room picked the page said "You are here" three
 // times (under the room, over its facts, on its key), the facts ended on "New conversation. It counts on this map." with
 // the key it spoke of pinned elsewhere, and two links both read "Your words": the room's and the whole map's.
-test('a picked room says its state once, on its key, and its facts say what that key does', async (t) => {
+test('a picked room says its state once on each face: on its key over the drawing, on the band of its back', async (t) => {
 	const { page } = await openApp(t, { shape: (view) => ({ ...view, rooms: view.rooms.map((room) => ({ ...room, here: room.id === 'base-case' })) }) });
 	await openMap(page);
 	const dialog = page.locator('#skill-map-dialog');
-	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Base case');
 	await expect(dialog.locator('.skill-map-bar-room')).toHaveText('Base case · You are here');
 	await expect(dialog.getByText('You are here', { exact: true })).toHaveCount(2);
 	await expect(dialog.locator('.skill-map-room[data-here] .skill-map-here')).toHaveText('You are here');
-	await expect(dialog.locator('.skill-map-details .skill-map-kicker')).toHaveCount(0);
-	await expect(dialog.locator('.skill-map-practice')).toHaveText('Practice this room opens a new conversation. It counts on this map.');
+	await expect(dialog.locator('.skill-map-kicker')).toHaveCount(0);
+	// Turned to the room's back, the band says it and the key no longer names the room (map page redesign, 2026-12-17).
+	await dialog.locator('.skill-map-room[data-here] button').click();
+	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Base case');
+	await expect(dialog.locator('.skill-map-card .skill-map-kicker')).toHaveText('You are here');
+	await expect(dialog.locator('.skill-map-bar-room')).toHaveCount(0);
+	await expect(dialog.getByText('You are here', { exact: true })).toHaveCount(1);
+	// No line explains the key: its words say what it does.
+	await expect(dialog.locator('.skill-map-practice')).toHaveCount(0);
 });
 
 // Final dogfood of the map cards (2026-12-15, also on main): "Manage map" sat about 3px right of the foot's other links
-// and a size smaller, as the shelf's pencil keys are set. At the map's foot it lines up with them and matches their size.
-test('Manage map lines up with the foot\'s links, at their size', async (t) => {
+// and a size smaller. Map page redesign (2026-12-17): it is one quiet key in the head, 44px to the finger, and its row's
+// pencils start on the column's edge at the links' size.
+test('Manage map is one quiet key in the head, and its row lines up with the column at the links\' size', async (t) => {
 	const { page } = await openApp(t);
 	await openMap(page);
 	const tools = page.locator('#skill-map-tools');
-	await tools.scrollIntoViewIfNeeded();
-	const placed = await tools.evaluate((key) => {
+	const box = await tools.boundingBox();
+	assert.ok(box.width >= 44 && box.height >= 44, `the key is a finger's size (${box.width}x${box.height})`);
+	await tools.click();
+	const placed = await page.locator('#skill-map-tool-row').evaluate((row) => {
+		const rename = [...row.querySelectorAll('button')].find((button) => button.textContent === 'Rename');
 		const range = document.createRange();
-		range.selectNodeContents(key);
-		const foot = key.closest('.skill-map-foot');
-		const probe = foot.appendChild(Object.assign(document.createElement('button'), { className: 'skill-map-all', textContent: 'Your words' }));
-		const text = range.getBoundingClientRect().left;
-		const link = (() => { const r = document.createRange(); r.selectNodeContents(probe); return r.getBoundingClientRect().left; })();
-		const sizes = [getComputedStyle(key).fontSize, getComputedStyle(probe).fontSize];
+		range.selectNodeContents(rename);
+		const probe = row.appendChild(Object.assign(document.createElement('button'), { className: 'skill-map-all', textContent: 'Your words' }));
+		const edge = row.closest('.skill-map-page').getBoundingClientRect().left;
+		const sizes = [getComputedStyle(rename).fontSize, getComputedStyle(probe).fontSize];
 		probe.remove();
-		return { text, link, sizes };
+		return { text: range.getBoundingClientRect().left, edge, sizes };
 	});
-	assert.ok(Math.abs(placed.text - placed.link) < 0.5, `its words start where the foot's links do (${placed.text} and ${placed.link})`);
+	assert.ok(Math.abs(placed.text - placed.edge) < 0.5, `Rename starts on the column's edge (${placed.text} and ${placed.edge})`);
 	assert.equal(placed.sizes[0], placed.sizes[1], 'at the links\' size');
 });
 
-test('a due room says Ready to check on its key alone, and its words link names the room\'s words', async (t) => {
+test('a due room says Ready to check on its key over the drawing and on the band of its back, and its words link names the room\'s words', async (t) => {
 	const { page } = await openApp(t, { due: await placedRooms(t) });
 	await openMap(page);
 	const dialog = page.locator('#skill-map-dialog');
-	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Base case');
+	await expect(dialog.locator('.skill-map-bar-name')).toHaveText('Base case');
 	await expect(dialog.locator('.skill-map-bar-state')).toHaveText('Ready to check');
-	await expect(dialog.locator('.skill-map-details .skill-map-kicker')).toHaveCount(0);
+	await expect(dialog.locator('.skill-map-kicker')).toHaveCount(0);
+	await dialog.locator('.skill-map-graph button[aria-pressed="true"]').click();
+	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Base case');
+	await expect(dialog.locator('.skill-map-card .skill-map-kicker')).toHaveText('Ready to check');
+	await expect(dialog.locator('.skill-map-card .skill-map-kicker')).toHaveAttribute('data-due', 'true');
+	// The band says it is due now, so the back gives no "Next check" line.
+	await expect(dialog.locator('#skill-map-next-check')).toHaveCount(0);
 	await expect(dialog.locator('#skill-map-words')).toHaveText('Your words here');
-	await expect(dialog.locator('.skill-map-practice .skill-map-quiet')).toHaveText('Check this room opens a new conversation. It counts on this map.');
+	await expect(dialog.locator('#skill-map-practice')).toHaveText('Check this room');
 });
 
 // Final dogfood 2026-12-15, item 12: before any answer in a room was read, Your words said "Everything you wrote …,
@@ -850,7 +860,9 @@ test('the offered check survives a failed map read but not a normal cover open',
 	await expect(heading).toHaveText('Recursive step');
 	await openShelf(page);
 	await page.locator('.maps-book').click();
-	await expect(heading).toHaveText('Base case');
+	// A normal open starts on the drawing, its key on the map's first room.
+	await expect(page.locator('.skill-map-bar-name')).toHaveText('Base case');
+	await expect(heading).toHaveCount(0);
 	assert.deepEqual(posts, []);
 });
 
@@ -869,6 +881,7 @@ test('switching maps drops the offered check even when both maps use the same ro
 	await page.locator('#skill-map-switch').click();
 	await page.locator('.skill-map-switch-map').click();
 	await expect(page.locator('#skill-map-switch')).toHaveText(other.title);
-	await expect(heading).toHaveText('Base case');
+	await expect(page.locator('.skill-map-bar-name')).toHaveText('Base case');
+	await expect(heading).toHaveCount(0);
 	assert.deepEqual(posts, []);
 });

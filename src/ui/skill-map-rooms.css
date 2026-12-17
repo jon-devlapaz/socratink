@@ -7,8 +7,24 @@
 	margin: 0.25rem 0 0.75rem;
 }
 
-.skill-map-card[data-turned] > :is(.skill-map-rows, .skill-map-question, .skill-map-graph, .skill-map-legend) {
-	animation: skill-map-face-in 180ms var(--ease-out) both;
+/* Turning the card (map page redesign, 2026-12-17): the new face swings in from edge-on about the card's upright
+ * middle, short and ease-out, as a card turned in the hand lands flat. On Reduce Motion it fades in alone. */
+.skill-map-card[data-turned] {
+	transform-origin: 50% 50%;
+	animation: skill-map-turn 260ms var(--ease-out) both;
+}
+
+@keyframes skill-map-turn {
+	from {
+		opacity: 0.35;
+		transform: perspective(1400px) rotateY(-70deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skill-map-card[data-turned] {
+		animation: skill-map-face-in 180ms var(--ease-out) both;
+	}
 }
 
 @keyframes skill-map-face-in {
@@ -178,4 +194,9 @@
 	.skill-map-group button {
 		transition: none;
 	}
+}
+
+.skill-map-course {
+	margin-top: 0.75rem;
+	font-size: 0.8125rem;
 }

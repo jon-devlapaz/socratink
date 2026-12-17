@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { journey, send, waitForReply } from '../learner.mjs';
+import { journey, roomBack, send, waitForReply } from '../learner.mjs';
 import { assertAccessible } from '../../../../scripts/browser-accessibility.mjs';
 
 const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
@@ -137,16 +137,20 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const title = await dialog.locator('h2').first().textContent();
 		const checkedRooms = await dialog.locator('.skill-map-graph [data-checked]').count();
 		const unchecked = await dialog.getByRole('button', { name: /^Tracing a recursion/ }).getAttribute('aria-label');
-		const details = await dialog.locator('.skill-map-details').textContent();
 		const key = await dialog.locator('.skill-map-bar').textContent();
-		const marks = (await dialog.locator('.skill-map-details .skill-map-marks span').evaluateAll((spans) => spans.map((span) => span.dataset.mark))).join(' ');
 		await shot(tab, `${size}-2-map`);
 		await assertAccessible(tab, `${size} map`);
+		// The room's facts are on its back: a tapped room turns the card over (map page redesign, 2026-12-17).
+		await roomBack(dialog);
+		const details = await dialog.locator('.skill-map-details').textContent();
+		const marks = await dialog.locator('.skill-map-marks').count();
+		await shot(tab, `${size}-2b-room-back`);
+		await assertAccessible(tab, `${size} room back`);
 
-		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
+		await roomBack(dialog, 'Recursion on lists');
 		const laterDetails = await dialog.locator('.skill-map-details').textContent();
+		const laterState = await dialog.locator('.skill-map-card .skill-map-kicker').textContent();
 		const laterKey = await dialog.locator('.skill-map-bar').textContent();
-		await dialog.locator('.skill-map-details').scrollIntoViewIfNeeded();
 		await shot(tab, `${size}-3-later-room`);
 		await assertAccessible(tab, `${size} later room`);
 
@@ -161,7 +165,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 
 		// Practice in a new conversation (saved maps, slice B): a new conversation on the same map, opener in the composer.
 		await openMap();
-		await dialog.getByRole('button', { name: /^Recursion on lists/ }).click();
+		await roomBack(dialog, 'Recursion on lists');
 		await Promise.all([tab.waitForNavigation(), dialog.getByRole('button', { name: 'Practice this room' }).click()]);
 		// The map is the one the learner just opened: its strip or rail comes, with no "Your map is ready" again
 		// (it was kept by conversation, so every new room and check on a known map announced it; learner audit, 2026-12-14).
@@ -232,16 +236,17 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.ok(named.includes('The call stack, cleared, 5 answers: 4 on your own, 1 with help, had help'), named.join(' | '));
 		assert.equal(unchecked, 'Tracing a recursion, open door, no answers here yet', 'a room with no answer shows no marks');
 		assert.ok(!/level/iu.test(pageText), 'no levels on the page until the grader is proven');
-		assert.match(pageText, /Socratink’s plan, drawn from your first answers\. It changes as you learn\./);
+		assert.ok(!pageText.includes('Socratink’s plan'), 'no note under the drawing (map page redesign, 2026-12-17)');
 		assert.equal(unexplored, 1, 'one room is past the frontier');
 		assert.ok(!pageText.includes('Tree depth'), 'the unexplored room keeps its name hidden');
-		// The room's key is pinned at the foot of the screen, naming the room it opens (map cards build, 2026-12-14).
-		// The room's state shows once, on its key: the facts open on the room's name and end on what the key does (final dogfood, 2026-12-15).
-		assert.match(details, /^Recursive case.*Answers1 on your own, 1 partly there, 1 with help, 1 not there yet · last .*HelpYou had help here.*Practice this room opens a new conversation\. It counts on this map\.$/);
+		// Over the drawing the room's key is pinned at the foot of the screen, naming the room it opens (map cards build,
+		// 2026-12-14). The room's back opens on its name, then what is left, its answers and its help, one line each.
 		assert.equal(key, 'Recursive case · You are herePractice this room');
-		assert.equal(marks, 'helped partly notYet own', 'one mark per answer, in order');
-		assert.match(laterDetails, /Comes afterRecursive case.*Practice this room opens a new conversation\. It counts on this map\.$/);
-		assert.match(laterKey, /^Recursion on lists[^·]* · Suggested laterPractice this room$/);
+		assert.match(details, /^Recursive case.*Answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet.*You had help here\. Answers with help do not count\./);
+		assert.equal(marks, 0, 'no row of answer marks: the answers line says them');
+		assert.match(laterDetails, /Comes after Recursive case\./);
+		assert.equal(laterState, 'Suggested later');
+		assert.equal(laterKey, 'Practice this room', 'on the room\'s back the key needs no name: the card gives it');
 		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the menu button, where it opened');
 	}
 });

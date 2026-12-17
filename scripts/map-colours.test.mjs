@@ -130,17 +130,18 @@ test('on a phone the strip and the map draw the room the learner is in in the he
 	await expect(room.locator('.skill-map-here')).toHaveText('You are here');
 	await expect(room.locator('.skill-map-here')).toHaveCSS('color', here);
 	await expect(page.locator('.skill-map-room[data-room="open"]:not([data-here]) .skill-map-node')).toHaveCSS('border-top-color', ink);
-	await expect(page.locator('.skill-map-legend [data-here] .skill-map-node')).toHaveCSS('border-top-color', here);
 
-	// The page opens on the room the learner is in: its title, its key's "You are here" and its key carry the colour. (The
-	// facts said "You are here" over the title too until the final dogfood of the map cards, 2026-12-15: a room's state
-	// now shows once, on its key.)
-	const details = page.locator('.skill-map-details');
-	await expect(details.locator('h3')).toHaveText('Recursive step');
-	await expect(details.locator('h3')).toHaveCSS('color', here);
+	// The page opens on the drawing with the room the learner is in on its key: the key's "You are here" and the key
+	// carry the colour. Turned to that room's back (map page redesign, 2026-12-17), its title and the band's state do.
 	await expect(page.locator('.skill-map-bar-state')).toHaveText('You are here');
 	await expect(page.locator('.skill-map-bar-state')).toHaveCSS('color', here);
 	const key = page.locator('#skill-map-practice');
+	await room.locator('button').click();
+	const details = page.locator('.skill-map-details');
+	await expect(details.locator('h3')).toHaveText('Recursive step');
+	await expect(details.locator('h3')).toHaveCSS('color', here);
+	await expect(page.locator('.skill-map-card .skill-map-kicker')).toHaveText('You are here');
+	await expect(page.locator('.skill-map-card .skill-map-kicker')).toHaveCSS('color', here);
 	await expect(key).toHaveCSS('background-color', here);
 	const paper = await paint(page, '--paper');
 	assert.ok(contrast(here, paper) >= 4.5, `the title reads on paper (${contrast(here, paper).toFixed(2)}:1)`);
@@ -148,6 +149,7 @@ test('on a phone the strip and the map draw the room the learner is in in the he
 	assert.ok(contrast(here, label) >= 4.5, `the key's words read on the colour (${contrast(here, label).toFixed(2)}:1)`);
 
 	// The colour follows where the learner is, not what they tap: another room's page stays ink.
+	await page.locator('#skill-map-face').click();
 	await page.getByRole('button', { name: /^Base case/ }).click();
 	await expect(details.locator('h3')).toHaveText('Base case');
 	await expect(details.locator('h3')).toHaveCSS('color', ink);
@@ -165,8 +167,9 @@ test('in dark at desktop width the rail and the map use the dark here colour, an
 	await expect(page.locator('.map-rail-room[data-room="open"]:not([data-here]) .map-rail-name')).toHaveCSS('color', await paint(page, '--ink'));
 
 	await openMap(page);
-	await expect(page.locator('.skill-map-details h3')).toHaveCSS('color', here);
 	const key = page.locator('#skill-map-practice');
+	await page.locator('.skill-map-room[data-here] button').click();
+	await expect(page.locator('.skill-map-details h3')).toHaveCSS('color', here);
 	await expect(key).toHaveCSS('background-color', here);
 	const label = await key.evaluate((node) => getComputedStyle(node).color);
 	assert.ok(contrast(here, label) >= 4.5, `the key's words read on the colour (${contrast(here, label).toFixed(2)}:1)`);
@@ -191,7 +194,6 @@ test('on a phone a cleared room is moss and the goal is oxblood, on the strip an
 	const base = page.locator('.skill-map-room[data-room="cleared"]');
 	await expect(base.locator('.skill-map-node')).toHaveCSS('background-color', cleared);
 	await expect(base.locator('.skill-map-name')).toHaveCSS('color', ink);
-	await expect(page.locator('.skill-map-legend [data-room="cleared"] .skill-map-node')).toHaveCSS('background-color', cleared);
 	// The goal: an oxblood ring and name, and the word Goal under it, as "You are here" sits under the learner's room.
 	const top = page.locator('.skill-map-room[data-goal]');
 	await expect(top.locator('.skill-map-node')).toHaveCSS('border-top-color', goal);
@@ -201,12 +203,13 @@ test('on a phone a cleared room is moss and the goal is oxblood, on the strip an
 	await expect(page.locator('.skill-map-room[data-here] .skill-map-node')).toHaveCSS('border-top-color', here);
 	await expect(page.locator('.skill-map-room[data-room="later"]:not([data-goal]) .skill-map-name').first()).not.toHaveCSS('color', goal);
 
-	// The room's page says what each room is in its colour: Cleared in moss, the goal's title in oxblood.
+	// A room's back says what the room is in its colour: Cleared in moss on its band, the goal's title in oxblood.
 	const details = page.locator('.skill-map-details');
 	await page.getByRole('button', { name: /^Base case/ }).click();
-	await expect(details.locator('.skill-map-kicker')).toHaveText('Cleared');
-	await expect(details.locator('.skill-map-kicker')).toHaveCSS('color', cleared);
+	await expect(page.locator('.skill-map-card .skill-map-kicker')).toHaveText('Cleared');
+	await expect(page.locator('.skill-map-card .skill-map-kicker')).toHaveCSS('color', cleared);
 	await expect(details.locator('h3')).toHaveCSS('color', ink);
+	await page.locator('#skill-map-face').click();
 	await page.getByRole('button', { name: /^Write a recursion/ }).click();
 	await expect(details.locator('h3')).toHaveText('Write a recursion');
 	await expect(details.locator('h3')).toHaveCSS('color', goal);

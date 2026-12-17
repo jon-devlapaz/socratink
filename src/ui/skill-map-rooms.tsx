@@ -57,6 +57,8 @@ export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; se
 				</div>
 			))}
 			<p className="skill-map-goal"><span>Goal</span><span>{map.goal}</span></p>
+			{/* The map's source, credited once, with the whole map in words rather than under its drawing. */}
+			{map.course && <p className="skill-map-note skill-map-course">Rooms from {map.course}.</p>}
 		</div>
 	);
 }
