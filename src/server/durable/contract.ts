@@ -59,7 +59,7 @@ export type EngineOptions = {
 	/** When set, each completed learner turn is judged into this store (#290 slice 2). Off when absent. */
 	skillMap?: SkillMapStore;
 	/** Live only: tutor replies after a missed door are help on that room. */
-	roomLab?: Pick<RoomLabStore, 'read'>;
+	roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
 	/** On in the app: a first message that names a curated topic starts on its map (curated-start.ts). */
 	curatedMaps?: boolean;
 	/** What judging did with one turn: a map drawn or skipped, a grade stored, skipped or failed. */

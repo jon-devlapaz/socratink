@@ -10,7 +10,7 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { taughtRecently } from './door-checks.ts';
+import { noteRoomTalk, taughtRecently } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -45,7 +45,7 @@ const mapAfterAnswers = 4;
  * question before a graded answer (the facts behind a check's `seenHelp`), and the problems of a grade that was rejected twice. */
 export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 
-export async function judgeSubmission(options: { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read'>; complete: Complete; conversationId: string;
+export async function judgeSubmission(options: { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
 	catchUp?: boolean }): Promise<Judged> {
@@ -64,6 +64,14 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 	const linked = home !== conversationId;
 	if (options.catchUp && !linked) return {};
 	const previousMap = await store.latestMap(home, mapOwners(owner, home));
+	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
+	// checks. A catch-up pass comes later than the reply, so it must not move the time of that help.
+	if (submission.step?.kind === 'room-over') {
+		const library = options.roomLab && !options.catchUp && linked && previousMap ? curatedForMap(previousMap) : undefined;
+		const roomId = library && await store.linkedRoom(conversationId, [owner]);
+		if (library && roomId) await noteRoomTalk(options.roomLab!, owner, library.id, roomId, submission.text, now);
+		return { grade: 'skipped' };
+	}
 	const checks = await store.mapChecks(home, mapOwners(owner, home));
 	const proposal = checks.every((check) => check.kind === 'placement');
 	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
@@ -148,8 +156,6 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
 	// A message that left a written question open (room-help: a hint, a side question, a bare "ok") answered nothing.
 	if (submission.step?.kind === 'room-help') return { grade: 'skipped' };
-	// A message after the room ended (room-over) answers no question either.
-	if (submission.step?.kind === 'room-over') return { grade: 'skipped' };
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };

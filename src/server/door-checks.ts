@@ -1,3 +1,4 @@
+import type { RoomLabStore } from './room-lab-store.ts';
 import { conversationBelongsToUser } from '../config/session.ts';
 import { curatedForMap } from '../learning/curated-maps.ts';
 import { curatedHomeId, curatedHomeTopic } from '../learning/placement-view.ts';
@@ -18,6 +19,21 @@ export async function doorMap(store: SkillMapStore, owner: string, room: LabRoom
 }
 
 /** A tutor reply is help, not an answer. Mark subsequent checks in this sitting, never the miss before it. */
+/** A message that only asks for the map: the reply points to it and teaches nothing. */
+const asksForMap = (text: string) => /^\W*(?:(?:open|show|see|go to|back to)\s+)?(?:(?:my|the|your)\s+)?map(?:\s+please)?\W*$/iu.test(text);
+
+/** The tutor's reply to a message in a finished room (step room-over) is help for that room's next checks, in a
+ * chat or at the door: it is stored where the door tutor stores its own (`taughtAt`). Uncertain talk counts as
+ * help; a bare request for the map does not. A second tab may write first, so the write is tried twice. */
+export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, at: Date): Promise<void> {
+	if (asksForMap(asked)) return;
+	for (let attempt = 0; attempt < 2; attempt += 1) {
+		const { record, version } = await lab.read(owner, mapId, roomId);
+		if (record.taughtAt && Date.parse(record.taughtAt) >= at.getTime()) return;
+		if (await lab.write(owner, mapId, roomId, { ...record, taughtAt: at.toISOString() }, version, at)) return;
+	}
+}
+
 export function taughtRecently(record: LabRecord, at: string): boolean {
 	if (!record.taughtAt) return false;
 	const elapsed = Date.parse(at) - Date.parse(record.taughtAt);
