@@ -4,13 +4,15 @@ import { isTutor, type Tutor } from '../config/chat-model.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, labView, noAttempt, sessionTurn, teachReply, type Converse, type LabRecord } from '../learning/room-lab.ts';
 import { acceptedDay, serverDay } from '../learning/room-lab-day.ts';
-import type { Complete } from '../learning/skill-map-grader.ts';
+import { doorMap, saveDoorChecks, taughtRecently } from './door-checks.ts';
+import type { SkillMapStore } from './skill-map-store.ts';
+import { saysDontKnow, type Complete } from '../learning/skill-map-grader.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 
 /** `POST <chat path>/:id/room-lab`: the room lab's door and teach mode (src/learning/room-lab.ts). `:id` is
  * `<learner>:room-lab`; the chat router's session check has confirmed it is this learner's. The server holds the
  * record (room-lab-store.ts): the page sends an answer or a message and gets back what to show. Marks, key ideas,
- * a pass, a miss and the day lock are never taken from the page. No map, check or north-star count changes. */
+ * a pass, a miss and the day lock are never taken from the page. */
 export const roomLabConversation = (userId: string) => `${userId}:room-lab`;
 
 export function roomDay(c: Context): string {
@@ -23,7 +25,9 @@ const maxTurns = 60;
 
 type RoomLabOptions = {
 	store: RoomLabStore;
-	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete; converse: Converse }>;
+	maps?: SkillMapStore;
+	aliasesOf?: (owner: string) => Promise<string[]>;
+	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete; converse: Converse; model: string }>;
 	/** Previews only: the page may name any day (`?day=`), may start the room over, and guests may use the room. */
 	standIn?: boolean;
 	/** Whether this request comes from a signed-in learner. Outside a preview only they get the room: a guest's
@@ -31,7 +35,7 @@ type RoomLabOptions = {
 	registered?: (context: Context) => Promise<boolean>;
 	gradeWithinMs?: number; teachWithinMs?: number;
 };
-type Body = { action?: unknown; map?: unknown; room?: unknown; day?: unknown; answer?: unknown; dontKnow?: unknown; text?: unknown; tutor?: unknown };
+type Body = { action?: unknown; from?: unknown; attempt?: unknown; question?: unknown; map?: unknown; room?: unknown; day?: unknown; answer?: unknown; dontKnow?: unknown; text?: unknown; tutor?: unknown };
 
 export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 	const { store } = options;
@@ -58,9 +62,33 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 		const model = () => options.modelFor(id, body.tutor as Tutor | undefined);
 		const at = [owner, room.mapId, room.roomId] as const;
 		const { record, version } = await store.read(...at);
-		const view = (shown: LabRecord) => c.json({ ...labView(room, shown), today: day, standIn });
+		// Pin the selected map when the try starts. A preview never reads or writes the ledger.
+		const targetFor = (saved: LabRecord) => !standIn && options.maps && (!saved.door || saved.home)
+			? doorMap(options.maps, owner, room, saved.door ? saved.home : body.from, options.aliasesOf) : undefined;
+		const target = await targetFor(record);
+		const view = (shown: LabRecord) => {
+			const verdict = !shown.door && (shown.tries.at(-1)?.passed || !doorOpen(shown.tries, day));
+			return c.json({ ...labView(room, shown), today: day, standIn, counts: !!target && (!verdict || shown.home === target.home),
+				goalRoom: target?.map.rooms.find((entry) => entry.id === room.roomId)?.goal });
+		};
+		// Keep the winning paper until its checks are durable. A retry after an interrupted write
+		// finishes that paper, not the answers or date on the retry request.
+		const finish = async (paper: LabRecord, from: number) => {
+			const set = doorSet(room, paper.tries.length);
+			const result = doorResult(set, paper.door!.map((entry, index) => ({ ...entry, prompt: set[index]!.prompt })));
+			const selected = paper.home === target?.home ? target : await targetFor(paper);
+			if (selected) await saveDoorChecks(selected, room.roomId, paper);
+			const next = { tries: [...paper.tries, { day: paper.handedIn!.day, ...result }], home: selected?.home, taughtAt: paper.taughtAt,
+				teach: result.passed ? paper.teach : { turns: [], worked: [] } };
+			return view(await store.write(...at, next, from) ? next : (await store.read(...at)).record);
+		};
+		const current = async () => {
+			const saved = await store.read(...at);
+			return saved.record.handedIn ? finish(saved.record, saved.version) : view(saved.record);
+		};
+		if (record.handedIn) return finish(record, version);
 		/** Writes the record if no other request wrote first. Either way the page gets what the server now holds. */
-		const commit = async (next: LabRecord, from = version) => view(await store.write(...at, next, from) ? next : (await store.read(...at)).record);
+		const commit = async (next: LabRecord, from = version) => await store.write(...at, next, from) ? view(next) : current();
 		const last = record.tries.at(-1);
 
 		if (body.action === 'open') return view(record);
@@ -71,31 +99,38 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 		}
 		if (body.action === 'step') {
 			if (record.door || last?.passed || !doorOpen(record.tries, day)) return view(record);
-			return commit({ ...record, door: [] });
+			return commit({ ...record, door: [], home: target?.home });
 		}
 		if (body.action === 'door') {
 			const set = doorSet(room, record.tries.length);
 			const check = record.door && set[record.door.length];
-			if (!record.door || !check) return view(record);
+			if (!record.door || !check || (body.attempt !== undefined && body.attempt !== record.tries.length)
+				|| (body.question !== undefined && body.question !== record.door.length)) return view(record);
+			const submitted = new Date().toISOString();
 			let given: NonNullable<LabRecord['door']>[number];
-			if (body.dontKnow === true) given = { answer: '', grade: { ...noAttempt, ideas: check.keyIdeas.map(() => false) } };
+			const answer = body.dontKnow === true ? '' : body.answer;
+			if (typeof answer !== 'string' || (!answer.trim() && body.dontKnow !== true)) return invalid(c, 'Write an answer.');
+			const tooLong = learnerMessageLengthError(answer);
+			if (tooLong) return invalid(c, tooLong);
+			if (!answer || saysDontKnow(answer)) given = { answer: '', grade: { ...noAttempt, ideas: check.keyIdeas.map(() => false) } };
 			else {
-				if (typeof body.answer !== 'string' || body.answer.trim() === '') return invalid(c, 'Write an answer.');
-				const tooLong = learnerMessageLengthError(body.answer);
-				if (tooLong) return invalid(c, tooLong);
-				const answer = body.answer;
-				const grade = await within((async () => gradeDoorAnswer((await model()).complete, check, answer))(), options.gradeWithinMs ?? gradeWithinMs);
-				if (!grade) return c.json({ unchecked: true });
-				given = { answer, grade };
+				const graded = await within((async () => {
+					const grader = await model();
+					const grade = await gradeDoorAnswer(grader.complete, check, answer);
+					return grade && { answer, grade, model: grader.model };
+				})(), options.gradeWithinMs ?? gradeWithinMs);
+				if (!graded) return c.json({ unchecked: true });
+				given = graded;
 			}
+			if (taughtRecently(record, submitted)) given.afterTutor = true;
 			const answers = [...record.door, given];
 			if (answers.length < set.length) return commit({ ...record, door: answers });
-			// The last answer ends the try: the verdict is recorded with it, on the day it was handed in.
-			const result = doorResult(set, answers.map((entry, index) => ({ ...entry, prompt: set[index]!.prompt })));
-			return commit({ tries: [...record.tries, { day, ...result }], ...(result.passed ? (record.teach ? { teach: record.teach } : {}) : { teach: { turns: [], worked: [] } }) });
+			const paper = { ...record, door: answers, handedIn: { day, at: submitted } };
+			if (!target) return finish(paper, version);
+			return await store.write(...at, paper, version) ? finish(paper, version + 1) : current();
 		}
 		if (body.action === 'teach') {
-			if (!last || last.passed || !record.teach) return view(record);
+			if (record.door || !last || last.passed || !record.teach) return view(record);
 			let teach = record.teach;
 			let from = version;
 			if (body.text !== undefined) {
@@ -113,7 +148,7 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 			const session = teach;
 			const reply = await within((async () => teachReply((await model()).converse, room, last.gaps, session.turns.map(sessionTurn), session.worked))(), options.teachWithinMs ?? teachWithinMs);
 			if (!reply) return c.json({ unchecked: true });
-			return commit({ ...record, teach: { turns: [...session.turns, { who: 'tutor', text: reply.text, cards: reply.cards }], worked: reply.worked } }, from);
+			return commit({ ...record, ...(!standIn && { taughtAt: new Date().toISOString() }), teach: { turns: [...session.turns, { who: 'tutor', text: reply.text, cards: reply.cards }], worked: reply.worked } }, from);
 		}
 		return invalid(c, 'Unknown action.');
 	});

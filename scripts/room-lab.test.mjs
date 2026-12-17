@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { deriveMap, helpInForce } from '../src/learning/skill-map.ts';
+import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { dueCheckStep } from '../src/server/due-check.ts';
 import { Hono } from 'hono';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, teachReply } from '../src/learning/room-lab.ts';
 import { acceptedDay, labDay, serverDay } from '../src/learning/room-lab-day.ts';
@@ -148,9 +152,9 @@ test('a tutor that says nothing and shows nothing gives no reply, and its tool r
 	assert.deepEqual((await teachReply(two.converse, room, gaps, [], [])).cards, [{ kind: 'question', text: 'Second?' }], 'one question a reply');
 });
 
-function lab(model, { standIn = true, registered = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
+function lab(model, { maps, aliasesOf, standIn = true, registered = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
 	const app = new Hono();
-	mountRoomLabRoute(app, { store, standIn, registered: async () => registered, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
+	mountRoomLabRoute(app, { store, maps, aliasesOf, standIn, registered: async () => registered, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
 	const post = (body, to = id) => app.request(`/${encodeURIComponent(to)}/room-lab`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ map: 'utilitarianism', room: 'consequences', day: '2026-12-16', ...body }) });
 	return Object.assign(post, { store, json: async (body, to) => (await post(body, to)).json() });
@@ -382,4 +386,246 @@ test('the server day follows the hosted time zone across midnight and falls back
 	assert.equal(serverDay('Asia/Manila', now), '2026-12-17');
 	assert.equal(serverDay('not a zone', now), '2026-12-16');
 	assert.equal(serverDay(undefined, now), '2026-12-16');
+});
+
+const owner = 'learner-lab';
+const home = curatedHomeId(owner, room.mapId);
+const dayMs = 86_400_000;
+const start = Date.parse('2026-12-16T15:00:00Z');
+const right = { action: 'door', answer: 'RIGHT' };
+const unknown = { action: 'door', dontKnow: true };
+const progress = (checks) => deriveMap(room.curated.map, checks, []).rooms.find((entry) => entry.id === room.roomId);
+
+async function liveDoor(t, { saved = home, standIn = false, registered = true, complete = marker() } = {}) {
+	t.mock.timers.enable({ apis: ['Date'], now: start });
+	const maps = createSqliteSkillMapStore(':memory:');
+	if (saved) await maps.saveMap(saved, room.curated.map);
+	const post = lab({ complete, model: 'test-model', converse: scripted().converse }, { maps, standIn, registered, aliasesOf: async () => ['old'] });
+	t.after(async () => { await maps.close(); await post.store.close(); });
+	const send = (body) => post.json({ day: serverDay(), ...body });
+	const checks = (id = home) => maps.mapChecks(id, [owner, 'old']);
+	return { maps, post, send, checks };
+}
+
+test('a live door pass records each question once at hand-in, not a clear, and Home offers the later check', async (t) => {
+	const { maps, send, checks } = await liveDoor(t);
+	await send({ action: 'step' });
+	const first = { ...right, question: 0, attempt: 0 };
+	await send(first);
+	assert.deepEqual(await checks(), [], 'an unfinished try is not a spaced check');
+	assert.equal((await send(first)).door, 1, 'a delayed replay cannot answer the next question');
+	t.mock.timers.setTime(start + dayMs);
+	const last = { ...right, question: 1, attempt: 0 };
+	await Promise.all([send(last), send(last)]);
+	await send(last);
+	const opened = await send({ action: 'open' });
+	assert.equal(opened.tries[0].passed, true);
+	noIdeas(opened);
+	const stored = await checks();
+	assert.equal(stored.length, 2);
+	for (const [index, check] of stored.entries()) {
+		assert.equal(check.roomId, room.roomId);
+		assert.equal(check.kind, 'recall');
+		assert.equal(check.result, 'correct');
+		assert.equal(check.response, 'free');
+		assert.equal(check.aided, false);
+		assert.equal(check.unprompted, true);
+		assert.equal(check.at, new Date(start + dayMs).toISOString());
+		assert.equal(check.submissionId, `door:consequences:2026-12-17:${index}`);
+		assert.equal(check.callId, `grade-${check.submissionId}`);
+		assert.deepEqual(check.by, { grader: 'door-2026-12-16', model: 'test-model' });
+		assert.equal(check.later, undefined);
+	}
+	assert.equal(progress(stored).level, 2);
+	assert.equal(progress(stored).cleared, false);
+	assert.deepEqual(progress(stored).toClear.steps.map((step) => step.done), [true, true, false]);
+	const [listing] = await maps.listMaps([owner], start + 2 * dayMs);
+	assert.equal(listing.due[0].at, new Date(start + 2 * dayMs).toISOString());
+	assert.equal(listing.due[0].question, doorSet(room, 1).at(-1).prompt);
+});
+
+test('the map gets the winning grades even if a write fails between questions and the page reloads', async (t) => {
+	const { maps, post, send, checks } = await liveDoor(t);
+	const write = maps.recordCheck.bind(maps);
+	let calls = 0;
+	maps.recordCheck = async (...args) => { if (++calls === 2) throw new Error('interrupted'); return write(...args); };
+	await send({ action: 'step' });
+	await send(right);
+	assert.equal((await post(unknown)).status, 500);
+	assert.equal((await send({ action: 'open' })).tries[0].passed, false);
+	assert.deepEqual((await checks()).map((entry) => entry.result), ['correct', 'wrong']);
+});
+
+test('a partial counts separately; an unassisted wrong after linked practice lowers level and resets counted answers', async (t) => {
+	const { maps, send, checks } = await liveDoor(t, { complete: async (prompt) => JSON.stringify({ ideas: [/PART/.test(prompt), false] }) });
+	const practice = `${owner}:practice`;
+	await maps.linkMap(practice, home, room.roomId);
+	for (const turn of [0, 1]) await maps.recordCheck(practice, { roomId: room.roomId, turn, at: new Date(start - dayMs).toISOString(),
+		submissionId: `prior-${turn}`, callId: `call-${turn}`, kind: 'recall', result: 'correct', response: 'free', unprompted: true, aided: false, early: false });
+	assert.equal(progress(await checks()).level, 2);
+	await send({ action: 'step' });
+	await send({ action: 'door', answer: 'PART' });
+	await send({ action: 'door', answer: 'wrong' });
+	const stored = await checks();
+	assert.deepEqual(stored.map((check) => check.result), ['correct', 'correct', 'partial', 'wrong']);
+	assert.equal(progress(stored).level, 1);
+	assert.deepEqual(progress(stored).toClear.steps.map((step) => step.done), [false, false, false]);
+	assert.equal((await maps.listMaps([owner], start + dayMs))[0].due[0].at, new Date(start + dayMs).toISOString());
+});
+
+test('a button or written I don’t know needs no grader and never lowers the level', async (t) => {
+	const count = { calls: 0 };
+	const { maps, send, checks } = await liveDoor(t, { complete: marker(count) });
+	await maps.recordCheck(home, { roomId: room.roomId, kind: 'placement', result: 'correct', turn: 0, submissionId: 'placed', callId: 'p', at: new Date(start).toISOString() });
+	await send({ action: 'step' });
+	await send(unknown);
+	await send({ action: 'door', answer: "I don't know" });
+	assert.equal(count.calls, 0);
+	const stored = await checks();
+	assert.deepEqual(stored.slice(1).map((entry) => [entry.result, entry.dontKnow]), [['wrong', true], ['wrong', true]]);
+	assert.equal(progress(stored).level, 3);
+});
+
+test('teaching writes no check, blocks own credit in practice, then allows a later door try', async (t) => {
+	const { maps, post, send, checks } = await liveDoor(t);
+	await send({ action: 'step' });
+	await send(unknown);
+	await send(unknown);
+	const before = await checks();
+	await send({ action: 'teach' });
+	await send({ action: 'teach', text: 'The results decide it.' });
+	assert.deepEqual(await checks(), before);
+	const practice = `${owner}:practice`;
+	await maps.linkMap(practice, home, room.roomId);
+	const grade = { roomId: room.roomId, kind: 'recall', result: 'correct', aided: false, unprompted: true };
+	const judged = await judgeSubmission({ store: maps, roomLab: post.store, conversationId: practice, complete: async () => JSON.stringify(grade),
+		submissionId: 'one', snapshot: { submissions: [{ id: 'one', outcome: 'completed', text: 'What matters is what happens next.' }], messages: [] } });
+	assert.equal(judged.grade, 'recorded');
+	const same = await checks();
+	assert.equal(helpInForce(same)(same.at(-1)), true);
+	assert.equal(progress(same).toClear.steps[0].done, false);
+	t.mock.timers.setTime(start + dayMs);
+	await send({ action: 'step' });
+	await send(right);
+	await send(right);
+	const later = await checks();
+	assert.equal(later.length, 5);
+	assert.deepEqual(later.slice(-2).map(helpInForce(later)), [false, false]);
+	assert.deepEqual(progress(later).toClear.steps.map((step) => step.done), [true, true, false]);
+	assert.equal((await dueCheckStep(maps, practice, new Date(start + 2 * dayMs))).question, doorSet(room, 1).at(-1).prompt, 'the held-back check can repeat a door question');
+});
+
+test('a calendar change alone does not expire help from the door tutor', async (t) => {
+	const { send, checks } = await liveDoor(t);
+	await send({ action: 'step' });
+	await send(unknown);
+	await send(unknown);
+	await send({ action: 'teach' });
+	t.mock.timers.setTime(start + 10 * 3_600_000);
+	await send({ action: 'step' });
+	await send(right);
+	await send(right);
+	const stored = await checks();
+	assert.deepEqual(stored.map(helpInForce(stored)), [false, false, true, true]);
+	assert.equal(progress(stored).toClear.steps[0].done, false);
+});
+
+for (const saved of ['old:curated-utilitarianism', `${owner}:typed`]) {
+	test(`a door writes to the selected saved copy ${saved}, not another copy`, async (t) => {
+		const { maps, send, checks } = await liveDoor(t, { saved });
+		await maps.saveMap(home, room.curated.map);
+		await send({ action: 'step', from: saved });
+		await send(right);
+		await send({ ...right, from: home });
+		assert.deepEqual(await checks(), []);
+		assert.equal((await checks(saved)).length, 2);
+	});
+}
+
+for (const settings of [{ saved: null }, { standIn: true }, { standIn: true, registered: false }, { from: 'stranger:curated-utilitarianism' }, { from: `${owner}:curated-recursion` }]) {
+	test(`the door works without map writes: ${JSON.stringify(settings)}`, async (t) => {
+		const { maps, send, checks } = await liveDoor(t, settings);
+		const { from } = settings;
+		if (from) await maps.saveMap(from, room.curated.map);
+		assert.equal((await send({ action: 'step', from })).counts, false);
+		await send({ ...right, from });
+		assert.equal((await send({ ...right, from })).tries[0].passed, true);
+		assert.deepEqual(await checks(), []);
+		if (from) assert.deepEqual(await maps.checks(from, [from.split(':')[0]]), []);
+	});
+}
+
+test('resuming a linked chat after the door keeps the new answer after the miss', async (t) => {
+	const { maps, send, checks } = await liveDoor(t);
+	const practice = `${owner}:practice`;
+	await maps.linkMap(practice, home, room.roomId);
+	const answer = (turn, when) => maps.recordCheck(practice, { roomId: room.roomId, turn, at: new Date(when).toISOString(),
+		submissionId: `practice-${turn}`, callId: `call-${turn}`, kind: 'recall', result: 'correct', response: 'free', unprompted: true, aided: false, early: false });
+	await answer(0, start - 1000);
+	await send({ action: 'step' });
+	await send(right);
+	await send({ action: 'door', answer: 'wrong' });
+	assert.equal(progress(await checks()).toClear.steps[0].done, false);
+	await answer(1, start + 1000);
+	const stored = await checks();
+	assert.equal(stored.at(-1).submissionId, `${practice}/practice-1`);
+	assert.equal(progress(stored).toClear.steps[0].done, true);
+});
+
+test('a pass from before map credit, or on a different copy, does not claim this map got checks', async (t) => {
+	const { maps, post, send } = await liveDoor(t);
+	await post.store.write(owner, room.mapId, room.roomId, { tries: [{ day: '2026-12-15', passed: true, gaps: [] }] }, 0);
+	assert.equal((await send({ action: 'open' })).counts, false);
+	const typed = `${owner}:typed`;
+	await maps.saveMap(typed, room.curated.map);
+	const step = { action: 'step', room: 'principle-of-utility', from: typed };
+	await send(step);
+	await send({ ...step, ...right });
+	await send({ ...step, ...right });
+	assert.equal((await send({ ...step, action: 'open' })).counts, true);
+	assert.equal((await send({ ...step, action: 'open', from: home })).counts, false);
+});
+
+test('a helped answer stays helped if the paper is left open until a later sitting', async (t) => {
+	const { send, checks } = await liveDoor(t);
+	await send({ action: 'step' });
+	await send(unknown);
+	await send(unknown);
+	await send({ action: 'teach' });
+	t.mock.timers.setTime(start + 10 * 3_600_000);
+	await send({ action: 'step' });
+	await send(right);
+	t.mock.timers.setTime(start + dayMs);
+	await send(unknown);
+	const stored = await checks();
+	assert.equal(helpInForce(stored)(stored[2]), true);
+	assert.equal(progress(stored).toClear.steps[0].done, false);
+});
+
+test('a stale tab cannot finish a pending hand-in on another saved copy', async (t) => {
+	const { maps, post, send, checks } = await liveDoor(t);
+	const typed = `${owner}:typed`;
+	await maps.saveMap(typed, room.curated.map);
+	const write = post.store.write.bind(post.store);
+	let unblock;
+	const gate = new Promise((resolve) => { unblock = resolve; });
+	let waiting;
+	const ready = new Promise((resolve) => { waiting = resolve; });
+	post.store.write = async (...args) => {
+		if (args[3].home === typed && args[4] === 0) { waiting(); await gate; }
+		return write(...args);
+	};
+	const stale = send({ action: 'step', from: typed });
+	await ready;
+	await send({ action: 'step' });
+	await send(right);
+	const recordCheck = maps.recordCheck.bind(maps);
+	maps.recordCheck = async () => { throw new Error('interrupted'); };
+	assert.equal((await post(right)).status, 500);
+	maps.recordCheck = recordCheck;
+	unblock();
+	await stale;
+	await send({ action: 'open' });
+	assert.deepEqual(await checks(typed), []);
+	assert.equal((await checks()).length, 2);
 });

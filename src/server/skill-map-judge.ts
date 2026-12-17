@@ -1,7 +1,7 @@
 import type { AssistantMessage, Context } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
-import { isCurated } from '../learning/curated-maps.ts';
+import { curatedForMap, isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
@@ -10,6 +10,8 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
+import { taughtRecently } from './door-checks.ts';
+import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
@@ -43,7 +45,7 @@ const mapAfterAnswers = 4;
  * question before a graded answer (the facts behind a check's `seenHelp`), and the problems of a grade that was rejected twice. */
 export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 
-export async function judgeSubmission(options: { store: SkillMapStore; complete: Complete; conversationId: string;
+export async function judgeSubmission(options: { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read'>; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
 	catchUp?: boolean }): Promise<Judged> {
@@ -163,8 +165,11 @@ export async function judgeSubmission(options: { store: SkillMapStore; complete:
 	}
 	if ('skipped' in graded) return { grade: 'skipped' };
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
-	await store.recordCheck(conversationId, aboveQuestion
-		? { ...graded.check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : graded.check);
+	const check = graded.check;
+	const library = options.roomLab && curatedForMap(previousMap);
+	const taught = library && options.roomLab && taughtRecently((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, check.at);
+	await store.recordCheck(conversationId, taught ? { ...check, aided: true, seenHelp: true, unprompted: false }
+		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
 	return { grade: 'recorded' };
 }
 

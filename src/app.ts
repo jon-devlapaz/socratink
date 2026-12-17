@@ -27,10 +27,11 @@ const inference = appInference(process.env);
 const skillMap = createSkillMapStore(target);
 // Every model call and judging outcome goes to socratink_events (trace-store.ts), so each learner's session can be read back whole.
 const trace = getTraceStore();
-const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps: true, trace });
+const roomLab = createRoomLabStore(target);
+const standIn = process.env.VERCEL_ENV !== 'production';
+const engine = await openEngine({ target, roomLab: standIn ? undefined : roomLab, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps: true, trace });
 const chat = new Hono();
 
-const roomLab = createRoomLabStore(target);
 async function registeredLearner(context: Context) {
 	const session = await readSession(context, resolveSessionSecret(process.env), getAuthDb());
 	return session?.kind === 'registered' ? session.userId : undefined;
@@ -46,11 +47,11 @@ mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeW
 	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
 // The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
 // socratink_room_lab (room-lab-store.ts). Stand-in days, "start over" and guests are for previews, never production.
-mountRoomLabRoute(chat, { store: roomLab, standIn: process.env.VERCEL_ENV !== 'production',
+mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, standIn, aliasesOf: (owner) => getAuthDb().findAliases(owner),
 	registered: async (context) => Boolean(await registeredLearner(context)), modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	const scope = { store: trace, conversationId: id, operation: 'room_lab' } as const;
-	return { complete: completeWith(config, scope), converse: converseWith(config, scope) };
+	return { complete: completeWith(config, scope), converse: converseWith(config, scope), model: config.modelId };
 } });
 mountBrowserBridge(chat, engine, inference.selection);
 

@@ -12,7 +12,7 @@ import { deriveMap, helpInForce, latestJudgments, type Check, type ClearStep, ty
 export type Mark = 'own' | 'partly' | 'helped' | 'notYet';
 
 type RoomView = {
-	/** A separate entry test, never evidence for clearing a room. */
+	/** The door verdict. Only individual answers can move the steps to clear. */
 	door?: 'untried' | 'trying' | 'missed' | 'again' | 'through';
 	id: string;
 	goal: boolean;
