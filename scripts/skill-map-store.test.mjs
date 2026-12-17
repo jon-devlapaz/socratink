@@ -182,6 +182,34 @@ for (const [name, open] of backends) {
 		await store.close();
 	});
 
+	test(`${name}: after placement and before a start, Home continues in the room "Where to begin" told the learner to start in`, { skip }, async () => {
+		// Phone dogfood (2026-12-17): "Where to begin" said "Start with Base case", then Home said "Pick up where you left
+		// off: Call stack", placement's last question. Both now read the first placed room that is not solid.
+		const curated = curatedAtHome('x:curated-recursion');
+		const at = (hour) => new Date(Date.UTC(2026, 11, 5, hour));
+		const placedNext = async (owner, results) => {
+			const store = open();
+			const home = `${owner}:curated-recursion`;
+			await store.saveMap(home, curated.map, at(0));
+			for (const [index, result] of results.entries()) {
+				if (!result) continue;
+				const made = recordCheck(judged({ kind: 'placement', unprompted: false, roomId: curated.map.rooms[index].id, result }),
+					{ map: curated.map, checks: await store.mapChecks(home, [owner]), reveals: [], submissionId: `s${index}`, callId: `c${index}`, turn: index, at: at(index + 1).toISOString() });
+				assert.equal(made.ok, true, JSON.stringify(made.problems));
+				await store.recordCheck(home, made.value);
+			}
+			const [listing] = await store.listMaps([owner], at(12).getTime());
+			await store.close();
+			return listing.next;
+		};
+		const [first, second, , fourth] = curated.map.rooms;
+		const here = (room) => ({ id: room.id, title: room.title, canDo: room.canDo, here: true });
+		assert.deepEqual(await placedNext(`placed-a-${name}`, ['wrong', 'correct', 'wrong']), here(first), 'the first room that is not solid, not the last one asked');
+		assert.deepEqual(await placedNext(`placed-b-${name}`, ['correct', 'partial', 'correct']), here(second));
+		assert.deepEqual(await placedNext(`placed-c-${name}`, ['correct', undefined, 'wrong']), here(second), 'a room with no grade is not checked, so it is the start');
+		assert.deepEqual(await placedNext(`placed-d-${name}`, ['correct', 'correct', 'correct']), here(fourth), 'all solid: the room after them, as the result page says');
+	});
+
 	test(`${name}: Your maps puts the learner in the room they last started, until an answer on the map comes after it`, { skip }, async () => {
 		// Final dogfood of the map cards (2026-12-15): placement asked about Base case, Recursive step, then Call stack, and the
 		// learner chose "Start with Recursive step", but Your maps said "You are here: Call stack", placement's last question.
@@ -200,11 +228,12 @@ for (const [name, open] of backends) {
 		const placement = { kind: 'placement', unprompted: false };
 		const next = async () => (await store.listMaps([owner], at(12).getTime()))[0].next;
 		await store.saveMap(home, map, at(0));
-		await answer(home, 1, { ...placement, roomId: 'base-case' });
+		await answer(home, 1, { ...placement, roomId: 'base-case', result: 'wrong' });
 		await answer(home, 2, { ...placement, roomId: 'recursive-step', result: 'partial' });
 		await answer(home, 3, { ...placement, roomId: 'call-stack', result: 'wrong' });
-		assert.deepEqual(await next(), { id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes', here: true },
-			'before a start: the room of the latest answer');
+		// Before a start it was the room of the latest answer, Call stack, while "Where to begin" said Base case (phone dogfood, 2026-12-17).
+		assert.deepEqual(await next(), { id: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops', here: true },
+			'before a start: the room placement told them to start in, not its last question');
 		await store.linkMap(begun, home, 'recursive-step', at(4));
 		assert.deepEqual(await next(), { id: 'recursive-step', title: 'Recursive step', canDo: 'Shrink a problem toward the base case', here: true },
 			'the room the learner started, not placement\'s last question');

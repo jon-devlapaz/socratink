@@ -150,6 +150,44 @@ test('the map of a begun conversation says the learner is in the room they chose
 	assert.deepEqual([shown.here, shown.title], [true, far.title]);
 });
 
+// Phone dogfood, 2026-12-17: Home's Continue started a new conversation each time, so a room showed its first question
+// again after the learner had answered it right in the conversation they had left open.
+test('Continue goes back to the room\'s open conversation; a done sitting, a check or a drafted room starts a new one', async (t) => {
+	const histories = new Map();
+	const snapshot = async (id) => histories.get(id) ?? { revision: 0, messages: [], submissions: [] };
+	const store = createSqliteSkillMapStore(':memory:');
+	t.after(() => store.close());
+	const app = new Hono();
+	mountSkillMapRoute(app, store, undefined, undefined, { snapshot });
+	const link = async (id, body) => {
+		const response = await app.request(`/${encodeURIComponent(id)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+		assert.equal(response.status, 200);
+		return response.json();
+	};
+	await store.saveMap(home, recursion.map);
+	const [q1, q2] = recursion.checks.get(third.id);
+	const asked = (question, next) => ({ kind: 'room-next', roomTitle: third.title, open: { question: question.prompt, keyIdeas: question.keyIdeas },
+		...(next ? { next: { question: next.prompt, keyIdeas: next.keyIdeas } } : {}) });
+	const a = `${owner}:room-a`;
+	assert.deepEqual(await link(a, { from: home, roomId: third.id, resume: true }), { linked: true, opening: true }, 'no conversation in the room yet: a new one, with a written opening');
+	assert.deepEqual(await link(`${owner}:room-b`, { from: home, roomId: third.id, resume: true }), { resume: a, opening: true }, 'a room opened and never answered in is the one to go back to');
+	assert.equal(await store.linkedRoom(`${owner}:room-b`, [owner]), undefined, 'the unused conversation is not put on the map');
+	// The learner answered the first question; the reply ended on the second, which waits.
+	histories.set(a, { revision: 1, messages: [], submissions: [{ id: 's1', text: 'an answer', outcome: 'completed', step: asked(q1, q2) }] });
+	assert.deepEqual(await link(`${owner}:room-c`, { from: home, roomId: third.id, resume: true }), { resume: a, opening: true }, 'a written question still waits there');
+	assert.deepEqual(await link(`${owner}:other-room`, { from: home, roomId: first.id, resume: true }), { linked: true, opening: true }, 'another room has its own conversation');
+	assert.deepEqual(await link(`${owner}:check`, { from: home, roomId: third.id }), { linked: true, opening: true }, 'a check from memory always starts a new conversation');
+	assert.deepEqual(await link(`${owner}:room-d`, { from: home, roomId: third.id, resume: true }), { resume: `${owner}:check`, opening: true }, 'the latest conversation in the room');
+	// The sitting ran out of written questions: nothing waits there.
+	histories.set(`${owner}:check`, { revision: 2, messages: [], submissions: [{ id: 's1', text: 'an answer', outcome: 'completed', step: asked(q2) }] });
+	assert.deepEqual(await link(`${owner}:room-e`, { from: home, roomId: third.id, resume: true }), { linked: true, opening: true }, 'a done sitting is not reopened');
+	// A drafted map has no written questions: the tutor opens, and nothing says a conversation there still waits.
+	const drafted = `${owner}:drafted`;
+	await store.saveMap(drafted, { ...recursion.map, goal: 'Something of my own' });
+	assert.deepEqual(await link(`${owner}:draft-a`, { from: drafted, roomId: third.id, resume: true }), { linked: true, opening: false });
+	assert.deepEqual(await link(`${owner}:draft-b`, { from: drafted, roomId: third.id, resume: true }), { linked: true, opening: false });
+});
+
 test('placement never writes over a conversation that was started from a map room or has another map', async (t) => {
 	const { store, post } = await open(t, async () => '{"result":"correct"}');
 	const other = curatedFor('utilitarian').map;

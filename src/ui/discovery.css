@@ -222,11 +222,8 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	cursor: pointer;
 }
 
-/* Map pins, as the map draws them (Jon 2026-12-14): cobalt for the room to start in, oxblood for the goal. */
-.discovery-pick:has(:checked) {
-	background-color: color-mix(in srgb, var(--here) 9%, var(--paper));
-}
-
+/* Map pins, as the map draws them (Jon 2026-12-14): cobalt for the room to start in, oxblood for the goal.
+ * The chosen row stays paper: its cobalt name and "Start here" mark it, with no fill behind it. */
 .discovery-pick:has(:checked) :is(.discovery-room-title, .discovery-here) {
 	color: var(--here);
 }
@@ -580,6 +577,7 @@ li:first-child > .discovery-divider {
 
 	.discovery-preview .discovery-actions {
 		align-items: stretch;
+		padding-top: 1rem;
 	}
 
 	.discovery-actions .discovery-quiet {
@@ -908,8 +906,9 @@ p.room-opening-said {
 	padding: 0;
 }
 
+/* The pencil key's words start on the card's text edge: its own 2px padding and 1px edge come off. */
 .discovery-sheet .discovery-answer-actions .discovery-quiet {
-	margin-inline-start: -0.5rem;
+	margin-inline-start: -3px;
 }
 
 .discovery-sheet .discovery-checking {

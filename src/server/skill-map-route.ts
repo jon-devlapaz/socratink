@@ -4,13 +4,15 @@ import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
 import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
 import { doorOpen, labRoom } from '../learning/room-lab.ts';
-import { mapNameLimit, mapView, startedRoom } from '../learning/skill-map-view.ts';
+import { mapNameLimit, mapView } from '../learning/skill-map-view.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
+import type { Engine } from './durable/contract.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
+import { openRoomConversation, roomOpening } from './room-start.ts';
 import type { RateLimiter } from './rate-limit.ts';
-import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
+import { mapOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
 
 /** `GET /api/maps`: every map the signed-in learner and their guest aliases own (saved maps,
  * slice A). The owner comes from the session only, as in History. 404 while skill maps are off. */
@@ -59,7 +61,9 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
  * `aliasesOf` gives a learner's guest ids from before sign-in, so a map drawn as a guest can be practiced. */
 export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 	aliasesOf: (userId: string) => Promise<string[]> = async () => [],
-	lab?: { store: Pick<RoomLabStore, 'list'>; learner: (c: Context) => Promise<string | undefined> }) {
+	lab?: { store: Pick<RoomLabStore, 'list'>; learner: (c: Context) => Promise<string | undefined> },
+	/** Reads a conversation's turns, so Continue can go back to a room's open conversation (`resume` below). */
+	chat?: { snapshot: Engine['snapshot']; now?: () => Date }) {
 	app.get('/:id/map', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		if (!store) return c.json({ map: null, off: true });
@@ -78,7 +82,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		// Practice, Home's Start the check) is in that room until the learner answers in it: the map's latest answer can be
 		// from another conversation, such as the placement that came before "Start with". Drafted maps too: Start the check
 		// on one marked the room of the map's latest answer (prod, 2026-12-14).
-		const here = c.req.query('whole') === '1' ? startedRoom(checks, await store.mapLinks(home, owners))
+		const here = c.req.query('whole') === '1' ? wholeMapHere(home, checks, await store.mapLinks(home, owners))
 			: home === id ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
 		const library = curatedAtHome(home);
 		const title = name?.title ?? library?.topic;
@@ -104,12 +108,15 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 	});
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
 	// `use`, optional, is where the learner said they will use the map: kept on the map for every room's tutor.
+	// `resume: true` (Home's Continue, Practice) asks for the room's open conversation first: the reply names it
+	// (`resume`) and `:id` stays unused. A check from memory never asks, so it always starts a new conversation.
+	// `opening` says the room shows a written opening (room-start.ts), so the page writes nothing in the answer box.
 	app.post('/:id/map/link', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		if (!store) return c.json({ error: { type: 'off', message: 'Skill maps are off.' } }, 404);
 		const id = c.req.param('id');
 		const owner = userIdFromConversationId(id);
-		const body = await c.req.json().catch(() => undefined) as { from?: unknown; roomId?: unknown; use?: unknown } | undefined;
+		const body = await c.req.json().catch(() => undefined) as { from?: unknown; roomId?: unknown; use?: unknown; resume?: unknown } | undefined;
 		const from = typeof body?.from === 'string' ? body.from : undefined;
 		const roomId = typeof body?.roomId === 'string' ? body.roomId : undefined;
 		const use = cleanMapUse(body?.use);
@@ -125,6 +132,8 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		if (!map?.rooms.some((room) => room.id === roomId)) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
+		const open = body?.resume === true && chat ? await openRoomConversation(store, chat.snapshot, owner, home, roomId, chat.now) : undefined;
+		if (open && open !== id) return c.json({ resume: open, opening: true });
 		// A conversation that has a map or a link of its own keeps it. The same link again is a success: a slow request
 		// can reach the server twice, and the second answer is the one the learner sees (Home desk on prod, 2026-12-14).
 		if (await store.latestMap(id, [owner])) return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
@@ -133,6 +142,6 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 			if (!same) return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
 		}
 		if (use) await store.saveMapUse(home, use);
-		return c.json({ linked: true });
+		return c.json({ linked: true, opening: await roomOpening(store, id) !== undefined });
 	});
 }

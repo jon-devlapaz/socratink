@@ -88,20 +88,23 @@ export function seedDueCheck(id: string, room: { title: string; canDo?: string }
 }
 
 /** Home desk's Continue: the map's next room as the map page would open it. A map with no answers yet opens on the
- * room itself, as "Start with" does; otherwise the learner's opener waits in the composer, as Practice leaves it. */
-export function seedNextRoom(id: string, map: Pick<MapListing, 'title' | 'start'>, room: NonNullable<MapListing['next']>) {
-	if (map.start) markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
+ * room itself, as "Start with" does. So does a room with a written opening (`authored`, linkSkillMap): its question is
+ * on screen, so an opener in the composer would be sent as the answer (phone dogfood, 2026-12-17). Otherwise the
+ * learner's opener waits in the composer, as Practice leaves it. */
+export function seedNextRoom(id: string, map: Pick<MapListing, 'title' | 'start'>, room: NonNullable<MapListing['next']>, authored = false) {
+	if (map.start || authored) markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
 	else {
 		seedChatDraft(id, practiceOpenerFor(map.title, room));
 		markPracticeStart(id, { roomTitle: room.title, canDo: room.canDo });
 	}
 }
 
-/** Keep a due room on screen while its opening loads, without seeding the goal or an answer. */
-export function seedRoomPractice(id: string, view: MapView, room: MapView['rooms'][number], now: number) {
+/** Keep a due room on screen while its opening loads, without seeding the goal or an answer. A room with a written
+ * opening (`authored`) shows its question, so the composer stays empty for the answer. */
+export function seedRoomPractice(id: string, view: MapView, room: MapView['rooms'][number], now: number, authored = false) {
 	if (room.title && dueRooms(view, now).includes(room)) seedDueCheck(id, { title: room.title, ...(room.canDo ? { canDo: room.canDo } : {}) });
-	else if (room.title && room.canDo && !view.rooms.some((each) => each.visited)) {
-		markRoomStart(id, { roomTitle: room.title, canDo: room.canDo });
+	else if (room.title && (authored || (room.canDo && !view.rooms.some((each) => each.visited)))) {
+		markRoomStart(id, { roomTitle: room.title, canDo: room.canDo ?? '' });
 	} else {
 		seedChatDraft(id, practiceOpener(view, room));
 		if (room.title) markPracticeStart(id, { roomTitle: room.title, canDo: room.canDo ?? '' });

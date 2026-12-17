@@ -4,8 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import type { Check, SkillMap } from '../learning/skill-map.ts';
-import { curatedAtHome, laterQuestion } from '../learning/curated-maps.ts';
-import { curatedHomeTopic } from '../learning/placement-view.ts';
+import { curatedAtHome, laterQuestion, placementRooms } from '../learning/curated-maps.ts';
+import { curatedHomeTopic, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { listingOf, mapTitle, mapView, startedRoom, type MapListing, type RoomStart } from '../learning/skill-map-view.ts';
 import type { AuthPgClient } from './auth-db.ts';
 import { sharedPostgresPool } from './postgres-pool.ts';
@@ -335,6 +335,20 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 	};
 }
 
+/** Where the learner is on the map as a whole (Your maps, Home, the map opened from them): the room they started last
+ * (`startedRoom`). On a library map with placement answers and no room started yet, it is the room "Where to begin" told
+ * them to start in (`suggestedStart`), not the room of placement's last question (phone dogfood, 2026-12-17: the result
+ * said "Start with Base case" and Home then said "Pick up where you left off: Call stack"). */
+export function wholeMapHere(home: string, checks: readonly Check[], links: readonly RoomStart[]): string | undefined {
+	const rooms = curatedAtHome(home)?.map.rooms;
+	if (!rooms || links.length || !checks.length || checks.some((check) => check.kind !== 'placement')) return startedRoom(checks, links);
+	const marks = rooms.slice(0, placementRooms).map((room): PlacementMark => {
+		const result = checks.findLast((check) => check.roomId === room.id)?.result;
+		return !result ? 'unchecked' : result === 'correct' ? 'solid' : result === 'partial' ? 'partly' : 'new';
+	});
+	return rooms[suggestedStart(marks, rooms.length)]!.id;
+}
+
 type Home = { conversation_id: string; drawn_at: string };
 
 type LinkRow = { conversation_id: string; room_id: string; created_at: string };
@@ -349,7 +363,7 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 		const map = await store.latestMap(id, ownerIds);
 		if (!map) return undefined;
 		const [checks, name, links] = await Promise.all([store.mapChecks(id, ownerIds), store.mapName(id, ownerIds), store.mapLinks(id, ownerIds)]);
-		const view = mapView(map, checks, startedRoom(checks, links));
+		const view = mapView(map, checks, wholeMapHere(id, checks, links));
 		const lastActiveAt = checks.reduce((latest, check) => check.at > latest ? check.at : latest, home.drawn_at);
 		const library = curatedHomeTopic(id);
 		// A library copy keeps the name the learner chose it by in the library.

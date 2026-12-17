@@ -523,8 +523,8 @@
 	color: var(--tutor-help);
 }
 
-/* Red pencil: the card that ends the conversation. */
-#start-over-confirm {
+/* Red pencil: the card that ends the conversation. Going Home with nothing here to delete is a plain key. */
+#start-over-confirm:not([data-plain]) {
 	color: var(--key-red);
 }
 

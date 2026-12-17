@@ -17,7 +17,7 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -86,6 +86,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const menuTrigger = useRef<HTMLButtonElement>(null);
 	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
 	const [leaveFrom, setLeaveFrom] = useState<'home' | 'new-topic'>('new-topic');
+	/** Going Home deletes nothing that is known to be there, so its key is not red. */
+	const [leavePlain, setLeavePlain] = useState(false);
 	/** Counts the logo's taps on a blank Home: each one brings Home back to its question cards. */
 	const [homeVisit, setHomeVisit] = useState(0);
 	const settingsTrigger = useRef<HTMLButtonElement>(null);
@@ -145,7 +147,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			if (!active) return;
 			if (found !== 'off') setMapsOn(true);
 			rememberMapStrip(session.conversationId, Boolean(found && found !== 'off'));
-			if (found && found !== 'off' && map === 'none') setMapSeen(mapWasSeen(found.id) || mapWasSeen(session.conversationId));
+			if (found && found !== 'off' && map === 'none') setMapSeen(mapKnown(found.id, session.conversationId, mapWasSeen));
 			if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found));
 			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
@@ -204,8 +206,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const practice = async (view: MapView, room: MapView['rooms'][number]) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
-		try { await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id); } catch { return false; }
-		seedRoomPractice(next, view, room, Date.now());
+		const now = Date.now();
+		// A due room is a check from memory: always a new conversation. Any other room goes back to the one left open in it.
+		const started = await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id, undefined, !dueRooms(view, now).includes(room)).catch(() => undefined);
+		if (!started) return false;
+		if (started.resume) return session.switchConversation(started.resume);
+		seedRoomPractice(next, view, room, now, started.opening);
 		return session.switchConversation(next);
 	};
 	/** Home desk's key: a check from memory on a room ready to check, in a new conversation, as the map page starts one. */
@@ -216,12 +222,15 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		seedDueCheck(next, room);
 		return session.switchConversation(next);
 	};
-	/** Home desk's Continue: work on the map's next room in a new conversation, as the map page's Practice starts it. */
+	/** Home desk's Continue: work on the map's next room, as the map page's Practice starts it. The conversation the
+	 * learner left open in that room comes back; with none, a new one starts. */
 	const continueMap = async (listing: MapListing) => {
 		if (!session || !listing.next) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
-		try { await linkSkillMap(next, listing.id, listing.next.id); } catch { return false; }
-		seedNextRoom(next, listing, listing.next);
+		const started = await linkSkillMap(next, listing.id, listing.next.id, undefined, true).catch(() => undefined);
+		if (!started) return false;
+		if (started.resume) return session.switchConversation(started.resume);
+		seedNextRoom(next, listing, listing.next, started.opening);
 		return session.switchConversation(next);
 	};
 	const openListedMap = (id: string) => {
@@ -257,6 +266,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (!session) return;
 		setLeaveFrom(from);
 		const description = session.startOverDescription(from === 'home');
+		setLeavePlain(from === 'home' && !session.leaveDeletesWork());
 		// Nothing would be lost. On a room, or after past turns when the logo goes Home, it goes at once;
 		// on a blank Home there is nothing to start over.
 		if (!description) {
@@ -423,14 +433,14 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						<DialogTitle>{leaveFrom === 'home' ? 'Go to Home?' : 'Start a new topic?'}</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
-							Saved conversations are in History.
+							{leaveFrom === 'home' ? 'Everything you sent is saved. You can open it again from History.' : 'Saved conversations are in History.'}
 						</DialogDescription>
 						{navigationError && <p role="alert">{conversationSwitchGuidance}</p>}
 						<div className="start-over-actions">
 							<Button variant="secondary" onClick={closeDialog}>
 								Keep this conversation
 							</Button>
-							<Button variant="secondary" id="start-over-confirm" onClick={() => {
+							<Button variant="secondary" id="start-over-confirm" data-plain={leavePlain || undefined} onClick={() => {
 								if (!session?.startOver()) setNavigationError(true);
 							}}>
 								{leaveFrom === 'home' ? 'Go to Home' : 'Start new topic'}
