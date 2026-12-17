@@ -59,6 +59,7 @@ import { mountDictation } from './dictation.ts';
 import { createLiveReply } from './live-reply.ts';
 import { ActiveTurn, HistoryStep, PendingTurn } from './turn-view.tsx';
 import { requireElement } from './dom.ts';
+import { learnerMessageLengthError } from '../config/chat-message.ts';
 import {
 	applyRequestControlState,
 	RequestStateTurn,
@@ -402,9 +403,17 @@ export function mountChatSurface(options: Readonly<{
 
 	// Send waits for words, so an empty press never reaches the browser's own
 	// "fill out this field" bubble. The composer's lock still wins.
+	// A draft over the length limit is told so above the writing card while it is written, and Send waits: the learner heard only after
+	// pressing Send, and "Try again" sent the same text again (break-ui, 2026-12-17).
+	const over = document.getElementById('composer-over');
 	function syncSendButton() {
 		const empty = !input.value.trim();
-		elements.button.disabled = input.disabled || empty;
+		const tooLong = learnerMessageLengthError(input.value);
+		if (over) {
+			over.textContent = tooLong ?? '';
+			over.hidden = !tooLong;
+		}
+		elements.button.disabled = input.disabled || empty || Boolean(tooLong);
 		elements.button.toggleAttribute('data-empty', empty && !input.disabled);
 	}
 	input.addEventListener('input', syncSendButton);

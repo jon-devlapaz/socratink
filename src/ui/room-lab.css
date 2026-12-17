@@ -79,6 +79,15 @@
 	border-top: 1px solid var(--rule);
 }
 
+/* Two lines at most: 26 of the 148 written questions are one sentence, up to 227 characters, and showed whole
+ * (break-ui, 2026-12-17). The learner has just read the question, so its start is enough to know it by. */
+.room-lab-missed li > span:first-child {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
 .room-lab-missed li:last-child {
 	border-bottom: 1px solid var(--rule);
 }

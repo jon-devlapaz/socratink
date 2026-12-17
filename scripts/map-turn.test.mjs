@@ -153,3 +153,27 @@ test('Escape closes the map\'s tools or the list of maps first, and the page onl
 	await page.keyboard.press('Escape');
 	await expect(dialog).toHaveCount(0);
 });
+
+// Failure case (interrupt-ui, 2026-12-17): a second turn inside the first one's 260ms began its swing from the
+// start, so the card blinked from nearly flat (opacity 0.9) back to edge-on (0.35).
+test('a card turned again mid-swing goes on from where the swing was', async (t) => {
+	const page = await openApp(t, { reducedMotion: 'no-preference' });
+	await openMap(page);
+	await page.locator('#skill-map-face').click();
+	// Hold the first swing most of the way round, as a second tap finds it.
+	const before = await page.evaluate(() => {
+		const card = document.querySelector('.skill-map-card');
+		const swing = card.getAnimations()[0];
+		swing.pause();
+		swing.currentTime = 200;
+		return Number(getComputedStyle(card).opacity);
+	});
+	assert.ok(before > 0.8, `the held swing is nearly flat (opacity ${before})`);
+	const after = await page.evaluate(async () => {
+		document.getElementById('skill-map-face').click();
+		await new Promise((done) => requestAnimationFrame(done));
+		return Number(getComputedStyle(document.querySelector('.skill-map-card')).opacity);
+	});
+	assert.ok(after >= before - 0.1, `the next face starts where the swing was, not edge-on (opacity ${before}, then ${after})`);
+	await expect(page.locator('.skill-map-card')).toHaveAttribute('data-face', 'map');
+});

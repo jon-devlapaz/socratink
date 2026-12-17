@@ -83,6 +83,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 					{discovery && <HomeDrawer />}
 					<p id="storage-notice" role="status" />
 					<p id="guest-turns-notice" role="status" />
+					<p id="composer-over" role="status" hidden />
 					<form
 						id="chat"
 						inert={questionActive}
