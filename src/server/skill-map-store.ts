@@ -33,7 +33,7 @@ export interface SkillMapStore {
 	linkedRoom(conversationId: string, ownerIds: readonly string[]): Promise<string | undefined>;
 	/** The conversation that owns the map this conversation works on: itself unless it was linked. */
 	mapHome(conversationId: string, ownerIds: readonly string[]): Promise<string>;
-	/** Checks from the map's own conversation, then from each linked one in the order they were linked.
+	/** Checks in map turn order, including door tries taken after linked practice.
 	 * Ids and turns of linked conversations are made distinct so `deriveMap` reads one ordered run.
 	 * For deriving a map only: store checks with `recordCheck` under their own conversation. */
 	mapChecks(mapConversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
@@ -65,6 +65,9 @@ const mapListLimit = 50;
 
 /** Turns of the n-th linked conversation start at n times this, after every earlier one. */
 const linkedTurnSpan = 1_000_000;
+/** A separate sitting starts beyond the three-turn chat reveal window (skill-map.ts).
+ * Time and room still decide whether earlier help holds across sessions. */
+export const doorTurnGap = 4;
 
 const createSql = (sequence: string) => `CREATE TABLE IF NOT EXISTS socratink_maps (
 	conversation_id TEXT NOT NULL,
@@ -365,8 +368,21 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 
 async function joinChecks(conversations: readonly string[], read: (id: string) => Promise<Check[]>): Promise<Check[]> {
 	const runs = await Promise.all(conversations.map(read));
-	return runs.flatMap((checks, index) => index === 0 ? checks : checks.map((check) => ({ ...check,
-		submissionId: mapSubmissionId(conversations, index, check.submissionId), turn: index * linkedTurnSpan + check.turn })));
+	// A door lives on the home ledger, but starts a new session after any linked practice.
+	// If an older conversation resumes after a door, keep its remaining turns after the door,
+	// with their original gaps. No door means the usual conversation order.
+	const doors = runs[0]?.filter((check) => check.submissionId.startsWith('door:')) ?? [];
+	const joined = runs.flatMap((checks, index) => {
+		let offset = index * linkedTurnSpan;
+		return checks.map((check) => {
+			if (index === 0 && check.submissionId.startsWith('door:')) return check;
+			const after = doors.findLast((door) => door.at < check.at);
+			if (after && check.turn + offset <= after.turn) offset = after.turn + doorTurnGap - check.turn;
+			return offset === 0 ? check : { ...check, turn: offset + check.turn,
+				submissionId: mapSubmissionId(conversations, index, check.submissionId) };
+		});
+	});
+	return doors.length ? joined.sort((a, b) => a.turn - b.turn) : joined;
 }
 
 /** A submission's id on the map: as stored in the map's own conversation (index 0), and prefixed with

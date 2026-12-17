@@ -22,7 +22,7 @@ const roomId = query.get('room') ?? 'consequences';
 const requestedDay = () => labDay(location.search);
 
 /** What the server holds for this learner and room, as it lets the page see it. The page keeps nothing itself. */
-type State = LabView & { today: string; standIn?: boolean };
+type State = LabView & { today: string; standIn?: boolean; counts?: boolean; goalRoom?: boolean };
 type Try = State['tries'][number];
 type Turn = StoredTurn;
 
@@ -56,7 +56,7 @@ async function start() {
 	let onSend: (text: string | undefined) => Promise<void> = async () => {};
 
 	const call = async <T>(body: Record<string, unknown>): Promise<T | undefined> => fetch(path, { method: 'POST', credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, day: requestedDay(), ...tutorField(), ...body }),
+		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, from: from || undefined, day: requestedDay(), ...tutorField(), ...body }),
 	}).then((response) => response.ok ? response.json() as Promise<T> : undefined).catch(() => undefined);
 
 	const show = (...nodes: HTMLElement[]) => {
@@ -100,6 +100,10 @@ async function start() {
 
 	function home() {
 		compose(false);
+		$('door-credit').textContent = state.standIn ? 'Preview only. Passing does not count as a map check or clear the room.'
+			: !state.counts ? 'This try does not count on a saved map.'
+			: state.goalRoom ? 'Door answers count on your map. A final check clears the goal room.'
+			: 'Door answers count on your map. To clear this room, you need right answers at least 20 hours apart.';
 		const last = state.tries.at(-1);
 		if (last?.passed) return passed();
 		if (state.door !== undefined) return door();
@@ -126,7 +130,7 @@ async function start() {
 		onSend = async (text) => {
 			status.textContent = 'Recording…';
 			// The server marks the answer and keeps it; the last answer of a try comes back with the verdict.
-			const reply = await call<State>({ action: 'door', ...(text === undefined ? { dontKnow: true } : { answer: text }) });
+			const reply = await call<State>({ action: 'door', attempt: state.tries.length, question: at, ...(text === undefined ? { dontKnow: true } : { answer: text }) });
 			if (!take(reply)) { status.textContent = 'This answer could not be recorded. Send it again.'; return; }
 			home();
 		};
@@ -136,7 +140,7 @@ async function start() {
 		setState('Door passed', 'open');
 		setMode('threshold');
 		show(stamp('Through'), el('h1', 'gauntlet-q', `You are through the door to ${state.title}.`),
-			el('p', 'gauntlet-small', 'You showed every idea on your own. Your map now shows “Through” at this door.'));
+			el('p', 'gauntlet-small', 'You showed every key idea. Passing the door alone does not clear the room.'));
 		next();
 	}
 

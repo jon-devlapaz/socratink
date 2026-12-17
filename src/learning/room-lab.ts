@@ -5,7 +5,7 @@ import type { Complete } from './skill-map-grader.ts';
 /** The room lab (Jon, 2026-12-16): one room as a DOOR and a TEACH mode. The door is a test that code owns: fixed
  * written questions, one yes or no per key idea, a clear pass or miss, and no teaching. A miss hands its gaps to
  * the teach mode, a tutor agent with tools; nothing said there counts. The door opens again on the next day, on
- * the room's other questions. A door try writes no map check (room-lab-route.ts). */
+ * the room's other questions. Live door answers count on the saved map (door-checks.ts). */
 
 export type LabRoom = { mapId: string; roomId: string; title: string; goal: string; topic: string;
 	/** Two question sets, so a retry on a later day asks what the learner has not been taught on. */
@@ -47,7 +47,15 @@ export { doorOpen } from './room-lab-day.ts';
 /** What the server keeps for one learner and room (room-lab-store.ts): finished door tries, the answers of a try in
  * progress, and the tutor session after the last miss. Only code on the server writes it. */
 export type StoredTurn = { who: 'learner' | 'tutor'; text: string; cards?: TeachCard[] };
-export type LabRecord = { tries: { day: string; passed: boolean; gaps: Gap[] }[]; door?: Omit<DoorAnswer, 'prompt'>[]; teach?: { turns: StoredTurn[]; worked: number[] } };
+export type LabRecord = {
+	tries: { day: string; passed: boolean; gaps: Gap[] }[];
+	door?: (Omit<DoorAnswer, 'prompt'> & { model?: string; afterTutor?: true })[];
+	/** The saved copy chosen on entry, and the server time while its checks are being written. */
+	home?: string;
+	handedIn?: { day: string; at: string };
+	taughtAt?: string;
+	teach?: { turns: StoredTurn[]; worked: number[] };
+};
 /** What the page gets: no key idea, no mark, and the door's questions only while a try is in progress. */
 export type LabView = { title: string; goal: string; topic: string; count: number; questions?: string[]; door?: number;
 	tries: { day: string; passed: boolean; gaps: { prompt: string }[] }[]; teach?: { turns: StoredTurn[]; worked: number[] } };

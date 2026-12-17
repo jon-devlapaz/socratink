@@ -57,13 +57,13 @@ function model() {
 			{ type: 'toolCall', id: 'e', name: 'show_worked_example', arguments: { title: 'Two reasons not to steal', steps: ['"It is against the rules" judges the act.', '"The owner is harmed" judges what follows.'] } },
 			{ type: 'toolCall', id: 'q', name: 'ask_question', arguments: { question: 'A doctor lies to calm a patient. Which speaker would allow it, and what do they look at?' } }] };
 	};
-	return { complete, converse };
+	return { complete, converse, model: 'test-model' };
 }
 
 async function lab(t, { width, height, colorScheme }, session) {
 	const app = new Hono();
 	const registered = session?.kind === 'registered';
-	mountRoomLabRoute(app, { store, standIn: !session, registered: async () => registered, modelFor: async () => model() });
+	mountRoomLabRoute(app, { store, maps: session?.maps, standIn: !session, registered: async () => registered, modelFor: async () => model() });
 	if (session) {
 		mountSkillMapRoute(app, session.maps, undefined, { store, learner: async () => registered ? session.userId : undefined });
 		mountPlacementRoute(app, { store: session.maps, modelFor: async () => model() });
@@ -238,22 +238,31 @@ for (const viewport of [desktop, phone]) {
 		await step.click();
 		await expect(page.locator('#room-title')).toHaveText('Principle of utility');
 		await expect(page.locator('body')).not.toContainText('prototype');
-		await expect(page.locator('body')).toContainText('does not count as a map check or clear the room');
+		await expect(page.locator('.room-lab-foot')).toContainText('Door answers count on your map');
+		await expect(page.locator('.room-lab-foot')).toContainText('at least 20 hours apart');
+		await expect(page.locator('#reset')).toBeHidden();
 		await page.getByRole('button', { name: 'Step up to the door' }).click();
 		await answer(page, 'RIGHT one');
 		await expect(page.locator('#room-state')).toContainText('2 of 2');
 		await back.click();
 		await expect(bar).toContainText('Principle of utility');
 		await expect(bar).toContainText('Try in progress');
+		await expect(page.locator('#skill-map-answers')).toContainText('None yet');
+		assert.deepEqual(await maps.mapChecks(home, [userId]), []);
 		await step.click();
 		await expect(page.locator('#room-state')).toContainText('2 of 2');
 		await answer(page, 'RIGHT two');
 		await expect(page.locator('#room-state')).toHaveText('Door passed');
 		await expect(page.locator('body')).not.toContainText('prototype');
+		await expect(page.locator('#stage')).toContainText('Passing the door alone does not clear the room');
+		await shot('live-pass');
 		await fits();
 		await back.click();
 		await expect(bar.getByRole('link', { name: 'Through the door' })).toBeVisible();
-		await expect(page.locator('#skill-map-answers')).toContainText('None yet');
+		await expect(page.locator('#skill-map-answers')).toContainText('2 on your own');
+		await expect(page.locator('#skill-map-to-clear li')).toHaveText(['Right on your own, done', 'Recalled with no prompt, done', 'Right again on a later day, not yet']);
+		await shot('live-steps');
+		await fits();
 		await page.locator('#skill-map-face').click();
 		const rows = page.locator('.skill-map-rows');
 		await expect(rows.locator('[data-id="principle-of-utility"]')).toContainText('Through');
@@ -273,7 +282,11 @@ for (const viewport of [desktop, phone]) {
 		await expect(bar).toContainText('Not through today');
 		await expect(bar.getByRole('link', { name: 'Door opens tomorrow' })).toBeVisible();
 		await fits();
-		assert.deepEqual(await maps.mapChecks(home, [userId]), []);
+		await expect(page.locator('#skill-map-answers')).toContainText('2 not there yet');
+		assert.deepEqual((await maps.mapChecks(home, [userId])).map(({ roomId, result, dontKnow }) => [roomId, result, dontKnow]), [
+			['principle-of-utility', 'correct', undefined], ['principle-of-utility', 'correct', undefined],
+			['consequences', 'wrong', true], ['consequences', 'wrong', true],
+		]);
 		const linked = page.waitForRequest((request) => request.url().endsWith('/map/link'));
 		await practice.click();
 		assert.deepEqual((await linked).postDataJSON(), { from: home, roomId: room.roomId });
@@ -322,7 +335,13 @@ test('return from a door selects the original conversation map, not a different 
 	await page.locator('.maps-book').filter({ hasText: 'My philosophy notes' }).click();
 	await expect(page.locator('#skill-map-practice')).toBeVisible();
 	await page.locator('.skill-map-bar').getByRole('link', { name: 'Step up to the door' }).click();
+	await page.getByRole('button', { name: 'Step up to the door' }).click();
+	await answer(page, 'RIGHT one');
+	await expect(page.locator('#room-state')).toContainText('2 of 2');
+	await answer(page, 'RIGHT two');
+	await expect(page.locator('#room-state')).toHaveText('Door passed');
 	await page.getByRole('link', { name: 'Back to your map' }).click();
+	await expect(page.locator('#skill-map-answers')).toContainText('2 on your own');
 	await expect(page.locator('#skill-map-switch')).toContainText('My philosophy notes');
 });
 
