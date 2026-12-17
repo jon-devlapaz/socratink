@@ -158,3 +158,19 @@ test('Practice and Continue on a room with an authored opening leave the answer 
 		assert.equal(practiceStart(id), undefined);
 	}
 });
+
+// Phone dogfood, 2026-12-17: a room opened on its lesson, the learner answered right, and only the map said later that
+// the answer was "with help". The room says the rule under the question, before the answer (PEDAGOGY.md rule 5).
+test('a room that opens on its lesson or reading says that answers after it count as with help', async () => {
+	const { RoomOpening } = await import('../src/ui/room-opening.tsx');
+	const room = { roomTitle: 'Call stack', canDo: 'Trace the calls a recursion makes' };
+	const hint = (opening, props = {}) => new JSDOM(renderToStaticMarkup(createElement(RoomOpening, { room, opening, ...props })))
+		.window.document.querySelector('.room-opening-hint')?.textContent;
+	const question = 'What does f(2) print, and why?';
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'Answers after the lesson count as with help.');
+	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'Answers after the lesson count as with help.');
+	const reading = { title: 'Utilitarianism', author: 'J. S. Mill', section: 'Chapter 2', url: 'https://example.test/mill', minutes: 5 };
+	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'Answers after the reading count as with help.');
+	assert.equal(hint({ ...room, move: 'ask', question }), undefined, 'a room that opens on its question had no help');
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { earlier: true }), undefined, 'not again once it is an earlier step');
+});
