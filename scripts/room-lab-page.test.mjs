@@ -133,6 +133,16 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await expect(page.locator('#room-state')).toHaveText('Door opens tomorrow');
 		for (const idea of today.flatMap((check) => check.keyIdeas)) await expect(page.locator('#stage')).not.toContainText(idea);
 		await expect(page.locator('#stage')).not.toContainText('new questions');
+		// Each missed question is named once, by its first sentence, with how many ideas the door did not see: both full
+		// question texts made a wall on a phone and did not say how much was missing (phone dogfood, 2026-12-17).
+		const missed = page.locator('.room-lab-missed li');
+		await expect(missed).toHaveCount(today.length);
+		for (const [at, check] of today.entries()) {
+			const words = await missed.nth(at).innerText();
+			assert.ok(words.startsWith(check.prompt.slice(0, 24)), `the row names its question (${words})`);
+			assert.ok(words.length < check.prompt.length, `the row is shorter than the full question (${words.length} of ${check.prompt.length} characters)`);
+			assert.match(words, new RegExp(`${check.keyIdeas.length} ideas? not seen`));
+		}
 		await shot('door-missed');
 		await fits();
 		await page.getByRole('button', { name: 'Go to the tutor' }).click();
