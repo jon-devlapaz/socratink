@@ -17,7 +17,7 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { dueRooms, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -145,7 +145,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			if (!active) return;
 			if (found !== 'off') setMapsOn(true);
 			rememberMapStrip(session.conversationId, Boolean(found && found !== 'off'));
-			if (found && found !== 'off' && map === 'none') setMapSeen(mapWasSeen(found.id) || mapWasSeen(session.conversationId));
+			if (found && found !== 'off' && map === 'none') setMapSeen(mapKnown(found.id, session.conversationId, mapWasSeen));
 			if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found));
 			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});

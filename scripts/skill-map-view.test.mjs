@@ -675,3 +675,15 @@ test('an answer that help still reaches reads the same for credit, mark and sche
 	const miss = { ...base, aided: false, result: 'partial', submissionId: 'b', callId: 'b', turn: 2, at: at(2) };
 	assert.deepEqual(room(mapView(map, [checks[0], miss]), 'base-case').marks, ['helped', 'partly']);
 });
+
+// Phone dogfood, 2026-12-17: a library room opened from Home read "Your map is ready" on its strip, then the room's
+// name after an answer, then "Your map is ready" again on reload, until the learner opened the map page.
+test('a map is news only in the conversation that drew it, until the learner opens it', async () => {
+	const { mapKnown } = await import('../src/learning/skill-map-view.ts');
+	const seen = (...ids) => (id) => ids.includes(id);
+	assert.equal(mapKnown('learner:chat', 'learner:chat', seen()), false, 'a map drawn in this conversation and not opened yet is news');
+	assert.equal(mapKnown('learner:chat', 'learner:chat', seen('learner:chat')), true, 'opened once, it is not');
+	assert.equal(mapKnown('learner:curated-recursion', 'learner:room', seen()), true, 'a room begun from a map came from that map: never news there');
+	assert.equal(mapKnown(undefined, 'learner:chat', seen()), false);
+	assert.equal(mapKnown(undefined, 'learner:chat', seen('learner:chat')), true, 'a mark kept by conversation still counts');
+});

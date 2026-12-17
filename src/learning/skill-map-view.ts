@@ -232,6 +232,15 @@ export function mapSummary(view: MapView, now: number): string {
 		view.clearedCount === 0 ? '' : `${view.clearedCount} of ${view.rooms.length} rooms cleared.`].filter(Boolean).join(' ');
 }
 
+/** Whether the learner already knows this conversation's map, so nothing says "Your map is ready". A map is news in
+ * the conversation that drew it, until the learner opens it (`seen`, kept by the map's id or, before, the conversation's).
+ * A conversation started at a room of a map (Start with, Continue, Practice, a check) came from that map, so the map is
+ * never news there: an open room's strip read "Your map is ready", then the room, then "Your map is ready" again on
+ * reload (phone dogfood, 2026-12-17). */
+export function mapKnown(mapId: string | undefined, conversationId: string, seen: (id: string | undefined) => boolean): boolean {
+	return (mapId !== undefined && mapId !== conversationId) || seen(mapId) || seen(conversationId);
+}
+
 /** The learner's first message in a conversation started from a room: their own words, shown in the
  * composer to edit or send, so the tutor learns the room the way it learns any topic. */
 export function practiceOpener(view: MapView, room: { title?: string; canDo?: string }): string {
