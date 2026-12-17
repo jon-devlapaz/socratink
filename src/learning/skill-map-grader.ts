@@ -71,6 +71,10 @@ export function asksOwnQuestion(answer: string): boolean {
 function normalized(text: string): string {
 	return text.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/gu, ' ');
 }
+
+/** Only the whole question, not a quote followed by the learner's own words. */
+export const copiesQuestion = (answer: string, prompt: string) => normalized(answer) === normalized(prompt);
+
 export type Grade = { ok: true; check: Check; attempts: number } | { ok: true; skipped: true; attempts: number }
 	| { ok: false; problems: string[]; attempts: number };
 

@@ -400,7 +400,7 @@ export function RoomDetails({ map, room, onPractice, onWords, journal }: { map: 
 								{marks.map((mark, index) => <span key={index} data-mark={mark} style={{ animationDelay: `${index * 60}ms` }} />)}
 							</span>
 						)}
-						<span>{marks.length ? evidenceCounts(marks, room.helpWasReading) : 'None yet'}
+						<span>{marks.length ? evidenceCounts(marks, room.helpWasReading) : room.door === 'elsewhere' ? 'No answers here yet' : 'None yet'}
 							{room.lastTried && marks.length > 0 && <span className="skill-map-quiet"> · last {usedLabel(room.lastTried)}</span>}</span>
 					</dd>
 				</div>
@@ -482,7 +482,8 @@ function RoomKey({ map, room, onPractice }: { map: MapView; room: Room; onPracti
 			<div className="skill-map-actions">
 				{door && (
 					<a className="maps-primary" href={door.href}>
-						{room.door === 'missed' ? 'Door opens tomorrow' : room.door === 'through' ? 'Through the door' : 'Step up to the door'}
+						{room.door === 'missed' ? 'Door opens tomorrow' : room.door === 'through' ? 'Through the door'
+							: room.door === 'elsewhere' ? 'View pass' : 'Step up to the door'}
 					</a>
 				)}
 				{chat && <Button id="skill-map-practice" variant={door ? 'secondary' : 'default'} className={door ? 'maps-action' : 'maps-primary'} type="button" disabled={practice === 'opening'} onClick={() => {

@@ -95,7 +95,8 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 				if (!labRoom(source.id, room.id)) continue;
 				const record = records.get(room.id);
 				const last = record?.tries.at(-1);
-				room.door = last?.passed ? 'through' : record?.door ? 'trying' : !last ? 'untried'
+				room.door = last?.passed ? (record?.home && record.home !== home ? 'elsewhere' : 'through')
+					: record?.door ? 'trying' : !last ? 'untried'
 					: doorOpen([last], today) ? 'again' : 'missed';
 			}
 		}

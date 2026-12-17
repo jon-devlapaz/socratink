@@ -238,9 +238,12 @@ test('a grade that fails records nothing, and two sends of one answer record one
 	await post.json({ action: 'step' });
 	const twice = [post.json({ action: 'door', answer: 'first' }), post.json({ action: 'door', answer: 'first' })];
 	release();
-	assert.deepEqual((await Promise.all(twice)).map((view) => view.door), [1, 1]);
+	const first = await Promise.all(twice);
+	assert.deepEqual(first.map((view) => view.door), [1, 1]);
+	assert.equal(first.filter((view) => view.alreadyAnswered).length, 1);
 	const last = await Promise.all([post.json({ action: 'door', dontKnow: true }), post.json({ action: 'door', dontKnow: true })]);
 	assert.deepEqual(last.map((view) => view.tries.length), [1, 1], 'one try');
+	assert.equal(last.filter((view) => view.alreadyAnswered).length, 1);
 });
 
 test('the tutor works from the gaps the server holds; the learner\'s message is kept once, also when the tutor fails', async () => {
@@ -536,7 +539,9 @@ for (const saved of ['old:curated-utilitarianism', `${owner}:typed`]) {
 		await maps.saveMap(home, room.curated.map);
 		await send({ action: 'step', from: saved });
 		await send(right);
-		await send({ ...right, from: home });
+		const receipt = await send({ ...right, from: home });
+		assert.equal(receipt.passedElsewhere, true, 'the return map is not the copy pinned on entry');
+		assert.equal(receipt.counts, false);
 		assert.deepEqual(await checks(), []);
 		assert.equal((await checks(saved)).length, 2);
 	});
@@ -584,6 +589,8 @@ test('a pass from before map credit, or on a different copy, does not claim this
 	await send({ ...step, ...right });
 	assert.equal((await send({ ...step, action: 'open' })).counts, true);
 	assert.equal((await send({ ...step, action: 'open', from: home })).counts, false);
+	assert.equal((await send({ ...step, action: 'open', from: home })).passedElsewhere, true);
+	assert.equal((await send({ action: 'open' })).passedElsewhere, undefined, 'no saved copy for a legacy pass');
 });
 
 test('a helped answer stays helped if the paper is left open until a later sitting', async (t) => {
@@ -627,5 +634,55 @@ test('a stale tab cannot finish a pending hand-in on another saved copy', async 
 	await stale;
 	await send({ action: 'open' });
 	assert.deepEqual(await checks(typed), []);
+	assert.equal((await checks()).length, 2);
+});
+
+test('the consequences questions ask for both speakers’ reasons and whether the actor matters', () => {
+	const [[lie, trolley], [promise]] = room.sets;
+	for (const check of [lie, promise]) assert.match(check.prompt, /each speaker/i);
+	assert.match(trolley.prompt, /who pulls the lever/i);
+});
+
+test('a copied question gets no grade, no write and no try; an answer after a quote still goes to the grader', async (t) => {
+	const count = { calls: 0 };
+	const { send, post, checks } = await liveDoor(t, { complete: marker(count) });
+	const { questions } = await send({ action: 'step' });
+	const read = () => post.store.read(owner, room.mapId, room.roomId);
+	for (const [index, prompt] of questions.entries()) {
+		const before = await read();
+		for (const answer of [prompt, prompt.replace(/\p{P}/gu, ''), `  ${prompt.toUpperCase().replace(/\s+/g, '\n  ').replace(/’/g, "'")}!!! `]) {
+			const response = await post({ action: 'door', answer });
+			assert.equal(response.status, 400);
+			assert.match((await response.json()).error.message, /own words/);
+			assert.equal(count.calls, index);
+			assert.deepEqual(await read(), before);
+			assert.deepEqual(await checks(), []);
+		}
+		await send({ action: 'door', answer: `${prompt} My own answer.` });
+	}
+	assert.equal(count.calls, 2);
+	assert.equal((await checks()).length, 2);
+});
+
+test('current rule: all ideas true with a contradictory slip still passes and earns correct checks', async (t) => {
+	const complete = async () => JSON.stringify({ ideas: [true, true], slip: 'The identity of the person pulling the lever does not matter.' });
+	const { send, checks } = await liveDoor(t, { complete });
+	await send({ action: 'step' });
+	await send(right);
+	const verdict = await send({ action: 'door', answer: 'Five outweigh one. Only the outcome counts. But it matters who pulls the lever.' });
+	assert.equal(verdict.tries[0].passed, true);
+	assert.deepEqual((await checks()).map(({ result }) => result), ['correct', 'correct']);
+});
+
+test('the losing hand-in gets an explicit notice, both during grading and after the other tab advances', async (t) => {
+	const { send, checks } = await liveDoor(t);
+	await send({ action: 'step' });
+	for (const question of [0, 1]) {
+		const handIn = () => send({ ...right, attempt: 0, question });
+		const replies = await Promise.all([handIn(), handIn()]);
+		assert.equal(replies.filter((view) => view.alreadyAnswered).length, 1);
+		assert.equal((await handIn()).alreadyAnswered, true);
+		assert.equal((await send({ action: 'open' })).alreadyAnswered, undefined);
+	}
 	assert.equal((await checks()).length, 2);
 });

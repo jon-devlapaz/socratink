@@ -2,11 +2,12 @@ import type { Context, Hono } from 'hono';
 import { learnerMessageLengthError } from '../config/chat-message.ts';
 import { isTutor, type Tutor } from '../config/chat-model.ts';
 import { userIdFromConversationId } from '../config/session.ts';
+import { curatedHomeId } from '../learning/placement-view.ts';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, labView, noAttempt, sessionTurn, teachReply, type Converse, type LabRecord } from '../learning/room-lab.ts';
 import { acceptedDay, serverDay } from '../learning/room-lab-day.ts';
 import { doorMap, saveDoorChecks, taughtRecently } from './door-checks.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
-import { saysDontKnow, type Complete } from '../learning/skill-map-grader.ts';
+import { copiesQuestion, saysDontKnow, type Complete } from '../learning/skill-map-grader.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 
 /** `POST <chat path>/:id/room-lab`: the room lab's door and teach mode (src/learning/room-lab.ts). `:id` is
@@ -66,27 +67,35 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 		const targetFor = (saved: LabRecord) => !standIn && options.maps && (!saved.door || saved.home)
 			? doorMap(options.maps, owner, room, saved.door ? saved.home : body.from, options.aliasesOf) : undefined;
 		const target = await targetFor(record);
-		const view = (shown: LabRecord) => {
-			const verdict = !shown.door && (shown.tries.at(-1)?.passed || !doorOpen(shown.tries, day));
-			return c.json({ ...labView(room, shown), today: day, standIn, counts: !!target && (!verdict || shown.home === target.home),
+		// The map this tab returns to can differ from the one pinned when the paper started.
+		const returnHome = body.from ?? curatedHomeId(owner, room.mapId);
+		const view = (shown: LabRecord, alreadyAnswered = false) => {
+			const passed = shown.tries.at(-1)?.passed;
+			const verdict = !shown.door && (passed || !doorOpen(shown.tries, day));
+			return c.json({ ...labView(room, shown), today: day, standIn, counts: !!target && (!verdict || shown.home === returnHome),
+				...(alreadyAnswered && { alreadyAnswered }),
+				...(passed && shown.home && target && shown.home !== returnHome && { passedElsewhere: true }),
 				goalRoom: target?.map.rooms.find((entry) => entry.id === room.roomId)?.goal });
 		};
 		// Keep the winning paper until its checks are durable. A retry after an interrupted write
 		// finishes that paper, not the answers or date on the retry request.
-		const finish = async (paper: LabRecord, from: number) => {
+		const finish = async (paper: LabRecord, from: number, alreadyAnswered = false) => {
 			const set = doorSet(room, paper.tries.length);
 			const result = doorResult(set, paper.door!.map((entry, index) => ({ ...entry, prompt: set[index]!.prompt })));
 			const selected = paper.home === target?.home ? target : await targetFor(paper);
 			if (selected) await saveDoorChecks(selected, room.roomId, paper);
 			const next = { tries: [...paper.tries, { day: paper.handedIn!.day, ...result }], home: selected?.home, taughtAt: paper.taughtAt,
 				teach: result.passed ? paper.teach : { turns: [], worked: [] } };
-			return view(await store.write(...at, next, from) ? next : (await store.read(...at)).record);
+			// With a saved map the paper already won before this write. Otherwise this write decides the winner.
+			const saved = await store.write(...at, next, from);
+			return view(saved ? next : (await store.read(...at)).record, alreadyAnswered || (!saved && !paper.home));
 		};
 		const current = async () => {
 			const saved = await store.read(...at);
-			return saved.record.handedIn ? finish(saved.record, saved.version) : view(saved.record);
+			const lostAnswer = body.action === 'door';
+			return saved.record.handedIn ? finish(saved.record, saved.version, lostAnswer) : view(saved.record, lostAnswer);
 		};
-		if (record.handedIn) return finish(record, version);
+		if (record.handedIn) return finish(record, version, body.action === 'door');
 		/** Writes the record if no other request wrote first. Either way the page gets what the server now holds. */
 		const commit = async (next: LabRecord, from = version) => await store.write(...at, next, from) ? view(next) : current();
 		const last = record.tries.at(-1);
@@ -105,13 +114,14 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 			const set = doorSet(room, record.tries.length);
 			const check = record.door && set[record.door.length];
 			if (!record.door || !check || (body.attempt !== undefined && body.attempt !== record.tries.length)
-				|| (body.question !== undefined && body.question !== record.door.length)) return view(record);
+				|| (body.question !== undefined && body.question !== record.door.length)) return view(record, true);
 			const submitted = new Date().toISOString();
 			let given: NonNullable<LabRecord['door']>[number];
 			const answer = body.dontKnow === true ? '' : body.answer;
 			if (typeof answer !== 'string' || (!answer.trim() && body.dontKnow !== true)) return invalid(c, 'Write an answer.');
 			const tooLong = learnerMessageLengthError(answer);
 			if (tooLong) return invalid(c, tooLong);
+			if (copiesQuestion(answer, check.prompt)) return invalid(c, 'That is the question. Answer in your own words.');
 			if (!answer || saysDontKnow(answer)) given = { answer: '', grade: { ...noAttempt, ideas: check.keyIdeas.map(() => false) } };
 			else {
 				const graded = await within((async () => {
