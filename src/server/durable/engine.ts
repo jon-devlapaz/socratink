@@ -159,7 +159,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
 			const config = await options.resolveModel(id);
-			const attempt = () => judgeSubmission({ store, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
+			const attempt = () => judgeSubmission({ store, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
 				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
