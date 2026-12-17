@@ -206,7 +206,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	await tab.locator('#message').waitFor();
 	await model.release();
 	const reply2 = squash(await waitForReply(tab, { after: answers[1] }));
-	assert.match(reply2, /This room is done for now/, `the sitting ends when its written questions run out: ${reply2}`);
+	assert.match(reply2, /That was the last written question/, `the sitting ends when its written questions run out: ${reply2}`);
 	assert.ok(!squash(await tab.locator('.active-scroll').textContent()).includes(squash(written[3])), 'the held-back question is never shown in the sitting');
 	// Earlier steps fold away above the active turn; their text is still on the page.
 	const transcript = squash(await tab.locator('.active-scroll').textContent());

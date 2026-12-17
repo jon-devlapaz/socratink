@@ -117,7 +117,18 @@ describe('withWrittenEnding', () => {
 	});
 
 	it('ends the room in fixed words after the last written question', () => {
-		assert.equal(withWrittenEnding('Not quite: a token is a piece.', last), 'Not quite: a token is a piece.\n\nThis room is done for now. Socratink will ask about it again later, from memory.');
+		assert.equal(withWrittenEnding('Not quite: a token is a piece.', last), 'Not quite: a token is a piece.\n\nThat was the last written question. I\'m still here. Ask me about this room. Your replies here won\'t be graded.');
+	});
+
+	it('says the ending once: a reply after it gets no ending, and a question the tutor asks there is labelled as practice', () => {
+		const over: Step = { kind: 'room-over', roomTitle: 'Tokens' };
+		assert.equal(withWrittenEnding('A token is a piece of a word.', over), 'A token is a piece of a word.');
+		assert.equal(withWrittenEnding('A token is a piece.\n\nHow many tokens might "unhappiness" be?', over),
+			'A token is a piece.\n\n*Practice · Not graded*\n\nHow many tokens might "unhappiness" be?');
+		assert.equal(withWrittenEnding('Try this one.', over, true), 'Try this one.\n\n*Practice · Not graded*', 'a question on a card is labelled too');
+		assert.equal(withWrittenEnding('', over, true), '*Practice · Not graded*');
+		const labelled = withWrittenEnding('Good.\n\nWhy?', over);
+		assert.equal(withWrittenEnding(labelled, over), labelled, 'the label is added once');
 	});
 
 	it('tells the tutor to leave the question and the ending to Socratink', () => {

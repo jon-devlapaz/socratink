@@ -665,7 +665,7 @@ test('a sitting never asks the room\'s last written question: it is held back fo
 // Dogfood swarm, 2026-12-17 (prod, real tutor): after "This room is done for now" the writing card stays open. The next
 // message had no step, so the tutor got no room note: it said "Nobody had asked you that", asked "What topic or skill do
 // you want to master?", ran a new diagnostic and drew a fresh map over the learner's own (3 of 3 learners who kept typing).
-test('a message after the room is done still tells the tutor where it is, and the room stays done', async () => {
+test('a message after the written questions ran out still tells the tutor where it is, and the tutor stays', async () => {
 	const { roomNextStep } = await import('../src/server/room-start.ts');
 	const { withWrittenEnding } = await import('../src/learning/step.ts');
 	const { roomDoneLine, endsRoom } = await import('../src/learning/learner-text.ts');
@@ -685,16 +685,21 @@ test('a message after the room is done still tells the tutor where it is, and th
 		assert.deepEqual(over, { kind: 'room-over', roomTitle: start.roomTitle });
 		const note = stepNote(over);
 		assert.ok(note.includes(`"${start.roomTitle}"`), note);
-		assert.match(note, /done for today/);
+		assert.match(note, /written questions .* are finished/);
 		assert.match(note, /run no diagnostic/);
 		assert.match(note, /render no skill map/i);
-		assert.match(note, /Ask no question/);
 		assert.match(note, /do not take them back/);
-		assert.ok(endsRoom(withWrittenEnding('Short answer.', over)), 'the reply ends on the same fixed words, so the screen still offers the map');
+		// The test ended, not the tutor (Jon, 2026-12-17): it teaches on, one question at a time, and nothing counts.
+		assert.match(note, /You are now their tutor for this room, for as long as they want/);
+		assert.match(note, /ask one question of your own, one at a time/);
+		assert.match(note, /Nothing here is graded/);
+		assert.ok(!/Ask no question/.test(note));
+		assert.ok(!endsRoom(withWrittenEnding('Short answer.', over)), 'the ending is said once, under the last written question');
+		assert.ok(endsRoom(withWrittenEnding('Partly.', onLast)));
 
-		// And the message after that one: the room is still done.
+		// And the message after that one: still the same room, still nothing to grade.
 		const again = { submissions: [...done.submissions, { id: '3', outcome: 'completed', step: over }],
-			messages: [...done.messages, { role: 'user', submissionId: '3', text: 'no idea, sorry' }, { role: 'assistant', submissionId: '3', text: `Sure.\n\n${roomDoneLine}` }] };
+			messages: [...done.messages, { role: 'user', submissionId: '3', text: 'no idea, sorry' }, { role: 'assistant', submissionId: '3', text: 'Sure.' }] };
 		assert.deepEqual(await roomNextStep(store, id, again, { text: 'Map.' }), over);
 
 		// Such a message answers no question: nothing is graded.
