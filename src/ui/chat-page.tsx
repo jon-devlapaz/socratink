@@ -86,6 +86,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const menuTrigger = useRef<HTMLButtonElement>(null);
 	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
 	const [leaveFrom, setLeaveFrom] = useState<'home' | 'new-topic'>('new-topic');
+	/** Going Home deletes nothing that is known to be there, so its key is not red. */
+	const [leavePlain, setLeavePlain] = useState(false);
 	/** Counts the logo's taps on a blank Home: each one brings Home back to its question cards. */
 	const [homeVisit, setHomeVisit] = useState(0);
 	const settingsTrigger = useRef<HTMLButtonElement>(null);
@@ -257,6 +259,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (!session) return;
 		setLeaveFrom(from);
 		const description = session.startOverDescription(from === 'home');
+		setLeavePlain(from === 'home' && !session.leaveDeletesWork());
 		// Nothing would be lost. On a room, or after past turns when the logo goes Home, it goes at once;
 		// on a blank Home there is nothing to start over.
 		if (!description) {
@@ -423,14 +426,14 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						<DialogTitle>{leaveFrom === 'home' ? 'Go to Home?' : 'Start a new topic?'}</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
-							Saved conversations are in History.
+							{leaveFrom === 'home' ? 'Everything you sent is saved. You can open it again from History.' : 'Saved conversations are in History.'}
 						</DialogDescription>
 						{navigationError && <p role="alert">{conversationSwitchGuidance}</p>}
 						<div className="start-over-actions">
 							<Button variant="secondary" onClick={closeDialog}>
 								Keep this conversation
 							</Button>
-							<Button variant="secondary" id="start-over-confirm" onClick={() => {
+							<Button variant="secondary" id="start-over-confirm" data-plain={leavePlain || undefined} onClick={() => {
 								if (!session?.startOver()) setNavigationError(true);
 							}}>
 								{leaveFrom === 'home' ? 'Go to Home' : 'Start new topic'}
