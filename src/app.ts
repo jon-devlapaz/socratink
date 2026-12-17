@@ -1,5 +1,5 @@
 import { waitUntil } from '@vercel/functions';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { createApp } from './app-factory.ts';
 import { getAuthDb } from './server/auth-runtime.ts';
 import { resolveSessionSecret } from './config/session.ts';
@@ -30,7 +30,12 @@ const trace = getTraceStore();
 const engine = await openEngine({ target, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps: true, trace });
 const chat = new Hono();
 
-mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId));
+const roomLab = createRoomLabStore(target);
+async function registeredLearner(context: Context) {
+	const session = await readSession(context, resolveSessionSecret(process.env), getAuthDb());
+	return session?.kind === 'registered' ? session.userId : undefined;
+}
+mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner });
 mountJournalRoute(chat, skillMap, engine);
 mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
@@ -41,8 +46,8 @@ mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeW
 	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
 // The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
 // socratink_room_lab (room-lab-store.ts). Stand-in days, "start over" and guests are for previews, never production.
-mountRoomLabRoute(chat, { store: createRoomLabStore(target), standIn: process.env.VERCEL_ENV !== 'production',
-	registered: async (context) => (await readSession(context, resolveSessionSecret(process.env), getAuthDb()))?.kind === 'registered', modelFor: async (id, tutor) => {
+mountRoomLabRoute(chat, { store: roomLab, standIn: process.env.VERCEL_ENV !== 'production',
+	registered: async (context) => Boolean(await registeredLearner(context)), modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	const scope = { store: trace, conversationId: id, operation: 'room_lab' } as const;
 	return { complete: completeWith(config, scope), converse: converseWith(config, scope) };

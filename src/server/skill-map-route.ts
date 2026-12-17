@@ -1,11 +1,14 @@
-import { curatedAtHome } from '../learning/curated-maps.ts';
-import type { Hono } from 'hono';
+import { curatedAtHome, curatedForMap } from '../learning/curated-maps.ts';
+import type { Context, Hono } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
 import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
+import { doorOpen, labRoom } from '../learning/room-lab.ts';
 import { mapNameLimit, mapView, startedRoom } from '../learning/skill-map-view.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
+import { roomDay } from './room-lab-route.ts';
+import type { RoomLabStore } from './room-lab-store.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
@@ -55,7 +58,8 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
  * The chat router's session check has already confirmed the conversation is this learner's.
  * `aliasesOf` gives a learner's guest ids from before sign-in, so a map drawn as a guest can be practiced. */
 export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
-	aliasesOf: (userId: string) => Promise<string[]> = async () => []) {
+	aliasesOf: (userId: string) => Promise<string[]> = async () => [],
+	lab?: { store: Pick<RoomLabStore, 'list'>; learner: (c: Context) => Promise<string | undefined> }) {
 	app.get('/:id/map', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		if (!store) return c.json({ map: null, off: true });
@@ -78,7 +82,24 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 			: home === id ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
 		const library = curatedAtHome(home);
 		const title = name?.title ?? library?.topic;
-		return c.json({ map: { ...mapView(map, checks, here), id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }) } });
+		const view = mapView(map, checks, here);
+		// A typed topic can also start a curated map. The signed-in learner owns the door tries,
+		// even when the map belongs to a guest alias. Only the state goes on the map.
+		const source = library ?? curatedForMap(map);
+		const learner = source && await lab?.learner(c);
+		if (source && learner && lab) {
+			const records = await lab.store.list(learner, source.id);
+			const today = roomDay(c);
+			view.library = source.id;
+			for (const room of view.rooms) {
+				if (!labRoom(source.id, room.id)) continue;
+				const record = records.get(room.id);
+				const last = record?.tries.at(-1);
+				room.door = last?.passed ? 'through' : record?.door ? 'trying' : !last ? 'untried'
+					: doorOpen([last], today) ? 'again' : 'missed';
+			}
+		}
+		return c.json({ map: { ...view, id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }) } });
 	});
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
 	// `use`, optional, is where the learner said they will use the map: kept on the map for every room's tutor.

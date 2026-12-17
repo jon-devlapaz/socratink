@@ -81,6 +81,10 @@ export function curatedFor(text: string): Curated | undefined {
 }
 
 /** A stored map that came from a curated map: the tutor's own text maps never re-draw it. */
+export function curatedForMap(map: SkillMap): Curated | undefined {
+	return curated.find((entry) => entry.map.goal === map.goal && entry.map.rooms.every((room) => map.rooms.some((own) => own.id === room.id)));
+}
+
 export function isCurated(map: SkillMap): boolean {
-	return curated.some((entry) => entry.map.goal === map.goal && entry.map.rooms.every((room) => map.rooms.some((own) => own.id === room.id)));
+	return curatedForMap(map) !== undefined;
 }

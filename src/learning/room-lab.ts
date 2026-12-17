@@ -5,7 +5,7 @@ import type { Complete } from './skill-map-grader.ts';
 /** The room lab (Jon, 2026-12-16): one room as a DOOR and a TEACH mode. The door is a test that code owns: fixed
  * written questions, one yes or no per key idea, a clear pass or miss, and no teaching. A miss hands its gaps to
  * the teach mode, a tutor agent with tools; nothing said there counts. The door opens again on the next day, on
- * the room's other questions. A prototype beside the live rooms: it writes no map check (room-lab-route.ts). */
+ * the room's other questions. A door try writes no map check (room-lab-route.ts). */
 
 export type LabRoom = { mapId: string; roomId: string; title: string; goal: string; topic: string;
 	/** Two question sets, so a retry on a later day asks what the learner has not been taught on. */

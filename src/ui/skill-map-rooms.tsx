@@ -2,6 +2,8 @@ import { dueRooms, roomGroups, type MapView, type RoomGroupKey } from '../learni
 
 type Room = MapView['rooms'][number];
 
+export const doorWords = { untried: 'Not tried', trying: 'Try in progress', missed: 'Not through today', again: 'Open again', through: 'Through' };
+
 const groupLabel: Record<RoomGroupKey, string> = { here: 'You are here', due: 'Ready to check', open: 'Open doors',
 	later: 'Suggested later', fogged: 'Unexplored', cleared: 'Cleared' };
 
@@ -23,7 +25,7 @@ export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; se
 		<div className="skill-map-rows">
 			{roomGroups(map, now).map(({ key, rooms, hidden }) => (
 				<div key={key} className="skill-map-group" data-group={key} data-due={key === 'due' || undefined}>
-					<h3>{groupLabel[key]}</h3>
+					<h3>{map.library && key === 'open' ? 'Open for practice' : groupLabel[key]}</h3>
 					<ul>
 						{rooms.map((room) => (
 							<li key={room.id} data-id={room.id} data-room={room.state} data-here={room.here || undefined} data-due={due.has(room.id) || undefined}
@@ -36,6 +38,7 @@ export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; se
 											<span className="skill-map-row-title">{room.title}</span>
 											{room.goal && room.state !== 'cleared' && <span className="skill-map-row-goal"> · Goal</span>}
 										</span>
+										{room.door && <span className="skill-map-row-can">Door: {doorWords[room.door]}</span>}
 										<span className="skill-map-row-can" id={`skill-map-can-${room.id}`}>{room.canDo}</span>
 									</span>
 								</button>

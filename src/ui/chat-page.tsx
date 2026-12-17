@@ -14,7 +14,7 @@ import { MapRail } from './map-rail.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { JournalDialog } from './journal.tsx';
-import { namespacedConversationId } from '../config/session.ts';
+import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
@@ -68,7 +68,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
-	const [listedMap, setListedMap] = useState<{ id: string; offeredRoomId?: string }>();
+	const [listedMap, setListedMap] = useState<{ id: string; offeredRoomId?: string; returnRoomId?: string }>();
 	/** The journal shows one room when opened from that room on the map. */
 	const [journalRoom, setJournalRoom] = useState<string>();
 	// A map the learner has not opened yet gets a quiet teal ring on the ink dot, until they open it.
@@ -180,6 +180,18 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	// Back from sign-in, the sheet the learner signed in from opens again (phone audit PR 8).
 	useEffect(() => {
 		if (!session) return;
+		// A door returns to the exact map (including a guest alias) and room, once. The fragment
+		// keeps the conversation id out of requests for the two HTML pages.
+		const { location, history } = window;
+		const back = new URLSearchParams(location.hash.slice(1));
+		const id = back.get('map');
+		const room = back.get('room');
+		if (id && room && conversationBelongsToUser(id, session.user.userId, session.user.aliases)) {
+			history.replaceState(history.state, '', location.pathname + location.search);
+			setListedMap({ id, returnRoomId: room });
+			openDialog('map');
+			return;
+		}
 		const sheet = takeSignInSheet();
 		if (sheet) openDialog(sheet);
 	}, [session]);
@@ -342,7 +354,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin}
-							desk={deskMaps.length > 0 ? <HomeDesk maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
+							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
+							desk={deskMaps.length > 0 ? <HomeDesk registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
 				</OpenSkillMap.Provider>
 			</div>
@@ -441,7 +454,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			{session && (hasMap || listedMap) && (
 				<SkillMapDialog
 					open={layer === 'map'}
-					offeredRoomId={listedMap?.offeredRoomId}
+					offeredRoomId={listedMap?.offeredRoomId} returnRoomId={listedMap?.returnRoomId}
 					conversationId={listedMap?.id ?? session.conversationId}
 					// The rail's map is this conversation's; a map opened from the list reads its own, as itself.
 					known={listedMap ? undefined : railMap?.view}

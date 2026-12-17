@@ -12,6 +12,7 @@ import { setupOnce } from './setup-once.ts';
  * `version` counts writes: a write names the version it read, and loses when another tab wrote first. */
 type Stored = { record: LabRecord; version: number };
 export interface RoomLabStore {
+	list(userId: string, mapId: string): Promise<Map<string, LabRecord>>;
 	read(userId: string, mapId: string, roomId: string): Promise<Stored>;
 	/** False when the row is no longer at `version`: nothing is written, and the caller reads again. */
 	write(userId: string, mapId: string, roomId: string, record: LabRecord, version: number, at?: Date): Promise<boolean>;
@@ -30,6 +31,7 @@ const CREATE_SQL = `CREATE TABLE IF NOT EXISTS socratink_room_lab (
 );`;
 type P = (n: number) => string;
 const where = (p: P) => `user_id = ${p(1)} AND map_id = ${p(2)} AND room_id = ${p(3)}`;
+const listSql = (p: P) => `SELECT room_id, record FROM socratink_room_lab WHERE user_id = ${p(1)} AND map_id = ${p(2)}`;
 const readSql = (p: P) => `SELECT record, version FROM socratink_room_lab WHERE ${where(p)}`;
 const clearSql = (p: P) => `DELETE FROM socratink_room_lab WHERE ${where(p)}`;
 // A first write (version 0) inserts; a later one updates only the version it read. No row back means it lost.
@@ -44,10 +46,16 @@ const stored = (row: object | undefined): Stored => {
 	return value ? { record: JSON.parse(value.record) as LabRecord, version: Number(value.version) } : { record: { tries: [] }, version: 0 };
 };
 
+function records(rows: object[]): Map<string, LabRecord> {
+	const entries = rows as { room_id: string; record: string }[];
+	return new Map(entries.map(({ room_id, record }) => [room_id, JSON.parse(record) as LabRecord]));
+}
+
 function createPostgresRoomLabStore(client: AuthPgClient): RoomLabStore {
 	const ensure = setupOnce(() => client.query(CREATE_SQL));
 	const p: P = (n) => `$${n}`;
 	return {
+		async list(userId, mapId) { await ensure(); return records((await client.query(listSql(p), [userId, mapId])).rows); },
 		async read(userId, mapId, roomId) { await ensure(); return stored((await client.query(readSql(p), [userId, mapId, roomId])).rows[0]); },
 		async write(userId, mapId, roomId, record, version, at = new Date()) {
 			await ensure();
@@ -64,6 +72,7 @@ export function createSqliteRoomLabStore(filename: string): RoomLabStore {
 	database.exec(CREATE_SQL);
 	const p: P = (n) => `?${n}`;
 	return {
+		async list(userId, mapId) { return records(database.prepare(listSql(p)).all(userId, mapId)); },
 		async read(userId, mapId, roomId) { return stored(database.prepare(readSql(p)).get(userId, mapId, roomId)); },
 		async write(userId, mapId, roomId, record, version, at = new Date()) {
 			return database.prepare(writeSql(p)).all(userId, mapId, roomId, JSON.stringify(record), at.toISOString(), version).length === 1;

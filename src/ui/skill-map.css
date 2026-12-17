@@ -551,8 +551,23 @@
 	color: var(--here);
 }
 
-.skill-map-bar[data-here] #skill-map-practice {
+.skill-map-bar[data-here] .maps-primary {
 	--ink-face: var(--here);
+}
+
+.skill-map-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.skill-map-actions:has(a) > :is(a, button) {
+	min-height: 44px;
+	height: auto;
+	padding: 0.5rem 0.875rem;
+	white-space: normal;
+	line-height: 1.25;
+	text-align: center;
 }
 
 /* A cleared room's page says Cleared in moss; the goal's page gives its title in oxblood. Keys stay ink. */
