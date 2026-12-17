@@ -4,7 +4,7 @@
 // from run 49731259118 (evals/key-idea-jev/dev-run-49731259118.json), so this run calls only the grader.
 //
 //   node evals/tutor/key-idea-grader.ts            free: prints the plan, calls nothing
-//   SOCRATINK_TUTOR_MODEL=claude-sonnet-5-5 ANTHROPIC_API_KEY=... node evals/tutor/key-idea-grader.ts --live   paid: only through tutor-eval.yml
+//   SOCRATINK_TUTOR_MODEL=claude-sonnet-5-5 ANTHROPIC_API_KEY=... node evals/tutor/key-idea-grader.ts --live   paid: its tutor-eval.yml step was removed after the #550 STOP; restore it from git history first
 //
 // Each answer is graded `repeats` times; the majority result counts. Writes .cache/tutor-eval/key-idea-grader-<time>.json.
 // Any failed grade exits 2 and decides nothing.
