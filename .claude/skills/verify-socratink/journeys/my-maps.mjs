@@ -7,7 +7,7 @@
 // 2026-12-11: "The maps and the views of the maps need to be consolidated"). A library map on the shelf opens on
 // Home's question card, the one way into the library, where Begin makes the learner's own copy (PR 6).
 // The first room opens on its assigned reading, and the map page carries the shelf's name.
-// Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390, light (one pass since 2026-12-17).
+// Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390, light and dark (phone only since 2026-12-17).
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
@@ -37,8 +37,9 @@ async function seed(state, conversationId) {
 }
 
 await journey('my-maps', async ({ state, newLearner, record, shot }) => {
-	// One phone pass (2026-12-17, CI trim): the checks never branch on size or colour scheme, and phone is the tighter layout.
-	for (const colorScheme of ['light']) for (const viewport of [{ width: 390, height: 844 }]) {
+	// Phone only (2026-12-17, CI trim): phone is the tighter layout. Both schemes stay, since assertAccessible's contrast
+	// check can fail in one scheme and not the other.
+	for (const colorScheme of ['light', 'dark']) for (const viewport of [{ width: 390, height: 844 }]) {
 		const size = `${viewport.width}x${viewport.height}-${colorScheme}`;
 		const learner = await newLearner({ viewport, colorScheme });
 		const tab = await learner.newTab();

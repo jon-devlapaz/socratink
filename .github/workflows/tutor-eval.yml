@@ -12,7 +12,8 @@ name: Tutor eval
 # gauntlet-questions it runs evals/tutor/gauntlet-questions.ts on Sol (OPENAI_API_KEY, about 350 calls) and
 # uploads the results JSON and the blind-read sheet; `compare`, `only`, `runs` and `tutor` are not used.
 # The Jev suites (help-jev, key-idea-jev, key-idea-grader) were removed from this
-# workflow after the #550 STOP verdict. Their scripts and data were deleted on 2026-12-17; git history and experiments/ keep them.
+# workflow after the #550 STOP verdict. help-jev was deleted on 2026-12-17; key-idea-jev, key-idea-grader and the labelled dev set stay
+# (the grader check measures the production grader), runnable by hand.
 # The tutor suite runs the production tutor, Sol (gpt-6.2-sol, Responses API, low effort), with the
 # OPENAI_API_KEY secret, unless `tutor` is gateway or claude (claude-sonnet-5-5 at low effort, with
 # the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the

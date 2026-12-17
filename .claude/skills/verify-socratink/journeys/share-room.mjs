@@ -28,7 +28,8 @@ const answers = [
 const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
 
 await journey('share-room', async ({ state, newLearner, record, shot }) => {
-	// One phone pass (2026-12-17, CI trim): the checks never branch on size or colour scheme.
+	// One phone pass (2026-12-17, CI trim): no check here branches on size or colour scheme, and this journey runs no
+	// contrast check, so the other three passes only added screenshots.
 	for (const viewport of [{ width: 390, height: 844 }]) {
 		for (const colorScheme of ['light']) {
 			const size = `${viewport.width}x${viewport.height}-${colorScheme}`;
