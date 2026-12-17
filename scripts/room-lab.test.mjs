@@ -107,6 +107,37 @@ test('evidence for a worked gap must sit inside one learner message, not be join
 	assert.deepEqual((await teachReply(whole.converse, room, gaps, turns, [])).worked, [0]);
 });
 
+test('a gap needs a fresh answer: from the learner\'s latest message, not copied from the tutor, and not straight after a worked example', async () => {
+	const mark = (evidence) => scripted([tool('mark_gap_worked', { gap: 1, evidence })], [text('Go on.')]);
+	const refused = async (turns, evidence) => { const tutor = mark(evidence); const reply = await teachReply(tutor.converse, room, gaps, turns, []); return [reply.worked, tutor.seen[1].messages.at(-1).text ?? tutor.seen[1].messages.at(-1).content[0].text]; };
+	// An earlier message of theirs is not a fresh answer.
+	const old = [{ who: 'learner', text: 'They look at what happens after the lie.' }, { who: 'tutor', text: 'And the other speaker?' }, { who: 'learner', text: 'ok' }];
+	assert.deepEqual((await refused(old, 'They look at what happens after the lie'))[0], []);
+	// Words the tutor said first are not the learner's own.
+	const parrot = [{ who: 'tutor', text: 'The second speaker judges by what happens after the lie.' }, { who: 'learner', text: 'Fine: judges by what happens after the lie. Mark it?' }];
+	const [worked, why] = await refused(parrot, 'judges by what happens after the lie');
+	assert.deepEqual(worked, []);
+	assert.match(why, /your own words/);
+	// Straight after a worked example the learner has only followed the steps.
+	const followed = [{ who: 'tutor', text: 'Look.\n[Worked example card] Two reasons: A judges the act. / B judges what follows.\n[Question card] And the doctor?' }, { who: 'learner', text: 'The doctor case turns on the outcome for the patient.' }];
+	assert.deepEqual((await refused(followed, 'turns on the outcome for the patient'))[0], []);
+	// A fresh answer to a plain question counts.
+	const fresh = [...followed, { who: 'tutor', text: 'Yes.\n[Question card] And a broken promise?' }, { who: 'learner', text: 'Same thing, it depends on the outcome for the people involved.' }];
+	assert.deepEqual((await refused(fresh, 'it depends on the outcome for the people involved'))[0], [0]);
+});
+
+test('a question card holds one question, and once every gap is worked the tutor asks no more', async () => {
+	const double = scripted([text('Here.'), tool('ask_question', { question: 'What does it print? And which call ends first?' })], [text('So.'), tool('ask_question', { question: 'What does it print?' }, 'b')]);
+	const reply = await teachReply(double.converse, room, gaps, [], []);
+	assert.deepEqual(reply.cards, [{ kind: 'question', text: 'What does it print?' }]);
+	assert.equal(double.seen[1].messages.at(-1).isError, true);
+	const done = scripted([text('Good question. Here is the answer.'), tool('ask_question', { question: 'One more drill?' })], [text('That is all for today.')]);
+	const closing = await teachReply(done.converse, room, gaps, [{ who: 'learner', text: 'one last thing?' }], gaps.map((_, index) => index));
+	assert.deepEqual(closing.cards, []);
+	assert.match(done.seen[0].systemPrompt, /Every gap is worked/);
+	assert.match(done.seen[0].systemPrompt, /never "the learner"/);
+});
+
 test('a tutor that says nothing and shows nothing gives no reply, and its tool rounds are capped', async () => {
 	const loop = scripted(...Array.from({ length: 9 }, () => [tool('read_room_notes', { room: 'consequences' })]));
 	assert.equal(await teachReply(loop.converse, room, gaps, [], []), undefined);

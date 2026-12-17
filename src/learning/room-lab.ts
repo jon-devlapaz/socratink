@@ -60,9 +60,10 @@ export function labView(room: LabRoom, record: LabRecord): LabView {
 		...(record.teach ? { teach: record.teach } : {}) };
 }
 
+const workedExampleMark = '[Worked example card]';
 /** A stored turn as the tutor reads it back: its words, then what its cards showed. */
 export const sessionTurn = (turn: StoredTurn): TeachTurn => ({ who: turn.who, text: [turn.text, ...(turn.cards ?? []).map((card) => card.kind === 'question'
-	? `[Question card] ${card.text}` : `[Worked example card] ${card.title}: ${card.steps.join(' / ')}`)].filter(Boolean).join('\n') });
+	? `[Question card] ${card.text}` : `${workedExampleMark} ${card.title}: ${card.steps.join(' / ')}`)].filter(Boolean).join('\n') });
 
 export const noAttempt: DoorGrade = { ideas: [], slip: 'The learner said they did not know.' };
 
@@ -120,10 +121,13 @@ How to teach:
 - Work one gap at a time. Keep them thinking: give a case, a contrast or a counterexample and ask what they make of it. When they are wrong, say so in plain words, then show why.
 - When they are stuck or say they do not know, explain directly or show a worked example. Then have them use it on a new case.
 - Use new cases of your own. Do not drill the test's own questions back at them.
-- One question per reply, always through ask_question. Say your feedback in your reply text first; the card holds only the question.
+- When they are wrong, do not hand over the answer at once. Give a smaller step, a contrast or a counterexample and let them try again. Explain it directly only when they say they do not know or have missed twice.
+- A new case must need the idea, not a copy of the pattern you just showed. Do not put the answer inside the question.
+- One question per reply, always through ask_question. Say your feedback in your reply text first; the card holds only the question. Ask one thing: never join two questions with "and".
+- Speak to them as "you", never "the learner".
 - Keep replies short: a few sentences, plain words, no praise they did not earn. Write plain text: no Markdown, no asterisks, no bullet lists.
-- When they state a gap's idea in their own words without you handing it to them, call mark_gap_worked with their exact words. Never mark a gap from your words or from a bare "yes".
-- When every gap is worked, tell them in one or two sentences what they now hold, and stop asking.`;
+- When their latest message states a gap's idea in their own words, on a case you had not just solved for them, call mark_gap_worked with their exact words. Never mark a gap from your words repeated back, from a bare "yes", from the answer that follows a worked example, or in a reply where you still have to correct them on that idea.
+- ${worked.length >= gaps.length ? 'Every gap is worked. Tell them in one or two sentences what they now hold, once. After that, answer what they ask in a few sentences and ask no new question: the session is over.' : 'When every gap is worked, tell them in one or two sentences what they now hold, and stop asking.'}`;
 }
 
 const squash = (words: string) => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -133,7 +137,9 @@ const squash = (words: string) => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu
 export async function teachReply(converse: Converse, room: LabRoom, gaps: readonly Gap[], turns: readonly TeachTurn[], workedBefore: readonly number[],
 	rounds = 4): Promise<TeachReply | undefined> {
 	const worked = new Set(workedBefore.filter((index) => index >= 0 && index < gaps.length));
-	const learnerWords = turns.filter((turn) => turn.who === 'learner').map((turn) => squash(turn.text));
+	const lastTutor = turns.findLast((turn) => turn.who === 'tutor');
+	const fresh: Fresh = { latest: turns.at(-1)?.who === 'learner' ? squash(turns.at(-1)!.text) : '', tutorWords: turns.filter((turn) => turn.who === 'tutor').map((turn) => squash(turn.text)),
+		afterExample: lastTutor?.text.includes(workedExampleMark) === true };
 	const transcript = turns.length === 0 ? 'The learner has just arrived from the test. Open the session.'
 		: `The session so far:\n${turns.map((turn) => `${turn.who === 'learner' ? 'Learner' : 'You'}: ${turn.text}`).join('\n\n')}\n\nReply to the learner's last message.`;
 	const messages: Message[] = [{ role: 'user', content: transcript, timestamp: Date.now() }];
@@ -150,7 +156,7 @@ export async function teachReply(converse: Converse, room: LabRoom, gaps: readon
 		if (calls.length === 0) break;
 		let asked = false;
 		for (const call of calls) {
-			const result = runTool(call.name, call.arguments, { room, gaps, worked, learnerWords, cards });
+			const result = runTool(call.name, call.arguments, { room, gaps, worked, fresh, cards });
 			asked ||= call.name === 'ask_question' && !result.isError;
 			messages.push({ role: 'toolResult', toolCallId: call.id, toolName: call.name, content: [{ type: 'text', text: result.text }], isError: result.isError, timestamp: Date.now() });
 		}
@@ -164,7 +170,10 @@ export async function teachReply(converse: Converse, room: LabRoom, gaps: readon
 	return { text: said.join('\n\n'), cards: shown, worked: [...worked].sort((a, b) => a - b) };
 }
 
-type ToolState = { room: LabRoom; gaps: readonly Gap[]; worked: Set<number>; learnerWords: readonly string[]; cards: TeachCard[] };
+/** What a "worked" mark is checked against: the learner's latest message, what the tutor has said, and whether the
+ * tutor's last turn showed a worked example. */
+type Fresh = { latest: string; tutorWords: readonly string[]; afterExample: boolean };
+type ToolState = { room: LabRoom; gaps: readonly Gap[]; worked: Set<number>; fresh: Fresh; cards: TeachCard[] };
 function runTool(name: string, args: Record<string, unknown>, state: ToolState): { text: string; isError: boolean } {
 	const fail = (why: string) => ({ text: why, isError: true });
 	if (name === 'read_room_notes') {
@@ -176,6 +185,8 @@ function runTool(name: string, args: Record<string, unknown>, state: ToolState):
 	}
 	if (name === 'ask_question') {
 		if (typeof args.question !== 'string' || !args.question.trim()) return fail('Give the question.');
+		if (state.worked.size >= state.gaps.length) return fail('Not shown: every gap is worked and the session is over. Answer what they asked and ask no new question.');
+		if ((args.question.match(/\?/g) ?? []).length > 1) return fail('Not shown: the card holds one question. Ask the one thing you most need answered.');
 		state.cards.push({ kind: 'question', text: args.question.trim() });
 		return { isError: false, text: 'Shown to the learner. Your reply ends here.' };
 	}
@@ -189,7 +200,9 @@ function runTool(name: string, args: Record<string, unknown>, state: ToolState):
 		const index = typeof args.gap === 'number' ? args.gap - 1 : -1;
 		if (!state.gaps[index]) return fail('No gap has that number.');
 		const evidence = typeof args.evidence === 'string' ? squash(args.evidence) : '';
-		if (evidence.length < 8 || !state.learnerWords.some((words) => words.includes(evidence))) return fail('Not recorded: the evidence must be the learner\'s exact words from one of their messages.');
+		if (evidence.length < 8 || !state.fresh.latest.includes(evidence)) return fail('Not recorded: the evidence must be the learner\'s exact words from their latest message.');
+		if (state.fresh.tutorWords.some((words) => words.includes(evidence))) return fail('Not recorded: those are your own words repeated back. Ask a new case and wait for the idea in their words.');
+		if (state.fresh.afterExample) return fail('Not recorded: they have just followed your worked example. Ask one more new case with no steps shown, then record it.');
 		state.worked.add(index);
 		const left = state.gaps.length - state.worked.size;
 		return { isError: false, text: left === 0 ? 'Recorded. Every gap is worked: close the session.' : `Recorded. ${left} left.` };

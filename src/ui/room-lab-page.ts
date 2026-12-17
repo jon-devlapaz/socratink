@@ -105,7 +105,7 @@ async function start() {
 		setMode('threshold');
 		const returning = state.tries.length > 0;
 		show(el('p', 'gauntlet-who', returning ? 'A NEW DAY' : 'THE DOOR'),
-			el('h1', 'gauntlet-q', returning ? `The door to ${state.title} is open for a new try.` : `To enter ${state.title}, show you can ${state.goal}.`),
+			el('h1', 'gauntlet-q', returning ? `The door to ${state.title} is open for a new try.` : `To enter ${state.title}, show you can ${state.goal.charAt(0).toLowerCase()}${state.goal.slice(1)}.`),
 			el('p', 'gauntlet-small', `${state.count} written questions${state.tries.length === 1 ? ' you have not seen' : state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea and the room opens. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
 		next(button('Step up to the door', true, async () => { if (take(await call<State>({ action: 'step' }))) home(); }));
 	}
@@ -184,7 +184,7 @@ async function start() {
 			const left = last.gaps.length - worked.length;
 			setState(left === 0 ? 'Gaps worked' : 'With the tutor', 'teach');
 			gaps.replaceChildren(pips('is-help', last.gaps.length, worked.length, `${worked.length} of ${last.gaps.length} gaps worked`),
-				el('span', '', left === 0 ? `All ${last.gaps.length} gaps worked today. This does not open the door: tomorrow's test does.`
+				el('span', '', left === 0 ? `${last.gaps.length === 1 ? 'The gap is' : `All ${last.gaps.length} gaps are`} worked today. This does not open the door: tomorrow's test does.`
 					: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the door · ${worked.length} worked. Nothing here is graded.`));
 			// The last tutor turn is the active one, as in the live room: its question sits on the card (#active-turn).
 			const lastTutor = all.at(-1)?.who === 'tutor' ? all.length - 1 : -1;

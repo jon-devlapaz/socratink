@@ -43,7 +43,10 @@ function model() {
 		const said = context.messages[0].content;
 		const results = context.messages.filter((message) => message.role === 'toolResult').length;
 		if (results > 0) return { content: [{ type: 'text', text: 'Yes. You said it yourself: it is the results that count for that speaker. Call it `judge(results)`.' }] };
-		if (/Learner: .*results/s.test(said)) return { content: [{ type: 'toolCall', id: 'm', name: 'mark_gap_worked', arguments: { gap: 1, evidence: 'it looks at the results' } }] };
+		const replies = (said.match(/Learner: /g) ?? []).length;
+		// A gap is worked on a fresh answer to a plain question, not on the answer that follows the worked example.
+		if (replies >= 2) return { content: [{ type: 'toolCall', id: 'm', name: 'mark_gap_worked', arguments: { gap: 1, evidence: 'the results decide it' } }] };
+		if (replies === 1) return { content: [{ type: 'text', text: 'Right, the second.' }, { type: 'toolCall', id: 'q2', name: 'ask_question', arguments: { question: 'A promise is broken to save a life. What would that speaker look at?' } }] };
 		return { content: [{ type: 'text', text: 'You wrote "the first one". That speaker calls the act wrong whatever follows.' },
 			{ type: 'toolCall', id: 'e', name: 'show_worked_example', arguments: { title: 'Two reasons not to steal', steps: ['"It is against the rules" judges the act.', '"The owner is harmed" judges what follows.'] } },
 			{ type: 'toolCall', id: 'q', name: 'ask_question', arguments: { question: 'A doctor lies to calm a patient. Which speaker would allow it, and what do they look at?' } }] };
@@ -115,6 +118,9 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await shot('tutor-opens');
 		await fits();
 		await answer(page, 'The second, because it looks at the results for the patient.');
+		await expect(page.locator('#active-turn .turn-question')).toHaveText('What would that speaker look at?');
+		await expect(page.locator('.room-lab-gaps')).toContainText('0 worked');
+		await answer(page, 'Again the results decide it, not the rule.');
 		await expect(page.locator('#stage .turn.assistant').last()).toContainText('You said it yourself');
 		await expect(page.locator('#stage .turn.assistant').last().locator('code')).toHaveText('judge(results)');
 		await expect(page.locator('#stage .turn.assistant').last()).not.toContainText('`');
@@ -127,7 +133,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await expect(page.locator('#stage')).toContainText('Not through today.');
 		assert.equal(await page.getByRole('button', { name: 'Step up to the door' }).count(), 0);
 		await page.getByRole('button', { name: 'Back to the tutor' }).click();
-		await expect(page.locator('#stage .turn.you')).toContainText('it looks at the results');
+		await expect(page.locator('#stage .turn.you').first()).toContainText('it looks at the results');
 
 		// The next day: a new try on the other questions; showing every idea opens the room.
 		await page.goto(`${origin}/room-lab.html?day=2026-12-17`);
