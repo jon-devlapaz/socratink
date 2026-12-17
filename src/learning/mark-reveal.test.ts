@@ -37,6 +37,16 @@ test('a card cannot offer a choice that reads the same as its help buttons (#65)
 	assert.equal(v.safeParse(PresentQuestionInputSchema, { prompt: 'Which is it?', choices: ['Left', "I don't know yet"] }).success, true);
 });
 
+// Dogfood swarm on prod, 2026-12-17: a learner was shown a card whose two answers read "placeholder one" and "placeholder two".
+test('a choices card cannot carry filler answers the tutor never wrote out', () => {
+	for (const choices of [['placeholder one', 'placeholder two'], ['A real answer', 'Placeholder'], ['TBD', 'A real answer'], [{ label: 'placeholder 2' }, 'A real answer']]) {
+		const parsed = v.safeParse(PresentQuestionInputSchema, { prompt: 'Why do models use pieces of words?', choices });
+		assert.equal(parsed.success, false, JSON.stringify(choices));
+		assert.match(parsed.issues[0].message, /real answer/);
+	}
+	assert.equal(v.safeParse(PresentQuestionInputSchema, { prompt: 'What does a placeholder do?', choices: ['A placeholder holds a spot for a later value', 'It ends the loop'] }).success, true);
+});
+
 describe('markRevealRetryReason', () => {
 	for (const cardHelp of ['hint', 'unknown'] as const) {
 		it(`the learner selects ${cardHelp} on a card`, () => {

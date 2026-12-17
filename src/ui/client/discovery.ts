@@ -11,8 +11,8 @@ const libraryWithinMs = 3_000;
 /** The server's answer for the library: its curated maps (none when it is off or cannot be read), or undefined
  * when no answer came in time. The library is the same for every learner, so the page asks as its script starts,
  * beside the session (main.tsx); the answer can be read again. */
-export async function askForLibrary(): Promise<LibraryEntry[] | undefined> {
-	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin', signal: AbortSignal.timeout(libraryWithinMs) }).catch(() => undefined);
+export async function askForLibrary(withinMs = libraryWithinMs): Promise<LibraryEntry[] | undefined> {
+	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin', signal: AbortSignal.timeout(withinMs) }).catch(() => undefined);
 	if (!response) return undefined;
 	const body = response.ok ? await response.json().catch(() => undefined) as { library?: unknown } | undefined : undefined;
 	return Array.isArray(body?.library) ? body.library as LibraryEntry[] : [];
@@ -26,6 +26,19 @@ export async function fetchLibrary(asked: Promise<LibraryEntry[] | undefined> = 
 	if (library) writeBrowserStorage(appConfig.libraryStorageKey, library.length ? '1' : '');
 	if (!library?.length) showPlainHome();
 	return library ?? [];
+}
+
+/** A second ask has this long: Home already shows, so nothing waits on it. */
+const libraryAgainWithinMs = 15_000;
+
+/** When the first ask got no answer in time, asks once more and gives the library when it comes. A cold first visit
+ * answered after the 3 s limit in 10 of 29 loads, and Home then stayed without its cards until a reload (dogfood swarm
+ * on prod, 2026-12-17). An ask that was answered, even with no maps, is not asked again. */
+export async function askForLibraryAgain(first: Promise<LibraryEntry[] | undefined>, ask = () => askForLibrary(libraryAgainWithinMs)): Promise<LibraryEntry[] | undefined> {
+	if (await first) return undefined;
+	const library = await ask();
+	if (library) writeBrowserStorage(appConfig.libraryStorageKey, library.length ? '1' : '');
+	return library;
 }
 
 /** Sends the next Home to the library (map consolidation PR 6, 2026-12-11): on one card's map, so the learner

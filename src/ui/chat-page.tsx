@@ -19,7 +19,7 @@ import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { dueRooms, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
-import { fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
+import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchMapList, fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
@@ -129,12 +129,17 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		// failed map list shows Home without the desk, never a longer wait. A guest minted just now has no maps.
 		const maps = session.user.fresh ? Promise.resolve<MapListing[]>([])
 			: Promise.race([fetchMapList().catch(() => []), new Promise<MapListing[]>((done) => setTimeout(() => done([]), deskWithinMs))]);
-		void Promise.all([fetchLibrary(libraryAnswer), maps]).then(([found, listed]) => {
+		const asked = libraryAnswer ?? askForLibrary();
+		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
 			if (!active) return;
 			const inUse = listed.filter((each) => !each.archived);
 			if (inUse.length) setMapsOn(true);
 			setDeskMaps(inUse);
 			setLibrary(found);
+		});
+		// No answer in time: Home shows without its cards, and they arrive when a second ask is answered.
+		void askForLibraryAgain(asked).then((late) => {
+			if (active && late?.length) setLibrary(late);
 		});
 		return () => { active = false; };
 	}, [session, libraryAnswer]);

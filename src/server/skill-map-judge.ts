@@ -148,6 +148,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
 	// A message that left a written question open (room-help: a hint, a side question, a bare "ok") answered nothing.
 	if (submission.step?.kind === 'room-help') return { grade: 'skipped' };
+	// A message after the room ended (room-over) answers no question either.
+	if (submission.step?.kind === 'room-over') return { grade: 'skipped' };
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
