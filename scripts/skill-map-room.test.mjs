@@ -42,7 +42,7 @@ test('the room you are in is never also suggested for later', () => {
 
 test('a room suggested later, away from the learner, still says what comes first', () => {
 	assert.equal(roomLabel(later), 'Recursive step, suggested later, no answers here yet');
-	assert.match(details(plain, later).body.textContent, /Comes afterBase case and Call stack/u);
+	assert.match(details(plain, later).body.textContent, /Comes after Base case and Call stack\./u);
 });
 
 // Retro 2026-12-08: axe label-content-name-mismatch on the goal room the learner stood in. The node shows
@@ -64,7 +64,10 @@ test('room details list what is left to clear the room, each rule marked done or
 	assert.ok(row, 'the details have a To clear row');
 	assert.deepEqual([...row.querySelectorAll('li')].map((item) => [item.textContent, item.hasAttribute('data-done')]), [
 		['Right on your own, done', true], ['Recalled with no prompt, done', true], ['Right again on a later day, not yet', false]]);
-	assert.match(row.textContent, /Answers with help do not count\.$/u);
+	// The help rule shows once, where help happened (map page redesign, 2026-12-17), not under every checklist.
+	assert.ok(!/Answers with help do not count/u.test(doc.body.textContent), 'no help rule in a room with no help');
+	const helped = { ...answered.rooms.find((room) => room.id === 'base-case'), helped: true };
+	assert.match(details(answered, helped).querySelector('.skill-map-helped').textContent, /^You had help here\. Answers with help do not count\.$/u);
 	assert.ok(!/level/iu.test(doc.body.textContent), 'no level is shown');
 	assert.equal(details(plain, plain.rooms.find((room) => room.id === 'write-recursion')).getElementById('skill-map-to-clear'), null,
 		'the goal room shows no checklist until it is open');

@@ -106,6 +106,8 @@ await journey('share-room', async ({ state, newLearner, record, shot }) => {
 			await inPlace.scrollIntoViewIfNeeded();
 			await shot(tab, `${size}-4-open-room-words-in-place`);
 			const mapNoFocusCue = await controlsWithoutFocusCue(tab, '#skill-map-dialog');
+			// Every room's words sit with the map's tools, behind the head's Manage map key (map page redesign, 2026-12-17).
+			await map.locator('#skill-map-tools').click();
 			await map.locator('#skill-map-journal').click();
 			await journal.locator('.journal-entry').first().waitFor();
 			const openShare = await journal.locator('.journal-share').count();

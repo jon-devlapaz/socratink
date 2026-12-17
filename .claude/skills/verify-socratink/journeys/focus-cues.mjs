@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { controlsWithoutFocusCue, journey, send, waitForReply } from '../learner.mjs';
+import { controlsWithoutFocusCue, journey, roomBack, send, waitForReply } from '../learner.mjs';
 
 const room = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 const joins = drawMap({ goal: 'SQL joins', rooms: [room('rows', 'Rows and columns', 'Read a table'), room('keys', 'Keys', 'Say what a key names'),
@@ -106,6 +106,9 @@ await journey('focus-cues', async ({ state, newLearner, record, shot }) => {
 		await tab.locator('#skill-map-all').click();
 		await tab.locator('#maps-dialog .maps-book').first().click();
 		await check('map-from-cover', '#skill-map-dialog');
+		// A room's words link is on its back: the cover opens on the drawing (map page redesign, 2026-12-17).
+		await roomBack(tab.locator('#skill-map-dialog'));
+		await check('map-room-back', '#skill-map-dialog');
 		await tab.locator('#skill-map-words').click();
 		await check('your-words', '#journal-dialog');
 

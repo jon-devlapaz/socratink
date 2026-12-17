@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../../../../src/server/skill-map-store.ts';
-import { journey, roomState, send, waitForReply } from '../learner.mjs';
+import { journey, roomBack, roomState, send, waitForReply } from '../learner.mjs';
 
 const r = (id, title, canDo, goal) => ({ id, title, canDo, ...(goal && { goal }) });
 const drawn = drawMap({ goal: 'Explain the seasons', rooms: [
@@ -52,14 +52,15 @@ await journey('check-due', async ({ state, newLearner, record, shot }) => {
 		// Before any tap, the map opens on the first due room, and due rooms carry their own mark (critique 2026-12-06).
 		await shot(tab, `${size}-opened`);
 		const opened = await roomState(dialog);
-		const openedOn = await dialog.locator('.skill-map-details h3').textContent();
 		const dueNodes = await dialog.locator('.skill-map-room[data-due]').evaluateAll((rooms) => rooms.map((room) => room.textContent));
+		await roomBack(dialog);
+		const openedOn = await dialog.locator('.skill-map-details h3').textContent();
 		const pick = async (name, label) => {
-			await dialog.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+			await roomBack(dialog, name);
 			await tab.waitForTimeout(300);
-			await dialog.locator('.skill-map-details').scrollIntoViewIfNeeded();
 			await shot(tab, `${size}-${label}`);
-			return { state: await roomState(dialog), next: await dialog.locator('#skill-map-next-check').textContent(),
+			const next = dialog.locator('#skill-map-next-check');
+			return { state: await roomState(dialog), next: await next.count() ? await next.textContent() : null,
 				button: await dialog.locator('#skill-map-practice').textContent().catch(() => null) };
 		};
 		const opposite = await pick('Opposite seasons', 'due');
@@ -74,6 +75,7 @@ await journey('check-due', async ({ state, newLearner, record, shot }) => {
 		assert.equal(opposite.button, 'Check this room');
 		assert.match(distance.next, /, without help$/);
 		assert.match(angle.next, /, without help$/);
-		assert.equal(opposite.next, 'Now, without help');
+		// A due room says so once, on its band; its back gives no Next check line (map page redesign, 2026-12-17).
+		assert.equal(opposite.next, null);
 	}
 });

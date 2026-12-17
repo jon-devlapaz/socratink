@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { journey, roomState, waitForReply } from '../learner.mjs';
+import { journey, roomBack, roomState, waitForReply } from '../learner.mjs';
 
 // The loop runs on one library map, named by LOOP_MAP (default: the pilot map). Per map: the words on its Home card, a
 // right first placement answer (the scripted grader grades by length), and answers for the room placement leaves the
@@ -88,7 +88,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	const dialog = tab.locator('#skill-map-dialog');
 	const roomDetails = async () => {
 		await dialog.locator('.skill-map-graph').waitFor();
-		await dialog.locator('.skill-map-graph button', { hasText: new RegExp(`^${escaped(room.title)}`) }).first().click();
+		await roomBack(dialog, room.title);
 		await tab.waitForTimeout(300);
 		// A room with no answer of its own yet shows no Answers or Next check row.
 		const row = async (id) => { const found = dialog.locator(id); return await found.count() ? squash(await found.textContent()) : null; };
@@ -107,7 +107,8 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 		throw new Error(`${label}: the map page never showed it. Last seen: ${JSON.stringify(seen)}`);
 	};
 	const yourWords = async () => {
-		await dialog.locator('#skill-map-journal').scrollIntoViewIfNeeded();
+		// Your words sits with the map's tools, behind the head's Manage map key (map page redesign, 2026-12-17).
+		if (await dialog.locator('#skill-map-tools').getAttribute('aria-expanded') !== 'true') await dialog.locator('#skill-map-tools').click();
 		await dialog.locator('#skill-map-journal').click();
 		const journal = tab.locator('#journal-dialog');
 		await journal.waitFor();
