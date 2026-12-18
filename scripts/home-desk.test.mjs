@@ -83,7 +83,7 @@ test('a room whose check is still to come: the card says when it opens, and the 
 	const next = { id: 'a', title: 'Recursive step', canDo: 'Shrink a problem', here: true, checkAt };
 	const document = render([map('Recursion', { next, nextCheckAt: checkAt })]);
 	assert.equal(document.querySelector('h1').textContent, 'Pick up where you left off');
-	assert.equal(document.querySelector('.home-desk-check').textContent, 'Check from memory tomorrow at 8 PM.');
+	assert.equal(document.querySelector('.home-desk-check').textContent, 'Check from memory tomorrow at 8\u00a0PM.');
 	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
 	assert.doesNotMatch(document.querySelector('.home-desk-action').textContent, /Continue/);
 	assert.equal(document.querySelector('.home-desk-hint').textContent, 'Answering in practice before then can move it.');

@@ -88,6 +88,7 @@
 	margin: 0.5rem 0 0;
 	color: var(--muted);
 	font-size: calc(0.875rem * var(--type-scale, 1));
+	text-wrap: balance;
 }
 
 .home-desk-cover {

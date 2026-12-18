@@ -1,4 +1,7 @@
+import { useContext } from 'react';
 import { Button } from '@/components/ui/button';
+import { checkTimeWords } from '../learning/skill-map-view.ts';
+import { RoomCheck } from './turn-view.tsx';
 import { goalLine } from '../learning/placement-view.ts';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
 
@@ -14,6 +17,9 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 	/** The server did not answer: the question cannot show, so say so and offer to ask again. */
 	failed?: boolean; onRetry?: () => void;
 }) {
+	// Back before this room's own check opens ("Practice now"): say it is practice, and when the check is (prod dogfood, 2026-12-18).
+	const roomCheck = useContext(RoomCheck);
+	const practiceAt = roomCheck?.title === room.roomTitle && Date.parse(roomCheck.at) > Date.now() ? roomCheck.at : undefined;
 	// A due room asks the question Home showed (due-check.ts). One stored before that asks the learner to start it.
 	const body = opening?.move === 'due' ? <>
 		<p className="room-opening-room">{room.roomTitle}</p>
@@ -42,7 +48,11 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 		{opening && <p className="room-opening-question" id={earlier ? undefined : 'room-opening-question'}>{opening.question}</p>}
 		{/* The map marks an answer under the lesson or reading as help (room-start.ts). The room says so before the
 			answer: the learner was told only on the map, afterwards (phone dogfood, 2026-12-17). */}
-		{!earlier && (opening?.lesson || opening?.reading) && (
+		{/* "With help" only when a lesson or reading shows: a bare question can count as unaided (audit thread). */}
+		{!earlier && opening && practiceAt ? (opening.lesson || opening.reading
+			? <p className="room-opening-hint"><span className="room-opening-help">Practice, with help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Your check from memory opens {checkTimeWords(practiceAt, Date.now())}, on Home.</p>
+			: <p className="room-opening-hint">Before your check. Your check from memory opens {checkTimeWords(practiceAt, Date.now())}, on Home. Answering now can move it.</p>
+		) : !earlier && (opening?.lesson || opening?.reading) && (
 			<p className="room-opening-hint"><span className="room-opening-help">With help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Later, try from memory.</p>
 		)}
 		{!opening && failed && !earlier && <p className="room-opening-failed" role="alert">

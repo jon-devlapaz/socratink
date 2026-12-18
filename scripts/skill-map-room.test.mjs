@@ -175,6 +175,31 @@ test('a room that opens on its lesson or reading says that answers after it coun
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { earlier: true }), undefined, 'not again once it is an earlier step');
 });
 
+// Prod dogfood, 2026-12-18: "Practice now" on Home reopened the finished room on the same lesson and question, saying
+// only "Later, try from memory", and nothing said it was practice or when the check opens. A room whose own check is
+// still ahead says so under the question; another room's time never shows.
+test('a room opened for practice before its check says it is practice and when the check opens', async () => {
+	const { RoomOpening } = await import('../src/ui/room-opening.tsx');
+	const { RoomCheck } = await import('../src/ui/turn-view.tsx');
+	const { checkTimeWords } = await import('../src/learning/skill-map-view.ts');
+	const room = { roomTitle: 'Call stack', canDo: 'Trace the calls a recursion makes' };
+	const at = new Date(Date.now() + 26 * 3_600_000).toISOString();
+	const hint = (opening, check, props = {}) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
+		createElement(RoomOpening, { room, opening, ...props })))).window.document.querySelector('.room-opening-hint')?.textContent;
+	const question = 'What does f(2) print, and why?';
+	const check = { title: 'Call stack', at, guest: false };
+	const when = checkTimeWords(at, Date.now());
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check),
+		`Practice, with help. You just saw the lesson. Your check from memory opens ${when}, on Home.`);
+	// No lesson on screen: say only what is always true (audit thread, 2026-12-18: an answer here can count as unaided).
+	assert.equal(hint({ ...room, move: 'ask', question }, check), `Before your check. Your check from memory opens ${when}, on Home. Answering now can move it.`);
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, title: 'Base case' }),
+		'With help. You just saw the lesson. Later, try from memory.', 'another room\'s check is not this room\'s');
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, at: new Date(Date.now() - 60_000).toISOString() }),
+		'With help. You just saw the lesson. Later, try from memory.', 'a check already open is not ahead');
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check, { earlier: true }), undefined);
+});
+
 // Onboarding, 2026-12-18 (Astra, run in code): before a room's check opens, "Practice this room" reads like the next step
 // and a helped answer there moves the check. The key says it is practice, with the check's own time beside it.
 test('before a room\'s check opens, its key is practice and says when the check is', async () => {

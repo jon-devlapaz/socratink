@@ -338,7 +338,8 @@ export function checkTimeWords(at: string, now: number): string {
 	const time = then.toLocaleTimeString('en-US', then.getMinutes() ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });
 	const day = days <= 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7
 		? then.toLocaleDateString('en-US', { weekday: 'long' }) : then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-	return `${day} at ${time}`;
+	// A no-break space keeps "3:23 PM" on one line (prod dogfood, 2026-12-18).
+	return `${day} at ${time.replace(/\s(?=[AP]M$)/u, '\u00a0')}`;
 }
 
 function calendarDay(date: Date): number {
