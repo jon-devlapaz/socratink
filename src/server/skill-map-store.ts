@@ -68,7 +68,7 @@ const visitModes: readonly string[] = ['study', 'practice', 'due'];
 const parseMode = (mode: string | null | undefined): VisitMode | undefined => mode && visitModes.includes(mode) ? mode as VisitMode : undefined;
 
 /** A conversation started on a map at a room: Start with, Practice, or one of Home's keys. */
-type MapLink = RoomStart & { conversationId: string };
+type MapLink = RoomStart & { conversationId: string; mode?: VisitMode };
 
 const mapListLimit = 50;
 
@@ -136,7 +136,7 @@ VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING 1`,
 	linkMode: `SELECT mode FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	mapHome: `SELECT map_conversation_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	linkedRoom: `SELECT room_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
-	links: `SELECT conversation_id, room_id, created_at FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
+	links: `SELECT conversation_id, room_id, created_at, mode FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY created_at, conversation_id`,
 	homes: `SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps WHERE owner_user_id = ANY($1::text[])
 GROUP BY conversation_id`,
@@ -331,7 +331,7 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 		},
 		async mapLinks(mapConversationId, ownerIds) {
 			if (ownerIds.length === 0) return [];
-			return database.prepare(`SELECT conversation_id, room_id, created_at FROM socratink_map_links
+			return database.prepare(`SELECT conversation_id, room_id, created_at, mode FROM socratink_map_links
 				WHERE map_conversation_id = ? AND owner_user_id IN (${owners(ownerIds)}) ORDER BY created_at, conversation_id`)
 				.all(mapConversationId, ...ownerIds).map((row) => parseLink(row as LinkRow));
 		},
@@ -382,10 +382,11 @@ export function wholeMapHere(home: string, checks: readonly Check[], links: read
 
 type Home = { conversation_id: string; drawn_at: string };
 
-type LinkRow = { conversation_id: string; room_id: string; created_at: string };
+type LinkRow = { conversation_id: string; room_id: string; created_at: string; mode?: string | null };
 
 function parseLink(row: LinkRow): MapLink {
-	return { conversationId: row.conversation_id, roomId: row.room_id, at: row.created_at };
+	const mode = parseMode(row.mode);
+	return { conversationId: row.conversation_id, roomId: row.room_id, at: row.created_at, ...(mode ? { mode } : {}) };
 }
 
 async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: readonly string[], now: number): Promise<MapListing[]> {
