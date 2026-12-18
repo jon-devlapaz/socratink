@@ -108,21 +108,54 @@ const SOLVE = 'You are a learner who has read only this lesson. Answer the quest
 	+ 'still give your best answer. Return {id, answer, missing}.';
 const ACCURACY = 'Check each key idea of a written question for a learner. Flag only real faults: an idea that is false or '
 	+ 'disputed, an idea that does not answer this question, or a question with more than one fair answer that the key would '
-	+ 'mark partly right. Return {id, faults: [{kind: "false"|"off-question"|"other-fair-answer", detail}]}, empty faults when clean.';
+	+ 'mark partly right. Return {id, checked: one sentence on what you checked for this task, faults: [{kind: "false"|"off-question"|"other-fair-answer", detail}]}, empty faults when clean.';
 
-/** Model flags from answered tasks. A solve answer is judged against the key in a second pass ("present" per key idea). */
-export function modelFlags(answers) {
+/** Judge tasks for the solve role: each lesson-only answer against its key, so the judge sees the key but never wrote the answer. */
+export function judgeTasks(curated, solved) {
+	const keys = new Map(curated.rooms.flatMap((room) => room.checks.map((check, index) => [`${room.room}/Q${index + 1}`, check])));
+	return { instructions: JUDGE, tasks: solved.map((row) => ({ id: row.id, prompt: keys.get(row.id).prompt, learnerAnswer: row.answer, keyIdeas: keys.get(row.id).keyIdeas })) };
+}
+
+const JUDGE = 'For each task, mark every key idea present or absent in the learner answer. Present means the answer states the idea '
+	+ 'or a clear equivalent; a vaguer or partial version is absent. Return {id, marks: [{keyIdea, present: "yes"|"no", reason}]} '
+	+ 'with a one-sentence reason per mark.';
+
+/** Fails unless rows answer every task id once and each row passes `valid`; a broken model run must never read as clean. */
+function complete(role, rows, tasks, valid) {
+	if (!Array.isArray(rows)) throw new Error(`${role}: no answers`);
+	const want = tasks.map((task) => task.id);
+	const seen = new Map(rows.map((row) => [row?.id, row]));
+	const bad = want.filter((id) => !seen.has(id) || !valid(seen.get(id)));
+	if (bad.length || rows.length !== want.length) throw new Error(`${role}: missing, extra or invalid answers: ${bad.slice(0, 5).join(', ') || 'extra rows'}`);
+}
+const said = (text) => typeof text === 'string' && text.trim().length > 0;
+
+/**
+ * Model flags from answered tasks. "asked" must hold two complete blind passes; either pass saying "no" flags the question.
+ * solveJudged and accuracy are optional, but when given they must cover every task of their role.
+ */
+export function modelFlags(answers, pack) {
 	const flags = new Map();
 	const add = (id, flag) => flags.set(id, [...(flags.get(id) ?? []), flag]);
-	for (const row of answers.asked ?? []) {
-		if (row.asked === 'no') add(row.id.replace(/\/K\d+$/u, ''), { rule: 'key-not-asked', detail: `${row.id}: ${row.reason}` });
+	if (!Array.isArray(answers.asked)) throw new Error('asked: no answers');
+	if (answers.asked.length !== 2) throw new Error('asked: needs two passes');
+	answers.asked.forEach((pass, at) => {
+		complete(`asked pass ${at + 1}`, pass, pack.asked.tasks, (row) => ['yes', 'no'].includes(row.asked) && said(row.reason));
+		for (const row of pass) {
+			if (row.asked === 'no') add(row.id.replace(/\/K\d+$/u, ''), { rule: 'key-not-asked', detail: `pass ${at + 1} ${row.id}: ${row.reason}` });
+		}
+	});
+	if (answers.solveJudged) {
+		complete('solveJudged', answers.solveJudged, pack.solve.tasks, (row) => Array.isArray(row.marks) && row.marks.length > 0
+			&& row.marks.every((mark) => ['yes', 'no'].includes(mark.present) && said(mark.reason)));
+		for (const row of answers.solveJudged) {
+			const missed = row.marks.filter((mark) => mark.present !== 'yes');
+			if (missed.length) add(row.id, { rule: 'lesson-solver-misses', detail: missed.map((mark) => mark.keyIdea).join(' | ') });
+		}
 	}
-	for (const row of answers.solveJudged ?? []) {
-		const missed = row.marks.filter((mark) => mark.present !== 'yes');
-		if (missed.length) add(row.id, { rule: 'lesson-solver-misses', detail: missed.map((mark) => mark.keyIdea).join(' | ') });
-	}
-	for (const row of answers.accuracy ?? []) {
-		for (const fault of row.faults) add(row.id, { rule: `key-${fault.kind}`, detail: fault.detail });
+	if (answers.accuracy) {
+		complete('accuracy', answers.accuracy, pack.accuracy.tasks, (row) => said(row.checked) && Array.isArray(row.faults));
+		for (const row of answers.accuracy) for (const fault of row.faults) add(row.id, { rule: `key-${fault.kind}`, detail: fault.detail });
 	}
 	return flags;
 }
@@ -151,7 +184,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	if (option('--pack')) writeFileSync(option('--pack'), `${JSON.stringify(taskPack(curated), null, '\t')}\n`);
 	const results = checkMap(curated);
 	if (option('--answers')) {
-		const extra = modelFlags(JSON.parse(readFileSync(option('--answers'), 'utf8')));
+		const extra = modelFlags(JSON.parse(readFileSync(option('--answers'), 'utf8')), taskPack(curated));
 		for (const row of results) row.flags.push(...(extra.get(row.id) ?? []));
 	}
 	if (option('--out')) writeFileSync(option('--out'), `${JSON.stringify(results, null, '\t')}\n`);

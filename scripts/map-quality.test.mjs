@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { askCount, checkMap, modelFlags, score, taskPack } from './map-quality.mjs';
+import { askCount, checkMap, judgeTasks, modelFlags, score, taskPack } from './map-quality.mjs';
 
 // Failure cases come from PR 551 (8cfd779): 22 written questions whose answer key wanted more than the prompt asked.
 const room = (id, lesson, checks) => ({ room: id, lesson, checks });
@@ -49,16 +49,34 @@ test('the model pack keeps each role blind: the solver never sees the key, the a
 	assert.deepEqual(Object.keys(pack.solve.tasks[0]).sort(), ['id', 'lesson', 'prompt']);
 	assert.deepEqual(Object.keys(pack.asked.tasks[0]).sort(), ['id', 'keyIdea', 'prompt']);
 	assert.deepEqual(pack.asked.tasks.map((task) => task.id), ['r/Q1/K1', 'r/Q1/K2']);
+	const judge = judgeTasks(map([room('r', 'A lesson.', [{ prompt: 'Why?', keyIdeas: ['one', 'two'] }])]), [{ id: 'r/Q1', answer: 'Because.' }]);
+	assert.deepEqual(judge.tasks, [{ id: 'r/Q1', prompt: 'Why?', learnerAnswer: 'Because.', keyIdeas: ['one', 'two'] }]);
 });
 
 test('model answers become flags on their question, and score counts catches and false alarms', () => {
+	const pack = taskPack(map([room('r', 'A lesson.', [{ prompt: 'A?', keyIdeas: ['a'] }, { prompt: 'B?', keyIdeas: ['x'] }, { prompt: 'C?', keyIdeas: ['c'] }])]));
+	const pass = [{ id: 'r/Q1/K1', asked: 'no', reason: 'not asked' }, { id: 'r/Q2/K1', asked: 'yes', reason: 'asked' }, { id: 'r/Q3/K1', asked: 'yes', reason: 'asked' }];
+	const marks = (present) => [{ keyIdea: 'k', present, reason: 'r' }];
 	const flags = modelFlags({
-		asked: [{ id: 'r/Q1/K2', asked: 'no', reason: 'not asked' }, { id: 'r/Q2/K1', asked: 'yes', reason: 'asked' }],
-		solveJudged: [{ id: 'r/Q2', marks: [{ keyIdea: 'x', present: 'no' }] }],
-		accuracy: [{ id: 'r/Q3', faults: [{ kind: 'false', detail: 'wrong' }] }],
-	});
+		asked: [pass, pass],
+		solveJudged: [{ id: 'r/Q1', marks: marks('yes') }, { id: 'r/Q2', marks: marks('no') }, { id: 'r/Q3', marks: marks('yes') }],
+		accuracy: [{ id: 'r/Q1', checked: 'c', faults: [] }, { id: 'r/Q2', checked: 'c', faults: [] }, { id: 'r/Q3', checked: 'c', faults: [{ kind: 'false', detail: 'wrong' }] }],
+	}, pack);
 	assert.deepEqual([...flags.keys()].sort(), ['r/Q1', 'r/Q2', 'r/Q3']);
 	const results = [{ id: 'r/Q1', flags: flags.get('r/Q1') }, { id: 'r/Q2', flags: flags.get('r/Q2') }, { id: 'r/Q4', flags: [] }];
 	const any = score(results, ['r/Q1', 'r/Q4']).find((line) => line.rule === 'any');
 	assert.deepEqual(any, { rule: 'any', flagged: 2, caught: 1, falseAlarms: 1, of: 2 });
+});
+
+// Astra's review (2026-12-18): empty or partial model answers came back as zero flags, so a broken run read as clean.
+test('model answers must cover every task of the pack, in two "asked" passes, or the read fails', () => {
+	const pack = taskPack(map([room('r', '', [{ prompt: 'Why?', keyIdeas: ['one', 'two'] }])]));
+	const pass = [{ id: 'r/Q1/K1', asked: 'yes', reason: 'needed' }, { id: 'r/Q1/K2', asked: 'yes', reason: 'needed' }];
+	assert.throws(() => modelFlags({}, pack), /asked/u);
+	assert.throws(() => modelFlags({ asked: [pass] }, pack), /two passes/u);
+	assert.throws(() => modelFlags({ asked: [pass, pass.slice(1)] }, pack), /r\/Q1\/K1/u);
+	assert.throws(() => modelFlags({ asked: [pass, [pass[0], { ...pass[1], asked: 'maybe' }]] }, pack), /r\/Q1\/K2/u);
+	assert.equal(modelFlags({ asked: [pass, pass] }, pack).size, 0);
+	const flags = modelFlags({ asked: [pass, [pass[0], { id: 'r/Q1/K2', asked: 'no', reason: 'not asked' }]] }, pack);
+	assert.deepEqual([...flags.keys()], ['r/Q1'], 'either pass saying "not asked" flags the question');
 });
