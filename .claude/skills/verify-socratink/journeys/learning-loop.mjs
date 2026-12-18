@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { journey, roomBack, roomState, waitForReply } from '../learner.mjs';
+import { holdStream, journey, roomBack, roomState, waitForReply } from '../learner.mjs';
 
 // The loop runs on one library map, named by LOOP_MAP (default: the pilot map). Per map: the words on its Home card, a
 // right first placement answer (the scripted grader grades by length), and answers for the room placement leaves the
@@ -196,18 +196,18 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 
 	// Written question 2, the last of the sitting (the room's last question is held back for a later day): its grade call
 	// fails once and the judge makes it again, and the page reloads while the reply streams. The ungraded answer before it is caught up.
-	// Grading runs after the reply, and failGrades sets the count, it does not add to it. So wait until both scripted
-	// failures of answer 1 are spent, or a slow run drops one and counts 2 of 3 (CI run 50320076279).
+	// Grading runs after the reply, so wait until both scripted failures of answer 1 are spent: the next failure is then
+	// answer 2's own, not a third one for answer 1 (CI run 50320076279, when failGrades still set the count).
 	for (let wait = 0; (await model.calls()).failedGrades - startCalls.failedGrades < 2; wait += 1) {
 		assert.ok(wait < 150, 'both grade calls for the first answer failed as scripted');
 		await tab.waitForTimeout(200);
 	}
 	const callsBefore = (await model.calls()).calls;
 	await model.failGrades(1);
-	await model.hold();
-	await tab.locator('#message').fill(answers[1]);
-	await sendKey().click();
-	await tab.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
+	await holdStream(tab, model, async () => {
+		await tab.locator('#message').fill(answers[1]);
+		await sendKey().click();
+	});
 	await tab.reload();
 	await tab.locator('#message').waitFor();
 	await model.release();

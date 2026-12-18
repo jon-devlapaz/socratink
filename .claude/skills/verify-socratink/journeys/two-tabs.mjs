@@ -6,10 +6,9 @@
 // Part 2: tab 1 loses its reply stream, its reply finishes unseen, and tab 2 starts the next
 //         turn. When streams come back, tab 1 settles on its own reply and never shows tab 2's.
 import assert from 'node:assert/strict';
-import { journey, send, view, waitForReply } from '../learner.mjs';
+import { holdStream, journey, send, view, waitForReply } from '../learner.mjs';
 
 const chatPost = (r) => r.request().method() === 'POST' && /\/api\/agents\/chat\/[^/]+$/.test(new URL(r.url()).pathname);
-const liveText = (tab) => tab.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
 
 await journey('two-tabs', async ({ learner, model, network, record, shot }) => {
 	if (!model) throw new Error('two-tabs needs the scripted provider to hold a reply mid-stream.');
@@ -20,9 +19,7 @@ await journey('two-tabs', async ({ learner, model, network, record, shot }) => {
 	assert.ok((await view(second)).activeTurn.includes('Why do tides happen?'), 'tab 2 opens the same conversation');
 
 	// Part 1: one pending reply per conversation.
-	await model.hold();
-	await send(first, 'Because of the moon?');
-	await liveText(first);
+	await holdStream(first, model, () => send(first, 'Because of the moon?'));
 	const refused = second.waitForResponse(chatPost);
 	await send(second, 'A question from tab 2');
 	const status = (await refused).status();
@@ -50,9 +47,7 @@ await journey('two-tabs', async ({ learner, model, network, record, shot }) => {
 	// Part 2: a reconnect replay that carries another tab's turn.
 	await first.reload();
 	await first.locator('#message[placeholder]:enabled').waitFor();
-	await model.hold();
-	await send(first, 'Tab one follow up');
-	await liveText(first);
+	await holdStream(first, model, () => send(first, 'Tab one follow up'));
 	network.dropStreams();
 	await model.release();
 	await first.waitForTimeout(1_500);
