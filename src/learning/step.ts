@@ -166,6 +166,18 @@ const lastQuestion = 'That was the last written question of this room for today.
 /** The same words in any quote marks, emphasis or spacing. */
 const loosely = (words: string) => new RegExp((words.match(/[\p{L}\p{N}]+/gu) ?? []).join('[^\\p{L}\\p{N}]+'), 'iu');
 
+/** Where the tutor's own copy of the written question starts in its reply, or -1. The copy may hold the question's
+ * sentences in another order (prod practice walk, 2026-12-18: "Next question:" and the two sentences swapped, so the
+ * learner read the question twice). One sentence alone is not a copy: feedback may quote it. */
+function ownCopy(text: string, ending: string): number {
+	const whole = text.search(loosely(ending));
+	if (whole >= 0) return whole;
+	const sentences = ending.match(/[^.?!]+[.?!]+/gu)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
+	if (sentences.length < 2) return -1;
+	const starts = sentences.map((sentence) => text.search(loosely(sentence)));
+	return starts.some((start) => start < 0) ? -1 : Math.min(...starts);
+}
+
 /** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
  * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
  * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it. */
@@ -173,8 +185,9 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	if (step?.kind === 'room-over') return withPracticeLabel(text, card);
 	const ending = writtenEnding(step);
 	if (!text.trim() || !ending) return text;
-	const own = text.search(loosely(ending));
-	const feedback = (own < 0 ? text : text.slice(0, own)).replace(/[\s*_"“>]+$/u, '');
+	const own = ownCopy(text, ending);
+	// A label the tutor put over its copy ("Next question:") goes with the copy.
+	const feedback = (own < 0 ? text : text.slice(0, own).replace(/\n[^\n.?!]{0,40}:[\s*_"“>]*$/u, '')).replace(/[\s*_"“>]+$/u, '');
 	// After help on a later check the learner may still answer, and is told what that answer is worth.
 	const shown = step?.kind === 'room-help' && step.due ? `${laterHelpLine}\n\n${ending}` : ending;
 	return feedback ? `${feedback}\n\n${shown}` : shown;

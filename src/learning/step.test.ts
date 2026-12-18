@@ -139,6 +139,18 @@ describe('withWrittenEnding', () => {
 		assert.equal(withWrittenEnding(`Yes, that holds.\n\n**${typed}**\n\nI've recorded that explanation.`, asking), `Yes, that holds.\n\n${next.question}`);
 	});
 
+	it('shows the question once when the tutor wrote its sentences in another order under a label of its own', () => {
+		// Prod practice walk, 2026-12-18: the reply ended "Next question:" and the question with its two sentences swapped.
+		const counting = { question: 'How would you count the items in a list recursively? Say what the smaller problem is and how you use its answer.', keyIdeas: ['count the rest'] };
+		const step: Step = { kind: 'room-next', roomTitle: 'Recursive step', open, next: counting };
+		const reply = 'Yes, that holds. You didn\'t mention a stopping point, but the question didn\'t ask for one.\n\nNext question:\n\n'
+			+ 'Say what the smaller problem is and how you use its answer. How would you count the items in a list recursively?';
+		assert.equal(withWrittenEnding(reply, step),
+			`Yes, that holds. You didn't mention a stopping point, but the question didn't ask for one.\n\n${counting.question}`);
+		const partly = 'Close. Say what the smaller problem is and how you use its answer, as you did for the string.';
+		assert.equal(withWrittenEnding(partly, step), `${partly}\n\n${counting.question}`, 'feedback that quotes one sentence of the question is kept whole');
+	});
+
 	it('ends the room in fixed words after the last written question', () => {
 		assert.equal(withWrittenEnding('Not quite: a token is a piece.', last), 'Not quite: a token is a piece.\n\nThat was the last written question. I\'m still here. Ask me about this room. Your replies here won\'t be graded.');
 	});
