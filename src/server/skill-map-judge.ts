@@ -35,7 +35,7 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
  * waiting means the trigger never fired, as when the tutor's map looks different from what code expects. */
-export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' };
+export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' | 'practice' };
 
 /** A dogfood run on the hosted tutor went 13 turns without the tutor showing its map, so the learner
  * never got one. A diagnostic is usually three to five questions, so after this many learner replies
@@ -101,6 +101,16 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const linked = home !== conversationId;
 	if (options.catchUp && !linked) return {};
 	const previousMap = await store.latestMap(home, mapOwners(owner, home));
+	// Practice never changes the schedule, the level or the credit (Jon, 2026-12-18). The visit's mode was stored when
+	// it opened, so a late grade or a catch-up pass decides the same. The tutor's reply is the feedback; no grade call
+	// is made and no check is stored. The reply is help for the room's next check, as after a room ended.
+	if (linked && await store.linkMode(conversationId, [owner]) === 'practice') {
+		const library = options.roomLab && !options.catchUp && previousMap ? curatedForMap(previousMap) : undefined;
+		const roomId = library && await store.linkedRoom(conversationId, [owner]);
+		const reply = replyTo(submissionId);
+		if (library && roomId && (reply?.text.trim() || revealed(reply))) await noteRoomTalk(options.roomLab!, owner, library.id, roomId, submission.text, now);
+		return { grade: 'practice' };
+	}
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
 	// checks. A catch-up pass comes later than the reply, so it must not move the time of that help.
 	if (submission.step?.kind === 'room-over') {

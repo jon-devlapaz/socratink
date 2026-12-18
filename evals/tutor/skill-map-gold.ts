@@ -177,7 +177,7 @@ function snapshotThrough(conversation: GoldConversation, ordinal: number): Snaps
 }
 
 /** `error` is a call that failed twice, with the provider's reason; the turn is not graded. */
-type Judgment = { outcome: 'recorded' | 'skipped' | 'failed' | 'unasked' | 'error'; check?: Check; error?: string };
+type Judgment = { outcome: 'recorded' | 'skipped' | 'failed' | 'unasked' | 'error' | 'practice'; check?: Check; error?: string };
 
 /** The grader route allows 5 calls a minute (the provider's 429 says so), and a run starts every
  * pass at once. Calls start at least this far apart, so a run stays under the limit. */

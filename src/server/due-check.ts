@@ -12,6 +12,8 @@ export async function dueCheckStep(store: SkillMapStore, conversationId: string,
 	if (!owner) return undefined;
 	const roomId = await store.linkedRoom(conversationId, [owner]);
 	if (!roomId) return undefined;
+	// A visit that opened as practice stays practice after the room's check time passes: the check is its own visit.
+	if (await store.linkMode(conversationId, [owner]) === 'practice') return undefined;
 	const home = await store.mapHome(conversationId, [owner]);
 	const map = await store.latestMap(home, mapOwners(owner, home));
 	if (!map) return undefined;
