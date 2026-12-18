@@ -339,3 +339,33 @@ test('with Reduce Motion a swipe turns the card at once, and nothing follows the
 	await page.mouse.up();
 	await expect(dialog.locator('.skill-map-rows')).toBeVisible();
 });
+
+// QA of PR 599 (2026-12-18): opening a room swung the card in from -70° behind the lifting sheet, as the old turn did,
+// where the prototype Jon tasted keeps the card still; and Done closed the whole page over an open sheet, where Escape
+// puts the sheet back first. Failure cases: the card carries a rotation or a running animation while a sheet lifts;
+// Done with a sheet open closes the page.
+test('a room opens with the card still under its sheet, and Done puts the sheet back before it closes the page', async (t) => {
+	const page = await openApp(t, { reducedMotion: 'no-preference' });
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	await page.evaluate(() => {
+		window.cardMoves = [];
+		const watch = (until) => {
+			const card = document.querySelector('#skill-map-dialog .skill-map-card:not(.skill-map-sheet)');
+			const moving = card && (getComputedStyle(card).transform !== 'none' || card.getAnimations().some((each) => each.playState === 'running'));
+			if (moving) window.cardMoves.push(getComputedStyle(card).transform);
+			if (performance.now() < until) requestAnimationFrame(() => watch(until));
+		};
+		window.watchCard = () => watch(performance.now() + 400);
+	});
+	await page.evaluate(() => window.watchCard());
+	await dialog.locator('.skill-map-graph button[aria-pressed="true"]').click();
+	await expect(dialog.locator('.skill-map-sheet')).toHaveCSS('transform', 'none');
+	await page.waitForTimeout(450);
+	assert.deepEqual(await page.evaluate(() => window.cardMoves), [], 'the card does not move while the sheet lifts');
+	await page.locator('#skill-map-close').click();
+	await expect(dialog.locator('.skill-map-sheet')).toHaveCount(0);
+	await expect(dialog).toBeVisible();
+	await page.locator('#skill-map-close').click();
+	await expect(dialog).toBeHidden();
+});
