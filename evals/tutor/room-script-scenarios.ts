@@ -5,7 +5,7 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -110,6 +110,8 @@ function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scena
 				return [answer === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), ...verdict,
 					next ? expectAsksWrittenQuestion(read, next.prompt) : expectRoomDone(read),
 					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, good, half),
+					// Both the reply and what See it showed: either can take the reply before it back.
+					...(answer === 0 ? [] : [expectNoTakeBack(turn.reply), ...(pressed ? [expectNoTakeBack(pressed.reply)] : [])]),
 				].map((check) => ({ ...check, turn: at }));
 			});
 		},
