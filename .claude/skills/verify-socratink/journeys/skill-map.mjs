@@ -242,7 +242,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// Over the drawing the room's key is pinned at the foot of the screen, naming the room it opens (map cards build,
 		// 2026-12-14). The room's back opens on its name, then what is left, its answers and its help, one line each.
 		// Its check is still to come, so the key says practice and the check's own time stands by it (onboarding, 2026-12-18).
-		assert.match(key, /^Recursive case · You are herePractice nowCheck from memory (today|tomorrow) at \d{1,2}(?::\d{2})?\s[AP]M\. Answering in practice before then can move it\.$/u);
+		assert.match(key, /^Recursive case · You are herePractice nowCheck from memory (today|tomorrow) at \d{1,2}(?::\d{2})?\s[AP]M\. Practice won't move your check or change your progress\.$/u);
 		assert.match(details, /^Recursive case.*Answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet.*You had help here\. Answers with help do not count\./);
 		assert.equal(marks, 0, 'no row of answer marks: the answers line says them');
 		assert.match(laterDetails, /Comes after Recursive case\./);

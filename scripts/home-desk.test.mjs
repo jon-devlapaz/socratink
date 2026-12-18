@@ -86,7 +86,7 @@ test('a room whose check is still to come: the card says when it opens, and the 
 	assert.equal(document.querySelector('.home-desk-check').textContent, 'Check from memory tomorrow at 8\u00a0PM.');
 	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
 	assert.doesNotMatch(document.querySelector('.home-desk-action').textContent, /Continue/);
-	assert.equal(document.querySelector('.home-desk-hint').textContent, 'Answering in practice before then can move it.');
+	assert.equal(document.querySelector('.home-desk-hint').textContent, 'Practice won\'t move your check or change your progress.');
 	const unchecked = render([map('Recursion', { next: { id: 'a', title: 'Call stack', canDo: 'Trace the calls' } })]);
 	assert.equal(unchecked.querySelector('.home-desk-check'), null, 'no schedule, no time');
 	assert.match(unchecked.querySelector('.home-desk-action').textContent, /Continue/, 'unfinished work still continues');

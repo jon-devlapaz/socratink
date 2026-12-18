@@ -190,9 +190,12 @@ test('a room opened for practice before its check says it is practice and when t
 	const check = { title: 'Call stack', at, guest: false };
 	const when = checkTimeWords(at, Date.now());
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check),
-		`Practice, with help. You just saw the lesson. Your check from memory opens ${when}, on Home.`);
+		`Practice, with help. You just saw the lesson. Your check from memory still opens ${when}, on Home.`);
 	// No lesson on screen: say only what is always true (audit thread, 2026-12-18: an answer here can count as unaided).
-	assert.equal(hint({ ...room, move: 'ask', question }, check), `Before your check. Your check from memory opens ${when}, on Home. Answering now can move it.`);
+	assert.equal(hint({ ...room, move: 'ask', question }, check), `Practice. Your check from memory still opens ${when}, on Home.`);
+	const soon = new Date(Date.now() + 5 * 3_600_000).toISOString();
+	assert.equal(hint({ ...room, move: 'ask', question }, { ...check, at: soon }),
+		`Practice. Your check from memory still opens ${checkTimeWords(soon, Date.now())}, on Home. Practicing now makes that check count as with help.`);
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, title: 'Base case' }),
 		'With help. You just saw the lesson. Later, try from memory.', 'another room\'s check is not this room\'s');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, at: new Date(Date.now() - 60_000).toISOString() }),
@@ -210,7 +213,7 @@ test('before a room\'s check opens, its key is practice and says when the check 
 	const key = (shown) => new JSDOM(`<body>${renderToStaticMarkup(createElement(RoomKey, { map, room: shown, named: false, onPractice: async () => true }))}</body>`).window.document;
 	const waiting = key(room);
 	assert.equal(waiting.querySelector('#skill-map-practice').textContent, 'Practice now');
-	assert.match(waiting.querySelector('#skill-map-check-time').textContent, /^Check from memory (tomorrow|[A-Z][a-z]+day) at .+\. Answering in practice before then can move it\.$/u);
+	assert.match(waiting.querySelector('#skill-map-check-time').textContent, /^Check from memory (tomorrow|[A-Z][a-z]+day) at .+\. Practice won't move your check or change your progress\.$/u);
 	const fresh = key({ ...room, nextCheckAt: undefined });
 	assert.equal(fresh.querySelector('#skill-map-practice').textContent, 'Practice this room', 'no check yet: practice is the room');
 	assert.equal(fresh.querySelector('#skill-map-check-time'), null);

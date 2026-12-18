@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import { MapCover } from './your-maps.tsx';
-import { checkQuestion, checkTimeWords, mapProgress, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
+import { checkQuestion, checkTimeWords, mapProgress, practiceLine, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
 
 /** A room ready to check, with the map it belongs to (readyToCheck). */
 export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
@@ -85,7 +85,7 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 									{latest.start ? 'Start the room' : checkAt ? 'Practice now' : 'Continue'}
 								</InkKey>
 							)}
-							{checkAt && <p className="home-desk-hint">Answering in practice before then can move it.</p>}
+							{checkAt && <p className="home-desk-hint">{practiceLine(checkAt, now)}</p>}
 							{(!latest.next || (registered && latest.library)) && openLead}
 						</div>
 					</article>

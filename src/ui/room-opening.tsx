@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { Button } from '@/components/ui/button';
-import { checkTimeWords } from '../learning/skill-map-view.ts';
+import { checkTimeWords, practiceSoon, practiceWarning } from '../learning/skill-map-view.ts';
 import { RoomCheck } from './turn-view.tsx';
 import { goalLine } from '../learning/placement-view.ts';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
@@ -20,6 +20,7 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 	// Back before this room's own check opens ("Practice now"): say it is practice, and when the check is (prod dogfood, 2026-12-18).
 	const roomCheck = useContext(RoomCheck);
 	const practiceAt = roomCheck?.title === room.roomTitle && Date.parse(roomCheck.at) > Date.now() ? roomCheck.at : undefined;
+	const soon = practiceAt && practiceSoon(practiceAt, Date.now()) ? ` ${practiceWarning}` : '';
 	// A due room asks the question Home showed (due-check.ts). One stored before that asks the learner to start it.
 	const body = opening?.move === 'due' ? <>
 		<p className="room-opening-room">{room.roomTitle}</p>
@@ -50,8 +51,8 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 			answer: the learner was told only on the map, afterwards (phone dogfood, 2026-12-17). */}
 		{/* "With help" only when a lesson or reading shows: a bare question can count as unaided (audit thread). */}
 		{!earlier && opening && practiceAt ? (opening.lesson || opening.reading
-			? <p className="room-opening-hint"><span className="room-opening-help">Practice, with help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Your check from memory opens {checkTimeWords(practiceAt, Date.now())}, on Home.</p>
-			: <p className="room-opening-hint">Before your check. Your check from memory opens {checkTimeWords(practiceAt, Date.now())}, on Home. Answering now can move it.</p>
+			? <p className="room-opening-hint"><span className="room-opening-help">Practice, with help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Your check from memory still opens {checkTimeWords(practiceAt, Date.now())}, on Home.{soon}</p>
+			: <p className="room-opening-hint">Practice. Your check from memory still opens {checkTimeWords(practiceAt, Date.now())}, on Home.{soon}</p>
 		) : !earlier && (opening?.lesson || opening?.reading) && (
 			<p className="room-opening-hint"><span className="room-opening-help">With help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Later, try from memory.</p>
 		)}

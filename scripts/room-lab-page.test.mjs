@@ -279,7 +279,7 @@ for (const viewport of [desktop, phone]) {
 		await expect(step).toHaveCount(0);
 		// The pass set the room's check for a later day, so practice now is not that check (onboarding, 2026-12-18).
 		await expect(practiceNow).toBeVisible();
-		await expect(bar.locator('#skill-map-check-time')).toContainText('Answering in practice before then can move it.');
+		await expect(bar.locator('#skill-map-check-time')).toContainText('Practice won\'t move your check or change your progress.');
 		await expect(page.locator('#skill-map-answers')).toContainText('2 on your own');
 		await expect(page.locator('#skill-map-to-clear li')).toHaveText(['Right on your own, done', 'Recalled with no prompt, done', 'Right again on a later day, not yet']);
 		await shot('live-steps');

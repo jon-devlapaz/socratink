@@ -378,3 +378,11 @@ export function myMapsParts<Entry extends { id: string }>(maps: readonly MapList
 	return { active: maps.filter((map) => !map.archived), archived: maps.filter((map) => map.archived),
 		addable: library.filter((entry) => !copied.has(entry.id)) };
 }
+
+/** What practice before a room's check does (PR 587): it stores no check, so the check and progress stay. The tutor's
+ * help still makes a check within 12 hours count as with help, so a close check says so (practice rules, 2026-12-18). */
+export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < 12 * 3_600_000;
+export const practiceWarning = 'Practicing now makes that check count as with help.';
+export function practiceLine(at: string, now: number): string {
+	return `Practice won't move your check or change your progress.${practiceSoon(at, now) ? ` ${practiceWarning}` : ''}`;
+}
