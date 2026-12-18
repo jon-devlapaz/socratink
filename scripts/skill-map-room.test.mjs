@@ -203,6 +203,34 @@ test('a room opened for practice before its check says it is practice and when t
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check, { earlier: true }), undefined);
 });
 
+// Audit thread, 2026-12-18: the server stores each visit's mode once. The page reads it, so a practice visit says it is
+// practice even when the map's room is another one, a study visit never does, and an old placement answer stays hidden
+// in practice (Astra: hide stale placement quotes on return).
+test('the stored visit mode decides whether a room opening is practice', async () => {
+	const { RoomOpening } = await import('../src/ui/room-opening.tsx');
+	const { RoomCheck } = await import('../src/ui/turn-view.tsx');
+	const { checkTimeWords } = await import('../src/learning/skill-map-view.ts');
+	const room = { roomTitle: 'Call stack', canDo: 'Trace the calls a recursion makes' };
+	const at = new Date(Date.now() + 26 * 3_600_000).toISOString();
+	const page = (opening, check, props = {}) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
+		createElement(RoomOpening, { room, opening, ...props })))).window.document;
+	const hint = (...args) => page(...args).querySelector('.room-opening-hint')?.textContent;
+	const question = 'What does f(2) print, and why?';
+	const check = { title: 'Call stack', at, guest: false };
+	assert.equal(hint({ ...room, move: 'ask', question, mode: 'practice' }, check),
+		`Practice. Your check from memory still opens ${checkTimeWords(at, Date.now())}, on Home.`);
+	assert.equal(hint({ ...room, move: 'ask', question, mode: 'practice' }, { ...check, title: 'Base case' }),
+		'Practice. This won\'t move your check.', 'practice with no time for this room still says it is practice');
+	assert.equal(hint({ ...room, move: 'ask', question, mode: 'practice' }, undefined), 'Practice. This won\'t move your check.');
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question, mode: 'study' }, check),
+		'With help. You just saw the lesson. Later, try from memory.', 'a study visit is never called practice');
+	assert.equal(page({ ...room, move: 'ask', question, mode: 'practice' }, check, { said: 'It loops.' }).querySelector('.room-opening-said'), null,
+		'no old placement answer in practice');
+	assert.equal(page({ ...room, move: 'ask', question, mode: 'practice' }, check, { skipped: true }).querySelector('.room-opening-said'), null);
+	assert.ok(page({ ...room, move: 'ask', question, mode: 'study' }, check, { said: 'It loops.' }).querySelector('.room-opening-said'),
+		'a study visit still shows it');
+});
+
 // Onboarding, 2026-12-18 (Astra, run in code): before a room's check opens, "Practice this room" reads like the next step
 // and a helped answer there moves the check. The key says it is practice, with the check's own time beside it.
 test('before a room\'s check opens, its key is practice and says when the check is', async () => {
