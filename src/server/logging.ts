@@ -34,6 +34,12 @@ export function logJudged(record: JudgeRecord): void {
 		submission: record.submissionId, ...record.judged }));
 }
 
+/** One line per placement answer: how the grade ended and the mark it gave. Ids and words code chose, never learner text. */
+export function logPlacement(conversationId: string, detail: { map: string; roomId: string;
+	outcome: 'graded' | 'rejected' | 'threw' | 'timeout'; mark: string; latencyMs: number }): void {
+	console.log(JSON.stringify({ event: 'socratink_placement', session: sessionHash(conversationId), ...detail }));
+}
+
 export function logTurn(turn: TurnRecord): void {
 	const error = turnErrors[turn.status];
 	console.log(JSON.stringify({ event: 'socratink_turn', route: appConfig.chatAgentPath,

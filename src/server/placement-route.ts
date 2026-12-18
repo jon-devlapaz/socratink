@@ -1,4 +1,4 @@
-import type { Hono } from 'hono';
+import type { Hono, MiddlewareHandler } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { learnerMessageLengthError } from '../config/chat-message.ts';
 import { isTutor, type Tutor } from '../config/chat-model.ts';
@@ -8,6 +8,7 @@ import { gradePlacement, placementMark } from '../learning/placement.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
 import type { SkillMap } from '../learning/skill-map.ts';
 import type { Engine } from './durable/contract.ts';
+import { logPlacement } from './logging.ts';
 import { conversationOpening } from './room-start.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 
@@ -67,19 +68,37 @@ export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 		const tooLong = learnerMessageLengthError(answer);
 		if (tooLong) return invalid(c, tooLong);
 		const at = (options.now?.() ?? new Date()).toISOString();
+		const started = Date.now();
+		let outcome: 'graded' | 'rejected' | 'threw' | 'timeout' = 'timeout';
 		const graded = (async () => {
 			const { complete, model } = await options.modelFor(id, body.tutor as Tutor | undefined);
 			return gradePlacement(complete, { map, checks: await store.checks(id, [owner]), roomId: room.id,
 				check: curated.checks.get(room.id)![0]!, answer, at, model });
-		})();
+		})().then((check) => { outcome = check ? 'graded' : 'rejected'; return check; },
+			() => { outcome = 'threw'; return undefined; });
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, options.gradeWithinMs ?? gradeWithinMs, undefined); });
 		// A failed, rejected or slow grade leaves the room not checked. It never fails the request.
-		const check = await Promise.race([graded.catch(() => undefined), late]).finally(() => clearTimeout(timer));
+		const check = await Promise.race([graded, late]).finally(() => clearTimeout(timer));
 		if (check) await store.recordCheck(id, check);
-		return c.json({ mark: placementMark(check) });
+		const mark = placementMark(check);
+		// Prod had no trace of why a placement was not checked (prod walk, 2026-12-18). This line says how it ended.
+		logPlacement(id, { map: curated.id, roomId: room.id, outcome, mark, latencyMs: Date.now() - started });
+		return c.json({ mark });
 	});
 }
+
+/** Logs a placement answer the app refused before the route could grade it: a sign-in, session, rate or
+ * guest check, or the route's own 400 or 409. Mounted ahead of those checks (app-factory.ts). It names the
+ * status and the error's fixed type word, never learner text or the conversation id. Preview check, 2026-12-18:
+ * the second and third answers came back "not checked" and left no log line at all. */
+export const logPlacementRefusals: MiddlewareHandler = async (c, next) => {
+	await next();
+	if (c.req.method !== 'POST' || !c.req.path.endsWith('/placement') || c.res.status === 200) return;
+	const body = await c.res.clone().json().catch(() => undefined) as { error?: { type?: unknown } } | undefined;
+	const type = typeof body?.error?.type === 'string' ? body.error.type : undefined;
+	console.log(JSON.stringify({ event: 'socratink_placement', outcome: 'refused', status: c.res.status, ...(type ? { type } : {}) }));
+};
 
 /** The learner's copy of the curated map, saved on first use. A copy from an older edition of the
  * curated file is replaced by a new version, so its checks stay. */
