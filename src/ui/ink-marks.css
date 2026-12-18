@@ -1,0 +1,48 @@
+/* The tutor's ink on the learner's words (ink-marks.ts): a hand-drawn pencil line under each phrase the reply quotes
+ * back. It is plain ink, never a map pin or help colour, because it marks what the tutor read, not a grade
+ * (DESIGN.md: none of the pins marks an answer). The line is a background, so it follows a phrase that wraps.
+ * A reply that lands live draws it once, left to right, just after the card is set down; a reload shows it drawn.
+ * Reduce Motion: it is already drawn. */
+:root {
+	--ink-mark-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.5C34 5.2 66 9.4 102 6.8S168 4.6 198 7.2' fill='none' stroke='%23100f0f' stroke-opacity='.6' stroke-width='1.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"] {
+	--ink-mark-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.5C34 5.2 66 9.4 102 6.8S168 4.6 198 7.2' fill='none' stroke='%23cecdc3' stroke-opacity='.6' stroke-width='1.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--ink-mark-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.5C34 5.2 66 9.4 102 6.8S168 4.6 198 7.2' fill='none' stroke='%23cecdc3' stroke-opacity='.6' stroke-width='1.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+	}
+}
+
+.ink-mark {
+	padding-bottom: 0.12em;
+	background: var(--ink-mark-line) 0 100% / 100% 0.42em no-repeat;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+}
+
+.ink-mark.is-drawing {
+	animation: ink-draw 280ms var(--ease-out) 240ms both;
+}
+
+@keyframes ink-draw {
+	from {
+		background-size: 0% 0.42em;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ink-mark.is-drawing {
+		animation: none;
+	}
+}
+
+@media (forced-colors: active) {
+	.ink-mark {
+		background: none;
+		text-decoration: underline;
+	}
+}
