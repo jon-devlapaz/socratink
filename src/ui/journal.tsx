@@ -5,6 +5,7 @@ import type { JournalView } from '../learning/journal-view.ts';
 import { markWords } from '../learning/skill-map-view.ts';
 import { shareDraft, shareLinks } from '../learning/share.ts';
 import { fetchJournal } from './client/skill-map.ts';
+import { HandNote } from './hand-note.tsx';
 import { usedLabel } from './history.tsx';
 
 type Room = JournalView['rooms'][number];
@@ -171,7 +172,7 @@ function JournalEntry({ entry, repeatsTime }: { entry: Entry; repeatsTime: boole
 			<p className="journal-words">{entry.words}</p>
 			{note && (
 				<aside className="journal-note">
-					<span>{sentence(markWords[note.mark])}</span>
+					<HandNote text={sentence(markWords[note.mark])} />
 					{note.missing && <span> What tripped you up: {note.missing}</span>}
 					{note.fixedAt && <span> You were sure here. You fixed it {fixedLabel(note.fixedAt)}.</span>}
 				</aside>

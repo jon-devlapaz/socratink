@@ -53,6 +53,8 @@ a divider between them. Mark help with an ochre label in Inter, such as “Hint 
 no rule in the margin. Set the explanation in ordinary text ink and align it
 with the label and the question below. Name who speaks for screen readers
 only: the question's type and the learner's right-hand column show it.
+In the journal, the tutor's short mark beside an answer (“On your own.”, “With help.”) is written
+once by hand in Caveat strokes, in the mark's own colour. Everything else stays in Newsreader and Inter.
 
 Keep the current map visible. Use a left rail from 70rem and a strip below the header
 on smaller screens. Both open the full map. Show due work for this map without
