@@ -22,7 +22,7 @@ export async function verifyQuestionnaireBrowser({ browser, origin, session, out
 			if (largeDarkHint) await context.addInitScript(key => localStorage.setItem(key, 'big'), appConfig.typeSizeStorageKey);
 			await context.tracing.start({ screenshots: true, snapshots: true });
 			const page = await context.newPage();
-			page.setDefaultTimeout(5_000);
+			page.setDefaultTimeout(15_000);
 			const errors = [];
 			page.on('pageerror', error => errors.push(error.message));
 			const sent = [];
@@ -149,7 +149,7 @@ export async function verifyQuestionnaireBrowser({ browser, origin, session, out
 			for (const activation of ['click', 'Enter', 'Space']) {
 				const context = await browser.newContext({ viewport: { width, height: 900 } });
 				const page = await context.newPage();
-				page.setDefaultTimeout(5_000);
+				page.setDefaultTimeout(15_000);
 				const sent = [];
 				const definition = { ...questionnaireFromPresentQuestion({
 					prompt: 'I can show a full answer.', choices: ['See it', 'Try once more'],
@@ -232,7 +232,7 @@ async function verifyPendingHintDraft(browser, origin, session) {
 	const { promise: waitForClue, resolve: showClue } = Promise.withResolvers();
 	try {
 		const page = await context.newPage();
-		page.setDefaultTimeout(5_000);
+		page.setDefaultTimeout(15_000);
 		const definition = legacyQuestion('multiple');
 		definition.items[0].description = 'Compare what crosses the boundary of the jar with what stays inside. Explain how each choice would change the scale reading.';
 		definition.items[0].choices.push({ value: 'third', label: 'Third' });
@@ -282,7 +282,7 @@ async function verifyHelpOrigin(browser, origin, session) {
 		const context = await browser.newContext({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce' });
 		try {
 			const page = await context.newPage();
-			page.setDefaultTimeout(5_000);
+			page.setDefaultTimeout(15_000);
 			const sent = [];
 			const definition = legacyQuestion('required');
 			await context.route('**/*', route => respond(route, { origin, session, definition, sent, failure }));

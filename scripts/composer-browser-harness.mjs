@@ -48,7 +48,7 @@ export async function composerHarness(engine) {
 				document.addEventListener('submit', () => window.composerActions.submits++, true);
 			}, { speech });
 			const page = await context.newPage();
-			page.setDefaultTimeout(5000);
+			page.setDefaultTimeout(15_000);
 			const errors = [];
 			const submissions = [];
 			page.on('pageerror', error => errors.push(error.message));

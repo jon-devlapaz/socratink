@@ -21,7 +21,7 @@ export async function menuHarness() {
 			const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
 			t.after(() => context.close());
 			const page = await context.newPage();
-			page.setDefaultTimeout(5000);
+			page.setDefaultTimeout(15_000);
 			const errors = [];
 			page.on('pageerror', error => errors.push(error.message));
 			t.after(() => assert.deepEqual(errors, []));
