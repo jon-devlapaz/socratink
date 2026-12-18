@@ -40,7 +40,7 @@ export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoom
 				onEscapeKeyDown={(event) => {
 					// An open room's sheet settles back onto its stone first (RoomSheet).
 					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher') || document.getElementById('skill-map-tool-row')
-						|| document.querySelector('.skill-map-sheet')) event.preventDefault();
+						|| document.querySelector('.skill-map-sheet:not([data-leaving])')) event.preventDefault();
 				}}>
 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
 				<SkillMapPage key={`${conversationId}${whole ? ':whole' : ''}`} conversationId={conversationId} offeredRoomId={offeredRoomId} returnRoomId={returnRoomId} known={known} whole={whole}
@@ -240,7 +240,7 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 								const dx = event.clientX - start.x;
 								if (Math.abs(dx) > 48 && Math.abs(dx) > 1.5 * Math.abs(event.clientY - start.y)) { start.swiped = true; turnTo(switchTo); }
 							}}
-							onClickCapture={(event) => { if (swipe.current?.swiped) { event.preventDefault(); event.stopPropagation(); } swipe.current = undefined; }}>
+							onClickCapture={(event) => { if (swipe.current?.swiped && event.detail > 0) { event.preventDefault(); event.stopPropagation(); } swipe.current = undefined; }}>
 							<p className="skill-map-band">
 								{map.field && <span className="skill-map-field">{map.field}</span>}
 								<button type="button" id={face === 'room' ? undefined : 'skill-map-face'} className="skill-map-size" onClick={() => turnTo(switchTo)}>

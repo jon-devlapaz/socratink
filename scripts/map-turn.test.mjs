@@ -263,3 +263,26 @@ test('a room\'s sheet follows a drag down and goes past a third of the way; a si
 	await expect(dialog.locator('.skill-map-rows')).toBeVisible();
 	await expect(dialog.locator('.skill-map-details')).toHaveCount(0);
 });
+
+// Review of the paper map card (2026-12-18): after a swipe turned the card, the click that never came left the swipe
+// marked, so the next keyboard Enter on a room did nothing. And a second Escape while the sheet settled did not close
+// the page. Failure cases: Enter on a row after a swipe opens nothing; two quick Escapes leave the page open.
+test('after a swipe, Enter on a room opens its sheet; a second Escape while the sheet settles closes the page', async (t) => {
+	const page = await openApp(t, { reducedMotion: 'no-preference' });
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	const card = await dialog.locator('.skill-map-card').boundingBox();
+	await page.mouse.move(card.x + card.width - 40, card.y + card.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(card.x + 60, card.y + card.height / 2, { steps: 8 });
+	await page.mouse.up();
+	const row = dialog.locator('.skill-map-rows li[data-id="recursive-step"] button');
+	await expect(row).toBeVisible();
+	await row.focus();
+	await page.keyboard.press('Enter');
+	await expect(dialog.locator('.skill-map-sheet')).toHaveCount(1);
+	await expect(dialog.locator('.skill-map-sheet')).toHaveCSS('transform', 'none');
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+});

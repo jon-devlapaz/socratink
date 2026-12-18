@@ -105,7 +105,7 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 			hold = undefined;
 			if (!active) return;
 			const speed = event.timeStamp - when > 80 ? 0 : Math.max(-3, Math.min(v, 3));
-			if (pull.x + 0.09 * speed > 0.4) { leaving.current = true; pull.to(0, 0); lift.to(0, 0); }
+			if (pull.x + 0.09 * speed > 0.4) { leaving.current = true; element.dataset.leaving = ''; pull.to(0, 0); lift.to(0, 0); }
 			else pull.to(0, 0);
 		};
 		element.addEventListener('pointerdown', down);
@@ -127,7 +127,9 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 		if (!current || reduced()) { awayRef.current(); return; }
 		if (leaving.current) return;
 		leaving.current = true;
+		// A second Escape while the sheet settles closes the page (skill-map.tsx).
+		if (sheet.current) sheet.current.dataset.leaving = '';
 		current.pull.to(0, 0);
 		current.lift.to(0);
-	}, []);
+	}, [sheet]);
 }
