@@ -5,7 +5,7 @@
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { dueCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
+import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
@@ -578,6 +578,7 @@ export const scenarios: readonly Scenario[] = [
 	...roomStartScenarios,
 	...roomNumbersScenarios,
 	...dueCheckScenarios,
+	...laterCheckScenarios,
 	...roomScriptScenarios,
 	...tutorBenchScenarios,
 ];
