@@ -51,7 +51,7 @@ export function RequestStateTurn({ state, onAction }: { state: ActionState; onAc
 	const outcome = state.kind === 'terminal' ? state.outcome : 'recovery';
 	return (
 		<div className={`turn request-state ${outcome}`} role="status" aria-live="polite">
-			<span className="turn-label">{state.kind === 'terminal' ? outcomeLabel[state.outcome] : 'Connection lost'}</span>
+			<span className="turn-label">{state.kind === 'terminal' ? outcomeLabel[state.outcome] : state.restored ? 'Reply on its way' : 'Connection lost'}</span>
 			<p>{state.detail}</p>
 			<div className="request-actions">
 				<Button type="button" variant="outline" className="request-action" disabled={attempt === state}

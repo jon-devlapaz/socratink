@@ -544,7 +544,7 @@ export function RoomKey({ map, room, named, onPractice }: { map: MapView; room: 
 					setPractice('opening');
 					void onPractice?.(map, room).then((started) => { if (!started) setPractice('failed'); });
 				}}>
-					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : checkAt ? 'Practice now' : 'Open this room'}
+					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : checkAt ? 'Practice now' : 'Study this room'}
 				</Button>}
 				{door && !door.filled && <a className="maps-manage" href={door.href}>{room.door === 'elsewhere' ? 'View pass' : 'Step up to the door'}</a>}
 			</div>
