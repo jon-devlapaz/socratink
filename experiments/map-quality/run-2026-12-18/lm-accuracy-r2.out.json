@@ -1,0 +1,172 @@
+[
+ {
+  "id": "tokens/Q1",
+  "checked": "Checked that the three word tokens plus the full stop is the likely split and that the key answers the question.",
+  "faults": []
+ },
+ {
+  "id": "tokens/Q2",
+  "checked": "Checked that splitting into known subword pieces is true and answers how the word is read.",
+  "faults": []
+ },
+ {
+  "id": "tokens/Q3",
+  "checked": "Checked that open-ended vocabulary and a limited piece set spelling any word are true and answer the why.",
+  "faults": []
+ },
+ {
+  "id": "tokens/Q4",
+  "checked": "Checked that tokens differ from words and that 1,000 tokens hold fewer than 1,000 words of ordinary English.",
+  "faults": []
+ },
+ {
+  "id": "next-token-odds/Q1",
+  "checked": "Checked that the model outputs odds over all tokens and that a fitting token such as sugar is a fair high-odds example.",
+  "faults": []
+ },
+ {
+  "id": "next-token-odds/Q2",
+  "checked": "Checked that the other tokens sum to 10% because all odds sum to 100%.",
+  "faults": []
+ },
+ {
+  "id": "next-token-odds/Q3",
+  "checked": "Checked that the preceding text is what the question's contrast points to and the key answers it.",
+  "faults": []
+ },
+ {
+  "id": "next-token-odds/Q4",
+  "checked": "Checked that odds are given for any text, including unseen text, which refutes the lookup claim.",
+  "faults": []
+ },
+ {
+  "id": "word-vectors/Q1",
+  "checked": "Checked that closeness standing for related meaning and similar use is true and answers the question.",
+  "faults": []
+ },
+ {
+  "id": "word-vectors/Q2",
+  "checked": "Checked that learning from surrounding words is true and answers how without being told the meaning.",
+  "faults": []
+ },
+ {
+  "id": "word-vectors/Q3",
+  "checked": "Checked the two fixed flaws against other valid flaws a learner could name for one-hot lists.",
+  "faults": [
+   {
+    "kind": "other-fair-answer",
+    "detail": "The question asks for any two flaws but the key fixes size and equal distance; a learner could fairly say it cannot handle new words or carries no meaning or context and would be marked partly right."
+   }
+  ]
+ },
+ {
+  "id": "word-vectors/Q4",
+  "checked": "Checked that directions encoding relations learned from text is true and answers what the numbers hold.",
+  "faults": []
+ },
+ {
+  "id": "attention/Q1",
+  "checked": "Checked that trophy is the referent of it in this sentence and the reason given is correct.",
+  "faults": []
+ },
+ {
+  "id": "attention/Q2",
+  "checked": "Checked that blending in the neighbouring word makes the two lists for bank differ, which answers the question.",
+  "faults": []
+ },
+ {
+  "id": "attention/Q3",
+  "checked": "Checked that single-summary models lose early words and that attention gives direct access to other tokens.",
+  "faults": []
+ },
+ {
+  "id": "attention/Q4",
+  "checked": "Checked that position information is added to tokens and lets the model tell word order apart.",
+  "faults": []
+ },
+ {
+  "id": "training/Q1",
+  "checked": "Checked that a low chance on the real next token leads to a small weight update raising its odds.",
+  "faults": []
+ },
+ {
+  "id": "training/Q2",
+  "checked": "Checked that the next token in the text is the label, so no human marking is needed.",
+  "faults": []
+ },
+ {
+  "id": "training/Q3",
+  "checked": "Checked that facts arise as patterns learned from predicting text, not stored sentences, and that this answers how.",
+  "faults": []
+ },
+ {
+  "id": "training/Q4",
+  "checked": "Checked that fixed weights and a training cutoff explain why a 2024 event is unknown.",
+  "faults": []
+ },
+ {
+  "id": "writing-loop/Q1",
+  "checked": "Checked that the loop of odds, pick, append and re-read is accurate and answers the steps asked.",
+  "faults": []
+ },
+ {
+  "id": "writing-loop/Q2",
+  "checked": "Checked that random sampling from the odds explains different replies and that one pick changes later odds.",
+  "faults": []
+ },
+ {
+  "id": "writing-loop/Q3",
+  "checked": "Checked that an end token ending the loop is the standard stop mechanism and answers the question.",
+  "faults": []
+ },
+ {
+  "id": "writing-loop/Q4",
+  "checked": "Checked that picked tokens stay in the text and later picks condition on them, which answers both parts.",
+  "faults": []
+ },
+ {
+  "id": "prompt-examples/Q1",
+  "checked": "Checked that in-context examples set a pattern the next token continues, which answers how it knew.",
+  "faults": []
+ },
+ {
+  "id": "prompt-examples/Q2",
+  "checked": "Checked that examples change only the input text, not the weights, and a new chat lacks them.",
+  "faults": []
+ },
+ {
+  "id": "prompt-examples/Q3",
+  "checked": "Checked that written working becomes context for later tokens, which answers why it helps.",
+  "faults": []
+ },
+ {
+  "id": "prompt-examples/Q4",
+  "checked": "Checked that a chat correction is only conversation text and weights change only in training.",
+  "faults": []
+ },
+ {
+  "id": "explain-a-reply/Q1",
+  "checked": "Checked that tokenise, attend, odds, pick, repeat to a stop token and high odds from training ties is accurate and complete.",
+  "faults": []
+ },
+ {
+  "id": "explain-a-reply/Q2",
+  "checked": "Checked that plausible-shaped names with no lookup and pasted text raising odds of its words are true and cover both results.",
+  "faults": []
+ },
+ {
+  "id": "explain-a-reply/Q3",
+  "checked": "Checked that frequency in training, weak pattern for rare items, and tone as learned style are true and cover both results.",
+  "faults": []
+ },
+ {
+  "id": "explain-a-reply/Q4",
+  "checked": "Checked the two fixed counterexamples against other valid things a chat model does that search cannot explain.",
+  "faults": [
+   {
+    "kind": "other-fair-answer",
+    "detail": "The question asks for any two things but the key fixes writing off-page text and varying replies; a learner could fairly give combining or translating text, or confident wrong answers, and be marked partly right."
+   }
+  ]
+ }
+]
