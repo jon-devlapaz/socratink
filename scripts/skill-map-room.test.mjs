@@ -191,7 +191,8 @@ test('a room opened for practice before its check says it is practice and when t
 	const when = checkTimeWords(at, Date.now());
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check),
 		`Practice, with help. You just saw the lesson. Your check from memory opens ${when}, on Home.`);
-	assert.equal(hint({ ...room, move: 'ask', question }, check), `Practice, with help. Your check from memory opens ${when}, on Home.`);
+	// No lesson on screen: say only what is always true (audit thread, 2026-12-18: an answer here can count as unaided).
+	assert.equal(hint({ ...room, move: 'ask', question }, check), `Before your check. Your check from memory opens ${when}, on Home. Answering now can move it.`);
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, title: 'Base case' }),
 		'With help. You just saw the lesson. Later, try from memory.', 'another room\'s check is not this room\'s');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, at: new Date(Date.now() - 60_000).toISOString() }),

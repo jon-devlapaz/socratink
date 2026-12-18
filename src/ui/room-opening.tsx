@@ -48,8 +48,10 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 		{opening && <p className="room-opening-question" id={earlier ? undefined : 'room-opening-question'}>{opening.question}</p>}
 		{/* The map marks an answer under the lesson or reading as help (room-start.ts). The room says so before the
 			answer: the learner was told only on the map, afterwards (phone dogfood, 2026-12-17). */}
-		{!earlier && opening && practiceAt ? (
-			<p className="room-opening-hint"><span className="room-opening-help">Practice, with help.</span> {opening.reading ? 'You just read it. ' : opening.lesson ? 'You just saw the lesson. ' : ''}Your check from memory opens {checkTimeWords(practiceAt, Date.now())}, on Home.</p>
+		{/* "With help" only when a lesson or reading shows: a bare question can count as unaided (audit thread). */}
+		{!earlier && opening && practiceAt ? (opening.lesson || opening.reading
+			? <p className="room-opening-hint"><span className="room-opening-help">Practice, with help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Your check from memory opens {checkTimeWords(practiceAt, Date.now())}, on Home.</p>
+			: <p className="room-opening-hint">Before your check. Your check from memory opens {checkTimeWords(practiceAt, Date.now())}, on Home. Answering now can move it.</p>
 		) : !earlier && (opening?.lesson || opening?.reading) && (
 			<p className="room-opening-hint"><span className="room-opening-help">With help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Later, try from memory.</p>
 		)}
