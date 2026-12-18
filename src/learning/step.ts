@@ -148,6 +148,11 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	return feedback ? `${feedback}\n\n${ending}` : ending;
 }
 
+/** Whether a reveal in the reply to this step is kept behind the See it card until the learner chooses. After a room's
+ * written questions nothing is being tested and there is nothing to try first, so the answer shows (run 50204964550:
+ * a learner's own question got "I can show a worked example. See it / Try once more"). */
+export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over';
+
 /** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
  * or above the card that holds it, so the learner never takes it for one that counts. The room's ending is not
  * shown again: it was said once, under the last written question. */

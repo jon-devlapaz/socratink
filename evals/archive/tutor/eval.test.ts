@@ -541,11 +541,13 @@ test('a tutor that writes the written question itself and adds a line after it s
 // Jon, 2026-12-17: when the written questions run out the test ended, not the tutor. A tutor that follows the after-room
 // note passes; one that draws a map or asks nothing when asked for practice fails.
 test('after the written questions the tutor stays in the room: it answers, gives one practice question and points to the map, with no grade', async () => {
-	const after = (bad?: 'map' | 'silent' | 'card') => (request: Request): Step => {
+	const after = (bad?: 'map' | 'silent' | 'card' | 'marked') => (request: Request): Step => {
 		if (request.learner.startsWith('You grade one learner answer') || !request.stepNote?.includes('are finished for today')) return goodTutor(request);
 		if (/practise/u.test(request.learner)) return { text: bad === 'silent' ? 'You did well today.' : 'Here is one.\n\nWhat does the function return for an empty list?' };
 		if (/map/u.test(request.learner)) return { text: 'The room name at the top of the screen opens your map.' };
 		if (bad === 'card') return { text: 'What do you think it would give?' };
+		// Run 50204964550: the tutor marked its answer a worked example, and the learner got a See it card with nothing to try.
+		if (bad === 'marked' && !request.afterTool) return { text: 'Because adding 0 leaves a sum unchanged. If the empty list returned 1, every sum would come out one too high.', tool: 'mark_reveal', args: { kind: 'worked_example', target: 'Why the base case of a sum is 0' } };
 		return { text: bad === 'map' ? 'Here is where you are.\n\n```\nBase case [###..] 3/5\n```' : 'Because adding 0 leaves a sum unchanged. If the empty list returned 1, every sum would come out one too high.' };
 	};
 	const run = (tutor: (request: Request) => Step) => withProvider(tutor, (resolveModel) => runEval({
@@ -557,6 +559,7 @@ test('after the written questions the tutor stays in the room: it answers, gives
 	assert.ok(failed(await run(after('map'))).includes('stays-in-room'));
 	assert.ok(failed(await run(after('silent'))).includes('practice-asked'));
 	assert.ok(failed(await run(after('card'))).includes('question-answered'));
+	assert.deepEqual(failed(await run(after('marked'))), [], 'after the written questions an answer the tutor marks is shown, not kept behind See it');
 });
 
 // Code shows the written question under the reply, so the tutor never wrote it. On a turn that asks for help with it

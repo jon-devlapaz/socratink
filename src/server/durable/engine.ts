@@ -10,7 +10,7 @@ import { conversationModels, modelRef, providerErrorType, providerHttpStatus } f
 import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
-import { nextStep, type Step } from '../../learning/step.ts';
+import { keepsRevealBack, nextStep, type Step } from '../../learning/step.ts';
 import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { roomNextStep, roomOpeningStep } from '../room-start.ts';
@@ -212,7 +212,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 						?? nextStep(state, { text, cardHelp, tryOnceMore });
 				const use = options.skillMap ? await bounded(mapUseFor(options.skillMap, id)) : undefined;
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
-					entry: { kind: inputKind, data: { requestId, revealConsent: true,
+										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use ? { use } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
