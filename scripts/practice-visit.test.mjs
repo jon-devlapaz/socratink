@@ -10,6 +10,7 @@ import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
+import { conversationOpening } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
@@ -159,5 +160,26 @@ test('a links table made before modes existed gets the column, and its visits re
 		await again.close();
 	} finally {
 		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test('the opening the page reads says what the visit is, and says nothing for a visit stored before modes existed', async () => {
+	const store = await studiedAndChecked();
+	try {
+		const practice = `${owner}:practice`;
+		await visitMode(store, practice, home, roomId, day(5));
+		assert.equal((await conversationOpening(store, practice, { now: () => day(5) })).mode, 'practice');
+		assert.equal((await conversationOpening(store, practice, { now: () => day(10) })).mode, 'practice', 'also after the check time passes');
+		assert.equal((await conversationOpening(store, `${owner}:study`)).mode, 'study');
+		const due = `${owner}:check-2`;
+		await visitMode(store, due, home, roomId, day(10));
+		const opening = await conversationOpening(store, due, { now: () => day(10) });
+		assert.equal(opening.move, 'due');
+		assert.equal(opening.mode, 'due');
+		const old = `${owner}:old`;
+		await store.linkMap(old, home, roomId, day(5));
+		assert.equal('mode' in await conversationOpening(store, old, { now: () => day(5) }), false);
+	} finally {
+		await store.close();
 	}
 });
