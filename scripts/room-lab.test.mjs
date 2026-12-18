@@ -868,16 +868,62 @@ test('feedback on a later check is help for a fresh chat when the grade call fai
 	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
 });
 
+test('a right answer on a later check stays the learner’s own when its grade arrives late, after its reply and a follow-up', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const chat = `${owner}:late-grade`;
+	await maps.linkMap(chat, home, room.roomId);
+	const first = { id: 'first', outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck };
+	const why = { id: 'why', outcome: 'completed', text: 'Why is that?', step: { kind: 'room-over', roomTitle: room.title } };
+	const messages = [{ role: 'assistant', submissionId: 'first', text: 'Right.' }, { role: 'assistant', submissionId: 'why', text: 'Because the view counts only results.' }];
+	const judge = (submissionId, at, complete, catchUp = false) => judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(at), submissionId, catchUp, complete,
+		snapshot: { submissions: submissionId === 'first' && !catchUp ? [first] : [first, why], messages: submissionId === 'first' && !catchUp ? messages.slice(0, 1) : messages } });
+	const down = async () => { throw new Error('provider 500'); };
+	// The first grade fails twice, as the engine tries it; the reply was on screen all along.
+	await assert.rejects(judge('first', start, down));
+	await assert.rejects(judge('first', start + 50, down));
+	await judge('why', start + 30_000, down);
+	assert.equal((await judge('first', start + 31_000, async () => JSON.stringify(rightOnOwn), true)).grade, 'recorded');
+	const [check] = await checks();
+	assert.deepEqual([check.later, check.seenHelp ?? false, check.aided, check.unprompted], [0, false, false, true]);
+});
+
+test('a later check answered right after a hint in another chat stays helped when its grade arrives late', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const hinted = `${owner}:hint-first`;
+	await maps.linkMap(hinted, home, room.roomId);
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: hinted, now: new Date(start), submissionId: 'hint', complete: async () => '',
+		snapshot: { submissions: [{ id: 'hint', outcome: 'completed', text: 'Hint please', step: laterHelp }], messages: [{ role: 'assistant', submissionId: 'hint', text: 'Look at what the view counts.' }] } });
+	const chat = `${owner}:then-answer`;
+	await maps.linkMap(chat, home, room.roomId);
+	const snapshot = answered('first', 'What matters is what happens next.');
+	await assert.rejects(judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start + 60_000), submissionId: 'first', snapshot, complete: async () => { throw new Error('provider 500'); } }));
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start + 13 * 3_600_000), submissionId: 'first', snapshot, catchUp: true, complete: async () => JSON.stringify(rightOnOwn) });
+	const [check] = await checks();
+	assert.deepEqual([check.aided, check.unprompted], [true, false], 'the help came before the answer, however late the grade');
+});
+
 test('a second try of the same grade after a provider failure does not take its own reply for earlier help', async (t) => {
 	const { maps, post, checks } = await liveDoor(t);
 	const chat = `${owner}:retried-grade`;
 	await maps.linkMap(chat, home, room.roomId);
-	const memo = {};
 	let calls = 0;
-	const attempt = () => judgeSubmission({ store: maps, roomLab: post.store, memo, conversationId: chat, now: new Date(start + calls), submissionId: 'first',
+	const attempt = () => judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start + calls), submissionId: 'first',
 		snapshot: answered('first', 'What matters is what happens next.'),
 		complete: async () => { if ((calls += 1) === 1) throw new Error('provider 500'); return JSON.stringify(rightOnOwn); } });
 	await attempt().catch(attempt);
 	const [check] = await checks();
 	assert.deepEqual([check.later, check.aided, check.unprompted], [0, false, true]);
+});
+
+test('a help note that could not be written is written by the next try, so a fresh chat still counts as helped', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const chat = `${owner}:write-fault`;
+	await maps.linkMap(chat, home, room.roomId);
+	let faults = 1;
+	const lab = { read: post.store.read, write: (...args) => { if (faults-- > 0) throw new Error('storage fault'); return post.store.write(...args); } };
+	const attempt = () => judgeSubmission({ store: maps, roomLab: lab, conversationId: chat, now: new Date(start), submissionId: 'tell', complete: async () => JSON.stringify({ skip: true }),
+		snapshot: { submissions: [{ id: 'tell', outcome: 'completed', text: 'just tell me', step: laterCheck }], messages: [{ role: 'assistant', submissionId: 'tell', text: 'Only what happens next counts.' }] } });
+	await attempt().catch(attempt);
+	await freshAnswer(maps, post.store, 'after-fault', start + 60_000);
+	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
 });

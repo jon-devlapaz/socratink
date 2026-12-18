@@ -10,7 +10,7 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { noteRoomTalk, taughtRecently } from './door-checks.ts';
+import { noteRoomTalk, taughtBeforeTalk, taughtRecently } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
 import { writtenDue } from '../learning/step.ts';
@@ -49,29 +49,25 @@ export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
-	catchUp?: boolean;
-	/** Shared by the tries of one judging, so a second try after a provider failure does not read the first try's own note as earlier help. */
-	memo?: { taughtBefore?: boolean } };
+	catchUp?: boolean };
 
 export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
-	const talk = options.roomLab && !options.catchUp ? await laterCheckTalk(options) : undefined;
-	let taughtBefore = options.memo?.taughtBefore;
-	if (talk && taughtBefore === undefined) {
-		const now = options.now ?? new Date();
-		// Read before this turn's own reply is noted: the reply to an answer is not help on that answer.
-		taughtBefore = taughtRecently((await options.roomLab!.read(talk.owner, talk.mapId, talk.roomId)).record, now.toISOString());
-		if (options.memo) options.memo.taughtBefore = taughtBefore;
-		if (talk.visible) await noteRoomTalk(options.roomLab!, talk.owner, talk.mapId, talk.roomId, talk.asked, now);
-	}
-	return gradeSubmission(options, taughtBefore);
+	const talk = options.roomLab ? await laterCheckTalk(options) : undefined;
+	if (!talk) return gradeSubmission(options);
+	const now = options.now ?? new Date();
+	const by = `${options.conversationId}/${options.submissionId}`;
+	// The note names the message it answered and the help time before it, so this answer's grade, now or on a later
+	// catch-up pass, never reads its own reply as help. A catch-up pass comes later than the reply and writes nothing.
+	if (talk.visible && !options.catchUp) await noteRoomTalk(options.roomLab!, talk.owner, talk.mapId, talk.roomId, talk.asked, now, by);
+	const { record } = await options.roomLab!.read(talk.owner, talk.mapId, talk.roomId);
+	return gradeSubmission(options, taughtBeforeTalk(record, by, now.toISOString()));
 }
 
 /** In a conversation that opened on a room's later check, every reply the learner could read is help for that room's
  * next check, in this chat or a fresh one: a hint, a reply that was stopped after it showed words, an explanation
  * given to "just tell me", feedback on an answer (Astra's validation of PR 573, 2026-12-18: each was followed by an
  * independent right answer in a second chat). It is stored where the door tutor stores its own (door-checks.ts),
- * before the grade call and whatever that call does, so a slow or failed grade leaves no gap to copy the reply in.
- * A catch-up pass comes later than the reply, so it must not move the time of that help. */
+ * before the grade call and whatever that call does, so a slow or failed grade leaves no gap to copy the reply in. */
 async function laterCheckTalk(options: JudgeOptions) {
 	const { snapshot, conversationId, store } = options;
 	const first = snapshot.submissions[0]?.step;

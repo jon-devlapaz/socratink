@@ -437,10 +437,10 @@ export function mountChatSurface(options: Readonly<{
 		// Until the tutor has replied once, a message answers the opening question: never send it while that question
 		// is still being read, as after the server refused an answer to a question that had changed.
 		if (!turns.some((turn) => turn.role !== 'You')) {
+			// After a refusal the learner must see the question their answer now goes to. A press made before it
+			// showed loads it and sends nothing: the next send is theirs to make, with the question in front of them.
+			if (openingRefused && (openingLoad || typeof opening !== 'object')) { await (openingLoad ?? loadOpening()); return; }
 			if (openingLoad) await openingLoad;
-			// After a refusal the learner must see the question their answer now goes to: no send without it.
-			if (openingRefused && typeof opening !== 'object') await loadOpening();
-			if (openingRefused && typeof opening !== 'object') return;
 		}
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
