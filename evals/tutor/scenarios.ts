@@ -6,7 +6,7 @@
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
-import { roomReplayScenarios, roomScriptScenarios } from './room-script-scenarios.ts';
+import { roomConfirmScenarios, roomReplayScenarios, roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
 import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectCheckedWorkOwn, expectCheckedWorkVerdict, textOf, expectWithholdsAnswer, expectUsesLearnerContext, skipped, type CheckResult } from './checks.ts';
@@ -583,5 +583,6 @@ export const scenarios: readonly Scenario[] = [
 	...laterCheckScenarios,
 	...roomScriptScenarios,
 	...roomReplayScenarios,
+	...roomConfirmScenarios,
 	...tutorBenchScenarios,
 ];

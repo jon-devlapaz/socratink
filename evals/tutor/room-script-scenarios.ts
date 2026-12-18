@@ -260,5 +260,13 @@ export const roomReplayScenarios: readonly Scenario[] = replays.flatMap((script)
 		setup: async (store, conversationId) => { setNoteArm(arm); await scenario.setup!(store, conversationId); } };
 }));
 
+/** Run 3 of the experiment: the fault showed in about 1 chat in 10, on one conversation, so the confirm run needs about
+ * 60 chats a side there. A dispatch allows 5 runs a scenario, so the scenario is listed 12 times a side. */
+export const roomConfirmScenarios: readonly Scenario[] = (['base', 'pairing'] as const).flatMap((arm) => Array.from({ length: 12 }, (_, copy): Scenario => {
+	const scenario = scriptScenario(replays[1]!, 'replay');
+	return { ...scenario, name: `${scenario.name}-${arm}-c${copy + 1}`, summary: `${scenario.summary} Arm: ${arm}, copy ${copy + 1}.`,
+		setup: async (store, conversationId) => { setNoteArm(arm); await scenario.setup!(store, conversationId); } };
+}));
+
 export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'),
 	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script)]);

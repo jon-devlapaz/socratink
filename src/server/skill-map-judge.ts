@@ -35,7 +35,10 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
  * waiting means the trigger never fired, as when the tutor's map looks different from what code expects. */
-export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' | 'practice' };
+export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' | 'practice';
+	/** Why a grade failed: the grader's own problem lines (fixed words and room ids, not the learner's answer) (run 50391126918: 20 of 30 answers
+	 * to one question stored no grade, and no log said why). */
+	problems?: string[] };
 
 /** A dogfood run on the hosted tutor went 13 turns without the tutor showing its map, so the learner
  * never got one. A diagnostic is usually three to five questions, so after this many learner replies
@@ -224,7 +227,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : {}) });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
-		return { grade: 'failed' };
+		return { grade: 'failed', problems: graded.problems };
 	}
 	if ('skipped' in graded) return { grade: 'skipped' };
 	// One result for each later check: when the same check was answered in another conversation of this map while

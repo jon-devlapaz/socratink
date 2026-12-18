@@ -322,7 +322,8 @@ test('the judge says what help code saw before the answer, and why a grade was r
 	assert.deepEqual(why, [{ 'socratink.help.marked': false, 'socratink.help.statement_words': 70, 'socratink.help.after_right': false }]);
 	why.length = 0;
 	const garbled = async () => 'I cannot grade this.';
-	assert.deepEqual(await run(garbled, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice, ['It calls itself twice.', 'Next?']), '5'), { grade: 'failed' });
+	assert.deepEqual(await run(garbled, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice, ['It calls itself twice.', 'Next?']), '5'),
+		{ grade: 'failed', problems: ['The reply was not a JSON object.'] }, 'the record says why the grade failed');
 	assert.deepEqual(why, [{ 'socratink.help.marked': false, 'socratink.help.statement_words': 1, 'socratink.help.after_right': true },
 		{ 'socratink.grade.problems': ['The reply was not a JSON object.'] }]);
 	await store.close();
@@ -390,7 +391,9 @@ test('a curated opening retries the entire grade against its private target; lat
 test('two off-target grades for an opening fail without writing either grade', async (t) => {
 	const { store } = await accuracyRoom(t);
 	const model = fakeModel(mapReply, JSON.stringify(countingGrade));
-	assert.deepEqual(await judge(store, model, snapshot([counts]), '1'), { grade: 'failed' });
+	const failed = await judge(store, model, snapshot([counts]), '1');
+	assert.equal(failed.grade, 'failed');
+	assert.match(failed.problems.join(' '), /Grade the answer again against the key ideas/u);
 	assert.equal(model.prompts.length, 2);
 	assert.deepEqual(await store.checks(id, owners), []);
 });

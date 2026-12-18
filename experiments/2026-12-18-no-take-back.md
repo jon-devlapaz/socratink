@@ -87,3 +87,12 @@ Method (from debugging guides and the eval statistics papers, links below): repr
 - Verdicts on the current answer: right in all 60 chats on every arm (hand-read). Replies on the arms often tied the second question to the first answer in a good way ("This is the same shape as your reversal answer").
 - NEW FAULT found by the replay, not part of this experiment: the first Recursive step answer, `reverse "bc" to get "cb" then put the "a" at the end`, stored NO grade in 20 of 30 chats (`judge: {"grade":"failed"}`), on every arm alike (base 3 of 5, pairing 5, inline 2, key 4, ban 1, phrase 5), and was graded partial in the other chats I could count. The base-case replay had no failed grade. The run does not print the grader's reason. A guess, not tested: the learner's double quotes come back unescaped inside the grader's JSON, so it does not parse on either try. Owner: audit thread.
 
+## Run 3: confirm on the one chat that shows it (planned, written before the run)
+Jon chose "Merge 593, run the confirm" on a card, 2026-12-18 21:46Z.
+- Question: on the Recursive step chat, where main took a reply back in 1 of 5, does `pairing` take back less often than `base`?
+- Scenarios: `room-replay-recursive-step-base-c1..c12` and `room-replay-recursive-step-pairing-c1..c12`, 5 runs each: 60 chats a side, one dispatch, candidate only, tutor claude-sonnet-5-5. The copies exist only because a dispatch allows 5 runs a scenario.
+- Measure: take-back chats of 60 a side, by `no-take-back` and by hand-read of every reply the check flags plus every reply that names the first answer. The hand-read decides.
+- Keep rule: keep `pairing` if `base` shows 4 or more take-back chats and `pairing` shows at most a third of the base count, with no wrong verdict, leak or failed turn that `base` does not have. If `base` shows 3 or fewer, the fault is too rare here to measure: stop runs, and Jon decides whether `pairing` goes in on its code test and the harm check alone (0 wrong verdicts in 90 chats by then).
+- Second purpose, no keep rule: the judge record now prints why a grade failed (`problems`). Count the failed grades on the first answer and read the reasons.
+- Hard stop at: this one dispatch.
+
