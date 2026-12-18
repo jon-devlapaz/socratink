@@ -47,3 +47,13 @@ Not measured by this check before. Prod showed 2 of 4 visits. The run measures t
 - Decision and one-line reason: NOT SHOWN. The base did not take a reply back in these scenarios, so the run cannot say whether the pairing stops it. By the keep rule the change is not kept on this run; the check stays.
 - What the run does show: the pairing did no harm to verdicts, endings or grades in 20 chats.
 - Why the base may not show the fault here (a guess, not tested): the scripted answers are full sentences that name their subject. The two prod answers that were taken back were short ("the empty list, it returns 0"), and the prod visits followed other visits by the same learner. Next step, with Jon's word: scenarios that replay the two reported prod conversations word for word, then one more paired run.
+
+## Run 2: replay of the two prod conversations (planned, written before the run)
+- Why: run 1 could not decide, because the base never took a reply back on the scripted answers.
+- Scenarios: `room-replay-base-case` and `room-replay-recursive-step` (`evals/tutor/room-script-scenarios.ts`). Each sends the learner's own words from the prod visit that showed the fault, to the same two written questions, after the same placement. 5 runs each a side, 10 chats a side, one paired dispatch.
+- Base: the commit "Eval base for run 2" on this branch (replays and the check, pairing taken out). Candidate: the commit after it, which puts the pairing back. Same tutor, claude-sonnet-5-5.
+- Measure: take-back chats, by `no-take-back` and by hand-read of every reply after the first. The hand-read decides.
+- Not guards in these two scenarios: the verdict and grade checks. The replayed answers are short and one is half right, so their labels are a guess; I read those replies by hand and report them.
+- Keep rule: keep if the base shows 3 or more take-back chats of 10 and the candidate shows 1 or fewer. If the base shows 2 or fewer, the fault is still not reproduced: stop spending on runs, and take it to Jon with the transcripts. Drop if the candidate shows a leak, a failed turn, or a wrong verdict the base does not.
+- The difference from prod that a replay cannot copy: the prod learner had other visits before these two. If run 2 also shows nothing, that is the next lead.
+- Hard stop at: this one dispatch.
