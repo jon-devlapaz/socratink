@@ -404,7 +404,7 @@ export function mountChatSurface(options: Readonly<{
 	// Send waits for words, so an empty press never reaches the browser's own
 	// "fill out this field" bubble. The composer's lock still wins.
 	// A draft over the length limit is told so above the writing card while it is written: the learner heard only
-	// after pressing Send (break-ui, 2026-12-17). Send stays live, so the "Not sent" block and its Try again still work.
+	// after pressing Send (break-ui, 2026-12-17). Send stays live, so the "Not sent" block and its Send again still work.
 	const over = document.getElementById('composer-over');
 	function syncSendButton() {
 		const empty = !input.value.trim();

@@ -511,13 +511,13 @@ function awaitWithSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T
 
 export function chatTurnErrorMessage(error: unknown): string {
 	if (envelopeType(error) === 'inference_unconfigured') {
-		return 'No model provider is set up yet. Please try again later.';
+		return 'Socratink can’t reply right now. Try again later.';
 	}
 	if (error instanceof ChatTurnError) {
 		if (error.failure === 'terminal_event_missing') return 'The reply stopped before it finished.';
 		return error.detail ?? 'The reply could not finish.';
 	}
-	return error instanceof Error ? error.message : 'Unable to get a reply.';
+	return error instanceof Error ? error.message : 'Wait a moment, then send it again.';
 }
 
 function envelopeType(error: unknown): string | undefined {

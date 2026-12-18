@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Feature: two-tabs. Origin: PRs #149 and #159.
 // One learner, two tabs on the same conversation.
-// Part 1: tab 1's reply is mid-stream when tab 2 sends. Tab 2 sees "Not sent" and Try again works;
+// Part 1: tab 1's reply is mid-stream when tab 2 sends. Tab 2 sees "Not sent" and Send again works;
 //         tab 1 keeps only its own reply.
 // Part 2: tab 1 loses its reply stream, its reply finishes unseen, and tab 2 starts the next
 //         turn. When streams come back, tab 1 settles on its own reply and never shows tab 2's.
@@ -38,13 +38,13 @@ await journey('two-tabs', async ({ learner, model, network, record, shot }) => {
 	await waitForReply(first);
 	await first.waitForTimeout(1_000);
 	assert.equal((await view(first)).activeTurn.includes('A question from tab 2'), false, 'tab 1 keeps only its own turn');
-	await second.locator('#active-turn .request-state').getByRole('button', { name: 'Try again' }).click();
+	await second.locator('#active-turn .request-state').getByRole('button', { name: 'Send again' }).click();
 	await waitForReply(second);
 	await second.waitForTimeout(1_000);
 	const retried = await view(second);
 	await shot(second, 'part1-tab2-retried');
 	record('part1Retry', retried);
-	assert.ok(retried.activeTurn.includes('A question from tab 2'), 'tab 2 sends its message on Try again');
+	assert.ok(retried.activeTurn.includes('A question from tab 2'), 'tab 2 sends its message on Send again');
 	assert.equal(retried.activeTurn.includes('Not sent'), false, 'the Not sent notice clears');
 
 	// Part 2: a reconnect replay that carries another tab's turn.
