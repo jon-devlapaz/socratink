@@ -1,6 +1,6 @@
 # In a room, a reply that has its words and its mark ends there
 
-Date: 2026-12-18 | Owner: audit thread | Status: planned
+Date: 2026-12-18 | Owner: audit thread | Status: not shown, paused (branch kept)
 
 ## Question
 Does ending a room turn after the tutor's words and its mark stop the second mark and the stray sentence about a tool call, without cutting a reply short?
@@ -37,3 +37,12 @@ One code change: in a room step where Socratink shows what comes next, a round t
 - Provider and model: Anthropic, claude-sonnet-5-5.
 - Expected cost: under $2 (10 chats, up to 7 turns).
 - Hard stop at: this one dispatch.
+
+## Result: NOT SHOWN (run 50408118848, 10 chats, 25 turns, 2026-12-18 23:18Z)
+- My base score was wrong. I read "marked as partial, partial" as two marks. The transcript prints one mark twice (the tool call and the stored record), and the candidate prints it the same way. A true double mark prints four ("partial, partial, partial, partial"): 2 of about 70 marked replies in run 50395792518, 0 of 16 here. So the measure I chose could not show the change, and 10 chats cannot measure a slip of about 3 in 50.
+- Sentences about a tool call or bookkeeping: 0 of 25 turns. Base is about 3 in 50 chats, so 0 here proves nothing.
+- Cut-off replies: 15 of 16 marked replies are whole. One is not: after a press of See it the tutor wrote only "I've explained the base case above. Socratink shows the next question below this reply." The learner had seen no explanation, because the first reply was kept behind the card. Main does the same: 1 of 47 presses in run 50395792518 ("I've written out the full explanation above."). Candidate 1 of 5, main 1 of 47: too few to say the change makes it worse, and too many to call it clean.
+- Guards: verdicts right 15 of 15 by hand (one check failure is the known "reversed" false alarm), grades stored 20 of 20, no take-back, no failed turn.
+- By the keep rule this is a drop: one reply held no explanation and named Socratink's own workings. The code cause stands (the tutor is asked to go on after its mark, shown by the engine test), but the gain is not shown and a harm is not ruled out.
+- Next, only if Jon wants it: a paired run of about 60 chats a side on scenarios with See it presses, counting stray sentences and empty See it replies. Until then PR 600 is paused and its branch is kept.
+- New fault logged, owner audit thread: after See it, about 1 press in 25 gets "explained above" and no explanation, on main. Needs a failing test: the See it request should tell the tutor that its earlier reply was not shown.
