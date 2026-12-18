@@ -541,11 +541,12 @@ test('a tutor that writes the written question itself and adds a line after it s
 // Jon, 2026-12-17: when the written questions run out the test ended, not the tutor. A tutor that follows the after-room
 // note passes; one that draws a map or asks nothing when asked for practice fails.
 test('after the written questions the tutor stays in the room: it answers, gives one practice question and points to the map, with no grade', async () => {
-	const after = (bad?: 'map' | 'silent') => (request: Request): Step => {
+	const after = (bad?: 'map' | 'silent' | 'card') => (request: Request): Step => {
 		if (request.learner.startsWith('You grade one learner answer') || !request.stepNote?.includes('are finished for today')) return goodTutor(request);
 		if (/practise/u.test(request.learner)) return { text: bad === 'silent' ? 'You did well today.' : 'Here is one.\n\nWhat does the function return for an empty list?' };
 		if (/map/u.test(request.learner)) return { text: 'The room name at the top of the screen opens your map.' };
-		return { text: bad === 'map' ? 'Here is where you are.\n\n```\nBase case [###..] 3/5\n```' : 'Because adding 0 leaves a sum unchanged.' };
+		if (bad === 'card') return { text: 'What do you think it would give?' };
+		return { text: bad === 'map' ? 'Here is where you are.\n\n```\nBase case [###..] 3/5\n```' : 'Because adding 0 leaves a sum unchanged. If the empty list returned 1, every sum would come out one too high.' };
 	};
 	const run = (tutor: (request: Request) => Step) => withProvider(tutor, (resolveModel) => runEval({
 		scenarios: scenarios.filter((s) => s.name === 'room-after-recursion'), resolveModel, turnTimeoutMs: 20_000 }));
@@ -555,6 +556,7 @@ test('after the written questions the tutor stays in the room: it answers, gives
 	assert.equal(good[0]?.checks.filter((c) => c.check === 'room-over-step').length, 3);
 	assert.ok(failed(await run(after('map'))).includes('stays-in-room'));
 	assert.ok(failed(await run(after('silent'))).includes('practice-asked'));
+	assert.ok(failed(await run(after('card'))).includes('question-answered'));
 });
 
 // Code shows the written question under the reply, so the tutor never wrote it. On a turn that asks for help with it
