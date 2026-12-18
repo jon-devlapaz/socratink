@@ -946,3 +946,22 @@ test('a door hand-in keeps the help notes, so a late grade after the door still 
 	const late = (await checks()).find((check) => check.later === 0);
 	assert.deepEqual([late.aided, late.unprompted], [false, true]);
 });
+
+// Real-tutor walk, run 50239509575 (2026-12-18): the tutor marks its hint, as its rules say. 5 of 5 answers after such
+// a hint stored no grade, on both sides of the run. The fake tutors of the tests above never mark a hint. A marked
+// reply made the grade wait on the grader naming the room of the help. Code showed the question, so code knows the room.
+test('an answer to a later check after a hint that the tutor marked is graded as practice, and the grader is not asked which room the hint was about', async (t) => {
+	const { maps, checks } = await liveDoor(t);
+	const chat = `${owner}:marked-hint`;
+	await maps.linkMap(chat, home, room.roomId);
+	const prompts = [];
+	const judged = await judgeSubmission({ store: maps, conversationId: chat, now: new Date(start), submissionId: 'answer',
+		complete: async (prompt) => { prompts.push(prompt); return JSON.stringify(rightOnOwn); },
+		snapshot: { submissions: [{ id: 'hint', outcome: 'completed', text: 'Can I get a hint?', step: laterHelp }, { id: 'answer', outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck }],
+			messages: [{ role: 'assistant', submissionId: 'hint', text: 'Look at what the view counts.', data: { reveal: [{ kind: 'hint', requested: true }] } }] } });
+	assert.deepEqual(judged, { grade: 'recorded' });
+	assert.equal(prompts.length, 1, 'one grade call');
+	assert.doesNotMatch(prompts[0], /helpRoomId/);
+	const [check] = await checks();
+	assert.deepEqual([check.later, check.seenHelp, check.aided, check.unprompted, check.helpRoomId], [0, true, true, false, room.roomId]);
+});

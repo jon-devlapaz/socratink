@@ -83,6 +83,18 @@ test('a reply that is not a valid grade is asked for once more, then the room st
 	assert.equal(placementMark(failed), 'unchecked');
 });
 
+test('a wrong-idea note over the stored limit is cut at a word end, not rejected (prod walk, 2026-12-18)', async () => {
+	const note = 'Thinks a recursive function stops on its own once the input gets small enough, so no base case is needed and the calls simply end when there is nothing left to do';
+	assert.ok(note.length > 140);
+	let calls = 0;
+	const graded = await gradePlacement(async () => { calls += 1; return JSON.stringify({ result: 'wrong', misconception: note }); }, context('It just stops when n is small.'));
+	assert.equal(calls, 1, 'one model call: a long note is no reason to ask again');
+	assert.equal(placementMark(graded), 'new');
+	assert.ok(graded!.misconception!.length <= 140);
+	assert.ok(graded!.misconception!.endsWith('…'));
+	assert.ok(note.startsWith(graded!.misconception!.slice(0, -1)));
+});
+
 test('a correct placement starts the room at level 3 on the map page, never cleared', async () => {
 	const graded = await gradePlacement(async () => '{"result":"correct"}', context('Stop at n == 0, or the calls never end.'));
 	const view = mapView(recursion.map, [graded!]);

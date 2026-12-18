@@ -17,6 +17,8 @@ export type GradeContext = {
 	dontKnow?: boolean;
 	/** The learner pressed the card's Hint: a request for help, not an answer. */
 	askedHint?: boolean;
+	/** The room of a marked reply before the answer, when code showed the question and so knows it: the grader is not asked. */
+	helpRoom?: string;
 	/** The model the grader asks; stamped on the check with the grader version. */
 	model?: string;
 	/** Code's own view of help before the answer, stored on the check unchanged. */
@@ -128,8 +130,8 @@ export function parseGrade(reply: string): unknown {
 	try { return JSON.parse(reply.slice(start, end + 1)); } catch { return undefined; }
 }
 
-/** The grader's note on a wrong idea, cut to the stored limit at the end of a word. */
-function cutNote(text: string, limit = misconceptionLimit): string {
+/** The grader's note on a wrong idea, cut to the stored limit at the end of a word. Placement cuts its note the same way. */
+export function cutNote(text: string, limit = misconceptionLimit): string {
 	const note = text.trim();
 	if (note.length <= limit) return note;
 	const head = note.slice(0, limit - 1);
@@ -144,7 +146,10 @@ function cutNote(text: string, limit = misconceptionLimit): string {
 export async function gradeAnswer(complete: Complete, context: GradeContext): Promise<Grade> {
 	if (isNonAnswer(context.answer, { askedHint: context.askedHint })) return { ok: true, skipped: true, attempts: 0 };
 	const questionTurn = context.turn - 1;
-	const revealed = context.reveals.some((reveal) => reveal.turn === questionTurn && reveal.roomId === undefined);
+	const marked = context.reveals.some((reveal) => reveal.turn === questionTurn && reveal.roomId === undefined);
+	// A grade must not wait on the model naming a room that code already knows (run 50239509575: 5 of 5 answers to a
+	// later check after a marked hint stored no grade).
+	const revealed = marked && context.helpRoom === undefined;
 	const prompt = graderPrompt(context.map, context.question, context.answer, revealed, context.target);
 	const response = context.answer.startsWith(questionnaireAnswerPrefix) ? 'card' : 'free';
 	const dontKnow = context.dontKnow === true || saysDontKnow(context.answer);
@@ -159,7 +164,8 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 		}
 		if ((parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
 		// Code knows "I don't know" better than the model: it is wrong, names no misconception, and never lowers a level.
-		const { helpRoomId, ...input }: Record<string, unknown> = { ...parsed, response };
+		const { helpRoomId: named, ...input }: Record<string, unknown> = { ...parsed, response };
+		const helpRoomId = context.helpRoom ?? named;
 		if (context.target && input.roomId !== context.target.roomId) {
 			problems = [`Grade the answer again against the key ideas for ${context.target.roomId}. Return that roomId or skip an unrelated response.`];
 			continue;
@@ -175,10 +181,10 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 			delete input.misconception;
 			Object.assign(input, { result: 'wrong', dontKnow: true });
 		}
-		const reveals = revealed ? context.reveals.map((reveal) => reveal.turn === questionTurn && reveal.roomId === undefined
+		const reveals = marked ? context.reveals.map((reveal) => reveal.turn === questionTurn && reveal.roomId === undefined
 			? { roomId: helpRoomId as string, turn: questionTurn } : reveal) : context.reveals;
 		const judged = recordCheck(input, { map: context.map, checks: context.checks, reveals,
-			...(revealed ? { helpRoomId: helpRoomId as string } : {}),
+			...(marked ? { helpRoomId: helpRoomId as string } : {}),
 			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at,
 			...(context.model ? { by: { grader: graderVersion, model: context.model } satisfies CheckSource } : {}),
 			...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp }),

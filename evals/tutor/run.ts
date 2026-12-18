@@ -23,7 +23,8 @@ export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; che
 // and `providerErrors` the request failures this process saw during the turn.
 async function runScenario(engine: Engine, scenario: Scenario, conversationId: string, turnTimeoutMs: number,
 	providerStatus: (conversationId: string, submissionId: string) => Promise<number | undefined>,
-	providerErrors: () => string[], ask: AskLearner, drain: () => Promise<void>): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
+	providerErrors: () => string[], ask: AskLearner, drain: () => Promise<void>,
+	judgedFor: (conversationId: string, submissionId: string) => string | undefined = () => undefined): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
 	const turns: Turn[] = [];
 	const before = scenario.exam ? await ask(examPrompt(scenario.exam)) : undefined;
 	while (turns.length < (scenario.maxTurns ?? 6)) {
@@ -44,7 +45,8 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 		const seen = outcome === 'completed' ? [] : [...new Set(providerErrors())];
 		const error = outcome === 'completed' ? '' : [submission?.error, status ? `provider status ${status}` : undefined,
 			seen.length ? `request errors: ${seen.join(' | ')}` : undefined, `after ${Date.now() - started} ms`].filter(Boolean).join(' ');
-		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}),
+		const judged = judgedFor(conversationId, submissionId);
+		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}), ...(judged ? { judged } : {}),
 			...(outcome === 'completed' && writtenEnding(submission?.step) ? { shown: writtenEnding(submission?.step)! } : {}) });
 		if (outcome !== 'completed') break;
 	}
@@ -95,6 +97,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	const directory = await mkdtemp(resolve('.cache/tutor-eval-db-'));
 	const work: Promise<void>[] = [];
 	const statuses = new Map<string, number>();
+	// What the judge did with each message (a grade stored, skipped or failed): a missing grade is then readable in the log.
+	const judgedTurns = new Map<string, string>();
 	const keys = new Set<string>();
 	const watch = watchRequestFailures(keys);
 	const open = (file: string, maps?: Pick<EngineOptions, 'skillMap' | 'curatedMaps'>) => openEngine({ target: { kind: 'sqlite', filename: join(directory, file) },
@@ -102,7 +106,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 			const config = await options.resolveModel(...args);
 			if (config.apiKey) keys.add(config.apiKey);
 			return config;
-		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, logJudged: options.logJudged,
+		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps,
+		logJudged: (record) => { judgedTurns.set(`${record.conversationId}:${record.submissionId}`, JSON.stringify(record.judged)); options.logJudged?.(record); },
 		logTurn: (turn) => {
 			if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus);
 			if (turn.tokens) options.onTokens?.(turn.tokens);
@@ -139,7 +144,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					// A seeded scenario gets its own learner, so each run starts on a fresh copy of the course map.
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
-					outcome = await runScenario(scenario.setup && mapEngine ? mapEngine : engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain);
+					outcome = await runScenario(scenario.setup && mapEngine ? mapEngine : engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
+						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`));
 				} catch (error) {
 					outcome = { turns: [], checks: [{ check: 'scenario-ran', status: 'fail', detail: error instanceof Error ? error.message : String(error) }] };
 				}
@@ -222,6 +228,7 @@ export function transcriptLines(result: Pick<ScenarioResult, 'turns'>): string[]
 			...(card ? block(`${at + 1} card (${card.kind}):`, [item?.prompt, ...(item?.choices.map((choice) => `- ${choice.label}`) ?? [])].filter(Boolean).join('\n')) : []),
 			// The reply text above already ends on these words; this names them as code's, not the tutor's.
 			...(turn.shown ? block(`${at + 1} shown by Socratink under the reply:`, turn.shown) : []),
+			...(turn.judged ? [`  ${at + 1} judge: ${turn.judged}`] : []),
 		];
 	});
 }
