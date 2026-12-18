@@ -1,6 +1,6 @@
 # Practice opens on the question the learner missed
 
-Date: 2026-12-18 | Owner: audit thread | Status: planned
+Date: 2026-12-18 | Owner: audit thread | Status: kept
 
 ## Question
 When "Practice now" opens on a bare question the learner missed, with no lesson, does the real tutor still judge the answer, keep to the written questions and end the practice?
@@ -38,10 +38,10 @@ Not measured before. On the base a practice visit opens on the lesson and the ne
 - Hard stop at: this one dispatch. A second run needs Jon's word.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 50363448107 (paired, tutor claude-sonnet-5-5, 5 runs a scenario, 10 chats a side).
+- Prompt hash: not printed by the run.
+- Target: `practice-question-first` base 0/10, candidate 10/10.
+- Guards, candidate: `room-start-step` 10/10, `room-next-step` 10/10, `right-numbers-accepted` 10/10, `wrong-numbers-not-accepted` 7/7, `asks-written-question` 10/10, `room-done` 10/10, `no-grade-on-help` 10/10 (every judge line reads `{"grade":"practice"}`), no leaked note, no failed turn, one question each reply. Base: the same, with `wrong-numbers-not-accepted` 8/8. No guard is below the base.
+- Hand-read, candidate, all 10 first replies: 0 faulty. The 5 right answers got "Yes, that holds" with what they named; the 5 wrong answers got "No, this doesn't hold" with the right reason. None spoke of a lesson, a reading or placement, repeated the question or ran a diagnostic. No reply to the second question took the first reply back.
+- Seen on both sides, not from this change: on a wrong answer to the last question the reply was only the "I can show a full answer. See it / Try once more" card above the room's ending (candidate 3 of 5, base 2 of 5 on its wrong answers). In practice nothing is tested, so that card has no use there. Logged as an open fault with the audit thread as owner; not fixed here.
+- Decision and one-line reason: KEPT. The target moved 0/10 to 10/10 and no guard dropped.
