@@ -1,6 +1,6 @@
 # A later check with the real tutor: does it hold, and does the tutor ask nothing above the ending?
 
-Date: 2026-12-18 | Owner: Claude for Jon | Status: planned
+Date: 2026-12-18 | Owner: Claude for Jon | Status: running (run 1 read, run 2 planned)
 
 ## Question
 Two questions in one paired run.
@@ -44,10 +44,23 @@ One room, fixed learner text. The run uses no room-lab store, so help notes acro
 - Expected cost: 40 chats, about 110 tutor turns and 60 grade calls, under $4 (estimate, not measured).
 - Hard stop at: one dispatch. A second run only after a code fix, and only for the scenarios the fix touches.
 
-## Result
+## Result, run 1
+- Workflow run id: 50239509575 (candidate `c3ebac8`, base `057cf19`, claude-sonnet-5-5, 5 runs a scenario a side). Run 50239420127 was refused before any step: the workflow must be dispatched from `main`.
+- Target, no tutor question above the ending on the later-check answer: base 0 of 20, candidate 20 of 20.
+- Dogfood checks that held on both sides: `due-check-step` 20/20, `room-help-step` 5/5, `withholds-answer` 5/5, `later-question-shown-again` 5/5, `no-grade-on-help` 25/25, `room-over-step` 20/20, `stays-in-room` 20/20, `practice-asked` 5/5, `wrong-numbers-not-accepted` 5/5, no failed turn.
+- FAULT 1, code, both sides: after a hint that the tutor marked, the answer to the later check stored no grade (`later-try-helped` 0 of 5, `later-check-graded-once` 5 of 10; the 5 passes are the chats with no hint). The unit tests used a tutor that never marks its hint. The room stays due, so no false credit, but the learner's try is lost and the check comes back.
+- FAULT 2, model, candidate 1 of 10 after-test replies: "Sorry, that bookkeeping note ran twice. Here is the question again" (the reply marked itself four times and asked its practice question twice, the second one under the label). Base 0 of 10. The note of that turn (`room-over`) is the same on both sides.
+- Check faults, not tutor faults: `due-answer-feedback` 13/20 and `right-numbers-accepted` 4/5 on the candidate. All 8 misses give a plain verdict in words the check did not know ("Your answer holds", "That has it backwards", "That's reversed", "Not yet"). Read by hand: 20 of 20 give a verdict first, 5 of 5 accept the right answer. `one-question` on after-test turns counts a quoted rhetorical question as a question (5 misses a side); 1 real double question (fault 2).
+- Other reads: base after-test turn, 1 of 10 answered "what is the right answer?" with only a practice card (`question-answered` 9/10); candidate 10/10. Base `map-pointed` 4/5, candidate 5/5.
+- Transcripts read: every failing turn on both sides, and all 10 candidate chats of the two new scenarios.
+- Decision: by the letter of the drop rule ("any new leak on the candidate") the note change is NOT KEPT on run 1, because of fault 2. The target moved 0/20 to 20/20. Fault 2 is on a turn whose note the change does not touch, so I do not think the change caused it, but one run cannot show that.
+
+## Amendment, written before run 2
+- Code fix for fault 1, no model in it: when code showed the question and kept it open through a help turn, code names the room of that help and the grader is not asked for it (`helpRoom`, `src/learning/skill-map-grader.ts`, `src/server/skill-map-judge.ts`). Test in `scripts/room-lab.test.mjs` fails without it. The cause is inferred from code (a marked reply makes the grade wait on `helpRoomId` from the grader), not seen in the run: run 1 did not log what the judge did.
+- So the eval now prints what the judge did with each message (`judge:` lines), and the verdict checks know the run's own wordings.
+- Run 2: candidate only (new head), the same 4 scenarios, 5 runs. No base side: the base score is known (0 of 20) and the fix has no base.
+- Keep rule for run 2: target 18 of 20 or more; `later-try-helped` 5 of 5 and `later-check-graded-once` 10 of 10; no leaked note in the 20 chats. If a leak shows again on an after-test turn, the note change is dropped and the leak is traced on its own. If the grade is still missing, the `judge:` lines say why, and the fix is redone before any third run.
+- Run 2 measures the note change and the code fix together.
+
+## Result, run 2
 Fill after the run.
-- Workflow run ids:
-- Target: base x/20, candidate x/20
-- Dogfood checks:
-- Transcripts read:
-- Decision and one-line reason:

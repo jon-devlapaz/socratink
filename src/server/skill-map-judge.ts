@@ -204,10 +204,13 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	options.why?.({ 'socratink.help.marked': marked,
 		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
+	const helpRoom = due?.target.roomId ?? (afterHelpOnly ? opening?.roomId : stayedOpen ? written?.roomId : undefined);
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp,
+		// Help on a written question that code showed and kept open is help on that question's room.
+		...(helpTurns > 0 && helpRoom ? { helpRoom } : {}),
 		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : {}) });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });

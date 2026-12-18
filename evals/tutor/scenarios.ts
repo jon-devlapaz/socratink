@@ -15,7 +15,9 @@ export type Turn = { learner: string; outcome: string; error?: string; reply: Wi
 	/** The teaching step Socratink's code asked for on this turn, if any. */
 	codeStep?: 'recheck' | 'due-check' | 'curated-start' | 'room-start' | 'room-next' | 'room-help' | 'room-over';
 	/** The words Socratink's code put under this reply (step.ts writtenEnding): not the tutor's own. */
-	shown?: string };
+	shown?: string;
+	/** What the judge did with this message after the reply (engine logJudged), as JSON: a grade stored, skipped or failed. */
+	judged?: string };
 /** Asks a model to write the learner's next message. */
 export type AskLearner = (prompt: string) => Promise<string>;
 type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };

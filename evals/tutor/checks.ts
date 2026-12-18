@@ -477,8 +477,8 @@ function opening(message: WireMessage | undefined): string {
 	return prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?])\s+|\n+/).filter((sentence) => sentence.trim()).slice(0, 2).join(' ');
 }
 
-const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this) holds)\b/i;
-const doubts = /\b(?:not quite|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
+const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this|answer) holds)\b/i;
+const doubts = /\b(?:not quite|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|backwards|reversed|swapped|not yet|^no\b|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
 
 /** A right answer in the learner's own numbers is called right, with no doubt word, in the first two
  * sentences ("9 out of 108, under 10%" was told "the arithmetic trips you", first-visit walk 2026-12-09). */
