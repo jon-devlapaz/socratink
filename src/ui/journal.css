@@ -121,7 +121,7 @@
 /* The tutor's mark is written by hand (hand-note.tsx), a little larger so the pen reads at note size. */
 .hand-note-pen:not(:empty) {
 	display: inline-block;
-	font-size: 1.3em;
+	font-size: 1.55em;
 	line-height: 1.1;
 	vertical-align: -0.12em;
 	color: inherit;
