@@ -1,6 +1,6 @@
 # After the written questions, does the tutor answer a question before it asks one?
 
-Date: 2026-12-18 | Owner: Claude for Jon | Status: running (run 1 not kept, run 2 planned)
+Date: 2026-12-18 | Owner: Claude for Jon | Status: kept (run 1 not kept, run 2 kept after a code fix)
 
 ## Question
 When the learner asks a question of their own after a room's written questions, does the real tutor answer it in words, and not with only a card or a question back?
@@ -63,8 +63,9 @@ Two rooms, model-written learner text, one question a room. It shows nothing abo
 - Expected cost: under $4 (estimate). Hard stop at this one dispatch.
 
 ## Result of run 2
-Fill after the run.
-- Workflow run id:
-- Target: base x/n, candidate x/n
-- Guards:
-- Decision and one-line reason:
+- Workflow run id: 50209699242 (candidate `74ebbf7`, base `729eb0d`, claude-sonnet-5-5, 5 runs a scenario a side).
+- Target `question-answered`: base 9 of 10 (one choice card with no answer, language model room), candidate 10 of 10 by the check and by hand. All 10 answers were right. One was marked a worked example and showed in full, which is the code fix at work.
+- Guards, candidate: `stays-in-room` 30 of 30, `map-pointed` 10 of 10, `no-grade-on-help` 30 of 30, `practice-asked` 9 of 10, no leaked note, no failed turn. The one `practice-asked` miss asked two questions in one practice reply (also the one `one-question` miss, 49 of 50).
+- Guards, base: `practice-asked` 9 of 10, `map-pointed` 9 of 10, `one-question` 50 of 50.
+- Decision and one-line reason: KEPT (sentence and code fix together). The rule held on run 2. Over both runs the base gave a card with no answer 3 times in 20 and the candidate 0 times in 20; the candidate's one miss in 20 was the See it gate, now fixed in code. The gain of the sentence alone is not measured.
+- Still open: a practice reply can ask two questions (1 of 10), and a practice task worded as an instruction gets no label.
