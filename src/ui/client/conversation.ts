@@ -105,6 +105,7 @@ type PendingRequest = {
 	text: string;
 	cardHelp?: CardHelpAction;
 	cardAnswer?: CardAnswer;
+	shown?: string;
 	controller: AbortController;
 	admission?: SubmissionReference;
 	canceling: boolean;
@@ -227,7 +228,7 @@ export class ChatRequestCoordinator {
 		this.onEvent?.(event);
 	}
 
-	start(text: string, { cardHelp, cardAnswer, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
+	start(text: string, { cardHelp, cardAnswer, shown, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; shown?: string; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
 		if (this.state.kind === 'terminal') {
 			this.pending = undefined;
 			this.state = { kind: 'idle' };
@@ -242,6 +243,7 @@ export class ChatRequestCoordinator {
 			text,
 			cardHelp,
 			cardAnswer,
+			shown,
 			controller: new AbortController(),
 			canceling: false,
 			admissionResult: deferred(),
@@ -349,7 +351,7 @@ export class ChatRequestCoordinator {
 		try {
 			const admission = await this.conversation.send({
 				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }),
-					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...tutorField() },
+					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...(pending.shown && { shown: pending.shown }), ...tutorField() },
 			});
 			if (admission.guestTurns !== undefined) this.guestTurnsUsed = admission.guestTurns;
 			pending.admission = admission;

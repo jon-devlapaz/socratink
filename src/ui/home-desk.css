@@ -83,6 +83,13 @@
 	text-wrap: pretty;
 }
 
+/* When the room's own check opens: a plain line under the question, so practice before it is not taken for it. */
+.home-desk-check {
+	margin: 0.5rem 0 0;
+	color: var(--muted);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+}
+
 .home-desk-cover {
 	grid-area: cover;
 	align-self: start;

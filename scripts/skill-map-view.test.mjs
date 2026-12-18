@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { checkQuestion, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, checkTimeWords, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -545,9 +545,29 @@ test('every map names its next room to work in, so Home can continue it with one
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
 	const listing = listingOf(view, Date.UTC(2026, 10, 30, 13));
 	// The shelf's card says "You are here" over the room the learner is in (map cards build, 2026-12-15).
-	assert.deepEqual(listing.next, { ...start, here: true }, 'a room just answered stays workable while its later check waits, and the learner is in it');
+	assert.deepEqual(listing.next, { ...start, here: true, checkAt: '2026-12-01T00:00:00.000Z' },
+		'a room just answered stays workable while its later check waits, and the learner is in it');
 	assert.equal(listing.nextCheckAt, '2026-12-01T00:00:00.000Z', 'the soonest check still to come');
 	assert.equal(listingOf(view, Date.UTC(2026, 11, 2)).nextCheckAt, undefined, 'a check already due is not still to come');
+});
+
+// Onboarding, 2026-12-18 (Astra): a learner back before their check pressed Continue, practised, and moved the check
+// away. The next room carries its own check time, so Home can say when the check opens and that practice is not it.
+test('the next room carries its own check time while that check is still to come', () => {
+	const view = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	assert.equal(listingOf(view, Date.UTC(2026, 10, 30, 13)).next.checkAt, '2026-12-01T00:00:00.000Z');
+	assert.equal(listingOf(view, Date.UTC(2026, 11, 2)).next.checkAt, undefined, 'a due check is not still to come');
+	assert.equal(listingOf(mapView(map, []), 0).next.checkAt, undefined, 'a fresh room has no check yet');
+});
+
+test('a check time is said in the learner\'s own calendar: today, tomorrow, a weekday, then a date, with the hour', () => {
+	// Local times, so the test holds in any CI time zone.
+	const now = new Date(2026, 11, 17, 21, 0).getTime();
+	const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
+	assert.equal(checkTimeWords(at(17, 23, 30), now), 'today at 11:30 PM');
+	assert.equal(checkTimeWords(at(18, 20), now), 'tomorrow at 8 PM');
+	assert.equal(checkTimeWords(at(19, 9), now), 'Saturday at 9 AM', 'Dec 19, 2026 is a Saturday');
+	assert.equal(checkTimeWords(at(28, 9), now), 'Dec 28 at 9 AM', 'a week or more: the date');
 });
 
 test('Home desk words: the card asks what the room checks, says how long it has waited, and when the next check opens', () => {

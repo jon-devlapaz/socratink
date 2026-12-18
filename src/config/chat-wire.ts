@@ -1,7 +1,9 @@
 import type { CardAnswer, CardHelpAction } from '../questionnaire.ts';
 import type { Tutor } from './chat-model.ts';
 
-export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; tutor?: Tutor };
+export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; tutor?: Tutor;
+	/** The opening question on the screen when a conversation's first message was sent, so the server can refuse an answer to a question that has changed. */
+	shown?: string };
 
 export type WirePart =
 	| { type: 'text'; text: string; state: 'streaming' | 'done' }

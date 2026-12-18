@@ -126,7 +126,15 @@ export function mountChatSurface(options: Readonly<{
 	/** Set by appendAssistantReply for the one paint that shows the reply that just landed (transcript.css deal). */
 	let dealReply = false;
 	const roomWaitMs = 1500;
-	async function loadOpening() {
+	/** Set while the opening is being read, so a first message waits for the question it will be checked against. */
+	let openingLoad: Promise<void> | undefined;
+	let openingRefused = false;
+	function loadOpening() {
+		const load = readOpening().finally(() => { if (openingLoad === load) openingLoad = undefined; });
+		openingLoad = load;
+		return load;
+	}
+	async function readOpening() {
 		opening = undefined;
 		if (!roomWaited) window.setTimeout(() => {
 			if (roomWaited) return;
@@ -311,6 +319,7 @@ export function mountChatSurface(options: Readonly<{
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
 					roomDone={last && ended}
+					room={room?.roomTitle}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;
@@ -426,6 +435,14 @@ export function mountChatSurface(options: Readonly<{
 	});
 
 	async function sendMessage(text: string, source: SendSource) {
+		// Until the tutor has replied once, a message answers the opening question: never send it while that question
+		// is still being read, as after the server refused an answer to a question that had changed.
+		if (!turns.some((turn) => turn.role !== 'You')) {
+			// After a refusal the learner must see the question their answer now goes to. A press made before it
+			// showed loads it and sends nothing: the next send is theirs to make, with the question in front of them.
+			if (openingRefused && (openingLoad || typeof opening !== 'object')) { await (openingLoad ?? loadOpening()); return; }
+			if (openingLoad) await openingLoad;
+		}
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
@@ -447,6 +464,8 @@ export function mountChatSurface(options: Readonly<{
 		const result = requests.start(text, {
 			cardHelp,
 			cardAnswer,
+			// The first message answers the question this screen shows: the server refuses it if that question has changed.
+			...(!before.some((turn) => turn.role !== 'You') && typeof opening === 'object' && opening.question ? { shown: opening.question } : {}),
 			onAdmitted() {
 				if (!keepsQuestionDraft(learnerTurn, before.at(-1)?.questionnaire)) cardDraft.discard(questionsWithDrafts(before).current);
 				if (submittedDraft === undefined || input.value !== submittedDraft) return;
@@ -512,6 +531,8 @@ export function mountChatSurface(options: Readonly<{
 	async function applyRequestState(state: ChatRequestState, moveFocus = true) {
 		if (requests.state !== state) return;
 		requestState = state;
+		// The room's question changed while this page was open: show the one that an answer now goes to.
+		if (state.kind === 'terminal' && state.code === 'opening_changed') { openingRefused = true; void loadOpening(); }
 		if (state.kind === 'completed' || (state.kind === 'terminal' && state.outcome !== 'not-admitted')) {
 			announceChatTurnSettled(conversation.id);
 		}
