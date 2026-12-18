@@ -63,7 +63,7 @@ describe('guestTurnsSpent', () => {
 });
 
 describe('chatTurnErrorMessage', () => {
-	const setupMessage = 'No model provider is set up yet. Please try again later.';
+	const setupMessage = 'Socratink can’t reply right now. Try again later.';
 	for (const [name, error, expected] of [
 		['provider error', new Error('provider rejected'), 'provider rejected'],
 		['nested setup error', new ChatApiError(503, { error: { type: 'inference_unconfigured', message: 'ignored' } }), setupMessage],
@@ -73,9 +73,9 @@ describe('chatTurnErrorMessage', () => {
 		['a failed turn with a detail', new ChatTurnError({ submissionId: '13', failure: 'failed', error: 'The model request could not complete.' }), 'The model request could not complete.'],
 		['a failed turn without a detail', new ChatTurnError({ submissionId: '13', failure: 'failed' }), 'The reply could not finish.'],
 		['a missing terminal event', new ChatTurnError({ submissionId: '13', failure: 'terminal_event_missing' }), 'The reply stopped before it finished.'],
-		['empty response', null, 'Unable to get a reply.'],
-		['non-object body', { body: 'unavailable' }, 'Unable to get a reply.'],
-		['invalid error type', { body: { error: { type: 42 } } }, 'Unable to get a reply.'],
+		['empty response', null, 'Wait a moment, then send it again.'],
+		['non-object body', { body: 'unavailable' }, 'Wait a moment, then send it again.'],
+		['invalid error type', { body: { error: { type: 42 } } }, 'Wait a moment, then send it again.'],
 	]) {
 		it(name, () => assert.equal(chatTurnErrorMessage(error), expected));
 	}

@@ -56,7 +56,7 @@ export function RequestStateTurn({ state, onAction }: { state: ActionState; onAc
 			<div className="request-actions">
 				<Button type="button" variant="outline" className="request-action" disabled={attempt === state}
 					onClick={() => { setAttempt(state); onAction(); }}>
-					{state.kind === 'terminal' ? 'Try again' : 'Reconnect'}
+					{state.kind === 'terminal' ? 'Send again' : 'Reconnect'}
 				</Button>
 			</div>
 		</div>

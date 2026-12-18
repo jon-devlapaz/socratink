@@ -649,7 +649,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.getByText('History could not load. Check your connection and try again.').waitFor();
 		assert.equal(await historyRows(page).count(), 0);
 		assert.equal(await page.evaluate(() => document.activeElement.id), 'history-retry');
-		await page.getByRole('button', { name: 'Try again', exact: true }).click();
+		await page.getByRole('button', { name: 'Send again', exact: true }).click();
 		await historyRows(page).first().waitFor();
 		assert.match(await historyRows(page).nth(0).innerText(), /^A question to list\nOpen now$/);
 		assert.equal(await page.locator('#history-retry').isHidden(), true);
@@ -708,7 +708,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		fixture.mode = 'stream-failure';
 		await page.goto(origin);
 		await send(page, 'Explain the constraint');
-		const retry = page.getByRole('button', { name: 'Try again', exact: true });
+		const retry = page.getByRole('button', { name: 'Send again', exact: true });
 		await retry.click();
 		await page.locator('.turn.pending').waitFor();
 		await expect(page.locator('.turn.pending .tool-card')).toHaveCount(0);
@@ -725,7 +725,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		fixture.mode = 'admission-failure';
 		await page.goto(origin);
 		await send(page, 'Keep this learner message');
-		await page.getByRole('button', { name: 'Try again', exact: true }).click();
+		await page.getByRole('button', { name: 'Send again', exact: true }).click();
 		await page.getByText('Fresh reply', { exact: true }).waitFor();
 		assert.deepEqual(fixture.sent, ['Keep this learner message', 'Keep this learner message']);
 		await expect(page.locator('#active-turn .turn.you')).toHaveCount(1);
@@ -734,10 +734,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 	await check('retry-edited-oversized-message', async (page, fixture) => {
 		await page.goto(origin);
 		await send(page, 'x'.repeat(16_001));
-		await page.getByRole('button', { name: 'Try again', exact: true }).waitFor();
+		await page.getByRole('button', { name: 'Send again', exact: true }).waitFor();
 		assert.deepEqual(fixture.sent, []);
 		await page.locator('#message').fill('A shorter question');
-		await page.getByRole('button', { name: 'Try again', exact: true }).click();
+		await page.getByRole('button', { name: 'Send again', exact: true }).click();
 		await page.getByText('Fresh reply', { exact: true }).waitFor();
 		assert.deepEqual(fixture.sent, ['A shorter question']);
 	});
@@ -754,7 +754,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await expect(page.locator('#start-over')).toBeEnabled();
 		await page.keyboard.press('Escape');
 		await recheck.click();
-		await page.getByRole('button', { name: 'Try again', exact: true }).waitFor();
+		await page.getByRole('button', { name: 'Send again', exact: true }).waitFor();
 		await expect(page.locator('#message')).toBeEnabled();
 		await expect(page.locator('#message')).toBeFocused();
 		assert.deepEqual(fixture.sent, ['Recheck this admission']);
