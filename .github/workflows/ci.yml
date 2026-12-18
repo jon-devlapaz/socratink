@@ -120,7 +120,7 @@ jobs:
           echo "gate: ${{ needs.gate.result }}, smokes: ${{ needs.smokes.result }}"
           test "${{ needs.gate.result }}" = success && test "${{ needs.smokes.result }}" = success
 
-  journeys:
+  journey-shards:
     name: journeys (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -152,3 +152,15 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
+
+  # One check for the journeys, like "verify", so branch protection can require it by this name.
+  journeys:
+    needs: [journey-shards]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Pass only if every journey shard passed
+        run: |
+          echo "journey shards: ${{ needs.journey-shards.result }}"
+          test "${{ needs.journey-shards.result }}" = success
