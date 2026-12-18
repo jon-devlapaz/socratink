@@ -28,7 +28,9 @@ export interface SkillMapStore {
 	/** Starts `conversationId` on the map `mapConversationId` belongs to, at `roomId` (saved maps,
 	 * slice B). False when the conversation already has a link. A link to a linked conversation goes
 	 * to that conversation's map, so every link names a map's own conversation. */
-	linkMap(conversationId: string, mapConversationId: string, roomId: string, at?: Date): Promise<boolean>;
+	linkMap(conversationId: string, mapConversationId: string, roomId: string, at?: Date, mode?: VisitMode): Promise<boolean>;
+	/** What a linked conversation opened as, stored once with its link. None for a conversation with no link, or one linked before modes were stored. */
+	linkMode(conversationId: string, ownerIds: readonly string[]): Promise<VisitMode | undefined>;
 	/** The room a linked conversation was started at, if it was linked. */
 	linkedRoom(conversationId: string, ownerIds: readonly string[]): Promise<string | undefined>;
 	/** The conversation that owns the map this conversation works on: itself unless it was linked. */
@@ -57,6 +59,13 @@ export interface SkillMapStore {
 
 /** `title` undefined keeps the map's own title. An archived map leaves the main list, and nothing is deleted. */
 type MapName = { title?: string; archived: boolean };
+
+/** What a room visit is, decided by the server when the visit opens and never changed after (Jon, 2026-12-18: practice never
+ * changes the schedule, the level or the credit). `study`: the room has no check to come. `practice`: its check is still
+ * ahead. `due`: its check time has come. Answers in a practice visit store no check (skill-map-judge.ts). */
+export type VisitMode = 'study' | 'practice' | 'due';
+const visitModes: readonly string[] = ['study', 'practice', 'due'];
+const parseMode = (mode: string | null | undefined): VisitMode | undefined => mode && visitModes.includes(mode) ? mode as VisitMode : undefined;
 
 /** A conversation started on a map at a room: Start with, Practice, or one of Home's keys. */
 type MapLink = RoomStart & { conversationId: string };
@@ -95,7 +104,8 @@ CREATE TABLE IF NOT EXISTS socratink_map_links (
 	map_conversation_id TEXT NOT NULL,
 	owner_user_id TEXT NOT NULL,
 	room_id TEXT NOT NULL,
-	created_at TEXT NOT NULL
+	created_at TEXT NOT NULL,
+	mode TEXT
 );
 CREATE INDEX IF NOT EXISTS socratink_map_links_map ON socratink_map_links (map_conversation_id);
 CREATE TABLE IF NOT EXISTS socratink_map_names (
@@ -121,8 +131,9 @@ ORDER BY version DESC LIMIT 1`,
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING 1`,
 	checks: `SELECT check_json FROM socratink_checks WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY turn, seq`,
-	linkMap: `INSERT INTO socratink_map_links (conversation_id, map_conversation_id, owner_user_id, room_id, created_at)
-VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`,
+	linkMap: `INSERT INTO socratink_map_links (conversation_id, map_conversation_id, owner_user_id, room_id, created_at, mode)
+VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING 1`,
+	linkMode: `SELECT mode FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	mapHome: `SELECT map_conversation_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	linkedRoom: `SELECT room_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	links: `SELECT conversation_id, room_id, created_at FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
@@ -153,7 +164,11 @@ export function createSkillMapStore(target: DatabaseTarget): SkillMapStore {
 }
 
 function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
-	const ensure = setupOnce(() => client.query(createSql('BIGSERIAL PRIMARY KEY')));
+	// A links table made before visits had a mode gets the column. Its old rows keep no mode.
+	const ensure = setupOnce(async () => {
+		await client.query(createSql('BIGSERIAL PRIMARY KEY'));
+		await client.query('ALTER TABLE socratink_map_links ADD COLUMN IF NOT EXISTS mode TEXT');
+	});
 	return {
 		async saveMap(conversationId, map, at = new Date()) {
 			const owner = ownerOf(conversationId);
@@ -178,11 +193,16 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 			await ensure();
 			return (await client.query(POSTGRES.checks, [conversationId, ownerIds])).rows.map(parseCheck);
 		},
-		async linkMap(conversationId, mapConversationId, roomId, at = new Date()) {
+		async linkMap(conversationId, mapConversationId, roomId, at = new Date(), mode) {
 			const owner = ownerOf(conversationId);
 			const home = await this.mapHome(mapConversationId, mapOwners(owner, mapConversationId));
-			const result = await client.query(POSTGRES.linkMap, [conversationId, home, owner, roomId, at.toISOString()]);
+			const result = await client.query(POSTGRES.linkMap, [conversationId, home, owner, roomId, at.toISOString(), mode ?? null]);
 			return result.rows.length === 1;
+		},
+		async linkMode(conversationId, ownerIds) {
+			if (ownerIds.length === 0) return undefined;
+			await ensure();
+			return parseMode(((await client.query(POSTGRES.linkMode, [conversationId, ownerIds])).rows[0] as { mode: string | null } | undefined)?.mode);
 		},
 		async linkedRoom(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return undefined;
@@ -241,6 +261,10 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 	// Another process can hold the file for a moment (a journey seeds checks while the app writes): wait, do not fail as locked.
 	const database = new DatabaseSync(filename, { timeout: 5000 });
 	database.exec(createSql('INTEGER PRIMARY KEY AUTOINCREMENT'));
+	// A links table made before visits had a mode gets the column. Its old rows keep no mode.
+	if (!database.prepare('PRAGMA table_info(socratink_map_links)').all().some((column) => column.name === 'mode')) {
+		database.exec('ALTER TABLE socratink_map_links ADD COLUMN mode TEXT');
+	}
 	const owners = (ownerIds: readonly string[]) => ownerIds.map(() => '?').join(', ');
 	return {
 		async saveMap(conversationId, map, at = new Date()) {
@@ -269,13 +293,20 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				WHERE conversation_id = ? AND owner_user_id IN (${owners(ownerIds)}) ORDER BY turn, seq`)
 				.all(conversationId, ...ownerIds).map(parseCheck);
 		},
-		async linkMap(conversationId, mapConversationId, roomId, at = new Date()) {
+		async linkMap(conversationId, mapConversationId, roomId, at = new Date(), mode) {
 			const owner = ownerOf(conversationId);
 			const home = await this.mapHome(mapConversationId, mapOwners(owner, mapConversationId));
 			const result = database.prepare(`INSERT INTO socratink_map_links
-				(conversation_id, map_conversation_id, owner_user_id, room_id, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-				.run(conversationId, home, owner, roomId, at.toISOString());
+				(conversation_id, map_conversation_id, owner_user_id, room_id, created_at, mode) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
+				.run(conversationId, home, owner, roomId, at.toISOString(), mode ?? null);
 			return result.changes === 1;
+		},
+		async linkMode(conversationId, ownerIds) {
+			if (ownerIds.length === 0) return undefined;
+			const row = database.prepare(`SELECT mode FROM socratink_map_links
+				WHERE conversation_id = ? AND owner_user_id IN (${owners(ownerIds)})`)
+				.get(conversationId, ...ownerIds) as { mode: string | null } | undefined;
+			return parseMode(row?.mode);
 		},
 		async linkedRoom(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return undefined;
