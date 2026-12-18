@@ -1,4 +1,18 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.local)",
+      "Read(.env.*.local)",
+      "Read(.env.production)",
+      "Bash(source .env*)",
+      "Bash(. .env*)",
+      "Bash(pnpm eval:tutor:live*)",
+      "Bash(pnpm eval:tutor --live*)",
+      "Bash(pnpm eval:tutor * --live*)",
+      "Bash(node evals/tutor/live.ts*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {

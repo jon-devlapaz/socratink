@@ -196,6 +196,12 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 
 	// Written question 2, the last of the sitting (the room's last question is held back for a later day): its grade call
 	// fails once and the judge makes it again, and the page reloads while the reply streams. The ungraded answer before it is caught up.
+	// Grading runs after the reply, and failGrades sets the count, it does not add to it. So wait until both scripted
+	// failures of answer 1 are spent, or a slow run drops one and counts 2 of 3 (CI run 50320076279).
+	for (let wait = 0; (await model.calls()).failedGrades - startCalls.failedGrades < 2; wait += 1) {
+		assert.ok(wait < 150, 'both grade calls for the first answer failed as scripted');
+		await tab.waitForTimeout(200);
+	}
 	const callsBefore = (await model.calls()).calls;
 	await model.failGrades(1);
 	await model.hold();
