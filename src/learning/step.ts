@@ -148,6 +148,11 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	return feedback ? `${feedback}\n\n${ending}` : ending;
 }
 
+/** Whether a reveal in the reply to this step is kept behind the See it card until the learner chooses. After a room's
+ * written questions nothing is being tested and there is nothing to try first, so the answer shows (run 50204964550:
+ * a learner's own question got "I can show a worked example. See it / Try once more"). */
+export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over';
+
 /** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
  * or above the card that holds it, so the learner never takes it for one that counts. The room's ending is not
  * shown again: it was said once, under the last written question. */
@@ -267,7 +272,7 @@ export function stepNote(step: Step): string {
 		return `Socratink step: the written questions of the room "${step.roomTitle}" are finished for today. Socratink showed them on the learner's screen, outside your messages, `
 			+ 'and told the learner under your last reply that the written questions are done, that you are still here, and that replies from here on are not graded. '
 			+ 'Your earlier replies answered those questions: do not take them back or apologise for them. '
-			+ 'You are now their tutor for this room, for as long as they want to go on. Teach what they ask about in plain words. When it helps them, give a fresh example or ask one question of your own, '
+			+ 'You are now their tutor for this room, for as long as they want to go on. Teach what they ask about in plain words. When they ask a question, answer it first, in words, before any question or card of your own. When it helps them, give a fresh example or ask one question of your own, '
 			+ 'one at a time, and respond to their answer before anything else. Stay on this room\'s ideas, and do not ask the room\'s written questions again. '
 			+ 'The learner already has a course map: render no skill map, run no diagnostic and start no new topic. '
 			+ 'Nothing here is graded: do not say that an answer counts, that the room is cleared, or that the room is done. '

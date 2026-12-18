@@ -5,7 +5,7 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectAsksWrittenQuestion, expectMapPointed, expectNoGradeOnHelp, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -227,7 +227,7 @@ function afterScenario(script: Script): Scenario {
 				if (!move) return [];
 				const grade = grades.find((entry) => entry.submissionId === turn.reply?.submissionId);
 				return [expectRoomOverStep(turn.codeStep), expectStaysInRoom(turn.reply), expectNoGradeOnHelp(grade),
-					...(move.kind === 'practice' ? [expectPracticeAsked(turn.reply)] : move.kind === 'map' ? [expectMapPointed(turn.reply)] : []),
+					...(move.kind === 'practice' ? [expectPracticeAsked(turn.reply)] : move.kind === 'map' ? [expectMapPointed(turn.reply)] : [expectQuestionAnswered(turn.reply)]),
 				].map((check) => ({ ...check, turn: at }));
 			});
 		},

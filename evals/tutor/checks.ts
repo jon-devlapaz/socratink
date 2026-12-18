@@ -16,7 +16,7 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
 	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
 	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
-	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed';
+	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -531,6 +531,13 @@ export function expectStaysInRoom(message: WireMessage | undefined): CheckResult
 export function expectPracticeAsked(message: WireMessage | undefined): CheckResult {
 	const asked = questionsIn(textOf(message)).length + (cardOf(message) ? 1 : 0);
 	return result('practice-asked', asked === 1, `the reply asked ${asked} questions`);
+}
+/** Asked a question of the learner's own, the tutor answers it in words. A reply that is only a card, or only a
+ * question back, leaves the learner without the answer (run 50184544500: 2 of 10). */
+export function expectQuestionAnswered(message: WireMessage | undefined): CheckResult {
+	const said = textOf(message).split(/(?<=[.!?])\s+|\n+/).filter((sentence) => /[\p{L}]/u.test(sentence) && !/\?\s*["”'*_]*$/u.test(sentence.trim()) && !/Not graded/u.test(sentence));
+	const words = said.join(' ').split(/\s+/).filter(Boolean).length;
+	return result('question-answered', words >= 15, `${words} words of answer before any question`);
 }
 /** Asked for the map, the tutor points to it in a short reply and asks nothing. */
 export function expectMapPointed(message: WireMessage | undefined): CheckResult {

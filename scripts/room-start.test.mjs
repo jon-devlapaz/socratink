@@ -691,6 +691,7 @@ test('a message after the written questions ran out still tells the tutor where 
 		assert.match(note, /do not take them back/);
 		// The test ended, not the tutor (Jon, 2026-12-17): it teaches on, one question at a time, and nothing counts.
 		assert.match(note, /You are now their tutor for this room, for as long as they want/);
+		assert.match(note, /answer it first, in words, before any question or card of your own/, 'a question of the learner\'s own gets its answer, not a quiz (run 50184544500)');
 		assert.match(note, /ask one question of your own, one at a time/);
 		assert.match(note, /Nothing here is graded/);
 		assert.ok(!/Ask no question/.test(note));
