@@ -67,7 +67,10 @@ export type MapListing = { id: string; title: string; cleared: number; rooms: nu
 
 type StartRoom = { id: string; title: string; canDo: string;
 	/** The learner is in this room (`next` only), so the shelf's card can say "You are here". */
-	here?: true };
+	here?: true;
+	/** This room's own check, still to come (`next` only): Home says when it opens, so practice before it is not
+	 * mistaken for it (onboarding, 2026-12-18). */
+	checkAt?: string };
 
 /** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question.
  * `question` is the written question a curated room's check will open on (due-check.ts), set by the server; Home shows it instead. */
@@ -92,7 +95,8 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },
 		...(first && { start: { id: first.id, title: first.title!, canDo: first.canDo! } }),
-		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo!, ...(next.here && { here: true as const }) } }), ...(toCome && { nextCheckAt: toCome }) };
+		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo!, ...(next.here && { here: true as const }),
+			...(next.nextCheckAt && Date.parse(next.nextCheckAt) > now && { checkAt: next.nextCheckAt }) } }), ...(toCome && { nextCheckAt: toCome }) };
 }
 
 /** A learner's name for a map: long enough for a course name, short enough for one line on a phone. */
@@ -325,6 +329,16 @@ export function nextCheckWords(at: string, now: number): string {
 	if (days === 1) return 'Your next check opens tomorrow.';
 	if (days < 7) return `Your next check opens on ${then.toLocaleDateString('en-US', { weekday: 'long' })}.`;
 	return `Your next check opens on ${then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}.`;
+}
+
+/** When a room's check opens, in the learner's own calendar and clock: "tomorrow at 8 PM", "Saturday at 9 AM". */
+export function checkTimeWords(at: string, now: number): string {
+	const then = new Date(at);
+	const days = calendarDay(then) - calendarDay(new Date(now));
+	const time = then.toLocaleTimeString('en-US', then.getMinutes() ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });
+	const day = days <= 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7
+		? then.toLocaleDateString('en-US', { weekday: 'long' }) : then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+	return `${day} at ${time}`;
 }
 
 function calendarDay(date: Date): number {
