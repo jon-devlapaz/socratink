@@ -79,6 +79,10 @@ export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
 	/** This answers a room's written check on a later day (due-check.ts): the count of that room's later checks answered
 	 * before it. 0 is the held-back question the learner had not seen; from 1 on the questions come round again. Set by code. */
 	later?: number;
+	/** The room's written question this answered, as its place in the room's list (curated-maps.ts), so practice can ask
+	 * a missed one again (practice-queue.ts). Set by code. Absent on placements, on answers to the tutor's own
+	 * questions and on checks stored before it. */
+	item?: number;
 };
 
 /** The grader prompt version and the model asked. Stamped by the server, never by the model. */

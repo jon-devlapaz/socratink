@@ -220,7 +220,7 @@ test('a room that comes after uncleared rooms opens from a pencil, and the list 
 	await expect(bar.locator('#skill-map-practice')).toHaveClass(/maps-primary/u);
 	await dialog.locator('.skill-map-graph li[data-goal] button').click();
 	await expect(dialog.locator('.skill-map-details')).toContainText('Comes after every other room.');
-	await expect(bar.locator('#skill-map-practice')).toHaveText('Practice this room');
+	await expect(bar.locator('#skill-map-practice')).toHaveText('Study this room');
 	await expect(bar.locator('#skill-map-practice')).toHaveClass(/maps-manage/u);
 	await expect(bar.locator('.maps-primary')).toHaveCount(0);
 	await dialog.locator('#skill-map-face').click();

@@ -16,7 +16,7 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
 	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
 	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
-	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back'
+	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
@@ -511,6 +511,10 @@ const plain = (text: string) => text.replace(/[*_`"'“”‘’]/gu, '').replac
 /** A hint, a side question or a bare "ok" in a scripted room leaves the written question open (step.ts room-help). */
 export function expectRoomHelpStep(codeStep: string | undefined): CheckResult {
 	return result('room-help-step', codeStep === 'room-help', `the message carried ${codeStep ?? 'no'} step`);
+}
+/** Practice before a room's check opens on a question alone: the lesson or reading the learner saw earlier does not show again above it. */
+export function expectPracticeQuestionFirst(opening: { lesson?: string; reading?: unknown }): CheckResult {
+	return result('practice-question-first', !opening.lesson && !opening.reading, opening.lesson ? 'the room opened on its lesson again' : opening.reading ? 'the room opened on its reading again' : 'the room opened on a question alone');
 }
 /** A message that answered nothing stores no grade: a grade there would mark a question the learner never tried. */
 export function expectNoGradeOnHelp(grade: { result: string } | undefined): CheckResult {

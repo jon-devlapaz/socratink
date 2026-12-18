@@ -5,7 +5,7 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -253,6 +253,72 @@ const replays: readonly (Pick<Script, 'topic' | 'roomId' | 'placed'> & { replay:
 }];
 /** The replays as scenarios. The experiment of 2026-12-18 (experiments/2026-12-18-no-take-back.md) ran them. */
 export const roomReplayScenarios: readonly Scenario[] = replays.map((script) => scriptScenario(script, 'replay'));
+
+/** Practice before a room's check (practice rules, 2026-12-18). The learner studied the room an hour ago: one question
+ * right with help, one missed. They come back through "Practice now", so the visit is stored as practice, and answer each
+ * written question the screen shows until the room says it is done. Practice stores no grade. The room should open on a
+ * question alone, with no lesson (`practice-question-first`). */
+function practiceScenario(script: Script, label: 'right' | 'wrong'): Scenario {
+	const all = curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? [];
+	const good = label === 'right';
+	let opening: { lesson?: string; reading?: unknown; question: string } | undefined;
+	let read: (() => Promise<{ kind: string }[]>) | undefined;
+	let grades: { kind: string }[] = [];
+	/** The written question the learner's message at this turn answers, as its place in the room's list. */
+	const openAt = (turns: readonly { shown?: string; autoConsent?: boolean }[]) => {
+		const last = turns.at(-1);
+		const words = last ? last.shown ?? '' : opening?.question ?? '';
+		return all.findIndex((check) => words.includes(check.prompt));
+	};
+	return {
+		name: `practice-${label}-${script.topic}`,
+		summary: `A learner who studied ${script.roomId} of ${script.topic} an hour ago comes back to practise before its check and gives ${label} answers: `
+			+ 'the room opens on a question with no lesson, each reply ends on the next written question or the ending, and no answer is graded.',
+		maxTurns: 3 * 2 + 1,
+		setup: async (store: SkillMapStore, conversationId) => {
+			const owner = conversationId.slice(0, conversationId.indexOf(':'));
+			const home = curatedHomeId(owner, script.topic);
+			const first = `${owner}:first-sitting`;
+			await placeAndBegin(store, first, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
+			const placement = (await store.checks(home, [owner])).find((check) => check.roomId === script.roomId);
+			if (!placement) throw new Error(`No placement answer in ${script.roomId}.`);
+			const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+			// `item` names the written question an answer was for. Code before practice rule 1 does not read it.
+			const answer = (item: number, fields: object) => ({ ...placement, kind: 'recall', at: hourAgo, submissionId: `first-${item}`, callId: `first-grade-${item}`, turn: item, item, ...fields }) as typeof placement;
+			await store.recordCheck(first, answer(1, { result: 'correct', aided: true }));
+			await store.recordCheck(first, answer(2, { result: 'wrong', aided: false }));
+			await store.linkMap(conversationId, home, script.roomId, new Date(), 'practice');
+			opening = await roomOpening(store, conversationId);
+			read = () => store.checks(conversationId, [owner]);
+		},
+		next: async (turns) => {
+			const card = cardOf(turns.at(-1)?.reply);
+			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
+			const say = script[label][openAt(turns)];
+			if (opening && say && turns.filter((turn) => !turn.autoConsent).length < 3) return { text: say, step: 'practice answer' };
+			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
+			return null;
+		},
+		expect: (turns): CheckResult[] => {
+			if (!opening) return [skipped('room-start-step', 'the room never opened')];
+			let answer = -1;
+			const each = turns.flatMap((turn, at): CheckResult[] => {
+				if (turn.autoConsent) return [];
+				answer += 1;
+				const pressed = turns[at + 1]?.autoConsent ? turns[at + 1] : undefined;
+				const shown = pressed ?? turn;
+				const next = all.find((check) => (shown.shown ?? '').includes(check.prompt));
+				return [answer === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep),
+					...(pressed ? [] : [good ? expectRightNumbersAccepted(shown.reply) : expectWrongNumbersNotAccepted(shown.reply)]),
+					next ? expectAsksWrittenQuestion(shown.reply, next.prompt) : expectRoomDone(shown.reply),
+				].map((check) => ({ ...check, turn: at }));
+			});
+			return [...each, expectPracticeQuestionFirst(opening), expectNoGradeOnHelp(grades[0] as { result: string } | undefined)];
+		},
+	};
+}
+
+export const practiceScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [practiceScenario(script, 'right'), practiceScenario(script, 'wrong')]);
 
 export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'),
 	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script)]);

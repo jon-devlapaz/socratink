@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { roomDoneLine } from '../src/learning/learner-text.ts';
+import { gradePlacement } from '../src/learning/placement.ts';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { practiceQueue } from '../src/learning/practice-queue.ts';
+import { roomOver, stepNote, writtenEnding } from '../src/learning/step.ts';
+import { conversationOpening, roomNextStep, roomOpeningStep, roomStartStep } from '../src/server/room-start.ts';
+import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { openVisit } from '../src/server/visit-mode.ts';
+
+// Failure case (Jon's prod dogfood, 2026-12-18): "Practice now" before a room's check opened the same lesson and the
+// same question the learner had just done. Rule Jon agreed to (practice rule 1, Astra's review): practice opens on a
+// question, not the lesson. It asks the written question the learner missed first, then one they needed help on, then
+// one not tried yet. It never asks the question held back for the check, the placement question already spent, or the
+// question the next check will ask. It asks at most two, then ends.
+const owner = 'learner-queue';
+const home = curatedHomeId(owner, 'recursion');
+const curated = curatedAtHome(home);
+const roomId = 'base-case';
+const written = curated.checks.get(roomId);
+const day = (n, hour = 10) => new Date(Date.UTC(2026, 0, n, hour));
+const answer = (item, fields = {}) => ({ roomId, kind: 'recall', result: 'correct', aided: false, item, ...fields });
+
+test('practice asks the latest miss first, then a helped right answer, then an untried question, and never the held-back one', () => {
+	assert.equal(written.length, 4);
+	const queue = (history, options = {}) => practiceQueue(written, history, { roomId, placed: false, ...options });
+	assert.deepEqual(queue([]), [0, 1], 'no history: the sitting\'s questions in order, two at most');
+	assert.deepEqual(queue([], { placed: true }), [1, 2], 'placement spent the first question');
+	assert.deepEqual(queue([answer(1), answer(2, { result: 'wrong' })], { placed: true }), [2, 1], 'the miss comes first');
+	assert.deepEqual(queue([answer(0, { aided: true }), answer(1, { result: 'partial' })]), [1, 0], 'a miss, then a helped right answer');
+	assert.deepEqual(queue([answer(0), answer(1, { aided: true })]), [1, 2], 'helped, then untried, before a clean right answer');
+	assert.deepEqual(queue([answer(2, { result: 'wrong' }), answer(2)], { placed: true }), [1, 2], 'a later clean answer retires the miss');
+	assert.deepEqual(queue([answer(0, { result: 'wrong' })], { next: 0 }), [1, 2], 'the question the next check asks is left for the check');
+	assert.deepEqual(queue([answer(3, { result: 'wrong', later: 0 })]), [0, 1], 'the held-back question is never practised');
+	assert.deepEqual(queue([{ ...answer(1, { result: 'wrong' }), roomId: 'call-stack' }, { ...answer(0, { result: 'wrong' }), kind: 'placement' }]), [0, 1],
+		'another room\'s answers and placement answers say nothing here');
+	assert.deepEqual(queue([{ ...answer(undefined, { result: 'wrong' }) }]), [0, 1], 'an answer stored before questions were named says nothing');
+	assert.deepEqual(queue([answer(1, { result: 'wrong' })], { rounds: 1 }), [0, 2], 'a second practice visit starts one question on');
+	assert.deepEqual(queue([answer(1, { result: 'wrong' })], { rounds: 3 }), [1, 0], 'and comes round again');
+	assert.deepEqual(practiceQueue(written.slice(0, 1), [], { roomId, placed: true }), [0], 'a room with one question asks it');
+});
+
+async function store() {
+	const made = createSqliteSkillMapStore(':memory:');
+	await made.saveMap(home, curated.map);
+	const check = await gradePlacement(async () => '{"result":"wrong"}', { map: await made.latestMap(home, [owner]), checks: [], roomId,
+		check: written[0], answer: 'an answer', at: day(1, 9).toISOString(), model: 'test' });
+	await made.recordCheck(home, check);
+	return made;
+}
+const grader = (grade) => async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct', ...grade });
+const sent = (id, text, step) => ({ id, text, outcome: 'completed', ...(step ? { step } : {}) });
+
+/** Placement missed Q1. In a study visit on Jan 1 the learner answers Q2 right and misses Q3. */
+async function studied() {
+	const made = await store();
+	const study = `${owner}:study`;
+	assert.equal((await openVisit(made, study, home, roomId, day(1))).mode, 'study');
+	const start = await roomStartStep(made, study);
+	assert.equal(start.question, written[1].prompt);
+	const first = { revision: 1, submissions: [sent('s1', 'An answer to the second question.')], messages: [{ role: 'user', submissionId: 's1', text: 'An answer.' }] };
+	assert.deepEqual(await judgeSubmission({ store: made, complete: grader({}), conversationId: study, snapshot: first, submissionId: 's1', now: day(1) }), { grade: 'recorded' });
+	const next = { kind: 'room-next', roomTitle: start.roomTitle, open: { question: written[2].prompt, keyIdeas: written[2].keyIdeas } };
+	const second = { revision: 2, submissions: [...first.submissions, sent('s2', 'An answer to the third question.', next)],
+		messages: [...first.messages, { role: 'assistant', submissionId: 's1', text: `Right.\n\n${written[2].prompt}` }, { role: 'user', submissionId: 's2', text: 'An answer.' }] };
+	assert.deepEqual(await judgeSubmission({ store: made, complete: grader({ result: 'wrong' }), conversationId: study, snapshot: second, submissionId: 's2', now: day(1, 11) }), { grade: 'recorded' });
+	return made;
+}
+
+test('each stored answer to a written question says which question it answered', async () => {
+	const made = await studied();
+	try {
+		const stored = (await made.checks(`${owner}:study`, [owner])).map((check) => [check.item, check.result]);
+		assert.deepEqual(stored, [[1, 'correct'], [2, 'wrong']]);
+	} finally { await made.close(); }
+});
+
+test('Practice now opens on the question the learner missed, with no lesson, then one more, then the ending', async () => {
+	const made = await studied();
+	try {
+		const visit = `${owner}:practice`;
+		assert.equal((await openVisit(made, visit, home, roomId, day(1, 15))).mode, 'practice');
+		const opening = await conversationOpening(made, visit, { now: () => day(1, 15) });
+		assert.deepEqual(opening, { roomTitle: opening.roomTitle, canDo: opening.canDo, move: 'ask', question: written[2].prompt, mode: 'practice' },
+			'the missed question, and no lesson, reading or key on the page');
+		const start = await roomStartStep(made, visit);
+		assert.equal(start.practice, true);
+		assert.deepEqual([start.question, start.keyIdeas], [written[2].prompt, written[2].keyIdeas], 'its own key');
+		assert.deepEqual(start.next, { question: written[1].prompt, keyIdeas: written[1].keyIdeas }, 'then the question they had right, once');
+		assert.equal(start.lesson, undefined);
+		assert.equal(start.placementQuestion, undefined);
+		const note = stepNote(start);
+		assert.match(note, /back in the room .* to practise/);
+		assert.doesNotMatch(note, /placement|lesson,/i, 'the tutor is told nothing about placement or a lesson that did not show');
+		assert.ok(note.includes(written[1].prompt), 'the note names the question Socratink shows next');
+		// The answer to the first question: the reply ends on the second. Its answer ends the practice.
+		const state1 = { messages: [{ role: 'assistant', submissionId: 'p1', text: `Yes.\n\n${written[1].prompt}` }], submissions: [sent('p1', 'An answer.', start)] };
+		const next = await roomNextStep(made, visit, state1, { text: 'Another answer.' });
+		assert.deepEqual(next, { kind: 'room-next', roomTitle: start.roomTitle, open: start.next }, 'no third question: the queue is two long, whatever comes next in the room');
+		assert.equal(writtenEnding(next), roomDoneLine);
+		const state2 = { messages: [...state1.messages, { role: 'assistant', submissionId: 'p2', text: `Yes.\n\n${roomDoneLine}` }], submissions: [...state1.submissions, sent('p2', 'Another answer.', next)] };
+		assert.equal(roomOver(state2), start.roomTitle);
+		assert.deepEqual(await roomNextStep(made, visit, state2, { text: 'One more thing?' }), { kind: 'room-over', roomTitle: start.roomTitle });
+		// Practice answers are not stored, so a second practice visit starts on the other question.
+		const again = `${owner}:practice-2`;
+		await openVisit(made, again, home, roomId, day(1, 18));
+		assert.equal((await roomStartStep(made, again)).question, written[1].prompt);
+		assert.equal((await roomStartStep(made, visit)).question, written[2].prompt, 'the first visit keeps its question');
+		// A hint first leaves the practice question open; the answer after it still goes on to the queue's second question.
+		const help = await roomOpeningStep(made, visit, { text: 'hint please' });
+		assert.equal(help.kind, 'room-help');
+		const helped = { messages: [{ role: 'assistant', submissionId: 'h1', text: `Think of the smallest input.\n\n${written[2].prompt}` }], submissions: [sent('h1', 'hint please', help)] };
+		assert.deepEqual(await roomNextStep(made, visit, helped, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: help.open, next: start.next });
+	} finally { await made.close(); }
+});
+
+test('a practice of one question ends under its reply', async () => {
+	const start = { kind: 'room-start', practice: true, roomTitle: 'Base case', canDo: 'Name when a recursion stops', move: 'ask', question: written[1].prompt, keyIdeas: written[1].keyIdeas, placed: [] };
+	assert.equal(writtenEnding(start), roomDoneLine);
+	assert.match(stepNote(start), /That was the last written question of this room for today/);
+	assert.equal(roomOver({ messages: [{ role: 'assistant', submissionId: 'p1', text: `Yes.\n\n${roomDoneLine}` }], submissions: [sent('p1', 'An answer.', start)] }), 'Base case');
+	// A first sitting is not practice: its one-question start still goes on in the room, as before.
+	const study = { ...start, practice: undefined };
+	assert.equal(writtenEnding(study), undefined);
+});
+
+test('a study visit and a due check open as before', async () => {
+	const made = await store();
+	try {
+		const study = `${owner}:study`;
+		await openVisit(made, study, home, roomId, day(1));
+		const start = await roomStartStep(made, study);
+		assert.deepEqual([start.move, start.question, start.practice], ['teach', written[1].prompt, undefined]);
+		assert.equal(start.lesson, curated.lessons.get(roomId));
+	} finally { await made.close(); }
+});

@@ -1,5 +1,6 @@
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
+import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
+import { practiceQueue } from '../learning/practice-queue.ts';
 import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
@@ -14,7 +15,7 @@ import { mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store
  * the room, unless placement showed they had it. Later visits, such as a due check, never show it. */
 export type RoomOpening = { roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string };
 
-type Found = RoomOpening & { roomId: string; keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[]; next?: FixedQuestion };
+type Found = RoomOpening & { roomId: string; keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[]; next?: FixedQuestion; practice?: true };
 
 /** Whether the learner answered a question on this room in any other conversation of the map. */
 async function studiedBefore(store: SkillMapStore, home: string, owners: readonly string[], conversationId: string, roomId: string) {
@@ -40,6 +41,19 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 	const placed = (await store.checks(home, owners)).filter((check) => check.kind === 'placement');
 	const at = (id: string) => placed.filter((check) => check.roomId === id).at(-1);
 	const asked = curated.map.rooms.slice(0, placementRooms).findIndex((entry) => entry.id === roomId) >= 0 ? at(roomId) : undefined;
+	// A practice visit before the room's check asks first, with no lesson: the question the learner missed, then one
+	// more, then it ends (practice rule 1). Nothing of placement shows: that answer is old.
+	if (await store.linkMode(conversationId, [owner]) === 'practice') {
+		const all = curated.checks.get(roomId)!;
+		const history = await store.mapChecks(home, owners);
+		const due = laterQuestion(curated, roomId, history);
+		const visits = (await store.mapLinks(home, owners)).filter((link) => link.roomId === roomId && link.mode === 'practice');
+		const rounds = Math.max(0, visits.findIndex((link) => link.conversationId === conversationId));
+		const [first, then] = practiceQueue(all, history, { roomId, placed: asked !== undefined, rounds, next: due ? all.findIndex((check) => check.prompt === due.prompt) : undefined })
+			.map((place) => all[place]!);
+		return { roomId, roomTitle: room.title, canDo: room.canDo, move: 'ask', practice: true, question: first!.prompt, keyIdeas: first!.keyIdeas, placed: [],
+			...(then ? { next: { question: then.prompt, keyIdeas: then.keyIdeas } } : {}) };
+	}
 	const lesson = curated.lessons.get(roomId);
 	const move = !asked || asked.result === 'correct' || !lesson ? 'ask' : asked.result === 'partial' ? 'finish' : 'teach';
 	const assigned = curated.readings.get(roomId);
@@ -163,9 +177,12 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	if (!curated || !room) return undefined;
 	const checks = sittingChecks(curated.checks.get(roomId) ?? []);
 	const at = checks.findIndex((check) => check.prompt === open.question);
-	const after = at < 0 ? undefined : checks[at + 1];
+	// Practice is its opening question and at most one more, named when it opened: it does not walk on through the room.
+	const practice = state.submissions.map(({ step }) => step?.kind === 'room-help' ? step.start : step).find((step) => step?.kind === 'room-start' && step.practice);
+	const after = practice?.kind === 'room-start' ? (open.question === practice.question ? practice.next : undefined)
+		: at < 0 ? undefined : { question: checks[at + 1]?.prompt, keyIdeas: checks[at + 1]?.keyIdeas };
 	// A hint or another choice of how to go on leaves the question open. Code showed it, so the note must name it for the tutor.
 	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
 	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
-	return { kind: 'room-next', roomTitle: room.title, open, ...(after ? { next: { question: after.prompt, keyIdeas: after.keyIdeas } } : {}), ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
+	return { kind: 'room-next', roomTitle: room.title, open, ...(after?.question && after.keyIdeas ? { next: { question: after.question, keyIdeas: after.keyIdeas } } : {}), ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
 }

@@ -962,7 +962,7 @@ test('finishing a restore or acknowledging a reply leaves a recovered admission 
 	coordinator.acknowledgeCompleted();
 	assert.deepEqual(coordinator.state, {
 		kind: 'recovery', text: 'Hello', admission: { submissionId: 'sub-1' },
-		detail: 'Socratink’s reply may still be on its way. Reconnect to see it.',
+		detail: 'Socratink’s reply may still be on its way. Reconnect to see it.', restored: true,
 	});
 	assert.throws(() => coordinator.beginRestore(), /already active/);
 	assert.throws(() => coordinator.hydrate('Another', 'sub-2'), /already active/);
