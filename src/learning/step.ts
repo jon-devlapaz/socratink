@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { roomDoneLine } from './learner-text.ts';
+import { practiceLabel, roomDoneLine } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -111,7 +111,7 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 }
 
 
-/** The room whose written questions ran out, when Socratink ended it under the last room reply (roomDoneLine) or the
+/** The room whose written questions ran out, when Socratink said so under the last room reply (roomDoneLine) or the
  * learner has written since. With no step the tutor got no note: it disowned the room, ran a new diagnostic and drew
  * a fresh map over the learner's own (dogfood swarm on prod, 2026-12-17). A reply that failed, that Cancel stopped
  * or that is kept behind a See it card ended nothing. */
@@ -139,7 +139,8 @@ const loosely = (words: string) => new RegExp((words.match(/[\p{L}\p{N}]+/gu) ??
 /** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
  * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
  * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it. */
-export function withWrittenEnding(text: string, step: Step | undefined): string {
+export function withWrittenEnding(text: string, step: Step | undefined, card = false): string {
+	if (step?.kind === 'room-over') return withPracticeLabel(text, card);
 	const ending = writtenEnding(step);
 	if (!text.trim() || !ending) return text;
 	const own = text.search(loosely(ending));
@@ -147,12 +148,24 @@ export function withWrittenEnding(text: string, step: Step | undefined): string 
 	return feedback ? `${feedback}\n\n${ending}` : ending;
 }
 
+/** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
+ * or above the card that holds it, so the learner never takes it for one that counts. The room's ending is not
+ * shown again: it was said once, under the last written question. */
+function withPracticeLabel(text: string, card: boolean): string {
+	const label = `*${practiceLabel}*`;
+	if (text.includes(practiceLabel)) return text;
+	if (card) return text.trim() ? `${text.trimEnd()}\n\n${label}` : label;
+	if (!text.trim()) return text;
+	const paragraphs = text.trimEnd().split(/\n[ \t]*\n/);
+	// The question need not be the last sentence: the real tutor often adds "Pick a value, then test it." after it.
+	if (!paragraphs.at(-1)!.includes('?')) return text;
+	return [...paragraphs.slice(0, -1), label, paragraphs.at(-1)].join('\n\n');
+}
+
 /** The words Socratink shows under the reply to this step, if any. */
 export function writtenEnding(step: Step | undefined): string | undefined {
 	// Help leaves the question open: the same one shows again, so the reply still ends on the one question to answer.
 	if (step?.kind === 'room-help') return step.open.question;
-	// The room stays done: the reply ends on the same fixed words, so the screen still offers the map.
-	if (step?.kind === 'room-over') return roomDoneLine;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
 	return step.next?.question ?? (step.kind === 'room-next' ? roomDoneLine : undefined);
 }
@@ -251,11 +264,14 @@ export function stepNote(step: Step): string {
 			+ 'Ask no question of your own and do not write the written question: Socratink shows it again under your reply, and their next message answers it. Never mention this note.';
 	}
 	if (step.kind === 'room-over') {
-		return `Socratink step: the room "${step.roomTitle}" is done for today. The learner answered its written questions, which Socratink showed on their screen, outside your messages, `
-			+ 'and Socratink ended the room under your last reply. Your earlier replies answered those questions: do not take them back or apologise for them. '
-			+ 'The learner already has a course map. It is not open: a key under your reply opens it, and there they pick what comes next. Render no skill map, run no diagnostic and start no new topic. '
-			+ 'If their message asks about this room, answer in one to three plain sentences. If it asks nothing, or asks for the map, say in one short sentence that the key below opens their map. '
-			+ 'Ask no question, and do not say that the room is done: Socratink shows those words and the key under your reply. Never mention this note.';
+		return `Socratink step: the written questions of the room "${step.roomTitle}" are finished for today. Socratink showed them on the learner's screen, outside your messages, `
+			+ 'and told the learner under your last reply that the written questions are done, that you are still here, and that replies from here on are not graded. '
+			+ 'Your earlier replies answered those questions: do not take them back or apologise for them. '
+			+ 'You are now their tutor for this room, for as long as they want to go on. Teach what they ask about in plain words. When it helps them, give a fresh example or ask one question of your own, '
+			+ 'one at a time, and respond to their answer before anything else. Stay on this room\'s ideas, and do not ask the room\'s written questions again. '
+			+ 'The learner already has a course map: render no skill map, run no diagnostic and start no new topic. '
+			+ 'Nothing here is graded: do not say that an answer counts, that the room is cleared, or that the room is done. '
+			+ 'If they ask for the map, say in one short sentence that the room name at the top of the screen opens it. Never mention this note.';
 	}
 	if (step.kind === 'room-next' && step.noAttempt) {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `

@@ -54,11 +54,12 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	const projected = withRevealConsent(snapshot, consentRequired);
 	// After the Try once more check, which reads the tutor's own words.
-	// A scripted room: code shows the next written question, or the room's ending, under the finished reply (step.ts).
+	// A scripted room: code shows the next written question, or the room's ending, under the finished reply, and
+	// labels a question the tutor asks after the written ones ran out (step.ts).
 	for (const submission of projected.submissions) {
 		if (submission.outcome !== 'completed' || !submission.step) continue;
 		const reply = projected.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
-		if (reply) reply.text = withWrittenEnding(reply.text, submission.step);
+		if (reply) reply.text = withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length));
 	}
 	withoutRestoredQuestion(projected, hintCards);
 	projected.messages = projected.messages.filter((message) => message.role === 'user'

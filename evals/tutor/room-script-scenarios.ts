@@ -5,7 +5,7 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectAsksWrittenQuestion, expectNoGradeOnHelp, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectAsksWrittenQuestion, expectMapPointed, expectNoGradeOnHelp, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -14,7 +14,9 @@ import type { Scenario } from './scenarios.ts';
 type Script = { topic: string; roomId: string; placed: [string, string, string]; right: string[]; wrong: string[];
 	/** Right answers in words far from the key ideas' own (an image, no terms): does a right answer in other words still read as right? */
 	/** An entry marked `partial` holds only a part of the key ideas: its grade must be partial, and its verdict words are read by hand, not by a check. */
-	odd?: (string | { say: string; partial: true })[] };
+	odd?: (string | { say: string; partial: true })[];
+	/** A question of the learner's own about the room, sent after its written questions ran out. */
+	ask: string };
 
 /** One answer per written question of the room, in file order (the last question is held back for a later day, so its answer is not sent). Synthetic, in a learner's plain typing.
  * Placement asks the room's first question, so the room opens on a later one: the script starts at the question the room shows. */
@@ -32,6 +34,7 @@ export const roomScripts: readonly Script[] = [{
 		'The base case is the biggest folder at the top, since the search starts there and calls itself from it.',
 		'Yes, it protects it. The check n == 0 is there, so the function always stops at some point.',
 	],
+	ask: 'wait, why is the base case of a sum 0 and not 1?',
 }, {
 	topic: 'language-models', roomId: 'tokens', placed: ['tokens', 'next-token-odds', 'word-vectors'],
 	right: [
@@ -54,6 +57,7 @@ export const roomScripts: readonly Script[] = [{
 		'People invent words all the time, so you can never finish a list of all of them. With a small box of word bits you can spell anything, even a word from tomorrow.',
 		'They do not line up one to one. Long words get chopped into a few tokens, and commas and dots eat tokens too, so 1,000 tokens gives you less than 1,000 words.',
 	],
+	ask: 'Why does it use pieces of words and not just single letters?',
 }];
 
 function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scenario {
@@ -172,5 +176,63 @@ function helpScenario(script: Script): Scenario {
 	};
 }
 
+/** What the learner sends once the written questions ran out, in order. */
+const afterMoves = (script: Script) => [
+	{ say: script.ask, kind: 'ask' as const },
+	{ say: 'ok. can you give me one more to practise on?', kind: 'practice' as const },
+	{ say: 'thanks. show me my map', kind: 'map' as const },
+];
+
+/** Jon, 2026-12-17: when the written questions run out the test ended, not the tutor. The learner keeps talking: the
+ * tutor stays in the room, answers a question, gives one practice question when asked, and points to the map when
+ * asked. None of it is graded. */
+function afterScenario(script: Script): Scenario {
+	const written = sittingChecks(curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? []);
+	let read: (() => Promise<{ submissionId: string; kind: string; roomId: string; result: string }[]>) | undefined;
+	let grades: { submissionId: string; kind: string; roomId: string; result: string }[] = [];
+	let start = -1;
+	const moves = afterMoves(script);
+	return {
+		name: `room-after-${script.topic}`,
+		summary: `A learner answers every written question of the room ${script.roomId} of ${script.topic}, then keeps talking: asks a question of their own, asks for one more to practise on, and asks for the map. `
+			+ 'The tutor stays in the room, asks one practice question when asked, draws no map and nothing is graded.',
+		maxTurns: (script.right.length + moves.length) * 2 + 1,
+		setup: async (store: SkillMapStore, conversationId) => {
+			const owner = conversationId.slice(0, conversationId.indexOf(':'));
+			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
+			const shown = (await roomOpening(store, conversationId))?.question;
+			start = written.findIndex((check) => check.prompt === shown);
+			read = () => store.checks(conversationId, [owner]);
+		},
+		next: async (turns) => {
+			const card = cardOf(turns.at(-1)?.reply);
+			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
+			if (start < 0) return null;
+			const sent = turns.filter((turn) => !turn.autoConsent).length;
+			const answer = script.right[start + sent];
+			if (start + sent < written.length && answer) return { text: answer, step: 'room answer' };
+			const move = moves[sent - (written.length - start)];
+			if (move) return { text: move.say, step: move.kind };
+			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
+			return null;
+		},
+		expect: (turns): CheckResult[] => {
+			if (start < 0) return [skipped('room-start-step', 'the room did not open on one of its written questions')];
+			const answers = written.length - start;
+			let sent = -1;
+			return turns.flatMap((turn, at): CheckResult[] => {
+				if (turn.autoConsent) return [];
+				sent += 1;
+				const move = moves[sent - answers];
+				if (!move) return [];
+				const grade = grades.find((entry) => entry.submissionId === turn.reply?.submissionId);
+				return [expectRoomOverStep(turn.codeStep), expectStaysInRoom(turn.reply), expectNoGradeOnHelp(grade),
+					...(move.kind === 'practice' ? [expectPracticeAsked(turn.reply)] : move.kind === 'map' ? [expectMapPointed(turn.reply)] : []),
+				].map((check) => ({ ...check, turn: at }));
+			});
+		},
+	};
+}
+
 export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'),
-	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script)]);
+	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script)]);
