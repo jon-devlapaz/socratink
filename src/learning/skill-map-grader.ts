@@ -128,8 +128,8 @@ export function parseGrade(reply: string): unknown {
 	try { return JSON.parse(reply.slice(start, end + 1)); } catch { return undefined; }
 }
 
-/** The grader's note on a wrong idea, cut to the stored limit at the end of a word. */
-function cutNote(text: string, limit = misconceptionLimit): string {
+/** The grader's note on a wrong idea, cut to the stored limit at the end of a word. Placement cuts its note the same way. */
+export function cutNote(text: string, limit = misconceptionLimit): string {
 	const note = text.trim();
 	if (note.length <= limit) return note;
 	const head = note.slice(0, limit - 1);

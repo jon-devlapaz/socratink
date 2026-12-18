@@ -1,6 +1,6 @@
 import type { CuratedCheck } from './curated-maps.ts';
 import type { PlacementMark } from './placement-view.ts';
-import { fenced, parseGrade, saysDontKnow, type Complete } from './skill-map-grader.ts';
+import { cutNote, fenced, parseGrade, saysDontKnow, type Complete } from './skill-map-grader.ts';
 import { recordCheck, type Check, type SkillMap } from './skill-map.ts';
 
 /** Placement on a curated map, owned by code: code asks a room's fixed question, and one model call
@@ -68,7 +68,10 @@ export async function gradePlacement(complete: Complete, context: PlacementAnswe
 			problems = ['The reply was not a JSON object.'];
 			continue;
 		}
-		const { result, misconception } = parsed as { result?: unknown; misconception?: unknown };
+		const { result, misconception: note } = parsed as { result?: unknown; misconception?: unknown };
+		// A note over the stored limit failed validation twice and left the room not checked, so the learner read
+		// "could not check your answers" (prod walk, 2026-12-18). Code cuts it, as the room grader does.
+		const misconception = typeof note === 'string' ? cutNote(note) : note;
 		const stored = record({ result, ...(misconception === undefined || result === 'correct' ? {} : { misconception }) }, true);
 		if (stored.ok) return stored.value;
 		problems = stored.problems;

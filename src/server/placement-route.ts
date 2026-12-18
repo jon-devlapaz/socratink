@@ -8,6 +8,7 @@ import { gradePlacement, placementMark } from '../learning/placement.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
 import type { SkillMap } from '../learning/skill-map.ts';
 import type { Engine } from './durable/contract.ts';
+import { logPlacement } from './logging.ts';
 import { conversationOpening } from './room-start.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 
@@ -67,17 +68,23 @@ export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 		const tooLong = learnerMessageLengthError(answer);
 		if (tooLong) return invalid(c, tooLong);
 		const at = (options.now?.() ?? new Date()).toISOString();
+		const started = Date.now();
+		let outcome: 'graded' | 'rejected' | 'threw' | 'timeout' = 'timeout';
 		const graded = (async () => {
 			const { complete, model } = await options.modelFor(id, body.tutor as Tutor | undefined);
 			return gradePlacement(complete, { map, checks: await store.checks(id, [owner]), roomId: room.id,
 				check: curated.checks.get(room.id)![0]!, answer, at, model });
-		})();
+		})().then((check) => { outcome = check ? 'graded' : 'rejected'; return check; },
+			() => { outcome = 'threw'; return undefined; });
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, options.gradeWithinMs ?? gradeWithinMs, undefined); });
 		// A failed, rejected or slow grade leaves the room not checked. It never fails the request.
-		const check = await Promise.race([graded.catch(() => undefined), late]).finally(() => clearTimeout(timer));
+		const check = await Promise.race([graded, late]).finally(() => clearTimeout(timer));
 		if (check) await store.recordCheck(id, check);
-		return c.json({ mark: placementMark(check) });
+		const mark = placementMark(check);
+		// Prod had no trace of why a placement was not checked (prod walk, 2026-12-18). This line says how it ended.
+		logPlacement(id, { map: curated.id, roomId: room.id, outcome, mark, latencyMs: Date.now() - started });
+		return c.json({ mark });
 	});
 }
 
