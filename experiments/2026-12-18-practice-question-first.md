@@ -33,7 +33,7 @@ Not measured before. On the base a practice visit opens on the lesson and the ne
 - Ties go to the base. A drop means "not shown", not "base is better".
 
 ## Spend cap
-- Provider and model: production tutor (gpt-6.2-sol, Responses API, low effort), through the `tutor-eval` workflow.
+- Provider and model: Anthropic claude-sonnet-5-5 (the production tutor) through the `tutor-eval` workflow (`tutor: claude`). Jon taps Approve.
 - Expected cost: 20 chats of 2 to 6 short turns. Small.
 - Hard stop at: this one dispatch. A second run needs Jon's word.
 
