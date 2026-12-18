@@ -649,7 +649,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.getByText('History could not load. Check your connection and try again.').waitFor();
 		assert.equal(await historyRows(page).count(), 0);
 		assert.equal(await page.evaluate(() => document.activeElement.id), 'history-retry');
-		await page.getByRole('button', { name: 'Send again', exact: true }).click();
+		await page.getByRole('button', { name: 'Try again', exact: true }).click();
 		await historyRows(page).first().waitFor();
 		assert.match(await historyRows(page).nth(0).innerText(), /^A question to list\nOpen now$/);
 		assert.equal(await page.locator('#history-retry').isHidden(), true);
