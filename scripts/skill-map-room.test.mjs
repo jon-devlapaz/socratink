@@ -244,6 +244,6 @@ test('before a room\'s check opens, its key is practice and says when the check 
 	assert.match(waiting.querySelector('#skill-map-check-time').textContent, /^Check from memory (tomorrow|[A-Z][a-z]+day) at .+\. Practice won't move your check or change your progress\.$/u);
 	const fresh = key({ ...room, nextCheckAt: undefined });
 	// Dogfood thread, 2026-12-18: with no check yet, the visit counts (a first sitting), so it is not called practice.
-	assert.equal(fresh.querySelector('#skill-map-practice').textContent, 'Open this room', 'no check yet: the visit counts, so not practice');
+	assert.equal(fresh.querySelector('#skill-map-practice').textContent, 'Study this room', 'no check yet: the visit counts, so it is study');
 	assert.equal(fresh.querySelector('#skill-map-check-time'), null);
 });

@@ -240,7 +240,7 @@ for (const viewport of [desktop, phone]) {
 		const bar = page.locator('.skill-map-bar');
 		const step = bar.getByRole('link', { name: 'Step up to the door' });
 		const back = page.getByRole('link', { name: 'Back to your map' });
-		const practice = bar.getByRole('button', { name: 'Open this room' });
+		const practice = bar.getByRole('button', { name: 'Study this room' });
 		// Once the room has a check still to come, the same key says it is practice (onboarding, 2026-12-18).
 		const practiceNow = bar.getByRole('button', { name: 'Practice now' });
 		// The door's state is stamped on the room's back (map page redesign, 2026-12-17); a tapped stone turns the card to it.

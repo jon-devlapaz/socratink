@@ -166,7 +166,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// Practice in a new conversation (saved maps, slice B): a new conversation on the same map, opener in the composer.
 		await openMap();
 		await roomBack(dialog, 'Recursion on lists');
-		await Promise.all([tab.waitForNavigation(), dialog.getByRole('button', { name: 'Open this room' }).click()]);
+		await Promise.all([tab.waitForNavigation(), dialog.getByRole('button', { name: 'Study this room' }).click()]);
 		// The map is the one the learner just opened: its strip or rail comes, with no "Your map is ready" again
 		// (it was kept by conversation, so every new room and check on a known map announced it; learner audit, 2026-12-14).
 		await tab.locator('.map-rail:visible, .map-strip:visible').first().waitFor();
@@ -247,7 +247,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(marks, 0, 'no row of answer marks: the answers line says them');
 		assert.match(laterDetails, /Comes after Recursive case\./);
 		assert.equal(laterState, 'Suggested later');
-		assert.equal(laterKey, 'Open this room', 'on the room\'s back the key needs no name: the card gives it');
+		assert.equal(laterKey, 'Study this room', 'on the room\'s back the key needs no name: the card gives it');
 		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the menu button, where it opened');
 	}
 });

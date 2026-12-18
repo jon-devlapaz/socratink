@@ -38,6 +38,8 @@ export type ChatRequestState =
 			text: string;
 			detail: string;
 			admission?: SubmissionReference;
+			/** Found unsettled on a reload: nothing was lost, the reply may simply still be coming. */
+			restored?: true;
 	  }
 	| {
 			kind: 'terminal';
@@ -284,6 +286,7 @@ export class ChatRequestCoordinator {
 			text,
 			detail: 'Socratink’s reply may still be on its way. Reconnect to see it.',
 			admission,
+			restored: true,
 		};
 		return this.state;
 	}
