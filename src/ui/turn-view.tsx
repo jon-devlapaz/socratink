@@ -5,6 +5,7 @@ import type { QuestionnaireAnswer } from '../questionnaire.ts';
 import { compactMarkdownText } from './chat-markdown-parse.ts';
 import { Markdown, OpenSkillMap } from './chat-markdown.tsx';
 import { displayLabel, isHelpAction, type DisplayedTurn } from './chat-turns.ts';
+import { inkMarks, inkSegments } from './ink-marks.ts';
 import type { LiveReplyView } from './live-reply.ts';
 import { keepDraftsForSignIn, type AnswerFields, type QuestionDraft } from './client/chat-draft.ts';
 import { checkTimeWords } from '../learning/skill-map-view.ts';
@@ -79,9 +80,13 @@ type ActiveTurnProps = {
 	roomDone?: boolean;
 	/** The room this conversation is on. The map's "here" room can differ (a graded free-tutor answer can move it). */
 	room?: string;
+	/** On a learner turn: the reply to it, whose quotes of the learner's words are inked in the answer. */
+	inkFrom?: string;
+	/** That reply just landed live, so its ink is drawn now (ink-marks.css). */
+	inkDrawn?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, room }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, room, inkFrom, inkDrawn }: ActiveTurnProps) {
 	const openMap = useContext(OpenSkillMap);
 	const roomCheck = useContext(RoomCheck);
 	// A live reply lands before its answer is graded, so the map still holds the time the answer before it set. Keep the
@@ -103,7 +108,8 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{!reveal && !action && <span className="sr-only">{displayLabel(role)}</span>}
 		{role === 'Assistant'
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
-			: <p hidden={!shown} className={action ? 'turn-action' : undefined}>{shown}</p>}
+			: <p hidden={!shown} className={action ? 'turn-action' : undefined}>
+				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p>}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
@@ -114,6 +120,12 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>;
+}
+
+function InkedWords({ text, reply, drawn }: { text: string; reply: string; drawn?: boolean }) {
+	return inkSegments(text, inkMarks(text, reply)).map((part, index) => part.marked
+		? <span key={index} className={`ink-mark${drawn ? ' is-drawing' : ''}`}>{part.text}</span>
+		: part.text);
 }
 
 type PendingTurnProps = {

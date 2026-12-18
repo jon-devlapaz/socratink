@@ -23,6 +23,7 @@ import './home-desk.css';
 import './feedback.css';
 import './transcript.css';
 import './reveal-mark.css';
+import './ink-marks.css';
 import './chat-markdown.css';
 import './questionnaire.css';
 import './tool-card.css';
