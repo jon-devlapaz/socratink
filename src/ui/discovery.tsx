@@ -377,7 +377,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 					})}
 				</ul>
 				{!desk && deckRow}
-				<p className="discovery-footnote">Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.</p>
+				<p className="discovery-footnote">You answer first, and Socratink teaches what you miss. Come back later to see what you can still explain without help.</p>
 			</section>
 		);
 	}
@@ -390,7 +390,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 				<h1 id="discovery-title" ref={heading} tabIndex={-1} style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
 				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
 				<Trail entry={entry} answers={answers} />
-				<p className="discovery-source">From {entry.source}</p>
+				<p className="discovery-source">Follows {entry.source}</p>
 				<div className="discovery-use">
 					<p className="discovery-use-label">
 						<label htmlFor="discovery-use">Where will you use this?</label>{' '}

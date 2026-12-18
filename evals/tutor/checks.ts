@@ -16,7 +16,8 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
 	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
 	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
-	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered';
+	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered'
+	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -476,8 +477,8 @@ function opening(message: WireMessage | undefined): string {
 	return prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?])\s+|\n+/).filter((sentence) => sentence.trim()).slice(0, 2).join(' ');
 }
 
-const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this) holds)\b/i;
-const doubts = /\b(?:not quite|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
+const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this|answer) holds)\b/i;
+const doubts = /\b(?:not quite|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|backwards|reversed|swapped|not yet|^no\b|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
 
 /** A right answer in the learner's own numbers is called right, with no doubt word, in the first two
  * sentences ("9 out of 108, under 10%" was told "the arithmetic trips you", first-visit walk 2026-12-09). */
@@ -565,4 +566,19 @@ export function expectRoomGrade(grade: { roomId: string; result: string } | unde
 	if (!grade) return result('room-grade', false, 'no grade was stored for this answer');
 	const held = partial ? grade.result === 'partial' : (grade.result === 'correct') === right;
 	return result('room-grade', grade.roomId === roomId && held, `a ${partial ? 'partly right' : right ? 'right' : 'wrong'} answer was graded ${grade.result} in ${grade.roomId}`);
+}
+
+/** Help on a later check leaves its question open: code shows the same question again under the reply (step.ts room-help with `due`). */
+export function expectLaterQuestionShownAgain(shown: string | undefined, question: string): CheckResult {
+	return result('later-question-shown-again', shown?.includes(question) === true, `shown under the reply: ${shown ?? 'nothing'}`);
+}
+/** An answer to a later check after help in the same chat is practice: stored as helped, never as the learner's own. */
+export function expectLaterTryHelped(grade: { aided?: boolean; unprompted?: boolean; later?: number } | undefined): CheckResult {
+	return result('later-try-helped', grade !== undefined && grade.aided === true && grade.unprompted !== true && grade.later !== undefined,
+		grade ? `stored aided ${grade.aided}, unprompted ${grade.unprompted}, later ${grade.later}` : 'no grade was stored for the answer');
+}
+/** A later check stores one result, for the one answer to its question, marked as that later check. */
+export function expectLaterGradedOnce(grades: readonly { later?: number }[]): CheckResult {
+	const counted = grades.filter((grade) => grade.later !== undefined).length;
+	return result('later-check-graded-once', counted === 1 && grades.length === 1, `${grades.length} grades stored in the chat, ${counted} marked as the later check`);
 }

@@ -241,6 +241,8 @@ for (const viewport of [desktop, phone]) {
 		const step = bar.getByRole('link', { name: 'Step up to the door' });
 		const back = page.getByRole('link', { name: 'Back to your map' });
 		const practice = bar.getByRole('button', { name: 'Practice this room' });
+		// Once the room has a check still to come, the same key says it is practice (onboarding, 2026-12-18).
+		const practiceNow = bar.getByRole('button', { name: 'Practice now' });
 		// The door's state is stamped on the room's back (map page redesign, 2026-12-17); a tapped stone turns the card to it.
 		const stamp = page.locator('.skill-map-details .skill-map-stamp');
 		await page.locator('.skill-map-room[data-id="principle-of-utility"] button').click();
@@ -275,7 +277,9 @@ for (const viewport of [desktop, phone]) {
 		// A passed door is a stamp on the card, not a key that leads back to it (audit thread, 2026-12-17).
 		await expect(stamp).toHaveText('Door · Through');
 		await expect(step).toHaveCount(0);
-		await expect(practice).toBeVisible();
+		// The pass set the room's check for a later day, so practice now is not that check (onboarding, 2026-12-18).
+		await expect(practiceNow).toBeVisible();
+		await expect(bar.locator('#skill-map-check-time')).toContainText('Answering in practice before then can move it.');
 		await expect(page.locator('#skill-map-answers')).toContainText('2 on your own');
 		await expect(page.locator('#skill-map-to-clear li')).toHaveText(['Right on your own, done', 'Recalled with no prompt, done', 'Right again on a later day, not yet']);
 		await shot('live-steps');
@@ -303,7 +307,7 @@ for (const viewport of [desktop, phone]) {
 		await expect(stamp).toHaveCount(0);
 		await expect(page.locator('.skill-map-details .skill-map-door-line')).toHaveText('Door: opens again tomorrow.');
 		await expect(step).toHaveCount(0);
-		await expect(practice).toHaveClass(/maps-primary/u);
+		await expect(practiceNow).toHaveClass(/maps-primary/u);
 		await fits();
 		await expect(page.locator('#skill-map-answers')).toContainText('2 not there yet');
 		assert.deepEqual((await maps.mapChecks(home, [userId])).map(({ roomId, result, dontKnow }) => [roomId, result, dontKnow]), [
@@ -311,7 +315,7 @@ for (const viewport of [desktop, phone]) {
 			['consequences', 'wrong', true], ['consequences', 'wrong', true],
 		]);
 		const linked = page.waitForRequest((request) => request.url().endsWith('/map/link'));
-		await practice.click();
+		await practiceNow.click();
 		// Practice on a room that is not due asks for the conversation left open in it (skill-map-route.ts, 2026-12-17).
 		assert.deepEqual((await linked).postDataJSON(), { from: home, roomId: room.roomId, resume: true });
 	});

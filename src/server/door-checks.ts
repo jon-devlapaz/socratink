@@ -25,13 +25,27 @@ const asksForMap = (text: string) => /^\W*(?:(?:open|show|see|go to|back to)\s+)
 /** The tutor's reply to a message in a finished room (step room-over) is help for that room's next checks, in a
  * chat or at the door: it is stored where the door tutor stores its own (`taughtAt`). Uncertain talk counts as
  * help; a bare request for the map does not. A second tab may write first, so the write is tried twice. */
-export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, at: Date): Promise<void> {
+export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, at: Date,
+	/** The learner message this reply answered, when its own grade must not read the reply as earlier help. */
+	by?: string): Promise<void> {
 	if (asksForMap(asked)) return;
 	for (let attempt = 0; attempt < 2; attempt += 1) {
 		const { record, version } = await lab.read(owner, mapId, roomId);
-		if (record.taughtAt && Date.parse(record.taughtAt) >= at.getTime()) return;
-		if (await lab.write(owner, mapId, roomId, { ...record, taughtAt: at.toISOString() }, version, at)) return;
+		const later = !record.taughtAt || Date.parse(record.taughtAt) < at.getTime();
+		const noted = by === undefined || record.talk?.some((entry) => entry.by === by);
+		if (!later && noted) return;
+		const talk = noted ? record.talk : [...(record.talk ?? []).slice(1 - talkKept), { by: by!, at: at.toISOString(), ...(record.taughtAt ? { before: record.taughtAt } : {}) }];
+		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return;
 	}
+}
+const talkKept = 8;
+
+/** Whether the room had recent help before the reply to this message. A reply noted for the message says what came
+ * before it; with no such note, the room's help time is read as it stands. */
+export function taughtBeforeTalk(record: LabRecord, by: string, at: string): boolean {
+	const own = record.talk?.find((entry) => entry.by === by);
+	if (!own) return taughtRecently(record, at);
+	return own.before !== undefined && taughtRecently({ ...record, taughtAt: own.before }, own.at);
 }
 
 export function taughtRecently(record: LabRecord, at: string): boolean {

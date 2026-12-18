@@ -167,10 +167,26 @@ test('a room that opens on its lesson or reading says that answers after it coun
 	const hint = (opening, props = {}) => new JSDOM(renderToStaticMarkup(createElement(RoomOpening, { room, opening, ...props })))
 		.window.document.querySelector('.room-opening-hint')?.textContent;
 	const question = 'What does f(2) print, and why?';
-	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'Your answer after the lesson counts as with help.');
-	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'Your answer after the lesson counts as with help.');
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'With help. You just saw the lesson. Later, try from memory.');
+	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'With help. You just saw the lesson. Later, try from memory.');
 	const reading = { title: 'Utilitarianism', author: 'J. S. Mill', section: 'Chapter 2', url: 'https://example.test/mill', minutes: 5 };
-	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'Your answer after the reading counts as with help.');
+	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'With help. You just read it. Later, try from memory.');
 	assert.equal(hint({ ...room, move: 'ask', question }), undefined, 'a room that opens on its question had no help');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { earlier: true }), undefined, 'not again once it is an earlier step');
+});
+
+// Onboarding, 2026-12-18 (Astra, run in code): before a room's check opens, "Practice this room" reads like the next step
+// and a helped answer there moves the check. The key says it is practice, with the check's own time beside it.
+test('before a room\'s check opens, its key is practice and says when the check is', async () => {
+	const { RoomKey } = await import('../src/ui/skill-map.tsx');
+	const checkAt = new Date(Date.now() + 26 * 3_600_000).toISOString();
+	const room = { ...plain.rooms.find((each) => each.id === 'base-case'), here: true, nextCheckAt: checkAt };
+	const map = { ...plain, rooms: plain.rooms.map((each) => each.id === room.id ? room : each) };
+	const key = (shown) => new JSDOM(`<body>${renderToStaticMarkup(createElement(RoomKey, { map, room: shown, named: false, onPractice: async () => true }))}</body>`).window.document;
+	const waiting = key(room);
+	assert.equal(waiting.querySelector('#skill-map-practice').textContent, 'Practice now');
+	assert.match(waiting.querySelector('#skill-map-check-time').textContent, /^Check from memory (tomorrow|[A-Z][a-z]+day) at .+\. Answering in practice before then can move it\.$/u);
+	const fresh = key({ ...room, nextCheckAt: undefined });
+	assert.equal(fresh.querySelector('#skill-map-practice').textContent, 'Practice this room', 'no check yet: practice is the room');
+	assert.equal(fresh.querySelector('#skill-map-check-time'), null);
 });

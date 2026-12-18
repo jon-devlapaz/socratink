@@ -10,9 +10,10 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { noteRoomTalk, taughtRecently } from './door-checks.ts';
+import { noteRoomTalk, taughtBeforeTalk, taughtRecently } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
+import { writtenDue } from '../learning/step.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -45,18 +46,54 @@ const mapAfterAnswers = 4;
  * question before a graded answer (the facts behind a check's `seenHelp`), and the problems of a grade that was rejected twice. */
 export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 
-export async function judgeSubmission(options: { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>; complete: Complete; conversationId: string;
+type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
-	catchUp?: boolean }): Promise<Judged> {
+	catchUp?: boolean };
+
+export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
+	const talk = options.roomLab ? await laterCheckTalk(options) : undefined;
+	if (!talk) return gradeSubmission(options);
+	const now = options.now ?? new Date();
+	const by = `${options.conversationId}/${options.submissionId}`;
+	// The note names the message it answered and the help time before it, so this answer's grade, now or on a later
+	// catch-up pass, never reads its own reply as help. A catch-up pass comes later than the reply and writes nothing.
+	if (talk.visible && !options.catchUp) await noteRoomTalk(options.roomLab!, talk.owner, talk.mapId, talk.roomId, talk.asked, now, by);
+	const { record } = await options.roomLab!.read(talk.owner, talk.mapId, talk.roomId);
+	return gradeSubmission(options, taughtBeforeTalk(record, by, now.toISOString()));
+}
+
+/** In a conversation that opened on a room's later check, every reply the learner could read is help for that room's
+ * next check, in this chat or a fresh one: a hint, a reply that was stopped after it showed words, an explanation
+ * given to "just tell me", feedback on an answer (Astra's validation of PR 573, 2026-12-18: each was followed by an
+ * independent right answer in a second chat). It is stored where the door tutor stores its own (door-checks.ts),
+ * before the grade call and whatever that call does, so a slow or failed grade leaves no gap to copy the reply in. */
+async function laterCheckTalk(options: JudgeOptions) {
+	const { snapshot, conversationId, store } = options;
+	const first = snapshot.submissions[0]?.step;
+	const due = first?.kind === 'room-help' ? first.due : writtenDue(first);
+	const owner = userIdFromConversationId(conversationId);
+	const submission = snapshot.submissions.find((entry) => entry.id === options.submissionId);
+	if (!due || !owner || !submission) return undefined;
+	const home = await store.mapHome(conversationId, [owner]);
+	const map = await store.latestMap(home, mapOwners(owner, home));
+	const library = map && curatedForMap(map);
+	if (!library) return undefined;
+	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
+	return { owner, mapId: library.id, roomId: due.roomId, asked: submission.text, visible: Boolean(reply?.text.trim()) || revealed(reply) };
+}
+
+async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 	const submission = snapshot.submissions[index];
 	if (!owner || submission?.outcome !== 'completed') return {};
-	// A due check stored before the room showed its question starts with a request, not an answer.
-	const dueAsked = index === 0 && submission.step?.kind === 'due-check' ? submission.step : undefined;
+	// A due check stored before the room showed its question starts with a request, not an answer. A later check with a
+	// written question can also be answered after help turns that left it open (step.ts openDueCheck): the step
+	// still carries the room, the question, its key and which later check this is.
+	const dueAsked = submission.step?.kind === 'due-check' ? submission.step : undefined;
 	if (dueAsked && !dueAsked.question) return { grade: 'skipped' };
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
@@ -67,7 +104,8 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
 	// checks. A catch-up pass comes later than the reply, so it must not move the time of that help.
 	if (submission.step?.kind === 'room-over') {
-		const library = options.roomLab && !options.catchUp && linked && previousMap ? curatedForMap(previousMap) : undefined;
+		// In a conversation that opened on a later check the note is already written (laterCheckTalk).
+		const library = options.roomLab && !options.catchUp && taughtBefore === undefined && linked && previousMap ? curatedForMap(previousMap) : undefined;
 		const roomId = library && await store.linkedRoom(conversationId, [owner]);
 		if (library && roomId) await noteRoomTalk(options.roomLab!, owner, library.id, roomId, submission.text, now);
 		return { grade: 'skipped' };
@@ -117,8 +155,9 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 	for (; asked >= 0; asked -= 1) {
 		const earlier = snapshot.submissions[asked]!;
 		const done = earlier.outcome === 'completed';
-		if (earlier.step?.kind === 'room-help') helpTurns += done ? 1 : 0;
-		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next')) {
+		// A help turn that was stopped or failed after it had shown words was still help.
+		if (earlier.step?.kind === 'room-help') { if (done) helpTurns += 1; else partial ||= Boolean(replyTo(earlier.id)?.text.trim()); }
+		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || earlier.step?.kind === 'due-check')) {
 			lost += 1;
 			partial ||= Boolean(replyTo(earlier.id)?.text.trim());
 		} else break;
@@ -146,9 +185,12 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') });
 	const stayedOpen = (helpTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
 		? { text: submission.step.open.question, seenHelp: helpTurns > 0 || partial || askerHelped() } : undefined;
-	const question = afterHelpOnly && openingAsked ? openingAsked
+	// The due question is the one the screen showed, whatever a help reply said since. An answer after a help turn, or
+	// after a stopped reply that had already shown words, is never the learner's own work.
+	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
+	const question = due ? { text: due.question, seenHelp: dueHelped }
+		: afterHelpOnly && openingAsked ? openingAsked
 		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
-		: due ? { text: due.question, seenHelp: false }
 		: openingAsked);
 	if (!question) return {};
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
@@ -162,21 +204,31 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	options.why?.({ 'socratink.help.marked': marked,
 		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
+	const helpRoom = due?.target.roomId ?? (afterHelpOnly ? opening?.roomId : stayedOpen ? written?.roomId : undefined);
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp,
+		// Help on a written question that code showed and kept open is help on that question's room.
+		...(helpTurns > 0 && helpRoom ? { helpRoom } : {}),
 		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : {}) });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
 		return { grade: 'failed' };
 	}
 	if ('skipped' in graded) return { grade: 'skipped' };
+	// One result for each later check: when the same check was answered in another conversation of this map while
+	// this one was open or its grade was on its way, this answer is practice and stores nothing.
+	if (due && dueAsked?.later !== undefined) {
+		const asked = dueAsked.later;
+		const stored = await store.mapChecks(home, mapOwners(owner, home));
+		if (stored.some((check) => check.roomId === due.target.roomId && check.later !== undefined && check.later >= asked)) return { grade: 'skipped' };
+	}
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	const check = graded.check;
 	const library = options.roomLab && curatedForMap(previousMap);
-	const taught = library && options.roomLab && taughtRecently((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, check.at);
-	await store.recordCheck(conversationId, taught ? { ...check, aided: true, seenHelp: true, unprompted: false }
+	const taught = taughtBefore ?? (library && options.roomLab && taughtRecently((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, check.at));
+	await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
 	return { grade: 'recorded' };
 }

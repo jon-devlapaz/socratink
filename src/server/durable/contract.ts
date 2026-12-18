@@ -70,7 +70,8 @@ export type EngineOptions = {
 /** Outcomes only: never learner text, map content or the grade itself. `turn` is the submission's place. */
 export type JudgeRecord = { conversationId: string; submissionId: string; turn: number; judged: Judged | { error: true } };
 export type Engine = {
-	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer) => Promise<string>;
+	/** `shown`: the opening question on the learner's screen when they sent a conversation's first message. */
+	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string) => Promise<string>;
 	snapshot: (conversationId: string) => Promise<Snapshot>;
 	/** Repeated snapshots of one conversation that read only new commits. Call
 	 * snapshot() one at a time, and close() when done. */
