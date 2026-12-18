@@ -229,6 +229,8 @@ export const roomDoneLine = 'That was the last written question. I\'m still here
 
 /** Shown above a question the tutor asks after the written questions ran out, so it is not taken for a counted one. */
 export const practiceLabel = 'Practice · Not graded';
+/** Under the tutor's help on a later check, above the same question: an answer after help is never the learner's own work. */
+export const laterHelpLine = 'You can still answer. This try will count as practice.';
 
 /** A reply that ends on those words: the room has no question left to answer. */
 export const endsRoom = (text: string) => text.trimEnd().endsWith(roomDoneLine);

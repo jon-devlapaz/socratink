@@ -84,7 +84,7 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 			const result = doorResult(set, paper.door!.map((entry, index) => ({ ...entry, prompt: set[index]!.prompt })));
 			const selected = paper.home === target?.home ? target : await targetFor(paper);
 			if (selected) await saveDoorChecks(selected, room.roomId, paper);
-			const next = { tries: [...paper.tries, { day: paper.handedIn!.day, ...result }], home: selected?.home, taughtAt: paper.taughtAt,
+			const next = { tries: [...paper.tries, { day: paper.handedIn!.day, ...result }], home: selected?.home, taughtAt: paper.taughtAt, ...(paper.talk ? { talk: paper.talk } : {}),
 				teach: result.passed ? paper.teach : { turns: [], worked: [] } };
 			// With a saved map the paper already won before this write. Otherwise this write decides the winner.
 			const saved = await store.write(...at, next, from);

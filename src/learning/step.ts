@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { practiceLabel, roomDoneLine } from './learner-text.ts';
+import { laterHelpLine, practiceLabel, roomDoneLine } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -15,6 +15,7 @@ import type { Reading } from './curated-maps.ts';
  *   With `noAttempt`, the learner said they do not know or asked for the answer: the reply explains, then Socratink shows `next`. That question is spent with help.
  * `room-help`: the learner asked for a hint or chose how to go on while a written question (`open`) is on their screen. Code showed that question,
  *   so the tutor never wrote it: the note names it. It stays open, and Socratink shows it again under the reply. So does a message that code can tell is not an answer (room-start.ts).
+ *   On a later check (`due`), the held-back question the screen showed stays open the same way, and the answer after the help counts as helped.
  * `room-over`: the room's written questions ran out and Socratink ended it under the last reply, but the learner wrote again.
  *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
@@ -32,8 +33,16 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
 		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
-		start?: Extract<Step, { kind: 'room-start' }> }
+		start?: Extract<Step, { kind: 'room-start' }>;
+		/** On a later check: the due step the screen showed. The learner's next answer is still that check (openDueCheck). */
+		due?: WrittenDue }
 	| { kind: 'room-over'; roomTitle: string };
+/** A later check of a curated room: code showed a written question and holds its key. */
+export type WrittenDue = Extract<Step, { kind: 'due-check' }> & { question: string; keyIdeas: string[] };
+
+export function writtenDue(step: Step | undefined): WrittenDue | undefined {
+	return step?.kind === 'due-check' && step.question !== undefined && step.keyIdeas !== undefined ? step as WrittenDue : undefined;
+}
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
@@ -103,13 +112,24 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	let open: FixedQuestion | undefined;
 	for (const { step, outcome } of state.submissions) {
 		// Help on a room's first message, before any answer: the opening question it names is the open one.
-		if (step?.kind === 'room-help' && outcome === 'completed') open ??= step.open;
+		// Help on a later check keeps that check open instead (openDueCheck): it is no question of a sitting.
+		if (step?.kind === 'room-help' && !step.due && outcome === 'completed') open ??= step.open;
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
 		open = outcome !== 'completed' || step === kept ? answered(step) : step.next;
 	}
 	return open;
 }
 
+
+/** The later check this conversation opened on, while the learner has not yet answered it: the screen showed its
+ * written question, and a request for help or a reply that failed left it open. One completed answer ends it, whatever
+ * its grade, so no later message can be graded as the check or against other words (Astra's run on main, 2026-12-18:
+ * after a hint the answer was graded against the hint, with no key, as the learner's own work). */
+export function openDueCheck(state: StepState): WrittenDue | undefined {
+	const first = state.submissions[0]?.step;
+	const due = first?.kind === 'room-help' ? first.due : writtenDue(first);
+	return due && !state.submissions.some(({ step, outcome }) => step?.kind === 'due-check' && outcome === 'completed') ? due : undefined;
+}
 
 /** The room whose written questions ran out, when Socratink said so under the last room reply (roomDoneLine) or the
  * learner has written since. With no step the tutor got no note: it disowned the room, ran a new diagnostic and drew
@@ -120,6 +140,9 @@ export function roomOver(state: StepState): string | undefined {
 	let title: string | undefined;
 	for (const { step, outcome } of state.submissions) {
 		if (step?.kind === 'room-over') continue;
+		// A later check asks one written question: its answer is the last one of the day.
+		const due = writtenDue(step);
+		if (due && outcome === 'completed') title = due.title;
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
 		title = outcome === 'completed' && step !== kept && step.kind === 'room-next' && !step.next ? step.roomTitle : undefined;
 	}
@@ -145,7 +168,9 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	if (!text.trim() || !ending) return text;
 	const own = text.search(loosely(ending));
 	const feedback = (own < 0 ? text : text.slice(0, own)).replace(/[\s*_"“>]+$/u, '');
-	return feedback ? `${feedback}\n\n${ending}` : ending;
+	// After help on a later check the learner may still answer, and is told what that answer is worth.
+	const shown = step?.kind === 'room-help' && step.due ? `${laterHelpLine}\n\n${ending}` : ending;
+	return feedback ? `${feedback}\n\n${shown}` : shown;
 }
 
 /** Whether a reveal in the reply to this step is kept behind the See it card until the learner chooses. After a room's
@@ -171,6 +196,8 @@ function withPracticeLabel(text: string, card: boolean): string {
 export function writtenEnding(step: Step | undefined): string | undefined {
 	// Help leaves the question open: the same one shows again, so the reply still ends on the one question to answer.
 	if (step?.kind === 'room-help') return step.open.question;
+	// A later check is one written question: its reply ends the test the same way a sitting ends.
+	if (writtenDue(step)) return roomDoneLine;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
 	return step.next?.question ?? (step.kind === 'room-next' ? roomDoneLine : undefined);
 }

@@ -13,7 +13,7 @@ import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { keepsRevealBack, nextStep, type Step } from '../../learning/step.ts';
 import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
-import { roomNextStep, roomOpeningStep } from '../room-start.ts';
+import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission, type JudgeFacts } from '../skill-map-judge.ts';
@@ -24,6 +24,11 @@ const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
 export class DueLookupError extends Error {
 	constructor() { super('Your map could not be checked. Please try again.'); }
+}
+
+/** The question on the learner's screen is no longer the one this message would answer. */
+export class OpeningChangedError extends Error {
+	constructor() { super('This room\'s question changed while this page was open. Read the question now on your screen, then send your answer again.'); }
 }
 
 export class DurableBusyError extends Error {
@@ -114,7 +119,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					const submission = turn.submissions.find((entry) => entry.id === String(submissionId));
 					const reply = turn.messages.findLast((m) => m.role === 'assistant' && m.submissionId === submission?.id);
 					ended = { status: submission?.outcome ?? 'unsettled', model: reply?.metadata?.socratink?.routedModel ?? owner.modelId() };
-					if (submission?.outcome === 'completed' && options.skillMap) judge(id, turn, submission.id, options.skillMap);
+					// A reply on a later check that was stopped or failed after it showed words is still help for that room (skill-map-judge.ts).
+					const opened = turn.submissions[0]?.step;
+					const laterCheck = opened?.kind === 'due-check' || (opened?.kind === 'room-help' && opened.due !== undefined);
+					if (submission && options.skillMap && (submission.outcome === 'completed' || (submission.outcome && laterCheck))) judge(id, turn, submission.id, options.skillMap);
 					// The learner never sees a tool input written as text, so count it: the eval cannot.
 					if (submission?.outcome === 'completed' && reply && hidesToolCallJson(reply.text)) {
 						report('tool_text_hidden', { conversationId: id, submissionId: submission.id, model: ended.model });
@@ -183,7 +191,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		} catch (error) { await owner.stop(); active.delete(id); throw error; }
 	}
 	return {
-		async submit(id, text, selection, help, answer) {
+		async submit(id, text, selection, help, answer, shown) {
 			const owner = await claim(id);
 			if (!owner) throw new DurableBusyError();
 			try {
@@ -207,7 +215,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				const step = state.submissions.length === 0 && options.skillMap
-					? await openingStep(options.skillMap, id, text, options.curatedMaps === true)
+					? await openingStep(options.skillMap, id, text, options.curatedMaps === true, shown)
 					: (options.skillMap && options.curatedMaps === true ? await bounded(roomNextStep(options.skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
 						?? nextStep(state, { text, cardHelp, tryOnceMore });
 				const use = options.skillMap ? await bounded(mapUseFor(options.skillMap, id)) : undefined;
@@ -333,17 +341,24 @@ function bestEffort(hook: () => void) {
 }
 
 const openingStepMs = 2_000;
+const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
 /** A missing due decision is not a decision that nothing is due. Do not admit a request
  * that could be graded as a lesson answer. Keep the optional study lookup best effort. */
-async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean): Promise<Step | undefined> {
+async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string): Promise<Step | undefined> {
 	let checked = false;
 	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
 		checked = true;
-		return due ?? (curated ? await roomOpeningStep(store, id, { text }) ?? await curatedStartStep(store, id, text) : undefined);
+		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }) ?? await curatedStartStep(store, id, text) : undefined;
 	})());
 	if (!checked) throw new DueLookupError();
+	// The screen and this request each read the schedule. When the check was answered elsewhere in between, or came
+	// due, the learner wrote to another question than the one that would be graded: admit nothing (PRODUCT.md, one question).
+	const asks = shownQuestion(step);
+	// The screen showed a question and none can be read now: the answer could be graded against anything.
+	if (shown !== undefined && asks === undefined) throw new DueLookupError();
+	if (shown !== undefined && sameWords(shown) !== sameWords(asks!)) throw new OpeningChangedError();
 	return step;
 }
 
