@@ -744,3 +744,31 @@ test('a later check stays the open question through help and failed replies, end
 	assert.equal(withWrittenEnding('Yes, that holds.', due), `Yes, that holds.\n\n${roomDoneLine}`);
 	assert.equal(withWrittenEnding('Which part?', goal), 'Which part?');
 });
+
+// Real-tutor runs 50239509575, 50243274229 and 50404887629 (2026-12-18): in a room the tutor wrote its feedback, called
+// mark_reveal, and was then asked to go on. With nothing left to say it called the mark again ("marked as partial,
+// partial" in most replies) and in 3 of 40 chats wrote about it: "Sorry, that bookkeeping note ran twice", "I've left
+// the tool call in place. The reply was already given above." Code shows what comes next under a room reply, so a
+// reply that has its words and its mark is finished.
+test('in a room, a reply that has its words and its mark ends there: the tutor is not asked to go on', async () => {
+	const { fixture, chunk, finishTool, until } = await import('./durable-engine-fixture.mjs');
+	const { openEngine } = await import('../src/server/durable/engine.ts');
+	await fixture(async ({ requests, responses, options }) => {
+		const store = await placed({});
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+		try {
+			const id = `${owner}:room-mark`;
+			await store.linkMap(id, home, curated.map.rooms[3].id);
+			await engine.submit(id, 'A wrong answer.');
+			await until(async () => responses.length, (count) => count >= 1);
+			chunk(responses[0], { content: 'Not quite. The smaller problem is the rest of the list.' });
+			finishTool(responses[0], 'mark_reveal', { kind: 'partial' });
+			const settled = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome === 'completed');
+			const reply = settled.messages.find((message) => message.role === 'assistant');
+			assert.match(reply.text, /^Not quite\. The smaller problem is the rest of the list\./);
+			assert.deepEqual(reply.data?.reveal, [{ kind: 'partial' }]);
+			const tutor = requests.filter((messages) => !(messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content))));
+			assert.equal(tutor.length, 1, 'one request to the tutor');
+		} finally { await engine.close(); await store.close(); }
+	});
+});
