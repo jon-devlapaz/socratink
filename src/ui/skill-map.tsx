@@ -8,7 +8,7 @@ import { placeRooms, routeDoor } from './skill-map-layout.ts';
 import { usedLabel } from './history.tsx';
 import { MapSwitcher } from './map-switcher.tsx';
 import { allRoomsLabel, doorWords, RoomsFace } from './skill-map-rooms.tsx';
-import { usePaperSheet } from './paper-sheet.ts';
+import { useCardTurn, usePaperSheet } from './paper-sheet.ts';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
@@ -176,9 +176,12 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 	/** The face drawn on the card. A room's back is a sheet lifted over it (paper map card, 2026-12-18), so the card under
 	 * it stays as the learner left it. */
 	const base = face === 'room' ? from : face;
-	/** A sideways swipe on the card turns it between the drawing and All rooms, as its switch does. The tap that ends a
-	 * swipe is not also a pick. */
-	const swipe = useRef<{ x: number; y: number; id: number; swiped?: boolean }>(undefined);
+	/** A sideways drag on the card turns it between the drawing and All rooms under the finger (paper-sheet.ts). The tap
+	 * that ends a drag is not also a pick. */
+	const live = useRef({ can: false, flip: () => undefined as void, swipe: () => undefined as void });
+	live.current = { can: face !== 'room', flip: () => { setTurned(false); setFace(base === 'map' ? 'rooms' : 'map'); }, swipe: () => turnTo(switchTo) };
+	const fingerTurn = useCardTurn(card, live);
+	useLayoutEffect(() => fingerTurn.reapply(), [base, fingerTurn]);
 	const due = map ? dueRooms(map, Date.now()) : [];
 	return (
 		<div className="skill-map-page">
@@ -231,16 +234,10 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 			  * turn deals the new face in. */}
 			{map && (
 				<>
-					<div className="skill-map-deck">
-						<div ref={card} key={base} className="skill-map-card" data-face={base} data-turned={turned || undefined} inert={face === 'room' || undefined}
-							onPointerDown={(event) => { if (event.isPrimary) swipe.current = { x: event.clientX, y: event.clientY, id: event.pointerId }; }}
-							onPointerUp={(event) => {
-								const start = swipe.current;
-								if (!start || start.id !== event.pointerId || face === 'room') return;
-								const dx = event.clientX - start.x;
-								if (Math.abs(dx) > 48 && Math.abs(dx) > 1.5 * Math.abs(event.clientY - start.y)) { start.swiped = true; turnTo(switchTo); }
-							}}
-							onClickCapture={(event) => { if (swipe.current?.swiped && event.detail > 0) { event.preventDefault(); event.stopPropagation(); } swipe.current = undefined; }}>
+					<div className="skill-map-deck" onPointerDown={fingerTurn.handlers.down} onPointerMove={fingerTurn.handlers.move}
+						onPointerUp={fingerTurn.handlers.up} onPointerCancel={fingerTurn.handlers.up}
+						onClickCapture={(event) => { if (fingerTurn.swallow(event)) { event.preventDefault(); event.stopPropagation(); } }}>
+						<div ref={card} key={base} className="skill-map-card" data-face={base} data-turned={turned || undefined} inert={face === 'room' || undefined}>
 							<p className="skill-map-band">
 								{map.field && <span className="skill-map-field">{map.field}</span>}
 								<button type="button" id={face === 'room' ? undefined : 'skill-map-face'} className="skill-map-size" onClick={() => turnTo(switchTo)}>

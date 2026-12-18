@@ -286,3 +286,56 @@ test('after a swipe, Enter on a room opens its sheet; a second Escape while the 
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 });
+
+// Matching the prototype (Jon, 2026-12-18: "Match it to what originally got built"): the card turns under the finger
+// and the sheet comes down from anywhere on it while the page is at its top. Failure cases: the card does not move until
+// let go; a short drag turns it anyway; a long one does not; with Reduce Motion the card moves under the finger; a drag
+// in the sheet's middle does nothing; a drag with the page scrolled down pulls the sheet instead of scrolling.
+test('the card turns under the finger and settles on or back; the sheet comes down from anywhere at the page top', async (t) => {
+	const page = await openApp(t, { reducedMotion: 'no-preference' });
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	const box = await dialog.locator('.skill-map-card').boundingBox();
+	const y = box.y + box.height / 2;
+	const turn = async (distance, { hold } = {}) => {
+		await page.mouse.move(box.x + box.width - 30, y);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width - 30 - distance, y, { steps: 10 });
+		const held = await dialog.locator('.skill-map-card').first().evaluate((card) => card.style.transform);
+		if (hold) await page.waitForTimeout(hold);
+		await page.mouse.up();
+		return held;
+	};
+	assert.match(await turn(60, { hold: 150 }), /rotateY\(-\d/u, 'the card turns under the finger');
+	await expect(dialog.locator('.skill-map-graph')).toBeVisible();
+	await expect(dialog.locator('.skill-map-card').first()).toHaveJSProperty('style.transform', '');
+	await expect(dialog.locator('.skill-map-rows')).toHaveCount(0);
+	await turn(240);
+	await expect(dialog.locator('.skill-map-rows')).toBeVisible();
+	await expect(dialog.locator('.skill-map-graph')).toHaveCount(0);
+	// Back to the drawing with the switch, then a room's sheet, pulled from its middle.
+	await dialog.locator('#skill-map-face').click();
+	await dialog.locator('.skill-map-graph button[aria-pressed="true"]').click();
+	const sheet = dialog.locator('.skill-map-sheet');
+	await expect(sheet).toHaveCSS('transform', 'none');
+	const middle = await sheet.locator('.skill-map-can').boundingBox();
+	await page.mouse.move(middle.x + 20, middle.y + 4);
+	await page.mouse.down();
+	await page.mouse.move(middle.x + 20, middle.y + 224, { steps: 10 });
+	await page.mouse.up();
+	await expect(sheet).toHaveCount(0);
+});
+
+test('with Reduce Motion a swipe turns the card at once, and nothing follows the finger', async (t) => {
+	const page = await openApp(t);
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	const box = await dialog.locator('.skill-map-card').boundingBox();
+	const y = box.y + box.height / 2;
+	await page.mouse.move(box.x + box.width - 30, y);
+	await page.mouse.down();
+	await page.mouse.move(box.x + 60, y, { steps: 10 });
+	assert.equal(await dialog.locator('.skill-map-card').first().evaluate((card) => card.style.transform), '');
+	await page.mouse.up();
+	await expect(dialog.locator('.skill-map-rows')).toBeVisible();
+});
