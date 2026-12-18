@@ -744,3 +744,47 @@ test('help in a finished room keeps a door try in progress as it is', async (t) 
 	assert.equal(record.door.length, 1);
 	assert.ok(record.taughtAt);
 });
+
+test('a hint on a later check, then a fresh chat a minute later: the help follows the learner there', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const hinted = `${owner}:hinted-check`;
+	await maps.linkMap(hinted, home, room.roomId);
+	const help = { kind: 'room-help', roomTitle: room.title, open: { question: held.prompt, keyIdeas: held.keyIdeas }, due: laterCheck };
+	const judged = await judgeSubmission({ store: maps, roomLab: post.store, conversationId: hinted, now: new Date(start), submissionId: 'hint',
+		complete: async () => { throw new Error('a request for help is never graded'); },
+		snapshot: { submissions: [{ id: 'hint', outcome: 'completed', text: 'Hint please', step: help }],
+			messages: [{ role: 'assistant', submissionId: 'hint', text: 'Think about what the view looks at.' }] } });
+	assert.equal(judged.grade, 'skipped');
+	await freshAnswer(maps, post.store, 'soon', start + 60_000);
+	const [check] = await checks();
+	assert.deepEqual([check.aided, check.seenHelp, check.unprompted], [true, true, false]);
+});
+
+test('a later check whose first reply failed is still that check: the retry is graded on its key, as the learner’s own', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const chat = `${owner}:retried-check`;
+	await maps.linkMap(chat, home, room.roomId);
+	const prompts = [];
+	const grade = { roomId: room.roomId, kind: 'recall', result: 'correct', aided: false, unprompted: true };
+	const snapshot = (partial) => ({ submissions: [{ id: 'lost', outcome: 'failed', text: 'What matters is what happens next.', step: laterCheck },
+		{ id: 'again', outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck }],
+		messages: partial ? [{ role: 'assistant', submissionId: 'lost', text: 'Nearly: the view judges an act by' }] : [] });
+	const judge = (shown) => judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start), submissionId: 'again',
+		complete: async (prompt) => { prompts.push(prompt); return JSON.stringify(grade); }, snapshot: snapshot(shown) });
+	assert.equal((await judge(false)).grade, 'recorded');
+	assert.ok(prompts[0].includes(held.prompt));
+	const [check] = await checks();
+	assert.deepEqual([check.later, check.aided, check.unprompted], [0, false, true], 'a reply that showed nothing was no help');
+});
+
+test('a later check retried after a stopped reply that had shown words counts as helped', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const chat = `${owner}:stopped-check`;
+	await maps.linkMap(chat, home, room.roomId);
+	const grade = { roomId: room.roomId, kind: 'recall', result: 'correct', aided: false, unprompted: true };
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start), submissionId: 'again', complete: async () => JSON.stringify(grade),
+		snapshot: { submissions: [{ id: 'lost', outcome: 'aborted', text: 'Is it the result?', step: laterCheck }, { id: 'again', outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck }],
+			messages: [{ role: 'assistant', submissionId: 'lost', text: 'Nearly: the view judges an act by what' }] } });
+	const [check] = await checks();
+	assert.deepEqual([check.later, check.aided, check.seenHelp, check.unprompted], [0, true, true, false]);
+});

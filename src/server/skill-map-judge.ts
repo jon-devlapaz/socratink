@@ -55,8 +55,10 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 	const submission = snapshot.submissions[index];
 	if (!owner || submission?.outcome !== 'completed') return {};
-	// A due check stored before the room showed its question starts with a request, not an answer.
-	const dueAsked = index === 0 && submission.step?.kind === 'due-check' ? submission.step : undefined;
+	// A due check stored before the room showed its question starts with a request, not an answer. A later check with a
+	// written question can also be answered after help turns that left it open (step.ts openDueCheck): the step
+	// still carries the room, the question, its key and which later check this is.
+	const dueAsked = submission.step?.kind === 'due-check' ? submission.step : undefined;
 	if (dueAsked && !dueAsked.question) return { grade: 'skipped' };
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
@@ -118,7 +120,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 		const earlier = snapshot.submissions[asked]!;
 		const done = earlier.outcome === 'completed';
 		if (earlier.step?.kind === 'room-help') helpTurns += done ? 1 : 0;
-		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next')) {
+		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || earlier.step?.kind === 'due-check')) {
 			lost += 1;
 			partial ||= Boolean(replyTo(earlier.id)?.text.trim());
 		} else break;
@@ -146,16 +148,25 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') });
 	const stayedOpen = (helpTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
 		? { text: submission.step.open.question, seenHelp: helpTurns > 0 || partial || askerHelped() } : undefined;
-	const question = afterHelpOnly && openingAsked ? openingAsked
+	// The due question is the one the screen showed, whatever a help reply said since. An answer after a help turn, or
+	// after a stopped reply that had already shown words, is never the learner's own work.
+	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
+	const question = due ? { text: due.question, seenHelp: dueHelped }
+		: afterHelpOnly && openingAsked ? openingAsked
 		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
-		: due ? { text: due.question, seenHelp: false }
 		: openingAsked);
 	if (!question) return {};
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
 	const writtenRoom = (replied || stayedOpen) && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) : undefined;
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
 	// A message that left a written question open (room-help: a hint, a side question, a bare "ok") answered nothing.
-	if (submission.step?.kind === 'room-help') return { grade: 'skipped' };
+	if (submission.step?.kind === 'room-help') {
+		// Help on a later check is help for that room's next check too, in this chat or a fresh one (door-checks.ts).
+		const helped = submission.step.due;
+		const library = helped && options.roomLab && !options.catchUp ? curatedForMap(previousMap) : undefined;
+		if (helped && library) await noteRoomTalk(options.roomLab!, owner, library.id, helped.roomId, submission.text, now);
+		return { grade: 'skipped' };
+	}
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
@@ -176,7 +187,7 @@ export async function judgeSubmission(options: { store: SkillMapStore; roomLab?:
 	const check = graded.check;
 	const library = options.roomLab && curatedForMap(previousMap);
 	const taught = library && options.roomLab && taughtRecently((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, check.at);
-	await store.recordCheck(conversationId, taught ? { ...check, aided: true, seenHelp: true, unprompted: false }
+	await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
 	return { grade: 'recorded' };
 }

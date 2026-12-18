@@ -447,6 +447,8 @@ export function mountChatSurface(options: Readonly<{
 		const result = requests.start(text, {
 			cardHelp,
 			cardAnswer,
+			// The first message answers the question this screen shows: the server refuses it if that question has changed.
+			...(before.length === 0 && typeof opening === 'object' && opening.question ? { shown: opening.question } : {}),
 			onAdmitted() {
 				if (!keepsQuestionDraft(learnerTurn, before.at(-1)?.questionnaire)) cardDraft.discard(questionsWithDrafts(before).current);
 				if (submittedDraft === undefined || input.value !== submittedDraft) return;
@@ -512,6 +514,8 @@ export function mountChatSurface(options: Readonly<{
 	async function applyRequestState(state: ChatRequestState, moveFocus = true) {
 		if (requests.state !== state) return;
 		requestState = state;
+		// The room's question changed while this page was open: show the one that an answer now goes to.
+		if (state.kind === 'terminal' && state.code === 'opening_changed') void loadOpening();
 		if (state.kind === 'completed' || (state.kind === 'terminal' && state.outcome !== 'not-admitted')) {
 			announceChatTurnSettled(conversation.id);
 		}

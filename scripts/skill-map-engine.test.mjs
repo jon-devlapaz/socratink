@@ -277,3 +277,104 @@ test('an answer left ungraded in a room is graded when the next turn ends, each 
 		assert.equal(requests.judge, before + 1, 'a graded answer is not graded again');
 	});
 });
+
+/** A curated room whose later check is due, opened in the app: the screen shows the held-back written question. */
+async function dueRoom(judge, run) {
+	return fixture(judge, async ({ options, requests, settle }) => {
+		const { Hono } = await import('hono');
+		const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
+		const { mountPlacementRoute } = await import('../src/server/placement-route.ts');
+		const { curatedHomeId } = await import('../src/learning/placement-view.ts');
+		const home = curatedHomeId(owners[0], 'recursion');
+		const store = createSqliteSkillMapStore(':memory:');
+		const app = new Hono();
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store });
+		try {
+			let now = new Date(Date.now() - 48 * 3_600_000);
+			mountPlacementRoute(app, { store, snapshot: engine.snapshot, now: () => now, modelFor: async () => ({}) });
+			mountBrowserBridge(app, engine, async () => undefined);
+			const post = (path, message) => app.request(`/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
+			await post(`${home}/placement`, { roomId: 'base-case', dontKnow: true });
+			const earlier = `${owners[0]}:earlier`;
+			await store.linkMap(earlier, home, 'base-case');
+			const [placement] = await store.checks(home, owners);
+			await store.recordCheck(earlier, { ...placement, kind: 'recall', submissionId: 'answer-1', callId: 'grade-1', turn: 0 });
+			await store.linkMap(id, home, 'base-case');
+			now = new Date();
+			const opening = async (conversation = id) => (await (await app.request(`/${conversation}/opening`)).json()).opening;
+			const say = async (body, extra = {}) => {
+				const response = await post(id, { kind: 'user', body, ...extra });
+				if (response.status !== 202) return response;
+				const { submissionId } = await response.json();
+				for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions.find((entry) => entry.id === submissionId)?.outcome; attempt++) await delay(20);
+				for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+				return response;
+			};
+			const graded = async () => (await store.checks(id, owners)).filter((check) => check.kind !== 'placement');
+			await run({ engine, store, app, home, requests, opening, say, graded, post });
+		} finally { await engine.close(); await store.close(); }
+	});
+}
+// A deliberately generous grader: whatever it is shown, it says right, unprompted and unaided.
+const generous = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+
+test('a later check: a hint keeps the shown question open, the answer after it is graded once on that question as helped, then the test is over', async () => {
+	const prompts = [];
+	await dueRoom((prompt) => { prompts.push(prompt); return generous; }, async ({ engine, home, store, requests, opening, say, graded }) => {
+		const { curatedAtHome, laterQuestion } = await import('../src/learning/curated-maps.ts');
+		const { roomDoneLine } = await import('../src/learning/learner-text.ts');
+		const shown = await opening();
+		assert.equal(shown.move, 'due');
+		const replies = async () => (await engine.snapshot(id)).messages.filter((message) => message.role === 'assistant').map((message) => message.text);
+		// The learner asks for a hint in words code does not know as a hint: it is still a question of their own, not an answer.
+		await say('Can I get a hint?');
+		assert.equal(requests.judge, 0, 'a request for help is not sent to the grader');
+		assert.deepEqual(await graded(), []);
+		assert.deepEqual(await opening(), shown, 'the room still shows the same later check');
+		const [help] = await replies();
+		assert.ok(help.endsWith(shown.question), 'the same question shows again under the help');
+		assert.match(help, /This try will count as practice\./);
+		await say('It stops when it reaches the base case, where the function answers without calling itself.');
+		assert.equal(requests.judge, 1, 'the hint is not graded on catch-up either');
+		assert.ok(prompts[0].includes(shown.question), 'the grader reads the question the screen showed, not the words of the hint');
+		const [check] = await graded();
+		assert.deepEqual([check.roomId, check.later, check.seenHelp, check.aided, check.unprompted], ['base-case', 0, true, true, false],
+			'graded on the due room as this later check, and never as the learner\'s own work');
+		assert.equal(laterQuestion(curatedAtHome(home), 'base-case', await store.mapChecks(home, owners)).later, 1, 'the next later check asks the other question');
+		assert.ok((await replies())[1].endsWith(roomDoneLine), 'the learner is told the test is over and the tutor stays');
+		await say('It returns one there, because zero has no smaller case.');
+		const steps = (await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind);
+		assert.deepEqual(steps, ['room-help', 'due-check', 'room-over']);
+		assert.equal(requests.judge, 1, 'a message after the test is practice: it is not graded');
+		assert.equal((await graded()).length, 1);
+	});
+});
+
+test('a later check answered straight away is one attempt: what the learner writes next is not graded', async () => {
+	await dueRoom(() => generous, async ({ engine, requests, say, graded }) => {
+		await say('It stops when it reaches the base case.');
+		await say('And it returns one there.');
+		assert.deepEqual((await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind), ['due-check', 'room-over']);
+		assert.equal(requests.judge, 1);
+		assert.deepEqual((await graded()).map((check) => [check.later, check.aided, check.unprompted]), [[0, false, true]]);
+	});
+});
+
+test('an answer written on a screen that shows an old question is not admitted: the learner reads the new one first', async () => {
+	await dueRoom(() => generous, async ({ engine, store, home, opening, say, graded }) => {
+		const shown = await opening();
+		// The same check is answered in another conversation while this screen stays open.
+		const other = `${owners[0]}:other`;
+		await store.linkMap(other, home, 'base-case');
+		const [earlier] = await store.checks(`${owners[0]}:earlier`, owners);
+		await store.recordCheck(other, { ...earlier, submissionId: 'answer-2', callId: 'grade-2', later: 0, at: new Date().toISOString() });
+		const stale = await say('It stops when it reaches the base case.', { shown: shown.question });
+		assert.equal(stale.status, 409);
+		assert.equal((await stale.json()).error.type, 'opening_changed');
+		assert.deepEqual((await engine.snapshot(id)).submissions, [], 'nothing was sent to the tutor or the grader');
+		const fresh = await opening();
+		assert.notEqual(fresh.question, shown.question);
+		assert.equal((await say('It stops when it reaches the base case.', { shown: fresh.question })).status, 202);
+		assert.equal((await graded()).length, 1);
+	});
+});

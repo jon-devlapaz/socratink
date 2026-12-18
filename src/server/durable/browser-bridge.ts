@@ -3,7 +3,7 @@ import { learnerMessageLengthError } from '../../config/chat-message.ts';
 import { isCardAnswer, isCardHelpAction } from '../../questionnaire.ts';
 import { InvalidCardActionError } from './card-hint.ts';
 import type { Engine, ModelSelection } from './contract.ts';
-import { DurableBusyError, DueLookupError } from './engine.ts';
+import { DurableBusyError, DueLookupError, OpeningChangedError } from './engine.ts';
 import { conversationEvents } from './browser-sse.ts';
 import { project } from './browser-projection.ts';
 import { isTutor, type Tutor } from '../../config/chat-model.ts';
@@ -26,6 +26,9 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		if (message.tutor !== undefined && !isTutor(message.tutor)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown tutor.' } }, 400);
 		}
+		if (message.shown !== undefined && (typeof message.shown !== 'string' || message.shown.length > 4_000)) {
+			return c.json({ error: { type: 'invalid_message', message: 'Unknown opening question.' } }, 400);
+		}
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
 		const id = c.req.param('id');
@@ -34,7 +37,7 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		let submissionId: string;
 		try {
 			const selected = await select(message.tutor);
-			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer);
+			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer, message.shown);
 		} catch (error) {
 			if (error instanceof InferenceUnavailableError) {
 				return c.json({ error: { type: 'inference_unconfigured', message: 'No model provider is set up yet. Please try again later.' } }, 503);
@@ -44,6 +47,9 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 			}
 			if (error instanceof DueLookupError) {
 				return c.json({ error: { type: 'due_lookup_failed', message: error.message } }, 503);
+			}
+			if (error instanceof OpeningChangedError) {
+				return c.json({ error: { type: 'opening_changed', message: error.message } }, 409);
 			}
 			if (error instanceof DurableBusyError) {
 				return c.json({ error: { type: 'busy', message: 'This conversation has pending work.' } }, 409);

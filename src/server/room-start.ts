@@ -1,7 +1,7 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
-import { asksHelp, keptRoomStep, noAttempt, openFixedQuestion, roomOver, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -66,7 +66,8 @@ export async function conversationOpening(store: SkillMapStore, conversationId: 
 	if (!owner || !await store.linkedRoom(conversationId, [owner])) return undefined;
 	const first = (await options.snapshot?.(conversationId))?.submissions[0];
 	const step = first ? first.step : await dueCheckStep(store, conversationId, options.now?.());
-	if (step?.kind === 'due-check') return { move: 'due', roomTitle: step.title, ...(step.question ? { question: step.question } : {}) };
+	const due = step?.kind === 'room-help' && step.due ? step.due : step;
+	if (due?.kind === 'due-check') return { move: 'due', roomTitle: due.title, ...(due.question ? { question: due.question } : {}) };
 	const start = step?.kind === 'room-help' ? step.start : step;
 	return start?.kind === 'room-start' ? publicOpening(start) : roomOpening(store, conversationId);
 }
@@ -112,6 +113,18 @@ function leavesOpen(input: StepInput): boolean {
 	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text)));
 }
 
+/** A message on a later check that shows a written question: the answer to it, or help that leaves it open. A due
+ * step with no written key (a room of a drafted map, or one stored before the screen showed a question) goes as it is. */
+export function dueAnswerOrHelp(step: Step, input: StepInput): Step {
+	const due = writtenDue(step);
+	return due && leavesOpen(input) ? { kind: 'room-help', roomTitle: due.title, open: { question: due.question, keyIdeas: due.keyIdeas }, due } : step;
+}
+
+/** The question the screen must have shown for this first step, if code showed one. */
+export function shownQuestion(step: Step | undefined): string | undefined {
+	return step?.kind === 'due-check' || step?.kind === 'room-start' ? step.question : step?.kind === 'room-help' ? step.open.question : undefined;
+}
+
 /** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
 export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput): Promise<Step | undefined> {
 	const start = await roomStartStep(store, conversationId);
@@ -126,11 +139,16 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	// A press of See it answers no question: the reply it shows explains, then asks the written question the kept reply ended on.
 	const kept = input.seeIt ? keptRoomStep(state) : undefined;
 	if (kept) return { kind: 'room-next', roomTitle: kept.roomTitle, open: openFixedQuestion(state)!, ...(kept.next ? { next: kept.next } : {}), seeIt: true };
+	// A later check stays the open question until one answer to it completes.
+	const due = openDueCheck(state);
+	if (due) return dueAnswerOrHelp(due, input);
 	const open = openFixedQuestion(state);
 	if (!open) {
 		// The room ended and the learner wrote again: the tutor is still told where it is.
 		const over = roomOver(state);
-		return over ? { kind: 'room-over', roomTitle: over } : undefined;
+		// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
+		const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
+		return over && !press ? { kind: 'room-over', roomTitle: over } : undefined;
 	}
 	const owner = userIdFromConversationId(conversationId);
 	const roomId = owner && await store.linkedRoom(conversationId, [owner]);

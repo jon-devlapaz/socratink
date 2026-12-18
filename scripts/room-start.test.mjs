@@ -716,3 +716,31 @@ test('a message after the written questions ran out still tells the tutor where 
 		await store.close();
 	}
 });
+
+test('a later check stays the open question through help and failed replies, ends on one completed answer, and a card press after it starts no room talk', async () => {
+	const { roomNextStep, dueAnswerOrHelp } = await import('../src/server/room-start.ts');
+	const { withWrittenEnding } = await import('../src/learning/step.ts');
+	const { roomDoneLine, laterHelpLine } = await import('../src/learning/learner-text.ts');
+	const due = { kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'When does it stop?', keyIdeas: ['at the base case'], later: 1 };
+	const help = dueAnswerOrHelp(due, { text: 'hint please' });
+	assert.deepEqual(help, { kind: 'room-help', roomTitle: 'Base case', open: { question: due.question, keyIdeas: due.keyIdeas }, due });
+	assert.equal(dueAnswerOrHelp(due, { text: 'Is it when n is 0?' }), due, 'a guess put as a question is an answer');
+	assert.equal(dueAnswerOrHelp(due, { text: 'I don\'t know' }), due, 'giving up is an attempt: it is graded as a miss');
+	const goal = { kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'Can you name when it stops?' };
+	assert.equal(dueAnswerOrHelp(goal, { text: 'hint please' }), goal, 'a room with no written key keeps its old path');
+	const state = (...sent) => ({ messages: [], submissions: sent.map(([step, outcome], index) => ({ id: String(index + 1), outcome, step })) });
+	const next = (sent, input) => roomNextStep(undefined, 'learner:chat', state(...sent), input);
+	const answer = { text: 'At the base case, where it returns without a call.' };
+	assert.equal(await next([[help, 'completed']], answer), due, 'which later check it is travels with the step, so rotation 1 stays 1');
+	assert.deepEqual(await next([[help, 'completed']], { text: 'ok' }), help);
+	assert.equal(await next([[due, 'failed']], answer), due);
+	assert.equal(await next([[help, 'failed'], [due, 'aborted']], answer), due);
+	assert.deepEqual(await next([[help, 'completed'], [due, 'completed']], answer), { kind: 'room-over', roomTitle: 'Base case' });
+	assert.deepEqual(await next([[due, 'completed'], [{ kind: 'room-over', roomTitle: 'Base case' }, 'completed']], answer), { kind: 'room-over', roomTitle: 'Base case' });
+	assert.equal(await next([[due, 'completed']], { text: 'See it', seeIt: true }), undefined);
+	assert.equal(await next([[due, 'completed']], { text: 'Try once more', tryOnceMore: true }), undefined);
+	assert.equal(await next([[goal, 'completed']], answer), undefined, 'a drafted room goes on as before');
+	assert.equal(withWrittenEnding('Look at what n does.', help), `Look at what n does.\n\n${laterHelpLine}\n\n${due.question}`);
+	assert.equal(withWrittenEnding('Yes, that holds.', due), `Yes, that holds.\n\n${roomDoneLine}`);
+	assert.equal(withWrittenEnding('Which part?', goal), 'Which part?');
+});
