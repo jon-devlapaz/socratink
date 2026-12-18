@@ -4,7 +4,7 @@ import test from 'node:test';
 import { curatedAtHome, curatedFor, curatedLibrary, placementRooms } from './curated-maps.ts';
 import { gradePlacement, placementMark, placementPrompt, placementVersion } from './placement.ts';
 import { curatedHomeId, goalLine, placementHeadline, suggestedStart } from './placement-view.ts';
-import { mapView } from './skill-map-view.ts';
+import { evidenceSentence, mapView } from './skill-map-view.ts';
 
 // Failure cases: the model, not code, names the room or the kind of a placement answer; "I don't know yet"
 // costs a model call or reads as a wrong idea; a bad model reply fails the learner's step; the page gets
@@ -98,7 +98,10 @@ test('a wrong-idea note over the stored limit is cut at a word end, not rejected
 test('a correct placement starts the room at level 3 on the map page, never cleared', async () => {
 	const graded = await gradePlacement(async () => '{"result":"correct"}', context('Stop at n == 0, or the calls never end.'));
 	const view = mapView(recursion.map, [graded!]);
-	assert.deepEqual(view.rooms[0]!.marks, ['own']);
+	// Prod dogfood, 2026-12-18: the room said "Answers: 1 on your own" beside "Right on your own, not yet", because a
+	// placement answer never counts toward clearing (skill-map.ts). The answer says where it was given.
+	assert.deepEqual(view.rooms[0]!.marks, ['placed']);
+	assert.equal(evidenceSentence(view.rooms[0]!.marks), '1 answer: 1 right in placement.');
 	assert.equal(view.rooms[0]!.state, 'open');
 	assert.equal(view.clearedCount, 0);
 });

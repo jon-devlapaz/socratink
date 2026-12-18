@@ -51,7 +51,7 @@ test('an answer is graded against the key ideas by the conversation\'s own model
 	assert.equal(check.roomId, first.id);
 	assert.deepEqual(check.by.model, 'test/baseline');
 	const view = mapView(recursion.map, await store.mapChecks(home, [owner]));
-	assert.deepEqual(view.rooms[0].marks, ['own'], 'the map page shows the placement');
+	assert.deepEqual(view.rooms[0].marks, ['placed'], 'the map page shows the placement');
 });
 
 test('"I don\'t know yet" records a no-idea with no model call', async (t) => {
@@ -122,7 +122,7 @@ test('a second answer to a room corrects the first', async (t) => {
 	await post(home, { roomId: first.id, answer: 'It prints n.' });
 	await post(home, { roomId: first.id, answer: 'It must stop at n == 0, or the calls never end.' });
 	assert.equal((await store.checks(home, [owner])).length, 2, 'both judgments stay stored');
-	assert.deepEqual(mapView(recursion.map, await store.mapChecks(home, [owner])).rooms[0].marks, ['own']);
+	assert.deepEqual(mapView(recursion.map, await store.mapChecks(home, [owner])).rooms[0].marks, ['placed']);
 });
 
 test('only the first three rooms of a curated home are placed, and only with an answer', async (t) => {

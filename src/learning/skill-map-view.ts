@@ -9,7 +9,7 @@ import { deriveMap, helpInForce, latestJudgments, type Check, type ClearStep, ty
  * able to be seen by the user"). A fogged room is past the frontier, so its name and evidence stay hidden. */
 
 /** One mark per standing answer, oldest first: on their own, partly right, with help, or not yet. */
-export type Mark = 'own' | 'partly' | 'helped' | 'notYet';
+export type Mark = 'own' | 'placed' | 'partly' | 'helped' | 'notYet';
 
 type RoomView = {
 	/** The door verdict. Only individual answers can move the steps to clear. */
@@ -145,11 +145,13 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
  * count never reads "on your own". A partial or wrong answer keeps its own word unless the help was its own. */
 export function markOf(check: Check, helped: boolean): Mark {
 	if (helpedFor('mark', check)) return 'helped';
-	if (check.result === 'correct') return helped ? 'helped' : 'own';
+	// A right placement answer only sets where the room starts; it never counts toward clearing (skill-map.ts), so it
+	// does not read "on your own" beside "Right on your own, not yet" (prod dogfood, 2026-12-18).
+	if (check.result === 'correct') return helped ? 'helped' : check.kind === 'placement' ? 'placed' : 'own';
 	return check.result === 'partial' ? 'partly' : 'notYet';
 }
 
-export const markWords: Record<Mark, string> = { own: 'on your own', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
+export const markWords: Record<Mark, string> = { own: 'on your own', placed: 'right in placement', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
 
 /** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
  * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
@@ -181,7 +183,7 @@ export function evidenceSentence(marks: readonly Mark[] | undefined, helpWasRead
 
 /** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
 export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean): string {
-	return (['own', 'partly', 'helped', 'notYet'] as const).flatMap((mark) => {
+	return (['own', 'placed', 'partly', 'helped', 'notYet'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
 		return count ? [`${count} ${markWord(mark, helpWasReading)}`] : [];
 	}).join(', ');
