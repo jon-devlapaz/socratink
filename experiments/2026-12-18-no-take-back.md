@@ -1,6 +1,6 @@
 # Earlier replies stand on a later written question
 
-Date: 2026-12-18 | Owner: audit thread | Status: planned
+Date: 2026-12-18 | Owner: audit thread | Status: not shown (run 1)
 
 ## Question
 Does one line in the per-turn note stop the tutor from taking back its right reply to the question before, when it answers a later written question?
@@ -39,10 +39,11 @@ Not measured by this check before. Prod showed 2 of 4 visits. The run measures t
 - Hard stop at: this one dispatch. A second run needs Jon's word.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 50383628965 (paired, tutor claude-sonnet-5-5, 5 runs a scenario, 20 chats a side).
+- Prompt hash: not printed by the run.
+- Target: take-back chats base 0/20, candidate 0/20, by the check `no-take-back` (base 26 replies, candidate 22) and by hand-read of every reply after the first on both sides.
+- Guards, candidate: `room-start-step` 20/20, `room-next-step` 25/25, `right-numbers-accepted` 20/20, `wrong-numbers-not-accepted` 15/15, `asks-written-question` 20/20, `room-done` 20/20, `room-grade` 40/40, no leaked note, no failed turn. Base: the same but `asks-written-question` 19/20 (one first reply was only a card). No guard is below the base.
+- Transcripts read: all 48 later replies. Every verdict on the current answer was right on both sides. No reply spoke of an earlier reply.
+- Decision and one-line reason: NOT SHOWN. The base did not take a reply back in these scenarios, so the run cannot say whether the pairing stops it. By the keep rule the change is not kept on this run; the check stays.
+- What the run does show: the pairing did no harm to verdicts, endings or grades in 20 chats.
+- Why the base may not show the fault here (a guess, not tested): the scripted answers are full sentences that name their subject. The two prod answers that were taken back were short ("the empty list, it returns 0"), and the prod visits followed other visits by the same learner. Next step, with Jon's word: scenarios that replay the two reported prod conversations word for word, then one more paired run.
