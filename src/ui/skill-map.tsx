@@ -8,6 +8,7 @@ import { placeRooms, routeDoor } from './skill-map-layout.ts';
 import { usedLabel } from './history.tsx';
 import { MapSwitcher } from './map-switcher.tsx';
 import { allRoomsLabel, doorWords, RoomsFace } from './skill-map-rooms.tsx';
+import { usePaperSheet } from './paper-sheet.ts';
 
 type Room = MapView['rooms'][number];
 type MapState = { kind: 'loading' | 'error' | 'none' } | { kind: 'loaded'; map: MapView };
@@ -37,7 +38,9 @@ export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoom
 				// Escape in the name field cancels the rename (the form handles it), and Escape with the map switcher or
 				// the map's tools open closes that (each handles it), instead of closing the page.
 				onEscapeKeyDown={(event) => {
-					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher') || document.getElementById('skill-map-tool-row')) event.preventDefault();
+					// An open room's sheet settles back onto its stone first (RoomSheet).
+					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher') || document.getElementById('skill-map-tool-row')
+						|| document.querySelector('.skill-map-sheet')) event.preventDefault();
 				}}>
 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
 				<SkillMapPage key={`${conversationId}${whole ? ':whole' : ''}`} conversationId={conversationId} offeredRoomId={offeredRoomId} returnRoomId={returnRoomId} known={known} whole={whole}
@@ -141,7 +144,7 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 	const card = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		if (!turned) return;
-		const target = face === 'room' ? card.current?.querySelector<HTMLElement>('.skill-map-details h3')
+		const target = face === 'room' ? card.current?.parentElement?.querySelector<HTMLElement>('.skill-map-details h3')
 			: toPick.current ? card.current?.querySelector<HTMLElement>('button[aria-pressed="true"]') : undefined;
 		toPick.current = false;
 		(target ?? document.getElementById('skill-map-face'))?.focus({ preventScroll: true });
@@ -170,6 +173,12 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 	};
 	/** The face the band's switch turns to: a room's back goes back where it came from; the drawing and the list swap. */
 	const switchTo = face === 'room' ? from : face === 'map' ? 'rooms' : 'map';
+	/** The face drawn on the card. A room's back is a sheet lifted over it (paper map card, 2026-12-18), so the card under
+	 * it stays as the learner left it. */
+	const base = face === 'room' ? from : face;
+	/** A sideways swipe on the card turns it between the drawing and All rooms, as its switch does. The tap that ends a
+	 * swipe is not also a pick. */
+	const swipe = useRef<{ x: number; y: number; id: number; swiped?: boolean }>(undefined);
 	const due = map ? dueRooms(map, Date.now()) : [];
 	return (
 		<div className="skill-map-page">
@@ -222,23 +231,37 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 			  * turn deals the new face in. */}
 			{map && (
 				<>
-					<div ref={card} key={face} className="skill-map-card" data-face={face} data-turned={turned || undefined}>
-						<p className="skill-map-band">
-							{face === 'room' && chosen
-								? <RoomState room={chosen} due={due.includes(chosen)} />
-								: map.field && <span className="skill-map-field">{map.field}</span>}
-							<button type="button" id="skill-map-face" className="skill-map-size" onClick={() => turnTo(switchTo)}>
-								{switchTo === 'rooms' ? allRoomsLabel(map.rooms.length) : 'Map'}
-							</button>
-						</p>
-						{face === 'map' && (
-							<>
-								{map.hook && <p className="skill-map-question">{map.hook}</p>}
-								<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
-							</>
+					<div className="skill-map-deck">
+						<div ref={card} key={base} className="skill-map-card" data-face={base} data-turned={turned || undefined} inert={face === 'room' || undefined}
+							onPointerDown={(event) => { if (event.isPrimary) swipe.current = { x: event.clientX, y: event.clientY, id: event.pointerId }; }}
+							onPointerUp={(event) => {
+								const start = swipe.current;
+								if (!start || start.id !== event.pointerId || face === 'room') return;
+								const dx = event.clientX - start.x;
+								if (Math.abs(dx) > 48 && Math.abs(dx) > 1.5 * Math.abs(event.clientY - start.y)) { start.swiped = true; turnTo(switchTo); }
+							}}
+							onClickCapture={(event) => { if (swipe.current?.swiped) { event.preventDefault(); event.stopPropagation(); } swipe.current = undefined; }}>
+							<p className="skill-map-band">
+								{map.field && <span className="skill-map-field">{map.field}</span>}
+								<button type="button" id={face === 'room' ? undefined : 'skill-map-face'} className="skill-map-size" onClick={() => turnTo(switchTo)}>
+									{base === 'map' ? allRoomsLabel(map.rooms.length) : 'Map'}
+								</button>
+							</p>
+							{base === 'map' && (
+								<>
+									{map.hook && <p className="skill-map-question">{map.hook}</p>}
+									<MapGraph map={map} selected={chosen?.id} onSelect={pick} />
+								</>
+							)}
+							{base === 'rooms' && <RoomsFace map={map} selected={chosen?.id} onSelect={pick} label={roomLabel} />}
+						</div>
+						{face === 'room' && chosen && (
+							<RoomSheet key={chosen.id} stone={() => card.current?.querySelector(`[data-id="${CSS.escape(chosen.id)}"] .skill-map-node`)}
+								onAway={() => turnTo(from)} band={<RoomState room={chosen} due={due.includes(chosen)} />}
+								back={from === 'map' ? 'Map' : allRoomsLabel(map.rooms.length)}>
+								<RoomDetails map={map} room={chosen} onWords={onWords} journal={journal} />
+							</RoomSheet>
 						)}
-						{face === 'rooms' && <RoomsFace map={map} selected={chosen?.id} onSelect={pick} label={roomLabel} />}
-						{face === 'room' && chosen && <RoomDetails map={map} room={chosen} onWords={onWords} journal={journal} />}
 					</div>
 					{/* Said to a screen reader with the page; on screen the drawing and its words already say it. */}
 					<DialogDescription className="sr-only" id="skill-map-summary">{mapSummary(map, Date.now())}</DialogDescription>
@@ -246,6 +269,30 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 			)}
 			{/* The picked room's key stays pinned at the foot of the screen, so the next step is one tap away. */}
 			{map && chosen && <RoomKey key={chosen.id} map={map} room={chosen} named={face !== 'room'} onPractice={onPractice} />}
+		</div>
+	);
+}
+
+/** A room's back as paper lifted off its stone, over the card (paper-sheet.ts). Its switch keeps the card switch's place
+ * and settles the sheet back onto the stone before the card is the learner's again. Escape does the same, after the
+ * map's tools or list of maps. */
+function RoomSheet({ stone, onAway, band, back, children }: { stone: () => Element | null | undefined; onAway: () => void; band: ReactNode; back: string; children: ReactNode }) {
+	const sheet = useRef<HTMLDivElement>(null);
+	const put = usePaperSheet(sheet, stone, onAway);
+	useEffect(() => {
+		const escape = (event: KeyboardEvent) => {
+			if (event.key === 'Escape' && !document.getElementById('skill-map-tool-row') && !document.getElementById('skill-map-switcher')) put();
+		};
+		document.addEventListener('keydown', escape);
+		return () => document.removeEventListener('keydown', escape);
+	}, [put]);
+	return (
+		<div ref={sheet} className="skill-map-card skill-map-sheet" data-face="room">
+			<p className="skill-map-band">
+				{band}
+				<button type="button" id="skill-map-face" className="skill-map-size" onClick={put}>{back}</button>
+			</p>
+			{children}
 		</div>
 	);
 }

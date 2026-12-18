@@ -396,11 +396,11 @@ for (const height of [844, 659]) {
 		await page.locator('#skill-map-dialog').evaluate((dialog) => { dialog.scrollTop = (dialog.scrollHeight - dialog.clientHeight) / 2; });
 		assert.ok(await flush(), 'nothing shows under the pinned key halfway down the page');
 
-		// A room tapped in the drawing turns the card to its back: its title in view, and its key still at the foot.
+		// A room tapped in the drawing lifts its back over the card: its title in view, and its key still at the foot.
 		await page.getByRole('button', { name: /^Write a recursion, goal/ }).click();
 		const heading = page.locator('.skill-map-details h3');
 		await expect(heading).toHaveText('Write a recursion');
-		await expect(page.locator('.skill-map-graph')).toHaveCount(0);
+		await expect(page.locator('.skill-map-deck > .skill-map-card[inert] .skill-map-graph')).toHaveCount(1);
 		assert.ok(await uncovered(heading), 'the room\'s title shows clear of the pinned key');
 		assert.ok(await uncovered(practice), 'the key stays in reach on the room\'s back');
 		assert.ok(await flush(), 'the key rests on the screen\'s foot on the room\'s back');
@@ -496,12 +496,14 @@ test('a picked room says its state once on each face: on its key over the drawin
 	await expect(dialog.getByText('You are here', { exact: true })).toHaveCount(2);
 	await expect(dialog.locator('.skill-map-room[data-here] .skill-map-here')).toHaveText('You are here');
 	await expect(dialog.locator('.skill-map-kicker')).toHaveCount(0);
-	// Turned to the room's back, the band says it and the key no longer names the room (map page redesign, 2026-12-17).
+	// On the room's back, the band says it and the key no longer names the room (map page redesign, 2026-12-17). The back
+	// is a sheet lifted over the drawing (paper map card, 2026-12-18): the drawing under it is inert, so the page says it once.
 	await dialog.locator('.skill-map-room[data-here] button').click();
 	await expect(dialog.locator('.skill-map-details h3')).toHaveText('Base case');
-	await expect(dialog.locator('.skill-map-card .skill-map-kicker')).toHaveText('You are here');
+	await expect(dialog.locator('.skill-map-sheet .skill-map-kicker')).toHaveText('You are here');
 	await expect(dialog.locator('.skill-map-bar-room')).toHaveCount(0);
-	await expect(dialog.getByText('You are here', { exact: true })).toHaveCount(1);
+	await expect(dialog.locator('.skill-map-deck > .skill-map-card[inert] .skill-map-graph')).toHaveCount(1);
+	await expect(dialog.locator('.skill-map-sheet').getByText('You are here', { exact: true })).toHaveCount(1);
 	// No line explains the key: its words say what it does.
 	await expect(dialog.locator('.skill-map-practice')).toHaveCount(0);
 });

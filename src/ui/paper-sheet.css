@@ -1,0 +1,56 @@
+/* A room's back as paper lifted off its stone (paper-sheet.ts, paper map card 2026-12-18). The card and the sheet share
+ * one place, so the sheet lies over the top of the card it came from, the card's foot shows faded under it, and the page
+ * grows with whichever is taller. The sheet's band sits where the card's band does, so the switch keeps its place. The spring moves it in script; with Reduce Motion it
+ * is shown at once and no transform is set. */
+.skill-map-deck {
+	display: grid;
+	flex: none;
+	min-width: 0;
+}
+
+.skill-map-deck > .skill-map-card {
+	grid-area: 1 / 1;
+	min-width: 0;
+}
+
+/* A sideways swipe on the card turns it (skill-map.tsx); vertical pans stay the page's. */
+.skill-map-deck > .skill-map-card:not(.skill-map-sheet) {
+	touch-action: pan-y pinch-zoom;
+}
+
+.skill-map-sheet {
+	position: relative;
+	z-index: 1;
+	align-self: start;
+	transform-origin: 50% 50%;
+	will-change: transform, opacity;
+	box-shadow: 0 2px 3px color-mix(in srgb, black 6%, transparent), 0 26px 60px -14px color-mix(in srgb, black 32%, transparent);
+}
+
+/* The handle says the sheet can be pulled down; the band under it is where a finger takes it. */
+.skill-map-sheet::before {
+	content: '';
+	position: absolute;
+	top: 0.375rem;
+	left: 50%;
+	width: 2.25rem;
+	height: 3px;
+	translate: -50% 0;
+	border-radius: var(--radius-pill);
+	background: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+.skill-map-sheet > .skill-map-band {
+	touch-action: none;
+}
+
+/* The card under an open sheet fades into the page, so the sheet is the one thing to read. */
+.skill-map-deck:has(> .skill-map-sheet) > .skill-map-card:first-child {
+	opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skill-map-sheet {
+		will-change: auto;
+	}
+}
