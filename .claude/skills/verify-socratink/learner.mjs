@@ -76,6 +76,7 @@ export async function connect({ run, production = false, viewport = { width: 144
 		calls: () => fetch(`${state.modelOrigin}/control/calls`).then((r) => r.json()),
 		/** The next `n` room grade calls fail, as a provider error does. */
 		failGrades: (n) => fetch(`${state.modelOrigin}/control/fail-grades?n=${n}`, { method: 'POST' }),
+		resetFailGrades: () => fetch(`${state.modelOrigin}/control/fail-grades?reset=1`, { method: 'POST' }),
 	} : undefined;
 	const learners = [];
 	async function newLearner(options = {}) {
@@ -277,6 +278,7 @@ export async function journey(feature, body, options) {
 		process.exitCode = 1;
 	} finally {
 		await session.model?.release();
+		await session.model?.resetFailGrades();
 		await session.close();
 		writeFileSync(session.evidence(feature, 'result.json'), JSON.stringify(result, null, '\t'));
 		console.log(`${result.passed ? 'PASS' : 'FAIL'} ${feature}: ${session.evidence(feature, 'result.json')}`);
