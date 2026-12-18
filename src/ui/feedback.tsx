@@ -14,10 +14,10 @@ const statusCopy: Record<Status, string> = {
 	idle: '',
 	invalid: `Enter a message from 1 to ${feedback.maxMessage} characters.`,
 	sending: 'Sending feedback…',
-	accepted: 'Modem accepted your feedback.',
-	rejected: 'Modem could not accept this feedback.',
-	waiting: 'Feedback could not be sent. You can retry when the button is available.',
-	retry: 'Feedback could not be sent. You can retry now.',
+	accepted: 'Thanks. Your feedback was sent.',
+	rejected: 'This feedback could not be sent.',
+	waiting: 'Feedback could not be sent. Try again in a moment.',
+	retry: 'Feedback could not be sent. Try again.',
 };
 const blank = { message: '', name: '', email: '' };
 

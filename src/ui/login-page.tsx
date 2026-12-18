@@ -71,7 +71,7 @@ export function LoginPage() {
 							</a>
 						</Button>
 						<h1 id="login-title">Sign in</h1>
-						<p className="login-reason">Sign in to keep your conversations across devices.</p>
+						<p className="login-reason">Sign in to keep your maps and conversations across devices.</p>
 					</header>
 
 					<div className="login-body" data-opening={opening || undefined}>
