@@ -197,8 +197,10 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
  * written questions nothing is being tested and there is nothing to try first, so the answer shows (run 50204964550:
  * a learner's own question got "I can show a worked example. See it / Try once more"). The same holds for the one answer
  * to a written later check: it is in, the test is over, and the reply is its feedback (run 50243274229: 2 of 10 wrong
- * answers got only that card). */
-export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && !writtenDue(step);
+ * answers got only that card). And for the answer to the last written question of a sitting: the room ends under that
+ * reply (run 50395792518: 49 of 120 wrong last answers got only that card). */
+export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && !writtenDue(step)
+	&& !((step?.kind === 'room-next' || step?.kind === 'room-start') && endsSitting(step));
 
 /** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
  * or above the card that holds it, so the learner never takes it for one that counts. The room's ending is not

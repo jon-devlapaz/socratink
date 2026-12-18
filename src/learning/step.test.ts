@@ -110,8 +110,17 @@ describe('stepNote', () => {
 describe('keepsRevealBack', () => {
 	it('keeps an answer behind See it while a question is open, and shows it after the written questions ran out', () => {
 		assert.equal(keepsRevealBack(undefined), true);
-		assert.equal(keepsRevealBack({ kind: 'room-next', roomTitle: 'Tokens', open: { question: 'Why pieces?', keyIdeas: [] } }), true);
+		assert.equal(keepsRevealBack({ kind: 'room-next', roomTitle: 'Tokens', open: { question: 'Why pieces?', keyIdeas: [] }, next: { question: 'Why not letters?', keyIdeas: [] } }), true);
+		assert.equal(keepsRevealBack({ kind: 'room-help', roomTitle: 'Tokens', open: { question: 'Why pieces?', keyIdeas: [] } }), true);
 		assert.equal(keepsRevealBack({ kind: 'room-over', roomTitle: 'Tokens' }), false);
+	});
+	// Real-tutor run 50395792518: a wrong answer to the room's last written question got only "I can show a worked example.
+	// See it / Try once more" above "That was the last written question" in 49 of 120 chats. The answer is in and the
+	// sitting is over: there is nothing to try once more, so the feedback shows.
+	it('shows the answer after the answer to the last written question of a sitting', () => {
+		assert.equal(keepsRevealBack({ kind: 'room-next', roomTitle: 'Tokens', open: { question: 'Why pieces?', keyIdeas: [] } }), false);
+		assert.equal(keepsRevealBack({ kind: 'room-start', roomTitle: 'Tokens', canDo: 'say why', move: 'ask', question: 'Why pieces?', keyIdeas: [], placed: [], practice: true }), false);
+		assert.equal(keepsRevealBack({ kind: 'room-start', roomTitle: 'Tokens', canDo: 'say why', move: 'ask', question: 'Why pieces?', keyIdeas: [], placed: [] }), true);
 	});
 	// Real-tutor walk 50243274229: 2 of 10 wrong answers to a later check got only "I can show a full answer. See it / Try once
 	// more" above "That was the last written question". The one answer is in and the test is over: there is nothing to try.
