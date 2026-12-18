@@ -564,10 +564,11 @@ test('a check time is said in the learner\'s own calendar: today, tomorrow, a we
 	// Local times, so the test holds in any CI time zone.
 	const now = new Date(2026, 11, 17, 21, 0).getTime();
 	const at = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
-	assert.equal(checkTimeWords(at(17, 23, 30), now), 'today at 11:30 PM');
-	assert.equal(checkTimeWords(at(18, 20), now), 'tomorrow at 8 PM');
-	assert.equal(checkTimeWords(at(19, 9), now), 'Saturday at 9 AM', 'Dec 19, 2026 is a Saturday');
-	assert.equal(checkTimeWords(at(28, 9), now), 'Dec 28 at 9 AM', 'a week or more: the date');
+	// The hour and AM/PM never wrap apart: "3:23" at a line end and "PM, on Home." on the next (prod dogfood, 2026-12-18).
+	assert.equal(checkTimeWords(at(17, 23, 30), now), 'today at 11:30\u00a0PM');
+	assert.equal(checkTimeWords(at(18, 20), now), 'tomorrow at 8\u00a0PM');
+	assert.equal(checkTimeWords(at(19, 9), now), 'Saturday at 9\u00a0AM', 'Dec 19, 2026 is a Saturday');
+	assert.equal(checkTimeWords(at(28, 9), now), 'Dec 28 at 9\u00a0AM', 'a week or more: the date');
 });
 
 test('Home desk words: the card asks what the room checks, says how long it has waited, and when the next check opens', () => {
