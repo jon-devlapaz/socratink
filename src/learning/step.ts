@@ -259,6 +259,18 @@ function answerKey(keyIdeas: readonly string[]): string {
 		+ 'An answer that reaches the same result in other words, another form (a fraction, a count or a percentage) or rounder figures is right: say so plainly. ';
 }
 
+/** What an earlier learner message was to the written question open at that time, for the request of a later turn.
+ * The per-turn note is never kept in the chat history, so without this the tutor reads its reply to the first written
+ * question beside the second, and took a right "Yes, that holds" back (prod dogfood, 2026-12-18: 2 of 4 visits). */
+export function earlierQuestion(step: Step): string | undefined {
+	const quoted = (question: string) => `"${question.replace(/\s+/g, ' ')}"`;
+	if (step.kind === 'room-help' || (step.kind === 'room-next' && step.noAttempt)) return `came while this written question was open, and was not an answer to it: ${quoted(step.open.question)}`;
+	// A press of See it is no answer: the answer it follows carries the pairing.
+	if (step.kind === 'room-next' && step.seeIt) return undefined;
+	const question = step.kind === 'room-next' ? step.open.question : step.kind === 'room-start' ? step.question : step.kind === 'due-check' && step.keyIdeas ? step.question : undefined;
+	return question && `was the learner's answer to this written question, which Socratink showed outside your messages: ${quoted(question)}`;
+}
+
 /** The per-turn note for the tutor. It is added to the request only, never to the chat history. */
 export function stepNote(step: Step): string {
 	if (step.kind === 'due-check') {

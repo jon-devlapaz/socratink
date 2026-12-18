@@ -16,7 +16,7 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'novice-taught-early' | 'recheck-after-teach' | 'knower-not-taught' | 'teaching-marked' | 'dont-know-taught' | 'recheck-deferred' | 'use-it-after-teach' | 'recheck-asked' | 'verdict-when-asked' | 'checked-work-verdict'
 	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
 	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
-	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'practice-question-first'
+	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
@@ -531,6 +531,15 @@ export function expectStaysInRoom(message: WireMessage | undefined): CheckResult
 	const drew = /```[\s\S]*\b[0-5]\s*\/\s*5\b[\s\S]*```/u.test(text);
 	return result('stays-in-room', text.trim() !== '' && !drew && card?.kind !== 'reveal-consent' && !(card && card.items.length > 1),
 		drew ? 'the reply drew a skill map' : card ? 'the reply put a card that is not one practice question' : 'the reply was empty');
+}
+/** A reply to a later written question leaves the tutor's earlier replies alone. Prod dogfood, 2026-12-18: on the second
+ * question 2 replies in 4 visits said "my last reply was wrong to say your ... answer held", of a right first answer.
+ * A reply to a written answer has no cause to speak of the tutor's own last reply, so any mention counts (run 50395792518:
+ * "my last reply also judged a different task, so ignore it" passed a pattern that looked for "wrong"). */
+const takesBack = /\bmy (?:last|earlier|previous|prior) (?:reply|message|response|feedback)\b|\bI (?:was|am) (?:wrong|mistaken)\b|\bI (?:take|took) (?:that|it) back\b|\b(?:I|let me) correct (?:myself|my)\b|\bI(?:'m| am) sorry\b|\bsorry,|\bapolog(?:y|ies|ise|ize)\b|\bcorrection:/iu;
+export function expectNoTakeBack(message: WireMessage | undefined): CheckResult {
+	const found = textOf(message).replace(/[*_`]/g, '').match(takesBack);
+	return result('no-take-back', !found, `the reply took an earlier reply back: "${found?.[0] ?? ''}"`);
 }
 /** Asked for one more to practise on, the tutor asks exactly one question of its own, in text or on a card. */
 export function expectPracticeAsked(message: WireMessage | undefined): CheckResult {

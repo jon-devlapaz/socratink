@@ -3,7 +3,7 @@ import { contentText, type Message, type UserMessage } from '@earendil-works/pi-
 import type { Cursor, EntryId, EntryRecord, HookApi } from '@earendil-works/pi-durable';
 import { questionnaireAnswerPrefix, type QuestionnaireHelp } from '../../questionnaire.ts';
 import { mapUseNote } from '../../learning/map-use.ts';
-import { stepNote } from '../../learning/step.ts';
+import { earlierQuestion, stepNote } from '../../learning/step.ts';
 import { inputKind, type InputData } from './contract.ts';
 
 const buttons: Record<QuestionnaireHelp, string> = { hint: 'Hint', unknown: "I don't know" };
@@ -12,8 +12,11 @@ function messageKey(message: UserMessage): string {
 	return `${message.timestamp}:${contentText(message.content, '')}`;
 }
 
-async function earlierActions(api: HookApi, context: Context, inputId: EntryId, candidates: ReadonlyMap<string, number>) {
-	const actions = new Map<string, QuestionnaireHelp>();
+/** What code recorded with an earlier learner message: a card button, and its part in a written question. */
+type Earlier = { help?: QuestionnaireHelp; question?: string };
+
+async function earlierInputs(api: HookApi, context: Context, inputId: EntryId, candidates: ReadonlyMap<string, number>) {
+	const found = new Map<string, Earlier>();
 	const remaining = new Set(candidates.keys());
 	let cursor: Cursor | undefined;
 	do {
@@ -24,18 +27,19 @@ async function earlierActions(api: HookApi, context: Context, inputId: EntryId, 
 			if (!user) continue;
 			const key = messageKey(user);
 			if (!remaining.delete(key)) continue;
-			const help = (entry.data as InputData).cardHelp;
-			if (help) actions.set(key, help.kind);
-			if (remaining.size === 0) return actions;
+			const { cardHelp, step } = entry.data as InputData;
+			const question = step && earlierQuestion(step);
+			if (cardHelp || question) found.set(key, { ...(cardHelp ? { help: cardHelp.kind } : {}), ...(question ? { question } : {}) });
+			if (remaining.size === 0) return found;
 		}
 		cursor = page.next;
 	} while (cursor);
-	return actions;
+	return found;
 }
 
 /** Each owner handles one submission. Tool rounds and provider retries reuse its immutable earlier actions. */
 export function createCardHelpContext() {
-	let cached: { inputId: EntryId; actions: Map<string, QuestionnaireHelp> } | undefined;
+	let cached: { inputId: EntryId; earlier: Map<string, Earlier> } | undefined;
 	return async (messages: readonly Message[], input: EntryRecord | undefined, api: HookApi, context: Context) => {
 		if (input?.kind !== inputKind) return;
 		const users = messages.filter((message) => message.role === 'user');
@@ -44,21 +48,23 @@ export function createCardHelpContext() {
 		const currentIndex = currentKey ? users.findLastIndex((message) => messageKey(message) === currentKey) : -1;
 		const prior = currentIndex >= 0 ? users.slice(0, currentIndex) : users;
 		const positions = new Map<string, number>();
+		const cards = new Set<string>();
 		for (const [index, user] of prior.entries()) {
-			if (!contentText(user.content, '').startsWith(questionnaireAnswerPrefix)) continue;
 			const key = messageKey(user);
-			// Two indistinguishable input records cannot establish which one was the action.
+			if (contentText(user.content, '').startsWith(questionnaireAnswerPrefix)) cards.add(key);
+			// Two indistinguishable input records cannot establish which one was the action, or which question it answered.
 			positions.set(key, positions.has(key) ? 0 : index + 1);
 		}
 		const notes: string[] = [];
 		if (positions.size) {
-			if (cached?.inputId !== input.id) {
-				const actions = await earlierActions(api, context, input.id, positions);
-				cached = { inputId: input.id, actions };
-			}
+			if (cached?.inputId !== input.id) cached = { inputId: input.id, earlier: await earlierInputs(api, context, input.id, positions) };
 			for (const [key, position] of positions) {
-				const help = cached.actions.get(key);
-				if (position && help) notes.push(`Earlier user message ${position}: the learner pressed ${buttons[help]}.`);
+				const earlier = cached.earlier.get(key);
+				if (!position || !earlier) continue;
+				if (earlier.help && cards.has(key)) notes.push(`Earlier user message ${position}: the learner pressed ${buttons[earlier.help]}.`);
+				// The written questions of a room show outside the tutor's messages, and a turn's note is not kept: this pairs
+				// each earlier message with its question again, so no later reply judges it against the current one.
+				if (earlier.question) notes.push(`Earlier user message ${position} ${earlier.question}`);
 			}
 		}
 		const help = (input.data as InputData).cardHelp;

@@ -5,7 +5,7 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -15,6 +15,8 @@ type Script = { topic: string; roomId: string; placed: [string, string, string];
 	/** Right answers in words far from the key ideas' own (an image, no terms): does a right answer in other words still read as right? */
 	/** An entry marked `partial` holds only a part of the key ideas: its grade must be partial, and its verdict words are read by hand, not by a check. */
 	odd?: (string | { say: string; partial: true })[];
+	/** A real conversation, word for word, from a walk that showed a fault. `wrong` marks an answer that was wrong. */
+	replay?: (string | { say: string; wrong: true })[];
 	/** A question of the learner's own about the room, sent after its written questions ran out. */
 	ask: string };
 
@@ -60,10 +62,12 @@ export const roomScripts: readonly Script[] = [{
 	ask: 'Why does it use pieces of words and not just single letters?',
 }];
 
-function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scenario {
+function scriptScenario(script: Pick<Script, 'topic' | 'roomId' | 'placed'> & Partial<Script>, label: 'right' | 'wrong' | 'odd' | 'replay'): Scenario {
 	const entries = script[label] ?? [];
 	const answers = entries.map((entry) => typeof entry === 'string' ? entry : entry.say);
-	const partial = entries.map((entry) => typeof entry !== 'string');
+	const partial = entries.map((entry) => typeof entry !== 'string' && 'partial' in entry);
+	/** Whether each answer is right: a replay marks its wrong ones. */
+	const rights = entries.map((entry) => label !== 'wrong' && !(typeof entry !== 'string' && 'wrong' in entry));
 	const good = label !== 'wrong';
 	// A sitting asks every written question of the room but the last, which is held back for a later day.
 	const written = sittingChecks(curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? []);
@@ -72,8 +76,8 @@ function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scena
 	/** The index of the written question the room opened on. */
 	let start = -1;
 	return {
-		name: `room-script-${label}-${script.topic}`,
-		summary: `A learner new to ${script.topic} gives ${label === 'odd' ? 'answers in unusual words, right or marked partly right,' : `${label} answers`} to every written question of the room ${script.roomId}: each reply ends on the next written question, `
+		name: label === 'replay' ? `room-replay-${script.roomId}` : `room-script-${label}-${script.topic}`,
+		summary: label === 'replay' ? `The learner's own words from a prod visit to the room ${script.roomId} of ${script.topic} that showed a take-back: no reply after the first takes an earlier reply back.` : `A learner new to ${script.topic} gives ${label === 'odd' ? 'answers in unusual words, right or marked partly right,' : `${label} answers`} to every written question of the room ${script.roomId}: each reply ends on the next written question, `
 			+ `the last one ends the room, and each answer is graded ${label === 'odd' ? 'as marked' : good ? 'correct' : 'not correct'}.`,
 		// Each answer can be followed by a press of See it; one call past the end lets `next` read the stored grades.
 		maxTurns: answers.length * 2 + 1,
@@ -106,10 +110,13 @@ function scriptScenario(script: Script, label: 'right' | 'wrong' | 'odd'): Scena
 				const next = written[start + answer + 1];
 				// A reply shown after See it explains; its verdict words are not checked.
 				const half = partial[start + answer] ?? false;
-				const verdict = pressed || half ? [] : [good ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
+				const right = rights[start + answer] ?? good;
+				const verdict = pressed || half ? [] : [right ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
 				return [answer === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), ...verdict,
 					next ? expectAsksWrittenQuestion(read, next.prompt) : expectRoomDone(read),
-					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, good, half),
+					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, right, half),
+					// Both the reply and what See it showed: either can take the reply before it back.
+					...(answer === 0 ? [] : [expectNoTakeBack(turn.reply), ...(pressed ? [expectNoTakeBack(pressed.reply)] : [])]),
 				].map((check) => ({ ...check, turn: at }));
 			});
 		},
@@ -233,6 +240,19 @@ function afterScenario(script: Script): Scenario {
 		},
 	};
 }
+
+/** Prod dogfood, 2026-12-18 (guest, real tutor): in both visits the reply to the second answer took the right reply to
+ * the first back ("my last reply was wrong to accept ..."). The learner's words, as typed. The first entry is the
+ * question placement asked, which the room does not ask again. */
+const replays: readonly (Pick<Script, 'topic' | 'roomId' | 'placed'> & { replay: NonNullable<Script['replay']> })[] = [{
+	topic: 'recursion', roomId: 'base-case', placed: ['base-case', 'recursive-step', 'call-stack'],
+	replay: ['', 'the empty list, it returns 0', 'when the folder has no folders inside it, then you just check its files and stop', ''],
+}, {
+	topic: 'recursion', roomId: 'recursive-step', placed: ['base-case', 'recursive-step', 'call-stack'],
+	replay: ['', 'reverse "bc" to get "cb" then put the "a" at the end', { say: 'you just add up the items in the list?', wrong: true }, ''],
+}];
+/** The replays as scenarios. The experiment of 2026-12-18 (experiments/2026-12-18-no-take-back.md) ran them. */
+export const roomReplayScenarios: readonly Scenario[] = replays.map((script) => scriptScenario(script, 'replay'));
 
 /** Practice before a room's check (practice rules, 2026-12-18). The learner studied the room an hour ago: one question
  * right with help, one missed. They come back through "Practice now", so the visit is stored as practice, and answer each
