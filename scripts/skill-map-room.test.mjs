@@ -195,7 +195,7 @@ test('a room opened for practice before its check says it is practice and when t
 	assert.equal(hint({ ...room, move: 'ask', question }, check), `Practice. Your check from memory still opens ${when}, on Home.`);
 	const soon = new Date(Date.now() + 5 * 3_600_000).toISOString();
 	assert.equal(hint({ ...room, move: 'ask', question }, { ...check, at: soon }),
-		`Practice. Your check from memory still opens ${checkTimeWords(soon, Date.now())}, on Home. Practicing now makes that check count as with help.`);
+		`Practice. Your check from memory still opens ${checkTimeWords(soon, Date.now())}, on Home. Practicing now can make that check count as with help.`);
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, title: 'Base case' }),
 		'With help. You just saw the lesson. Later, try from memory.', 'another room\'s check is not this room\'s');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, at: new Date(Date.now() - 60_000).toISOString() }),
