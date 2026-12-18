@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { plan, runPlan } from './check-fast.mjs';
+import { plan, runPlan, shard } from './check-fast.mjs';
 
 test('plan keeps every stage of the real check script, with the build alone between its two groups', () => {
 	const check = JSON.parse(readFileSync('package.json', 'utf8')).scripts.check;
@@ -32,4 +32,22 @@ test('runPlan reports each failed stage and skips the groups after it', async ()
 	const failed = await runPlan(plan('pnpm a && pnpm b && pnpm build && pnpm d'), run, 2);
 	assert.deepEqual(failed.map(({ name }) => name), ['b']);
 	assert.deepEqual(ran.sort(), ['a', 'b']);
+});
+
+test('shard runs every stage and every unlisted file exactly once across the shards, with the static checks on shard 1 and the build on each', () => {
+	const groups = plan('pnpm lint && pnpm types && pnpm build && pnpm test:unlisted && pnpm test:slow && pnpm test:quick');
+	const files = ['scripts/heavy.test.mjs', 'scripts/new.test.mjs'];
+	const shards = [1, 2, 3].map((index) => shard(groups, index, 3, files, { 'test:slow': 50, 'scripts/heavy.test.mjs': 70 }));
+	assert.deepEqual(shards[0][0], ['lint', 'types']);
+	assert.deepEqual(shards.slice(1).map((groups) => groups[0]), [[], []]);
+	for (const groups of shards) assert.deepEqual(groups[1], ['build']);
+	const ran = shards.flatMap((groups) => groups[2]).sort();
+	assert.deepEqual(ran, ['test:quick', 'test:slow', 'test:unlisted scripts/heavy.test.mjs', 'test:unlisted scripts/new.test.mjs']);
+	assert.notEqual(shards.findIndex((groups) => groups[2].includes('test:slow')), shards.findIndex((groups) => groups[2].includes('test:unlisted scripts/heavy.test.mjs')));
+});
+
+test('shard keeps the plain stage when nothing is unlisted, and refuses a shard outside the count', () => {
+	const groups = plan('pnpm build && pnpm test:unlisted');
+	assert.deepEqual(shard(groups, 1, 2, [], {})[2], ['test:unlisted']);
+	assert.throws(() => shard(groups, 3, 2, [], {}), /shard/);
 });

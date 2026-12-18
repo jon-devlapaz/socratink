@@ -1,0 +1,36 @@
+name: Set up Socratink
+description: pnpm, Node.js 22, dependencies, and (optionally) Playwright's Chromium and WebKit.
+inputs:
+  browsers:
+    description: Install Playwright's Chromium and WebKit with their system packages.
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm
+      uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+
+    - name: Set up Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: 22
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    # This step takes about 40 seconds. The system package mirror sometimes slows to a crawl and
+    # the step then ran past the job's limit, so a stalled attempt is stopped and retried.
+    - name: Install Chromium, WebKit, and system dependencies
+      if: inputs.browsers == 'true'
+      shell: bash
+      run: |
+        for attempt in 1 2 3; do
+          if timeout --kill-after=10 180 pnpm exec playwright install --with-deps chromium webkit; then exit 0; fi
+          echo "::warning::Browser install attempt $attempt failed or passed 3 minutes. Trying again."
+          sudo pkill -f apt-get || true
+          sudo dpkg --configure -a || true
+        done
+        echo "::error::The browser install failed 3 times. Read the package download lines above: a slow mirror shows as kB/s."
+        exit 1

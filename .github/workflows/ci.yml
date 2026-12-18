@@ -12,13 +12,49 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The gate is split over parallel runners, so a PR waits for the slowest part, not the sum.
+# Branch protection requires the check named "verify": that is the last job, which passes only if every part passed.
 jobs:
-  verify:
+  gate:
+    name: gate (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      VITE_MODEM_FEEDBACK_TOKEN: synthetic-browser-feedback
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      # Every stage of `pnpm check`, dealt out by scripts/check-fast.mjs: the same stages, three at a time on each runner.
+      - name: Run this runner's part of the quality gate
+        shell: bash
+        run: |
+          mkdir -p .cache/browser-proof
+          node scripts/check-fast.mjs --shard=${{ matrix.shard }}/3 2>&1 | tee .cache/browser-proof/check.log
+
+      - name: Upload synthetic browser proof
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gate-${{ matrix.shard }}-node22-linux
+          path: .cache/browser-proof
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+
+  smokes:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       VITE_MODEM_FEEDBACK_TOKEN: synthetic-browser-feedback
-
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -29,41 +65,16 @@ jobs:
       - name: Prepare disposable PostgreSQL
         run: docker pull postgres:17-alpine || (sleep 10 && docker pull postgres:17-alpine)
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: ./.github/actions/setup
 
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # This step takes about 40 seconds. The system package mirror sometimes slows to a crawl and
-      # the step then ran past the job's 15-minute limit, so a stalled attempt is stopped and retried.
-      - name: Install Chromium, WebKit, and system dependencies
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if timeout --kill-after=10 180 pnpm exec playwright install --with-deps chromium webkit; then exit 0; fi
-            echo "::warning::Browser install attempt $attempt failed or passed 3 minutes. Trying again."
-            sudo pkill -f apt-get || true
-            sudo dpkg --configure -a || true
-          done
-          echo "::error::The browser install failed 3 times. Read the package download lines above: a slow mirror shows as kB/s."
-          exit 1
-
-      - name: Run full quality gate
-        shell: bash
-        run: |
-          mkdir -p .cache/browser-proof
-          pnpm check 2>&1 | tee .cache/browser-proof/check.log
+      - name: Build
+        run: pnpm build
 
       - name: Run deterministic browser smoke test
         shell: bash
-        run: pnpm smoke 2>&1 | tee .cache/browser-proof/smoke.log
+        run: |
+          mkdir -p .cache/browser-proof
+          pnpm smoke 2>&1 | tee .cache/browser-proof/smoke.log
         env:
           REVEAL_BROWSER: '1'
           BROWSER_PROOF_DIR: .cache/browser-proof
@@ -83,7 +94,7 @@ jobs:
           DURABLE_SMOKE_OUT: .cache/browser-proof/durable
 
       - name: Verify PostgreSQL ownership and existing account continuity
-        # Reuses dist/ from `pnpm check`; `pnpm smoke:durable:postgres` would build again.
+        # Reuses dist/ from the build step; `pnpm smoke:durable:postgres` would build again.
         run: pnpm test:durable:postgres && node scripts/durable-postgres-smoke.mjs
         env:
           DURABLE_POSTGRES_SMOKE_OUT: .cache/browser-proof/durable-postgres
@@ -92,44 +103,51 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: browser-proof-node22-linux
+          name: smokes-node22-linux
           path: .cache/browser-proof
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
 
+  verify:
+    needs: [gate, smokes]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Pass only if every part of the gate passed
+        run: |
+          echo "gate: ${{ needs.gate.result }}, smokes: ${{ needs.smokes.result }}"
+          test "${{ needs.gate.result }}" = success && test "${{ needs.smokes.result }}" = success
+
   journeys:
+    name: journeys (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          browsers: 'false'
 
       # The runner image ships Chrome with its system libraries. A Playwright download with
       # --with-deps took over 9 minutes here on a slow package mirror.
-      - name: Run the scripted learner journeys in the runner's Chrome
-        run: CHROME_PATH="$(command -v google-chrome)" pnpm journeys
+      - name: Run this runner's scripted learner journeys in the runner's Chrome
+        run: CHROME_PATH="$(command -v google-chrome)" node scripts/journeys.mjs --shard=${{ matrix.shard }}/3
 
       - name: Upload journey screenshots and results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: journeys-node22-linux
+          name: journeys-${{ matrix.shard }}-node22-linux
           path: .cache/verify-socratink/evidence
           include-hidden-files: true
           if-no-files-found: warn

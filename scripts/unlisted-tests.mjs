@@ -17,6 +17,18 @@ const named = [...reached].flatMap((name) => scripts[name].split(/\s+/)).map((wo
 	.map((word) => new RegExp(`^${word.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`));
 const unlisted = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.test.mjs', '*.test.ts', '*.test.tsx', ':(exclude).claude/plugins', ':(exclude)evals/archive'],
 	{ encoding: 'utf8' }).split('\n').filter((file) => file && existsSync(file) && !named.some((pattern) => pattern.test(file)));
+// --list prints the files for the CI shards; file arguments run only those (each must be unlisted, so none is skipped quietly).
+const args = process.argv.slice(2);
+if (args[0] === '--list') {
+	if (unlisted.length) console.log(unlisted.join('\n'));
+	process.exit(0);
+}
+const stray = args.filter((file) => !unlisted.includes(file));
+if (stray.length) {
+	console.error(`Not unlisted tests: ${stray.join(' ')}`);
+	process.exit(1);
+}
+if (args.length) unlisted.splice(0, unlisted.length, ...args);
 if (!unlisted.length) {
 	console.log('Unlisted tests: none.');
 	process.exit(0);

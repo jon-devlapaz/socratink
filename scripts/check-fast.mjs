@@ -1,6 +1,6 @@
 // Runs the stages of `pnpm check` several at a time. The stage list is read from the `check` script, so
 // the two cannot drift. Stages before `pnpm build` do not need dist/; stages after it do, so the build is a barrier.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -11,6 +11,36 @@ export function plan(checkScript) {
 	const stages = checkScript.split('&&').map((stage) => stage.trim().replace(/^pnpm (?:run )?/, ''));
 	const build = stages.indexOf('build');
 	return build === -1 ? [stages] : [stages.slice(0, build), ['build'], stages.slice(build + 1)];
+}
+
+/** Seconds each slow stage or unlisted file took alone, measured 2026-12-18. They only balance the CI shards; anything not
+ * listed counts as 1 second and still runs. Update a number when a shard runs much longer than the others. */
+export const WEIGHTS = {
+	'scripts/discovery.test.mjs': 74, 'test:sign-in': 49, 'test:cross-tab': 34, 'test:durable': 25, 'scripts/room-lab-page.test.mjs': 25,
+	'scripts/map-page.test.mjs': 23, 'test:ask-before-reveal': 22, 'test:sound-cues': 16, 'test:menu': 15, 'test:conversation': 14,
+	'test:composer': 13, 'test:tutor-probe': 11, 'test:skill-map': 8, 'scripts/menu-orbs.test.mjs': 7,
+	'scripts/questionnaire-edge.test.mjs': 7, 'scripts/landing-match.test.mjs': 7,
+};
+
+/**
+ * One CI runner's part of the plan (index counts from 1). The static checks run on shard 1, every shard builds, and the
+ * stages after the build are dealt out heaviest first to the lightest shard. test:unlisted is split into one stage per file.
+ */
+export function shard(groups, index, count, unlistedFiles, weights = WEIGHTS) {
+	if (!(Number.isInteger(index) && Number.isInteger(count) && index >= 1 && index <= count)) {
+		throw new Error(`There is no shard ${index} of ${count}.`);
+	}
+	const [before, build, after] = groups.length === 3 ? groups : [[], [], groups[0]];
+	const stages = after.flatMap((stage) => (stage === 'test:unlisted' && unlistedFiles.length
+		? unlistedFiles.map((file) => `test:unlisted ${file}`) : [stage]));
+	const weight = (stage) => weights[stage.replace(/^test:unlisted /, '')] ?? 1;
+	const loads = Array.from({ length: count }, () => ({ total: 0, stages: [] }));
+	for (const stage of [...stages].sort((a, b) => weight(b) - weight(a) || a.localeCompare(b))) {
+		const lightest = loads.reduce((least, load) => (load.total < least.total ? load : least));
+		lightest.total += weight(stage);
+		lightest.stages.push(stage);
+	}
+	return [index === 1 ? before : [], build, loads[index - 1].stages];
 }
 
 export async function runPlan(groups, run, width = WIDTH) {
@@ -30,7 +60,7 @@ export async function runPlan(groups, run, width = WIDTH) {
 
 const runStage = (name) => new Promise((done) => {
 	let output = '';
-	const child = spawn('pnpm', ['-s', name]);
+	const child = spawn('pnpm', ['-s', ...name.split(' ')]);
 	child.stdout.on('data', (chunk) => { output += chunk; });
 	child.stderr.on('data', (chunk) => { output += chunk; });
 	child.on('close', (code) => {
@@ -41,7 +71,17 @@ const runStage = (name) => new Promise((done) => {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const started = Date.now();
-	const failed = await runPlan(plan(JSON.parse(readFileSync('package.json', 'utf8')).scripts.check), runStage);
+	const groups = plan(JSON.parse(readFileSync('package.json', 'utf8')).scripts.check);
+	const part = process.argv.find((arg) => arg.startsWith('--shard='))?.slice('--shard='.length);
+	let mine = groups;
+	if (part) {
+		const listed = spawnSync(process.execPath, ['scripts/unlisted-tests.mjs', '--list'], { encoding: 'utf8' });
+		if (listed.status !== 0) throw new Error(`Could not list the unlisted tests.\n${listed.stderr}`);
+		const [index, count] = part.split('/').map(Number);
+		mine = shard(groups, index, count, listed.stdout.split('\n').filter(Boolean));
+		console.log(`Shard ${part}: ${mine.flat().join(', ')}`);
+	}
+	const failed = await runPlan(mine, runStage);
 	const seconds = Math.round((Date.now() - started) / 1000);
 	if (failed.length) {
 		for (const { name, output } of failed) console.error(`\n--- pnpm ${name} ---\n${output.trim()}`);
