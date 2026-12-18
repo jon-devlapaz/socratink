@@ -29,7 +29,10 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		/** The fixed key ideas of a right answer to `question`, so the tutor judges the answer against them, not its own working. */
 		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[];
 		/** The room's next written question: the reply ends on it in place of a question of the tutor's own. */
-		next?: FixedQuestion }
+		next?: FixedQuestion;
+		/** A practice visit before the room's check (visit-mode.ts): the screen showed only `question`, chosen from what
+		 * the learner missed (practice-queue.ts), with no lesson. `next` is the last question of the practice, if any. */
+		practice?: true }
 	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
 		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
@@ -144,10 +147,14 @@ export function roomOver(state: StepState): string | undefined {
 		const due = writtenDue(step);
 		if (due && outcome === 'completed') title = due.title;
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
-		title = outcome === 'completed' && step !== kept && step.kind === 'room-next' && !step.next ? step.roomTitle : undefined;
+		title = outcome === 'completed' && step !== kept && endsSitting(step) ? step.roomTitle : undefined;
 	}
 	return title;
 }
+
+/** A room step whose answer is the last of the sitting: no written question follows it. A room's first step with none
+ * after it goes on with the tutor, except in practice, which is a fixed short run with an ending. */
+const endsSitting = (step: Extract<Step, { kind: 'room-start' | 'room-next' }>): boolean => !step.next && (step.kind === 'room-next' || step.practice === true);
 
 /** How the note ends when Socratink shows the room's next written question under the reply. */
 function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
@@ -201,7 +208,7 @@ export function writtenEnding(step: Step | undefined): string | undefined {
 	// A later check is one written question: its reply ends the test the same way a sitting ends.
 	if (writtenDue(step)) return roomDoneLine;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
-	return step.next?.question ?? (step.kind === 'room-next' ? roomDoneLine : undefined);
+	return step.next?.question ?? (endsSitting(step) ? roomDoneLine : undefined);
 }
 
 /** The re-check due on this turn, or none. The learner's own move always comes first. */
@@ -267,6 +274,14 @@ export function stepNote(step: Step): string {
 		return `Socratink step: "${step.topic}" uses a fixed course map, and Socratink shows it to the learner. Its rooms, in order: ${step.rooms.join('; ')}. `
 			+ `Start in the first room, "${step.roomTitle}". In one or two sentences say you will start with one question to see where they stand, then ask exactly this question: "${step.question}" `
 			+ 'Ask nothing else, run no diagnostic of your own, and do not render a skill map. Never mention this note.';
+	}
+	if (step.kind === 'room-start' && step.practice) {
+		// Practice opens on a bare question: nothing here may tell the tutor about placement or a lesson the screen did not show.
+		return `Socratink step: the learner is back in the room "${step.roomTitle}" to practise before its check from memory: they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `
+			+ `Socratink opened the room on the learner's screen, outside your messages, with this written question and nothing else: "${step.question}". `
+			+ 'The learner\'s message is their answer to that question, unless it plainly asks something else. '
+			+ answerKey(step.keyIdeas) + 'Reply to it as you would to any answer: say in a sentence whether it holds. ' + asksNext(step.next, lastQuestion)
+			+ 'Run no diagnostic of your own, and do not repeat the question. Do not render a skill map. Never mention this note.';
 	}
 	if (step.kind === 'room-start') {
 		const placed = step.placed.map((room) => `${room.title}: ${room.mark}`).join('; ');
