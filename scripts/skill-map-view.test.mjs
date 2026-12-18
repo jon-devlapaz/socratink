@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { checkQuestion, checkTimeWords, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, checkTimeWords, practiceLine, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -707,4 +707,14 @@ test('a map is news only in the conversation that drew it, until the learner ope
 	assert.equal(mapKnown('learner:curated-recursion', 'learner:room', seen()), true, 'a room begun from a map came from that map: never news there');
 	assert.equal(mapKnown(undefined, 'learner:chat', seen()), false);
 	assert.equal(mapKnown(undefined, 'learner:chat', seen('learner:chat')), true, 'a mark kept by conversation still counts');
+});
+
+// Practice rule 2 (PR 587, 2026-12-18): a practice answer stores no check, so practice never moves the check or the
+// learner's progress. The tutor's help in practice still makes a check within 12 hours count as with help, so a close
+// check says so (Astra: "say so before showing it").
+test('practice copy promises only what practice does, and warns when the check is close', () => {
+	const now = Date.parse('2026-12-18T10:00:00Z');
+	assert.equal(practiceLine(new Date(now + 26 * 3_600_000).toISOString(), now), 'Practice won\'t move your check or change your progress.');
+	assert.equal(practiceLine(new Date(now + 5 * 3_600_000).toISOString(), now),
+		'Practice won\'t move your check or change your progress. Practicing now can make that check count as with help.');
 });
