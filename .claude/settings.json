@@ -10,9 +10,7 @@
       "Bash(pnpm eval:tutor:live*)",
       "Bash(pnpm eval:tutor --live*)",
       "Bash(pnpm eval:tutor * --live*)",
-      "Bash(node evals/tutor/live.ts*)",
-      "Bash(git push --delete *)",
-      "Bash(git push * --delete *)"
+      "Bash(node evals/tutor/live.ts*)"
     ]
   },
   "hooks": {
