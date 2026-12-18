@@ -574,3 +574,22 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	}
 
 }
+
+/* A room's ending: when its own check from memory opens, then for a guest a quiet way to keep the map (onboarding,
+ * 2026-12-18). Plain lines on the reply's inset, no key: the map key under them stays the way on. */
+.turn > .turn-room-check,
+.turn > .turn-room-guest {
+	margin: 0.75rem 0 0;
+	color: var(--ink);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+}
+
+.turn-room-check-room { font-weight: 500; }
+
+.turn > .turn-room-guest {
+	margin-top: 0.25rem;
+	color: var(--quiet);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+}
+
+.turn-room-guest a { color: var(--ink); text-underline-offset: 3px; }

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
+import { checkTimeWords, clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { placeRooms, routeDoor } from './skill-map-layout.ts';
@@ -475,7 +475,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 					<p className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />
 						{room.helpWasReading ? 'After the reading. Answers with help do not count.' : 'You had help here. Answers with help do not count.'}</p>
 				)}
-				{room.nextCheckAt && !due && <p>Next check: <span id="skill-map-next-check">{nextLabel(room.nextCheckAt)}, without help</span></p>}
+				{room.nextCheckAt && !due && <p>Next check: <span id="skill-map-next-check">{checkTimeWords(room.nextCheckAt, Date.now())}, without help</span></p>}
 				{after && <p>Comes after {room.goal ? 'every other room' : roomNames(needs)}.</p>}
 			</div>
 			{said && <RoomWordsShown said={said} />}
@@ -514,7 +514,7 @@ function practiceable(map: MapView, room: Room, onPractice?: SkillMapProps['onPr
  * open to try, else the room's conversation; on a due room, the due check. A door missed today or already passed is said on the room's back, not
  * offered as a key (audit thread, 2026-12-17: "Door opens tomorrow" was filled and led to the tutor). Over the drawing
  * the key names its room; on the room's back the card does. Keyed by the room, so a new pick starts idle. */
-function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; named: boolean; onPractice?: SkillMapProps['onPractice'] }) {
+export function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; named: boolean; onPractice?: SkillMapProps['onPractice'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const chat = practiceable(map, room, onPractice);
 	// A pass on another map is not a next step, so viewing it is a pencil under the room's conversation.
@@ -526,6 +526,9 @@ function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; n
 	// key and the door a pencil under it.
 	if (door && due && chat) door.filled = false;
 	const chatFilled = !door?.filled && !comesAfter(map, room);
+	// Before the room's own check opens, practice is not the check: the key says so, and the check's time stands by it
+	// (onboarding, 2026-12-18: a helped answer here moved the check a day on).
+	const checkAt = !due && room.nextCheckAt && Date.parse(room.nextCheckAt) > Date.now() ? room.nextCheckAt : undefined;
 	return (
 		<div className="skill-map-bar" data-room={room.state} data-here={room.here || undefined} data-goal={room.goal || undefined}>
 			{named && (
@@ -541,10 +544,12 @@ function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; n
 					setPractice('opening');
 					void onPractice?.(map, room).then((started) => { if (!started) setPractice('failed'); });
 				}}>
-					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : 'Practice this room'}
+					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : checkAt ? 'Practice now' : 'Practice this room'}
 				</Button>}
 				{door && !door.filled && <a className="maps-manage" href={door.href}>{room.door === 'elsewhere' ? 'View pass' : 'Step up to the door'}</a>}
 			</div>
+			{chat && checkAt && <p className="skill-map-quiet" id="skill-map-check-time">
+				Check from memory {checkTimeWords(checkAt, Date.now())}. Answering in practice before then can move it.</p>}
 			{practice === 'failed' && <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>}
 		</div>
 	);
@@ -570,10 +575,3 @@ function roomNames(rooms: Room[]): string {
 	return names(rooms.map((room) => room.title ?? 'an unexplored room'));
 }
 
-/** "today at 4:00 PM" or "Thu, Dec 4". */
-function nextLabel(at: string, now = new Date()): string {
-	const next = new Date(at);
-	return next.toDateString() === now.toDateString()
-		? `today at ${next.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
-		: next.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { feedbackToken } from '../config/feedback-client.ts';
 import { OpenSkillMap } from './chat-markdown.tsx';
+import { RoomCheck } from './turn-view.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
 import { Discovery } from './discovery.tsx';
 import { HomeDesk, type DeskRoom } from './home-desk.tsx';
@@ -178,6 +179,9 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		setNavigationError(false);
 		setLayer(page);
 	};
+	// The room the learner is in and when its own check opens, for the line under a room's ending (onboarding, 2026-12-18).
+	const hereRoom = railMap?.view.rooms.find((room) => room.here && room.title && room.nextCheckAt);
+	const roomCheck = hereRoom && session ? { title: hereRoom.title!, at: hereRoom.nextCheckAt!, guest: session.user.kind !== 'registered', lastTried: hereRoom.lastTried } : undefined;
 	const openMap = () => {
 		setListedMap(undefined);
 		setMapSeen(true);
@@ -367,11 +371,13 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					{railMap && <MapRail map={railMap.view} news={railMap.news} ready={newMap} onOpen={openMap} />}
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
+					<RoomCheck.Provider value={roomCheck}>
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							desk={deskMaps.length > 0 ? <HomeDesk registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
+					</RoomCheck.Provider>
 				</OpenSkillMap.Provider>
 			</div>
 			<MenuSheet

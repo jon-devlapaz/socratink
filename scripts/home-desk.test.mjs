@@ -74,3 +74,20 @@ test('nothing due and no room open: the card says when the next check opens, or 
 	assert.equal(waiting.querySelector('.home-desk-action').textContent, 'Open the map');
 	assert.equal(render([map('Done', { cleared: 2 })]).querySelector('.home-desk-question').textContent, 'Every room on this map is cleared.');
 });
+
+// Onboarding, 2026-12-18 (Astra, run in code): back before the room's check opened, a learner pressed Continue, saw the
+// lesson again, answered with help, and pushed the check a day later. Before the check, the card says when it opens,
+// and the key says it is practice, not the check.
+test('a room whose check is still to come: the card says when it opens, and the key is practice', () => {
+	const checkAt = new Date(2026, 11, 14, 20).toISOString();
+	const next = { id: 'a', title: 'Recursive step', canDo: 'Shrink a problem', here: true, checkAt };
+	const document = render([map('Recursion', { next, nextCheckAt: checkAt })]);
+	assert.equal(document.querySelector('h1').textContent, 'Pick up where you left off');
+	assert.equal(document.querySelector('.home-desk-check').textContent, 'Check from memory tomorrow at 8 PM.');
+	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
+	assert.doesNotMatch(document.querySelector('.home-desk-action').textContent, /Continue/);
+	assert.equal(document.querySelector('.home-desk-hint').textContent, 'Answering in practice before then can move it.');
+	const unchecked = render([map('Recursion', { next: { id: 'a', title: 'Call stack', canDo: 'Trace the calls' } })]);
+	assert.equal(unchecked.querySelector('.home-desk-check'), null, 'no schedule, no time');
+	assert.match(unchecked.querySelector('.home-desk-action').textContent, /Continue/, 'unfinished work still continues');
+});
