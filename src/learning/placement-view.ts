@@ -37,7 +37,15 @@ export function placementHeadline(titles: readonly string[], marks: readonly Pla
 	const solid = of('solid');
 	if (solid.length === marks.length) return `${looksSolid(solid)} On to what comes next.`;
 	if (!solid.length && marks.every((mark) => mark === 'new')) return 'All of this is new to you. Good place to start.';
-	if (!solid.length && marks.every((mark) => mark !== 'partly')) return 'Socratink could not check your answers. Start at the beginning.';
+	if (!solid.length && marks.every((mark) => mark === 'unchecked')) return 'Socratink could not check your answers. Start at the beginning.';
+	if (!solid.length && marks.every((mark) => mark !== 'partly')) {
+		// Some new, some not checked: name only the rooms that were not checked, so one failed check does not
+		// read as if every answer failed. The room they start in comes first.
+		const fresh = of('new');
+		const isNew = `${list(fresh)} ${fresh.length === 1 ? 'is' : 'are'} new to you.`;
+		const failed = `Socratink could not check ${list(of('unchecked'))}.`;
+		return marks[0] === 'unchecked' ? `${failed} ${isNew}` : `${isNew} ${failed}`;
+	}
 	const start = suggestedStart(marks, marks.length);
 	const why = `${titles[start]} ${{ new: 'is new to you', partly: 'is partly there', unchecked: 'is not checked yet', solid: '' }[marks[start]!]}.`;
 	if (solid.length) return `${looksSolid(solid)} ${why}`;
