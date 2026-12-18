@@ -927,3 +927,22 @@ test('a help note that could not be written is written by the next try, so a fre
 	await freshAnswer(maps, post.store, 'after-fault', start + 60_000);
 	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
 });
+
+test('a door hand-in keeps the help notes, so a late grade after the door still knows its own reply', async (t) => {
+	const { maps, post, send, checks } = await liveDoor(t);
+	const chat = `${owner}:before-door`;
+	await maps.linkMap(chat, home, room.roomId);
+	const snapshot = { submissions: [{ id: 'first', outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck }],
+		messages: [{ role: 'assistant', submissionId: 'first', text: 'Right.' }] };
+	const now = new Date();
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now, submissionId: 'first', snapshot, complete: async () => JSON.stringify({ skip: true }) });
+	await send({ action: 'step' });
+	await send({ ...right, question: 0, attempt: 0 });
+	await send({ ...right, question: 1, attempt: 0 });
+	const { record } = await post.store.read(owner, room.mapId, room.roomId);
+	assert.equal(record.tries.length, 1, 'the paper was handed in');
+	assert.equal(record.talk?.length, 1);
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(now.getTime() + 60_000), submissionId: 'first', snapshot, catchUp: true, complete: async () => JSON.stringify(rightOnOwn) });
+	const late = (await checks()).find((check) => check.later === 0);
+	assert.deepEqual([late.aided, late.unprompted], [false, true]);
+});
