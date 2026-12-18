@@ -250,7 +250,11 @@ export function stepNote(step: Step): string {
 			return `${lead}Socratink showed the learner this question on their screen, outside your messages: "${shown}". `
 				+ 'The learner\'s message is their answer to that question, from memory, unless it plainly asks something else. '
 				+ (step.keyIdeas ? answerKey(step.keyIdeas) : '')
-				+ 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. '
+				// A written check is one question, and code ends it under the reply (writtenEnding). "Go on from there" drew a
+				// question of the tutor's own above that ending, which the learner took for part of the check.
+				+ (step.keyIdeas ? 'Reply to it as you would to any answer: say in one to three sentences whether it holds and name what it left out or got wrong. '
+					+ 'That was the one written question of this check. Ask no new question. Socratink ends the check under your reply, so do not say that it is done. '
+					: 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. ')
 				+ 'Do not repeat the question. Never mention this note.';
 		}
 		return lead
