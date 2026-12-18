@@ -128,6 +128,7 @@ export function mountChatSurface(options: Readonly<{
 	const roomWaitMs = 1500;
 	/** Set while the opening is being read, so a first message waits for the question it will be checked against. */
 	let openingLoad: Promise<void> | undefined;
+	let openingRefused = false;
 	function loadOpening() {
 		const load = readOpening().finally(() => { if (openingLoad === load) openingLoad = undefined; });
 		openingLoad = load;
@@ -435,7 +436,12 @@ export function mountChatSurface(options: Readonly<{
 	async function sendMessage(text: string, source: SendSource) {
 		// Until the tutor has replied once, a message answers the opening question: never send it while that question
 		// is still being read, as after the server refused an answer to a question that had changed.
-		if (openingLoad && !turns.some((turn) => turn.role !== 'You')) await openingLoad;
+		if (!turns.some((turn) => turn.role !== 'You')) {
+			if (openingLoad) await openingLoad;
+			// After a refusal the learner must see the question their answer now goes to: no send without it.
+			if (openingRefused && typeof opening !== 'object') await loadOpening();
+			if (openingRefused && typeof opening !== 'object') return;
+		}
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
@@ -525,7 +531,7 @@ export function mountChatSurface(options: Readonly<{
 		if (requests.state !== state) return;
 		requestState = state;
 		// The room's question changed while this page was open: show the one that an answer now goes to.
-		if (state.kind === 'terminal' && state.code === 'opening_changed') void loadOpening();
+		if (state.kind === 'terminal' && state.code === 'opening_changed') { openingRefused = true; void loadOpening(); }
 		if (state.kind === 'completed' || (state.kind === 'terminal' && state.outcome !== 'not-admitted')) {
 			announceChatTurnSettled(conversation.id);
 		}

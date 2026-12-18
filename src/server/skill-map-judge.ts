@@ -49,37 +49,45 @@ export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
-	catchUp?: boolean };
+	catchUp?: boolean;
+	/** Shared by the tries of one judging, so a second try after a provider failure does not read the first try's own note as earlier help. */
+	memo?: { taughtBefore?: boolean } };
 
 export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
-	const judged = await gradeSubmission(options);
-	await noteLaterCheckTalk(options, judged);
-	return judged;
+	const talk = options.roomLab && !options.catchUp ? await laterCheckTalk(options) : undefined;
+	let taughtBefore = options.memo?.taughtBefore;
+	if (talk && taughtBefore === undefined) {
+		const now = options.now ?? new Date();
+		// Read before this turn's own reply is noted: the reply to an answer is not help on that answer.
+		taughtBefore = taughtRecently((await options.roomLab!.read(talk.owner, talk.mapId, talk.roomId)).record, now.toISOString());
+		if (options.memo) options.memo.taughtBefore = taughtBefore;
+		if (talk.visible) await noteRoomTalk(options.roomLab!, talk.owner, talk.mapId, talk.roomId, talk.asked, now);
+	}
+	return gradeSubmission(options, taughtBefore);
 }
 
-/** In a conversation that opened on a room's later check, every reply the learner could read that did not end in a
- * stored grade is help for that room's next check, in this chat or a fresh one: a hint, a reply that was stopped after
- * it showed words, an explanation given to "just tell me", feedback on an answer whose grade failed (Astra's
- * validation of PR 573, 2026-12-18: each of these was followed by an independent right answer in a second chat).
- * It is stored where the door tutor stores its own (door-checks.ts). A catch-up pass comes later than the reply,
- * so it must not move the time of that help. */
-async function noteLaterCheckTalk(options: JudgeOptions, judged: Judged): Promise<void> {
+/** In a conversation that opened on a room's later check, every reply the learner could read is help for that room's
+ * next check, in this chat or a fresh one: a hint, a reply that was stopped after it showed words, an explanation
+ * given to "just tell me", feedback on an answer (Astra's validation of PR 573, 2026-12-18: each was followed by an
+ * independent right answer in a second chat). It is stored where the door tutor stores its own (door-checks.ts),
+ * before the grade call and whatever that call does, so a slow or failed grade leaves no gap to copy the reply in.
+ * A catch-up pass comes later than the reply, so it must not move the time of that help. */
+async function laterCheckTalk(options: JudgeOptions) {
 	const { snapshot, conversationId, store } = options;
-	if (!options.roomLab || options.catchUp || judged.grade === 'recorded' || judged.grade === 'already') return;
 	const first = snapshot.submissions[0]?.step;
 	const due = first?.kind === 'room-help' ? first.due : writtenDue(first);
 	const owner = userIdFromConversationId(conversationId);
 	const submission = snapshot.submissions.find((entry) => entry.id === options.submissionId);
-	if (!due || !owner || !submission) return;
-	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-	if (!reply?.text.trim() && !revealed(reply)) return;
+	if (!due || !owner || !submission) return undefined;
 	const home = await store.mapHome(conversationId, [owner]);
 	const map = await store.latestMap(home, mapOwners(owner, home));
 	const library = map && curatedForMap(map);
-	if (library) await noteRoomTalk(options.roomLab, owner, library.id, due.roomId, submission.text, options.now ?? new Date());
+	if (!library) return undefined;
+	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
+	return { owner, mapId: library.id, roomId: due.roomId, asked: submission.text, visible: Boolean(reply?.text.trim()) || revealed(reply) };
 }
 
-async function gradeSubmission(options: JudgeOptions): Promise<Judged> {
+async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
@@ -100,7 +108,8 @@ async function gradeSubmission(options: JudgeOptions): Promise<Judged> {
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
 	// checks. A catch-up pass comes later than the reply, so it must not move the time of that help.
 	if (submission.step?.kind === 'room-over') {
-		const library = options.roomLab && !options.catchUp && linked && previousMap ? curatedForMap(previousMap) : undefined;
+		// In a conversation that opened on a later check the note is already written (laterCheckTalk).
+		const library = options.roomLab && !options.catchUp && taughtBefore === undefined && linked && previousMap ? curatedForMap(previousMap) : undefined;
 		const roomId = library && await store.linkedRoom(conversationId, [owner]);
 		if (library && roomId) await noteRoomTalk(options.roomLab!, owner, library.id, roomId, submission.text, now);
 		return { grade: 'skipped' };
@@ -219,7 +228,7 @@ async function gradeSubmission(options: JudgeOptions): Promise<Judged> {
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	const check = graded.check;
 	const library = options.roomLab && curatedForMap(previousMap);
-	const taught = library && options.roomLab && taughtRecently((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, check.at);
+	const taught = taughtBefore ?? (library && options.roomLab && taughtRecently((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, check.at));
 	await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
 	return { grade: 'recorded' };

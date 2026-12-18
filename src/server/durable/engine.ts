@@ -120,7 +120,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					const reply = turn.messages.findLast((m) => m.role === 'assistant' && m.submissionId === submission?.id);
 					ended = { status: submission?.outcome ?? 'unsettled', model: reply?.metadata?.socratink?.routedModel ?? owner.modelId() };
 					// A reply on a later check that was stopped or failed after it showed words is still help for that room (skill-map-judge.ts).
-					const laterCheck = submission?.step?.kind === 'due-check' || (submission?.step?.kind === 'room-help' && submission.step.due !== undefined);
+					const opened = turn.submissions[0]?.step;
+					const laterCheck = opened?.kind === 'due-check' || (opened?.kind === 'room-help' && opened.due !== undefined);
 					if (submission && options.skillMap && (submission.outcome === 'completed' || (submission.outcome && laterCheck))) judge(id, turn, submission.id, options.skillMap);
 					// The learner never sees a tool input written as text, so count it: the eval cannot.
 					if (submission?.outcome === 'completed' && reply && hidesToolCallJson(reply.text)) {
@@ -166,7 +167,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
 			const config = await options.resolveModel(id);
-			const attempt = () => judgeSubmission({ store, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
+			const memo = {};
+			const attempt = () => judgeSubmission({ store, roomLab: options.roomLab, memo, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
 				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
