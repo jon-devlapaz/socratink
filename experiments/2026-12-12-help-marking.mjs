@@ -183,7 +183,7 @@ export async function auditRows() {
 			];
 			const journal = (entries) => journalView(mapView(map, pair), pair, entries, +now).rooms.find((r) => r.id === roomId);
 			const note = journal(n === 13 ? text.slice(0, 1) : text).entries.find((e) => e.submissionId === c.submissionId)?.note?.mark;
-			if (n === 13) assert.equal(journal(text).entries.at(-1).note.mark, 'own');
+			if (n === 13) assert.equal(journal(text).entries.at(-1).note.mark, 'placed'); // case 13 is a placement answer (2026-12-18 wording)
 			const growth = journal(text).growth?.latest.submissionId === c.submissionId;
 			const excluded = n === 12 || n === 13;
 			const flags = c.aided || c.seenHelp;

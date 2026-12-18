@@ -18,9 +18,13 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 	failed?: boolean; onRetry?: () => void;
 }) {
 	// Back before this room's own check opens ("Practice now"): say it is practice, and when the check is (prod dogfood, 2026-12-18).
+	// The stored visit mode decides (visit-mode.ts); the map's room check only gives the time. An opening stored before
+	// visits had a mode falls back to the map's check being ahead.
 	const roomCheck = useContext(RoomCheck);
 	const practiceAt = roomCheck?.title === room.roomTitle && Date.parse(roomCheck.at) > Date.now() ? roomCheck.at : undefined;
+	const practice = opening?.mode ? opening.mode === 'practice' : practiceAt !== undefined;
 	const soon = practiceAt && practiceSoon(practiceAt, Date.now()) ? ` ${practiceWarning}` : '';
+	const checkLine = practiceAt ? `Your check from memory still opens ${checkTimeWords(practiceAt, Date.now())}, on Home.${soon}` : 'This won\'t move your check.';
 	// A due room asks the question Home showed (due-check.ts). One stored before that asks the learner to start it.
 	const body = opening?.move === 'due' ? <>
 		<p className="room-opening-room">{room.roomTitle}</p>
@@ -33,7 +37,7 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 			<p className="room-opening-room">{room.roomTitle}</p>
 			{room.canDo && <p className="room-opening-goal">{goalLine(room.canDo)}</p>}
 		</header>
-		{said ? <figure className="room-opening-said">
+		{practice ? null : said ? <figure className="room-opening-said">
 			<figcaption>You wrote</figcaption>
 			<p>“{said}”</p>
 		</figure> : skipped && <p className="room-opening-said">You said you did not know this yet.</p>}
@@ -50,9 +54,9 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 		{/* The map marks an answer under the lesson or reading as help (room-start.ts). The room says so before the
 			answer: the learner was told only on the map, afterwards (phone dogfood, 2026-12-17). */}
 		{/* "With help" only when a lesson or reading shows: a bare question can count as unaided (audit thread). */}
-		{!earlier && opening && practiceAt ? (opening.lesson || opening.reading
-			? <p className="room-opening-hint"><span className="room-opening-help">Practice, with help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Your check from memory still opens {checkTimeWords(practiceAt, Date.now())}, on Home.{soon}</p>
-			: <p className="room-opening-hint">Practice. Your check from memory still opens {checkTimeWords(practiceAt, Date.now())}, on Home.{soon}</p>
+		{!earlier && opening && practice ? (opening.lesson || opening.reading
+			? <p className="room-opening-hint"><span className="room-opening-help">Practice, with help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} {checkLine}</p>
+			: <p className="room-opening-hint">Practice. {checkLine}</p>
 		) : !earlier && (opening?.lesson || opening?.reading) && (
 			<p className="room-opening-hint"><span className="room-opening-help">With help.</span> {opening.reading ? 'You just read it.' : 'You just saw the lesson.'} Later, try from memory.</p>
 		)}
