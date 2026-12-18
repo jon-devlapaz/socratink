@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import { MapCover } from './your-maps.tsx';
-import { checkQuestion, mapProgress, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
+import { checkQuestion, checkTimeWords, mapProgress, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
 
 /** A room ready to check, with the map it belongs to (readyToCheck). */
 export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
@@ -36,6 +36,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 	// Nothing due: the latest map with a room open, so the top card always has somewhere to go when any map does.
 	const latest = recent.find((map) => map.next) ?? recent[0]!;
 	const lead = first ? maps.find((map) => map.id === first.mapId) : latest;
+	// Back before the room's check opens: the key is practice, and the card says when the check is (onboarding, 2026-12-18).
+	const checkAt = !first && !latest.start ? latest.next?.checkAt : undefined;
 	const openLead = lead && <Button variant="secondary" className="home-desk-open" type="button" onClick={() => onOpen(lead.id)}>Open the map</Button>;
 	const others = recent.filter((map) => map !== lead);
 	const checkRow = async (room: DeskRoom) => {
@@ -73,15 +75,17 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 								{latest.next ? checkQuestion(latest.next.canDo)
 									: latest.nextCheckAt ? nextCheckWords(latest.nextCheckAt, now) : 'Every room on this map is cleared.'}
 							</p>
+							{checkAt && <p className="home-desk-check">Check from memory {checkTimeWords(checkAt, now)}.</p>}
 						</div>
 						<MapCover shape={latest.shape} className="home-desk-cover" />
 						<div className="home-desk-action">
 							{latest.next && (
 								<InkKey pendingLabel="Opening…" successLabel="Opened"
 									onAction={async () => { if (!await onContinue(latest)) throw new Error('not opened'); }}>
-									{latest.start ? 'Start the room' : 'Continue'}
+									{latest.start ? 'Start the room' : checkAt ? 'Practice now' : 'Continue'}
 								</InkKey>
 							)}
+							{checkAt && <p className="home-desk-hint">Answering in practice before then can move it.</p>}
 							{(!latest.next || (registered && latest.library)) && openLead}
 						</div>
 					</article>

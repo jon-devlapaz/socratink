@@ -238,8 +238,8 @@ for (const [name, open] of backends) {
 		assert.deepEqual(await next(), { id: 'recursive-step', title: 'Recursive step', canDo: 'Shrink a problem toward the base case', here: true },
 			'the room the learner started, not placement\'s last question');
 		await answer(begun, 5, { roomId: 'call-stack', result: 'wrong' });
-		assert.deepEqual(await next(), { id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes', here: true },
-			'an answer after the start: the room of that answer');
+		assert.deepEqual(await next(), { id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes', here: true,
+			checkAt: at(29).toISOString() }, 'an answer after the start: the room of that answer, with its own check a day on');
 		assert.deepEqual(await store.mapLinks(home, [owner]), [{ conversationId: begun, roomId: 'recursive-step', at: at(4).toISOString() }]);
 		assert.deepEqual(await store.mapLinks(home, ['someone-else']), [], 'another learner reads no link');
 		await store.close();
