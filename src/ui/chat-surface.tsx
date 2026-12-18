@@ -302,8 +302,11 @@ export function mountChatSurface(options: Readonly<{
 			const ended = roomEnded(turns);
 			visibleTurns = current.map((item, index) => {
 				const last = index === current.length - 1;
+				const reply = item.role === 'You' && current[index + 1]?.role === 'Assistant' ? current[index + 1] : undefined;
 				return <ActiveTurn key={`${earlier.length + index}-${item.role}`}
 					item={item}
+					inkFrom={reply?.text}
+					inkDrawn={deal && index + 1 === current.length - 1}
 					questionDraft={last ? questionDraft : undefined}
 					announce={kind === 'hold' && last}
 					stagger={kind === 'hold' && hasEntered && !reduceMotion && last && item.role !== 'Assistant'}

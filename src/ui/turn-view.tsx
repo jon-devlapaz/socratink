@@ -5,6 +5,7 @@ import type { QuestionnaireAnswer } from '../questionnaire.ts';
 import { compactMarkdownText } from './chat-markdown-parse.ts';
 import { Markdown, OpenSkillMap } from './chat-markdown.tsx';
 import { displayLabel, isHelpAction, type DisplayedTurn } from './chat-turns.ts';
+import { inkMarks, inkSegments } from './ink-marks.ts';
 import type { LiveReplyView } from './live-reply.ts';
 import type { AnswerFields, QuestionDraft } from './client/chat-draft.ts';
 import { Questionnaire } from './questionnaire.tsx';
@@ -72,9 +73,13 @@ type ActiveTurnProps = {
 	onHint?: () => void;
 	/** This reply ended a room (roomEnded): it offers the map, where the learner picks what comes next. */
 	roomDone?: boolean;
+	/** On a learner turn: the reply to it, whose quotes of the learner's words are inked in the answer. */
+	inkFrom?: string;
+	/** That reply just landed live, so its ink is drawn now (ink-marks.css). */
+	inkDrawn?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, inkFrom, inkDrawn }: ActiveTurnProps) {
 	const openMap = useContext(OpenSkillMap);
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
@@ -90,7 +95,8 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{!reveal && !action && <span className="sr-only">{displayLabel(role)}</span>}
 		{role === 'Assistant'
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
-			: <p hidden={!shown} className={action ? 'turn-action' : undefined}>{shown}</p>}
+			: <p hidden={!shown} className={action ? 'turn-action' : undefined}>
+				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p>}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{roomDone && typeof openMap === 'function' && <p className="turn-map-link">
@@ -98,6 +104,12 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>;
+}
+
+function InkedWords({ text, reply, drawn }: { text: string; reply: string; drawn?: boolean }) {
+	return inkSegments(text, inkMarks(text, reply)).map((part, index) => part.marked
+		? <span key={index} className={`ink-mark${drawn ? ' is-drawing' : ''}`}>{part.text}</span>
+		: part.text);
 }
 
 type PendingTurnProps = {
