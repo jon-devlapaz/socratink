@@ -40,7 +40,7 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer, message.shown);
 		} catch (error) {
 			if (error instanceof InferenceUnavailableError) {
-				return c.json({ error: { type: 'inference_unconfigured', message: 'No model provider is set up yet. Please try again later.' } }, 503);
+				return c.json({ error: { type: 'inference_unconfigured', message: 'Socratink can’t reply right now. Try again later.' } }, 503);
 			}
 			if (error instanceof InvalidCardActionError) {
 				return c.json({ error: { type: 'invalid_card_action', message: error.message } }, 409);
