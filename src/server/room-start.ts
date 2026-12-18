@@ -4,7 +4,7 @@ import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
-import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
+import { mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store.ts';
 
 /** What a room begun from a curated map shows before the learner says anything (room-opening.tsx).
  * Code writes all of it, so it shows at once and puts no words in the learner's mouth. A room the
@@ -56,7 +56,9 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 		}) };
 }
 
-export type ConversationOpening = RoomOpening | { move: 'due'; roomTitle: string; question?: string };
+/** `mode`: what the visit was stored as when it opened (visit-mode.ts), so the page can say that practice changes nothing.
+ * Absent for a visit stored before modes existed. */
+export type ConversationOpening = (RoomOpening | { move: 'due'; roomTitle: string; question?: string }) & { mode?: VisitMode };
 
 /** Before the first request, use the same decision as the engine. Afterwards the stored step,
  * not today's schedule, says what opened the conversation. Never send the tutor's answer key. */
@@ -66,10 +68,13 @@ export async function conversationOpening(store: SkillMapStore, conversationId: 
 	if (!owner || !await store.linkedRoom(conversationId, [owner])) return undefined;
 	const first = (await options.snapshot?.(conversationId))?.submissions[0];
 	const step = first ? first.step : await dueCheckStep(store, conversationId, options.now?.());
+	const stored = await store.linkMode(conversationId, [owner]);
+	const mode = stored ? { mode: stored } : {};
 	const due = step?.kind === 'room-help' && step.due ? step.due : step;
-	if (due?.kind === 'due-check') return { move: 'due', roomTitle: due.title, ...(due.question ? { question: due.question } : {}) };
+	if (due?.kind === 'due-check') return { move: 'due', roomTitle: due.title, ...(due.question ? { question: due.question } : {}), ...mode };
 	const start = step?.kind === 'room-help' ? step.start : step;
-	return start?.kind === 'room-start' ? publicOpening(start) : roomOpening(store, conversationId);
+	const opening = start?.kind === 'room-start' ? publicOpening(start) : await roomOpening(store, conversationId);
+	return opening && { ...opening, ...mode };
 }
 
 /** The learner's latest conversation in this room that still waits on them: one they never answered in, or one whose
