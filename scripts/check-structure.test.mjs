@@ -121,10 +121,10 @@ test('env-behind-config passes config, the server boundary, tests and code outsi
 });
 
 test('knip-ignore-has-reason fails on an ignore with no reason and passes the explained ones', () => {
-	const problems = findProblems([{ file: 'knip.json', text: JSON.stringify({ entry: ['src/x.ts'], ignore: ['_system/scripts/pi-durable/**', 'src/dead.ts'] }) }]);
+	const problems = findProblems([{ file: 'knip.json', text: JSON.stringify({ entry: ['src/x.ts'], ignore: ['.claude/skills/impeccable/**', 'src/dead.ts'] }) }]);
 	assert.equal(problems.length, 1);
 	assert.match(problems[0], /\[knip-ignore-has-reason\].*knipIgnoreReasons/);
-	assert.deepEqual(findProblems([{ file: 'knip.json', text: JSON.stringify({ ignore: ['_system/scripts/pi-durable/**'], ignoreBinaries: ['java'] }) }]), []);
+	assert.deepEqual(findProblems([{ file: 'knip.json', text: JSON.stringify({ ignore: ['.claude/skills/impeccable/**'], ignoreBinaries: ['java'] }) }]), []);
 });
 
 test('button-focus-cue names a button selector with no :focus-visible cue, and passes once one names it', () => {
