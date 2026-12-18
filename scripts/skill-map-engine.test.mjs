@@ -279,7 +279,7 @@ test('an answer left ungraded in a room is graded when the next turn ends, each 
 });
 
 /** A curated room whose later check is due, opened in the app: the screen shows the held-back written question. */
-async function dueRoom(judge, run) {
+async function dueRoom(judge, run, wrap = (store) => store) {
 	return fixture(judge, async ({ options, requests, settle }) => {
 		const { Hono } = await import('hono');
 		const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
@@ -288,7 +288,7 @@ async function dueRoom(judge, run) {
 		const home = curatedHomeId(owners[0], 'recursion');
 		const store = createSqliteSkillMapStore(':memory:');
 		const app = new Hono();
-		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store });
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: wrap(store) });
 		try {
 			let now = new Date(Date.now() - 48 * 3_600_000);
 			mountPlacementRoute(app, { store, snapshot: engine.snapshot, now: () => now, modelFor: async () => ({}) });
@@ -377,4 +377,24 @@ test('an answer written on a screen that shows an old question is not admitted: 
 		assert.equal((await say('It stops when it reaches the base case.', { shown: fresh.question })).status, 202);
 		assert.equal((await graded()).length, 1);
 	});
+});
+
+test('when the screen showed a question and the room cannot be read, the answer is not admitted', async () => {
+	let reads = -1;
+	await dueRoom(() => generous, async ({ engine, store, home, opening, say }) => {
+		const shown = await opening();
+		const other = `${owners[0]}:other`;
+		await store.linkMap(other, home, 'base-case');
+		const [earlier] = await store.checks(`${owners[0]}:earlier`, owners);
+		await store.recordCheck(other, { ...earlier, submissionId: 'answer-2', callId: 'grade-2', later: 0, at: new Date().toISOString() });
+		// The due lookup answers; the read of the room's own opening after it fails.
+		reads = 0;
+		const refused = await say('It stops when it reaches the base case.', { shown: shown.question });
+		reads = -1;
+		assert.equal(refused.status, 503);
+		assert.deepEqual((await engine.snapshot(id)).submissions, []);
+	}, (store) => ({ ...store, linkedRoom(...args) {
+		if (reads >= 0 && (reads += 1) > 1) throw new Error('map offline');
+		return store.linkedRoom(...args);
+	} }));
 });

@@ -119,7 +119,9 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					const submission = turn.submissions.find((entry) => entry.id === String(submissionId));
 					const reply = turn.messages.findLast((m) => m.role === 'assistant' && m.submissionId === submission?.id);
 					ended = { status: submission?.outcome ?? 'unsettled', model: reply?.metadata?.socratink?.routedModel ?? owner.modelId() };
-					if (submission?.outcome === 'completed' && options.skillMap) judge(id, turn, submission.id, options.skillMap);
+					// A reply on a later check that was stopped or failed after it showed words is still help for that room (skill-map-judge.ts).
+					const laterCheck = submission?.step?.kind === 'due-check' || (submission?.step?.kind === 'room-help' && submission.step.due !== undefined);
+					if (submission && options.skillMap && (submission.outcome === 'completed' || (submission.outcome && laterCheck))) judge(id, turn, submission.id, options.skillMap);
 					// The learner never sees a tool input written as text, so count it: the eval cannot.
 					if (submission?.outcome === 'completed' && reply && hidesToolCallJson(reply.text)) {
 						report('tool_text_hidden', { conversationId: id, submissionId: submission.id, model: ended.model });
@@ -353,7 +355,9 @@ async function openingStep(store: SkillMapStore, id: string, text: string, curat
 	// The screen and this request each read the schedule. When the check was answered elsewhere in between, or came
 	// due, the learner wrote to another question than the one that would be graded: admit nothing (PRODUCT.md, one question).
 	const asks = shownQuestion(step);
-	if (shown !== undefined && asks !== undefined && sameWords(shown) !== sameWords(asks)) throw new OpeningChangedError();
+	// The screen showed a question and none can be read now: the answer could be graded against anything.
+	if (shown !== undefined && asks === undefined) throw new DueLookupError();
+	if (shown !== undefined && sameWords(shown) !== sameWords(asks!)) throw new OpeningChangedError();
 	return step;
 }
 

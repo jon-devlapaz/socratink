@@ -126,7 +126,14 @@ export function mountChatSurface(options: Readonly<{
 	/** Set by appendAssistantReply for the one paint that shows the reply that just landed (transcript.css deal). */
 	let dealReply = false;
 	const roomWaitMs = 1500;
-	async function loadOpening() {
+	/** Set while the opening is being read, so a first message waits for the question it will be checked against. */
+	let openingLoad: Promise<void> | undefined;
+	function loadOpening() {
+		const load = readOpening().finally(() => { if (openingLoad === load) openingLoad = undefined; });
+		openingLoad = load;
+		return load;
+	}
+	async function readOpening() {
 		opening = undefined;
 		if (!roomWaited) window.setTimeout(() => {
 			if (roomWaited) return;
@@ -426,6 +433,9 @@ export function mountChatSurface(options: Readonly<{
 	});
 
 	async function sendMessage(text: string, source: SendSource) {
+		// Until the tutor has replied once, a message answers the opening question: never send it while that question
+		// is still being read, as after the server refused an answer to a question that had changed.
+		if (openingLoad && !turns.some((turn) => turn.role !== 'You')) await openingLoad;
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
@@ -448,7 +458,7 @@ export function mountChatSurface(options: Readonly<{
 			cardHelp,
 			cardAnswer,
 			// The first message answers the question this screen shows: the server refuses it if that question has changed.
-			...(before.length === 0 && typeof opening === 'object' && opening.question ? { shown: opening.question } : {}),
+			...(!before.some((turn) => turn.role !== 'You') && typeof opening === 'object' && opening.question ? { shown: opening.question } : {}),
 			onAdmitted() {
 				if (!keepsQuestionDraft(learnerTurn, before.at(-1)?.questionnaire)) cardDraft.discard(questionsWithDrafts(before).current);
 				if (submittedDraft === undefined || input.value !== submittedDraft) return;

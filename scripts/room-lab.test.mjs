@@ -688,12 +688,12 @@ test('the losing hand-in gets an explicit notice, both during grading and after 
 });
 
 /** A fresh chat that opens on the room's later check, with one answer graded right by a scripted grader. */
-async function freshAnswer(maps, store, name, at) {
+async function freshAnswer(maps, store, name, at, step = laterCheck) {
 	const chat = `${owner}:${name}`;
 	await maps.linkMap(chat, home, room.roomId);
 	const grade = { roomId: room.roomId, kind: 'recall', result: 'correct', aided: false, unprompted: true };
 	return judgeSubmission({ store: maps, roomLab: store, conversationId: chat, complete: async () => JSON.stringify(grade), now: new Date(at),
-		submissionId: name, snapshot: { submissions: [{ id: name, outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck }], messages: [] } });
+		submissionId: name, snapshot: { submissions: [{ id: name, outcome: 'completed', text: 'What matters is what happens next.', step }], messages: [] } });
 }
 const held = doorSet(room, 1).at(-1);
 const laterCheck = { kind: 'due-check', roomId: room.roomId, title: room.title, question: held.prompt, keyIdeas: held.keyIdeas, later: 0 };
@@ -714,7 +714,8 @@ test('tutor talk in a finished room is help for that room’s check a minute lat
 	assert.equal(helpInForce(soon)(soon.at(-1)), true, 'an answer one minute after the explanation is not the learner’s own');
 	assert.equal(soon.at(-1).unprompted, false);
 	// Twelve hours on, the same answer is the learner's own again.
-	await freshAnswer(maps, post.store, 'later', start + 12 * 3_600_000);
+	// The first later check is stored, so this is the room's next one (one result for each later check).
+	await freshAnswer(maps, post.store, 'later', start + 12 * 3_600_000, { ...laterCheck, later: 1 });
 	const later = (await checks()).find((check) => check.submissionId.endsWith('/later'));
 	assert.deepEqual([later.aided, later.unprompted], [false, true]);
 	// A grade that catches up later must not move the time of the help.
@@ -787,4 +788,54 @@ test('a later check retried after a stopped reply that had shown words counts as
 			messages: [{ role: 'assistant', submissionId: 'lost', text: 'Nearly: the view judges an act by what' }] } });
 	const [check] = await checks();
 	assert.deepEqual([check.later, check.aided, check.seenHelp, check.unprompted], [0, true, true, false]);
+});
+
+// Astra's validation of PR 573 (2026-12-18): each of these earned an independent right answer.
+const laterHelp = { kind: 'room-help', roomTitle: room.title, open: { question: held.prompt, keyIdeas: held.keyIdeas }, due: laterCheck };
+const rightOnOwn = { roomId: room.roomId, kind: 'recall', result: 'correct', aided: false, unprompted: true };
+
+test('a hint on a later check that was stopped after it showed words is still help, in the same chat and in a fresh one', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const chat = `${owner}:stopped-hint`;
+	await maps.linkMap(chat, home, room.roomId);
+	const shown = [{ role: 'assistant', submissionId: 'hint', text: 'Look at what the view counts' }];
+	const stopped = { id: 'hint', outcome: 'aborted', text: 'Hint please', step: laterHelp };
+	const never = async () => { throw new Error('a request for help is never graded'); };
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start), submissionId: 'hint', complete: never,
+		snapshot: { submissions: [stopped], messages: shown } });
+	await freshAnswer(maps, post.store, 'other-chat', start + 60_000);
+	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]], 'a fresh chat a minute later');
+});
+
+test('a stopped hint with words counts as help on the answer that follows it in the same chat, with no room record to lean on', async (t) => {
+	const { maps, checks } = await liveDoor(t);
+	const chat = `${owner}:stopped-hint-same`;
+	await maps.linkMap(chat, home, room.roomId);
+	await judgeSubmission({ store: maps, conversationId: chat, now: new Date(start), submissionId: 'answer', complete: async () => JSON.stringify(rightOnOwn),
+		snapshot: { submissions: [{ id: 'hint', outcome: 'aborted', text: 'Hint please', step: laterHelp }, { id: 'answer', outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck }],
+			messages: [{ role: 'assistant', submissionId: 'hint', text: 'Look at what the view counts' }] } });
+	const [check] = await checks();
+	assert.deepEqual([check.later, check.seenHelp, check.aided, check.unprompted], [0, true, true, false]);
+});
+
+test('“just tell me” on a later check stores no grade, and the explanation it got is help for a fresh chat', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const chat = `${owner}:told`;
+	await maps.linkMap(chat, home, room.roomId);
+	let calls = 0;
+	const judged = await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start), submissionId: 'tell',
+		complete: async () => { calls += 1; return JSON.stringify({ skip: true }); },
+		snapshot: { submissions: [{ id: 'tell', outcome: 'completed', text: 'just tell me', step: laterCheck }],
+			messages: [{ role: 'assistant', submissionId: 'tell', text: 'Only what happens next counts: the view judges an act by its results.' }] } });
+	assert.notEqual(judged.grade, 'recorded');
+	assert.deepEqual(await checks(), []);
+	await freshAnswer(maps, post.store, 'copied', start + 60_000);
+	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
+});
+
+test('one later check answered in two chats stores one result', async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	assert.equal((await freshAnswer(maps, post.store, 'first-chat', start)).grade, 'recorded');
+	assert.equal((await freshAnswer(maps, post.store, 'second-chat', start + 1_000)).grade, 'skipped');
+	assert.deepEqual((await checks()).map((check) => check.later), [0]);
 });
