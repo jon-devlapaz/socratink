@@ -1,6 +1,6 @@
 # A later check with the real tutor: does it hold, and does the tutor ask nothing above the ending?
 
-Date: 2026-12-18 | Owner: Claude for Jon | Status: running (runs 1 and 2 read, run 3 planned)
+Date: 2026-12-18 | Owner: Claude for Jon | Status: code fixes kept; note change waits on Jon (target met, leak rule hit in runs 1 and 2)
 
 ## Question
 Two questions in one paired run.
@@ -79,4 +79,10 @@ One room, fixed learner text. The run uses no room-lab store, so help notes acro
 - Pass for run 3: 10 of 10 replies to the wrong answer show feedback in words and no See it card; the grade is still recorded 10 of 10; target still 10 of 10. If the card shows again, stop and trace before any run 4.
 
 ## Result, run 3
-Fill after the run.
+- Workflow run id: 50245048584 (candidate `53a13c9`, no base side, claude-sonnet-5-5, 5 runs a scenario, 10 chats).
+- Fault 3 is fixed: 10 of 10 replies to a wrong later-check answer show feedback in words, 0 See it cards. One reply marked itself a full answer and still showed (the fix at work).
+- Grade recorded 10 of 10 (`judge:` lines), `later-check-graded-once` 5 of 5, target 10 of 10 (no tutor question above the ending).
+- No leaked note in 20 turns (10 after-test "own question" turns: 0 duplicate-mark slips). Over the three runs the slip is 2 of 30 on the candidate, 0 of 10 on the base.
+- Still seen: 1 of 5 "what is the right answer?" turns got only a practice card (`question-answered` 4 of 5; known since run 50204964550). `one-question` 3 misses are quoted rhetorical questions inside an explanation, not second questions. `due-answer-feedback` 1 miss is wording the check does not know ("This answer swaps the two").
+- Decision: the two code fixes are kept (each has a failing test and a clean real-tutor run). The note change met its target in every run (0 of 20 on base, 50 of 50 on candidate) and hit the "no leak" rule in runs 1 and 2, so by the letter it is dropped; I recommend keeping it. Jon decides on the merge card.
+- Not shown by any of this: learning. One room, fixed learner text, no room-lab store in the eval.
