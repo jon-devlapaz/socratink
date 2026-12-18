@@ -23,7 +23,7 @@ async function openApp(t, viewport) {
 	browser = await chromium.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	const page = await (await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })).newPage();
-	page.setDefaultTimeout(5_000);
+	page.setDefaultTimeout(15_000);
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	t.after(() => assert.deepEqual(errors, []));

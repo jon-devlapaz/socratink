@@ -93,7 +93,7 @@ for (const [mode, description] of [
 			return route.fulfill({ json: snapshot });
 		});
 		const page = await context.newPage();
-		page.setDefaultTimeout(5_000);
+		page.setDefaultTimeout(15_000);
 		const errors = [];
 		page.on('pageerror', (error) => errors.push(error.message));
 		await page.goto(origin);

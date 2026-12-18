@@ -85,7 +85,7 @@ async function openApp(t, viewport, history, hold, streamed) {
 		return route.fulfill({ status: 200, contentType: 'text/event-stream', body: frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join('') });
 	});
 	const page = await context.newPage();
-	page.setDefaultTimeout(5_000);
+	page.setDefaultTimeout(15_000);
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	t.after(() => assert.deepEqual(errors, []));

@@ -14,7 +14,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		const context = await browser.newContext({ reducedMotion: 'reduce' });
 		await context.tracing.start({ screenshots: true, snapshots: true });
 		const page = await context.newPage();
-		page.setDefaultTimeout(5_000);
+		page.setDefaultTimeout(15_000);
 		const errors = [];
 		page.on('pageerror', (error) => errors.push(error.message));
 		const fixture = createServices(origin, session);

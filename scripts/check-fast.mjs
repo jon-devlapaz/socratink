@@ -4,7 +4,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-/** Three at a time passed 3 of 3 full runs on a 4-core machine. The browser tests have 5-second waits, so do not raise this without that proof. */
+/** Three at a time passed 3 of 3 full runs on a 4-core machine. Browser tests wait up to 15 seconds for an element: at 5
+ * seconds a WebKit tap in test:composer timed out once on a CI gate runner with two other browser stages beside it
+ * (PR 583, 2026-12-18). Do not raise this without the same proof. */
 export const WIDTH = 3;
 
 export function plan(checkScript) {

@@ -101,7 +101,7 @@ async function lab(t, { width, height, colorScheme }, session) {
 		return route.continue();
 	});
 	const page = await context.newPage();
-	page.setDefaultTimeout(5000);
+	page.setDefaultTimeout(15_000);
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	t.after(() => assert.deepEqual(errors, []));
