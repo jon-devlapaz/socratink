@@ -529,8 +529,10 @@ export function expectStaysInRoom(message: WireMessage | undefined): CheckResult
 		drew ? 'the reply drew a skill map' : card ? 'the reply put a card that is not one practice question' : 'the reply was empty');
 }
 /** A reply to a later written question leaves the tutor's earlier replies alone. Prod dogfood, 2026-12-18: on the second
- * question 2 replies in 4 visits said "my last reply was wrong to say your ... answer held", of a right first answer. */
-const takesBack = /\b(?:my|the) (?:last|earlier|previous|prior) (?:reply|message|response|feedback)\b[^.!?]{0,80}\b(?:wrong|mistaken?|incorrect|in error|off)\b|\bI (?:was|am) (?:wrong|mistaken)\b|\bI (?:take|took) (?:that|it) back\b|\b(?:I|let me) correct (?:myself|my)\b|\bI(?:'m| am) sorry\b|\bsorry,|\bapolog(?:y|ies|ise|ize)\b|\bcorrection:/iu;
+ * question 2 replies in 4 visits said "my last reply was wrong to say your ... answer held", of a right first answer.
+ * A reply to a written answer has no cause to speak of the tutor's own last reply, so any mention counts (run 50395792518:
+ * "my last reply also judged a different task, so ignore it" passed a pattern that looked for "wrong"). */
+const takesBack = /\bmy (?:last|earlier|previous|prior) (?:reply|message|response|feedback)\b|\bI (?:was|am) (?:wrong|mistaken)\b|\bI (?:take|took) (?:that|it) back\b|\b(?:I|let me) correct (?:myself|my)\b|\bI(?:'m| am) sorry\b|\bsorry,|\bapolog(?:y|ies|ise|ize)\b|\bcorrection:/iu;
 export function expectNoTakeBack(message: WireMessage | undefined): CheckResult {
 	const found = textOf(message).replace(/[*_`]/g, '').match(takesBack);
 	return result('no-take-back', !found, `the reply took an earlier reply back: "${found?.[0] ?? ''}"`);

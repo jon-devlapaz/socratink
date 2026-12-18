@@ -11,6 +11,11 @@ test('no-take-back fails on the two replies from the prod dogfood and passes pla
 		'No, that doesn\'t hold for counting. Also, my last reply was wrong to say your string-reversal answer held, because it answered a different question than this one.',
 		'My last reply was wrong to accept "the empty list, it returns 0". That answer is about a different problem and doesn\'t fit this question.',
 		'Sorry, that bookkeeping note ran twice.',
+		// Eval run 50395792518, main: six take-backs the first pattern missed.
+		'Not yet. My last reply also judged a different task (reversing a string), so ignore it for this question.',
+		'That doesn\'t hold yet. My last reply was about reversing a string, which is a different problem from counting.',
+		'My last reply also judged an answer about reversing a string, which doesn\'t fit this question, so please disregard it.',
+		'My last reply also judged your reverse example, which answered a different task from this question.',
 	];
 	for (const text of tookBack) assert.equal(expectNoTakeBack(reply(text)).status, 'fail', text);
 	const plain = [

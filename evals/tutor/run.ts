@@ -1,7 +1,6 @@
 // Runs scripted conversations through the real durable engine, tools, hooks and consent
 // projection, then checks what the learner saw. The model is whatever `resolveModel`
 // returns: a fake server in tests, the operator model when live.
-import { setNoteArm } from '../../src/learning/note-arm.ts';
 import { routeStopReason } from './credential.ts';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -144,8 +143,6 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 				try {
 					// A seeded scenario gets its own learner, so each run starts on a fresh copy of the course map.
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
-					// Experiment arms (src/learning/note-arm.ts): every scenario starts on the app's own request; a replay's setup picks its arm.
-					setNoteArm('base');
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
 					outcome = await runScenario(scenario.setup && mapEngine ? mapEngine : engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
 						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`));

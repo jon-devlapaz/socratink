@@ -3,7 +3,6 @@ import { contentText, type Message, type UserMessage } from '@earendil-works/pi-
 import type { Cursor, EntryId, EntryRecord, HookApi } from '@earendil-works/pi-durable';
 import { questionnaireAnswerPrefix, type QuestionnaireHelp } from '../../questionnaire.ts';
 import { mapUseNote } from '../../learning/map-use.ts';
-import { noteArm } from '../../learning/note-arm.ts';
 import { earlierQuestion, stepNote } from '../../learning/step.ts';
 import { inputKind, type InputData } from './contract.ts';
 
@@ -65,7 +64,7 @@ export function createCardHelpContext() {
 				if (earlier.help && cards.has(key)) notes.push(`Earlier user message ${position}: the learner pressed ${buttons[earlier.help]}.`);
 				// The written questions of a room show outside the tutor's messages, and a turn's note is not kept: this pairs
 				// each earlier message with its question again, so no later reply judges it against the current one.
-				if (earlier.question && noteArm() === 'pairing') notes.push(`Earlier user message ${position} ${earlier.question}`);
+				if (earlier.question) notes.push(`Earlier user message ${position} ${earlier.question}`);
 			}
 		}
 		const help = (input.data as InputData).cardHelp;
@@ -76,18 +75,9 @@ export function createCardHelpContext() {
 		if (step) notes.push(stepNote(step));
 		const use = (input.data as InputData).use;
 		if (use) notes.push(mapUseNote(use));
-		// Arm `inline`: the pairing sits on the earlier message itself, where the learner saw the question, not in a note.
-		const inline = new Map<UserMessage, string>();
-		if (noteArm() === 'inline') for (const user of prior) {
-			const key = messageKey(user);
-			const question = positions.get(key) ? cached?.earlier.get(key)?.question : undefined;
-			if (question) inline.set(user, `[Socratink note, not the learner's words: this message ${question}]\n${contentText(user.content, '')}`);
-		}
-		if (!notes.length && !inline.size) return;
-		const paired = messages.map((message) => message.role === 'user' && inline.has(message) ? { ...message, content: inline.get(message)! } : message);
-		if (!notes.length) return { messages: paired };
-		const position = paired[0]?.role === 'system' ? 1 : 0;
+		if (!notes.length) return;
+		const position = messages[0]?.role === 'system' ? 1 : 0;
 		const note: Message = { role: 'system', content: notes.join('\n'), timestamp: current?.timestamp ?? Date.now() };
-		return { messages: [...paired.slice(0, position), note, ...paired.slice(position)] };
+		return { messages: [...messages.slice(0, position), note, ...messages.slice(position)] };
 	};
 }

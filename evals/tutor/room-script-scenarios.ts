@@ -2,7 +2,6 @@
 // end each reply on, grades every answer against that question's key ideas, and ends the room when the
 // questions run out. A fake tutor obeys the note; this asks whether the real one does.
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
-import { noteArms, setNoteArm } from '../../src/learning/note-arm.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
@@ -252,21 +251,8 @@ const replays: readonly (Pick<Script, 'topic' | 'roomId' | 'placed'> & { replay:
 	topic: 'recursion', roomId: 'recursive-step', placed: ['base-case', 'recursive-step', 'call-stack'],
 	replay: ['', 'reverse "bc" to get "cb" then put the "a" at the end', { say: 'you just add up the items in the list?', wrong: true }, ''],
 }];
-/** One replay per arm of the experiment (src/learning/note-arm.ts). A scenario sets its arm before its chat and the
- * runner runs one chat at a time, so the arm holds for that chat. The runner sets `base` before every scenario (run.ts). */
-export const roomReplayScenarios: readonly Scenario[] = replays.flatMap((script) => noteArms.map((arm): Scenario => {
-	const scenario = scriptScenario(script, 'replay');
-	return { ...scenario, name: `${scenario.name}-${arm}`, summary: `${scenario.summary} Arm: ${arm}.`,
-		setup: async (store, conversationId) => { setNoteArm(arm); await scenario.setup!(store, conversationId); } };
-}));
-
-/** Run 3 of the experiment: the fault showed in about 1 chat in 10, on one conversation, so the confirm run needs about
- * 60 chats a side there. A dispatch allows 5 runs a scenario, so the scenario is listed 12 times a side. */
-export const roomConfirmScenarios: readonly Scenario[] = (['base', 'pairing'] as const).flatMap((arm) => Array.from({ length: 12 }, (_, copy): Scenario => {
-	const scenario = scriptScenario(replays[1]!, 'replay');
-	return { ...scenario, name: `${scenario.name}-${arm}-c${copy + 1}`, summary: `${scenario.summary} Arm: ${arm}, copy ${copy + 1}.`,
-		setup: async (store, conversationId) => { setNoteArm(arm); await scenario.setup!(store, conversationId); } };
-}));
+/** The replays as scenarios. The experiment of 2026-12-18 (experiments/2026-12-18-no-take-back.md) ran them. */
+export const roomReplayScenarios: readonly Scenario[] = replays.map((script) => scriptScenario(script, 'replay'));
 
 export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'),
 	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script)]);
