@@ -10,8 +10,9 @@ import { ActiveTurn, RoomCheck } from '../src/ui/turn-view.tsx';
 // the learner should come back. Under the ending, one line names the room's own check time; a guest is told the map
 // lives only in this browser session until they sign in.
 const item = { role: 'Assistant', text: 'Yes, that holds.\n\nThat was the last written question.', submissionId: 's1' };
-function render(check, roomDone = true) {
-	const turn = createElement(ActiveTurn, { item, roomDone, onQuestionnaireSubmit() {} });
+function render(check, roomDone = true, ...room) {
+	room = room.length ? room[0] : 'Recursive step';
+	const turn = createElement(ActiveTurn, { item, roomDone, room, onQuestionnaireSubmit() {} });
 	const html = renderToStaticMarkup(createElement(OpenSkillMap.Provider, { value: () => {} },
 		createElement(RoomCheck.Provider, { value: check }, turn)));
 	return new JSDOM(`<body>${html}</body>`).window.document;
@@ -39,6 +40,13 @@ test('no schedule, a check already due, or a reply that did not end the room: no
 	assert.equal(render({ title: 'Recursive step', at, guest: false }, false).querySelector('.turn-room-check'), null);
 });
 
+// Audit thread, 2026-12-18: the map's "here" room can be another room than the one this conversation is on (a graded
+// free-tutor answer can move it). The line names only the room that just ended, never another room's time.
+test('the line shows only when the map\'s room is the room this conversation ended', () => {
+	assert.equal(render({ title: 'Recursive step', at, guest: false }, true, 'Base case').querySelector('.turn-room-check'), null);
+	assert.equal(render({ title: 'Recursive step', at, guest: false }, true, undefined).querySelector('.turn-room-check'), null);
+});
+
 // Audit thread, 2026-12-18: the ending lands before its answer is graded, so the map still holds the old check time.
 // On a live reply the line waits until the room's latest answer changes, then shows the new time.
 test('on a live ending, the line waits for the answer\'s grade and then shows the new time', async () => {
@@ -51,7 +59,7 @@ test('on a live ending, the line waits for the answer\'s grade and then shows th
 		const { createRoot } = await import('react-dom/client');
 		const root = createRoot(dom.window.document.getElementById('root'));
 		const view = (check) => createElement(OpenSkillMap.Provider, { value: () => {} },
-			createElement(RoomCheck.Provider, { value: check }, createElement(ActiveTurn, { item, roomDone: true, dealt: true, onQuestionnaireSubmit() {} })));
+			createElement(RoomCheck.Provider, { value: check }, createElement(ActiveTurn, { item, roomDone: true, room: 'Base case', dealt: true, onQuestionnaireSubmit() {} })));
 		const old = { title: 'Base case', at, guest: false, lastTried: '2026-12-18T06:00:00.000Z' };
 		await act(async () => root.render(view(old)));
 		assert.equal(dom.window.document.querySelector('.turn-room-check'), null, 'the old time is not shown');

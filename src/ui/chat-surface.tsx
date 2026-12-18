@@ -319,6 +319,7 @@ export function mountChatSurface(options: Readonly<{
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
 					roomDone={last && ended}
+					room={room?.roomTitle}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;

@@ -77,16 +77,18 @@ type ActiveTurnProps = {
 	onHint?: () => void;
 	/** This reply ended a room (roomEnded): it offers the map, where the learner picks what comes next. */
 	roomDone?: boolean;
+	/** The room this conversation is on. The map's "here" room can differ (a graded free-tutor answer can move it). */
+	room?: string;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, room }: ActiveTurnProps) {
 	const openMap = useContext(OpenSkillMap);
 	const roomCheck = useContext(RoomCheck);
 	// A live reply lands before its answer is graded, so the map still holds the time the answer before it set. Keep the
 	// line back until the room's latest answer changes; never show a time the answer just moved (audit thread, 2026-12-18).
 	const [triedWhenLanded] = useState(() => dealt ? roomCheck?.lastTried ?? '' : undefined);
 	const graded = triedWhenLanded === undefined || (roomCheck?.lastTried ?? '') !== triedWhenLanded;
-	const checkAt = roomDone && roomCheck && graded && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
+	const checkAt = roomDone && roomCheck && roomCheck.title === room && graded && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
