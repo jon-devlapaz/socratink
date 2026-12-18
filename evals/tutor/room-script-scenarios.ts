@@ -2,6 +2,7 @@
 // end each reply on, grades every answer against that question's key ideas, and ends the room when the
 // questions run out. A fake tutor obeys the note; this asks whether the real one does.
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
+import { noteArms, setNoteArm } from '../../src/learning/note-arm.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
@@ -251,7 +252,13 @@ const replays: readonly (Pick<Script, 'topic' | 'roomId' | 'placed'> & { replay:
 	topic: 'recursion', roomId: 'recursive-step', placed: ['base-case', 'recursive-step', 'call-stack'],
 	replay: ['', 'reverse "bc" to get "cb" then put the "a" at the end', { say: 'you just add up the items in the list?', wrong: true }, ''],
 }];
-export const roomReplayScenarios: readonly Scenario[] = replays.map((script) => scriptScenario(script, 'replay'));
+/** One replay per arm of the experiment (src/learning/note-arm.ts). A scenario sets its arm before its chat and the
+ * runner runs one chat at a time, so the arm holds for that chat. The runner sets `base` before every scenario (run.ts). */
+export const roomReplayScenarios: readonly Scenario[] = replays.flatMap((script) => noteArms.map((arm): Scenario => {
+	const scenario = scriptScenario(script, 'replay');
+	return { ...scenario, name: `${scenario.name}-${arm}`, summary: `${scenario.summary} Arm: ${arm}.`,
+		setup: async (store, conversationId) => { setNoteArm(arm); await scenario.setup!(store, conversationId); } };
+}));
 
 export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'),
 	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script)]);

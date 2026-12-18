@@ -48,12 +48,31 @@ Not measured by this check before. Prod showed 2 of 4 visits. The run measures t
 - What the run does show: the pairing did no harm to verdicts, endings or grades in 20 chats.
 - Why the base may not show the fault here (a guess, not tested): the scripted answers are full sentences that name their subject. The two prod answers that were taken back were short ("the empty list, it returns 0"), and the prod visits followed other visits by the same learner. Next step, with Jon's word: scenarios that replay the two reported prod conversations word for word, then one more paired run.
 
-## Run 2: replay of the two prod conversations (planned, written before the run)
-- Why: run 1 could not decide, because the base never took a reply back on the scripted answers.
-- Scenarios: `room-replay-base-case` and `room-replay-recursive-step` (`evals/tutor/room-script-scenarios.ts`). Each sends the learner's own words from the prod visit that showed the fault, to the same two written questions, after the same placement. 5 runs each a side, 10 chats a side, one paired dispatch.
-- Base: the commit "Eval base for run 2" on this branch (replays and the check, pairing taken out). Candidate: the commit after it, which puts the pairing back. Same tutor, claude-sonnet-5-5.
-- Measure: take-back chats, by `no-take-back` and by hand-read of every reply after the first. The hand-read decides.
-- Not guards in these two scenarios: the verdict and grade checks. The replayed answers are short and one is half right, so their labels are a guess; I read those replies by hand and report them.
-- Keep rule: keep if the base shows 3 or more take-back chats of 10 and the candidate shows 1 or fewer. If the base shows 2 or fewer, the fault is still not reproduced: stop spending on runs, and take it to Jon with the transcripts. Drop if the candidate shows a leak, a failed turn, or a wrong verdict the base does not.
-- The difference from prod that a replay cannot copy: the prod learner had other visits before these two. If run 2 also shows nothing, that is the next lead.
+## Run 2: five causes, one run, on the two real prod conversations (planned, written before the run)
+Jon, 2026-12-18 21:09Z: "Can you spin up 5 diffeeent hypothesis and eval to find the fix? Research how to do this best".
+
+Method (from debugging guides and the eval statistics papers, links below): reproduce the fault first on a fixed, known-failing input; then change one thing per arm and run every arm on that same input; with small counts, report counts and read every transcript, and do not trust a small gap.
+
+- Input: `room-replay-base-case` and `room-replay-recursive-step` (`evals/tutor/room-script-scenarios.ts`): the learner's own words from the two prod visits that showed the fault, to the same written questions, after the same placement.
+- Arms (`src/learning/note-arm.ts`, experiment only; the app never sets one, so prod behaviour is `base`):
+
+| Arm | Cause it tests | The one change in the tutor's request |
+|---|---|---|
+| `base` | none: does the fault show at all? | main as it is |
+| `pairing` | the earlier question is missing from the request | a note line: "Earlier user message 1 was the learner's answer to this written question: ..." |
+| `inline` | the pairing must sit beside the answer, not in a far note | the same words, put on the earlier learner message itself |
+| `key` | the answer key invites a second look at earlier answers | the key says it judges the latest message only |
+| `phrase` | "showed this written question under your last reply" reads as "your last reply was about this question" | the note says the last reply answered an earlier question, and a new one was shown after it |
+| `ban` | no cause: an instruction alone is enough | "Any earlier reply of yours ... stands: do not take it back or apologise for it" |
+
+- Size: 12 scenarios (2 conversations x 6 arms) x 5 runs = 60 chats, 10 a arm, one dispatch, candidate only (the base is an arm), tutor claude-sonnet-5-5.
+- Measure: take-back chats of 10 per arm, by `no-take-back` and by hand-read of every reply after the first. The hand-read decides. I also read every verdict on the current answer.
+- Not guards here: the verdict and grade checks on the replayed answers. They are short and one is half right, so their labels are a guess.
+- Keep rule:
+  - If `base` shows 2 or fewer take-back chats of 10: the fault is not reproduced. No arm is judged. Stop spending on runs and take the next lead (the prod learner had other visits before these two) to Jon.
+  - If `base` shows 3 or more: an arm passes with 1 or fewer take-back chats, no wrong verdict that `base` does not have, no leak and no failed turn.
+  - Among arms that pass, take the first in this order: `pairing`, `inline`, `phrase`, `key`, `ban`. Arms that give the tutor a missing fact come before arms that only instruct it. A gap of 1 or 2 chats between passing arms is noise at 10 a arm, so the order decides, not the count.
+  - If no arm passes, none is kept; report which came closest and stop.
+- After the run: the experiment switch (`note-arm.ts` and its readers) is removed. The winning arm is written in plainly with its failing test, as its own change, and the dogfood thread reruns the two prod visits after it is live.
 - Hard stop at: this one dispatch.
+- Sources for the method: https://arxiv.org/abs/2411.00640 (paired comparison on the same questions), https://arxiv.org/abs/2503.01747 (no normal-curve intervals on small evals), https://tianpan.co/blog/2026-04-15-debugging-llm-failures-field-guide and https://latitude.so/blog/debugging-llm-failures-step-by-step-process (start from a reproducible failing case, change one part at a time).

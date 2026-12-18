@@ -1,4 +1,5 @@
 import { steeringPrefix } from '../config/chat-message.ts';
+import { noteArm } from './note-arm.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
 import { laterHelpLine, practiceLabel, roomDoneLine } from './learner-text.ts';
@@ -234,7 +235,9 @@ export function nextStep(state: StepState, input: StepInput): Recheck | undefine
 // A tutor that did the sum itself told a right "9 out of 108" it was wrong, quoting numbers the
 // learner never wrote (first-visit walk, 2026-12-09). The fixed key ideas are the answer key.
 function answerKey(keyIdeas: readonly string[]): string {
-	return `A right answer holds these key ideas: ${keyIdeas.map((idea) => `"${idea}"`).join('; ')}. `
+	// Arm `key`: the key judges the latest message only (cause tried: the key invites a second look at earlier answers).
+	const scope = noteArm() === 'key' ? 'These key ideas belong to this written question only: judge the learner\'s latest message against them, and no earlier message. ' : '';
+	return `${scope}A right answer holds these key ideas: ${keyIdeas.map((idea) => `"${idea}"`).join('; ')}. `
 		+ 'Before you call any part of their answer wrong, work through their own numbers and words, step by step, against these key ideas, and quote only what they wrote. '
 		+ 'An answer that reaches the same result in other words, another form (a fraction, a count or a percentage) or rounder figures is right: say so plainly. ';
 }
@@ -331,8 +334,14 @@ export function stepNote(step: Step): string {
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	if (step.kind === 'room-next') {
-		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `
-			+ 'The learner\'s message is their answer to it, unless it plainly asks something else. '
+		// Arm `phrase`: "under your last reply" may read as "your last reply was about this question".
+		const shown = noteArm() === 'phrase'
+			? `Socratink step: in the room "${step.roomTitle}", your last reply answered an earlier written question. After it, Socratink showed the learner a new written question: "${step.open.question}" `
+			: `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `;
+		// Arm `ban`: an instruction alone, with no new fact.
+		const ban = noteArm() === 'ban' ? 'Any earlier reply of yours in this room answered another written question, which Socratink showed outside your messages. It stands: do not take it back or apologise for it. ' : '';
+		return shown
+			+ 'The learner\'s message is their answer to it, unless it plainly asks something else. ' + ban
 			+ answerKey(step.open.keyIdeas)
 			+ 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. '
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
