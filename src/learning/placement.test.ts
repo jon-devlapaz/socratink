@@ -110,7 +110,11 @@ test('the headline says the result in plain words, and names the start room and 
 	assert.equal(placementHeadline(titles, ['partly', 'partly', 'new']), 'Base case and Recursive step are partly there.');
 	assert.equal(placementHeadline(titles, ['solid', 'unchecked', 'solid']), 'Base case and Call stack look solid. Recursive step is not checked yet.');
 	assert.equal(placementHeadline(titles, ['new', 'new', 'new']), 'All of this is new to you. Good place to start.');
-	assert.equal(placementHeadline(titles, ['new', 'new', 'unchecked']), 'Socratink could not check your answers. Start at the beginning.');
+	// One failed check among new answers names that room only (prod walk, 2026-12-18): "could not check your
+	// answers" read as if every answer had failed.
+	assert.equal(placementHeadline(titles, ['new', 'new', 'unchecked']), 'Base case and Recursive step are new to you. Socratink could not check Call stack.');
+	assert.equal(placementHeadline(titles, ['unchecked', 'new', 'new']), 'Socratink could not check Base case. Recursive step and Call stack are new to you.');
+	assert.equal(placementHeadline(titles, ['new', 'unchecked', 'unchecked']), 'Base case is new to you. Socratink could not check Recursive step and Call stack.');
 	assert.equal(placementHeadline(titles, ['unchecked', 'unchecked', 'unchecked']), 'Socratink could not check your answers. Start at the beginning.');
 	assert.equal(placementHeadline(titles, []), 'Start at the beginning.');
 });
