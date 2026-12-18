@@ -73,3 +73,31 @@ test('on a live ending, the line waits for the answer\'s grade and then shows th
 		}
 	}
 });
+
+// Practice rule 2 (PR 587): a practice answer stores no check, so the room's latest answer never changes and the line
+// would wait forever. A visit the server stored as practice (PR 588) shows the stored time at once: it cannot move.
+test('on a practice visit the line shows the stored time at once, because practice does not move it', async () => {
+	const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', { pretendToBeVisual: true });
+	const globals = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
+	const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+	for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+	try {
+		const { act } = await import('react');
+		const { createRoot } = await import('react-dom/client');
+		const root = createRoot(dom.window.document.getElementById('root'));
+		const check = { title: 'Base case', at, guest: false, lastTried: '2026-12-18T06:00:00.000Z' };
+		const view = (practice) => createElement(OpenSkillMap.Provider, { value: () => {} },
+			createElement(RoomCheck.Provider, { value: check }, createElement(ActiveTurn, { item, roomDone: true, room: 'Base case', practice, dealt: true, onQuestionnaireSubmit() {} })));
+		await act(async () => root.render(view(true)));
+		assert.ok(dom.window.document.querySelector('.turn-room-check'), 'practice: the stored time shows');
+		await act(async () => root.unmount());
+		const study = createRoot(dom.window.document.getElementById('root'));
+		await act(async () => study.render(view(false)));
+		assert.equal(dom.window.document.querySelector('.turn-room-check'), null, 'study: still waits for the grade');
+		await act(async () => study.unmount());
+	} finally {
+		for (const [key, descriptor] of Object.entries(saved)) {
+			if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+		}
+	}
+});

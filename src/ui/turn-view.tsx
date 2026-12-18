@@ -80,19 +80,21 @@ type ActiveTurnProps = {
 	roomDone?: boolean;
 	/** The room this conversation is on. The map's "here" room can differ (a graded free-tutor answer can move it). */
 	room?: string;
+	/** The server stored this visit as practice (PR 588): its answers store no check, so the room's time cannot move. */
+	practice?: boolean;
 	/** On a learner turn: the reply to it, whose quotes of the learner's words are inked in the answer. */
 	inkFrom?: string;
 	/** That reply just landed live, so its ink is drawn now (ink-marks.css). */
 	inkDrawn?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, room, inkFrom, inkDrawn }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, room, practice, inkFrom, inkDrawn }: ActiveTurnProps) {
 	const openMap = useContext(OpenSkillMap);
 	const roomCheck = useContext(RoomCheck);
 	// A live reply lands before its answer is graded, so the map still holds the time the answer before it set. Keep the
 	// line back until the room's latest answer changes; never show a time the answer just moved (audit thread, 2026-12-18).
 	const [triedWhenLanded] = useState(() => dealt ? roomCheck?.lastTried ?? '' : undefined);
-	const graded = triedWhenLanded === undefined || (roomCheck?.lastTried ?? '') !== triedWhenLanded;
+	const graded = practice || triedWhenLanded === undefined || (roomCheck?.lastTried ?? '') !== triedWhenLanded;
 	const checkAt = roomDone && roomCheck && roomCheck.title === room && graded && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;

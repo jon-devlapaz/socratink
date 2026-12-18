@@ -323,6 +323,7 @@ export function mountChatSurface(options: Readonly<{
 					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
 					roomDone={last && ended}
 					room={room?.roomTitle}
+					practice={loaded?.mode === 'practice'}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;
