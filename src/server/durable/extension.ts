@@ -10,6 +10,7 @@ import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
 import { revealToolName } from '../../reveal.ts';
+import { writtenEnding } from '../../learning/step.ts';
 import { executeLearningTool as executeTool, learningToolDefinitions as toolDefinitions } from '../../learning/tools.ts';
 import { repeatedCardToolResult } from './card-hint.ts';
 import { createCardHelpContext } from './card-help-context.ts';
@@ -76,7 +77,15 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					// Pi requires every call of a mixed tool round to request termination, including a reveal beside it.
 					const correctedReveal = calls.every((round) => round.name === revealToolName)
 						&& corrections(earlier).some((body) => revealBodies.includes(body));
-					const terminate = hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal;
+					// In a room, code shows what comes next under the reply (step.ts, writtenEnding). A reply that has its words
+					// and its mark is finished: asked to go on, the tutor marked again or wrote about the tool call
+					// (runs 50239509575, 50243274229 and 50404887629).
+					const markedRoomReply = writtenEnding(input?.step) !== undefined && !result.isError && calls.length > 0
+						&& calls.every((round) => round.name === revealToolName)
+						// A correction round is still owed its reply (a mark written as text, then called: the words come after).
+						&& corrections(earlier).length === 0
+						&& entries.some((entry) => entry.kind === 'pi.assistant' && entry.model?.some((message) => message.role === 'assistant' && messageText(message).trim() !== ''));
+					const terminate = hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal || markedRoomReply;
 					const help = input?.cardHelp && hasQuestion && call.name === 'present_question' && !result.isError
 						&& !revealed(earlier) && !calls.some((round) => round.name === revealToolName)
 						? cardHelpReveal(input.cardHelp.kind, input.cardHelp.target) : undefined;
