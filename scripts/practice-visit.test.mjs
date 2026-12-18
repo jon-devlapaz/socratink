@@ -10,6 +10,8 @@ import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
+import { Hono } from 'hono';
+import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { conversationOpening } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -182,4 +184,39 @@ test('the opening the page reads says what the visit is, and says nothing for a 
 	} finally {
 		await store.close();
 	}
+});
+
+// Home's "Practice now" asks to go back to the room's open conversation. A first sitting left open on a written
+// question is a study visit: its answers are stored. Going back to it under "Practice won't move your check" would
+// break that promise, so practice starts its own visit. An open practice visit is the one to go back to.
+test('Practice now never goes back into a visit whose answers count', async (t) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	t.after(() => store.close());
+	await store.saveMap(home, curated.map);
+	const histories = new Map();
+	const snapshot = async (id) => histories.get(id) ?? { revision: 0, messages: [], submissions: [] };
+	const app = new Hono();
+	mountSkillMapRoute(app, store, undefined, undefined, { snapshot });
+	const link = async (id) => {
+		const response = await app.request(`/${encodeURIComponent(id)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ from: home, roomId, resume: true }) });
+		assert.equal(response.status, 200);
+		return response.json();
+	};
+	const [q1, q2, q3] = curated.checks.get(roomId);
+	const asked = (question, next) => ({ kind: 'room-next', roomTitle: 'room', open: { question: question.prompt, keyIdeas: question.keyIdeas },
+		next: { question: next.prompt, keyIdeas: next.keyIdeas } });
+	const study = `${owner}:study`;
+	assert.deepEqual(await link(study), { linked: true, opening: true });
+	assert.equal(await store.linkMode(study, [owner]), 'study');
+	// The learner answered the first question an hour ago and left: the second waits, and the room has a check tomorrow.
+	const hourAgo = new Date(Date.now() - 3_600_000);
+	histories.set(study, { revision: 1, messages: [], submissions: [{ id: 'first', text: said, outcome: 'completed', step: asked(q1, q2) }] });
+	assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: study, snapshot: { ...snapshot, submissions: [{ id: 'first', text: said, outcome: 'completed' }], messages: [{ role: 'user', submissionId: 'first', text: said }] }, submissionId: 'first', now: hourAgo }), { grade: 'recorded' });
+	assert.ok(Date.parse((await roomOf(store)).nextCheckAt) > Date.now());
+	const practice = `${owner}:practice`;
+	assert.deepEqual(await link(practice), { linked: true, opening: true }, 'practice starts its own visit');
+	assert.equal(await store.linkMode(practice, [owner]), 'practice');
+	histories.set(practice, { revision: 1, messages: [], submissions: [{ id: 'p1', text: said, outcome: 'completed', step: asked(q2, q3) }] });
+	assert.deepEqual(await link(`${owner}:again`), { resume: practice, opening: true }, 'an open practice visit is the one to go back to');
 });

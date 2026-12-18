@@ -1,4 +1,4 @@
-import { openVisit } from './visit-mode.ts';
+import { openVisit, visitModeNow } from './visit-mode.ts';
 import { curatedAtHome, curatedForMap } from '../learning/curated-maps.ts';
 import type { Context, Hono } from 'hono';
 import { appConfig } from '../config/app.config.ts';
@@ -134,7 +134,11 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
 		const open = body?.resume === true && chat ? await openRoomConversation(store, chat.snapshot, owner, home, roomId, chat.now) : undefined;
-		if (open && open !== id) return c.json({ resume: open, opening: true });
+		// Go back only to a visit of the kind a new one would be. A first sitting left open stores its answers, so
+		// "Practice now" before the room's check starts a practice visit of its own (practice never moves the check).
+		// A visit stored before modes existed stored its answers too.
+		const sameKind = open && open !== id && (await store.linkMode(open, [owner]) ?? 'study') === await visitModeNow(store, owner, home, roomId, chat?.now?.());
+		if (open && sameKind) return c.json({ resume: open, opening: true });
 		// A conversation that has a map or a link of its own keeps it. The same link again is a success: a slow request
 		// can reach the server twice, and the second answer is the one the learner sees (Home desk on prod, 2026-12-14).
 		if (await store.latestMap(id, [owner])) return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
