@@ -90,6 +90,13 @@ describe('nextStep', () => {
 });
 
 describe('stepNote', () => {
+	it('tells the tutor that a written later check is one question, so it asks none of its own above the ending', () => {
+		const written = stepNote({ kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'When does it stop?', keyIdeas: ['at the base case'], later: 1 });
+		assert.match(written, /That was the one written question of this check\. Ask no new question\. Socratink ends the check under your reply/);
+		assert.doesNotMatch(written, /go on from there/);
+		// A room with no written question has no ending from code: the tutor carries on.
+		assert.match(stepNote({ kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'Can you name when it stops?' }), /go on from there in this room/);
+	});
 	it('names the idea, keeps the escape clause, and keeps itself out of the reply', () => {
 		const note = stepNote({ kind: 'recheck', teachSubmissionId: '2', turnsAgo: 4, target: 'why\nthe near side bulges' });
 		assert.match(note, /4 learner messages ago \("why the near side bulges"\)/);
@@ -105,6 +112,14 @@ describe('keepsRevealBack', () => {
 		assert.equal(keepsRevealBack(undefined), true);
 		assert.equal(keepsRevealBack({ kind: 'room-next', roomTitle: 'Tokens', open: { question: 'Why pieces?', keyIdeas: [] } }), true);
 		assert.equal(keepsRevealBack({ kind: 'room-over', roomTitle: 'Tokens' }), false);
+	});
+	// Real-tutor walk 50243274229: 2 of 10 wrong answers to a later check got only "I can show a full answer. See it / Try once
+	// more" above "That was the last written question". The one answer is in and the test is over: there is nothing to try.
+	it('shows the answer after the one answer to a written later check, and still keeps it back while that check is open', () => {
+		const due = { kind: 'due-check' as const, roomId: 'tokens', title: 'Tokens', question: 'Why pieces?', keyIdeas: ['a piece of text'], later: 0 };
+		assert.equal(keepsRevealBack(due), false);
+		assert.equal(keepsRevealBack({ kind: 'room-help', roomTitle: 'Tokens', open: { question: due.question, keyIdeas: due.keyIdeas }, due }), true);
+		assert.equal(keepsRevealBack({ kind: 'due-check', roomId: 'tokens', title: 'Tokens', question: 'Can you say why pieces?' }), true);
 	});
 });
 

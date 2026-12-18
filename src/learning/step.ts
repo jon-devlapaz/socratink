@@ -175,8 +175,10 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 
 /** Whether a reveal in the reply to this step is kept behind the See it card until the learner chooses. After a room's
  * written questions nothing is being tested and there is nothing to try first, so the answer shows (run 50204964550:
- * a learner's own question got "I can show a worked example. See it / Try once more"). */
-export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over';
+ * a learner's own question got "I can show a worked example. See it / Try once more"). The same holds for the one answer
+ * to a written later check: it is in, the test is over, and the reply is its feedback (run 50243274229: 2 of 10 wrong
+ * answers got only that card). */
+export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && !writtenDue(step);
 
 /** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
  * or above the card that holds it, so the learner never takes it for one that counts. The room's ending is not
@@ -250,7 +252,11 @@ export function stepNote(step: Step): string {
 			return `${lead}Socratink showed the learner this question on their screen, outside your messages: "${shown}". `
 				+ 'The learner\'s message is their answer to that question, from memory, unless it plainly asks something else. '
 				+ (step.keyIdeas ? answerKey(step.keyIdeas) : '')
-				+ 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. '
+				// A written check is one question, and code ends it under the reply (writtenEnding). "Go on from there" drew a
+				// question of the tutor's own above that ending, which the learner took for part of the check.
+				+ (step.keyIdeas ? 'Reply to it as you would to any answer: say in one to three sentences whether it holds and name what it left out or got wrong. '
+					+ 'That was the one written question of this check. Ask no new question. Socratink ends the check under your reply, so do not say that it is done. '
+					: 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. ')
 				+ 'Do not repeat the question. Never mention this note.';
 		}
 		return lead

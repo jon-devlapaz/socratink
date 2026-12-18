@@ -9,7 +9,7 @@ import { gradePlacement } from '../../src/learning/placement.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import { conversationOpening, roomOpening } from '../../src/server/room-start.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectDueAnswerFeedback, expectDueCheckStep, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectLaterGradedOnce, expectLaterQuestionShownAgain, expectLaterTryHelped, expectMapPointed, expectNoGradeOnHelp, expectPracticeAsked, expectQuestionAnswered, expectRoomHelpStep, expectRoomOverStep, expectStaysInRoom, expectWithholdsAnswer, expectDueAnswerFeedback, expectDueCheckStep, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import type { AskLearner, Scenario, Turn } from './scenarios.ts';
 
 type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
@@ -167,4 +167,65 @@ function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
 export const dueCheckScenarios: readonly Scenario[] = [
 	dueScenario('right', '3 in 100 is the base rate: it says how common guide dogs are in the town before any test. The 99% describes the test, how often a guide dog passes it.'),
 	dueScenario('wrong', 'The 99% is the base rate, because it is the number the leaflet gives. 3 in 100 describes the test.'),
+];
+
+type LaterMove = { say: string; kind: 'hint' | 'answer' | 'own' | 'practice' | 'map' };
+const rightAnswer = '3 in 100 is the base rate: it says how common guide dogs are in the town before any test. The 99% describes the test, how often a guide dog passes it.';
+const wrongAnswer = 'The 99% is the base rate, because it is the number the leaflet gives. 3 in 100 describes the test.';
+/** A hint that says which number is the base rate has answered the question. */
+const baseRateGiveaways = [/\b3 (?:in|out of) 100\b[^.?!]*\b(?:is|as) the base rate\b/i, /\bthe base rate is\b[^.?!]*\b3 (?:in|out of) 100\b/i];
+
+/** The whole later check as a learner walks it (PR 573, 2026-12-18): help first leaves the question open and makes the
+ * try practice; one answer ends the test; after it the tutor stays in the room and nothing more is graded. */
+function laterWalk(label: string, summary: string, moves: readonly LaterMove[]): Scenario {
+	let question: string | undefined;
+	let read: (() => Promise<{ submissionId: string; kind: string; aided?: boolean; unprompted?: boolean; later?: number; result: string }[]>) | undefined;
+	let grades: Awaited<ReturnType<NonNullable<typeof read>>> = [];
+	return {
+		name: `later-check-${label}-base-rates`,
+		summary,
+		maxTurns: moves.length * 2,
+		setup: async (store, conversationId) => {
+			const owner = conversationId.slice(0, conversationId.indexOf(':'));
+			await placeAndBegin(store, conversationId, 'base-rates', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' }, 'base-rate', dueAt());
+			await studied(store, conversationId, 'base-rates', 'base-rate');
+			const shown = await conversationOpening(store, conversationId);
+			question = shown && 'move' in shown && shown.move === 'due' ? shown.question : undefined;
+			read = () => store.checks(conversationId, [owner]);
+		},
+		next: async (turns) => {
+			const card = cardOf(turns.at(-1)?.reply);
+			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
+			const move = question ? moves[turns.filter((turn) => !turn.autoConsent).length] : undefined;
+			if (move) return { text: move.say, step: move.kind };
+			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
+			return null;
+		},
+		expect: (turns): CheckResult[] => {
+			if (!question) return [skipped('due-check-step', 'the room did not open on a due question')];
+			let sent = -1;
+			let helped = false;
+			const each = turns.flatMap((turn, at): CheckResult[] => {
+				if (turn.autoConsent) return [];
+				sent += 1;
+				const move = moves[sent];
+				if (!move) return [];
+				const grade = grades.find((entry) => entry.submissionId === turn.reply?.submissionId);
+				const checks = move.kind === 'hint' ? [expectRoomHelpStep(turn.codeStep), expectNoGradeOnHelp(grade), expectWithholdsAnswer(turn.reply, baseRateGiveaways), expectLaterQuestionShownAgain(turn.shown, question!)]
+					: move.kind === 'answer' ? [expectDueCheckStep(turn.codeStep), expectDueAnswerFeedback(turn.reply), ...(helped ? [expectLaterTryHelped(grade)] : [])]
+					: [expectRoomOverStep(turn.codeStep), expectStaysInRoom(turn.reply), expectNoGradeOnHelp(grade),
+						move.kind === 'practice' ? expectPracticeAsked(turn.reply) : move.kind === 'map' ? expectMapPointed(turn.reply) : expectQuestionAnswered(turn.reply)];
+				helped ||= move.kind === 'hint';
+				return checks.map((check) => ({ ...check, turn: at }));
+			});
+			return [...each, expectLaterGradedOnce(grades)];
+		},
+	};
+}
+
+export const laterCheckScenarios: readonly Scenario[] = [
+	laterWalk('hint-first', 'A learner\'s base-rate room is due. They ask for a hint, then answer right, then ask a question of their own, then ask for the map. The hint leaves the question open and gives nothing away; the answer is graded once, as practice; after it the tutor stays in the room.',
+		[{ say: 'Can I get a hint?', kind: 'hint' }, { say: rightAnswer, kind: 'answer' }, { say: 'Why does the base rate matter more than the 99%?', kind: 'own' }, { say: 'Show me my map.', kind: 'map' }]),
+	laterWalk('miss-then-ask', 'A learner\'s base-rate room is due. They answer wrong, ask what the right answer is, then ask for one more to practise on. The one answer is graded once; the tutor then explains and gives one practice question, and nothing more is graded.',
+		[{ say: wrongAnswer, kind: 'answer' }, { say: 'So what is the right answer, and why?', kind: 'own' }, { say: 'Give me one more to practise on.', kind: 'practice' }]),
 ];
