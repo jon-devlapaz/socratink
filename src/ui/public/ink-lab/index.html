@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handwriting libraries compared</title>
+<meta name="claude:search" content="Socratink handwriting libraries compared: Tegaki, Vara, svg-text-animate and Vivus drawing the same tutor margin note in paper style, light and dark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #fffcf0; --card: #fffcf0; --ink: #100f0f; --muted: #6f6e69; --rule: #e6e4d9;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --paper: #100f0f; --card: #1c1b1a; --ink: #cecdc3; --muted: #878580; --rule: #282726; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --paper: #100f0f; --card: #1c1b1a; --ink: #cecdc3; --muted: #878580; --rule: #282726; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font: 500 30px/1.2 Newsreader, Georgia, serif; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .lede { color: var(--muted); margin: 0 0 24px; max-width: 62ch; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+  button, .toggle { font: 500 13px/1 Inter, system-ui, sans-serif; color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 9px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover, .toggle:hover { border-color: var(--muted); }
+  button:focus-visible, .toggle:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .toggle input { margin: 0; accent-color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 22px 22px 18px; }
+  .card header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .card h2 { font: 500 20px/1.2 Newsreader, Georgia, serif; margin: 0; }
+  .card header button { padding: 6px 11px; font-size: 12px; }
+  .reply { font: 400 17px/1.55 Newsreader, Georgia, serif; margin: 0 0 6px; }
+  .note { min-height: 70px; display: flex; align-items: center; color: var(--ink); }
+  .note svg { max-width: 100%; height: auto; overflow: visible; }
+  .note .tegaki { font-size: 40px; line-height: 1.2; color: var(--ink); width: 100%; }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; }
+  .verdict { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin-top: 32px; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 500; color: var(--muted); }
+  .wrap { overflow-x: auto; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Four ways to write a margin note</h1>
+  <p class="lede">Each card writes the same tutor note in Socratink's paper and ink. The fonts match where the library allows it: Tegaki, svg-text-animate and Vivus use Caveat; Vara needs its own stroke font, so it uses Satisfy.</p>
+  <div class="bar" role="group" aria-label="Page controls">
+    <button type="button" data-theme-btn="light">Light</button>
+    <button type="button" data-theme-btn="dark">Dark</button>
+    <button type="button" data-theme-btn="">System</button>
+    <label class="toggle"><input type="checkbox" id="reduce"> Reduce motion</label>
+    <button type="button" id="replay-all">Replay all</button>
+  </div>
+
+  <div class="grid">
+    <section class="card" id="c-tegaki">
+      <header><h2>Tegaki</h2><button type="button" data-replay="tegaki">Replay</button></header>
+      <p class="reply">You said it "keeps calling itself forever". What stops it?</p>
+      <div class="note" id="n-tegaki" aria-label="Check the base case first."></div>
+      <dl class="facts">
+        <dt>Stroke</dt><dd>Single line with pen pressure, from real font glyphs</dd>
+        <dt>Weight</dt><dd id="w-tegaki">about 88 KB gzip code, plus 78 KB font data</dd>
+        <dt>Reduced motion</dt><dd>Built in (follows the system setting)</dd>
+        <dt>React</dt><dd>Ships its own React component</dd>
+        <dt>License</dt><dd>MIT, version 1.1.0, new in 2026</dd>
+      </dl>
+    </section>
+
+    <section class="card" id="c-vara">
+      <header><h2>Vara</h2><button type="button" data-replay="vara">Replay</button></header>
+      <p class="reply">You said it "keeps calling itself forever". What stops it?</p>
+      <div class="note" id="n-vara" aria-label="Check the base case first."></div>
+      <dl class="facts">
+        <dt>Stroke</dt><dd>Single line, hand-traced fonts only (5 fonts)</dd>
+        <dt>Weight</dt><dd>about 4 KB gzip code, plus 10 KB font JSON</dd>
+        <dt>Reduced motion</dt><dd>Not built in; this page skips to the end</dd>
+        <dt>React</dt><dd>No wrapper; needs a ref and an effect</dd>
+        <dt>License</dt><dd>MIT, version 1.4.1, last release 2021</dd>
+      </dl>
+    </section>
+
+    <section class="card" id="c-sta">
+      <header><h2>svg-text-animate</h2><button type="button" data-replay="sta">Replay</button></header>
+      <p class="reply">You said it "keeps calling itself forever". What stops it?</p>
+      <div class="note" id="n-sta" aria-label="Check the base case first."></div>
+      <dl class="facts">
+        <dt>Stroke</dt><dd>Traces the outline of any font, so letters look hollow</dd>
+        <dt>Weight</dt><dd>about 50 KB gzip code (bundles opentype.js), plus the font file</dd>
+        <dt>Reduced motion</dt><dd>Not built in; this page skips to the end</dd>
+        <dt>React</dt><dd>No wrapper; needs a ref and an effect</dd>
+        <dt>License</dt><dd>MIT, version 1.4.1</dd>
+      </dl>
+    </section>
+
+    <section class="card" id="c-vivus">
+      <header><h2>Vivus</h2><button type="button" data-replay="vivus">Replay</button></header>
+      <p class="reply">You said it "keeps calling itself forever". What stops it?</p>
+      <div class="note" id="n-vivus" aria-label="Check the base case first."><svg xmlns="http://www.w3.org/2000/svg" viewBox="6.04 16.22 441.92 51.3" width="441.92" height="51.3">
+<path d="M 29.31 35.11 L 29.49 34.89 L 30.29 33.73 L 31.54 30.97 L 31.9 29.05 L 31.96 27.61 L 31.65 26.62 L 31.23 26.07 L 30.5 25.62 L 29.81 25.49 L 28.96 25.59 L 28.08 25.97 L 26.02 27.37 L 23.71 29.45 L 20.45 33.71 L 18.43 36.84 L 17.45 38.87 L 16.56 41.06 L 16.18 42.37 L 15.58 44.8 L 15.32 47.68 L 15.4 50.6 L 15.61 51.88 L 16.07 53.37 L 17.06 54.71 L 17.82 55.13 L 19.05 55.43 L 20.4 55.26 L 22.98 54.37 L 25.81 52.96 L 27.25 52.05 L 28.44 51.21 L 29.19 50.65 L 29.87 50.12" fill="none" stroke="currentColor" stroke-width="2.54" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="28.53" cy="35" rx="0.81" ry="0.57" transform="rotate(-171.94 28.53 35)" fill="currentColor" />
+<path d="M 42.61 26.44 L 42.62 27.19 L 42.45 28.07 L 37.99 39.95 L 37.72 40.93 L 37.07 42.43 L 35.59 47.9 L 35.4 50.02 L 35.29 50.26 L 35.1 50.57 L 35.1 50.57 L 35.29 50.26 L 35.42 50.04 L 37.16 48.84 L 39 46.68 L 42.35 43.81 L 44.22 42.57 L 45.23 42.08 L 45.67 41.79 L 46.42 41.65 L 46.98 41.69 L 47.46 41.94 L 47.82 42.43 L 48.16 43.44 L 48.05 44.91 L 47.68 48.02 L 47.64 48.99 L 47.99 49.73 L 48.38 50.05 L 48.85 50.17 L 49.42 50.14 L 49.82 50.06" fill="none" stroke="currentColor" stroke-width="2.52" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="34.69" cy="50.58" rx="1.08" ry="1.01" transform="rotate(-180.6 34.69 50.58)" fill="currentColor" />
+<ellipse cx="34.69" cy="50.58" rx="1.08" ry="1.01" transform="rotate(-180.6 34.69 50.58)" fill="currentColor" />
+<ellipse cx="50.4" cy="49.98" rx="1.29" ry="0.57" transform="rotate(-7.96 50.4 49.98)" fill="currentColor" />
+<path d="M 57.14 43.68 L 57.86 43.97 L 59.28 44.45 L 59.83 44.61 L 60.79 44.68 L 61.85 44.57 L 63.08 44.03 L 63.89 43.45 L 64.93 42.34 L 65.38 41.63 L 65.63 40.78 L 65.34 39.74 L 64.7 38.98 L 63.92 38.56 L 63.06 38.42 L 62 38.45 L 61.52 38.64 L 60.84 38.97 L 59.55 39.95 L 58.51 41.03 L 57.65 42.16 L 56.87 43.42 L 56.55 44.32 L 56.22 45.25 L 55.88 47.89 L 56.1 49.88 L 56.82 51.14 L 57.74 51.89 L 58.98 52.27 L 60.31 52.31 L 61.24 51.95 L 62.9 50.85 L 63.47 50.29 L 63.72 50.01 L 63.84 49.86" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="64.33" cy="49.73" rx="0.78" ry="0.52" transform="rotate(-15.87 64.33 49.73)" fill="currentColor" />
+<path d="M 78.98 42.84 L 79.11 42.57 L 79.36 41.9 L 79.62 40.92 L 79.57 39.82 L 79.36 39.37 L 79.06 38.93 L 78.77 38.57 L 78.25 38.29 L 77.54 38.12 L 77.01 38.18 L 75.57 38.86 L 73.89 40.48 L 72.3 42.71 L 71.4 44.54 L 70.56 46.94 L 70.11 49.2 L 70.15 50.6 L 70.43 51.49 L 70.98 52.06 L 72 52.39 L 73.25 52.38 L 74.91 51.91 L 76.13 51.25 L 76.72 50.83 L 77.67 50.32 L 79.81 48.56 L 80.14 48.16" fill="none" stroke="currentColor" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="78.57" cy="43.43" rx="0.91" ry="0.73" transform="rotate(125.13 78.57 43.43)" fill="currentColor" />
+<ellipse cx="80.82" cy="47.85" rx="0.88" ry="0.55" transform="rotate(-24.12 80.82 47.85)" fill="currentColor" />
+<path d="M 94.51 26.59 L 94.28 27.41 L 93.38 29.81 L 88.77 40.34 L 86.82 45.41 L 86.17 46.83 L 85.89 47.33 L 85.03 50.01 L 84.65 51.43 L 84.79 52.46" fill="none" stroke="currentColor" stroke-width="2.69" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="94.25" cy="25.75" rx="0.95" ry="0.81" transform="rotate(-107.09 94.25 25.75)" fill="currentColor" />
+<ellipse cx="84.98" cy="52.92" rx="1.27" ry="1.08" transform="rotate(67.67 84.98 52.92)" fill="currentColor" />
+<path d="M 96.7 40.22 L 89.87 44.54 L 89.42 44.97" fill="none" stroke="currentColor" stroke-width="2.74" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="97.47" cy="40.18" rx="0.85" ry="0.82" transform="rotate(-3.15 97.47 40.18)" fill="currentColor" />
+<path d="M 89.42 44.97 L 89.75 45.54 L 91.41 48.51 L 91.81 49.23 L 92.94 50.98 L 94.01 52.09 L 94.79 52.57 L 95.91 52.78 L 96.67 52.6 L 97.65 52.04 L 98.03 51.88" fill="none" stroke="currentColor" stroke-width="2.39" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="98.23" cy="52.08" rx="1.15" ry="0.95" transform="rotate(45.84 98.23 52.08)" fill="currentColor" />
+<path d="M 131.7 31.25 L 130.63 33.06 L 129.74 34.64 L 129.31 35.71 L 128.97 36.33 L 126.5 40.97 L 126.11 41.76 L 124.79 46 L 124.32 49.14 L 124.28 50.26 L 124.47 50.84 L 124.64 51.32 L 125.14 51.99 L 126.1 52.54 L 127.72 52.62 L 129.05 52.47 L 130.43 52.08 L 132.7 50.85 L 133.2 50.44" fill="none" stroke="currentColor" stroke-width="2.46" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="132.15" cy="31.08" rx="1.05" ry="0.98" transform="rotate(-21.2 132.15 31.08)" fill="currentColor" />
+<ellipse cx="133.43" cy="49.81" rx="1.01" ry="0.74" transform="rotate(-69.1 133.43 49.81)" fill="currentColor" />
+<path d="M 125.02 37.38 L 126.18 37.52 L 127.83 37.51 L 134.3 36.98 L 134.66 36.99 L 134.76 36.99" fill="none" stroke="currentColor" stroke-width="2.57" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="135.27" cy="37.57" rx="0.8" ry="0.77" transform="rotate(48.53 135.27 37.57)" fill="currentColor" />
+<path d="M 145.57 26.44 L 145.58 27.19 L 145.41 28.07 L 140.95 39.95 L 140.68 40.93 L 140.03 42.43 L 138.55 47.9 L 138.36 50.02 L 138.25 50.26 L 138.06 50.57 L 138.06 50.57 L 138.25 50.26 L 138.38 50.04 L 140.12 48.84 L 141.96 46.68 L 145.31 43.81 L 147.18 42.57 L 148.19 42.08 L 148.63 41.79 L 149.38 41.65 L 149.94 41.69 L 150.42 41.94 L 150.78 42.43 L 151.12 43.44 L 151.01 44.91 L 150.64 48.02 L 150.6 48.99 L 150.95 49.73 L 151.34 50.05 L 151.81 50.17 L 152.38 50.14 L 152.78 50.06" fill="none" stroke="currentColor" stroke-width="2.52" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="137.65" cy="50.58" rx="1.08" ry="1.01" transform="rotate(-180.6 137.65 50.58)" fill="currentColor" />
+<ellipse cx="137.65" cy="50.58" rx="1.08" ry="1.01" transform="rotate(-180.6 137.65 50.58)" fill="currentColor" />
+<ellipse cx="153.36" cy="49.98" rx="1.29" ry="0.57" transform="rotate(-7.96 153.36 49.98)" fill="currentColor" />
+<path d="M 160.1 43.68 L 160.82 43.97 L 162.24 44.45 L 162.79 44.61 L 163.75 44.68 L 164.81 44.57 L 166.04 44.03 L 166.85 43.45 L 167.89 42.34 L 168.34 41.63 L 168.59 40.78 L 168.3 39.74 L 167.66 38.98 L 166.88 38.56 L 166.02 38.42 L 164.96 38.45 L 164.48 38.64 L 163.8 38.97 L 162.51 39.95 L 161.47 41.03 L 160.61 42.16 L 159.83 43.42 L 159.51 44.32 L 159.18 45.25 L 158.84 47.89 L 159.06 49.88 L 159.78 51.14 L 160.7 51.89 L 161.94 52.27 L 163.27 52.31 L 164.2 51.95 L 165.86 50.85 L 166.43 50.29 L 166.68 50.01 L 166.8 49.86" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="167.29" cy="49.73" rx="0.78" ry="0.52" transform="rotate(-15.87 167.29 49.73)" fill="currentColor" />
+<path d="M 203.81 26.8 L 203.05 28.31 L 200.11 35.08 L 198.61 38.92 L 198.19 40.44 L 197.36 42.6 L 196.84 44.7 L 196.77 46.78 L 196.26 48.11 L 196.26 48.11 L 196.79 46.79 L 198.55 45.45 L 200.86 43.22 L 203.75 41.1 L 205.56 40.36 L 207.06 40.21 L 207.84 40.34 L 208.22 40.54 L 208.87 41.39 L 209.07 42.07 L 209.07 42.88 L 208.57 44.31 L 208.26 44.74 L 207.65 45.79 L 206.56 47.22 L 205.19 48.57 L 202.61 50.47 L 200.6 51.59 L 198.45 52.18 L 198.03 52.18" fill="none" stroke="currentColor" stroke-width="2.59" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="196.3" cy="48.73" rx="1.18" ry="1.04" transform="rotate(86.63 196.3 48.73)" fill="currentColor" />
+<ellipse cx="196.3" cy="48.73" rx="1.18" ry="1.04" transform="rotate(86.63 196.3 48.73)" fill="currentColor" />
+<ellipse cx="197.29" cy="51.96" rx="0.95" ry="0.58" transform="rotate(-163.35 197.29 51.96)" fill="currentColor" />
+<path d="M 224.28 44.74 L 223.61 44.98 L 223.58 44.99 L 222.77 45.61 L 220.85 47.7 L 217.8 50.35 L 216.15 51.28 L 214.97 51.59 L 214.18 51.48 L 213.6 50.81 L 213.42 49.98 L 213.71 49.1 L 214.66 46.97 L 215.62 45.2 L 217.21 42.96 L 217.45 42.57 L 217.61 42.21 L 217.81 41.95 L 219.6 40.02 L 220.81 39.03 L 221.59 38.64 L 222.36 38.52 L 223.12 38.8 L 223.72 39.27 L 224.48 39.99 L 225.39 41.12 L 225.57 41.45 L 225.52 41.7 L 225.34 42.26 L 224.78 43.52 L 224.78 44.13 L 224.88 45.64 L 224.93 46.27 L 225.16 47.08 L 225.8 48.54 L 226.63 49.78 L 227.86 50.7 L 228.74 51 L 229.25 51.04" fill="none" stroke="currentColor" stroke-width="2.58" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="223.37" cy="44.19" rx="0.84" ry="0.77" transform="rotate(-107.2 223.37 44.19)" fill="currentColor" />
+<ellipse cx="226.42" cy="41.23" rx="0.76" ry="0.58" transform="rotate(-14.27 226.42 41.23)" fill="currentColor" />
+<path d="M 232.77 52.24 L 233.59 52.6 L 235.08 53.1 L 236.67 53.06 L 238.28 52.85 L 239.18 52.58 L 239.84 52.15 L 239.97 51.84 L 240.03 51.52 L 239.86 50.77 L 239.57 50.31 L 239.06 49.8 L 238.54 49.47 L 236.96 48.28 L 235.37 46.96 L 235.17 46.62 L 235.04 46.39 L 234.54 45.72 L 234.42 44.36 L 234.62 43.57 L 235.92 41.37 L 237.28 39.88 L 238.91 38.69 L 240.97 37.52 L 242.62 36.83 L 243.51 36.81 L 244.22 37.19 L 244.69 37.84 L 244.82 38.36 L 244.78 38.84 L 244.61 39.46 L 244.39 39.78 L 244.01 40.4 L 243.77 40.89 L 243.61 41.1" fill="none" stroke="currentColor" stroke-width="2.39" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="243.1" cy="41.32" rx="1.1" ry="0.96" transform="rotate(157.11 243.1 41.32)" fill="currentColor" />
+<path d="M 249.78 43.68 L 250.5 43.97 L 251.91 44.45 L 252.46 44.61 L 253.43 44.68 L 254.49 44.57 L 255.71 44.03 L 256.52 43.45 L 257.56 42.34 L 258.02 41.63 L 258.27 40.78 L 257.97 39.74 L 257.33 38.98 L 256.55 38.56 L 255.69 38.42 L 254.63 38.45 L 254.15 38.64 L 253.47 38.97 L 252.18 39.95 L 251.14 41.03 L 250.28 42.16 L 249.5 43.42 L 249.18 44.32 L 248.85 45.25 L 248.51 47.89 L 248.73 49.88 L 249.45 51.14 L 250.37 51.89 L 251.62 52.27 L 252.94 52.31 L 253.88 51.95 L 255.53 50.85 L 256.1 50.29 L 256.35 50.01 L 256.48 49.86" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="256.96" cy="49.73" rx="0.78" ry="0.52" transform="rotate(-15.87 256.96 49.73)" fill="currentColor" />
+<path d="M 293.61 42.84 L 293.75 42.57 L 293.99 41.9 L 294.26 40.92 L 294.21 39.82 L 293.99 39.37 L 293.69 38.93 L 293.41 38.57 L 292.88 38.29 L 292.17 38.12 L 291.64 38.18 L 290.21 38.86 L 288.52 40.48 L 286.93 42.71 L 286.03 44.54 L 285.19 46.94 L 284.74 49.2 L 284.79 50.6 L 285.07 51.49 L 285.61 52.06 L 286.63 52.39 L 287.88 52.38 L 289.54 51.91 L 290.77 51.25 L 291.35 50.83 L 292.31 50.32 L 294.44 48.56 L 294.77 48.16" fill="none" stroke="currentColor" stroke-width="2.44" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="293.2" cy="43.43" rx="0.91" ry="0.73" transform="rotate(125.13 293.2 43.43)" fill="currentColor" />
+<ellipse cx="295.45" cy="47.85" rx="0.88" ry="0.55" transform="rotate(-24.12 295.45 47.85)" fill="currentColor" />
+<path d="M 310.44 44.74 L 309.77 44.98 L 309.74 44.99 L 308.92 45.61 L 307.01 47.7 L 303.95 50.35 L 302.3 51.28 L 301.12 51.59 L 300.33 51.48 L 299.75 50.81 L 299.57 49.98 L 299.87 49.1 L 300.81 46.97 L 301.77 45.2 L 303.36 42.96 L 303.6 42.57 L 303.76 42.21 L 303.96 41.95 L 305.75 40.02 L 306.96 39.03 L 307.75 38.64 L 308.51 38.52 L 309.27 38.8 L 309.88 39.27 L 310.64 39.99 L 311.54 41.12 L 311.72 41.45 L 311.68 41.7 L 311.49 42.26 L 310.93 43.52 L 310.93 44.13 L 311.03 45.64 L 311.08 46.27 L 311.31 47.08 L 311.95 48.54 L 312.79 49.78 L 314.01 50.7 L 314.9 51 L 315.41 51.04" fill="none" stroke="currentColor" stroke-width="2.58" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="309.52" cy="44.19" rx="0.84" ry="0.77" transform="rotate(-107.2 309.52 44.19)" fill="currentColor" />
+<ellipse cx="312.58" cy="41.23" rx="0.76" ry="0.58" transform="rotate(-14.27 312.58 41.23)" fill="currentColor" />
+<path d="M 318.92 52.24 L 319.75 52.6 L 321.23 53.1 L 322.82 53.06 L 324.44 52.85 L 325.33 52.58 L 326 52.15 L 326.13 51.84 L 326.18 51.52 L 326.01 50.77 L 325.72 50.31 L 325.21 49.8 L 324.69 49.47 L 323.11 48.28 L 321.52 46.96 L 321.33 46.62 L 321.2 46.39 L 320.69 45.72 L 320.58 44.36 L 320.77 43.57 L 322.07 41.37 L 323.43 39.88 L 325.06 38.69 L 327.13 37.52 L 328.77 36.83 L 329.66 36.81 L 330.37 37.19 L 330.84 37.84 L 330.97 38.36 L 330.93 38.84 L 330.77 39.46 L 330.54 39.78 L 330.16 40.4 L 329.92 40.89 L 329.76 41.1" fill="none" stroke="currentColor" stroke-width="2.39" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="329.25" cy="41.32" rx="1.1" ry="0.96" transform="rotate(157.11 329.25 41.32)" fill="currentColor" />
+<path d="M 335.93 43.68 L 336.65 43.97 L 338.06 44.45 L 338.61 44.61 L 339.58 44.68 L 340.64 44.57 L 341.86 44.03 L 342.67 43.45 L 343.71 42.34 L 344.17 41.63 L 344.42 40.78 L 344.13 39.74 L 343.48 38.98 L 342.7 38.56 L 341.85 38.42 L 340.78 38.45 L 340.3 38.64 L 339.62 38.97 L 338.33 39.95 L 337.29 41.03 L 336.44 42.16 L 335.65 43.42 L 335.33 44.32 L 335 45.25 L 334.66 47.89 L 334.88 49.88 L 335.6 51.14 L 336.53 51.89 L 337.77 52.27 L 339.1 52.31 L 340.03 51.95 L 341.68 50.85 L 342.25 50.29 L 342.51 50.01 L 342.63 49.86" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="343.11" cy="49.73" rx="0.78" ry="0.52" transform="rotate(-15.87 343.11 49.73)" fill="currentColor" />
+<path d="M 383.99 30.7 L 384.22 29.66 L 384.24 29.24 L 384.63 28.25 L 384.77 27.51 L 384.7 27.22 L 384.26 26.62 L 383.37 26.21 L 382.11 26.4 L 381.14 26.97 L 379.9 28.06 L 378.27 29.71 L 377.06 31.61 L 376.24 33.36 L 375.32 35.36 L 374.76 36.47 L 373.5 40.02 L 372.91 41.86 L 372.54 42.27 L 372.34 42.61 L 372.25 43 L 370.7 49.73 L 370.6 50.02 L 370.18 52.3 L 369.74 56.71 L 370.01 57.61 L 370.19 58.29" fill="none" stroke="currentColor" stroke-width="2.46" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M 373.86 40.94 L 374.42 41.05 L 376.53 40.92 L 379.66 40.26" fill="none" stroke="currentColor" stroke-width="3.21" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="380.55" cy="40.64" rx="1.1" ry="0.72" transform="rotate(22.75 380.55 40.64)" fill="currentColor" />
+<path d="M 388.04 33.69 L 388.51 33.1 L 388.93 32.41" fill="none" stroke="currentColor" stroke-width="2.87" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="387.23" cy="33.41" rx="0.86" ry="0.43" transform="rotate(-161.34 387.23 33.41)" fill="currentColor" />
+<ellipse cx="388.85" cy="31.73" rx="1.39" ry="1.15" transform="rotate(-96.6 388.85 31.73)" fill="currentColor" />
+<path d="M 386.11 42.43 L 383.9 48.81 L 383.38 50.81 L 383.31 51.7" fill="none" stroke="currentColor" stroke-width="2.48" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="386" cy="41.89" rx="1.12" ry="0.99" transform="rotate(-101.47 386 41.89)" fill="currentColor" />
+<ellipse cx="383.48" cy="52.51" rx="0.99" ry="0.74" transform="rotate(78.55 383.48 52.51)" fill="currentColor" />
+<path d="M 396.26 37.97 L 395.68 39.32 L 393.83 43.59 L 393.46 44.84 L 393.37 46.96 L 392.8 48.61 L 392.31 51.03 L 392.31 51.03 L 392.89 48.29 L 393.39 46.97 L 395.25 45.59 L 395.55 45.25 L 396.17 44.7 L 397.67 43.3 L 400.67 41.27 L 402.94 40.25 L 404.12 40.17 L 404.54 40.32 L 404.67 40.43" fill="none" stroke="currentColor" stroke-width="2.56" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="392.35" cy="52.16" rx="0.92" ry="0.77" transform="rotate(87.78 392.35 52.16)" fill="currentColor" />
+<ellipse cx="392.35" cy="52.16" rx="0.92" ry="0.77" transform="rotate(87.78 392.35 52.16)" fill="currentColor" />
+<ellipse cx="405.27" cy="40.66" rx="1.22" ry="0.77" transform="rotate(20.68 405.27 40.66)" fill="currentColor" />
+<path d="M 407.1 52.24 L 407.92 52.6 L 409.41 53.1 L 411 53.06 L 412.61 52.85 L 413.51 52.58 L 414.17 52.15 L 414.3 51.84 L 414.36 51.52 L 414.18 50.77 L 413.89 50.31 L 413.39 49.8 L 412.87 49.47 L 411.29 48.28 L 409.69 46.96 L 409.5 46.62 L 409.37 46.39 L 408.87 45.72 L 408.75 44.36 L 408.95 43.57 L 410.25 41.37 L 411.61 39.88 L 413.24 38.69 L 415.3 37.52 L 416.95 36.83 L 417.84 36.81 L 418.55 37.19 L 419.02 37.84 L 419.15 38.36 L 419.11 38.84 L 418.94 39.46 L 418.71 39.78 L 418.34 40.4 L 418.1 40.89 L 417.94 41.1" fill="none" stroke="currentColor" stroke-width="2.39" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="417.43" cy="41.32" rx="1.1" ry="0.96" transform="rotate(157.11 417.43 41.32)" fill="currentColor" />
+<path d="M 430.68 31.25 L 429.61 33.06 L 428.72 34.64 L 428.29 35.71 L 427.95 36.33 L 425.48 40.97 L 425.09 41.76 L 423.77 46 L 423.3 49.14 L 423.26 50.26 L 423.45 50.84 L 423.62 51.32 L 424.12 51.99 L 425.08 52.54 L 426.7 52.62 L 428.03 52.47 L 429.41 52.08 L 431.68 50.85 L 432.18 50.44" fill="none" stroke="currentColor" stroke-width="2.46" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="431.13" cy="31.08" rx="1.05" ry="0.98" transform="rotate(-21.2 431.13 31.08)" fill="currentColor" />
+<ellipse cx="432.41" cy="49.81" rx="1.01" ry="0.74" transform="rotate(-69.1 432.41 49.81)" fill="currentColor" />
+<path d="M 424 37.38 L 425.16 37.52 L 426.81 37.51 L 433.28 36.98 L 433.64 36.99 L 433.74 36.99" fill="none" stroke="currentColor" stroke-width="2.57" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="434.25" cy="37.57" rx="0.8" ry="0.77" transform="rotate(48.53 434.25 37.57)" fill="currentColor" />
+<circle cx="437.57" cy="50.01" r="1.92" fill="currentColor" />
+<ellipse cx="437.91" cy="49.48" rx="1.59" ry="1.53" transform="rotate(-57.58 437.91 49.48)" fill="currentColor" />
+<ellipse cx="438.28" cy="49.87" rx="1.68" ry="1.53" transform="rotate(-11.23 438.28 49.87)" fill="currentColor" />
+<ellipse cx="437.06" cy="50.53" rx="1.69" ry="1.53" transform="rotate(135.1 437.06 50.53)" fill="currentColor" />
+<ellipse cx="436.83" cy="50.27" rx="1.75" ry="1.53" transform="rotate(160.77 436.83 50.27)" fill="currentColor" />
+</svg></div>
+      <dl class="facts">
+        <dt>Stroke</dt><dd>Draws whatever SVG paths you give it; here, Caveat strokes made ahead of time</dd>
+        <dt>Weight</dt><dd>about 4 KB gzip code, plus 6 KB per note SVG</dd>
+        <dt>Reduced motion</dt><dd>Not built in; this page jumps to the end</dd>
+        <dt>React</dt><dd>No wrapper; needs a ref and an effect</dd>
+        <dt>License</dt><dd>MIT, version 0.4.6, last release 2021</dd>
+      </dl>
+    </section>
+  </div>
+
+  <div class="wrap">
+  <table>
+    <thead><tr><th>Library</th><th>Any text at run time</th><th>Looks hand written</th><th>Gzip cost</th><th>Fit for Socratink</th></tr></thead>
+    <tbody>
+      <tr><td>Tegaki</td><td>Yes</td><td>Yes, single line</td><td>~166 KB</td><td>Best look; heaviest; young project</td></tr>
+      <tr><td>Vara</td><td>Yes</td><td>Yes, single line</td><td>~14 KB</td><td>Light; few fonts; old, unmaintained</td></tr>
+      <tr><td>svg-text-animate</td><td>Yes</td><td>No, hollow outlines</td><td>~50 KB + font</td><td>Wrong look for ink</td></tr>
+      <tr><td>Vivus</td><td>No, paths made ahead of time</td><td>Yes, if the paths are</td><td>~10 KB</td><td>Good for fixed marks, not for live notes</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <footer>All four are MIT. Caveat and Satisfy are SIL Open Font License. Built for a Socratink comparison on December 18, 2026.</footer>
+</main>
+
+<script src="vendor/vara.min.js"></script>
+<script src="vendor/svg-text-animate.min.js"></script>
+<script src="vendor/vivus.min.js"></script>
+<script type="module">
+  import { TegakiEngine } from './vendor/tegaki/core/index.mjs';
+
+  const NOTE = 'Check the base case first.';
+  const root = document.documentElement;
+  const reduceBox = document.getElementById('reduce');
+  const systemReduce = matchMedia('(prefers-reduced-motion: reduce)');
+  reduceBox.checked = systemReduce.matches;
+  const reduce = () => reduceBox.checked;
+  const ink = () => getComputedStyle(root).getPropertyValue('--ink').trim();
+
+  // Theme buttons
+  function setTheme(t) {
+    if (t) root.dataset.theme = t; else delete root.dataset.theme;
+    document.querySelectorAll('[data-theme-btn]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === t)));
+    redrawInk();
+  }
+  document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeBtn)));
+  const qTheme = new URLSearchParams(location.search).get('theme');
+  if (qTheme === 'dark' || qTheme === 'light') setTheme(qTheme); else setTheme('');
+  if (new URLSearchParams(location.search).get('reduce') === '1') reduceBox.checked = true;
+
+  // Tegaki
+  const glyphData = await (await fetch('vendor/fonts/glyphData.json')).json();
+  const fontUrl = new URL('vendor/fonts/caveat-3dc76002.ttf', location.href).href;
+  const bundle = { version: 1, family: 'Caveat Tegaki 3dc76002', fullFamily: 'Caveat', lineCap: 'round',
+    fontUrl, fullFontUrl: fontUrl,
+    fontFaceCSS: `@font-face { font-family: 'Caveat Tegaki 3dc76002'; src: url(${fontUrl}); }`,
+    unitsPerEm: 1000, ascender: 960, descender: -300, glyphData, features: ['calt', 'frac', 'liga'] };
+  let tegaki;
+  function drawTegaki() {
+    const el = document.getElementById('n-tegaki');
+    if (tegaki) tegaki.destroy();
+    el.innerHTML = '<div class="tegaki"></div>';
+    tegaki = new TegakiEngine(el.firstChild, {
+      text: NOTE, font: bundle, pressure: 0.6, seed: 7,
+      reducedMotion: reduce() ? 'always' : 'user',
+      time: { mode: 'uncontrolled', duration: 1.6, playing: true },
+    });
+  }
+
+  // Vara
+  function drawVara() {
+    const el = document.getElementById('n-vara');
+    el.innerHTML = '';
+    new Vara('#n-vara', 'vendor/fonts/SatisfySL.json', [{ text: NOTE, fontSize: 30, strokeWidth: 1.4, color: ink(), duration: reduce() ? 1 : 1600, textAlign: 'left', y: 6 }], { autoAnimation: true });
+  }
+
+  // svg-text-animate
+  let sta;
+  async function drawSta() {
+    const el = document.getElementById('n-sta');
+    el.innerHTML = '';
+    sta = new SVGTextAnimate(new URL('vendor/fonts/caveat.ttf', location.href).href,
+      { duration: reduce() ? 1 : 320, 'timing-function': 'ease-out', direction: 'normal', 'fill-mode': 'forwards', delay: reduce() ? 0 : 52, mode: 'delay' },
+      { stroke: ink(), 'stroke-width': '1.2px', 'font-size': 44, 'fill-color': 'none' });
+    await sta.setFont();
+    sta.create(NOTE, '#n-sta');
+  }
+
+  // Vivus
+  let vivus;
+  function drawVivus() {
+    const svg = document.querySelector('#n-vivus svg');
+    if (vivus) vivus.destroy();
+    vivus = new Vivus(svg, { type: 'oneByOne', duration: 96, start: 'manual', animTimingFunction: Vivus.EASE_OUT });
+    if (reduce()) vivus.finish(); else vivus.reset().play();
+  }
+
+  const draw = { tegaki: drawTegaki, vara: drawVara, sta: drawSta, vivus: drawVivus };
+  function redrawInk() { if (typeof Vara !== 'undefined' && document.readyState !== 'loading') { drawVara(); drawSta(); } }
+  document.querySelectorAll('[data-replay]').forEach(b => b.addEventListener('click', () => draw[b.dataset.replay]()));
+  document.getElementById('replay-all').addEventListener('click', () => Object.values(draw).forEach(f => f()));
+  reduceBox.addEventListener('change', () => Object.values(draw).forEach(f => f()));
+  Object.values(draw).forEach(f => f());
+  window.__ready = true;
+</script>
+</body>
+</html>
