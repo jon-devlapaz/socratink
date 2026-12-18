@@ -79,6 +79,28 @@ test('a slow grade gives up: the learner is not kept waiting', async (t) => {
 	assert.deepEqual(await store.checks(home, [owner]), []);
 });
 
+test('each placement answer logs one outcome line, with no learner text', async (t) => {
+	const lines = [];
+	const every = [];
+	t.mock.method(console, 'log', (line) => { lines.push(line); every.push(line); });
+	const outcomes = async (complete, body, options) => {
+		lines.length = 0;
+		const { post } = await open(t, complete, options);
+		await post(home, body);
+		return lines.flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } }).filter((line) => line.event === 'socratink_placement');
+	};
+	const answer = 'It must stop at n == 0, or the calls never end.';
+	const [graded] = await outcomes(async () => '{"result":"correct"}', { roomId: first.id, answer });
+	assert.deepEqual({ ...graded, latencyMs: 0 }, { event: 'socratink_placement', session: graded.session, map: 'recursion',
+		roomId: first.id, outcome: 'graded', mark: 'solid', latencyMs: 0 });
+	assert.match(graded.session, /^[0-9a-f]{12}$/);
+	assert.equal((await outcomes(async () => '{"result":"great"}', { roomId: first.id, answer }))[0].outcome, 'rejected');
+	assert.equal((await outcomes(async () => { throw new Error('provider down'); }, { roomId: first.id, answer }))[0].outcome, 'threw');
+	assert.equal((await outcomes(() => new Promise(() => {}), { roomId: first.id, answer }, { gradeWithinMs: 30 }))[0].outcome, 'timeout');
+	assert.equal((await outcomes(async () => { throw new Error('asked'); }, { roomId: second.id, dontKnow: true }))[0].mark, 'new');
+	assert.ok(!every.join('\n').includes(home) && !every.join('\n').includes('n == 0'), 'no conversation id or learner text in the log');
+});
+
 test('a second answer to a room corrects the first', async (t) => {
 	const replies = ['{"result":"wrong"}', '{"result":"correct"}'];
 	let tick = 0;
