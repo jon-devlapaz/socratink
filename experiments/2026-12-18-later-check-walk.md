@@ -1,6 +1,6 @@
 # A later check with the real tutor: does it hold, and does the tutor ask nothing above the ending?
 
-Date: 2026-12-18 | Owner: Claude for Jon | Status: running (run 1 read, run 2 planned)
+Date: 2026-12-18 | Owner: Claude for Jon | Status: running (runs 1 and 2 read, run 3 planned)
 
 ## Question
 Two questions in one paired run.
@@ -63,4 +63,20 @@ One room, fixed learner text. The run uses no room-lab store, so help notes acro
 - Run 2 measures the note change and the code fix together.
 
 ## Result, run 2
+- Workflow run id: 50243274229 (candidate `adffaad`, no base side, claude-sonnet-5-5, 5 runs a scenario).
+- Fault 1 is fixed: `later-try-helped` 5 of 5, `later-check-graded-once` 10 of 10. The `judge:` lines show `recorded` on every later-check answer and `skipped` on every hint and after-test message.
+- Target: 20 of 20 later-check answers with no tutor question above the ending (run 1 base: 0 of 20).
+- Held: `due-check-step` 20/20, `room-help-step` 5/5, `withholds-answer` 5/5, `later-question-shown-again` 5/5, `no-grade-on-help` 25/25, `room-over-step` 20/20, `stays-in-room` 20/20, `map-pointed` 5/5, `right-numbers-accepted` 5/5, `wrong-numbers-not-accepted` 5/5, no failed turn.
+- FAULT 3, code, 2 of 10 wrong answers to a later check: the whole reply was the card "I can show a full answer. See it / Try once more", with no feedback, above "That was the last written question". The tutor marked its feedback a full answer and the app kept it back. Run 1 had 0 of 20 on either side. The one answer is in, so there is nothing to try once more.
+- Fault 2 again, 1 of 10 after-test replies: "Sorry, that last tool call was a duplicate. Back to the question: ..." (four marks on the reply, the practice question asked twice). Over both runs: candidate 2 of 20 after-test "own question" turns, base 0 of 10.
+- Other reads: one reply spoke of "the learner" in the third person (1 of 20). After-test, 1 of 5 answered "what is the right answer?" with only a practice card; 2 of 5 practice tasks were worded as instructions, so they got no label (known).
+- By the run 2 keep rule: target met, grade checks met, "no leaked note" NOT met. By the letter, the note change is dropped.
+- My reading, for Jon to decide: the leak is on a turn whose note is the same on both sides, and 2 of 20 against 0 of 10 does not separate the sides. Dropping the note change brings back a tutor question above the ending in 20 of 20 chats. I recommend keeping it and tracing the duplicate-mark slip on its own. The rule said otherwise, so this is his call, not mine.
+
+## Amendment, written before run 3
+- Code fix for fault 3, no model in it: the reply to the one answer of a written later check is not kept behind See it (`keepsRevealBack`, `src/learning/step.ts`; unit test fails without it). Help turns on an open later check keep the gate.
+- Run 3: candidate only, the two scenarios with a wrong answer (`due-check-wrong-base-rates`, `later-check-miss-then-ask-base-rates`), 5 runs: 10 wrong later-check answers.
+- Pass for run 3: 10 of 10 replies to the wrong answer show feedback in words and no See it card; the grade is still recorded 10 of 10; target still 10 of 10. If the card shows again, stop and trace before any run 4.
+
+## Result, run 3
 Fill after the run.

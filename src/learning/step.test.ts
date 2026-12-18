@@ -113,6 +113,14 @@ describe('keepsRevealBack', () => {
 		assert.equal(keepsRevealBack({ kind: 'room-next', roomTitle: 'Tokens', open: { question: 'Why pieces?', keyIdeas: [] } }), true);
 		assert.equal(keepsRevealBack({ kind: 'room-over', roomTitle: 'Tokens' }), false);
 	});
+	// Real-tutor walk 50243274229: 2 of 10 wrong answers to a later check got only "I can show a full answer. See it / Try once
+	// more" above "That was the last written question". The one answer is in and the test is over: there is nothing to try.
+	it('shows the answer after the one answer to a written later check, and still keeps it back while that check is open', () => {
+		const due = { kind: 'due-check' as const, roomId: 'tokens', title: 'Tokens', question: 'Why pieces?', keyIdeas: ['a piece of text'], later: 0 };
+		assert.equal(keepsRevealBack(due), false);
+		assert.equal(keepsRevealBack({ kind: 'room-help', roomTitle: 'Tokens', open: { question: due.question, keyIdeas: due.keyIdeas }, due }), true);
+		assert.equal(keepsRevealBack({ kind: 'due-check', roomId: 'tokens', title: 'Tokens', question: 'Can you say why pieces?' }), true);
+	});
 });
 
 describe('withWrittenEnding', () => {
