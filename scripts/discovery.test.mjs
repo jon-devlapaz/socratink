@@ -361,7 +361,7 @@ test('on a wide screen the library is one pile for each subject, side by side, a
 		assert.ok(tab.x >= face.x - 4 && tab.x + tab.width <= face.x + face.width + 4 && Math.abs(tab.y + tab.height - face.y) < 12, JSON.stringify({ tab, face }));
 	}
 	await expect(page.getByRole('button', { name: 'Next card' })).toBeHidden();
-	await expect(page.getByText('Each card holds a few big ideas. You answer first, and Socratink teaches what you miss.')).toBeVisible();
+	await expect(page.getByText('You answer first, and Socratink teaches what you miss. Come back later to see what you can still explain without help.')).toBeVisible();
 	await expect(page.getByText(/stored and reviewed|privacy/i), 'Home carries no privacy or retention text').toHaveCount(0);
 	// One line, all on screen, each pile right of the one before.
 	const boxes = await cards.evaluateAll((each) => each.map((card) => card.getBoundingClientRect().toJSON()));
@@ -440,7 +440,7 @@ test('the preview shows the map, and placement asks three questions on the card,
 	// Goal on top and the first room at the foot, the way the rail and the map page draw it.
 	assert.deepEqual(await page.locator('.discovery-room-title').allTextContents(), recursion.map.rooms.map((room) => room.title).reverse());
 	await expect(page.locator('.discovery-trail > li').first().locator('.discovery-mark')).toHaveAttribute('data-goal', 'true');
-	await expect(page.getByText('From Harvard CS50x, Week 3: Algorithms')).toBeVisible();
+	await expect(page.getByText('Follows Harvard CS50x, Week 3: Algorithms')).toBeVisible();
 	await expect(page.locator('.dock')).toBeHidden();
 	await expect(page.getByText('Three short questions. A guess is a fine answer.')).toBeVisible();
 

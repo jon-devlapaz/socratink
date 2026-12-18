@@ -167,10 +167,10 @@ test('a room that opens on its lesson or reading says that answers after it coun
 	const hint = (opening, props = {}) => new JSDOM(renderToStaticMarkup(createElement(RoomOpening, { room, opening, ...props })))
 		.window.document.querySelector('.room-opening-hint')?.textContent;
 	const question = 'What does f(2) print, and why?';
-	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'Your answer after the lesson counts as with help.');
-	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'Your answer after the lesson counts as with help.');
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'With help. You just saw the lesson. Later, try from memory.');
+	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'With help. You just saw the lesson. Later, try from memory.');
 	const reading = { title: 'Utilitarianism', author: 'J. S. Mill', section: 'Chapter 2', url: 'https://example.test/mill', minutes: 5 };
-	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'Your answer after the reading counts as with help.');
+	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'With help. You just read it. Later, try from memory.');
 	assert.equal(hint({ ...room, move: 'ask', question }), undefined, 'a room that opens on its question had no help');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { earlier: true }), undefined, 'not again once it is an earlier step');
 });
