@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
-import { nextStep, stepNote, withWrittenEnding, type Step, type StepState } from './step.ts';
+import { keepsRevealBack, nextStep, stepNote, withWrittenEnding, type Step, type StepState } from './step.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
 // learner's own move, repeats on back-to-back turns, counts a hidden reveal or a
@@ -100,6 +100,14 @@ describe('stepNote', () => {
 
 // Real-model runs 49613693899 and 49622620089 (2026-12-15): told to end on the written question word for word, the tutor
 // did so in 19 of 20 replies, then once added "I've recorded that explanation." after it. Code shows the question itself.
+describe('keepsRevealBack', () => {
+	it('keeps an answer behind See it while a question is open, and shows it after the written questions ran out', () => {
+		assert.equal(keepsRevealBack(undefined), true);
+		assert.equal(keepsRevealBack({ kind: 'room-next', roomTitle: 'Tokens', open: { question: 'Why pieces?', keyIdeas: [] } }), true);
+		assert.equal(keepsRevealBack({ kind: 'room-over', roomTitle: 'Tokens' }), false);
+	});
+});
+
 describe('withWrittenEnding', () => {
 	const open = { question: 'What is a token?', keyIdeas: ['a piece of text'] };
 	const next = { question: 'A friend says: “So I can send exactly 1,000 words.” What is wrong with this?', keyIdeas: ['a token is not a word'] };
