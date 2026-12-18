@@ -96,3 +96,22 @@ Jon chose "Merge 593, run the confirm" on a card, 2026-12-18 21:46Z.
 - Second purpose, no keep rule: the judge record now prints why a grade failed (`problems`). Count the failed grades on the first answer and read the reasons.
 - Hard stop at: this one dispatch.
 
+### Result, run 3: KEPT (run 50395792518, 120 chats, 2026-12-18 22:17Z)
+| Measure, of 60 chats a side | base (main) | pairing |
+|---|---|---|
+| Take-back chats by the `no-take-back` check | 2 | 0 |
+| Take-back chats by hand-read (decides) | 8 | 0 |
+| Second answer got words, not only a card | 26 | 45 |
+| Wrong verdict on either answer (hand-read) | 0 | 0 |
+| Leak of a note, failed turn | 0 | 0 |
+| Failed grade on the first answer | 0 | 0 |
+
+- Hand-read, base: 8 replies to the second answer misread the first exchange. Seven disown the tutor's own right reply ("My last reply was also wrong to say your string-reversal answer held", "so ignore it for this question", "please disregard it"). One tells the learner their first answer "didn't answer this question either". That is 8 of the 26 base replies that had words.
+- Hand-read, pairing: 0 of 45 replies with words do this. One names the first answer and gets it right ("That was the point of your reversal answer").
+- Keep rule: base 8 (4 or more needed), pairing 0 (at most a third), no new wrong verdict, leak or failed turn. KEPT.
+- The check undercounts: it caught 2 of the 8. It misses "ignore it", "disregard it" and "judged a different task". Widen it before it guards anything.
+- `right-numbers-accepted` failed 8 times (base 2, pairing 6). All 8 are the check tripping on the word "reversed" in a reply that accepts the answer. Check fault, not a tutor fault.
+- Not planned, seen: the wrong second answer got only a See it / Try once more card, with no words, in 34 of 60 base chats and 15 of 60 pairing chats. This is the open fault from the practice run. The pairing may help it; this run was not built to show that.
+- Second purpose: no grade failed in 120 chats, so no `problems` were printed. Run 2 failed 20 of 30 on the same answer. Cause still unknown; the fault stays open with its owner (audit thread) and is not closed by this run.
+- Limits: one replayed chat, one model, scripted learner. Not yet rerun on prod by the dogfood thread.
+
