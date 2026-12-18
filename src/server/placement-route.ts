@@ -1,4 +1,4 @@
-import type { Hono } from 'hono';
+import type { Hono, MiddlewareHandler } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { learnerMessageLengthError } from '../config/chat-message.ts';
 import { isTutor, type Tutor } from '../config/chat-model.ts';
@@ -87,6 +87,18 @@ export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 		return c.json({ mark });
 	});
 }
+
+/** Logs a placement answer the app refused before the route could grade it: a sign-in, session, rate or
+ * guest check, or the route's own 400 or 409. Mounted ahead of those checks (app-factory.ts). It names the
+ * status and the error's fixed type word, never learner text or the conversation id. Preview check, 2026-12-18:
+ * the second and third answers came back "not checked" and left no log line at all. */
+export const logPlacementRefusals: MiddlewareHandler = async (c, next) => {
+	await next();
+	if (c.req.method !== 'POST' || !c.req.path.endsWith('/placement') || c.res.status === 200) return;
+	const body = await c.res.clone().json().catch(() => undefined) as { error?: { type?: unknown } } | undefined;
+	const type = typeof body?.error?.type === 'string' ? body.error.type : undefined;
+	console.log(JSON.stringify({ event: 'socratink_placement', outcome: 'refused', status: c.res.status, ...(type ? { type } : {}) }));
+};
 
 /** The learner's copy of the curated map, saved on first use. A copy from an older edition of the
  * curated file is replaced by a new version, so its checks stay. */

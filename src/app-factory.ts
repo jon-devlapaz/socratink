@@ -19,6 +19,7 @@ import { mountSessionRoutes } from './server/session.ts';
 import { getTraceStore } from './server/trace-store.ts';
 import { mountFeedbackRoute } from './server/feedback-route.ts';
 import { reportFailure } from './server/logging.ts';
+import { logPlacementRefusals } from './server/placement-route.ts';
 import { mountMapListRoute } from './server/skill-map-route.ts';
 import type { SkillMapStore } from './server/skill-map-store.ts';
 import type { Inference } from './inference/index.ts';
@@ -65,6 +66,8 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 			onRekey: async () => {},
 		});
 	}
+	// First, so a placement answer refused by any check below still leaves a log line.
+	app.use(`${appConfig.chatAgentPath}/*`, logPlacementRefusals);
 	app.use(
 		`${appConfig.chatAgentPath}/*`,
 		guestTurnGateMiddleware({ secret: sessionSecret, authDb }),

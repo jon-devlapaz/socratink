@@ -7,7 +7,7 @@ import { curatedAtHome, curatedFor } from '../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
-import { mountLibraryRoute, mountPlacementRoute } from '../src/server/placement-route.ts';
+import { logPlacementRefusals, mountLibraryRoute, mountPlacementRoute } from '../src/server/placement-route.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore, mapUseFor } from '../src/server/skill-map-store.ts';
 
@@ -99,6 +99,20 @@ test('each placement answer logs one outcome line, with no learner text', async 
 	assert.equal((await outcomes(() => new Promise(() => {}), { roomId: first.id, answer }, { gradeWithinMs: 30 }))[0].outcome, 'timeout');
 	assert.equal((await outcomes(async () => { throw new Error('asked'); }, { roomId: second.id, dontKnow: true }))[0].mark, 'new');
 	assert.ok(!every.join('\n').includes(home) && !every.join('\n').includes('n == 0'), 'no conversation id or learner text in the log');
+});
+
+test('a placement answer refused before the route logs its status and error type, with no learner text', async (t) => {
+	const lines = [];
+	t.mock.method(console, 'log', (line) => lines.push(line));
+	const app = new Hono();
+	app.use('*', logPlacementRefusals);
+	app.post('/:id/placement', (c) => c.json({ error: { type: 'forbidden', message: 'No.' } }, 403));
+	app.post('/:id/turn', (c) => c.json({ error: { type: 'forbidden' } }, 403));
+	const send = (path) => app.request(`/${encodeURIComponent(home)}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"answer":"It stops at zero."}' });
+	assert.equal((await send('placement')).status, 403, 'the refusal still reaches the page');
+	await send('turn');
+	assert.deepEqual(lines.map((line) => JSON.parse(line)), [{ event: 'socratink_placement', outcome: 'refused', status: 403, type: 'forbidden' }]);
+	assert.ok(!lines.join('\n').includes('zero') && !lines.join('\n').includes(home));
 });
 
 test('a second answer to a room corrects the first', async (t) => {
