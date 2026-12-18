@@ -54,7 +54,7 @@ Jon, 2026-12-18 21:09Z: "Can you spin up 5 diffeeent hypothesis and eval to find
 Method (from debugging guides and the eval statistics papers, links below): reproduce the fault first on a fixed, known-failing input; then change one thing per arm and run every arm on that same input; with small counts, report counts and read every transcript, and do not trust a small gap.
 
 - Input: `room-replay-base-case` and `room-replay-recursive-step` (`evals/tutor/room-script-scenarios.ts`): the learner's own words from the two prod visits that showed the fault, to the same written questions, after the same placement.
-- Arms (`src/learning/note-arm.ts`, experiment only; the app never sets one, so prod behaviour is `base`):
+- Arms (a switch in `src/learning`, experiment only and removed after run 3; the app never set one, so prod behaviour was `base`):
 
 | Arm | Cause it tests | The one change in the tutor's request |
 |---|---|---|
@@ -73,7 +73,7 @@ Method (from debugging guides and the eval statistics papers, links below): repr
   - If `base` shows 3 or more: an arm passes with 1 or fewer take-back chats, no wrong verdict that `base` does not have, no leak and no failed turn.
   - Among arms that pass, take the first in this order: `pairing`, `inline`, `phrase`, `key`, `ban`. Arms that give the tutor a missing fact come before arms that only instruct it. A gap of 1 or 2 chats between passing arms is noise at 10 a arm, so the order decides, not the count.
   - If no arm passes, none is kept; report which came closest and stop.
-- After the run: the experiment switch (`note-arm.ts` and its readers) is removed. The winning arm is written in plainly with its failing test, as its own change, and the dogfood thread reruns the two prod visits after it is live.
+- After the run: the experiment switch (the arm file and its readers) is removed. The winning arm is written in plainly with its failing test, as its own change, and the dogfood thread reruns the two prod visits after it is live.
 - Hard stop at: this one dispatch.
 - Sources for the method: https://arxiv.org/abs/2411.00640 (paired comparison on the same questions), https://arxiv.org/abs/2503.01747 (no normal-curve intervals on small evals), https://tianpan.co/blog/2026-04-15-debugging-llm-failures-field-guide and https://latitude.so/blog/debugging-llm-failures-step-by-step-process (start from a reproducible failing case, change one part at a time).
 
