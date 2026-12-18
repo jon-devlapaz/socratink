@@ -38,3 +38,30 @@ test('no schedule, a check already due, or a reply that did not end the room: no
 	assert.equal(render({ title: 'Recursive step', at: new Date(Date.now() - 60_000).toISOString(), guest: true }).querySelector('.turn-room-check'), null);
 	assert.equal(render({ title: 'Recursive step', at, guest: false }, false).querySelector('.turn-room-check'), null);
 });
+
+// Audit thread, 2026-12-18: the ending lands before its answer is graded, so the map still holds the old check time.
+// On a live reply the line waits until the room's latest answer changes, then shows the new time.
+test('on a live ending, the line waits for the answer\'s grade and then shows the new time', async () => {
+	const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', { pretendToBeVisual: true });
+	const globals = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
+	const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+	for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+	try {
+		const { act } = await import('react');
+		const { createRoot } = await import('react-dom/client');
+		const root = createRoot(dom.window.document.getElementById('root'));
+		const view = (check) => createElement(OpenSkillMap.Provider, { value: () => {} },
+			createElement(RoomCheck.Provider, { value: check }, createElement(ActiveTurn, { item, roomDone: true, dealt: true, onQuestionnaireSubmit() {} })));
+		const old = { title: 'Base case', at, guest: false, lastTried: '2026-12-18T06:00:00.000Z' };
+		await act(async () => root.render(view(old)));
+		assert.equal(dom.window.document.querySelector('.turn-room-check'), null, 'the old time is not shown');
+		const later = new Date(Date.now() + 48 * 3_600_000).toISOString();
+		await act(async () => root.render(view({ ...old, at: later, lastTried: '2026-12-18T06:05:00.000Z' })));
+		assert.ok(dom.window.document.querySelector('.turn-room-check'), 'the graded answer brings the new time');
+		await act(async () => root.unmount());
+	} finally {
+		for (const [key, descriptor] of Object.entries(saved)) {
+			if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+		}
+	}
+});

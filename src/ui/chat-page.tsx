@@ -181,7 +181,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	};
 	// The room the learner is in and when its own check opens, for the line under a room's ending (onboarding, 2026-12-18).
 	const hereRoom = railMap?.view.rooms.find((room) => room.here && room.title && room.nextCheckAt);
-	const roomCheck = hereRoom && session ? { title: hereRoom.title!, at: hereRoom.nextCheckAt!, guest: session.user.kind !== 'registered' } : undefined;
+	const roomCheck = hereRoom && session ? { title: hereRoom.title!, at: hereRoom.nextCheckAt!, guest: session.user.kind !== 'registered', lastTried: hereRoom.lastTried } : undefined;
 	const openMap = () => {
 		setListedMap(undefined);
 		setMapSeen(true);

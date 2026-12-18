@@ -15,7 +15,7 @@ import type { DisplayedToolCall } from './tool-state.ts';
 
 /** The room the learner is in, and when its own check from memory opens: a room's ending says it under the map key
  * (onboarding, 2026-12-18). `guest` adds a quiet way to keep the map, which lives only in this browser session. */
-export const RoomCheck = createContext<{ title: string; at: string; guest: boolean } | undefined>(undefined);
+export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string } | undefined>(undefined);
 
 type HistoryStepProps = {
 	step: readonly DisplayedTurn[];
@@ -82,7 +82,11 @@ type ActiveTurnProps = {
 export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone }: ActiveTurnProps) {
 	const openMap = useContext(OpenSkillMap);
 	const roomCheck = useContext(RoomCheck);
-	const checkAt = roomDone && roomCheck && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
+	// A live reply lands before its answer is graded, so the map still holds the time the answer before it set. Keep the
+	// line back until the room's latest answer changes; never show a time the answer just moved (audit thread, 2026-12-18).
+	const [triedWhenLanded] = useState(() => dealt ? roomCheck?.lastTried ?? '' : undefined);
+	const graded = triedWhenLanded === undefined || (roomCheck?.lastTried ?? '') !== triedWhenLanded;
+	const checkAt = roomDone && roomCheck && graded && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
