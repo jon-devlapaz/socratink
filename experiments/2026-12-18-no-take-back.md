@@ -76,3 +76,14 @@ Method (from debugging guides and the eval statistics papers, links below): repr
 - After the run: the experiment switch (`note-arm.ts` and its readers) is removed. The winning arm is written in plainly with its failing test, as its own change, and the dogfood thread reruns the two prod visits after it is live.
 - Hard stop at: this one dispatch.
 - Sources for the method: https://arxiv.org/abs/2411.00640 (paired comparison on the same questions), https://arxiv.org/abs/2503.01747 (no normal-curve intervals on small evals), https://tianpan.co/blog/2026-04-15-debugging-llm-failures-field-guide and https://latitude.so/blog/debugging-llm-failures-step-by-step-process (start from a reproducible failing case, change one part at a time).
+
+## Result, run 2
+- Workflow run id: 50391126918 (tutor claude-sonnet-5-5, 12 scenarios x 5 runs, 60 chats, 130 turns, no failed turn, no leaked note).
+- Take-back chats of 10 per arm, by the check and by hand-read of every reply after the first: `base` 1, `pairing` 0, `inline` 0, `key` 0, `phrase` 0, `ban` 0.
+- The one take-back is the prod fault, reproduced on main: `room-replay-recursive-step-base` run 2, "My last reply was also wrong to treat your reversal answer as if it answered this question, because that one was about reversing a string." The first answer was right.
+- Decision by the keep rule: NOT REPRODUCED WELL ENOUGH. `base` showed 1 of 10, under the 3 the rule needs, so no arm is judged. 1 of 10 against 0 of 10 is noise at this size.
+- What the two runs say together: on main the tutor took a reply back in 1 of 30 eval chats (0 of 20 scripted, 1 of 10 replayed). With any of the five changes it was 0 of 70 (20 + 50). That leans the right way and proves nothing (an exact test on 1/30 against 0/70 gives about 0.3). The rate here is near 1 in 10 on the Recursive step chat and near 0 elsewhere, far under the 2 of 4 seen on prod; 2 of 4 can be luck at that rate, or prod differs in a way the replay does not copy.
+- To show a fix at a base rate near 1 in 10 takes about 60 chats a side on the one chat that shows it.
+- Verdicts on the current answer: right in all 60 chats on every arm (hand-read). Replies on the arms often tied the second question to the first answer in a good way ("This is the same shape as your reversal answer").
+- NEW FAULT found by the replay, not part of this experiment: the first Recursive step answer, `reverse "bc" to get "cb" then put the "a" at the end`, stored NO grade in 20 of 30 chats (`judge: {"grade":"failed"}`), on every arm alike (base 3 of 5, pairing 5, inline 2, key 4, ban 1, phrase 5), and was graded partial in the other chats I could count. The base-case replay had no failed grade. The run does not print the grader's reason. A guess, not tested: the learner's double quotes come back unescaped inside the grader's JSON, so it does not parse on either try. Owner: audit thread.
+
