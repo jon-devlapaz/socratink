@@ -6,7 +6,7 @@
 // lead-in above it snapped up 100 to 150px in one frame (expensive audit 2026-12-14, item 6). They now start the
 // first settled frame where they were, also when a room's first reply moves the room's opening to Earlier steps.
 import assert from 'node:assert/strict';
-import { composerGap, journey, send, trackLastTurn, view, waitForReply } from '../learner.mjs';
+import { composerGap, holdStream, journey, send, trackLastTurn, view, waitForReply } from '../learner.mjs';
 
 const maxGapPx = 64;
 const maxSettleJumpPx = 4;
@@ -44,7 +44,7 @@ async function beginRoom(tab) {
 	await tab.locator('#room-opening-question').waitFor();
 }
 
-await journey('composer-rest', async ({ newLearner, record, shot }) => {
+await journey('composer-rest', async ({ newLearner, model, record, shot }) => {
 	for (const { viewport, room } of [{ viewport: { width: 1440, height: 1080 } }, { viewport: { width: 390, height: 844 } },
 		{ viewport: { width: 390, height: 844 }, room: true }]) {
 		const size = `${viewport.width}x${viewport.height}${room ? '-room' : ''}`;
@@ -58,9 +58,9 @@ await journey('composer-rest', async ({ newLearner, record, shot }) => {
 
 		const frames = await trackLastTurn(tab);
 		const aboveFrames = await trackAboveCard(tab);
-		await send(tab, room ? 'It stops when n is zero.' : 'Why do tides happen?');
-		await tab.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
+		await holdStream(tab, model, () => send(tab, room ? 'It stops when n is zero.' : 'Why do tides happen?'));
 		await shot(tab, `${size}-streaming`);
+		await model.release();
 		const reply = await waitForReply(tab);
 		await tab.waitForTimeout(500);
 		const bottoms = await frames();

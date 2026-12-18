@@ -121,6 +121,19 @@ export async function send(page, text) {
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 }
 
+/**
+ * Hold the scripted model, do what sends the message, and wait until the pending reply shows streamed words. A scripted
+ * reply streams in well under a second (about 0.4 s in a room), so a wait for that state without a hold can miss it and
+ * time out: composer-rest failed this way in CI three times. The reply stays held after its first words until
+ * model.release(). Journeys never wait on the streaming state any other way (journeys-guard.test.mjs).
+ */
+export async function holdStream(page, model, sendMessage) {
+	if (!model) throw new Error('holdStream needs the scripted provider, which can hold a reply mid-stream.');
+	await model.hold();
+	await sendMessage();
+	await page.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
+}
+
 /** Wait for a settled tutor reply. Pass the submitted learner text to match its reply. */
 export async function waitForReply(page, { after, timeout = 60_000 } = {}) {
 	const settled = await page.waitForFunction((submitted) => {

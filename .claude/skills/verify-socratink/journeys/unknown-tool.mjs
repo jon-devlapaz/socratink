@@ -3,22 +3,22 @@
 // does not offer never shows its tool row or the raw harness error, while the
 // reply streams, after it settles, or after a reload. Needs the scripted provider (SKILLTOOL).
 import assert from 'node:assert/strict';
-import { journey, send, waitForReply } from '../learner.mjs';
+import { holdStream, journey, send, waitForReply } from '../learner.mjs';
 
 const leaks = (tab) => tab.evaluate(() => ({
 	toolCards: [...document.querySelectorAll('.tool-card')].map((card) => card.getAttribute('aria-label')),
 	harness: /harness|not available/i.test(document.body.innerText),
 }));
 
-await journey('unknown-tool', async ({ newLearner, record, shot }) => {
+await journey('unknown-tool', async ({ newLearner, model, record, shot }) => {
 	for (const viewport of [{ width: 1440, height: 1080 }, { width: 390, height: 844 }]) {
 		const size = `${viewport.width}x${viewport.height}`;
 		const learner = await newLearner({ viewport });
 		const tab = await learner.newTab();
-		await send(tab, 'I want to understand orcas SKILLTOOL');
-		await tab.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
+		await holdStream(tab, model, () => send(tab, 'I want to understand orcas SKILLTOOL'));
 		const streaming = await leaks(tab);
 		await shot(tab, `${size}-streaming`);
+		await model.release();
 		const reply = await waitForReply(tab);
 		const settled = await leaks(tab);
 		await shot(tab, `${size}-settled`);

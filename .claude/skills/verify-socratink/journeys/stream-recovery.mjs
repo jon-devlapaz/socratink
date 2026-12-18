@@ -4,15 +4,13 @@
 // the reply stream every 300 ms. Either way the tab pauses longer between reconnects, then
 // shows the same reply once, without sending the message to the model again.
 import assert from 'node:assert/strict';
-import { journey, send, view, waitForReply } from '../learner.mjs';
+import { holdStream, journey, send, view, waitForReply } from '../learner.mjs';
 
 const watchMs = 6_000;
 const maxAttempts = 8; // 250 ms doubling to 5 s gives about 5 in 6 s; a loop without pauses gives 15+.
 
 async function heldReply(tab, model, text) {
-	await model.hold();
-	await send(tab, text);
-	await tab.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
+	await holdStream(tab, model, () => send(tab, text));
 	return (await model.calls()).calls;
 }
 

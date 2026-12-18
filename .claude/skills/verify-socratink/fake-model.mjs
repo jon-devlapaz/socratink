@@ -32,7 +32,7 @@
 // Control it over HTTP on the same port:
 //   POST /control/hold             the next replies pause after their first words
 //   POST /control/release          finish every held reply
-//   POST /control/fail-grades?n=2  the next n room grade calls fail with HTTP 400, as a provider error does
+//   POST /control/fail-grades?n=2  n more room grade calls fail with HTTP 400, as a provider error does (adds to any still due)
 //   GET  /control/calls            {"calls": n, "held": n, "grades": n, "failedGrades": n}
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -87,7 +87,7 @@ const server = createServer(async (request, response) => {
 	}
 	if (request.url === '/control/calls') { response.end(JSON.stringify({ calls, held: held.size, grades, failedGrades })); return; }
 	if (request.url.startsWith('/control/fail-grades')) {
-		failGrades = Number(new URL(request.url, 'http://x').searchParams.get('n') ?? 1);
+		failGrades += Number(new URL(request.url, 'http://x').searchParams.get('n') ?? 1); // Adds: failures still due are kept.
 		response.end(JSON.stringify({ failGrades }));
 		return;
 	}

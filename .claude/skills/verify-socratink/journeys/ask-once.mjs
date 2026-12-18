@@ -6,7 +6,7 @@
 // in text and then boxes them after the correction shows them only on the
 // card. Scripted model only (ASKTWICE, LISTTWICE).
 import assert from 'node:assert/strict';
-import { journey, send, waitForReply } from '../learner.mjs';
+import { holdStream, journey, send, waitForReply } from '../learner.mjs';
 
 const textQuestion = 'Which half do you search after checking the middle?';
 const cardQuestion = 'After checking the middle element, which half do you search next?';
@@ -16,9 +16,7 @@ await journey('ask-once', async ({ newLearner, model, record, shot }) => {
 		const size = `${viewport.width}x${viewport.height}`;
 		const learner = await newLearner({ viewport });
 		const tab = await learner.newTab();
-		await model.hold();
-		await send(tab, 'ASKTWICE Teach me binary search.');
-		await tab.locator('#active-turn .turn.pending .turn-markdown').filter({ hasText: /\S/ }).waitFor();
+		await holdStream(tab, model, () => send(tab, 'ASKTWICE Teach me binary search.'));
 		await shot(tab, `${size}-streaming`);
 		await model.release();
 		await waitForReply(tab);
