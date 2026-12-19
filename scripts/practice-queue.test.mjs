@@ -137,3 +137,37 @@ test('a study visit and a due check open as before', async () => {
 		assert.equal(start.lesson, curated.lessons.get(roomId));
 	} finally { await made.close(); }
 });
+
+// Swarm finding L08 (prod, 2026-12-19): a library map started by typing its topic ("language models") is stored in that
+// conversation, not in a library home, so every room engine lookup by home id found no library map. Its rooms opened on
+// no lesson or written question, practice opened a fresh intake that never ended, and later checks asked the room's goal
+// instead of its held-back written question. A typed-topic library map is the same library map: it gets all of these.
+test('a library map started by typing its topic opens its rooms, practice and later checks on its written questions', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const { dueCheckStep } = await import('../src/server/due-check.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const typed = `${owner}:typed-topic`;
+		assert.equal((await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8)))?.kind, 'curated-start');
+		const study = `${owner}:typed-study`;
+		assert.equal((await openVisit(made, study, typed, roomId, day(1))).mode, 'study');
+		const start = await roomStartStep(made, study);
+		assert.ok(start, 'a room of the typed map opens on a written question');
+		assert.equal(start.question, written[0].prompt, 'with no placement, it asks first, as a library copy does');
+		assert.deepEqual(start.next, { question: written[1].prompt, keyIdeas: written[1].keyIdeas });
+		const first = { revision: 1, submissions: [sent('s1', 'A wrong answer.')], messages: [{ role: 'user', submissionId: 's1', text: 'A wrong answer.' }] };
+		assert.deepEqual(await judgeSubmission({ store: made, complete: grader({ result: 'wrong' }), conversationId: study, snapshot: first, submissionId: 's1', now: day(1) }), { grade: 'recorded' });
+		assert.equal((await made.mapChecks(typed, [owner])).at(-1)?.item, written.findIndex((entry) => entry.prompt === start.question), 'the answer names its written question');
+
+		const practice = `${owner}:typed-practice`;
+		assert.equal((await openVisit(made, practice, typed, roomId, day(1, 15))).mode, 'practice');
+		const again = await roomStartStep(made, practice);
+		assert.equal(again?.practice, true, 'practice opens on the missed question and ends');
+		assert.equal(again.question, start.question);
+
+		const due = `${owner}:typed-due`;
+		await openVisit(made, due, typed, roomId, day(3));
+		const check = await dueCheckStep(made, due, day(3));
+		assert.equal(check?.question, curated.checks.get(roomId).at(-1).prompt, 'the later check asks the held-back written question');
+	} finally { await made.close(); }
+});

@@ -1,5 +1,5 @@
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, laterQuestion } from '../learning/curated-maps.ts';
+import { curatedAtHome, curatedForMap, laterQuestion } from '../learning/curated-maps.ts';
 import { decide } from '../learning/decide.ts';
 import { checkQuestion, mapView } from '../learning/skill-map-view.ts';
 import type { Step } from '../learning/step.ts';
@@ -27,7 +27,7 @@ export async function dueCheckStep(store: SkillMapStore, conversationId: string,
 	// The room asks the same question Home showed, so the check keeps Home's promise (PR 507 review, 2026-12-13).
 	// A curated room asks a written question held back for this day, graded on its own key. Any other room
 	// asks its goal as a question, with the goal as the key.
-	const written = laterQuestion(curatedAtHome(home), roomId, checks);
+	const written = laterQuestion(curatedAtHome(home) ?? curatedForMap(map), roomId, checks);
 	return { kind: 'due-check', roomId, title: room.title, ...(room.canDo ? { canDo: room.canDo } : {}),
 		...(written ? { question: written.prompt, keyIdeas: written.keyIdeas, later: written.later } : room.canDo ? { question: checkQuestion(room.canDo) } : {}) };
 }

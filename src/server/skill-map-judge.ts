@@ -265,7 +265,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	// A written question of a curated room: the stored answer says which one it was, so practice can ask a missed one again.
 	const askedWords = due ? due.question : opening ? opening.question : written && submission.step?.kind === 'room-next' ? submission.step.open.question : undefined;
-	const item = askedWords === undefined ? -1 : curatedAtHome(home)?.checks.get(graded.check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
+	const item = askedWords === undefined ? -1 : (curatedAtHome(home) ?? curatedForMap(previousMap))?.checks.get(graded.check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
 	const check = item < 0 ? graded.check : { ...graded.check, item };
 	const library = options.roomLab && curatedForMap(previousMap);
 	const taught = taughtBefore ?? (library && options.roomLab && taughtRecently((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, check.at));
