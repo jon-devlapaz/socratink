@@ -147,9 +147,9 @@
           ]
         },
         {
-          "prompt": "An agent that books flights keeps searching and never answers. Name two things its loop needs so it cannot run forever.",
+          "prompt": "An agent that books flights keeps searching and never answers. Its loop needs two kinds of stop: one for when the job is finished, and one for when it never will be. What would each look like?",
           "keyIdeas": [
-            "a step, time or cost limit",
+            "a step, time or cost limit, or a rule that stops it when it makes no progress",
             "a clear test for when the task is done"
           ]
         },
@@ -189,9 +189,9 @@
           ]
         },
         {
-          "prompt": "Name two things you could keep out of an agent’s context on each turn, and say what you would keep instead.",
+          "prompt": "Each turn, an agent’s context fills up with what its earlier steps produced. Name two kinds of that leftover text you could keep out, and say what you would keep instead so the agent can still use it.",
           "keyIdeas": [
-            "full raw tool outputs or old turns",
+            "full raw tool outputs, such as whole pages or files, or old turns and notes",
             "a short summary, or a pointer the agent can use to fetch them again"
           ]
         },
@@ -272,10 +272,10 @@
           ]
         },
         {
-          "prompt": "Retrieval found the wrong passages, so the answer is wrong. Name two places in the pipeline where this can go wrong.",
+          "prompt": "Retrieval found the wrong passages, so the answer is wrong. Name one place this can go wrong when the documents are prepared, and one when the search runs, and say how you would fix the second.",
           "keyIdeas": [
-            "documents split into bad chunks, or the index misses the text",
-            "the search ranks the wrong passages first; reranking or mixing keyword and meaning search helps"
+            "documents split into bad chunks, or the index misses the text because it is out of date or was never added",
+            "the search matches the question poorly or ranks the wrong passages first; reranking, a better query, or mixing keyword and meaning search helps"
           ]
         },
         {
@@ -354,10 +354,10 @@
           ]
         },
         {
-          "prompt": "Name two ways to limit the harm if an agent does get tricked by text it reads.",
+          "prompt": "Assume an agent will sometimes be tricked by text it reads. Name one way to limit what it is able to do, and one check to put in front of its risky actions.",
           "keyIdeas": [
-            "give it only the permissions it needs, or run it in a sandbox",
-            "ask a person before risky actions such as sending, paying or deleting"
+            "give it only the permissions it needs, run it in a sandbox, or limit where it can send data",
+            "a check before risky actions such as sending, paying or deleting: a person approves, or a separate rule blocks actions the user did not ask for"
           ]
         },
         {
