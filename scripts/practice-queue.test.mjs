@@ -137,3 +137,67 @@ test('a study visit and a due check open as before', async () => {
 		assert.equal(start.lesson, curated.lessons.get(roomId));
 	} finally { await made.close(); }
 });
+
+// Swarm finding L08 (prod, 2026-12-19): a library map started by typing its topic ("language models") is stored in that
+// conversation, not in a library home, so every room engine lookup by home id found no library map. Its rooms opened on
+// no lesson or written question, practice opened a fresh intake that never ended, and later checks asked the room's goal
+// instead of its held-back written question. A typed-topic library map is the same library map: it gets all of these.
+test('a library map started by typing its topic opens its rooms, practice and later checks on its written questions', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const { dueCheckStep } = await import('../src/server/due-check.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const typed = `${owner}:typed-topic`;
+		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		assert.equal(opened?.kind, 'curated-start');
+		assert.equal(opened.question, written[0].prompt);
+		// The typed chat's answer to that first question says which question it was, like a room's answer.
+		// The topic message carries the step; its reply asked the question; the next message answers it.
+		const typedTurn = { revision: 2, submissions: [sent('t0', 'I want to learn recursion', opened), sent('t1', 'An answer.')],
+			messages: [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt },
+				{ role: 'user', submissionId: 't1', text: 'An answer.' }] };
+		assert.deepEqual(await judgeSubmission({ store: made, complete: grader({ result: 'wrong' }), conversationId: typed, snapshot: typedTurn, submissionId: 't1', now: day(1, 8) }), { grade: 'recorded' });
+		assert.equal((await made.mapChecks(typed, [owner])).at(-1)?.item, 0);
+
+		const study = `${owner}:typed-study`;
+		assert.equal((await openVisit(made, study, typed, roomId, day(1))).mode, 'practice', 'that answer set the room a check time');
+		const fresh = `${owner}:typed-fresh`;
+		const other = createSqliteSkillMapStore(':memory:');
+		try {
+			// A room whose first question the typed chat did not ask opens on it, with no placement in the tutor's note.
+			await curatedStartStep(other, fresh, 'I want to learn recursion', day(1, 8));
+			const visit = `${owner}:typed-room`;
+			assert.equal((await openVisit(other, visit, fresh, roomId, day(1))).mode, 'study');
+			const start = await roomStartStep(other, visit);
+			assert.ok(start, 'a room of the typed map opens on a written question');
+			assert.equal(start.question, written[0].prompt);
+			assert.doesNotMatch(stepNote(start), /placement|placed/i, 'the learner took no placement');
+			// A message sent before the room had steps (no step stored) is not graded against a question the screen never showed.
+			const prompts = [];
+			const old = { revision: 1, submissions: [sent('o1', 'Some words.')], messages: [{ role: 'user', submissionId: 'o1', text: 'Some words.' }] };
+			await judgeSubmission({ store: other, complete: async (prompt) => { prompts.push(JSON.stringify(prompt)); return JSON.stringify({ roomId, kind: 'recall', result: 'wrong', aided: false, unprompted: true }); },
+				conversationId: visit, snapshot: old, submissionId: 'o1', now: day(1, 1) });
+			assert.ok(prompts.every((prompt) => !prompt.includes(written[0].prompt.slice(0, 40))), 'no written question as the key');
+		} finally { await other.close(); }
+
+		// In the room after the typed chat: its first question is spent, as a placement question is, and the miss opens the lesson.
+		const room = `${owner}:typed-study-2`;
+		await made.linkMap(room, typed, roomId, day(1, 9), 'study');
+		const start = await roomStartStep(made, room);
+		assert.deepEqual([start.move, start.question, start.lesson], ['teach', written[1].prompt, curated.lessons.get(roomId)]);
+		const first = { revision: 1, submissions: [sent('s1', 'A wrong answer.', start)], messages: [{ role: 'user', submissionId: 's1', text: 'A wrong answer.' }] };
+		assert.deepEqual(await judgeSubmission({ store: made, complete: grader({ result: 'wrong' }), conversationId: room, snapshot: first, submissionId: 's1', now: day(1, 9) }), { grade: 'recorded' });
+		assert.equal((await made.mapChecks(typed, [owner])).at(-1)?.item, 1, 'the answer names its written question');
+
+		const practice = `${owner}:typed-practice`;
+		assert.equal((await openVisit(made, practice, typed, roomId, day(1, 15))).mode, 'practice');
+		const again = await roomStartStep(made, practice);
+		assert.equal(again?.practice, true, 'practice opens on the queue of written questions and ends');
+		assert.notEqual(again.question, written[0].prompt, 'never the question the typed chat already spent');
+
+		const due = `${owner}:typed-due`;
+		await openVisit(made, due, typed, roomId, day(3));
+		const check = await dueCheckStep(made, due, day(3));
+		assert.equal(check?.question, curated.checks.get(roomId).at(-1).prompt, 'the later check asks the held-back written question');
+	} finally { await made.close(); }
+});

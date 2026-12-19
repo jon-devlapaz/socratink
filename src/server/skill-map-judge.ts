@@ -179,7 +179,10 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	}
 	// When nothing but such turns came before it, this is still the answer to the room's opening question.
 	const afterHelpOnly = index > 0 && asked < 0;
-	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked ? await findOpening(store, conversationId, home) : undefined;
+	// A typed-topic map's rooms open on written questions only since PR 619: a message stored with no step there was
+	// sent before, so no written question was on the screen.
+	const shownOpening = submission.step !== undefined || curatedAtHome(home) !== undefined;
+	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked && shownOpening ? await findOpening(store, conversationId, home) : undefined;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
 	// A curated room asked a written question held back for this day (due-check.ts): its own key ideas are the key.
 	// Any other room asked its goal as a question (checkQuestion), so the goal is the key.
@@ -264,8 +267,10 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	}
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	// A written question of a curated room: the stored answer says which one it was, so practice can ask a missed one again.
-	const askedWords = due ? due.question : opening ? opening.question : written && submission.step?.kind === 'room-next' ? submission.step.open.question : undefined;
-	const item = askedWords === undefined ? -1 : curatedAtHome(home)?.checks.get(graded.check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
+	// A typed topic's chat opened on its map's first written question (curated-start.ts): the next message answers it.
+	const typedStart = previous?.step?.kind === 'curated-start' ? previous.step.question : undefined;
+	const askedWords = due ? due.question : opening ? opening.question : written && submission.step?.kind === 'room-next' ? submission.step.open.question : typedStart;
+	const item = askedWords === undefined ? -1 : (curatedAtHome(home) ?? curatedForMap(previousMap))?.checks.get(graded.check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
 	const check = item < 0 ? graded.check : { ...graded.check, item };
 	const library = options.roomLab && curatedForMap(previousMap);
 	const taught = taughtBefore ?? (library && options.roomLab && taughtRecently((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, check.at));
