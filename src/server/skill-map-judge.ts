@@ -217,11 +217,18 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	options.why?.({ 'socratink.help.marked': marked,
 		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
+	// A room of a library map grades an answer in that room. With no written key, the grader chose among every room of the
+	// map, and "You are here" follows this conversation's latest answer (dogfood swarm, 2026-12-17: it jumped to the goal
+	// room), so the room's own goal is the key, as for a room with no written questions.
+	const roomOfLink = linked && isCurated(previousMap) ? await store.linkedRoom(conversationId, [owner]) : undefined;
+	const linkedGoal = roomOfLink ? previousMap.rooms.find((room) => room.id === roomOfLink) : undefined;
+	const target = due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written
+		?? (linkedGoal && { roomId: linkedGoal.id, keyIdeas: [linkedGoal.canDo] });
 	const helpRoom = due?.target.roomId ?? (afterHelpOnly ? opening?.roomId : stayedOpen ? written?.roomId : undefined);
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
-		target: due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written, seenHelp: question.seenHelp,
+		target, seenHelp: question.seenHelp,
 		// Help on a written question that code showed and kept open is help on that question's room.
 		...(helpTurns > 0 && helpRoom ? { helpRoom } : {}),
 		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : {}) });

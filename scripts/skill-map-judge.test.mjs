@@ -363,7 +363,7 @@ async function accuracyRoom(t) {
 const counts = '20 healthy people and 45 sick people.';
 const countingGrade = { roomId: 'counting-cases', kind: 'apply', unprompted: true, aided: false, result: 'wrong' };
 
-test('a curated opening retries the entire grade against its private target; later questions grade freely', async (t) => {
+test('a curated opening retries the entire grade against its private target; a later answer with no written key is graded in the same room', async (t) => {
 	const { store, check, later } = await accuracyRoom(t);
 	const opening = await roomOpening(store, id);
 	assert.equal(opening.question, check.prompt);
@@ -371,7 +371,7 @@ test('a curated opening retries the entire grade against its private target; lat
 	const prompts = [];
 	const model = { complete: async (prompt) => {
 		prompts.push(prompt);
-		return JSON.stringify(prompts.length === 2 ? { ...countingGrade, roomId: 'test-accuracy', result: 'correct' } : countingGrade);
+		return JSON.stringify(prompts.length >= 2 ? { ...countingGrade, roomId: 'test-accuracy', result: 'correct' } : countingGrade);
 	} };
 	const state = snapshot([counts, later], ['116 positives.']);
 	assert.deepEqual(await judge(store, model, state, '1'), { grade: 'recorded' });
@@ -386,7 +386,9 @@ test('a curated opening retries the entire grade against its private target; lat
 	assert.deepEqual(await judge(store, model, state, '2'), { grade: 'recorded' });
 	assert.equal(prompts.length, 3);
 	assert.ok(prompts[2].includes(later) && !prompts[2].includes(check.keyIdeas[0]));
-	assert.equal((await store.checks(id, owners)).find(c => c.submissionId === '2').roomId, 'counting-cases');
+	// Dogfood swarm, 2026-12-17: graded freely, such an answer could land on any room of the map, and "You are here" jumped there.
+	assert.doesNotMatch(prompts[2], /counting-cases/, 'the grader is not offered the other rooms');
+	assert.equal((await store.checks(id, owners)).find(c => c.submissionId === '2').roomId, 'test-accuracy');
 });
 
 test('two off-target grades for an opening fail without writing either grade', async (t) => {
