@@ -64,6 +64,9 @@ But the stronger test is the grader, not the key: a learner cares whether a fair
 ## Next step (Astra)
 Test the 8 open-set questions against the production grader. A person first writes, for each, several clearly valid other answers and a few near misses, with the expected grade recorded before the run. That shows whether the open-set keys actually cost learners credit, and it leaves permanent regression cases either way. It is a paid run and the grader is the audit thread's, so it goes through them and the eval workflow.
 
+## Next step, done 2026-12-19
+The grader test ran (experiments/2026-12-19-open-set-grader.md, run 50444762373). 7 of the 8 open-set questions are real faults: fair answers with another valid pair got correct 2 times in 21. So the free open-set-key rule found real faults on main, not false alarms.
+
 ## Astra's review
 Done 2026-12-18 in Freehand from the report and the script (not the raw answers); reply saved on Jon's Mac at `~/Documents/Socratink-Muse/map-quality-spike-astra.md`. Its points and what changed:
 - PR 551 is a good regression set, a poor benchmark: one fault class, rules written after seeing it, the other 126 not shown clean. Stated above.

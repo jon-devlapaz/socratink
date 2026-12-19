@@ -234,3 +234,6 @@ export const laterHelpLine = 'You can still answer. This try will count as pract
 
 /** A reply that ends on those words: the room has no question left to answer. */
 export const endsRoom = (text: string) => text.trimEnd().endsWith(roomDoneLine);
+
+/** The words above the first written question of a typed topic's room (step.ts withWrittenEnding): code owns that opening whole. */
+export const typedStartLead = 'Let\'s start with one question to see where you stand.';

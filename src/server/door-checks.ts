@@ -33,6 +33,8 @@ export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, ow
 		const { record, version } = await lab.read(owner, mapId, roomId);
 		const later = !record.taughtAt || Date.parse(record.taughtAt) < at.getTime();
 		const noted = by === undefined || record.talk?.some((entry) => entry.by === by);
+		// One note for each message: a second pass for the same reply moves nothing.
+		if (by !== undefined && noted) return;
 		if (!later && noted) return;
 		const talk = noted ? record.talk : [...(record.talk ?? []).slice(1 - talkKept), { by: by!, at: at.toISOString(), ...(record.taughtAt ? { before: record.taughtAt } : {}) }];
 		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return;
@@ -46,6 +48,17 @@ export function taughtBeforeTalk(record: LabRecord, by: string, at: string): boo
 	const own = record.talk?.find((entry) => entry.by === by);
 	if (!own) return taughtRecently(record, at);
 	return own.before !== undefined && taughtRecently({ ...record, taughtAt: own.before }, own.at);
+}
+
+/** Whether the room had recent help from outside this conversation. Help noted from this conversation's own replies
+ * is in its transcript, where its grades already read it (help turns, stopped replies), so it is set aside here: a
+ * hint on one written question does not make the next one in the same chat helped. */
+export function taughtElsewhere(record: LabRecord, conversationId: string, at: string): boolean {
+	let taughtAt = record.taughtAt;
+	for (const entry of [...(record.talk ?? [])].reverse()) {
+		if (entry.at === taughtAt && entry.by.startsWith(`${conversationId}/`)) taughtAt = entry.before;
+	}
+	return taughtRecently({ ...record, taughtAt }, at);
 }
 
 export function taughtRecently(record: LabRecord, at: string): boolean {

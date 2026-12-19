@@ -80,3 +80,42 @@ test('model answers must cover every task of the pack, in two "asked" passes, or
 	const flags = modelFlags({ asked: [pass, [pass[0], { id: 'r/Q1/K2', asked: 'no', reason: 'not asked' }]] }, pack);
 	assert.deepEqual([...flags.keys()], ['r/Q1'], 'either pass saying "not asked" flags the question');
 });
+
+// A count prompt ("two reasons", "two kinds of") is flagged for a person to review; no wording proves it closed (Astra, PR 621 audit).
+// It passes only when this exact prompt and key were reviewed: the open-set grader cases (graded by the production grader, run
+// 50509015618) or a set that is closed by its subject. Any change to either side needs a fresh review.
+const closedBySubject = [
+	{ prompt: 'What two things does the chance of having it, given a positive test, depend on?', keyIdeas: ['the base rate', 'how often the test is right and how often it raises false alarms'] },
+	{ prompt: 'A friend says a new airport scanner flags 99% of weapons, so anyone it flags is probably armed. What two things would you ask, and why?', keyIdeas: ['how rare weapons are among passengers', 'how often it flags people who are not armed'] },
+];
+async function reviewedOpenSet() {
+	const { readFileSync } = await import('node:fs');
+	const cases = JSON.parse(readFileSync(new URL('../evals/map-quality/open-set-cases.json', import.meta.url), 'utf8'));
+	return [...Object.values(cases.frozen), ...closedBySubject];
+}
+const isReviewed = (item, reviewed) => reviewed.some((entry) => entry.prompt === item.prompt && JSON.stringify(entry.keyIdeas) === JSON.stringify(item.keyIdeas));
+const openSet = (item) => item.flags.some((flag) => flag.rule === 'open-set-key');
+
+test('every curated count question is one a person reviewed, with this exact prompt and key', async () => {
+	const { readdirSync, readFileSync } = await import('node:fs');
+	const dir = new URL('../src/learning/curated-maps/', import.meta.url);
+	const reviewed = await reviewedOpenSet();
+	const unreviewed = readdirSync(dir).filter((name) => name.endsWith('.json')).flatMap((name) =>
+		checkMap(JSON.parse(readFileSync(new URL(name, dir), 'utf8'))).flatMap((item) => openSet(item) && !isReviewed(item, reviewed) ? [`${name} ${item.id}`] : []));
+	// Run 50444762373: on 7 such questions the production grader marked a fair other pair partly right.
+	assert.deepEqual(unreviewed, []);
+});
+
+test('a count prompt is flagged whatever else it says, and a changed key needs a fresh review', async () => {
+	const reviewed = await reviewedOpenSet();
+	const context = reviewed.find((entry) => entry.prompt.startsWith('Each turn, an agent’s context fills up'));
+	const [kinds, unrelated, mismatch, fixedPair] = checkMap(map([room('r', '', [
+		{ prompt: 'Name two kinds of leftover text you could keep out.', keyIdeas: ['old turns', 'a summary'] },
+		{ prompt: 'Name two safeguards. One person sends and one receives.', keyIdeas: ['a sandbox', 'a person approves'] },
+		{ prompt: 'Name three risks of this plan.', keyIdeas: ['two things can go wrong, such as a leak or a crash'] },
+		{ prompt: context.prompt, keyIdeas: ['full raw tool outputs', 'a short summary'] },
+	])]));
+	for (const item of [kinds, unrelated, mismatch, fixedPair]) assert.ok(openSet(item), item.prompt);
+	assert.ok(!isReviewed(fixedPair, reviewed), 'the reviewed prompt with a one-pair key is not the reviewed question');
+	assert.ok(isReviewed({ prompt: context.prompt, keyIdeas: context.keyIdeas }, reviewed));
+});

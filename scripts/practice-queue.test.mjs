@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { curatedAtHome, sittingChecks } from '../src/learning/curated-maps.ts';
 import { roomDoneLine } from '../src/learning/learner-text.ts';
 import { gradePlacement } from '../src/learning/placement.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { practiceQueue } from '../src/learning/practice-queue.ts';
-import { roomOver, stepNote, writtenEnding } from '../src/learning/step.ts';
+import { roomOver, stepNote, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { conversationOpening, roomNextStep, roomOpeningStep, roomStartStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
+import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 
 // Failure case (Jon's prod dogfood, 2026-12-18): "Practice now" before a room's check opened the same lesson and the
 // same question the learner had just done. Rule Jon agreed to (practice rule 1, Astra's review): practice opens on a
@@ -21,7 +22,7 @@ const home = curatedHomeId(owner, 'recursion');
 const curated = curatedAtHome(home);
 const roomId = 'base-case';
 const written = curated.checks.get(roomId);
-const day = (n, hour = 10) => new Date(Date.UTC(2026, 0, n, hour));
+const day = (n, hour = 10, minute = 0) => new Date(Date.UTC(2026, 0, n, hour, minute));
 const answer = (item, fields = {}) => ({ roomId, kind: 'recall', result: 'correct', aided: false, item, ...fields });
 
 test('practice asks the latest miss first, then a helped right answer, then an untried question, and never the held-back one', () => {
@@ -199,5 +200,199 @@ test('a library map started by typing its topic opens its rooms, practice and la
 		await openVisit(made, due, typed, roomId, day(3));
 		const check = await dueCheckStep(made, due, day(3));
 		assert.equal(check?.question, curated.checks.get(roomId).at(-1).prompt, 'the later check asks the held-back written question');
+	} finally { await made.close(); }
+});
+
+// Jon 2026-12-19 ("Yes" to routing typed topics): a typed topic that matches a library map goes through the same room
+// flow as a Home card: its first room's written questions, each graded on its own key, then the room's ending, with the
+// tutor still there. Before, the typed chat asked the first question and then talked freely (swarm finding L08).
+test('a typed topic that names a library map walks its first room\'s written questions, then ends the room', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const typed = `${owner}:typed-room-flow`;
+		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const turns = [sent('t0', 'I want to learn recursion', opened)];
+		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt }];
+		const sitting = sittingChecks(written);
+		for (const [index, check] of sitting.entries()) {
+			const state = { revision: index + 1, submissions: turns, messages };
+			const step = await roomNextStep(made, typed, state, { text: 'An answer.' });
+			assert.deepEqual(step?.kind === 'room-next' && [step.open.question, step.next?.question], [check.prompt, sitting[index + 1]?.prompt], `answer ${index + 1} answers written question ${index + 1}`);
+			const id = `a${index}`;
+			turns.push(sent(id, 'An answer.', step));
+			messages.push({ role: 'user', submissionId: id, text: 'An answer.' });
+			const prompts = [];
+			assert.deepEqual(await judgeSubmission({ store: made, complete: async (prompt) => { prompts.push(JSON.stringify(prompt)); return grader({ result: 'wrong' })(); },
+				conversationId: typed, snapshot: { revision: index + 2, submissions: turns, messages }, submissionId: id, now: day(1, 9 + index) }), { grade: 'recorded' });
+			assert.ok(prompts.some((prompt) => prompt.includes(check.keyIdeas[0].slice(0, 20))), 'graded on that question\'s own key');
+			assert.equal((await made.mapChecks(typed, [owner])).at(-1)?.item, written.indexOf(check));
+			messages.push({ role: 'assistant', submissionId: id, text: withWrittenEnding('Not quite.', step) });
+		}
+		assert.match(messages.at(-1).text, new RegExp(roomDoneLine.slice(0, 30)), 'the room ends under the last answer');
+		assert.equal(roomOver({ submissions: turns, messages }), opened.roomTitle);
+		const over = await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'Why is that?' });
+		assert.deepEqual(over, { kind: 'room-over', roomTitle: opened.roomTitle }, 'the tutor stays');
+		// Talk after the room ended is help for the room's next check, as in a room opened from Home.
+		const roomLab = createSqliteRoomLabStore(':memory:');
+		try {
+			turns.push(sent('w1', 'Why is that?', over));
+			messages.push({ role: 'user', submissionId: 'w1', text: 'Why is that?' }, { role: 'assistant', submissionId: 'w1', text: 'Because the calls must stop somewhere.' });
+			await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot: { revision: 9, submissions: turns, messages }, submissionId: 'w1', now: day(1, 14) });
+			assert.equal((await roomLab.read(owner, curated.id, roomId)).record.taughtAt, day(1, 14).toISOString());
+		} finally { await roomLab.close(); }
+	} finally { await made.close(); }
+});
+
+test('a typed topic\'s room catches up a written answer whose grade was lost', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const typed = `${owner}:typed-catch-up`;
+		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const turns = [sent('t0', 'I want to learn recursion', opened)];
+		const step = await roomNextStep(made, typed, { submissions: turns, messages: [] }, { text: 'An answer.' });
+		turns.push(sent('a0', 'An answer.', step));
+		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt },
+			{ role: 'user', submissionId: 'a0', text: 'An answer.' }, { role: 'assistant', submissionId: 'a0', text: withWrittenEnding('Not quite.', step) }];
+		assert.deepEqual(await judgeSubmission({ store: made, complete: grader({ result: 'wrong' }), conversationId: typed, catchUp: true,
+			snapshot: { revision: 2, submissions: turns, messages }, submissionId: 'a0', now: day(1, 9) }), { grade: 'recorded' });
+	} finally { await made.close(); }
+});
+
+// Astra's audit of PR 622 (2026-12-19), finding 1: a learner took a hint in a typed topic's chat, then opened the same
+// room fresh from the map and answered the same question. The hint was only in the typed chat's transcript, so the
+// fresh visit stored the answer as their own work. Help a reply gave a room is noted on the room, as talk after a room
+// ends already is, so a fresh visit reads it. A later answer in the same chat already reads it from its own transcript.
+test('a hint in a typed topic\'s room is help in a fresh visit of that room, and not on the next question in the same chat', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	const roomLab = createSqliteRoomLabStore(':memory:');
+	try {
+		const typed = `${owner}:typed-hint`;
+		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const turns = [sent('t0', 'I want to learn recursion', opened)];
+		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt }];
+		const say = async (id, text, reply, at, grade = { result: 'correct' }) => {
+			const step = await roomNextStep(made, typed, { submissions: turns, messages }, { text });
+			turns.push(sent(id, text, step));
+			messages.push({ role: 'user', submissionId: id, text }, { role: 'assistant', submissionId: id, text: withWrittenEnding(reply, step) });
+			return { step, judged: await judgeSubmission({ store: made, roomLab, complete: grader(grade), conversationId: typed, snapshot: { submissions: turns, messages }, submissionId: id, now: at }) };
+		};
+		const hint = await say('h1', 'Can I get a hint?', 'Think about the smallest list there is.', day(1, 9));
+		assert.equal(hint.step.kind, 'room-help');
+		assert.deepEqual(hint.judged, { grade: 'skipped' });
+		await say('a0', 'An answer.', 'Yes.', day(1, 9, 5));
+		await say('a1', 'Another answer.', 'Yes.', day(1, 9, 10));
+		const [first, second] = (await made.mapChecks(typed, [owner])).filter((check) => check.kind !== 'placement').slice(-2);
+		assert.equal(first.seenHelp, true, 'the answer after the hint is helped, as before');
+		assert.equal(second.aided, false, 'the next question in the same chat is still the learner\'s own');
+
+		const fresh = createSqliteSkillMapStore(':memory:');
+		try {
+			const chat = `${owner}:typed-hint-2`;
+			const again = await curatedStartStep(fresh, chat, 'I want to learn recursion', day(1, 8));
+			const step = await roomNextStep(fresh, chat, { submissions: [sent('t0', 'I want to learn recursion', again)], messages: [] }, { text: 'Can I get a hint?' });
+			const helped = { submissions: [sent('t0', 'I want to learn recursion', again), sent('h1', 'Can I get a hint?', step)],
+				messages: [{ role: 'assistant', submissionId: 't0', text: written[0].prompt }, { role: 'assistant', submissionId: 'h1', text: 'Think about the smallest list there is.' }] };
+			await judgeSubmission({ store: fresh, roomLab, complete: grader({}), conversationId: chat, snapshot: helped, submissionId: 'h1', now: day(2, 9) });
+			// The learner leaves without answering and opens the room from the map: it asks the same question.
+			const room = `${owner}:typed-hint-room`;
+			await fresh.linkMap(room, chat, roomId, day(2, 10), 'study');
+			const start = await roomStartStep(fresh, room);
+			assert.equal(start.question, written[0].prompt);
+			const answered = { submissions: [sent('r1', 'An answer.', start)], messages: [{ role: 'user', submissionId: 'r1', text: 'An answer.' }] };
+			assert.deepEqual(await judgeSubmission({ store: fresh, roomLab, complete: grader({}), conversationId: room, snapshot: answered, submissionId: 'r1', now: day(2, 10) }), { grade: 'recorded' });
+			assert.equal((await fresh.mapChecks(chat, [owner])).at(-1)?.aided, true, 'the hint is help in the fresh visit');
+		} finally { await fresh.close(); }
+	} finally { await roomLab.close(); await made.close(); }
+});
+
+// Astra's audit of PR 622, finding 3: a reply that Cancel stopped after it showed words was help the learner read, but
+// only a later check's chat noted it. A stop before any words showed nothing.
+test('a stopped reply that showed words in a room is help for that room; one stopped before any words is not', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	for (const [text, helps] of [['Think about the smallest list there is.', true], ['', false]]) {
+		const made = createSqliteSkillMapStore(':memory:');
+		const roomLab = createSqliteRoomLabStore(':memory:');
+		try {
+			const typed = `${owner}:typed-stopped`;
+			const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+			const step = await roomNextStep(made, typed, { submissions: [sent('t0', 'I want to learn recursion', opened)], messages: [] }, { text: 'Can I get a hint?' });
+			const snapshot = { submissions: [sent('t0', 'I want to learn recursion', opened), { ...sent('h1', 'Can I get a hint?', step), outcome: 'aborted' }],
+				messages: [{ role: 'assistant', submissionId: 't0', text: written[0].prompt }, { role: 'assistant', submissionId: 'h1', text }] };
+			await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot, submissionId: 'h1', now: day(1, 9) });
+			assert.equal((await roomLab.read(owner, curated.id, roomId)).record.taughtAt, helps ? day(1, 9).toISOString() : undefined);
+		} finally { await roomLab.close(); await made.close(); }
+	}
+});
+
+// Astra's audit of PR 622, finding 2: the typed chat's first question was asked only by the tutor, told to ask it word
+// for word, and its answer is graded on that question's key. Code shows it now, as it shows a room's written questions.
+test('the reply that opens a typed topic\'s room ends on its first written question, word for word', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const opened = await curatedStartStep(made, `${owner}:typed-shown`, 'I want to learn recursion', day(1, 8));
+		const lead = "Let's start with one question to see where you stand.";
+		assert.equal(writtenEnding(opened), written[0].prompt);
+		assert.equal(withWrittenEnding(`${lead} ${written[0].prompt}`, opened), `${lead}\n\n${written[0].prompt}`, 'the tutor\'s own copy shows once');
+		assert.equal(withWrittenEnding(lead, opened), `${lead}\n\n${written[0].prompt}`, 'a reply that left it out still shows it');
+		assert.equal(withWrittenEnding('Hello! Ready? Here we go.', opened), `${lead}\n\n${written[0].prompt}`, 'code shows the whole opening');
+		const { keyIdeas, roomId: _room, ...legacy } = opened;
+		assert.equal(writtenEnding(legacy), undefined, 'a start stored before it named the key is left as it was');
+		assert.ok(keyIdeas.length > 0);
+	} finally { await made.close(); }
+});
+
+// Astra's recheck of PR 622 (2026-12-19): a hint that Cancel stopped after "Stop at zero." showed, then a right answer in
+// the same chat, was stored as the learner's own work. That chat's own note is set aside (its transcript counts), but
+// the transcript only counted a stopped help reply when another turn kept the question open.
+test('an answer after a stopped hint that showed words, in the same chat, is helped', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	const roomLab = createSqliteRoomLabStore(':memory:');
+	try {
+		const typed = `${owner}:typed-stopped-hint`;
+		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const turns = [sent('t0', 'I want to learn recursion', opened)];
+		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt }];
+		const hint = await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'Can I get a hint?' });
+		turns.push({ ...sent('h1', 'Can I get a hint?', hint), outcome: 'aborted' });
+		messages.push({ role: 'user', submissionId: 'h1', text: 'Can I get a hint?' }, { role: 'assistant', submissionId: 'h1', text: 'Stop at zero.' });
+		await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot: { submissions: turns, messages }, submissionId: 'h1', now: day(1, 9) });
+		const step = await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'An answer.' });
+		turns.push(sent('a0', 'An answer.', step));
+		messages.push({ role: 'user', submissionId: 'a0', text: 'An answer.' });
+		const prompts = [];
+		assert.deepEqual(await judgeSubmission({ store: made, roomLab, complete: async (prompt) => { prompts.push(JSON.stringify(prompt)); return grader({})(); }, conversationId: typed,
+			snapshot: { submissions: turns, messages }, submissionId: 'a0', now: day(1, 9, 1) }), { grade: 'recorded' });
+		const check = (await made.mapChecks(typed, [owner])).at(-1);
+		assert.equal(check.seenHelp, true, 'seen help: credit counts it as helped (help.ts unsureCounts), as after a hint that finished');
+		assert.ok(prompts.some((prompt) => prompt.includes(written[0].keyIdeas[0].slice(0, 20))), 'graded on the open written question');
+	} finally { await roomLab.close(); await made.close(); }
+});
+
+// Astra's recheck of PR 622: a reply that opened the typed room on a different question showed two questions, and one
+// that asked only on a card showed none (the card went, and an empty reply got no written question). The learner sees
+// exactly the one written question its answer is graded on.
+test('the reply that opens a typed topic\'s room shows exactly its one written question, whatever the tutor asked', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const { withoutCardBesideWrittenQuestion } = await import('../src/server/durable/projection.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const opened = await curatedStartStep(made, `${owner}:typed-one`, 'I want to learn recursion', day(1, 8));
+		const lead = "Let's start with one question to see where you stand.";
+		const shown = `${lead}\n\n${written[0].prompt}`;
+		assert.equal(withWrittenEnding(`${lead} **Imagine counting down from 10. When should the countdown stop?**`, opened), shown);
+		assert.equal(withWrittenEnding('When should a countdown stop?', opened), shown);
+		// Astra's pass 3: a question of the tutor's own before the exact copy, or one with no question mark, showed too.
+		assert.equal(withWrittenEnding(`What is a base case? ${written[0].prompt}`, opened), shown);
+		assert.equal(withWrittenEnding('Name a base case for a list.', opened), shown);
+		const card = { kind: 'question', submitLabel: 'Submit', items: [{ name: 'item', prompt: 'When should a countdown stop?', required: true, multiple: false,
+			choices: [{ value: 'a', label: 'At zero' }, { value: 'b', label: 'Never' }] }] };
+		const reply = { role: 'assistant', submissionId: 't0', text: '', tools: [{ id: 'c', name: 'present_question', state: 'done', input: {} }], data: { questionnaire: [card] } };
+		withoutCardBesideWrittenQuestion({ revision: 1, submissions: [sent('t0', 'I want to learn recursion', opened)], messages: [reply] }, new Map());
+		assert.equal(withWrittenEnding(reply.text, opened, Boolean(reply.data.questionnaire?.length)), shown, 'a card-only reply still shows the written question');
 	} finally { await made.close(); }
 });

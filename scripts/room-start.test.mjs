@@ -775,6 +775,156 @@ test('a later check stays the open question through help and failed replies, end
 	assert.equal(withWrittenEnding('Which part?', goal), 'Which part?');
 });
 
+// Runs 50395792518 and 50408118848: after a press of See it the tutor marked its reveal and wrote only "I've written out
+// the full explanation above." The reply it pointed to was the one Socratink kept back, so the learner got no
+// explanation at all (2 of about 50 presses). The step note already says the learner has not seen it. Code now checks
+// the reply: one that is too short to explain anything is sent back once.
+test('after See it, a reply that only points to the kept reply is sent back for the explanation', async () => {
+	const { fixture, chunk, finish, finishTool, until } = await import('./durable-engine-fixture.mjs');
+	const { openEngine } = await import('../src/server/durable/engine.ts');
+	const { formatQuestionnaireAnswers, parseQuestionnaireDefinition } = await import('../src/questionnaire.ts');
+	await fixture(async ({ requests, responses, options }) => {
+		const store = await placed({});
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+		// Each time the floor fires it logs one line, and one for the reply sent in its place, so prod shows whether those are any good.
+		const lines = [];
+		const log = console.log;
+		console.log = (line, ...rest) => { if (String(line).includes('socratink_see_it_floor')) lines.push(JSON.parse(line)); else log(line, ...rest); };
+		const tutorAt = (count) => until(async () => requests.flatMap((messages, index) =>
+			messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]), (found) => found.length >= count)
+			.then((found) => found[count - 1]);
+		try {
+			const id = `${owner}:room-see-it`;
+			await store.linkMap(id, home, curated.map.rooms[3].id);
+			await engine.submit(id, 'A wrong answer.');
+			const first = await tutorAt(1);
+			chunk(responses[first], { content: 'Not quite. The answer is the rest of the list.' });
+			finishTool(responses[first], 'mark_reveal', { kind: 'full_answer' });
+			finish(responses[await tutorAt(2)], '');
+			const kept = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome === 'completed');
+			const card = parseQuestionnaireDefinition(kept.messages.at(-1).data?.questionnaire?.at(-1));
+			assert.equal(card?.kind, 'reveal-consent', 'the reply is kept behind the See it card');
+			await engine.submit(id, formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['see-it'] }]));
+			finishTool(responses[await tutorAt(3)], 'mark_reveal', { kind: 'full_answer' });
+			finish(responses[await tutorAt(4)], "I've explained the base case above.");
+			const again = await tutorAt(5);
+			assert.match(JSON.stringify(requests[again].at(-1)), /cannot see/, 'the tutor is told the learner cannot see the earlier reply');
+			const explanation = 'Your answer named the whole list, so nothing got smaller. Set the first item aside and count the rest of the list, which is a shorter list of the same kind. Then add one for the item you set aside. An empty list counts as zero, and that is where it stops.';
+			finish(responses[again], explanation);
+			const settled = await until(() => engine.snapshot(id), (value) => value.submissions[1]?.outcome === 'completed');
+			assert.ok(settled.messages.at(-1).text.startsWith(explanation), 'the learner gets the explanation, and not the pointer it replaced');
+			assert.doesNotMatch(settled.messages.at(-1).text, /explained the base case above/);
+			assert.equal((await tutorAt(5)), again, 'sent back once only');
+			assert.deepEqual(lines, [{ event: 'socratink_see_it_floor', phase: 'sent_back', words: 7 },
+				{ event: 'socratink_see_it_floor', phase: 'resent', words: 52, short: false }]);
+		} finally { console.log = log; await engine.close(); await store.close(); }
+	});
+});
+
+// Astra's audit of PR 622 (2026-12-19), finding 3: the help a room reply gave was noted only after the grade of the
+// answer before it, which can take seconds; in that gap a fresh chat could answer the same question as the learner's
+// own. And a reply that Cancel stopped after showing words was never noted outside a later check.
+test('help a room reply gave is noted before a slow grade of the answer before it, and a stopped reply that showed words is noted too', async () => {
+	const { fixture, chunk, finish, until } = await import('./durable-engine-fixture.mjs');
+	const { openEngine } = await import('../src/server/durable/engine.ts');
+	const { createSqliteRoomLabStore } = await import('../src/server/room-lab-store.ts');
+	await fixture(async ({ requests, responses, options }) => {
+		const store = await placed({});
+		const roomLab = createSqliteRoomLabStore(':memory:');
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, roomLab, keepAlive: () => {} });
+		const grading = (messages) => messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content));
+		const tutorAt = (count) => until(async () => requests.flatMap((messages, index) => grading(messages) ? [] : [index]), (found) => found.length >= count)
+			.then((found) => found[count - 1]);
+		const talk = async () => (await roomLab.read(owner, curated.id, roomId)).record.talk?.map((entry) => entry.by.split('/').at(-1)) ?? [];
+		const roomId = curated.map.rooms[3].id;
+		try {
+			const id = `${owner}:room-noted`;
+			await store.linkMap(id, home, roomId);
+			const answer = await engine.submit(id, 'A wrong answer.');
+			finish(responses[await tutorAt(1)], 'Not quite.');
+			// The answer's grade call is held: its grade has not come back.
+			await until(async () => requests.filter(grading).length, (count) => count >= 1);
+			const hint = await engine.submit(id, 'Can I get a hint?');
+			finish(responses[await tutorAt(2)], 'Think about what gets smaller each time.');
+			// The hint is help: the tutor is asked once to mark it, and ends with no text.
+			finish(responses[await tutorAt(3)], '');
+			await until(talk, (by) => by.includes(String(hint)));
+			assert.ok(!(await store.checks(id, [owner])).some((check) => check.submissionId === String(answer)), 'noted while the grade before it was still out');
+			const stopped = await engine.submit(id, 'Another hint, please?');
+			chunk(responses[await tutorAt(4)], { content: 'Look at the list you are given. ' });
+			await until(() => engine.snapshot(id), (value) => value.messages.at(-1)?.text.includes('Look at the list'));
+			await engine.abort(id, String(stopped));
+			await until(talk, (by) => by.includes(String(stopped)));
+		} finally {
+			for (const response of responses) if (!response.writableEnded) response.end();
+			await engine.close(); await store.close(); await roomLab.close();
+		}
+	});
+});
+
+// Astra's audit of PR 602 (2026-12-19): a short See it reply that says "The answer is ..." drew the mark-only correction
+// first, so the floor never ran and the learner got that sentence and the next question; a short reply that ended on a
+// card ended the turn before the floor; and the resent reply's words were counted from its last round only.
+test('after See it, the floor runs before other corrections, on a card ending too, and counts the resent words across rounds', async () => {
+	const { fixture, chunk, finish, finishTool, until } = await import('./durable-engine-fixture.mjs');
+	const { openEngine } = await import('../src/server/durable/engine.ts');
+	const { formatQuestionnaireAnswers, parseQuestionnaireDefinition } = await import('../src/questionnaire.ts');
+	const explanation = 'Your answer named the whole list, so nothing got smaller. Set the first item aside and count the rest of the list, which is a shorter list of the same kind. Then add one for the item you set aside. An empty list counts as zero, and that is where it stops.';
+	// Astra's recheck of PR 624: a card that failed (one choice) counted as the turn's one correction, so the floor never
+	// ran and the pointer showed twice; and a resent reply ending on two tools in one round logged its line twice.
+	for (const [ending, resent] of [['unmarked', 'mark'], ['card', 'mark'], ['invalid card', 'mark'], ['unmarked', 'mark and card']]) {
+		await fixture(async ({ requests, responses, options }) => {
+			const store = await placed({});
+			const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+			const lines = [];
+			const log = console.log;
+			console.log = (line, ...rest) => { if (String(line).includes('socratink_see_it_floor')) lines.push(JSON.parse(line)); else log(line, ...rest); };
+			const tutorAt = (count) => until(async () => requests.flatMap((messages, index) =>
+				messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]), (found) => found.length >= count)
+				.then((found) => found[count - 1]);
+			try {
+				const id = `${owner}:room-see-it-${ending.replace(' ', '-')}-${resent.replaceAll(' ', '-')}`;
+				await store.linkMap(id, home, curated.map.rooms[3].id);
+				await engine.submit(id, 'A wrong answer.');
+				const first = await tutorAt(1);
+				chunk(responses[first], { content: 'Not quite. The answer is the rest of the list.' });
+				finishTool(responses[first], 'mark_reveal', { kind: 'full_answer' });
+				finish(responses[await tutorAt(2)], '');
+				const kept = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome === 'completed');
+				const card = parseQuestionnaireDefinition(kept.messages.at(-1).data?.questionnaire?.at(-1));
+				await engine.submit(id, formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['see-it'] }]));
+				const pressed = await tutorAt(3);
+				if (ending === 'unmarked') finish(responses[pressed], 'The answer is in my explanation above.');
+				else {
+					chunk(responses[pressed], { content: 'See above.' });
+					finishTool(responses[pressed], 'present_question', { prompt: 'Which list is simplest?', choices: ending === 'card' ? ['The empty list', 'A list of one'] : ['The empty list'] });
+				}
+				const again = await tutorAt(4);
+				assert.match(JSON.stringify(requests[again].slice(-2)), /cannot see/, `${ending}: the tutor is sent back for the explanation`);
+				// The resent reply writes its words, marks them, and ends on an empty round: its words still count.
+				chunk(responses[again], { content: explanation });
+				if (resent === 'mark') {
+					finishTool(responses[again], 'mark_reveal', { kind: 'full_answer' });
+					finish(responses[await tutorAt(5)], '');
+				} else {
+					chunk(responses[again], { tool_calls: [
+						{ index: 0, id: 'mark', type: 'function', function: { name: 'mark_reveal', arguments: JSON.stringify({ kind: 'full_answer' }) } },
+						{ index: 1, id: 'card', type: 'function', function: { name: 'present_question', arguments: JSON.stringify({ prompt: 'Which list is simplest?', choices: ['The empty list', 'A list of one'] }) } }] });
+					chunk(responses[again], {}, 'tool_calls');
+					responses[again].end('data: [DONE]\n\n');
+				}
+				const settled = await until(() => engine.snapshot(id), (value) => value.submissions[1]?.outcome === 'completed');
+				const text = settled.messages.at(-1).text;
+				assert.ok(text.startsWith(explanation), `${ending}: the explanation, and not the words it replaced: ${text.slice(0, 80)}`);
+				assert.ok(!text.includes('See above'), `${ending}: the pointer does not show`);
+				if (resent === 'mark') assert.equal(settled.messages.at(-1).data?.questionnaire, undefined, `${ending}: no card`);
+				assert.deepEqual(lines.map(({ phase, words, short }) => [phase, phase === 'resent' ? words : undefined, short]),
+					[['sent_back', undefined, undefined], ['resent', 52, false]], `${ending}, resent with ${resent}: one line each`);
+			} finally { console.log = log; await engine.close(); await store.close(); }
+		});
+	}
+});
+
 // Prod practice walk (2026-12-19 00:38Z): Socratink shows the next written question under the reply, and the tutor is
 // told to ask no question. It asked one anyway, on a card. The card took the question sentence and the scenario stayed
 // in the reply's text, so the written question showed split in two. Code owns the written question: a card beside it
