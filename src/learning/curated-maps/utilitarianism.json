@@ -218,10 +218,10 @@
           ]
         },
         {
-          "prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give two reasons the numbers may mislead: one about what the answers really track, and one about whether pains can be priced at all.",
+          "prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Why might two people who find the worm equally unpleasant name different sums? Even if everyone answered honestly, what assumption would you still need to compare different pains using dollars?",
           "keyIdeas": [
-            "what people say they would accept may not measure the pain itself",
-            "some things may not have a price on the same scale at all"
+            "a concrete reason the sums differ for the same unpleasantness, such as the same money mattering more to a poorer person",
+            "that pains can all be put on one scale that money measures, the same for every person"
           ]
         }
       ]

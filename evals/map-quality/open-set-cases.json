@@ -1,5 +1,5 @@
 {
-	"about": "Written answers to the 8 open-set questions, as reworded on 2026-12-19 after run 50444762373 found the fault on 7 of them (experiments/2026-12-19-open-set-grader.md). kind: key = the key's own answer (control, kept from the first set where it still fits the reworded prompt); other = a fair, complete answer to the reworded prompt, written by a fresh agent that saw the prompt and lesson but never the key (held out); near-miss = one part right, one part wrong or missing, from the same agent. Expected grades set before any run on the reworded text: other = correct, near-miss = partial. Synthetic text only. 'frozen' holds each question's prompt and key as tested: the run refuses if the map text differs. The first set (40 answers, run 50444762373) is in git history at bc589c0.",
+	"about": "Written answers to the 8 open-set questions, as reworded on 2026-12-19 after run 50444762373 found the fault on 7 of them (experiments/2026-12-19-open-set-grader.md). kind: key = the key's own answer (control, kept from the first set where it still fits the reworded prompt); other = a fair, complete answer to the reworded prompt, written by a fresh agent that saw the prompt and lesson but never the key (held out); near-miss = one part right, one part wrong or missing, from the same agent. Expected grades set before any run on the reworded text: other = correct, near-miss = partial. Synthetic text only. 'frozen' holds each question's prompt and key as tested: the run refuses if the map text differs. The first set (40 answers, run 50444762373) is in git history at bc589c0. measuring-pleasure Q4 was rewritten after Astra's PR 621 audit (its prompt gave away the second idea): its key control is Claude-written, its 3 fair answers and first near miss come from a fresh agent blind to the key, and the vague non-example is Astra's.",
 	"questions": {
 		"ai-agents/agent-loop/Q2": [
 			{
@@ -199,32 +199,32 @@
 			{
 				"kind": "key",
 				"expect": "correct",
-				"answer": "What people say they would accept may not measure how much the pain actually hurts. And some experiences may not have a price on the same scale as money at all."
-			},
-			{
-				"kind": "key",
-				"expect": "correct",
-				"answer": "Disgust at eating a worm is not the same thing as physical pain, so the survey compares the wrong feelings. And some people would refuse at any price on principle, such as vegetarians, so their answers break the scale."
+				"answer": "The same 50 dollars means much more to someone with little money, so a poorer person names a lower sum for the same disgust. And you would have to assume that every pain sits on one scale that money measures, the same for everyone."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "The answers may track how much money people have rather than how bad the worm is, since a rich person will ask for more than a poor one for the same disgust. And some pains, like humiliation or grief, may not be the kind of thing that can be swapped for cash at all."
+				"answer": "One person may be poor, so a small sum matters a lot to them, while a rich person would ask for much more before it feels worth it, even though the worm feels just as bad to both. To compare pains in dollars you would still have to assume that a dollar is worth the same amount of pleasure or pain to everyone."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "People are guessing about a made-up situation, so their figures reflect bravado, joking, or how odd the question feels, not the actual unpleasantness. Beyond that, a price only shows what someone would trade, and it is not clear that pains of different kinds share one scale that money can measure."
+				"answer": "People can find the worm equally gross but care about money differently, for example one is saving hard for rent and another has plenty, so they name different prices. Honest answers still only compare pains if you assume money works as a shared scale, where each dollar stands for the same amount of feeling for every person."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "The numbers may track disgust or cultural taboos about worms rather than real suffering, since someone from a place where insects are eaten may ask for little. Also, some people would refuse any amount, which suggests certain pains or violations cannot be priced, and averaging hides that."
+				"answer": "Someone might name a high sum because of pride or what friends would think, or a low one because they just enjoy a dare, so the number reflects more than the unpleasantness. Even with honest answers, you would need to assume that dollars measure pain the same way for everyone, so that $50 of pain for one person equals $50 of pain for another."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "The answers may really track how rich people are, since someone with a lot of money will ask for more to eat the worm. Also, the survey might be too small to give reliable numbers."
+				"answer": "A rich person and a poor person value money differently, so the poor person may accept a smaller sum for the same disgust. As long as everyone answers honestly, no extra assumption is needed, because the dollar amounts directly show how much each person suffers."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "People differ, and prices can be misleading."
 			}
 		]
 	},
@@ -280,10 +280,10 @@
 			"keyIdeasMode": "any"
 		},
 		"utilitarianism/measuring-pleasure/Q4": {
-			"prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give two reasons the numbers may mislead: one about what the answers really track, and one about whether pains can be priced at all.",
+			"prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Why might two people who find the worm equally unpleasant name different sums? Even if everyone answered honestly, what assumption would you still need to compare different pains using dollars?",
 			"keyIdeas": [
-				"what people say they would accept may not measure the pain itself",
-				"some things may not have a price on the same scale at all"
+				"a concrete reason the sums differ for the same unpleasantness, such as the same money mattering more to a poorer person",
+				"that pains can all be put on one scale that money measures, the same for every person"
 			]
 		}
 	}

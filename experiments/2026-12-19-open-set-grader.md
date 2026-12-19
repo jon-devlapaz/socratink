@@ -65,3 +65,12 @@ None yet. This is the first run.
 - Key controls graded correct: 9 of 10.
 - Near misses graded correct: 0 of 8.
 - Decision: KEEP. Every bar in Amendment 1 is met (faults 2 <= 2, fair 22/24 >= 18, near misses 0/8 <= 1, controls 9/10 >= 9). The two remaining partials are both answers that make a fair point a little away from the key's words; left as they are (Jon: "It doesn't have to be perfect"). The suite stays as the regression test for these 8 questions.
+
+## Amendment 2 (2026-12-19, after Astra's audit of PR 621, before run 3)
+Astra (full reply on Jon's Mac, ~/Documents/Socratink-Muse/name-two-fix-astra.md; summary /mnt/project-files/name-two-fix-2026-12-19/astra-audit-summary.md): keep the merge, fix forward two Important items.
+- measuring-pleasure Q4 gave away its second idea ("whether pains can be priced at all", negated, is the key). Rewritten with her wording: "Why might two people who find the worm equally unpleasant name different sums? Even if everyone answered honestly, what assumption would you still need to compare different pains using dollars?" Key: a concrete reason for the different sums; the assumption that pains share one money scale, the same for every person. Cases refreshed: 1 key control, 3 fair answers and 1 near miss from a fresh agent blind to the key, and Astra's vague non-example ("People differ, and prices can be misleading.").
+- The checker's "closed" exemption was a magic-word pass (only 4 of 8 prompts reached it; "two kinds of" slipped through). Now every count prompt, "two kinds of" included, is flagged for review, and the curated test passes only prompt and key pairs that were reviewed exactly (the frozen cases here, plus the two base-rates closed sets). Negative tests: an unrelated "one ... and one" sentence, a three/two mismatch, a reviewed prompt with a one-pair key.
+- Run 3: the same suite on the fix branch, 42 x 3. Keep rule for measuring-pleasure Q4: key control correct, at least 2 of 3 fair answers correct, 0 of 2 near misses correct. The other 7 questions are unchanged since run 2: reported, not decisive.
+
+## Result, run 3
+Fill after the run.
