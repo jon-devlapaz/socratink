@@ -15,7 +15,8 @@ type ConversationHistoryOptions = Readonly<{
 	rateLimiter: RateLimiter;
 	authDb: AuthDb;
 	index: ConversationIndex;
-	/** Absent in tests that only check the index; then titles are the stored ones. */
+	/** The app always passes it. Absent (tests that only check the index), titles are the stored ones.
+	 * A failing read fails History: stored titles may be answers. */
 	skillMap?: Pick<SkillMapStore, 'linkModes'>;
 }>;
 

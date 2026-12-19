@@ -176,6 +176,21 @@ test('route: a room visit is listed by its kind and a library map by its topic, 
 	await Promise.all([index.close(), authDb.close(), skillMap.close()]);
 });
 
+test('route: when room visits cannot be read, History fails rather than show stored titles that may be answers', async () => {
+	const index = createSqliteConversationIndex(':memory:');
+	const authDb = createSqliteAuthDb(':memory:');
+	const skillMap = { linkModes: async () => { throw new Error('map store down'); } };
+	const app = historyApp({ index, authDb, chatStatus: () => 202, skillMap });
+	app.onError((_error, context) => context.json({ error: 'failed' }, 500));
+	const learner = await guest(app);
+	assert.equal((await send(app, learner, 'visit', 'An earlier answer')).status, 202);
+	learner.cookie = cookiePair(await app.request('/test/register', { method: 'POST', headers: { cookie: learner.cookie } }));
+	const listed = await listFor(app, learner);
+	assert.equal(listed.status, 500);
+	assert.doesNotMatch(JSON.stringify(listed.body), /earlier answer/);
+	await Promise.all([index.close(), authDb.close()]);
+});
+
 test('route: a failing index does not fail the turn', async () => {
 	const authDb = createSqliteAuthDb(':memory:');
 	const failing = { recordAdmitted: async () => { throw new Error('index down'); }, list: async () => [], close: async () => {} };
