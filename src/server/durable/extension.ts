@@ -9,7 +9,8 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
-import { owesSeeItWords, seeItRetryBody } from '../../learning/step.ts';
+import { owesSeeItWords, seeItRetryBody, wordCount } from '../../learning/step.ts';
+import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
 import { executeLearningTool as executeTool, learningToolDefinitions as toolDefinitions } from '../../learning/tools.ts';
 import { repeatedCardToolResult } from './card-hint.ts';
@@ -130,7 +131,11 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					if (reveal) return { continue: markRevealRetryBodies[reveal] };
 					// The whole reply of this turn so far: the words before a mark count, and a round's text counts once.
 					const said = [...new Set([...messages.flatMap((message) => message.role === 'assistant' ? [messageText(message)] : []), messageText(answer)])].join(' ');
-					return !alreadyRetried && owesSeeItWords(inputData(entries[0])?.step, said) ? { continue: seeItRetryBody } : undefined;
+					const step = inputData(entries[0])?.step;
+					if (corrections(entries).includes(seeItRetryBody)) logSeeItFloor({ phase: 'resent', words: wordCount(messageText(answer)), short: owesSeeItWords(step, messageText(answer)) });
+					if (alreadyRetried || !owesSeeItWords(step, said)) return undefined;
+					logSeeItFloor({ phase: 'sent_back', words: wordCount(said) });
+					return { continue: seeItRetryBody };
 				},
 			}),
 		],

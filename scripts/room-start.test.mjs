@@ -784,6 +784,10 @@ test('after See it, a reply that only points to the kept reply is sent back for 
 	await fixture(async ({ requests, responses, options }) => {
 		const store = await placed({});
 		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+		// Each time the floor fires it logs one line, and one for the reply sent in its place, so prod shows whether those are any good.
+		const lines = [];
+		const log = console.log;
+		console.log = (line, ...rest) => { if (String(line).includes('socratink_see_it_floor')) lines.push(JSON.parse(line)); else log(line, ...rest); };
 		const tutorAt = (count) => until(async () => requests.flatMap((messages, index) =>
 			messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]), (found) => found.length >= count)
 			.then((found) => found[count - 1]);
@@ -808,7 +812,9 @@ test('after See it, a reply that only points to the kept reply is sent back for 
 			const settled = await until(() => engine.snapshot(id), (value) => value.submissions[1]?.outcome === 'completed');
 			assert.ok(settled.messages.at(-1).text.includes(explanation), 'the learner gets the explanation');
 			assert.equal((await tutorAt(5)), again, 'sent back once only');
-		} finally { await engine.close(); await store.close(); }
+			assert.deepEqual(lines, [{ event: 'socratink_see_it_floor', phase: 'sent_back', words: 7 },
+				{ event: 'socratink_see_it_floor', phase: 'resent', words: 52, short: false }]);
+		} finally { console.log = log; await engine.close(); await store.close(); }
 	});
 });
 

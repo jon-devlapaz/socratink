@@ -107,8 +107,10 @@ export const seeItRetryBody = 'The learner cannot see any earlier reply of yours
  * "I've written out the full explanation above", about the reply the learner never saw. A sentence on the miss and a
  * few on the idea take far more than 40 words, and a pointer to another message takes far fewer. */
 export function owesSeeItWords(step: Step | undefined, replyText: string): boolean {
-	return step?.kind === 'room-next' && step.seeIt === true && (replyText.match(/[\p{L}\p{N}]+/gu) ?? []).length < 40;
+	return step?.kind === 'room-next' && step.seeIt === true && wordCount(replyText) < 40;
 }
+
+export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}]+/gu) ?? []).length;
 
 /** The last room step, when its reply was kept behind a See it card: the learner saw none of it (run 49613693899). */
 export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-start' | 'room-next' }> | undefined {
