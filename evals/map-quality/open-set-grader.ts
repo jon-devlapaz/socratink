@@ -1,7 +1,9 @@
 // Does the production grader give full credit to a fair answer that names a different valid pair than the key?
 // Pre-registered in experiments/2026-12-19-open-set-grader.md; cases in evals/map-quality/open-set-cases.json.
 // Each answer is graded the way production grades a written room question (gradeAnswer with the room's key
-// ideas as target), as evals/tutor/key-idea-grader.ts does.
+// ideas as target), as evals/tutor/key-idea-grader.ts does. Two checks carry "keyIdeasMode": "any" in their map
+// JSON (measuring-pleasure Q2 here, base rates rare-vs-common Q2), but no code reads that field, so production
+// grades them on the plain key ideas too, and so does this harness.
 //
 //   node evals/map-quality/open-set-grader.ts          free: checks the cases against the maps, prints the plan
 //   SOCRATINK_TUTOR_MODEL=claude-sonnet-5-5 ANTHROPIC_API_KEY=... node evals/map-quality/open-set-grader.ts --live
@@ -34,22 +36,37 @@ export function findCheck(id: string, from: Record<string, Curated> = maps) {
 	return curated && check && roomId ? { curated, roomId, check } : null;
 }
 
-/** Ids whose question is gone, or whose prompt no longer names "two" things, so the cases would test other text. */
-export function staleIds(questions: Record<string, readonly Case[]>, from: Record<string, Curated> = maps): string[] {
-	return Object.keys(questions).filter((id) => !/\btwo\b/iu.test(findCheck(id, from)?.check.prompt ?? ''));
+type Frozen = { prompt: string; keyIdeas: readonly string[] };
+/** Ids whose question is gone or whose prompt or key differs from the text the cases were written for. */
+export function staleIds(frozen: Record<string, Frozen>, from: Record<string, Curated> = maps): string[] {
+	return Object.entries(frozen).filter(([id, want]) => {
+		const check = findCheck(id, from)?.check;
+		return !check || check.prompt !== want.prompt || JSON.stringify(check.keyIdeas) !== JSON.stringify(want.keyIdeas);
+	}).map(([id]) => id);
 }
 
-/** Pre-registered decision: a question has the fault when its key answers are graded correct but a fair other answer is not. */
+/**
+ * Pre-registered decision. A run with any failed or skipped grade decides nothing. Per question: inconclusive when it
+ * lacks a key control or a fair other answer, when any key or other answer has no majority grade, or when a key control
+ * is not graded correct; FAULT when every control is correct and a fair other answer is not; otherwise none observed.
+ */
 export function decide(rows: readonly Row[]) {
+	const broken = rows.filter((row) => row.results.some((result) => result === 'failed' || result === 'skipped')).map((row) => row.id);
 	const questions = [...new Set(rows.map((row) => row.question))];
 	const verdicts = questions.map((question) => {
 		const mine = rows.filter((row) => row.question === question);
-		const controlOk = mine.filter((row) => row.kind === 'key').every((row) => row.grade === 'correct');
-		const denied = mine.filter((row) => row.kind === 'other' && row.grade !== 'correct').map((row) => row.id);
-		return { question, verdict: !controlOk ? 'control failed: decides nothing' : denied.length ? 'FAULT' : 'clean', denied };
+		const keys = mine.filter((row) => row.kind === 'key');
+		const others = mine.filter((row) => row.kind === 'other');
+		const denied = others.filter((row) => row.grade !== 'correct').map((row) => row.id);
+		const verdict = !keys.length || !others.length ? 'inconclusive: no control or no other answer'
+			: [...keys, ...others].some((row) => row.grade === null) ? 'inconclusive: a grade had no majority'
+				: keys.some((row) => row.grade !== 'correct') ? 'inconclusive: a key control was not graded correct'
+					: denied.length ? 'FAULT' : 'no fault observed';
+		return { question, verdict, denied };
 	});
 	const nearMissCredited = rows.filter((row) => row.kind === 'near-miss' && row.grade === 'correct').map((row) => row.id);
-	return { verdicts, faults: verdicts.filter((item) => item.verdict === 'FAULT').length, nearMissCredited };
+	const flips = rows.filter((row) => new Set(row.results).size > 1).map((row) => row.id);
+	return { decides: broken.length === 0, broken, verdicts, faults: verdicts.filter((item) => item.verdict === 'FAULT').length, nearMissCredited, flips };
 }
 
 async function gradeAll(questions: Record<string, readonly Case[]>, complete: Complete, model: string, log: (row: Row) => void) {
@@ -80,8 +97,10 @@ async function gradeAll(questions: Record<string, readonly Case[]>, complete: Co
 
 async function main() {
 	const { values } = parseArgs({ options: { live: { type: 'boolean', default: false } } });
-	const { questions } = JSON.parse(await readFile(casesFile, 'utf8')) as { questions: Record<string, Case[]> };
-	const stale = staleIds(questions);
+	const { questions, frozen } = JSON.parse(await readFile(casesFile, 'utf8')) as { questions: Record<string, Case[]>; frozen: Record<string, Frozen> };
+	const missing = Object.keys(questions).filter((id) => !frozen[id]);
+	if (missing.length) throw new Error(`Cases with no frozen question text: ${missing.join(', ')}. Nothing was graded.`);
+	const stale = staleIds(frozen);
 	if (stale.length) throw new Error(`Cases no longer match the maps: ${stale.join(', ')}. Nothing was graded.`);
 	const count = Object.values(questions).flat().length;
 	console.log(`Paid grader run: ${count} answers x ${repeats} repeats, at most ${count * repeats * 2} grader calls (a rejected reply is asked once more).`);
@@ -102,17 +121,16 @@ async function main() {
 	const rows = await gradeAll(questions, completeWith(config), config.modelId,
 		(row) => console.log(`${row.id.padEnd(40)} ${row.kind.padEnd(9)} expect ${row.expect.padEnd(7)} ${row.results.join(' ')}${row.problems ? `  PROBLEMS: ${row.problems.join(' | ')}` : ''}`));
 	const decision = decide(rows);
+	if (!decision.decides) console.error(`Failed or skipped grades: ${decision.broken.join(', ')}. This run decides nothing; the verdicts below are not results.`);
 	console.log(['', ...decision.verdicts.map((item) => `${item.question}: ${item.verdict}${item.denied.length ? ` [${item.denied.join(', ')}]` : ''}`),
 		`Questions with the fault: ${decision.faults} of ${decision.verdicts.length}`,
-		`Near misses graded correct: ${decision.nearMissCredited.length} [${decision.nearMissCredited.join(', ')}]`].join('\n'));
+		`Near misses graded correct: ${decision.nearMissCredited.length} [${decision.nearMissCredited.join(', ')}]`,
+		`Repeats that disagreed: ${decision.flips.length} [${decision.flips.join(', ')}]`].join('\n'));
 	await mkdir('.cache/tutor-eval', { recursive: true });
 	const file = `.cache/tutor-eval/open-set-grader-${new Date().toISOString().replace(/[:.]/gu, '-')}.json`;
 	await writeFile(file, JSON.stringify({ model: config.modelId, repeats, rows, decision }, null, 2));
 	console.log(`Wrote ${file}`);
-	if (rows.some((row) => row.results.includes('failed'))) {
-		console.error('Some grades failed. This run decides nothing.');
-		process.exit(2);
-	}
+	if (!decision.decides) process.exit(2);
 }
 
 if (import.meta.main) await main();

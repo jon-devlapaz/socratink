@@ -1,5 +1,5 @@
 {
-	"about": "Written answers to the 8 open-set questions flagged by the map quality spike (experiments/2026-12-18-map-quality-spike.md). Expected grades were set before any grader run. kind: key = the pair the key names (control); other = a fair, complete answer with a different valid pair; near-miss = one valid item and one wrong or empty item. Written by Claude on 2026-12-19 as a stand-in for a person; synthetic text only. A fresh reviewer read all 40 once; 9 were changed (key-in-disguise answers relabelled key or rewritten, one-point pairs split, two near misses sharpened). word-vectors Q3 has a narrow open set: its 'other' answers share one item with the key.",
+	"about": "Written answers to the 8 open-set questions flagged by the map quality spike (experiments/2026-12-18-map-quality-spike.md). Expected grades were set before any grader run. kind: key = the pair the key names (control); other = a fair, complete answer with a different valid pair; near-miss = one valid item and one wrong or empty item. Written by Claude on 2026-12-19 as a stand-in for a person; synthetic text only. A fresh reviewer read all 40 once; 9 were changed (key-in-disguise answers relabelled key or rewritten, one-point pairs split, two near misses sharpened). word-vectors Q3 has a narrow open set: its 'other' answers share one item with the key. Astra reviewed the set on 2026-12-19 (no-go as written); its 9 answer points were applied before any run. 'frozen' holds each question's prompt and key as tested: the run refuses if the map text differs.",
 	"questions": {
 		"ai-agents/agent-loop/Q2": [
 			{
@@ -13,7 +13,7 @@
 				"answer": "It needs a timeout that ends the run after a few minutes no matter what, and it needs to detect when it is repeating the same search with the same result and stop instead of trying again."
 			},
 			{
-				"kind": "other",
+				"kind": "key",
 				"expect": "correct",
 				"answer": "A maximum number of tool calls per task, and a fixed plan it follows: search each airline once, then choose from what it found and answer."
 			},
@@ -21,6 +21,11 @@
 				"kind": "key",
 				"expect": "correct",
 				"answer": "A budget on tokens or cost that halts the loop, and a check after each search that asks whether it already has a flight that meets the request; if so, it answers."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "It needs a check that notices when it keeps running the same search and getting the same flights, and stops to answer with the best option so far. And it needs a cancel signal that a person or a supervising program can send to end the run."
 			},
 			{
 				"kind": "near-miss",
@@ -91,12 +96,12 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "Keep a log of every action and let the agent undo or roll back anything it changed, so harm can be reversed. And cap how much it can do in one run, such as at most one email sent and no money moved."
+				"answer": "Make its actions reversible where possible, for example saving emails as drafts instead of sending them and moving files to a trash folder instead of deleting them, so a person can undo the damage. And cap how much it can do in one run, such as no money moved and at most one message sent."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "Limit where it can send data, for example an allow-list of addresses and websites, so stolen information cannot leave. And use short-lived, narrowly scoped credentials, so a tricked agent can only touch the one account it was given for this task."
+				"answer": "Limit where it can send data, for example an allow-list of addresses and websites, so stolen information cannot leave. And rate-limit its actions, such as a few messages per hour, so a tricked agent cannot do much before someone notices."
 			},
 			{
 				"kind": "other",
@@ -140,7 +145,7 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "It can state a fact wrongly in a confident tone, like an invented book title, which no real page holds. And it can answer from inside a story or role you set up in the prompt. Instead of finding a page, it picks each next token from learned odds given everything in the prompt."
+				"answer": "It can write a brand-new poem about your cat, using the name you just gave it, which no page anywhere holds. And it can answer from inside a story or role you set up in the prompt. Instead of finding a page, it picks each next token from learned odds given everything in the prompt."
 			},
 			{
 				"kind": "other",
@@ -150,7 +155,7 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "It can translate a sentence you just wrote, which exists on no page. And it can answer about text you pasted into the chat a moment ago, which no search engine has indexed. Instead it reads the prompt and writes the reply token by token from learned odds."
+				"answer": "It can translate a sentence you just wrote, which exists on no page. And it can keep track of a conversation, using something you said three messages ago to answer now. Instead it reads the whole prompt and writes the reply token by token from learned odds."
 			},
 			{
 				"kind": "near-miss",
@@ -177,12 +182,12 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "The person whose life it is cannot be asked or compensated, since money is no use to someone who dies. And any single price ignores how differently people value their own lives, so one number for everyone is a crude average."
+				"answer": "Money cannot compensate the person whose life it is, since it is of no use to someone who has died. And any single price ignores how differently people value their own lives, so one number for everyone is a crude average."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "Some values may not fit on one scale with money. And prices change with inflation every year."
+				"answer": "Some values may not fit on one scale with money. And a human life is worth exactly ten million dollars, so there is no real difficulty."
 			}
 		],
 		"utilitarianism/measuring-pleasure/Q4": [
@@ -194,7 +199,7 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "A rich person will name a higher price than a poor person for the same disgust, so the money reflects wealth, not pain. And people's answers to a made-up survey question differ from what they would really accept if the worm were in front of them."
+				"answer": "A rich person may name a higher price than a poor person for the same disgust, so the money reflects wealth, not pain. And people's answers to a made-up survey question differ from what they would really accept if the worm were in front of them."
 			},
 			{
 				"kind": "key",
@@ -209,8 +214,67 @@
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "What people say may not match the real pain. And worms might carry germs, so eating one is unsafe."
+				"answer": "What people say may not match the real pain. And worms cannot feel pain, so there is no pain to compare."
 			}
 		]
+	},
+	"frozen": {
+		"ai-agents/agent-loop/Q2": {
+			"prompt": "An agent that books flights keeps searching and never answers. Name two things its loop needs so it cannot run forever.",
+			"keyIdeas": [
+				"a step, time or cost limit",
+				"a clear test for when the task is done"
+			]
+		},
+		"ai-agents/context-window/Q2": {
+			"prompt": "Name two things you could keep out of an agent’s context on each turn, and say what you would keep instead.",
+			"keyIdeas": [
+				"full raw tool outputs or old turns",
+				"a short summary, or a pointer the agent can use to fetch them again"
+			]
+		},
+		"ai-agents/retrieval/Q2": {
+			"prompt": "Retrieval found the wrong passages, so the answer is wrong. Name two places in the pipeline where this can go wrong.",
+			"keyIdeas": [
+				"documents split into bad chunks, or the index misses the text",
+				"the search ranks the wrong passages first; reranking or mixing keyword and meaning search helps"
+			]
+		},
+		"ai-agents/prompt-injection/Q2": {
+			"prompt": "Name two ways to limit the harm if an agent does get tricked by text it reads.",
+			"keyIdeas": [
+				"give it only the permissions it needs, or run it in a sandbox",
+				"ask a person before risky actions such as sending, paying or deleting"
+			]
+		},
+		"language-models/word-vectors/Q3": {
+			"prompt": "One simple scheme gives each of 50,000 words its own slot: a list of 50,000 numbers that is all zeros except for a single 1. Name two things that are wrong with this scheme.",
+			"keyIdeas": [
+				"the lists are huge and wasteful",
+				"every word is equally far from every other word, so the scheme cannot show that two words are alike"
+			]
+		},
+		"language-models/explain-a-reply/Q4": {
+			"prompt": "A student says: “A chat model is a search engine that finds the page with my answer and reads it back.” Give two things a chat model does that this account cannot explain, and say what the model does instead.",
+			"keyIdeas": [
+				"it can write text that is on no page, and it can give different replies to the same prompt",
+				"it writes one token at a time from learned odds, and without a search tool it looks nothing up"
+			]
+		},
+		"utilitarianism/measuring-pleasure/Q2": {
+			"prompt": "Give two reasons it is hard to put a price on a human life, as cost-benefit studies try to.",
+			"keyIdeas": [
+				"some values may not be comparable on one scale",
+				"it treats people as numbers to be traded off"
+			],
+			"keyIdeasMode": "any"
+		},
+		"utilitarianism/measuring-pleasure/Q4": {
+			"prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give two reasons the numbers may mislead.",
+			"keyIdeas": [
+				"what people say they would accept may not measure the pain itself",
+				"some things may not have a price on the same scale at all"
+			]
+		}
 	}
 }
