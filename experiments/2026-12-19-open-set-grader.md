@@ -59,4 +59,9 @@ None yet. This is the first run.
 - Keep rule (Jon: "It doesn't have to be perfect"): land the fix if fault questions drop from 7 to 2 or fewer, fair answers graded correct reach 18 of 24 or more (run 1: 2 of 21), near misses graded correct stay at 1 of 8 or fewer, and key controls stay at 9 of 10 or more. Otherwise rework the questions that still fault and run once more.
 
 ## Result, run 2
-Fill after the run.
+- Workflow run id: 50509015618 (fix commit 8444232; 126 grades, 0 failed, 0 repeats split).
+- Fault questions: 2 of 8 (run 1: 7). prompt-injection Q2 (fair #3: sandboxed browser, plus approval when an action does not match the request) and measuring-pleasure Q2 (fair #3: rights, a person as a means to a total) each had one fair answer graded partial. measuring-pleasure Q4 inconclusive: control #2 (disgust is not pain; some refuse at any price) came back partial; all three fair answers got correct.
+- Fair answers graded correct: 22 of 24 (run 1: 2 of 21).
+- Key controls graded correct: 9 of 10.
+- Near misses graded correct: 0 of 8.
+- Decision: KEEP. Every bar in Amendment 1 is met (faults 2 <= 2, fair 22/24 >= 18, near misses 0/8 <= 1, controls 9/10 >= 9). The two remaining partials are both answers that make a fair point a little away from the key's words; left as they are (Jon: "It doesn't have to be perfect"). The suite stays as the regression test for these 8 questions.
