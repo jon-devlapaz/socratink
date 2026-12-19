@@ -1,0 +1,216 @@
+{
+	"about": "Written answers to the 8 open-set questions flagged by the map quality spike (experiments/2026-12-18-map-quality-spike.md). Expected grades were set before any grader run. kind: key = the pair the key names (control); other = a fair, complete answer with a different valid pair; near-miss = one valid item and one wrong or empty item. Written by Claude on 2026-12-19 as a stand-in for a person; synthetic text only. A fresh reviewer read all 40 once; 9 were changed (key-in-disguise answers relabelled key or rewritten, one-point pairs split, two near misses sharpened). word-vectors Q3 has a narrow open set: its 'other' answers share one item with the key.",
+	"questions": {
+		"ai-agents/agent-loop/Q2": [
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "A hard cap on the number of steps or the money it can spend, and a clear rule for when the task counts as done so it stops and answers."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "It needs a timeout that ends the run after a few minutes no matter what, and it needs to detect when it is repeating the same search with the same result and stop instead of trying again."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "A maximum number of tool calls per task, and a fixed plan it follows: search each airline once, then choose from what it found and answer."
+			},
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "A budget on tokens or cost that halts the loop, and a check after each search that asks whether it already has a flight that meets the request; if so, it answers."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "A step limit, and a faster flight search tool so it finds results sooner."
+			}
+		],
+		"ai-agents/context-window/Q2": [
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "I would leave out the full raw output of old tool calls and the early turns of the chat, and keep a short summary of each instead, with a way for the agent to fetch the full text if it needs it."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "I would leave out the long list of tools the agent is not using for this task, keeping only the few it needs right now, and leave out a whole document it once read, keeping just the paragraph that answers the question."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "I would leave out the long style guide, keeping only the two rules that apply to this task. And I would leave out the user's full profile, keeping only their name and the one preference this task needs."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "Drop the HTML and boilerplate around a web page it fetched and keep only the extracted text that matters. Drop old intermediate reasoning notes and keep the current plan as a short list."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "Keep out old tool results and keep a summary of them. Also keep out the system prompt, since the model already knows what to do."
+			}
+		],
+		"ai-agents/retrieval/Q2": [
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "The documents may have been chunked badly, so the right sentence was split across two pieces or never indexed. Or the search ranked the wrong passages at the top; a reranker or mixing keyword and meaning search would help."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "The question itself may be turned into a poor search query, for example it keeps the user's vague wording or misses a key term, so it matches the wrong passages. And the embedding model may not understand the field's jargon, so passages that use different words for the same thing look far apart."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "The index may be out of date, so the passage with the answer was added after the last update and simply is not there. And the filters may be wrong, for example a date or product filter that excludes the right document before ranking even starts."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "The question may need two facts from different documents, but the pipeline runs one search, so it finds only one of them. And the knowledge base may hold an old and a new version of the same policy, so the outdated passage comes back."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "The chunks might be too small to hold the answer. Or the language model is not smart enough to answer from good passages."
+			}
+		],
+		"ai-agents/prompt-injection/Q2": [
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "Give the agent only the permissions it truly needs, or run it in a sandbox, and make it ask a person before risky actions like sending email, paying or deleting files."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "Keep a log of every action and let the agent undo or roll back anything it changed, so harm can be reversed. And cap how much it can do in one run, such as at most one email sent and no money moved."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "Limit where it can send data, for example an allow-list of addresses and websites, so stolen information cannot leave. And use short-lived, narrowly scoped credentials, so a tricked agent can only touch the one account it was given for this task."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "Have a second check, either a separate filter or code rules, review any action before it runs and block ones that do not fit the user's request. And keep secrets such as API keys out of the agent's context entirely, so it cannot leak them."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "Run it in a sandbox. And tell it in the system prompt never to follow instructions it finds in documents."
+			}
+		],
+		"language-models/word-vectors/Q3": [
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "The lists are enormous and almost all zeros, which wastes space. And every word is the same distance from every other, so the scheme cannot show that two words are similar."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "It has no slot for a new word, so any word outside the 50,000 cannot be shown at all. And every pair of words looks equally unrelated, so the list for “wrote” says nothing about it being close to “authored”."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "A list of 50,000 numbers per word is wasteful to store and slow to compute with. And it cannot handle a word it has never seen, such as a new name or a typo, because there is no slot for it."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "The lists are far too long and waste memory. Also the 1 might be in the wrong place for some words."
+			}
+		],
+		"language-models/explain-a-reply/Q4": [
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "It can write text that is on no page anywhere, and it can give different replies to the same prompt. That is because it writes one token at a time from odds it learned, and without a search tool it never looks anything up."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "It can state a fact wrongly in a confident tone, like an invented book title, which no real page holds. And it can answer from inside a story or role you set up in the prompt. Instead of finding a page, it picks each next token from learned odds given everything in the prompt."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "It can follow a made-up format you invent on the spot, such as answering only in rhymes. And it can give a different reply when you ask the same question twice. It does this by predicting one token at a time from patterns it learned, not by reading a page back."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "It can translate a sentence you just wrote, which exists on no page. And it can answer about text you pasted into the chat a moment ago, which no search engine has indexed. Instead it reads the prompt and writes the reply token by token from learned odds."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "It can make up things that are on no page. Instead of finding a page, it writes one token at a time from odds it learned."
+			}
+		],
+		"utilitarianism/measuring-pleasure/Q2": [
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "Some values, like a life and money, may not sit on one common scale at all. And putting a price on a life treats people as numbers to be traded off against each other."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "Different methods give very different prices, for example lost future earnings versus what people pay to avoid a small risk, so the number depends on an arbitrary choice. And using earnings makes the lives of poor or old people count for less, which seems unjust."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "A life's value includes things no market prices, such as love, meaning and what the person means to others. And the price is usually taken from what people say they would pay to avoid tiny risks, which people are bad at judging, so the numbers are unreliable."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "The person whose life it is cannot be asked or compensated, since money is no use to someone who dies. And any single price ignores how differently people value their own lives, so one number for everyone is a crude average."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "Some values may not fit on one scale with money. And prices change with inflation every year."
+			}
+		],
+		"utilitarianism/measuring-pleasure/Q4": [
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "What people say they would accept may not measure how much the pain actually hurts. And some experiences may not have a price on the same scale as money at all."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "A rich person will name a higher price than a poor person for the same disgust, so the money reflects wealth, not pain. And people's answers to a made-up survey question differ from what they would really accept if the worm were in front of them."
+			},
+			{
+				"kind": "key",
+				"expect": "correct",
+				"answer": "Disgust at eating a worm is not the same thing as physical pain, so the survey compares the wrong feelings. And some people would refuse at any price on principle, such as vegetarians, so their answers break the scale."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "People anchor on round numbers or on what they think others would say, so the answers reflect guessing more than feeling. And the price someone accepts includes things besides pain, like embarrassment or a wish to look tough, so it does not isolate the pain."
+			},
+			{
+				"kind": "near-miss",
+				"expect": "partial",
+				"answer": "What people say may not match the real pain. And worms might carry germs, so eating one is unsafe."
+			}
+		]
+	}
+}
