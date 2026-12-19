@@ -9,7 +9,10 @@ import { deriveMap, helpInForce, latestJudgments, type Check, type ClearStep, ty
  * able to be seen by the user"). A fogged room is past the frontier, so its name and evidence stay hidden. */
 
 /** One mark per standing answer, oldest first: on their own, partly right, with help, or not yet. */
-export type Mark = 'own' | 'placed' | 'partly' | 'helped' | 'notYet';
+/** Placement answers set where a room starts and never count toward clearing (skill-map.ts). */
+export const placementMarks: ReadonlySet<Mark> = new Set(['placed', 'placedPartly', 'placedNew']);
+
+export type Mark = 'own' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'helped' | 'notYet';
 
 type RoomView = {
 	/** The door verdict. Only individual answers can move the steps to clear. */
@@ -148,10 +151,13 @@ export function markOf(check: Check, helped: boolean): Mark {
 	// A right placement answer only sets where the room starts; it never counts toward clearing (skill-map.ts), so it
 	// does not read "on your own" beside "Right on your own, not yet" (prod dogfood, 2026-12-18).
 	if (check.result === 'correct') return helped ? 'helped' : check.kind === 'placement' ? 'placed' : 'own';
+	// A missed placement answer says where it was given too, so it is not read as an answer in the room (Fable audit, 2026-12-19).
+	if (check.kind === 'placement') return check.result === 'partial' ? 'placedPartly' : 'placedNew';
 	return check.result === 'partial' ? 'partly' : 'notYet';
 }
 
-export const markWords: Record<Mark, string> = { own: 'on your own', placed: 'right in placement', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
+export const markWords: Record<Mark, string> = { own: 'on your own', placed: 'right in placement', placedPartly: 'partly there in placement',
+	placedNew: 'new in placement', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
 
 /** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
  * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
@@ -159,7 +165,7 @@ function markWord(mark: Mark, helpWasReading?: boolean): string {
 	return mark === 'helped' && helpWasReading ? 'after the reading' : markWords[mark];
 }
 
-export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Recalled with no prompt',
+export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Recalled without a hint',
 	laterDay: 'Right again on a later day', defend: 'Defended it', teach: 'Taught it back' };
 
 /** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.
@@ -183,7 +189,7 @@ export function evidenceSentence(marks: readonly Mark[] | undefined, helpWasRead
 
 /** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
 export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean): string {
-	return (['own', 'placed', 'partly', 'helped', 'notYet'] as const).flatMap((mark) => {
+	return (['own', 'partly', 'helped', 'notYet', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
 		return count ? [`${count} ${markWord(mark, helpWasReading)}`] : [];
 	}).join(', ');

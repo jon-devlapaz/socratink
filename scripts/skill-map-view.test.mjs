@@ -662,7 +662,7 @@ test('Map switcher: the maps in use, without the one already open, and never an 
 test('a room shows what is left to clear it as the rules that clear it, never a level (2026-12-11, founder)', () => {
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
 	assert.deepEqual(room(view, 'base-case').toClear.steps.map((each) => [clearStepWords[each.step], each.done]),
-		[['Right on your own', true], ['Recalled with no prompt', true], ['Right again on a later day', false]]);
+		[['Right on your own', true], ['Recalled without a hint', true], ['Right again on a later day', false]]);
 	assert.equal(toClearLine(room(view, 'call-stack').toClear), 'Answers with help do not count.');
 	assert.equal(room(view, 'trace-tree').toClear, undefined, 'a fogged room shows nothing');
 	assert.ok(view.rooms.every((each) => !('level' in each)));

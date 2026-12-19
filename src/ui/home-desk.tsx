@@ -47,7 +47,7 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 	};
 	return (
 		<div className="home-desk">
-			<h1 className="home-desk-title">{first ? 'Ready to check' : latest.next ? 'Pick up where you left off' : 'Nothing to check right now'}</h1>
+			<h1 className="home-desk-title">{first ? 'Ready to check' : checkAt ? 'Practice before your check' : latest.next ? 'Pick up where you left off' : 'Nothing to check right now'}</h1>
 			<div className="home-desk-top">
 				{first ? (
 					<article className="home-desk-card" aria-labelledby="home-desk-room">
@@ -86,7 +86,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 								</InkKey>
 							)}
 							{checkAt && <p className="home-desk-hint">{practiceLine(checkAt, now)}</p>}
-							{(!latest.next || (registered && latest.library)) && openLead}
+							{/* Before a check, the map holds the rooms whose answers still count; a guest on a phone has no menu to it (Fable audit, 2026-12-19). */}
+							{(!latest.next || checkAt || (registered && latest.library)) && openLead}
 						</div>
 					</article>
 				)}

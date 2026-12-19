@@ -82,7 +82,10 @@ test('a room whose check is still to come: the card says when it opens, and the 
 	const checkAt = new Date(2026, 11, 14, 20).toISOString();
 	const next = { id: 'a', title: 'Recursive step', canDo: 'Shrink a problem', here: true, checkAt };
 	const document = render([map('Recursion', { next, nextCheckAt: checkAt })]);
-	assert.equal(document.querySelector('h1').textContent, 'Pick up where you left off');
+	// Fable audit, 2026-12-19: "Pick up where you left off" over a key that starts practice promised a resume. And a
+	// guest, who has no menu on a touch phone, had no way from Home to the rooms whose answers still count.
+	assert.equal(document.querySelector('h1').textContent, 'Practice before your check');
+	assert.equal(document.querySelector('.home-desk-open')?.textContent, 'Open the map', 'a guest can reach the map from here');
 	assert.equal(document.querySelector('.home-desk-check').textContent, 'Check from memory tomorrow at 8\u00a0PM.');
 	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
 	assert.doesNotMatch(document.querySelector('.home-desk-action').textContent, /Continue/);

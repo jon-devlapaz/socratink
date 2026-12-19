@@ -281,7 +281,7 @@ for (const viewport of [desktop, phone]) {
 		await expect(practiceNow).toBeVisible();
 		await expect(bar.locator('#skill-map-check-time')).toContainText('Practice won\'t move your check or change your progress.');
 		await expect(page.locator('#skill-map-answers')).toContainText('2 on your own');
-		await expect(page.locator('#skill-map-to-clear li')).toHaveText(['Right on your own, done', 'Recalled with no prompt, done', 'Right again on a later day, not yet']);
+		await expect(page.locator('#skill-map-to-clear li')).toHaveText(['Right on your own, done', 'Recalled without a hint, done', 'Right again on a later day, not yet']);
 		await shot('live-steps');
 		await fits();
 		await page.locator('#skill-map-face').click();

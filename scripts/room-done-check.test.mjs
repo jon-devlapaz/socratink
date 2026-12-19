@@ -101,3 +101,14 @@ test('on a practice visit the line shows the stored time at once, because practi
 		}
 	}
 });
+
+// Fable audit, 2026-12-19: practice said so only in its opening. After one answer the opening folded into "1 earlier
+// step", the tutor said "Yes, that holds.", and nothing on screen said the answer did not count.
+test('in a practice visit every tutor reply says it is practice; a study visit says nothing', () => {
+	const line = (practice, roomDone = false) => new JSDOM(`<body>${renderToStaticMarkup(createElement(ActiveTurn,
+		{ item: { role: 'Assistant', text: 'Yes, that holds.', submissionId: 's2' }, roomDone, room: 'Base case', practice, onQuestionnaireSubmit() {} }))}</body>`)
+		.window.document.querySelector('.turn-practice')?.textContent;
+	assert.equal(line(true), 'Practice. Answers here don\u2019t count.');
+	assert.equal(line(true, true), 'Practice. Answers here don\u2019t count.');
+	assert.equal(line(false), undefined);
+});

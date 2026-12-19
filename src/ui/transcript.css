@@ -586,6 +586,13 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 .turn-room-check-room { font-weight: 500; }
 
+/* Under each tutor reply in a practice visit: its opening said so, but it folds away after the first answer (Fable audit, 2026-12-19). */
+.turn > .turn-practice {
+	margin: 0.75rem 0 0;
+	color: var(--muted);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+}
+
 .turn > .turn-room-guest {
 	margin-top: 0.25rem;
 	color: var(--quiet);

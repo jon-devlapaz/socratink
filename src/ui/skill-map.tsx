@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { checkTimeWords, clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, practiceLine, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
+import { checkTimeWords, clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, placementMarks, practiceLine, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { placeRooms, routeDoor } from './skill-map-layout.ts';
@@ -471,6 +471,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 			)}
 			<div className="skill-map-lines">
 				{(marks.length > 0 || room.door === 'elsewhere') && <p>Answers: <span id="skill-map-answers">{marks.length ? evidenceCounts(marks, room.helpWasReading) : 'None here yet'}</span></p>}
+				{marks.some((mark) => placementMarks.has(mark)) && <p className="skill-map-quiet" id="skill-map-placement">Placement shows where to start. It does not count.</p>}
 				{room.helped && (
 					<p className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />
 						{room.helpWasReading ? 'After the reading. Answers with help do not count.' : 'You had help here. Answers with help do not count.'}</p>

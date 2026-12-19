@@ -31,6 +31,23 @@ function details(map, room) {
 	return new JSDOM(`<body>${html}</body>`).window.document;
 }
 
+// Fable audit, 2026-12-19: a placement "I don't know yet" sat in the Answers line as "not there yet", beside answers the
+// learner gave in the room, and a room placement called solid showed every step to clear undone with no reason given.
+test('placement answers say where they were given, and that placement does not count', () => {
+	const at = new Date(Date.UTC(2026, 10, 30)).toISOString();
+	const placement = (roomId, result, extra = {}) => recordCheck({ roomId, kind: 'placement', unprompted: true, aided: false, result, response: 'free', ...extra },
+		{ map: drawn.value, checks: [], reveals: [], submissionId: `p-${roomId}`, callId: `c-${roomId}`, turn: 0, at });
+	const checks = [placement('base-case', 'correct'), placement('call-stack', 'wrong', { dontKnow: true }), placement('recursive-step', 'partial')]
+		.map((made) => { assert.equal(made.ok, true, JSON.stringify(made.problems)); return made.value; });
+	const view = mapView(drawn.value, checks);
+	const answers = (id) => details(view, view.rooms.find((room) => room.id === id));
+	assert.equal(answers('base-case').getElementById('skill-map-answers').textContent, '1 right in placement');
+	assert.equal(answers('call-stack').getElementById('skill-map-answers').textContent, '1 new in placement');
+	assert.equal(answers('recursive-step').getElementById('skill-map-answers').textContent, '1 partly there in placement');
+	assert.equal(answers('base-case').getElementById('skill-map-placement')?.textContent, 'Placement shows where to start. It does not count.');
+	assert.equal(details(plain, plain.rooms.find((room) => room.id === 'base-case')).getElementById('skill-map-placement'), null, 'no placement, no line');
+});
+
 // UX dogfood item 8: the room the tutor had moved the learner into read "you are here, suggested later",
 // and its details said to come back after rooms the learner had not cleared.
 test('the room you are in is never also suggested for later', () => {
@@ -63,7 +80,7 @@ test('room details list what is left to clear the room, each rule marked done or
 	const row = doc.getElementById('skill-map-to-clear');
 	assert.ok(row, 'the details have a To clear row');
 	assert.deepEqual([...row.querySelectorAll('li')].map((item) => [item.textContent, item.hasAttribute('data-done')]), [
-		['Right on your own, done', true], ['Recalled with no prompt, done', true], ['Right again on a later day, not yet', false]]);
+		['Right on your own, done', true], ['Recalled without a hint, done', true], ['Right again on a later day, not yet', false]]);
 	// The help rule shows once, where help happened (map page redesign, 2026-12-17), not under every checklist.
 	assert.ok(!/Answers with help do not count/u.test(doc.body.textContent), 'no help rule in a room with no help');
 	const helped = { ...answered.rooms.find((room) => room.id === 'base-case'), helped: true };
