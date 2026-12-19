@@ -240,6 +240,29 @@ test('the map opens on a room that is due for a check, else on the room the lear
 	assert.equal(startRoom(mapView(map, []), 0), 'base-case');
 });
 
+test('GET :id/map counts a signed-in visit from the guest-drawn home too, using the session\'s ids (Astra, Alpha 1)', async () => {
+	const guest = 'guest_55555555-5555-4555-8555-555555555555';
+	const user = 'user_66666666-6666-4666-8666-666666666666';
+	const home = `${guest}:home`;
+	const visit = `${user}:visit`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountSkillMapRoute(app, store, async () => [], undefined, undefined, async () => [user, guest]);
+	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map?whole=1`)).json()).map;
+	try {
+		await store.saveMap(home, map);
+		const [first] = checksFor([{ roomId: 'base-case' }]);
+		await store.recordCheck(home, first);
+		await store.linkMap(visit, home, 'base-case');
+		const [, second] = checksFor([{ roomId: 'base-case' }, { roomId: 'base-case', result: 'wrong' }]);
+		await store.recordCheck(visit, { ...second, submissionId: 'v1' });
+		const states = (view) => view.rooms.map((each) => [each.id, each.state, each.marks ?? [], each.nextCheckAt ?? null]);
+		assert.deepEqual(states(await get(home)), states(await get(visit)), 'one learner, one map, whichever conversation opens it');
+	} finally {
+		await store.close();
+	}
+});
+
 test('POST :id/map/link starts a new conversation on a room of the learner\'s map, and GET shows that map', async () => {
 	const owner = 'guest_11111111-1111-4111-8111-111111111111';
 	const home = `${owner}:home`;

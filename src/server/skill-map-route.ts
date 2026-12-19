@@ -64,7 +64,10 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 	aliasesOf: (userId: string) => Promise<string[]> = async () => [],
 	lab?: { store: Pick<RoomLabStore, 'list'>; learner: (c: Context) => Promise<string | undefined> },
 	/** Reads a conversation's turns, so Continue can go back to a room's open conversation (`resume` below). */
-	chat?: { snapshot: Engine['snapshot']; now?: () => Date }) {
+	chat?: { snapshot: Engine['snapshot']; now?: () => Date },
+	/** The session's learner and the guest ids they took over at sign-in (journal-route.ts): a guest-drawn home and a
+	 * signed-in visit read the same answers. From the session, never the conversation id. */
+	sessionPeople: (c: Context) => Promise<readonly string[]> = async () => []) {
 	app.get('/:id/map', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		if (!store) return c.json({ map: null, off: true });
@@ -73,7 +76,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const home = owner ? await store.mapHome(id, [owner]) : id;
 		const map = owner ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
 		if (!owner || !map) return c.json({ map: null });
-		const owners = mapOwners(owner, home);
+		const owners = [...new Set([...mapOwners(owner, home), ...await sessionPeople(c)])];
 		// The page carries the name the shelf shows: the learner's own, else the library topic (My maps dogfood, 2026-12-08),
 		// and the map's own id, so the page can rename or archive it. A library map also carries its Home card's field and
 		// question, so the page is the card the learner picked (map cards build, 2026-12-14).
