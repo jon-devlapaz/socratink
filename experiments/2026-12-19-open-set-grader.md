@@ -73,4 +73,7 @@ Astra (full reply on Jon's Mac, ~/Documents/Socratink-Muse/name-two-fix-astra.md
 - Run 3: the same suite on the fix branch, 42 x 3. Keep rule for measuring-pleasure Q4: key control correct, at least 2 of 3 fair answers correct, 0 of 2 near misses correct. The other 7 questions are unchanged since run 2: reported, not decisive.
 
 ## Result, run 3
-Fill after the run.
+- Workflow run id: 50521449997 (fix commit a01d1e0; 126 grades, 0 failed, 1 repeat split).
+- measuring-pleasure Q4 (rewritten): key control correct; fair 2 of 3 correct (#4, pride or a dare as the reason, got partial); near misses 0 of 2 correct (Astra's vague non-example graded wrong 3/3). KEEP by Amendment 2.
+- The 7 unchanged questions: fair answers correct 19 of 21 (run 2: 20 of 21 on the same answers). The same two partials as run 2 (prompt-injection #3, measuring-pleasure Q2 #3), plus explain-a-reply Q4 #3 split 2 to 1 for partial (correct 3/3 in run 2): grader noise on unchanged text. Near misses 0 of 6 correct; controls 7 of 7.
+- Decision: KEEP. Fault questions by the strict rule are 4 of 8, each on one fair answer of three; no near miss got credit in any run.
