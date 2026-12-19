@@ -1,7 +1,8 @@
 # Socratink design system
 
 Use these conventions when implementing the [design north star](DESIGN.md).
-They describe our current choices, not the limits of future exploration.
+These are current implementation conventions. For the alpha experience, start
+with [My Cards](ALPHA.md). Flag conflicts rather than silently changing a check.
 When a check refers to the paper, ink, controls or layout rules in DESIGN.md,
 those rules now live here.
 

@@ -12,6 +12,10 @@ Adults studying a difficult idea on a phone or laptop. Start with someone who wi
 ## Product Purpose
 Help one learner move from following an explanation to producing their own reasoning days later. The [North Star](NORTH-STAR.md) defines the four abilities and the limits of the current measure.
 
+The [alpha mission](ALPHA.md) starts with one study card worth keeping. Preserve
+the question, the learner’s words and their revisions together. Saving a card
+records work. Only the learner’s answers can demonstrate understanding.
+
 ## Positioning
 Use Socratink when you need to find out what you can still explain after the tutor is gone. The difference we aim for is a later independent attempt, not a better-sounding answer today.
 

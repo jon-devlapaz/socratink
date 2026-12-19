@@ -1,19 +1,29 @@
-# A living notebook of your understanding
+# A living collection of your understanding
 
-Socratink is a quiet place to encounter difficult ideas, put your thoughts into
-words and discover what you can explain when the tutor is gone. It should feel
-more personal the longer you use it, because the pages fill with your thinking.
+**The card is the part you keep.** Write in your own words. See what the tutor
+noticed on that same piece of paper. Come back to it, change your mind and still
+be able to read what you thought the first time.
 
-**Make the learner’s mind the centrepiece.** When space is tight, give the
-question and the learner’s own words priority over the tutor and the controls.
+[My Cards v1](research/my-cards/v1.html) is the approved visual and interaction
+reference for the [alpha mission](ALPHA.md). Download and open it locally. Try
+sample → Keep card → Revise → Save revision → My cards. Compare the feeling of
+writing, saving and returning, not just the first screen.
+
+![My Cards: question, draft, annotated answer and saved stack](research/my-cards/v1.jpg)
+
+**Make the learner’s mind the centrepiece.** Protect the generous space, readable
+serif question, ruled writing area and quiet ink. Feedback belongs beside the
+words it refers to. On a phone, the margin can be the line beneath an answer.
+Let a sheet lift or settle to show where it went. Leave scenery out.
 
 ## How to use this north star
 
 Start with a moment in a learner’s day. What are they trying to do? How should
 it feel? What might break their concentration?
 
-**Explore ambitiously.** The current interface is one answer. Try different
-compositions and interactions. Prototype the journey, including the way back.
+**Explore around the card.** Try better ways to keep the question in reach,
+connect a note to a phrase or find a saved thought. Show a proposed departure
+from the reference side by side with v1 before adopting it.
 
 **Implement carefully.** Follow the [design system](DESIGN-SYSTEM.md) for
 current colours, type, layout, controls and motion. If a better experience
