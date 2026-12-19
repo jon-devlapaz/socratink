@@ -435,12 +435,24 @@ test('the preview shows the map, and placement asks three questions on the card,
 		grade: (body) => body.roomId === 'call-stack' ? { status: 500, json: {} } : { json: { mark: marks[body.roomId] } } });
 	await openTopic(page, /How can a function solve a problem/);
 	await expect(page.getByRole('heading', { level: 1, name: 'How can a function solve a problem by calling itself?' })).toBeFocused();
+	// The page is the question's card: its title, and the map's rooms as stones, the goal above the room to begin in.
+	const questionCard = page.locator('.question-card');
+	await expect(questionCard.getByRole('heading', { level: 1 })).toHaveText('How can a function solve a problem by calling itself?');
+	const stones = questionCard.getByRole('list', { name: 'Rooms, goal first' }).getByRole('button');
+	assert.equal(await stones.count(), 7);
+	assert.deepEqual((await questionCard.locator('.skill-map-name').allTextContents()).sort(), recursion.map.rooms.map((room) => room.title).sort());
+	assert.equal(await questionCard.locator('.skill-map-door').count(), recursion.map.doors.length, 'every door of the map is drawn');
+	const stoneTop = async (name) => (await page.getByRole('button', { name }).locator('.skill-map-node').boundingBox()).y;
+	assert.ok(await stoneTop(/^Write a recursion, goal/) < await stoneTop(/^Base case, start here/), 'the goal is above the first room');
+	// The card's back holds what the map is for and what it follows; the key that turns it keeps its place and focus.
+	assert.equal(await page.getByText(/Harvard CS50x, Week 3: Algorithms/).count(), 0);
+	await page.getByRole('button', { name: 'Turn over' }).click();
 	await expect(page.getByText('Seven rooms. By the end you can write and trace recursive functions.')).toBeVisible();
-	assert.equal(await page.getByRole('list', { name: 'The Recursion map' }).getByRole('listitem').count(), 7);
-	// Goal on top and the first room at the foot, the way the rail and the map page draw it.
-	assert.deepEqual(await page.locator('.discovery-room-title').allTextContents(), recursion.map.rooms.map((room) => room.title).reverse());
-	await expect(page.locator('.discovery-trail > li').first().locator('.discovery-mark')).toHaveAttribute('data-goal', 'true');
-	await expect(page.getByText('Follows Harvard CS50x, Week 3: Algorithms')).toBeVisible();
+	await expect(page.locator('.question-card-source')).toHaveText(`Follows ${recursion.source}`);
+	await expect(page.getByRole('textbox', { name: 'Where will you use this?' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Turn over' })).toBeFocused();
+	await page.getByRole('button', { name: 'Turn over' }).click();
+	assert.equal(await stones.count(), 7);
 	await expect(page.locator('.dock')).toBeHidden();
 	await expect(page.getByText('Three short questions. A guess is a fine answer.')).toBeVisible();
 
@@ -600,8 +612,9 @@ test('the preview shows the map, and placement asks three questions on the card,
 test('a room the learner did not know opens saying so; a question that does not load can be asked for again', async (t) => {
 	const { page, posts } = await openApp(t, { openingFails: 1, grade: () => ({ json: { mark: 'new' } }) });
 	await openTopic(page, /How can a function solve a problem/);
-	// One optional line on the preview, before any teaching: where the learner will use this map goes with the link,
-	// so every room's tutor reads it from the first turn (PEDAGOGY.md rule 7).
+	// One optional line on the back of the question's card, before any teaching: where the learner will use this map
+	// goes with the link, so every room's tutor reads it from the first turn (PEDAGOGY.md rule 7).
+	await page.getByRole('button', { name: 'Turn over' }).click();
 	const use = page.getByRole('textbox', { name: 'Where will you use this?' });
 	await expect(use).toHaveAccessibleDescription('Optional. Socratink sets its examples there.');
 	assert.equal(await use.getAttribute('maxlength'), '200');
@@ -628,7 +641,10 @@ test('a room the learner did not know opens saying so; a question that does not 
 test('"Start at the beginning" opens the first room at once: two presses from the card to its question', async (t) => {
 	const { page, posts } = await openApp(t, { linkAfterMs: 400 });
 	await openTopic(page, /How can a function solve a problem/);
+	// The optional line is on the card's back, and what is written there is kept when the card is turned to its map again.
+	await page.getByRole('button', { name: 'Turn over' }).click();
 	await page.getByRole('textbox', { name: 'Where will you use this?' }).fill('A coding interview');
+	await page.getByRole('button', { name: 'Turn over' }).click();
 	const start = page.getByRole('button', { name: 'Start at the beginning' });
 	await start.click();
 	// While the room opens the press says so.
@@ -885,8 +901,11 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	await page.getByRole('textbox', { name: 'Your answer' }).fill('half a thought');
 
 	await page.getByRole('button', { name: 'Back' }).click();
-	await expect(page.getByText('“It stops at n == 0.”')).toBeVisible();
 	await expect(page.getByText('Your answer is kept.')).toBeVisible();
+	// The kept answer is on its room's sheet, with what the check said of it.
+	await page.getByRole('button', { name: 'Base case, start here, looks solid' }).click();
+	await expect(page.getByRole('group', { name: 'Your answer in this room' })).toContainText('“It stops at n == 0.”');
+	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: 'All questions' }).click();
 	await openTopic(page, /How can a function solve a problem/);
 	await page.getByRole('button', { name: 'Carry on' }).click();
@@ -908,7 +927,74 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	await openTopic(page, /Why can a positive test/);
 	await expect(page.getByRole('button', { name: 'Find where I stand' })).toBeVisible();
 	assert.equal(await page.locator('.discovery-said').count(), 0);
-	// The long course title is a caption of two lines at most.
-	const source = await page.locator('.discovery-source').evaluate((line) => ({ height: line.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(line).lineHeight) }));
-	assert.ok(source.height <= source.lineHeight * 2 + 1, `the source line is ${source.height}px high`);
+	// The long course title is on the card's back in full, inside the card, with nothing cut off.
+	await page.getByRole('button', { name: 'Turn over' }).click();
+	await expect(page.locator('.question-card-source')).toHaveText(`Follows ${curatedLibrary().find((entry) => entry.id === 'base-rates').source}`);
+	assert.ok(await page.locator('.question-card-source').evaluate((line) => {
+		const [card, box] = [line.closest('.question-card').getBoundingClientRect(), line.getBoundingClientRect()];
+		return line.scrollHeight <= line.clientHeight + 1 && box.left >= card.left && box.right <= card.right && box.bottom <= card.bottom;
+	}), 'the source fits on the card');
+});
+
+test('a stone on the question card lifts its room\'s sheet, and Escape or Map puts it back', async (t) => {
+	const { page } = await openApp(t);
+	await openTopic(page, /Why can a positive test/);
+	const stone = page.getByRole('button', { name: 'Counting cases', exact: true });
+	assert.ok((await stone.boundingBox()).height >= 44, 'a stone takes a 44px tap');
+	await stone.click();
+	const sheet = page.locator('.skill-map-sheet');
+	await expect(sheet.getByRole('heading', { level: 3, name: 'Counting cases' })).toBeFocused();
+	await expect(sheet.locator('.skill-map-can')).toHaveText(curatedLibrary().find((entry) => entry.id === 'base-rates').rooms[2].canDo);
+	await expect(sheet).toContainText('Room 3 of 7');
+	// The card under the sheet is out of reach until the sheet is put back, and the ways on stay.
+	await expect(page.locator('.question-card')).toHaveAttribute('inert', '');
+	await expect(page.getByRole('button', { name: 'Find where I stand' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(sheet).toHaveCount(0);
+	await expect(stone).toBeFocused();
+	await stone.click();
+	await sheet.getByRole('button', { name: 'Map' }).click();
+	await expect(sheet).toHaveCount(0);
+	// The room to begin in says so on its sheet, and the goal says it is the goal.
+	await page.getByRole('button', { name: 'Base rate, start here' }).click();
+	await expect(sheet).toContainText('Start here');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Judge new evidence, goal' }).click();
+	await expect(sheet).toContainText('Comes after every other room.');
+});
+
+test('the card pressed on the deck is the card that opens: it lands as a deck card, opens to its map, and All questions shuts it and sets it back', async (t) => {
+	const { page } = await openApp(t, { motion: true });
+	const supported = await page.evaluate(() => 'startViewTransition' in document);
+	const pressed = page.locator('.discovery-card:visible', { hasText: /How can a function solve a problem/ });
+	const deck = await pressed.evaluate((card) => ({ width: card.offsetWidth, height: card.offsetHeight }));
+	// Every height the question card takes, from the frame it lands.
+	await page.evaluate(() => {
+		window.cardHeights = [];
+		const look = () => { const card = document.querySelector('.question-card'); if (card) window.cardHeights.push(Math.round(card.getBoundingClientRect().height)); requestAnimationFrame(look); };
+		requestAnimationFrame(look);
+	});
+	await pressed.click();
+	const card = page.locator('.question-card');
+	await expect(card.getByRole('heading', { level: 1 })).toBeFocused();
+	// On a phone the card keeps the deck card's width, so the carry moves it and does not resize it.
+	assert.equal(await card.evaluate((element) => element.offsetWidth), deck.width);
+	await expect(card).not.toHaveAttribute('data-shut');
+	await expect.poll(() => page.evaluate(() => document.querySelector('.question-card').getAnimations({ subtree: true }).length)).toBe(0);
+	const heights = await page.evaluate(() => window.cardHeights);
+	assert.ok(heights.at(-1) > deck.height + 100, `the open card is ${heights.at(-1)}px tall`);
+	assert.equal(heights[0], deck.height, 'the card lands the size of the deck card it was');
+	assert.ok(heights.every((height, index) => index === 0 || height >= heights[index - 1]), `the card only grows as it opens: ${heights}`);
+	await expect(page.getByRole('button', { name: /^Base case, start here/ })).toBeVisible();
+	// Put back: the card shuts to a deck card before it leaves, and the same card is in front of the deck, with focus.
+	await page.evaluate(() => { window.cardHeights = []; });
+	await page.getByRole('button', { name: 'All questions' }).click();
+	await expect(front(page)).toContainText('How can a function solve a problem by calling itself?');
+	await expect(front(page)).toBeFocused();
+	await expect(front(page)).toHaveAttribute('data-carried', '');
+	if (supported) assert.equal((await page.evaluate(() => window.cardHeights)).at(-1), deck.height, 'the card shut to a deck card before it went back');
+	// A press while the card is still on its way works: nothing waits for the motion.
+	await front(page).click();
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await expect(page.getByRole('textbox', { name: 'Your answer' })).toBeFocused();
 });

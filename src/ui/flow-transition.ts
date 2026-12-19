@@ -7,19 +7,21 @@ import { flushSync } from 'react-dom';
  * Without the View Transitions API the screen just changes. */
 let latest: ViewTransition | undefined;
 
-export function flowTo(apply: () => void) {
+/** `kind` names the move for the stylesheet (`card`: a question card carried between the deck and its map,
+ * question-card.css). Resolves once the move has ended, at once when nothing moves. */
+export function flowTo(apply: () => void, kind = ''): Promise<void> {
 	const start = document.startViewTransition?.bind(document);
 	if (!start || document.visibilityState !== 'visible') {
 		apply();
-		return;
+		return Promise.resolve();
 	}
 	const root = document.documentElement;
-	root.dataset.flow = '';
+	root.dataset.flow = kind;
 	const transition = start(() => flushSync(apply));
 	latest = transition;
 	// A quicker press starts the next move and skips this one: that is not an error, and the names stay for it.
 	transition.ready.then(startFadesOver, () => {});
-	void transition.finished.finally(() => { if (latest === transition) delete root.dataset.flow; });
+	return transition.finished.then(() => undefined, () => undefined).finally(() => { if (latest === transition) delete root.dataset.flow; });
 }
 
 /** WebKit can give a named image the fade it ran in an earlier move, already finished, so the image shows at full

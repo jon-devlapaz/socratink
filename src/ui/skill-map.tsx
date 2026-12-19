@@ -284,7 +284,7 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 /** A room's back as paper lifted off its stone, over the card (paper-sheet.ts). Its switch keeps the card switch's place
  * and settles the sheet back onto the stone before the card is the learner's again. Escape does the same, after the
  * map's tools or list of maps. */
-function RoomSheet({ stone, onAway, band, back, putRef, children }: { stone: () => Element | null | undefined; onAway: () => void; band: ReactNode; back: string;
+export function RoomSheet({ stone, onAway, band, back, putRef, children }: { stone: () => Element | null | undefined; onAway: () => void; band: ReactNode; back: string;
 	putRef: { current: (() => void) | undefined }; children: ReactNode }) {
 	const sheet = useRef<HTMLDivElement>(null);
 	const put = usePaperSheet(sheet, stone, onAway);
@@ -358,7 +358,9 @@ function MapTools({ title, busy, canEdit, onRename, onArchive, children }: { tit
 /** The map laid out to fit its width (map cards build, 2026-12-14). Rooms take their row's places (placeRooms), each
  * row as tall as its tallest name, and names wrap to two lines at most, so no name reaches into another room. The
  * doors are drawn from where the rooms landed, measured after layout and again whenever a name or the width changes. */
-function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string; onSelect: (id: string) => void }) {
+export function MapGraph({ map, selected, onSelect, here = 'You are here', label = roomLabel }: { map: MapView; selected?: string; onSelect: (id: string) => void;
+	/** The words under the room the learner is in, and each room's spoken name: Home's question card says "Start here" (question-card.tsx). */
+	here?: string; label?: (room: Room, due: boolean) => string }) {
 	const places = placeRooms(map);
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
 	const due = new Set(dueRooms(map, Date.now()).map((room) => room.id));
@@ -398,14 +400,14 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 								? <span className="skill-map-node" role="img" aria-label="Unexplored room" />
 								: (
 									<button type="button" className="skill-map-node-button" aria-pressed={room.id === selected}
-										aria-label={roomLabel(room, due.has(room.id))} onClick={() => onSelect(room.id)}>
+										aria-label={label(room, due.has(room.id))} onClick={() => onSelect(room.id)}>
 										<span className="skill-map-node" aria-hidden="true">{room.helped && <span className="skill-map-help" />}</span>
 										<span className="skill-map-label" aria-hidden="true">
 											<span className="skill-map-name">{room.title}</span>
 											{' ' /* keeps "Title You are here" two words for voice control; the column ignores it */}
 											{due.has(room.id)
 												? <span className="skill-map-here skill-map-due">Ready to check</span>
-												: room.here ? <span className="skill-map-here">You are here</span>
+												: room.here ? <span className="skill-map-here">{here}</span>
 												: room.goal && <span className="skill-map-here">Goal</span>}
 										</span>
 									</button>

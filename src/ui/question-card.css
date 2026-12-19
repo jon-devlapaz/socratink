@@ -1,0 +1,205 @@
+/* A question's page as its card, picked up from Home's deck (question-card.tsx). The card is the map page's card
+ * (skill-map.css, paper-sheet.css) with the deck card's margins and its question in the deck card's type, so the card
+ * that lands is the card that was pressed. Loaded after discovery-cards.css.
+ * Motion: the carry between the deck and the page (flow-transition.ts), and in script the card opening and its rooms
+ * drawing in. With Reduce Motion nothing travels and the card is open at once. */
+.question-deck {
+	margin-top: 0.25rem;
+}
+
+.question-card {
+	align-self: start;
+	box-sizing: border-box;
+	padding: 1.125rem 1.375rem 1rem;
+	/* The card opens and shuts by its foot; what is past the foot waits out of sight. */
+	overflow: clip;
+}
+
+/* The picked card stands alone until it is open: the sheet it lies on comes in under it then. */
+.question-deck::before {
+	transition: opacity 200ms var(--ease-out);
+}
+
+.question-deck[data-carrying]::before {
+	opacity: 0;
+	transition-duration: 100ms;
+}
+
+.question-card[data-shut] > :not(.skill-map-band, h1) {
+	visibility: hidden;
+}
+
+/* The band: the way back to All questions, a pencil on the card's own edge, and the key that turns the card. */
+.question-card > .skill-map-band {
+	align-items: center;
+}
+
+.question-card .discovery-back {
+	align-self: center;
+	min-height: 44px;
+	margin: -15px 0 -15px -0.625rem;
+}
+
+/* The question, where and how the deck card printed it: one rule under each line of type. */
+.discovery .question-card h1 {
+	--rule-step: calc(2rem * var(--type-scale, 1));
+	width: auto;
+	margin-top: 0.75rem;
+	padding: 0;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
+	font: 400 calc(1.5rem * var(--type-scale, 1)) / var(--rule-step) var(--font-serif);
+	letter-spacing: -0.01em;
+}
+
+/* The drawing keeps the width it has on the map page's card. */
+.question-card > .skill-map-graph {
+	margin-inline: -0.875rem;
+	margin-block: 1.5rem 0.25rem;
+}
+
+/* The card holds the map alone, so its rows take a little more air than on the map page. */
+.question-card .skill-map-graph ol {
+	row-gap: 20px;
+}
+
+/* The room to begin in is where the learner will be: the here colour, as on the result. */
+.skill-map-kicker[data-start] {
+	color: var(--here);
+}
+
+/* The back: what the map is for, what it follows, and one optional line. */
+.question-card-back {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	padding-top: 1.25rem;
+}
+
+.question-card-goal {
+	max-width: 46ch;
+	margin: 0;
+	color: var(--ink);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.55;
+}
+
+.question-card-source {
+	margin: 1.25rem 0 0;
+	color: var(--muted);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	line-height: 1.55;
+	text-wrap: pretty;
+	overflow-wrap: anywhere;
+}
+
+.question-card-source .skill-map-kicker {
+	display: block;
+	margin-bottom: 0.125rem;
+}
+
+.question-card-back .discovery-use {
+	margin-top: auto;
+	padding-top: 1.5rem;
+}
+
+.question-card-back .discovery-use-label {
+	padding-inline: 0;
+}
+
+.question-card-back .discovery-use input {
+	padding-inline: 0.875rem;
+	border-radius: var(--radius-sm);
+	background: transparent;
+}
+
+/* The two quiet ways on share one line under the key. */
+.discovery-preview .discovery-ways {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	column-gap: 0.5rem;
+}
+
+@media (max-width: 639.98px) {
+	/* As wide as the deck's front card, so the carry moves the card and does not resize it. */
+	.question-deck {
+		width: min(21rem, 100% - 0.5rem);
+		margin-inline: auto;
+	}
+
+	.discovery-preview .discovery-actions {
+		padding-top: 1.25rem;
+	}
+}
+
+@media (min-width: 640px) {
+	.discovery-preview .discovery-ways {
+		justify-content: flex-start;
+	}
+}
+
+/* The carry. Only the card pressed, and the card it becomes, share a name; the question travels as part of its card,
+ * so it takes no name of its own on this move. */
+html[data-flow='card'] .discovery [style*='--flow-name'] {
+	view-transition-name: none;
+}
+
+html[data-flow='card'] :is(.discovery-card[data-carried], .question-card) {
+	view-transition-name: question-card;
+}
+
+/* On the way the question keeps the card's full ruled lines, as the deck card prints them. */
+html[data-flow='card'] .discovery .question-card h1 {
+	width: auto;
+}
+
+::view-transition-group(question-card) {
+	animation-duration: 280ms;
+	animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Both faces are one card in the same type, so they change over plainly while it travels. */
+::view-transition-old(question-card),
+::view-transition-new(question-card) {
+	animation-duration: 180ms;
+	animation-timing-function: ease-out;
+}
+
+/* In the hand the card comes a little off the paper, and goes down again where it lands. */
+::view-transition-image-pair(question-card) {
+	animation: question-card-lift 280ms cubic-bezier(0.77, 0, 0.175, 1) both;
+}
+
+@keyframes question-card-lift {
+	50% {
+		scale: 1.03;
+		filter: drop-shadow(0 16px 18px color-mix(in srgb, black 12%, transparent));
+	}
+}
+
+/* Put back: the card comes down the last few pixels onto its deck. */
+.discovery-card[data-carried] {
+	animation: question-card-set-down 200ms var(--ease-out) 260ms backwards;
+}
+
+@keyframes question-card-set-down {
+	from {
+		translate: 0 -5px;
+		box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 22px 34px -14px color-mix(in srgb, black 28%, transparent);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-flow='card'] :is(.discovery-card[data-carried], .question-card) {
+		view-transition-name: none;
+	}
+
+	.discovery-cards .discovery-card[data-carried] {
+		animation: none;
+	}
+
+	.question-deck::before {
+		transition: none;
+	}
+}
