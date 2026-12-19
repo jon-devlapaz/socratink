@@ -194,8 +194,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	for (; asked >= 0; asked -= 1) {
 		const earlier = snapshot.submissions[asked]!;
 		const done = earlier.outcome === 'completed';
-		// A help turn that was stopped or failed after it had shown words was still help.
-		if (earlier.step?.kind === 'room-help') { if (done) helpTurns += 1; else partial ||= Boolean(replyTo(earlier.id)?.text.trim()); }
+		// A help turn that was stopped or failed after it had shown words was still help, and the question stayed open.
+		if (earlier.step?.kind === 'room-help') {
+			if (done) helpTurns += 1;
+			else { lost += 1; partial ||= Boolean(replyTo(earlier.id)?.text.trim()); }
+		}
 		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || earlier.step?.kind === 'due-check')) {
 			lost += 1;
 			partial ||= Boolean(replyTo(earlier.id)?.text.trim());

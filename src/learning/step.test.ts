@@ -188,6 +188,8 @@ describe('withWrittenEnding', () => {
 
 	it('leaves any other reply as it is', () => {
 		assert.equal(withWrittenEnding('A hint.', undefined), 'A hint.');
-		assert.equal(withWrittenEnding('', asking), '', 'a reply with no text, such as a card, gets nothing');
+		assert.equal(withWrittenEnding('', asking, true), '', 'a reply with no text beside its card, such as the See it card, gets nothing');
+		// Astra's recheck of PR 622: a card beside the written question goes (projection.ts), and the empty reply left must still ask it.
+		assert.equal(withWrittenEnding('', asking), next.question, 'a reply with no text and no card still shows the written question');
 	});
 });

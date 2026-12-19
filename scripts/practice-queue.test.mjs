@@ -343,3 +343,51 @@ test('the reply that opens a typed topic\'s room ends on its first written quest
 		assert.ok(keyIdeas.length > 0);
 	} finally { await made.close(); }
 });
+
+// Astra's recheck of PR 622 (2026-12-19): a hint that Cancel stopped after "Stop at zero." showed, then a right answer in
+// the same chat, was stored as the learner's own work. That chat's own note is set aside (its transcript counts), but
+// the transcript only counted a stopped help reply when another turn kept the question open.
+test('an answer after a stopped hint that showed words, in the same chat, is helped', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	const roomLab = createSqliteRoomLabStore(':memory:');
+	try {
+		const typed = `${owner}:typed-stopped-hint`;
+		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const turns = [sent('t0', 'I want to learn recursion', opened)];
+		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt }];
+		const hint = await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'Can I get a hint?' });
+		turns.push({ ...sent('h1', 'Can I get a hint?', hint), outcome: 'aborted' });
+		messages.push({ role: 'user', submissionId: 'h1', text: 'Can I get a hint?' }, { role: 'assistant', submissionId: 'h1', text: 'Stop at zero.' });
+		await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot: { submissions: turns, messages }, submissionId: 'h1', now: day(1, 9) });
+		const step = await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'An answer.' });
+		turns.push(sent('a0', 'An answer.', step));
+		messages.push({ role: 'user', submissionId: 'a0', text: 'An answer.' });
+		const prompts = [];
+		assert.deepEqual(await judgeSubmission({ store: made, roomLab, complete: async (prompt) => { prompts.push(JSON.stringify(prompt)); return grader({})(); }, conversationId: typed,
+			snapshot: { submissions: turns, messages }, submissionId: 'a0', now: day(1, 9, 1) }), { grade: 'recorded' });
+		const check = (await made.mapChecks(typed, [owner])).at(-1);
+		assert.equal(check.seenHelp, true, 'seen help: credit counts it as helped (help.ts unsureCounts), as after a hint that finished');
+		assert.ok(prompts.some((prompt) => prompt.includes(written[0].keyIdeas[0].slice(0, 20))), 'graded on the open written question');
+	} finally { await roomLab.close(); await made.close(); }
+});
+
+// Astra's recheck of PR 622: a reply that opened the typed room on a different question showed two questions, and one
+// that asked only on a card showed none (the card went, and an empty reply got no written question). The learner sees
+// exactly the one written question its answer is graded on.
+test('the reply that opens a typed topic\'s room shows exactly its one written question, whatever the tutor asked', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const { withoutCardBesideWrittenQuestion } = await import('../src/server/durable/projection.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const opened = await curatedStartStep(made, `${owner}:typed-one`, 'I want to learn recursion', day(1, 8));
+		const lead = "Let's start with one question to see where you stand.";
+		assert.equal(withWrittenEnding(`${lead} **Imagine counting down from 10. When should the countdown stop?**`, opened), `${lead}\n\n${written[0].prompt}`);
+		assert.equal(withWrittenEnding('When should a countdown stop?', opened), written[0].prompt);
+		const card = { kind: 'question', submitLabel: 'Submit', items: [{ name: 'item', prompt: 'When should a countdown stop?', required: true, multiple: false,
+			choices: [{ value: 'a', label: 'At zero' }, { value: 'b', label: 'Never' }] }] };
+		const reply = { role: 'assistant', submissionId: 't0', text: '', tools: [{ id: 'c', name: 'present_question', state: 'done', input: {} }], data: { questionnaire: [card] } };
+		withoutCardBesideWrittenQuestion({ revision: 1, submissions: [sent('t0', 'I want to learn recursion', opened)], messages: [reply] }, new Map());
+		assert.equal(withWrittenEnding(reply.text, opened, Boolean(reply.data.questionnaire?.length)), written[0].prompt, 'a card-only reply still shows the written question');
+	} finally { await made.close(); }
+});
