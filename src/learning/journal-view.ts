@@ -10,7 +10,9 @@ import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
 
 /** One learner turn as the learner saw it on screen, with the question it answered. Turns from a
  * linked practice conversation carry the same `${conversationId}/` prefix `mapChecks` gives their checks. */
-export type LearnerWords = { submissionId: string; words: string; question?: string };
+export type LearnerWords = { submissionId: string; words: string; question?: string;
+	/** The room a linked visit was opened at. A due room holds back these words too, though no check placed them there. */
+	roomId?: string };
 
 type JournalNote = {
 	mark: Mark;
@@ -53,6 +55,7 @@ export function journalView(view: MapView, checks: readonly Check[], words: read
 	const helped = helpInForce(checks, (roomId) => view.rooms.some((room) => room.id === roomId));
 	const own = (check: Check) => !helped(check) && unhelped(check);
 	const spoken = new Map(words.map((each) => [each.submissionId, each]));
+	const due = new Set(rooms.filter((room) => isDue(room, now)).map((room) => room.id));
 	return {
 		title: mapTitle(view),
 		rooms: rooms.flatMap((room): JournalRoom[] => {
@@ -63,13 +66,18 @@ export function journalView(view: MapView, checks: readonly Check[], words: read
 				.map((each) => entryOf(each, byId.get(each.submissionId)!, inRoom, own, helped));
 			const growth = growthOf(inRoom, own, (check) => entries.find((entry) => entry.submissionId === check.submissionId)!);
 			const share = room.state === 'cleared' ? shareOf(inRoom, spoken, own) : undefined;
-			const due = room.nextCheckAt !== undefined && Date.parse(room.nextCheckAt) <= now;
-			if (due) return [{ id: room.id, title: room.title, goal: room.goal, entries: [], due, held: entries.length }];
-			return [{ id: room.id, title: room.title, goal: room.goal, entries, due,
+			if (due.has(room.id)) return [{ id: room.id, title: room.title, goal: room.goal, entries: [], due: true, held: entries.length }];
+			return [{ id: room.id, title: room.title, goal: room.goal, entries, due: false,
 				...(growth ? { growth } : {}), ...(share ? { share } : {}) }];
 		}),
-		other: words.filter((each) => !judged.has(each.submissionId)).map((each) => ({ ...each })),
+		// Unjudged words of a visit to a due room (practice, a skipped or failed grade) wait as its entries do.
+		other: words.filter((each) => !judged.has(each.submissionId) && !(each.roomId && due.has(each.roomId)))
+			.map(({ roomId: _room, ...each }) => each),
 	};
+}
+
+function isDue(room: { nextCheckAt?: string }, now: number): boolean {
+	return room.nextCheckAt !== undefined && Date.parse(room.nextCheckAt) <= now;
 }
 
 type Verdict = (check: Check) => boolean;

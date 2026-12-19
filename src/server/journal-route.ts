@@ -26,13 +26,15 @@ export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, e
 		const owners = mapOwners(owner, home);
 		const map = await store.latestMap(home, owners);
 		if (!map) return c.json({ journal: null });
-		const [checks, conversations, name] = await Promise.all([store.mapChecks(home, owners), store.mapConversations(home, owners),
+		const [checks, links, name] = await Promise.all([store.mapChecks(home, owners), store.mapLinks(home, owners),
 			store.mapName(home, owners)]);
+		const conversations = [home, ...links.map((link) => link.conversationId)];
 		// The name the shelf and the map page show: the learner's own, else the library topic, else the map's goal.
 		const title = name?.title ?? curatedAtHome(home)?.topic;
 		const words = (await Promise.all(conversations.map(async (conversation, index) =>
 			learnerWordsFromHistory(project(conversation, await engine.snapshot(conversation)))
-				.map((each) => ({ ...each, submissionId: mapSubmissionId(conversations, index, each.submissionId) }))))).flat();
+				.map((each) => ({ ...each, submissionId: mapSubmissionId(conversations, index, each.submissionId),
+					...(index > 0 ? { roomId: links[index - 1]!.roomId } : {}) }))))).flat();
 		return c.json({ journal: journalView({ ...mapView(map, checks), ...(title && { title }) }, checks, words, now()) });
 	});
 }
