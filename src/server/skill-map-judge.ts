@@ -2,7 +2,7 @@ import type { AssistantMessage, Context } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
-import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
+import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
@@ -52,7 +52,9 @@ export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
-	catchUp?: boolean };
+	catchUp?: boolean;
+	/** How long to wait for the previous answer's grade when it decides this answer's help (tests shorten it). */
+	gradeWaitMs?: number };
 
 export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	const talk = options.roomLab ? await laterCheckTalk(options) : undefined;
@@ -185,8 +187,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const aboveQuestion = opening?.reading ? `Assigned reading: ${opening.reading.title}, ${opening.reading.section}.` : opening?.lesson;
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
-	const afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
 	const marked = replied !== undefined && revealed(replied);
+	let afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
 	// An answer that follows a help turn is never the learner's own work, whatever that help was (unsure counts as helped).
 	const openingAsked = opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question,
 		seenHelp: helpTurns > 0 || partial || opening.move !== 'ask' || opening.reading !== undefined };
@@ -201,7 +203,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// The due question is the one the screen showed, whatever a help reply said since. An answer after a help turn, or
 	// after a stopped reply that had already shown words, is never the learner's own work.
 	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
-	const question = due ? { text: due.question, seenHelp: dueHelped }
+	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
+	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked
 		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: openingAsked);
@@ -214,9 +217,24 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
+	// Each answer is graded in its own pass, so the right answer before may not have stored its grade yet: a learner who
+	// answered within seconds of a confirmation had it counted as a correction (prod swarm, 2026-12-19). When that grade
+	// alone decides whether the reply was help, and the answer before could be graded, wait for it.
+	// A message code knows is no answer (a hint press, "can you explain?") is never graded, so nothing is waited for.
+	let waitedMs: number | undefined;
+	if (fromReply && !marked && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
+		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
+		&& confirmationDecides(replied!.text)) {
+		const started = Date.now();
+		const waited = await previousGrade(store, conversationId, owner, previous.id, options.gradeWaitMs ?? gradeWaitMs);
+		waitedMs = Date.now() - started;
+		if (waited.checks.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
+		if (waited.right) { afterRight = true; question = { text: question.text, seenHelp: false }; }
+	}
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	options.why?.({ 'socratink.help.marked': marked,
-		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
+		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight,
+		...(waitedMs === undefined ? {} : { 'socratink.help.waited_ms': waitedMs }) });
 	// A room of a library map grades an answer in that room. With no written key, the grader chose among every room of the
 	// map, and "You are here" follows this conversation's latest answer (dogfood swarm, 2026-12-17: it jumped to the goal
 	// room), so the room's own goal is the key, as for a room with no written questions.
@@ -254,6 +272,26 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
 	return { grade: 'recorded' };
+}
+
+/** How long an answer's grade waits for the grade of the answer before it, when that grade decides its help. */
+const gradeWaitMs = 20_000;
+
+/** Whether the reply's words count as help only because the answer before was not graded right (seen-help.ts). */
+function confirmationDecides(text: string): boolean {
+	return sawHelp({ text, revealed: false }) && !sawHelp({ text, revealed: false, afterRight: true });
+}
+
+/** Waits up to `waitMs` for the grade of the answer before, and says whether it was right. One that never comes
+ * (the grader skipped it, or the call failed) counts as not right, as before. Returns the checks it last read. */
+async function previousGrade(store: SkillMapStore, conversationId: string, owner: string, previousId: string, waitMs: number) {
+	const until = Date.now() + waitMs;
+	for (;;) {
+		const checks = await store.checks(conversationId, [owner]);
+		const check = checks.find((each) => each.submissionId === previousId);
+		if (check || Date.now() >= until) return { checks, right: check?.kind !== 'placement' && check?.result === 'correct' };
+		await new Promise((done) => setTimeout(done, 250));
+	}
 }
 
 /** The text of the latest tutor reply before learner turn `index` that showed a skill map. */
