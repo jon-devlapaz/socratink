@@ -1,5 +1,5 @@
 import { helpedFor } from './help.ts';
-import { latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
+import { latestJudgments, ownWords, spacedClearMs, type Check } from './skill-map.ts';
 
 /** How far up the spaced-check ladder each room got, counted from stored checks. Read-only: nothing here
  * sets a due date. It counts the rung that check-schedule.ts climbs under `fair` (1 = next check a day on, 2 = a week,
@@ -28,8 +28,6 @@ export type RoomRungs = {
 type Answer = Pick<Check, 'at' | 'result' | 'aided' | 'seenHelp' | 'kind' | 'response' | 'reasoned'>;
 
 const ownHelp = (answer: Answer) => helpedFor('schedule', answer);
-/** An answer that can be a rep: the learner's own words, not a placement question or a bare card pick. */
-const canBeRep = (answer: Answer) => answer.kind !== 'placement' && (answer.response === 'free' || answer.reasoned === true);
 
 /** `helped` is the one verdict on help (`helpInForce` in skill-map.ts) where the caller has the map's checks; alone, an answer's own help. */
 export function roomRungs<A extends Answer>(answers: readonly A[], rule: Rule, helped: (answer: A) => boolean = ownHelp): RoomRungs {
@@ -39,7 +37,7 @@ export function roomRungs<A extends Answer>(answers: readonly A[], rule: Rule, h
 	for (const answer of inOrder) {
 		const time = Date.parse(answer.at);
 		const sittingOfClimb = climbedAt !== undefined && time - climbedAt < spacedClearMs;
-		if (rule === 'fair' && (!canBeRep(answer) || sittingOfClimb)) continue;
+		if (rule === 'fair' && (!ownWords(answer) || sittingOfClimb)) continue;
 		if (answer.result !== 'correct' || helped(answer)) {
 			if (count.rung > 0) {
 				count.resets += 1;

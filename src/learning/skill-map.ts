@@ -245,7 +245,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		: map.doors.every((door) => door.to !== id || door.kind === 'soft' || cleared(door.from));
 	const trail: MapState['trail'] = [];
 	let here: string | undefined;
-	const effective = latestJudgments([...checks].sort((a, b) => a.turn - b.turn))
+	const effective = standingChecks(checks)
 		.filter((check) => progress.has(check.roomId));
 	const help = helpOnRooms(reveals, effective);
 	for (const check of effective) {
@@ -261,7 +261,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		}
 		noteMisconception(room, check);
 		const unhelped = check.kind !== 'placement' && !reachedByHelp(help, effective, check);
-		const counts = unhelped && (check.response === 'free' || check.reasoned === true);
+		const counts = unhelped && ownWords(check);
 		if (counts) room.lastChecked = check.at;
 		if (check.kind === 'final') room.finals.set(check.covers!, counts && check.result === 'correct');
 		else step(room, check, counts, unhelped);
@@ -392,6 +392,16 @@ export function latestJudgments(checks: readonly Check[]): Check[] {
 	return checks.filter((check) => kept.has(check));
 }
 
+/** `latestJudgments` over the checks in turn order: the answers that stand, as the map, its view and the journal read them. */
+export function standingChecks(checks: readonly Check[]): Check[] {
+	return latestJudgments([...checks].sort((a, b) => a.turn - b.turn));
+}
+
+/** An answer that can count as the learner's own words: not a placement question (the drafter's guess from an
+ * opener) and not a bare card pick. Whether help reached it is a separate verdict. */
+export const ownWords = (check: Pick<Check, 'kind' | 'response' | 'reasoned'>): boolean =>
+	check.kind !== 'placement' && (check.response === 'free' || check.reasoned === true);
+
 /** Help tied to a room: each reveal that names one, each reveal a check tied to a room (`helpRoomId`),
  * and each aided answer as help on its room, all in the turn before the answer, which is where the help
  * was given. Stored checks carry the reveal rooms, so a caller that passes no reveals, such as the map
@@ -408,7 +418,7 @@ function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[]): 
  * marks, the schedule and Your words read it here, so a learner never sees "on your own" on an answer that did
  * not count (audit, 2026-12-15). `onMap` leaves out checks on rooms the map no longer has, as `deriveMap` does. */
 export function helpInForce(checks: readonly Check[], onMap: (roomId: string) => boolean = () => true): (check: Check) => boolean {
-	const effective = latestJudgments([...checks].sort((a, b) => a.turn - b.turn)).filter((check) => onMap(check.roomId));
+	const effective = standingChecks(checks).filter((check) => onMap(check.roomId));
 	const help = helpOnRooms([], effective);
 	const reached = new Set(effective.filter((check) => reachedByHelp(help, effective, check)));
 	return (check) => reached.has(check) || helpedFor('roomCredit', check);
