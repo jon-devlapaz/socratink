@@ -111,4 +111,7 @@ test('in a practice visit every tutor reply says it is practice; a study visit s
 	assert.equal(line(true), 'Practice. Answers here don\u2019t count.');
 	assert.equal(line(true, true), 'Practice. Answers here don\u2019t count.');
 	assert.equal(line(false), undefined);
+	const learner = new JSDOM(`<body>${renderToStaticMarkup(createElement(ActiveTurn,
+		{ item: { role: 'You', text: 'you stop at n equals zero', submissionId: 's3' }, room: 'Base case', practice: true, onQuestionnaireSubmit() {} }))}</body>`).window.document;
+	assert.equal(learner.querySelector('.turn-practice'), null, 'the learner\'s own words carry no line');
 });

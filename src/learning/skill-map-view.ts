@@ -156,8 +156,8 @@ export function markOf(check: Check, helped: boolean): Mark {
 	return check.result === 'partial' ? 'partly' : 'notYet';
 }
 
-export const markWords: Record<Mark, string> = { own: 'on your own', placed: 'right in placement', placedPartly: 'partly there in placement',
-	placedNew: 'new in placement', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
+export const markWords: Record<Mark, string> = { own: 'on your own', placed: 'right at the start', placedPartly: 'partly there at the start',
+	placedNew: 'new at the start', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
 
 /** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
  * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
@@ -165,7 +165,7 @@ function markWord(mark: Mark, helpWasReading?: boolean): string {
 	return mark === 'helped' && helpWasReading ? 'after the reading' : markWords[mark];
 }
 
-export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Recalled without a hint',
+export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Written from memory, no hint',
 	laterDay: 'Right again on a later day', defend: 'Defended it', teach: 'Taught it back' };
 
 /** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.

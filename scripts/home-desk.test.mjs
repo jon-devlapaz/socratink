@@ -92,5 +92,7 @@ test('a room whose check is still to come: the card says when it opens, and the 
 	assert.equal(document.querySelector('.home-desk-hint').textContent, 'Practice won\'t move your check or change your progress.');
 	const unchecked = render([map('Recursion', { next: { id: 'a', title: 'Call stack', canDo: 'Trace the calls' } })]);
 	assert.equal(unchecked.querySelector('.home-desk-check'), null, 'no schedule, no time');
+	assert.equal(unchecked.querySelector('h1').textContent, 'Pick up where you left off', 'unfinished work with no check still picks up');
+	assert.equal(unchecked.querySelector('.home-desk-open'), null, 'with no check, a guest\'s one key is the room');
 	assert.match(unchecked.querySelector('.home-desk-action').textContent, /Continue/, 'unfinished work still continues');
 });

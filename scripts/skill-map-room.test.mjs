@@ -41,10 +41,10 @@ test('placement answers say where they were given, and that placement does not c
 		.map((made) => { assert.equal(made.ok, true, JSON.stringify(made.problems)); return made.value; });
 	const view = mapView(drawn.value, checks);
 	const answers = (id) => details(view, view.rooms.find((room) => room.id === id));
-	assert.equal(answers('base-case').getElementById('skill-map-answers').textContent, '1 right in placement');
-	assert.equal(answers('call-stack').getElementById('skill-map-answers').textContent, '1 new in placement');
-	assert.equal(answers('recursive-step').getElementById('skill-map-answers').textContent, '1 partly there in placement');
-	assert.equal(answers('base-case').getElementById('skill-map-placement')?.textContent, 'Placement shows where to start. It does not count.');
+	assert.equal(answers('base-case').getElementById('skill-map-answers').textContent, '1 right at the start');
+	assert.equal(answers('call-stack').getElementById('skill-map-answers').textContent, '1 new at the start');
+	assert.equal(answers('recursive-step').getElementById('skill-map-answers').textContent, '1 partly there at the start');
+	assert.equal(answers('base-case').getElementById('skill-map-placement')?.textContent, 'Your first answers show where to start. They don\'t count.');
 	assert.equal(details(plain, plain.rooms.find((room) => room.id === 'base-case')).getElementById('skill-map-placement'), null, 'no placement, no line');
 });
 
@@ -80,7 +80,7 @@ test('room details list what is left to clear the room, each rule marked done or
 	const row = doc.getElementById('skill-map-to-clear');
 	assert.ok(row, 'the details have a To clear row');
 	assert.deepEqual([...row.querySelectorAll('li')].map((item) => [item.textContent, item.hasAttribute('data-done')]), [
-		['Right on your own, done', true], ['Recalled without a hint, done', true], ['Right again on a later day, not yet', false]]);
+		['Right on your own, done', true], ['Written from memory, no hint, done', true], ['Right again on a later day, not yet', false]]);
 	// The help rule shows once, where help happened (map page redesign, 2026-12-17), not under every checklist.
 	assert.ok(!/Answers with help do not count/u.test(doc.body.textContent), 'no help rule in a room with no help');
 	const helped = { ...answered.rooms.find((room) => room.id === 'base-case'), helped: true };

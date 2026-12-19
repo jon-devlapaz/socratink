@@ -471,7 +471,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 			)}
 			<div className="skill-map-lines">
 				{(marks.length > 0 || room.door === 'elsewhere') && <p>Answers: <span id="skill-map-answers">{marks.length ? evidenceCounts(marks, room.helpWasReading) : 'None here yet'}</span></p>}
-				{marks.some((mark) => placementMarks.has(mark)) && <p className="skill-map-quiet" id="skill-map-placement">Placement shows where to start. It does not count.</p>}
+				{marks.some((mark) => placementMarks.has(mark)) && <p className="skill-map-quiet" id="skill-map-placement">Your first answers show where to start. They don't count.</p>}
 				{room.helped && (
 					<p className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />
 						{room.helpWasReading ? 'After the reading. Answers with help do not count.' : 'You had help here. Answers with help do not count.'}</p>
