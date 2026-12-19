@@ -220,3 +220,28 @@ test('Practice now never goes back into a visit whose answers count', async (t) 
 	histories.set(practice, { revision: 1, messages: [], submissions: [{ id: 'p1', text: said, outcome: 'completed', step: asked(q2, q3) }] });
 	assert.deepEqual(await link(`${owner}:again`), { resume: practice, opening: true }, 'an open practice visit is the one to go back to');
 });
+
+// Fault log (12-18): a lesson the learner only looked at, sending nothing, was not help for the room, so a check taken soon
+// after in another visit counted as an answer from memory. Only a tutor reply to a sent message wrote the room's help time.
+test('a room that opens on its lesson notes it as help for the room; one that opens on a bare question does not', async (t) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const roomLab = createSqliteRoomLabStore(':memory:');
+	t.after(async () => { await store.close(); await roomLab.close?.(); });
+	await store.saveMap(home, curated.map);
+	for (const [room, result] of [[roomId, 'wrong'], ['base-case', 'correct']]) {
+		await store.recordCheck(home, await gradePlacement(async () => `{"result":"${result}"}`, { map: await store.latestMap(home, [owner]), checks: await store.checks(home, [owner]),
+			roomId: room, check: curated.checks.get(room)[0], answer: 'an answer', at: day(1, 9).toISOString(), model: 'test' }));
+	}
+	const app = new Hono();
+	mountSkillMapRoute(app, store, undefined, { store: roomLab, learner: async () => undefined },
+		{ snapshot: async () => ({ revision: 0, messages: [], submissions: [] }), now: () => day(3) });
+	const link = async (id, room) => {
+		const response = await app.request(`/${encodeURIComponent(id)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: home, roomId: room }) });
+		assert.equal(response.status, 200);
+	};
+	await link(`${owner}:lesson`, roomId);
+	assert.ok((await conversationOpening(store, `${owner}:lesson`)).lesson, 'this room opens on its lesson');
+	assert.equal((await roomLab.read(owner, curated.id, roomId)).record?.taughtAt, day(3).toISOString(), 'the lesson on screen is help for the room');
+	await link(`${owner}:bare`, 'base-case');
+	assert.equal((await roomLab.read(owner, curated.id, 'base-case')).record?.taughtAt, undefined, 'a bare question is no help');
+});
