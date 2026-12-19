@@ -1,0 +1,1494 @@
+{
+	"asked": [
+		[
+			{
+				"id": "next-token-odds/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "word-vectors/Q4/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "explain-a-reply/Q1/K3",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "attention/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "writing-loop/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "writing-loop/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "next-token-odds/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "tokens/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "word-vectors/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "writing-loop/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-examples/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "tokens/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "attention/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "explain-a-reply/Q3/K3",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "attention/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "training/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "attention/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "explain-a-reply/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "tokens/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "training/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "tokens/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "tokens/Q2/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "explain-a-reply/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "explain-a-reply/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-examples/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "word-vectors/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-examples/Q3/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "word-vectors/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "training/Q2/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "next-token-odds/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "tokens/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "training/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "training/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "writing-loop/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "prompt-examples/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "next-token-odds/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "writing-loop/Q2/K2",
+				"asked": "no",
+				"reason": "The question is answered by random picking from the odds; the knock-on effect on later odds is extra."
+			},
+			{
+				"id": "writing-loop/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "writing-loop/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "attention/Q4/K2",
+				"asked": "no",
+				"reason": "The question asks what is added, which is the position tag; what the model then knows is further."
+			},
+			{
+				"id": "explain-a-reply/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "attention/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "training/Q4/K2",
+				"asked": "no",
+				"reason": "This restates the cutoff reason from a different angle; the question can be answered fully without this phrasing."
+			},
+			{
+				"id": "next-token-odds/Q3/K2",
+				"asked": "no",
+				"reason": "This restates the point that the preceding text decides the odds, not a separate requirement."
+			},
+			{
+				"id": "word-vectors/Q3/K1",
+				"asked": "no",
+				"reason": "The question asks for any two flaws, so this one is not required."
+			},
+			{
+				"id": "explain-a-reply/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "next-token-odds/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "explain-a-reply/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "attention/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "word-vectors/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks for any two flaws, so this one is not required."
+			},
+			{
+				"id": "prompt-examples/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "attention/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "word-vectors/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "explain-a-reply/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "writing-loop/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "training/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "training/Q1/K2",
+				"asked": "no",
+				"reason": "The question asks what happens to the model, answered by its weights changing; the purpose is extra."
+			},
+			{
+				"id": "tokens/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "next-token-odds/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "next-token-odds/Q1/K2",
+				"asked": "no",
+				"reason": "The example of sugar is an illustration; the required point is odds across all tokens."
+			},
+			{
+				"id": "prompt-examples/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "prompt-examples/Q4/K2",
+				"asked": "no",
+				"reason": "The question is answered by the correction being text in one conversation; the training mechanism is extra."
+			},
+			{
+				"id": "tokens/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "explain-a-reply/Q4/K1",
+				"asked": "no",
+				"reason": "The question asks for any two things, so this particular pair is not required."
+			},
+			{
+				"id": "prompt-examples/Q2/K1",
+				"asked": "no",
+				"reason": "The new conversation not holding the examples explains the result; the numbers-unchanged point is further."
+			},
+			{
+				"id": "word-vectors/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			}
+		],
+		[
+			{
+				"id": "prompt-examples/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks why the examples stopped helping in a new chat, and the explanation depends on the examples only altering the text read, not the model's internal numbers."
+			},
+			{
+				"id": "tokens/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks why subword pieces are used, and the reason is that a small fixed set of pieces can spell any word, including unseen ones."
+			},
+			{
+				"id": "training/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks what happens to the model after a low probability on Paris, and the change is aimed at giving Paris higher odds after this text next time."
+			},
+			{
+				"id": "training/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks where the right answer comes from, and the answer is the text itself, since the next token is already there."
+			},
+			{
+				"id": "tokens/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks for the likely tokens of the sentence, and the full stop being its own token is part of that list."
+			},
+			{
+				"id": "next-token-odds/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks what the model gives back, and the answer is odds across every possible next token rather than one fixed word."
+			},
+			{
+				"id": "attention/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks how attention separates the two uses of bank, and the answer is blending in the nearby word with high weight."
+			},
+			{
+				"id": "tokens/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what is wrong with equating 1,000 tokens with 1,000 words, and the answer is that tokens hold fewer than that many words."
+			},
+			{
+				"id": "training/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks what happens to the model next, and its numbers (weights) being changed a little is the answer."
+			},
+			{
+				"id": "attention/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what is added to tell the sentences apart, and adding position information so the model knows word order is the answer."
+			},
+			{
+				"id": "word-vectors/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks how the model can learn similar numbers for lunch and dinner, and the answer is that words in the same company get similar lists."
+			},
+			{
+				"id": "explain-a-reply/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks for the whole path from typed text to reply, and tokens plus attention giving odds for the next token is the core of it."
+			},
+			{
+				"id": "explain-a-reply/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks for two things a chat model does and what it does instead, so writing one token at a time from learned odds is the replacement account."
+			},
+			{
+				"id": "prompt-examples/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks why writing out working helps, and each written step becoming text the model reads for the next token is the mechanism."
+			},
+			{
+				"id": "attention/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks why a given word gets attention, and that the trophy is the thing too big to fit settles what it means."
+			},
+			{
+				"id": "tokens/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks for the likely tokens, and The, cat and sat as one token each is the answer."
+			},
+			{
+				"id": "explain-a-reply/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks to explain the correct citation after pasting, and the pasted cases being text the model reads gives their names high odds."
+			},
+			{
+				"id": "next-token-odds/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks what the other tokens' chances must sum to, and the answer is 10% together."
+			},
+			{
+				"id": "explain-a-reply/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks why the rare medicine is wrong, and a weak learned pattern with the model still picking plausible-sounding tokens is the explanation."
+			},
+			{
+				"id": "explain-a-reply/Q1/K3",
+				"asked": "no",
+				"reason": "The question asks what the model did from typed text to last word; why the name has high odds from training is a deeper explanation not asked."
+			},
+			{
+				"id": "word-vectors/Q4/K2",
+				"asked": "no",
+				"reason": "The question asks what the king minus man plus woman result shows the numbers hold, which is relations as directions; that nobody entered it is extra."
+			},
+			{
+				"id": "next-token-odds/Q1/K2",
+				"asked": "no",
+				"reason": "The question asks what the model gives back, answered by odds over tokens; the example of sugar high and unfitting low is illustration."
+			},
+			{
+				"id": "tokens/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks why whole-word tokens are not used, and too many words with new ones appearing is the reason."
+			},
+			{
+				"id": "attention/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks which earlier word gets most attention, and the answer is trophy."
+			},
+			{
+				"id": "word-vectors/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks for two things wrong with one-hot lists, and every word being equally far apart so similarity cannot be shown is one of them."
+			},
+			{
+				"id": "word-vectors/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks what the closeness tells you, and the answer is that closeness of lists stands for closeness of meaning."
+			},
+			{
+				"id": "training/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks why the model cannot know, and its numbers being fixed when training ended is the reason."
+			},
+			{
+				"id": "word-vectors/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks what the king minus man plus woman result shows the numbers hold, and directions holding relations is the answer."
+			},
+			{
+				"id": "writing-loop/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks for the steps of writing three words, and getting odds, picking one and appending it is the loop."
+			},
+			{
+				"id": "prompt-examples/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks why working helps, and the reply is that written steps feed later tokens; picking the answer given the working is a restatement."
+			},
+			{
+				"id": "writing-loop/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what the wrong word does to the rest, and later tokens being picked given that text so the reply builds on the error is the answer."
+			},
+			{
+				"id": "next-token-odds/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks what decides the odds, and the answer is that the same token gets different odds after different text."
+			},
+			{
+				"id": "attention/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks what goes wrong with a single running summary, and early words fading or getting lost is the answer."
+			},
+			{
+				"id": "training/Q2/K2",
+				"asked": "no",
+				"reason": "The question asks where the right answer comes from; any text being usable is a consequence not the source."
+			},
+			{
+				"id": "prompt-examples/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks what is wrong with the friend's claim, and a chat correction being only text in that one conversation is the answer."
+			},
+			{
+				"id": "explain-a-reply/Q3/K3",
+				"asked": "no",
+				"reason": "The question asks to explain correct and wrong answers; the sure tone being just learned style is a side detail covered by plausible-sounding tokens."
+			},
+			{
+				"id": "word-vectors/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks how the model can learn lunch near dinner, and from the words that appear around each in text is the answer."
+			},
+			{
+				"id": "word-vectors/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks for two flaws of one-hot lists; huge, wasteful size is one of the two obvious flaws."
+			},
+			{
+				"id": "attention/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what is added to tokens to tell word order; a position tag is the answer."
+			},
+			{
+				"id": "writing-loop/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks to describe the steps for three words; rereading the longer text and repeating per token is the process."
+			},
+			{
+				"id": "writing-loop/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks how it knows to stop; an end token among its choices is the mechanism."
+			},
+			{
+				"id": "training/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks how the model came to hold the fact; picking up world patterns to predict well is the explanation."
+			},
+			{
+				"id": "explain-a-reply/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks to describe production of the reply; picking tokens one by one until a stop token is the process."
+			},
+			{
+				"id": "prompt-examples/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks what is wrong with the friend's claim; weights changing only in training is the flaw."
+			},
+			{
+				"id": "attention/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks how attention differentiates bank; the two vectors no longer being identical afterward is the effect."
+			},
+			{
+				"id": "next-token-odds/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks what must be true of other tokens' chances; they add to 100% overall."
+			},
+			{
+				"id": "word-vectors/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks what closeness tells about the words; similar use and related meanings."
+			},
+			{
+				"id": "explain-a-reply/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks for two things; writing text on no page and varying replies are those two things."
+			},
+			{
+				"id": "writing-loop/Q2/K2",
+				"asked": "no",
+				"reason": "Asks how differing replies arise; random picking is the main cause, the cascade of later odds is an extra."
+			},
+			{
+				"id": "tokens/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what is wrong; a token not being a word is the flaw."
+			},
+			{
+				"id": "prompt-examples/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks how it knew; the likely next token continuing the pattern is the mechanism."
+			},
+			{
+				"id": "tokens/Q2/K2",
+				"asked": "no",
+				"reason": "Asks how it reads replaying; cutting into known pieces covers it, the generalization is extra."
+			},
+			{
+				"id": "next-token-odds/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks why it can continue; it does not look up stored sentences is the conclusion about the claim."
+			},
+			{
+				"id": "explain-a-reply/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks to explain the common-medicine result; many training texts give right tokens high odds."
+			},
+			{
+				"id": "next-token-odds/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks what decides odds; the preceding text."
+			},
+			{
+				"id": "writing-loop/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks how it knows to stop; picking the end token stops the loop."
+			},
+			{
+				"id": "writing-loop/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks how different replies arise; chance picking from odds."
+			},
+			{
+				"id": "tokens/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks how it reads replaying; cutting into smaller known pieces."
+			},
+			{
+				"id": "writing-loop/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks why not go back; each picked token is added and stays."
+			},
+			{
+				"id": "prompt-examples/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks how it knew; examples in the text set a pattern."
+			},
+			{
+				"id": "training/Q3/K2",
+				"asked": "no",
+				"reason": "Asks how it came to hold the fact; where it sits in the numbers is further than origin."
+			},
+			{
+				"id": "prompt-examples/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks why it does badly; new conversation lacks the text."
+			},
+			{
+				"id": "training/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks why it cannot know; learned only from earlier text."
+			},
+			{
+				"id": "next-token-odds/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks why it can continue; odds after any text, even unseen."
+			},
+			{
+				"id": "attention/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks what attention does instead; each token looks at any other token."
+			},
+			{
+				"id": "explain-a-reply/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks to explain both results; likely tokens, case-shaped name likely, no lookup."
+			}
+		]
+	],
+	"solveJudged": [
+		{
+			"id": "tokens/Q1",
+			"marks": [
+				{
+					"keyIdea": "“The”, “cat” and “sat”, one token each",
+					"present": "yes",
+					"reason": "Names The, cat and sat as one token each."
+				},
+				{
+					"keyIdea": "the full stop is a token too",
+					"present": "yes",
+					"reason": "Says the full stop is probably its own piece."
+				}
+			]
+		},
+		{
+			"id": "tokens/Q2",
+			"marks": [
+				{
+					"keyIdea": "it cuts the word into smaller pieces that it does know, such as “re”, “play” and “ing”",
+					"present": "yes",
+					"reason": "Says it cuts replaying into re, play and ing."
+				},
+				{
+					"keyIdea": "any word can be built from pieces, so no word is unreadable",
+					"present": "yes",
+					"reason": "Says a long or rare word becomes several tokens so no whole-word token is needed."
+				}
+			]
+		},
+		{
+			"id": "tokens/Q3",
+			"marks": [
+				{
+					"keyIdea": "there are too many words, and new ones keep appearing, so a fixed list of whole words would miss some",
+					"present": "yes",
+					"reason": "Says a whole-word list would be enormous and rare words would be missing."
+				},
+				{
+					"keyIdea": "a limited set of pieces can spell any word",
+					"present": "yes",
+					"reason": "Says pieces let any text be read."
+				}
+			]
+		},
+		{
+			"id": "tokens/Q4",
+			"marks": [
+				{
+					"keyIdea": "a token is not a word: some words take several tokens, and punctuation marks count",
+					"present": "no",
+					"reason": "Says words can take several tokens but never mentions that punctuation marks count as tokens."
+				},
+				{
+					"keyIdea": "1,000 tokens hold fewer than 1,000 words of normal text",
+					"present": "yes",
+					"reason": "Says 1,000 tokens usually hold fewer than 1,000 words."
+				}
+			]
+		},
+		{
+			"id": "next-token-odds/Q1",
+			"marks": [
+				{
+					"keyIdea": "odds for every possible next token, not one fixed word",
+					"present": "yes",
+					"reason": "Says every known token gets a chance, not one fixed word."
+				},
+				{
+					"keyIdea": "a fitting token such as “sugar” gets high odds, and unfitting tokens get low odds",
+					"present": "yes",
+					"reason": "Says sugar gets high odds and spoon near zero."
+				}
+			]
+		},
+		{
+			"id": "next-token-odds/Q2",
+			"marks": [
+				{
+					"keyIdea": "together they are 10%",
+					"present": "yes",
+					"reason": "States the others together must have 10%."
+				},
+				{
+					"keyIdea": "the chances over all tokens add to 100%",
+					"present": "yes",
+					"reason": "States the chances add to 100%."
+				}
+			]
+		},
+		{
+			"id": "next-token-odds/Q3",
+			"marks": [
+				{
+					"keyIdea": "the text that comes before it",
+					"present": "yes",
+					"reason": "Says the text so far decides the odds."
+				},
+				{
+					"keyIdea": "the same token gets different odds after different text",
+					"present": "yes",
+					"reason": "Contrasts bat being likely after cricketer swung and unlikely after cook cracked an."
+				}
+			]
+		},
+		{
+			"id": "next-token-odds/Q4",
+			"marks": [
+				{
+					"keyIdea": "it gives odds for the next token after any text, also text it has never seen",
+					"present": "yes",
+					"reason": "Says it gives odds for the next token after any text, including unwritten sentences."
+				},
+				{
+					"keyIdea": "so it does not look up stored sentences",
+					"present": "yes",
+					"reason": "Says it does not look up stored sentences and the friend is wrong."
+				}
+			]
+		},
+		{
+			"id": "word-vectors/Q1",
+			"marks": [
+				{
+					"keyIdea": "they are used in similar ways and have related meanings",
+					"present": "yes",
+					"reason": "Says the words are used in similar ways and behave alike."
+				},
+				{
+					"keyIdea": "closeness of the lists stands for closeness of meaning",
+					"present": "yes",
+					"reason": "Says similar use gives similar lists of numbers, so closeness reflects likeness."
+				}
+			]
+		},
+		{
+			"id": "word-vectors/Q2",
+			"marks": [
+				{
+					"keyIdea": "from the words that appear around each of them in text",
+					"present": "yes",
+					"reason": "Says lunch shows up in similar places as dinner in text."
+				},
+				{
+					"keyIdea": "words that keep the same company get similar lists",
+					"present": "yes",
+					"reason": "Says words in similar contexts end up with close lists."
+				}
+			]
+		},
+		{
+			"id": "word-vectors/Q3",
+			"marks": [
+				{
+					"keyIdea": "the lists are huge and wasteful",
+					"present": "yes",
+					"reason": "Says each list is huge at 50,000 numbers per word."
+				},
+				{
+					"keyIdea": "every word is equally far from every other word, so the scheme cannot show that two words are alike",
+					"present": "yes",
+					"reason": "Says every list is equally far from every other, so wrote is no closer to authored than banana."
+				}
+			]
+		},
+		{
+			"id": "word-vectors/Q4",
+			"marks": [
+				{
+					"keyIdea": "directions in the numbers hold relations between words, such as male to female",
+					"present": "yes",
+					"reason": "Says the numbers hold relations such as gender or royalty as directions."
+				},
+				{
+					"keyIdea": "the relation was learned from text; nobody entered it",
+					"present": "no",
+					"reason": "Never says the relations were learned from text rather than entered by anyone."
+				}
+			]
+		},
+		{
+			"id": "attention/Q1",
+			"marks": [
+				{
+					"keyIdea": "“trophy”",
+					"present": "yes",
+					"reason": "Names trophy as getting the most weight."
+				},
+				{
+					"keyIdea": "the thing that is too big to fit is the trophy, so that word settles what “it” means",
+					"present": "yes",
+					"reason": "Explains that being too big fits the trophy not fitting, so trophy settles it."
+				}
+			]
+		},
+		{
+			"id": "attention/Q2",
+			"marks": [
+				{
+					"keyIdea": "it blends in the nearby word, “river” or “loan”, with a high weight",
+					"present": "yes",
+					"reason": "Says bank blends in river or loan meaning from nearby words."
+				},
+				{
+					"keyIdea": "after that step the two lists for “bank” are no longer the same",
+					"present": "yes",
+					"reason": "Says the two end up different despite the same start."
+				}
+			]
+		},
+		{
+			"id": "attention/Q3",
+			"marks": [
+				{
+					"keyIdea": "early words fade or get lost from the single summary",
+					"present": "yes",
+					"reason": "Says a single running summary loses early details on long text."
+				},
+				{
+					"keyIdea": "attention lets each token look straight at any other token, however far away",
+					"present": "yes",
+					"reason": "Says attention gives every token weight over every other token directly."
+				}
+			]
+		},
+		{
+			"id": "attention/Q4",
+			"marks": [
+				{
+					"keyIdea": "a tag for its position in the text",
+					"present": "yes",
+					"reason": "Says each token is tagged with its position."
+				},
+				{
+					"keyIdea": "with the position, the model knows which word came first",
+					"present": "yes",
+					"reason": "Says dog in first place differs from dog in third, so order is told apart."
+				}
+			]
+		},
+		{
+			"id": "training/Q1",
+			"marks": [
+				{
+					"keyIdea": "the numbers inside it (its weights) are changed a little",
+					"present": "yes",
+					"reason": "Says the model's numbers are nudged."
+				},
+				{
+					"keyIdea": "so that “Paris” gets higher odds after this text next time",
+					"present": "yes",
+					"reason": "Says the nudge is so Paris gets higher odds next time."
+				}
+			]
+		},
+		{
+			"id": "training/Q2",
+			"marks": [
+				{
+					"keyIdea": "from the text itself: the next token is already there",
+					"present": "yes",
+					"reason": "Says the answer is the actual next token already in the real text."
+				},
+				{
+					"keyIdea": "so any large body of text can be used for training",
+					"present": "no",
+					"reason": "Says no person is needed but does not say any large body of text can serve as training data."
+				}
+			]
+		},
+		{
+			"id": "training/Q3",
+			"marks": [
+				{
+					"keyIdea": "to predict words well, it had to pick up patterns about the world as well as about language",
+					"present": "no",
+					"reason": "Does not say that predicting well forced it to pick up patterns about the world, only that Paris followed the phrase in text."
+				},
+				{
+					"keyIdea": "the fact sits in the numbers as a pattern from many texts, not as a stored sentence",
+					"present": "yes",
+					"reason": "Says the fact ended up held in the numbers after many texts, not as a stored sentence."
+				}
+			]
+		},
+		{
+			"id": "training/Q4",
+			"marks": [
+				{
+					"keyIdea": "its numbers were fixed when training ended",
+					"present": "no",
+					"reason": "Does not say its numbers were fixed when training ended; it only says it cannot look things up."
+				},
+				{
+					"keyIdea": "it learned only from text written before then",
+					"present": "yes",
+					"reason": "Says it learned only from text from before the end of 2023."
+				}
+			]
+		},
+		{
+			"id": "writing-loop/Q1",
+			"marks": [
+				{
+					"keyIdea": "get the odds for the next token, pick one, and add it to the text",
+					"present": "yes",
+					"reason": "Describes getting odds, picking a token and adding it to the text."
+				},
+				{
+					"keyIdea": "read the longer text again, and repeat for each new token",
+					"present": "yes",
+					"reason": "Describes reading the whole text again and repeating for the second and third word."
+				}
+			]
+		},
+		{
+			"id": "writing-loop/Q2",
+			"marks": [
+				{
+					"keyIdea": "the next token is picked by chance from the odds, not always the top one",
+					"present": "yes",
+					"reason": "Says the token is picked from the odds, not always the top one."
+				},
+				{
+					"keyIdea": "one different pick changes the text, so all the later odds change too",
+					"present": "yes",
+					"reason": "Says a different early pick gives a different reply."
+				}
+			]
+		},
+		{
+			"id": "writing-loop/Q3",
+			"marks": [
+				{
+					"keyIdea": "one of the tokens it can pick means “end”",
+					"present": "yes",
+					"reason": "Says one pickable token means stop."
+				},
+				{
+					"keyIdea": "when that token is picked, the loop stops",
+					"present": "yes",
+					"reason": "Says picking it ends the loop."
+				}
+			]
+		},
+		{
+			"id": "writing-loop/Q4",
+			"marks": [
+				{
+					"keyIdea": "each picked token is added to the text and stays there",
+					"present": "yes",
+					"reason": "Says tokens are only added and nothing removes earlier ones."
+				},
+				{
+					"keyIdea": "later tokens are picked given that text, so the reply builds on the error",
+					"present": "yes",
+					"reason": "Says the wrong word is read for every later token and the reply drifts."
+				}
+			]
+		},
+		{
+			"id": "prompt-examples/Q1",
+			"marks": [
+				{
+					"keyIdea": "the examples are part of the text it reads, and they set a pattern",
+					"present": "yes",
+					"reason": "Says the example pairs in the prompt set a pattern the model carries on."
+				},
+				{
+					"keyIdea": "the likely next token is the one that carries on the pattern",
+					"present": "yes",
+					"reason": "Says the examples made maison the likely next token."
+				}
+			]
+		},
+		{
+			"id": "prompt-examples/Q2",
+			"marks": [
+				{
+					"keyIdea": "the examples changed only the text that the model read, not the numbers inside the model",
+					"present": "yes",
+					"reason": "Says the examples were only prompt text and nothing inside the model changed."
+				},
+				{
+					"keyIdea": "the new conversation does not hold that text",
+					"present": "yes",
+					"reason": "Says a new conversation starts without the examples."
+				}
+			]
+		},
+		{
+			"id": "prompt-examples/Q3",
+			"marks": [
+				{
+					"keyIdea": "each written step becomes part of the text it reads for the next token",
+					"present": "yes",
+					"reason": "Says written steps go into the text read for each later token."
+				},
+				{
+					"keyIdea": "the answer is then picked given the working, not in one jump",
+					"present": "yes",
+					"reason": "Says the final number gets better odds given the earlier steps."
+				}
+			]
+		},
+		{
+			"id": "prompt-examples/Q4",
+			"marks": [
+				{
+					"keyIdea": "a correction in a chat is only text in that one conversation",
+					"present": "yes",
+					"reason": "Says the correction was only text in that conversation."
+				},
+				{
+					"keyIdea": "the numbers inside the model change only in training",
+					"present": "no",
+					"reason": "Says nothing inside the model changes but not that the numbers change only in training."
+				}
+			]
+		},
+		{
+			"id": "explain-a-reply/Q1",
+			"marks": [
+				{
+					"keyIdea": "the text is cut into tokens, and attention over the whole prompt gives odds for the next token",
+					"present": "yes",
+					"reason": "Describes tokens, attention over the prompt, and odds for the next token."
+				},
+				{
+					"keyIdea": "a token is picked and added, and this repeats until a stop token",
+					"present": "yes",
+					"reason": "Describes picking and adding a token and repeating until a stop token."
+				},
+				{
+					"keyIdea": "the name gets high odds because many training texts tied it to this book",
+					"present": "no",
+					"reason": "Does not explain that George Eliot gets high odds because training texts tied the name to the book; only says it did not look it up."
+				}
+			]
+		},
+		{
+			"id": "explain-a-reply/Q2",
+			"marks": [
+				{
+					"keyIdea": "the model picks tokens that are likely given the text, and a case-shaped name is likely there; it looks nothing up",
+					"present": "yes",
+					"reason": "Says it gives odds for tokens and writes right-looking case names without checking."
+				},
+				{
+					"keyIdea": "the pasted cases are now text that the model reads, so their names and words get high odds",
+					"present": "yes",
+					"reason": "Says the pasted cases are in the prompt so attention weights them and they get high odds."
+				}
+			]
+		},
+		{
+			"id": "explain-a-reply/Q3",
+			"marks": [
+				{
+					"keyIdea": "the common medicine appeared in many training texts, so the right tokens get high odds",
+					"present": "yes",
+					"reason": "Says the common medicine had many training texts so the right tokens got high odds."
+				},
+				{
+					"keyIdea": "for the rare one the learned pattern is weak, and the model still picks tokens that sound right",
+					"present": "yes",
+					"reason": "Says the rare one had little text yet the model still picks likely-sounding tokens."
+				},
+				{
+					"keyIdea": "the sure tone is the style of the text it learned from, not a measure of how sure it is",
+					"present": "no",
+					"reason": "Attributes the sure tone to never checking, not to the style of the text it learned from."
+				}
+			]
+		},
+		{
+			"id": "explain-a-reply/Q4",
+			"marks": [
+				{
+					"keyIdea": "it can write text that is on no page, and it can give different replies to the same prompt",
+					"present": "yes",
+					"reason": "Says it makes up plausible text such as nonexistent cases that is on no page."
+				},
+				{
+					"keyIdea": "it writes one token at a time from learned odds, and without a search tool it looks nothing up",
+					"present": "yes",
+					"reason": "Says it picks one token at a time from odds and looks nothing up."
+				}
+			]
+		}
+	],
+	"accuracy": [
+		{
+			"id": "tokens/Q1",
+			"checked": "Checked that the three word tokens plus the full stop is the likely split and that the key answers the question.",
+			"faults": []
+		},
+		{
+			"id": "tokens/Q2",
+			"checked": "Checked that splitting into known subword pieces is true and answers how the word is read.",
+			"faults": []
+		},
+		{
+			"id": "tokens/Q3",
+			"checked": "Checked that open-ended vocabulary and a limited piece set spelling any word are true and answer the why.",
+			"faults": []
+		},
+		{
+			"id": "tokens/Q4",
+			"checked": "Checked that tokens differ from words and that 1,000 tokens hold fewer than 1,000 words of ordinary English.",
+			"faults": []
+		},
+		{
+			"id": "next-token-odds/Q1",
+			"checked": "Checked that the model outputs odds over all tokens and that a fitting token such as sugar is a fair high-odds example.",
+			"faults": []
+		},
+		{
+			"id": "next-token-odds/Q2",
+			"checked": "Checked that the other tokens sum to 10% because all odds sum to 100%.",
+			"faults": []
+		},
+		{
+			"id": "next-token-odds/Q3",
+			"checked": "Checked that the preceding text is what the question's contrast points to and the key answers it.",
+			"faults": []
+		},
+		{
+			"id": "next-token-odds/Q4",
+			"checked": "Checked that odds are given for any text, including unseen text, which refutes the lookup claim.",
+			"faults": []
+		},
+		{
+			"id": "word-vectors/Q1",
+			"checked": "Checked that closeness standing for related meaning and similar use is true and answers the question.",
+			"faults": []
+		},
+		{
+			"id": "word-vectors/Q2",
+			"checked": "Checked that learning from surrounding words is true and answers how without being told the meaning.",
+			"faults": []
+		},
+		{
+			"id": "word-vectors/Q3",
+			"checked": "Checked the two fixed flaws against other valid flaws a learner could name for one-hot lists.",
+			"faults": [
+				{
+					"kind": "other-fair-answer",
+					"detail": "The question asks for any two flaws but the key fixes size and equal distance; a learner could fairly say it cannot handle new words or carries no meaning or context and would be marked partly right."
+				}
+			]
+		},
+		{
+			"id": "word-vectors/Q4",
+			"checked": "Checked that directions encoding relations learned from text is true and answers what the numbers hold.",
+			"faults": []
+		},
+		{
+			"id": "attention/Q1",
+			"checked": "Checked that trophy is the referent of it in this sentence and the reason given is correct.",
+			"faults": []
+		},
+		{
+			"id": "attention/Q2",
+			"checked": "Checked that blending in the neighbouring word makes the two lists for bank differ, which answers the question.",
+			"faults": []
+		},
+		{
+			"id": "attention/Q3",
+			"checked": "Checked that single-summary models lose early words and that attention gives direct access to other tokens.",
+			"faults": []
+		},
+		{
+			"id": "attention/Q4",
+			"checked": "Checked that position information is added to tokens and lets the model tell word order apart.",
+			"faults": []
+		},
+		{
+			"id": "training/Q1",
+			"checked": "Checked that a low chance on the real next token leads to a small weight update raising its odds.",
+			"faults": []
+		},
+		{
+			"id": "training/Q2",
+			"checked": "Checked that the next token in the text is the label, so no human marking is needed.",
+			"faults": []
+		},
+		{
+			"id": "training/Q3",
+			"checked": "Checked that facts arise as patterns learned from predicting text, not stored sentences, and that this answers how.",
+			"faults": []
+		},
+		{
+			"id": "training/Q4",
+			"checked": "Checked that fixed weights and a training cutoff explain why a 2024 event is unknown.",
+			"faults": []
+		},
+		{
+			"id": "writing-loop/Q1",
+			"checked": "Checked that the loop of odds, pick, append and re-read is accurate and answers the steps asked.",
+			"faults": []
+		},
+		{
+			"id": "writing-loop/Q2",
+			"checked": "Checked that random sampling from the odds explains different replies and that one pick changes later odds.",
+			"faults": []
+		},
+		{
+			"id": "writing-loop/Q3",
+			"checked": "Checked that an end token ending the loop is the standard stop mechanism and answers the question.",
+			"faults": []
+		},
+		{
+			"id": "writing-loop/Q4",
+			"checked": "Checked that picked tokens stay in the text and later picks condition on them, which answers both parts.",
+			"faults": []
+		},
+		{
+			"id": "prompt-examples/Q1",
+			"checked": "Checked that in-context examples set a pattern the next token continues, which answers how it knew.",
+			"faults": []
+		},
+		{
+			"id": "prompt-examples/Q2",
+			"checked": "Checked that examples change only the input text, not the weights, and a new chat lacks them.",
+			"faults": []
+		},
+		{
+			"id": "prompt-examples/Q3",
+			"checked": "Checked that written working becomes context for later tokens, which answers why it helps.",
+			"faults": []
+		},
+		{
+			"id": "prompt-examples/Q4",
+			"checked": "Checked that a chat correction is only conversation text and weights change only in training.",
+			"faults": []
+		},
+		{
+			"id": "explain-a-reply/Q1",
+			"checked": "Checked that tokenise, attend, odds, pick, repeat to a stop token and high odds from training ties is accurate and complete.",
+			"faults": []
+		},
+		{
+			"id": "explain-a-reply/Q2",
+			"checked": "Checked that plausible-shaped names with no lookup and pasted text raising odds of its words are true and cover both results.",
+			"faults": []
+		},
+		{
+			"id": "explain-a-reply/Q3",
+			"checked": "Checked that frequency in training, weak pattern for rare items, and tone as learned style are true and cover both results.",
+			"faults": []
+		},
+		{
+			"id": "explain-a-reply/Q4",
+			"checked": "Checked the two fixed counterexamples against other valid things a chat model does that search cannot explain.",
+			"faults": [
+				{
+					"kind": "other-fair-answer",
+					"detail": "The question asks for any two things but the key fixes writing off-page text and varying replies; a learner could fairly give combining or translating text, or confident wrong answers, and be marked partly right."
+				}
+			]
+		}
+	],
+	"solved": [
+		{
+			"id": "tokens/Q1",
+			"answer": "Most likely “The”, “cat”, “sat” and “.”, since these are common words that are often one token each. The full stop is probably its own piece too.",
+			"missing": "The lesson does not say how spaces and punctuation are handled, or whether capital letters change the tokens."
+		},
+		{
+			"id": "tokens/Q2",
+			"answer": "It can cut “replaying” into smaller pieces it does know, probably “re”, “play” and “ing”. A long or rare word is cut into several tokens, so it does not need a token for the whole word.",
+			"missing": "The lesson does not say that the model has a “re” token or how the cutting rule picks pieces."
+		},
+		{
+			"id": "tokens/Q3",
+			"answer": "A token for every whole word would need an enormous list, and rare words would be missing. With pieces, common words stay as one token and rare or long words are built from several pieces, so any text can be read.",
+			"missing": "The lesson does not explicitly say why a huge word list is a problem, such as memory cost or unknown words. I reasoned that part."
+		},
+		{
+			"id": "tokens/Q4",
+			"answer": "The limit counts tokens, not words. A common word is often one token but a long or rare word is cut into several, so 1,000 tokens will usually hold fewer than 1,000 words.",
+			"missing": "The lesson gives no typical ratio of tokens per word."
+		},
+		{
+			"id": "next-token-odds/Q1",
+			"answer": "It gives odds for the next token: every token it knows gets a chance, and the chances add to 100%. A token like “sugar” would probably get high odds and an unrelated one like “spoon” near zero.",
+			"missing": "The lesson does not say which token is actually likely after this text; I guessed “sugar” from plain reasoning."
+		},
+		{
+			"id": "next-token-odds/Q2",
+			"answer": "All the other tokens together must have 10%. Every token gets a chance and the chances add to 100%, so what “time” takes leaves only the rest for the others.",
+			"missing": ""
+		},
+		{
+			"id": "next-token-odds/Q3",
+			"answer": "The text so far decides the odds. Words like “cricketer swung” make “bat” likely, while “cook cracked an” makes it unlikely.",
+			"missing": "The lesson does not explain how the model uses the earlier words to work out the odds."
+		},
+		{
+			"id": "next-token-odds/Q4",
+			"answer": "The model does not look up stored sentences. It gives odds for the next token given any text so far, so it can continue a sentence nobody has written. That shows the friend is wrong: it is giving odds for the next piece, not matching and returning a stored sentence.",
+			"missing": "The lesson does not say how the model gets sensible odds for text it has never seen."
+		},
+		{
+			"id": "word-vectors/Q1",
+			"answer": "It tells you the words are used in similar ways in text. Tokens used in similar ways get similar lists of numbers, so the three meal words behave alike.",
+			"missing": ""
+		},
+		{
+			"id": "word-vectors/Q2",
+			"answer": "The model learns the numbers from a large amount of text, not from definitions. Because “lunch” shows up in similar places as “dinner”, its list of numbers ends up close to that of “dinner”.",
+			"missing": "The lesson does not explain the mechanism of how the numbers get adjusted as it learns."
+		},
+		{
+			"id": "word-vectors/Q3",
+			"answer": "One problem is that each list is huge, 50,000 numbers, for every word. Another is that every list is equally far from every other, so “wrote” would be no closer to “authored” than to “banana”, and it holds nothing about how words are used.",
+			"missing": "The lesson does not say how long learned lists are, or directly describe the one-slot scheme. I reasoned from the closeness idea."
+		},
+		{
+			"id": "word-vectors/Q4",
+			"answer": "It shows the numbers hold relations between words, such as gender or royalty, as directions in the numbers. Subtracting and adding moves along those relations, so the result lands near “queen”.",
+			"missing": "The lesson only says similar use gives similar lists. It does not teach that differences between lists carry meaning, so this is a guess."
+		},
+		{
+			"id": "attention/Q1",
+			"answer": "“Trophy” must get the most weight. Being too big makes sense for the trophy not fitting, not for the suitcase, so attention should blend in “trophy” to give “it” its meaning.",
+			"missing": "The lesson does not say how the model knows trophy fits the “too big” clue; I used plain reasoning."
+		},
+		{
+			"id": "attention/Q2",
+			"answer": "Attention gives weights to the other words and blends them in. Near “river”, “bank” takes in river meaning, and near “loan” it takes in money meaning, so the two end up different even though they started with the same numbers.",
+			"missing": ""
+		},
+		{
+			"id": "attention/Q3",
+			"answer": "The lesson does not describe the older models, but a single running summary must squeeze a long text into one place, so early details are likely lost. Attention instead gives every token a weight over every other token and blends in the ones that matter most.",
+			"missing": "The lesson does not describe older one-word-at-a-time models or their failure, so the first part is my reasoning."
+		},
+		{
+			"id": "attention/Q4",
+			"answer": "Each token is tagged with where it sits in the text, its position. With that tag, “dog” in first place differs from “dog” in third place, so the two sentences look different.",
+			"missing": ""
+		},
+		{
+			"id": "training/Q1",
+			"answer": "The model is shown that the true token is “Paris”, and its numbers are nudged so that “Paris” would get higher odds next time. Doing this over many sentences makes its odds better.",
+			"missing": "The lesson does not say how big the nudge is or how it is worked out."
+		},
+		{
+			"id": "training/Q2",
+			"answer": "The answer is the actual next token in the real text, which is hidden and then shown. So the text itself supplies the right answer with no person marking it.",
+			"missing": ""
+		},
+		{
+			"id": "training/Q3",
+			"answer": "In training it read a huge amount of real text where “Paris” follows “The capital of France is”. Each time, its numbers were nudged to give “Paris” higher odds, so the fact ended up held in the numbers.",
+			"missing": "The lesson does not explain how a fact gets stored in the numbers, only that the nudging improves odds."
+		},
+		{
+			"id": "training/Q4",
+			"answer": "It learned only from the text it read in training, which ended in 2023. It never saw anything about the 2024 election, and with no search tool it cannot look it up.",
+			"missing": "The lesson does not say that training text has a cutoff date; I reasoned it."
+		},
+		{
+			"id": "writing-loop/Q1",
+			"answer": "It gets odds for the next token after “The weather today is” and picks one, most often a likely one such as “sunny”. It adds that to the text, reads the whole text again, gets odds, picks the second word, and repeats once more for the third.",
+			"missing": ""
+		},
+		{
+			"id": "writing-loop/Q2",
+			"answer": "The model picks a token from the odds, most often a likely one but not always the top one. So a different pick early on gives a different reply, even with the same model.",
+			"missing": "The lesson says “most often a likely one” but not that picking involves chance, so this is partly inferred."
+		},
+		{
+			"id": "writing-loop/Q3",
+			"answer": "It stops when it picks the special token that means stop, and the loop ends. Which point that happens at is decided by the odds like any other token.",
+			"missing": "The lesson does not say how the model learns to give a stop token about the right odds for a 500-word length."
+		},
+		{
+			"id": "writing-loop/Q4",
+			"answer": "The model only adds a token and reads the whole text again, so it has no step to remove earlier tokens. The wrong word becomes part of the text it reads for every later token, so it changes the odds for what follows and the reply can drift.",
+			"missing": ""
+		},
+		{
+			"id": "prompt-examples/Q1",
+			"answer": "The prompt shows pairs of English words and French words, and the model carries on the pattern. The examples changed the odds so “maison” was the likely next token after “house:”.",
+			"missing": "The lesson does not say how the model knows French words; it must have learned them in training, which I assumed."
+		},
+		{
+			"id": "prompt-examples/Q2",
+			"answer": "The examples were only text in the prompt, and nothing inside the model changed. A new conversation starts without them, so the model has no pattern to follow.",
+			"missing": ""
+		},
+		{
+			"id": "prompt-examples/Q3",
+			"answer": "The model writes one token at a time, and each token is read again for the next. Writing out working puts the steps into the text, so each later token has the earlier steps in the prompt to lean on, and the final number gets better odds.",
+			"missing": "The lesson does not teach step-by-step working explicitly, so I joined the writing loop and prompt ideas myself."
+		},
+		{
+			"id": "prompt-examples/Q4",
+			"answer": "Correcting the chatbot only put text in that conversation. Nothing inside the model changes, and a new conversation starts without it, so it has not learned anything for everyone.",
+			"missing": "The lesson does not say whether companies later retrain on conversations."
+		},
+		{
+			"id": "explain-a-reply/Q1",
+			"answer": "The question is cut into tokens and attention reads them together, putting weight on words like “wrote” and “Middlemarch”. The model gives odds for the next token, picks one such as “George”, adds it, and repeats until it picks the stop token. It never looked the author up.",
+			"missing": ""
+		},
+		{
+			"id": "explain-a-reply/Q2",
+			"answer": "The model only gives odds for next tokens, so it writes case names that look right in format without checking if they exist. When the real text is pasted in, the prompt contains those cases, so attention puts weight on them and they get high odds for the citation.",
+			"missing": ""
+		},
+		{
+			"id": "explain-a-reply/Q3",
+			"answer": "For a common medicine, the training text had many examples, so the right tokens got high odds. For a rare one there was little text, but the model still picks likely tokens one by one and never checks, so it writes a wrong answer in the same sure tone.",
+			"missing": "The lesson does not say directly that rare topics have less training text, or why the tone stays sure; I reasoned both."
+		},
+		{
+			"id": "explain-a-reply/Q4",
+			"answer": "First, it can make up things that look right, such as cases that do not exist, because it never looks facts up or checks them. Second, it can use examples or text in the prompt and change its style or format, because the prompt changes the odds. It does this by giving odds for the next token and picking one at a time, not by finding a page.",
+			"missing": ""
+		}
+	]
+}

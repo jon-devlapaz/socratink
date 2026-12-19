@@ -1,6 +1,6 @@
 import type { CuratedCheck } from './curated-maps.ts';
 import type { PlacementMark } from './placement-view.ts';
-import { cutNote, fenced, parseGrade, saysDontKnow, type Complete } from './skill-map-grader.ts';
+import { cutNote, fenced, notJson, parseGrade, saysDontKnow, type Complete } from './skill-map-grader.ts';
 import { recordCheck, type Check, type SkillMap } from './skill-map.ts';
 
 /** Placement on a curated map, owned by code: code asks a room's fixed question, and one model call
@@ -65,7 +65,7 @@ export async function gradePlacement(complete: Complete, context: PlacementAnswe
 		const parsed = parseGrade(await complete(attempt === 1 ? prompt
 			: `${prompt}\n\nYour last reply was rejected: ${problems.join(' ')} Reply again with a corrected JSON object.`));
 		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-			problems = ['The reply was not a JSON object.'];
+			problems = [notJson];
 			continue;
 		}
 		const { result, misconception: note } = parsed as { result?: unknown; misconception?: unknown };

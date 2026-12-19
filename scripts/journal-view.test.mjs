@@ -54,7 +54,7 @@ test('each judged answer sits in its room with the map\'s own words, and unjudge
 	assert.deepEqual(room(view, 'base-case').entries.map((entry) => [entry.words, entry.note]), [
 		['answer 0', { mark: 'own' }],
 		['answer 1', { mark: 'partly', missing: 'The base case must be reachable' }],
-		['answer 2', { mark: 'helped' }],
+		['answer 2', { mark: 'notYetHelped' }],
 	]);
 	assert.equal(room(view, 'base-case').entries[0].question, 'question 0', 'the question it answered comes along');
 	assert.equal(room(view, 'base-case').entries[0].at, new Date(start).toISOString());
@@ -77,7 +77,7 @@ test('"I don\'t know" stays in its room with no mark against it', () => {
 test('what was missing shows on an answer that was not there yet, with help or without', () => {
 	const checks = checksFor([{ result: 'wrong', misconception: 'Mixes up the step and the stop' }, { result: 'partial', aided: true, misconception: 'Forgets the stop' }]);
 	assert.deepEqual(room(journal(checks, said(2)), 'base-case').entries.map((entry) => entry.note), [
-		{ mark: 'notYet', missing: 'Mixes up the step and the stop' }, { mark: 'helped', missing: 'Forgets the stop' },
+		{ mark: 'notYet', missing: 'Mixes up the step and the stop' }, { mark: 'partlyHelped', missing: 'Forgets the stop' },
 	]);
 });
 

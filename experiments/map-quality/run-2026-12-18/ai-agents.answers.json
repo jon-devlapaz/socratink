@@ -1,0 +1,688 @@
+{
+	"asked": [
+		[
+			{
+				"id": "tool-calls/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-injection/Q2/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "tool-calls/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-injection/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "context-window/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "context-window/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "agent-loop/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "agent-evals/Q1/K4",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-injection/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "retrieval/Q2/K1",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "prompt-injection/Q2/K1",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "retrieval/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-injection/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "retrieval/Q2/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "design-agent/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "design-agent/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "tool-calls/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "workflow-or-agent/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "context-window/Q2/K1",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "retrieval/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "workflow-or-agent/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "agent-loop/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "context-window/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "context-window/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "agent-loop/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "design-agent/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "agent-evals/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "design-agent/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-injection/Q4/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "design-agent/Q1/K3",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "workflow-or-agent/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "retrieval/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "agent-loop/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "prompt-injection/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "context-window/Q4/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "workflow-or-agent/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "agent-evals/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "agent-evals/Q1/K3",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "tool-calls/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-evals/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "tool-calls/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-evals/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks for the flaw, not the fix of checking the real end state."
+			},
+			{
+				"id": "workflow-or-agent/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "design-agent/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "retrieval/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "design-agent/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "design-agent/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "tool-calls/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-evals/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "retrieval/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "design-agent/Q3/K3",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "context-window/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-evals/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "design-agent/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "context-window/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-loop/Q2/K1",
+				"asked": "no",
+				"reason": "The question asks for any two safeguards, so this one is not individually required."
+			},
+			{
+				"id": "prompt-injection/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-loop/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-evals/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-evals/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "workflow-or-agent/Q2/K1",
+				"asked": "no",
+				"reason": "The question asks for any task, so this specific example is not required."
+			},
+			{
+				"id": "agent-loop/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "tool-calls/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "workflow-or-agent/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "retrieval/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "workflow-or-agent/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "agent-loop/Q2/K2",
+				"asked": "no",
+				"reason": "The question asks for any two safeguards, so this one is not individually required."
+			},
+			{
+				"id": "tool-calls/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			}
+		],
+		[
+			{
+				"id": "agent-evals/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks for the flaw in the scorer, which is that it checks the words said rather than the actual result."
+			},
+			{
+				"id": "agent-evals/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what to do before deciding on 7/10 vs 6/10, and repeating runs or using more tasks is that step."
+			},
+			{
+				"id": "tool-calls/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks what should come back to the model after a timeout, and the error returned as the tool result is the answer."
+			},
+			{
+				"id": "retrieval/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks how to check the stale-price bug, and looking at which passages were fetched for that question is the check."
+			},
+			{
+				"id": "workflow-or-agent/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks what to tell the team about a fixed-query, fixed-template report, and the answer is to use a fixed workflow."
+			},
+			{
+				"id": "prompt-injection/Q4/K2",
+				"asked": "no",
+				"reason": "The question asks why a prompt rule is not enough; the answer is that the model can still be fooled, and limiting capabilities is a remedy beyond what is asked."
+			},
+			{
+				"id": "design-agent/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks which actions need a person, and sending, deleting or paying needing approval is the answer."
+			},
+			{
+				"id": "agent-loop/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks for things that stop the loop running forever, and a step, time or cost limit is the needed one."
+			},
+			{
+				"id": "prompt-injection/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks for the two facts that make this dangerous, and the agent reading attacker-controlled text it may treat as instructions is one of them."
+			},
+			{
+				"id": "context-window/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks why answers worsen and what to do, and summarising or dropping old results to keep only what is needed is the remedy."
+			},
+			{
+				"id": "prompt-injection/Q2/K2",
+				"asked": "no",
+				"reason": "The question asks for any two ways to limit harm; person approval is one valid option but permissions plus sandbox would also be a complete answer."
+			},
+			{
+				"id": "context-window/Q4/K2",
+				"asked": "no",
+				"reason": "The question asks what is wrong with pasting every tool result each turn; the flaw is the filling context, and keeping summaries is a remedy not requested."
+			},
+			{
+				"id": "retrieval/Q2/K2",
+				"asked": "no",
+				"reason": "The question asks for two places retrieval can go wrong; ranking the wrong passages first is only one of several valid places."
+			},
+			{
+				"id": "agent-evals/Q1/K3",
+				"asked": "yes",
+				"reason": "The question asks for the four parts of a test task, and a rule for when it stops is one of them."
+			},
+			{
+				"id": "agent-evals/Q1/K4",
+				"asked": "yes",
+				"reason": "The question asks for the four parts of a test task, and a scorer that checks the result is one of them."
+			},
+			{
+				"id": "agent-evals/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks whether 7/10 over 6/10 is an improvement, and the answer is that a one-task gap on ten can be chance."
+			},
+			{
+				"id": "agent-loop/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks what happens in each turn, and the model picking an action, code running it and the result going back is the answer."
+			},
+			{
+				"id": "design-agent/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks how to find why the agent fails for real users, and collecting and reading traces of real failures is the method."
+			},
+			{
+				"id": "workflow-or-agent/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks why a fixed workflow is chosen, and the steps being known is the reason it is cheaper, faster and easier to test."
+			},
+			{
+				"id": "design-agent/Q1/K3",
+				"asked": "no",
+				"reason": "The question asks for one risk to guard against; narrow permissions or checking read text is just one valid example."
+			},
+			{
+				"id": "agent-loop/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks for the first two turns, and the model reading the task and picking an action is the model's part."
+			},
+			{
+				"id": "context-window/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks how the agent can answer about page 312, and keeping the manual outside as a file or index reached by a tool is the method."
+			},
+			{
+				"id": "retrieval/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks what likely went wrong, and the index holding the old document or missing the new one is the answer."
+			},
+			{
+				"id": "workflow-or-agent/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks which to build, and a fixed workflow is the answer."
+			},
+			{
+				"id": "workflow-or-agent/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks what you pay for an agent's freedom, and more cost, less predictability and harder testing is the answer."
+			},
+			{
+				"id": "prompt-injection/Q2/K1",
+				"asked": "no",
+				"reason": "The question asks for any two ways to limit harm; permissions or sandbox is one valid option but person approval plus another would also be a complete answer."
+			},
+			{
+				"id": "agent-evals/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks for the flaw in the scorer, which is checking words; checking the real end state is the fix not asked."
+			},
+			{
+				"id": "retrieval/Q2/K1",
+				"asked": "no",
+				"reason": "The question asks for two places retrieval can go wrong, and bad chunks or a missing index is just one of several valid pairs."
+			},
+			{
+				"id": "retrieval/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks how retrieval helps step by step, and putting passages in the prompt and answering from them with citations is a required step."
+			},
+			{
+				"id": "workflow-or-agent/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks for a task where an agent does better, and one whose steps cannot be known ahead such as fixing a bug is the answer."
+			},
+			{
+				"id": "retrieval/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks what a wrong answer with the right passage tells you, and that fetching the text does not force the model to use it is the answer."
+			},
+			{
+				"id": "agent-evals/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks to explain pass@k and pass^k, and pass^k meaning all k tries succeed measuring reliability is required."
+			},
+			{
+				"id": "retrieval/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks for the first step of retrieval, and searching the policy documents for matching passages is that step."
+			},
+			{
+				"id": "prompt-injection/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks why the email is a risk; the model mistaking read data for instructions is the cause of the risk."
+			},
+			{
+				"id": "agent-evals/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks to explain pass@k and pass^k; the definition of pass@k is half of what is requested."
+			},
+			{
+				"id": "tool-calls/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks who gets the weather; your code runs the tool and returns the result is the answer."
+			},
+			{
+				"id": "tool-calls/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks what comes back and why not stop; letting the model retry, reroute or tell the user is the why."
+			},
+			{
+				"id": "context-window/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks why answers got worse; context clogged with irrelevant text burying the key part is the cause."
+			},
+			{
+				"id": "agent-evals/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks for the four parts of a test task; the environment is one of them."
+			},
+			{
+				"id": "workflow-or-agent/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks how to combine; running the fixed workflow for routine cases is the core of the combination."
+			},
+			{
+				"id": "agent-loop/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks what the code does in the first two turns; running the action and feeding back the result is required."
+			},
+			{
+				"id": "agent-loop/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks what is missing from the picture; multi-turn action and reaction to results is the gap."
+			},
+			{
+				"id": "agent-loop/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks what ends the loop; a final answer or a stop rule is the answer."
+			},
+			{
+				"id": "prompt-injection/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks what the attack is called; prompt injection is the name."
+			},
+			{
+				"id": "tool-calls/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks what the model writes instead of a guess; a structured call naming the tool and inputs."
+			},
+			{
+				"id": "agent-loop/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what is missing; the loop where code runs the chosen action and feeds back the result."
+			},
+			{
+				"id": "design-agent/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks which to keep; the test set is the choice."
+			},
+			{
+				"id": "prompt-injection/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks for two facts that make it dangerous; holding a tool and data that can do harm is one."
+			},
+			{
+				"id": "design-agent/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks why keep the test set; without it no change can be judged better."
+			},
+			{
+				"id": "tool-calls/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks where it should be stopped; the model only asks and code decides."
+			},
+			{
+				"id": "design-agent/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks how to diagnose and fix; turning failures into tests and rerunning after one change."
+			},
+			{
+				"id": "context-window/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks what to keep instead; a short summary or fetch pointer."
+			},
+			{
+				"id": "retrieval/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks what to try; instruct to answer only from passages with citations and check."
+			},
+			{
+				"id": "design-agent/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks about testing; a test set of real questions with a scorer is the test."
+			},
+			{
+				"id": "context-window/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks the flaw; the context fills, slows, costs more and loses the key part."
+			},
+			{
+				"id": "agent-evals/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks to name four parts; the request or task is one."
+			},
+			{
+				"id": "design-agent/Q3/K3",
+				"asked": "no",
+				"reason": "Asks which actions and why; the email-steering reason is one justification, not the only one required."
+			},
+			{
+				"id": "context-window/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks for two things to keep out; full raw tool outputs or old turns are examples of it."
+			},
+			{
+				"id": "design-agent/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks for parts; retrieval over documents plus a loop with tools and stop rule."
+			},
+			{
+				"id": "tool-calls/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks why the change helps; the model only knows the tool via its description."
+			},
+			{
+				"id": "tool-calls/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks where to stop; your code checks before running."
+			},
+			{
+				"id": "agent-loop/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks for two loop needs; a clear done test is one."
+			},
+			{
+				"id": "workflow-or-agent/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks what to tell the team; fixed steps mean an agent adds only cost and failure."
+			},
+			{
+				"id": "tool-calls/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks what to change; clear name, description, typed inputs, example."
+			},
+			{
+				"id": "workflow-or-agent/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks how to combine; hand unusual cases to an agent or person."
+			},
+			{
+				"id": "prompt-injection/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks why not enough; model cannot tell data from instructions."
+			},
+			{
+				"id": "design-agent/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks which actions alone; reading, labelling and drafting."
+			},
+			{
+				"id": "context-window/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks how it can answer; fetch or search only the relevant part."
+			}
+		]
+	]
+}

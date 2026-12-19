@@ -114,6 +114,8 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p>}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
+		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
+		{practice && role === 'Assistant' && text.trim() && <p className="turn-practice">Practice. Answers here don’t count.</p>}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
 		{checkAt?.guest && <p className="turn-room-guest">
 			<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> You may lose it when this browser session ends.</p>}

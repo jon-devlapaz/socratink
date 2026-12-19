@@ -333,6 +333,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 			<div className="discovery-deck-row">
 				<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => flip(1)}>Next card</Button>
 				<span className="discovery-pager" aria-hidden="true">{shown.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
+				{/* The dots are hidden from a screen reader, so a polite status names the card in front after a flip. */}
+				<span className="sr-only" role="status">{`Card ${at + 1} of ${shown.length}: ${entry.hook}`}</span>
 			</div>
 		);
 		return (
@@ -389,7 +391,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 				{back}
 				<h1 id="discovery-title" ref={heading} tabIndex={-1} style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
 				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
-				<Trail entry={entry} answers={answers} />
+				{/* Goal on top, so "Start here" marks the foot room that "Start at the beginning" opens (prod walk, 2026-12-19). */}
+				<Trail entry={entry} answers={answers} start={0} />
 				<p className="discovery-source">Follows {entry.source}</p>
 				<div className="discovery-use">
 					<p className="discovery-use-label">
@@ -534,6 +537,7 @@ function Trail({ entry, answers, start, onPick }: TrailProps) {
 						<span key={answer?.mark} className="discovery-mark" data-mark={answer?.mark} data-goal={room.goal || undefined} aria-hidden="true" />
 						<span className="discovery-room-text">
 							<span className="discovery-room-line">
+								{room.goal && <span className="sr-only">Goal: </span>}
 								<span className="discovery-room-title">{room.title}</span>
 								{start === index && <span className="discovery-here">Start here</span>}
 							</span>

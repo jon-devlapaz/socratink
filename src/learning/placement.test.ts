@@ -101,7 +101,7 @@ test('a correct placement starts the room at level 3 on the map page, never clea
 	// Prod dogfood, 2026-12-18: the room said "Answers: 1 on your own" beside "Right on your own, not yet", because a
 	// placement answer never counts toward clearing (skill-map.ts). The answer says where it was given.
 	assert.deepEqual(view.rooms[0]!.marks, ['placed']);
-	assert.equal(evidenceSentence(view.rooms[0]!.marks), '1 answer: 1 right in placement.');
+	assert.equal(evidenceSentence(view.rooms[0]!.marks), '1 answer: 1 right at the start.');
 	assert.equal(view.rooms[0]!.state, 'open');
 	assert.equal(view.clearedCount, 0);
 });

@@ -1,0 +1,35 @@
+{
+	"source": "PR 551 (8cfd779): questions whose key asked for more than the prompt, found by one hand read of all 148 on 2026-12-16 and checked by a second reader. Maps as of 8cfd779^.",
+	"faulty": {
+		"base-rates": [
+			"counting-cases/Q1",
+			"counting-cases/Q3",
+			"updating/Q1",
+			"updating/Q3",
+			"rare-vs-common/Q4",
+			"judge-evidence/Q2"
+		],
+		"language-models": [
+			"tokens/Q2",
+			"next-token-odds/Q1",
+			"next-token-odds/Q3",
+			"word-vectors/Q4",
+			"attention/Q4",
+			"training/Q2",
+			"explain-a-reply/Q1"
+		],
+		"utilitarianism": [
+			"consequences/Q4",
+			"measuring-pleasure/Q2",
+			"measuring-pleasure/Q4",
+			"higher-pleasures/Q4",
+			"mill-on-justice/Q2",
+			"mill-on-justice/Q4"
+		],
+		"ai-agents": [
+			"context-window/Q4",
+			"prompt-injection/Q4",
+			"agent-evals/Q3"
+		]
+	}
+}

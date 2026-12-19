@@ -11,6 +11,9 @@ name: Tutor eval
 # 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used. With suite
 # gauntlet-questions it runs evals/tutor/gauntlet-questions.ts on Sol (OPENAI_API_KEY, about 350 calls) and
 # uploads the results JSON and the blind-read sheet; `compare`, `only`, `runs` and `tutor` are not used.
+# With suite open-set-grader it runs evals/map-quality/open-set-grader.ts: the production grader
+# (claude-sonnet-5-5, ANTHROPIC_API_KEY) on 40 fixed answers x 3 repeats, at most 240 calls, and prints
+# every grade and the per-question verdicts to the log; `compare`, `only`, `runs` and `tutor` are not used.
 # The Jev suites (help-jev, key-idea-jev, key-idea-grader) were removed from this
 # workflow after the #550 STOP verdict. help-jev was deleted on 2026-12-17; key-idea-jev, key-idea-grader and the labelled dev set stay
 # (the grader check measures the production grader), runnable by hand.
@@ -36,7 +39,7 @@ on:
       suite:
         description: Which eval to run
         type: choice
-        options: [tutor, skill-map-gold, skill-map-early, gauntlet-questions]
+        options: [tutor, skill-map-gold, skill-map-early, gauntlet-questions, open-set-grader]
         default: tutor
       ref:
         description: Branch, tag or commit to evaluate
@@ -267,6 +270,15 @@ jobs:
           cp .cache/tutor-eval/gauntlet-questions-*.json ../results/gauntlet-questions.json
           cp .cache/tutor-eval/gauntlet-blind-read-*.md ../results/gauntlet-blind-read.md
           node -e "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync('../results/gauntlet-questions.json','utf8')).totals))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run the open-set grader test on the ref under test
+        if: inputs.suite == 'open-set-grader'
+        shell: bash
+        working-directory: candidate
+        env:
+          SOCRATINK_TUTOR_MODEL: claude-sonnet-5-5
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node evals/map-quality/open-set-grader.ts --live
 
       - name: Summarize the gold set
         if: always() && inputs.suite == 'skill-map-gold'

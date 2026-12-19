@@ -12,9 +12,10 @@ describe('runtime monitor dispatch', () => {
 		['wrong schedule', { headers: { 'ce-type': 'com.vercel.schedule.v1beta', 'ce-vssschedulename': 'other' } }, 400, 0],
 		['wrong method', { method: 'GET' }, 400, 0],
 		['missing credential', { token: '' }, 503, 0],
-		['redirect rejected', { status: 302 }, 502, 1],
-		['unexpected success body', { status: 200 }, 502, 1],
-		['network failure', { network: true }, 502, 1],
+		['redirect rejected', { status: 302, logged: 302 }, 502, 1],
+		['unexpected success body', { status: 200, logged: 200 }, 502, 1],
+		['token refused', { status: 401, logged: 401 }, 502, 1],
+		['network failure', { network: true, logged: 'network' }, 502, 1],
 	];
 	for (const [name, options, status, expectedCalls] of cases) it(name, async (t) => {
 		const originalEnv = process.env;
@@ -37,7 +38,9 @@ describe('runtime monitor dispatch', () => {
 		assert.equal(await response.text(), '');
 		assert.equal(calls.length, expectedCalls);
 		assert.deepEqual(errors, status === 503 ? [['runtime_monitor_dispatch_unconfigured']]
-			: status === 502 ? [['runtime_monitor_dispatch_failed']] : []);
+			// The GitHub status (or 'network') is the only detail logged, so a broken token shows which way it broke.
+			: status === 502 ? [['runtime_monitor_dispatch_failed', options.logged]] : []);
+		for (const args of errors) assert.ok(!args.join(' ').includes(privateText));
 		for (const call of calls) {
 			assert.equal(call.url, 'https://api.github.com/repos/jon-devlapaz/socratink/actions/workflows/runtime-monitor.yml/dispatches');
 			assert.equal(call.method, 'POST');

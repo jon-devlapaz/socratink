@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import type { Check, SkillMap } from '../learning/skill-map.ts';
-import { curatedAtHome, laterQuestion, placementRooms } from '../learning/curated-maps.ts';
+import { curatedAtHome, curatedForMap, laterQuestion, placementRooms, type Curated } from '../learning/curated-maps.ts';
 import { curatedHomeTopic, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { listingOf, mapTitle, mapView, startedRoom, type MapListing, type RoomStart } from '../learning/skill-map-view.ts';
 import type { AuthPgClient } from './auth-db.ts';
@@ -401,8 +401,9 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 		// A library copy keeps the name the learner chose it by in the library.
 		const listed = listingOf(view, now);
 		// Home asks the written question the room's check will open on (due-check.ts): the words only, never the key.
+		const source = curatedAtHome(id) ?? curatedForMap(map);
 		const due = listed.due.map((room) => {
-			const question = laterQuestion(curatedAtHome(id), room.id, checks)?.prompt;
+			const question = laterQuestion(source, room.id, checks)?.prompt;
 			return question ? { ...room, question } : room;
 		});
 		return { id, title: name?.title ?? curatedAtHome(id)?.topic ?? mapTitle(view), ...listed, due,
@@ -443,6 +444,16 @@ export async function mapUseFor(store: SkillMapStore, conversationId: string): P
 	if (!owner) return undefined;
 	const home = await store.mapHome(conversationId, [owner]);
 	return store.mapUse(home, mapOwners(owner, home));
+}
+
+/** The library map at a map home: a library copy (curatedAtHome), or a library map a typed topic started in its own
+ * conversation (curated-start.ts). Room engine lookups go through here, so both get the same rooms, written questions,
+ * practice and later checks (swarm finding L08, prod 2026-12-19: typed-topic rooms had none of them). */
+export async function libraryAt(store: SkillMapStore, home: string, owners: readonly string[]): Promise<Curated | undefined> {
+	const copy = curatedAtHome(home);
+	if (copy) return copy;
+	const map = await store.latestMap(home, owners);
+	return map && curatedForMap(map);
 }
 
 /** Who may read the map at `home` from a conversation of `owner`: the owner, and also the home's own owner

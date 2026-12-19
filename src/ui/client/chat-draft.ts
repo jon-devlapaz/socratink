@@ -160,9 +160,45 @@ export function practiceStart(conversationId: string): { roomTitle: string; canD
 
 export function mountChatDraft(input: HTMLTextAreaElement, conversationId: string) {
 	const draft = openTabDraft(`socratink-chat-draft:${conversationId}`);
+	const sendingKey = `socratink-chat-sending:${conversationId}`;
+	function sending(mark: { text: string; sentBefore: number } | undefined) {
+		try {
+			if (mark) sessionStorage.setItem(sendingKey, JSON.stringify(mark));
+			else sessionStorage.removeItem(sendingKey);
+		} catch {
+		}
+	}
+	let inFlight: { text: string; sentBefore: number } | undefined;
+	try {
+		const stored = JSON.parse(sessionStorage.getItem(sendingKey) ?? 'null') as { text?: unknown; sentBefore?: unknown } | null;
+		if (stored && typeof stored.text === 'string' && typeof stored.sentBefore === 'number') inFlight = { text: stored.text, sentBefore: stored.sentBefore };
+	} catch {
+	}
+	// A page that restores nothing has no use for an old mark; a restore keeps it until the conversation is read.
+	if (draft.restored === undefined) sending(undefined);
 	if (draft.restored !== undefined) input.value = draft.restored;
 	input.addEventListener('input', () => draft.save(input.value));
-	return { clear: () => draft.save('') };
+	return {
+		clear: () => { draft.save(''); sending(undefined); },
+		/** The composer's words are on their way, after `sentBefore` learner messages; a reload must know (dropIfSent). */
+		sending: (text: string, sentBefore: number) => sending({ text, sentBefore }),
+		/** The server took or refused the send, so the saved words are no longer in flight. */
+		taken: () => sending(undefined),
+		/** After a reload that came while the composer's words were in flight, the restored draft is dropped when the
+		 * conversation shows those words as the very message that send added (swarm, 2026-12-19). A draft that only
+		 * repeats an earlier answer stays: the count of learner messages tells the two apart. */
+		dropIfSent(sent: readonly string[]) {
+			const restored = draft.restored;
+			const mark = inFlight;
+			draft.restored = undefined;
+			inFlight = undefined;
+			sending(undefined);
+			if (!restored || !mark || input.value !== restored || sent.length !== mark.sentBefore + 1) return;
+			if (mark.text.trim() !== restored.trim() || restored.trim() !== sent.at(-1)?.trim()) return;
+			input.value = '';
+			draft.save('');
+		},
+	};
 }
 
 const savedQuestion = v.object({ questionId: v.string(), answer: v.object({ values: v.array(v.string()), freeform: v.string() }) });

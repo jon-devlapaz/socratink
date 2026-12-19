@@ -272,6 +272,10 @@ function answerKey(keyIdeas: readonly string[]): string {
 		+ 'An answer that reaches the same result in other words, another form (a fraction, a count or a percentage) or rounder figures is right: say so plainly. ';
 }
 
+// The ink under the learner's words shows only when the reply quotes them (ink-marks.ts). Left to itself the tutor
+// restated answers and never quoted them: 0 of 5 replies on prod (2026-12-19). Not for an answer they did not try.
+const quoteBack = 'In your feedback, quote one short phrase of their answer word for word, in double quote marks, such as the part that holds or the part that went wrong. ';
+
 /** What an earlier learner message was to the written question open at that time, for the request of a later turn.
  * The per-turn note is never kept in the chat history, so without this the tutor reads its reply to the first written
  * question beside the second, and took a right "Yes, that holds" back (prod dogfood, 2026-12-18: 2 of 4 visits). */
@@ -296,7 +300,7 @@ export function stepNote(step: Step): string {
 			const shown = step.keyIdeas ? step.question : step.question.replace(/\s+/g, ' ').slice(0, 240);
 			return `${lead}Socratink showed the learner this question on their screen, outside your messages: "${shown}". `
 				+ 'The learner\'s message is their answer to that question, from memory, unless it plainly asks something else. '
-				+ (step.keyIdeas ? answerKey(step.keyIdeas) : '')
+				+ (step.keyIdeas ? answerKey(step.keyIdeas) + quoteBack : '')
 				// A written check is one question, and code ends it under the reply (writtenEnding). "Go on from there" drew a
 				// question of the tutor's own above that ending, which the learner took for part of the check.
 				+ (step.keyIdeas ? 'Reply to it as you would to any answer: say in one to three sentences whether it holds and name what it left out or got wrong. '
@@ -318,14 +322,16 @@ export function stepNote(step: Step): string {
 		return `Socratink step: the learner is back in the room "${step.roomTitle}" to practise before its check from memory: they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `
 			+ `Socratink opened the room on the learner's screen, outside your messages, with this written question and nothing else: "${step.question}". `
 			+ 'The learner\'s message is their answer to that question, unless it plainly asks something else. '
-			+ answerKey(step.keyIdeas) + 'Reply to it as you would to any answer: say in a sentence whether it holds. ' + asksNext(step.next, lastQuestion)
+			+ answerKey(step.keyIdeas) + quoteBack + 'Reply to it as you would to any answer: say in a sentence whether it holds. ' + asksNext(step.next, lastQuestion)
 			+ 'Run no diagnostic of your own, and do not repeat the question. Do not render a skill map. Never mention this note.';
 	}
 	if (step.kind === 'room-start') {
 		const placed = step.placed.map((room) => `${room.title}: ${room.mark}`).join('; ');
-		const lead = `Socratink step: the learner answered Socratink's placement questions on this course map (${placed}) and chose to begin at "${step.roomTitle}": they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `;
+		// A map a typed topic started had no placement (curated-start.ts): its chat asked one question instead.
+		const tookPlacement = step.placed.some((room) => room.mark !== 'not checked');
+		const lead = `Socratink step: the learner ${tookPlacement ? `answered Socratink's placement questions on this course map (${placed}) and ` : ''}chose to begin at "${step.roomTitle}": they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `;
 		const before = step.placementQuestion
-			? `On the placement question "${step.placementQuestion}" they ${step.move === 'ask' ? 'had it' : step.move === 'finish' ? 'were half there' : 'did not have the idea yet'}${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
+			? `On the ${tookPlacement ? 'placement ' : 'earlier '}question "${step.placementQuestion}" they ${step.move === 'ask' ? 'had it' : step.move === 'finish' ? 'were half there' : 'did not have the idea yet'}${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
 			: '';
 		const first = step.reading
 			? `an assigned reading, "${step.reading.title}" by ${step.reading.author} (${step.reading.section}), with the words "Read it once, alone. Then close it and answer from memory.", then `
@@ -336,10 +342,10 @@ export function stepNote(step: Step): string {
 			: `Reply to it as you would to any answer: say in a sentence whether it holds${step.next ? '' : ', and go on from there in this room'}. `;
 		// A tutor that did the sum itself told a right "9 out of 108" it was wrong, quoting numbers the
 		// learner never wrote (first-visit walk, 2026-12-09). The fixed key ideas are the answer key.
-		const key = answerKey(step.keyIdeas);
+		const key = answerKey(step.keyIdeas) + quoteBack;
 		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
 			+ key + reply + asksNext(step.next, '')
-			+ 'They have been placed already: run no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.';
+			+ `${tookPlacement ? 'They have been placed already: run' : 'Run'} no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.`;
 	}
 	if (step.kind === 'room-next' && step.seeIt) {
 		return `Socratink step: in the room "${step.roomTitle}", the learner answered this written question: "${step.open.question}" `
@@ -374,7 +380,7 @@ export function stepNote(step: Step): string {
 	if (step.kind === 'room-next') {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `
 			+ 'The learner\'s message is their answer to it, unless it plainly asks something else. '
-			+ answerKey(step.open.keyIdeas)
+			+ answerKey(step.open.keyIdeas) + quoteBack
 			+ 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. '
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
