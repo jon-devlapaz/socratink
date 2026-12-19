@@ -76,13 +76,14 @@ const otherTopic = /\b(?:(?:switch|change) (?:the )?(?:topic|subject)|talk about
 const offQuestionWords = new Set(['i', 'think', 'thought', 'pretty', 'sure', 'really', 'actually', 'but', 'so', 'though', 'why', 'not',
 	'how', 'come', 'wrong', 'right', 'correct', 'it', 'that', 'me', 'was', 'is', 'am', 'no', 'yes', 'hey', 'wait', 'ok', 'okay', 'then',
 	'the', 'my', 'answer', 'you', 'your', 'asked', 'told', 'said', 'and', 'did', 'do', 'mark', 'marked', 'grade', 'graded', 'can', 'could',
-	'we', 'please', 'try', 'lets', 'let', 'us', 'something', 'else', 'another', 'different', 'new', 'topic', 'subject', 'instead', 'a',
-	'an', 'to', 'id', 'like', 'want', 'go', 'move', 'on', 'this', 'one', 'question', 'already', 'just', 'what', 'about', 'talk', 'switch', 'change']);
+	'we', 'please', 'try', 'lets', 'let', 'us', 'something', 'else', 'another', 'different', 'new', 'topic', 'subject', 'instead',
+	'as', 'check', 'again', 'look', 'see', 'to', 'id', 'like', 'want', 'go', 'move', 'on', 'this', 'one', 'question', 'already', 'just', 'what', 'about', 'talk', 'switch', 'change']);
 
 /** A message that answers no written question: it argues about the last grade or asks for another topic, and holds
  * nothing else. Taken as an answer, it spent the open question and the next one showed (prod swarm, 2026-12-19: 3 of 3
  * rooms for a learner who argued a grade). Any word outside a short closed list makes it an answer, because a held-back
- * answer loses credit the learner earned while a missed argument only spends one question (Astra's audits of PR 610). */
+ * answer loses credit the learner earned while a missed argument only spends one question (Astra's audits of PR 610).
+ * No letter but "i" is on the list: "I think A" is a choice. */
 export function offQuestion(answer: string): boolean {
 	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix)) return false;
 	const words = normalized(answer);

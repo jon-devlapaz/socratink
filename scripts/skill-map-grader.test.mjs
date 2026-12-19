@@ -176,6 +176,7 @@ describe('skill map grader', () => {
 	// list makes the message an answer, because a held-back answer loses credit while a missed argument spends one question.
 	it('finds a message that only argues the grade or asks for another topic, which answers no written question', () => {
 		for (const said of ['I think my answer was right, why not? You asked me that and I told you.', 'I think my answer was right. Why not?',
+			'I think my answer was right. Why did you mark it as wrong?', 'I think my answer was right. Can you check again?',
 			'was my last answer correct?', 'You marked it wrong but my answer was correct.',
 			'I was right, why did you mark me wrong?', 'Can we try another topic?',
 			'Can we change the subject?']) {
@@ -185,7 +186,7 @@ describe('skill map grader', () => {
 			'My answer: the second speaker judges by consequences.', 'I said it before, the base case stops the calls.',
 			'The quiz is on the second speaker, who judges by results.', 'a', 'B',
 			'My last answer was right. Pulling the lever saves five at the cost of one. Only outcomes matter, not who pulls.',
-			'My answer was right because the base case stops the calls before the stack runs out.', 'I was right that it returns 0 at the empty list.',
+			'My answer was right because the base case stops the calls before the stack runs out.', 'I was right that it returns 0 at the empty list.', 'I think A. Can we try another topic?',
 			'B, because there are 270 true positives versus 70 false alarms per 1,000. Can we try another topic?',
 			'I was right. I think you save five by sacrificing one. Whoever pulls, you get the same outcome, which alone matters.',
 			'I think my answer was right, why not? You asked which speaker judges by consequences and I told you.',
