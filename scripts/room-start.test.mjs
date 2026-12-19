@@ -772,3 +772,39 @@ test('a later check stays the open question through help and failed replies, end
 	assert.equal(withWrittenEnding('Yes, that holds.', due), `Yes, that holds.\n\n${roomDoneLine}`);
 	assert.equal(withWrittenEnding('Which part?', goal), 'Which part?');
 });
+
+// Prod practice walk (2026-12-19 00:38Z): Socratink shows the next written question under the reply, and the tutor is
+// told to ask no question. It asked one anyway, on a card. The card took the question sentence and the scenario stayed
+// in the reply's text, so the written question showed split in two. Code owns the written question: a card beside it
+// is dropped, and the question shows once, whole, under the reply.
+test('a card the tutor adds beside the written question Socratink shows is dropped, so the question shows once, whole', async () => {
+	const { withoutCardBesideWrittenQuestion } = await import('../src/server/durable/projection.ts');
+	const { withWrittenEnding } = await import('../src/learning/step.ts');
+	const next = { question: 'A function finds a file by searching a folder and then each folder inside it. What is its base case?', keyIdeas: ['k'] };
+	const step = { kind: 'room-start', roomTitle: 'Base case', question: 'Which list is simplest?', keyIdeas: ['k'], practice: true, next };
+	// What present_question makes: a question with at least two choices.
+	const card = (prompt) => ({ kind: 'question', submitLabel: 'Submit', items: [{ name: 'item', prompt, required: true, multiple: false,
+		choices: [{ value: 'a', label: 'When the file is found' }, { value: 'b', label: 'After every folder' }] }] });
+	const call = { id: 't1', name: 'present_question', state: 'done', input: {} };
+	const reply = (text, prompt) => ({ role: 'assistant', submissionId: 'p1', text, tools: [call], data: { questionnaire: [card(prompt)] } });
+	const snapshotOf = (message) => ({ revision: 1, submissions: [{ id: 'p1', outcome: 'completed', step }], messages: [{ role: 'user', submissionId: 'p1', text: 'A list of 100.' }, message] });
+
+	const split = reply('No, that does not hold.\n\nA function finds a file by searching a folder and then each folder inside it.', 'What is its base case?');
+	withoutCardBesideWrittenQuestion(snapshotOf(split), new Map());
+	assert.equal(split.data.questionnaire, undefined, 'no card: the written question is the one question');
+	assert.deepEqual(split.tools, [], 'nor the call that made it, which would show as a bare tool line');
+	assert.equal(withWrittenEnding(split.text, step), `No, that does not hold.\n\n${next.question}`);
+
+	// A card question that is not part of the written question goes, choices and all: it could not be answered.
+	const other = reply('No, that does not hold.', 'Which of these is the base case?');
+	withoutCardBesideWrittenQuestion(snapshotOf(other), new Map());
+	assert.equal(withWrittenEnding(other.text, step), `No, that does not hold.\n\n${next.question}`);
+
+	// A hint card the learner pressed, and a card on a turn with no written question, stay.
+	const own = { role: 'assistant', submissionId: 'o1', text: 'What do you think?', tools: [call], data: { questionnaire: [card('Which one?')] } };
+	withoutCardBesideWrittenQuestion({ revision: 1, submissions: [{ id: 'o1', outcome: 'completed', step: { kind: 'room-over', roomTitle: 'Base case' } }], messages: [own] }, new Map());
+	assert.equal(own.data.questionnaire.length, 1);
+	const hinted = { role: 'assistant', submissionId: 'h1', text: 'Think small.', data: { questionnaire: [card('Which one?')] } };
+	withoutCardBesideWrittenQuestion({ revision: 1, submissions: [{ id: 'h1', outcome: 'completed', step: { kind: 'room-help', roomTitle: 'Base case', open: next } }], messages: [hinted] }, new Map([['h1', {}]]));
+	assert.equal(hinted.data.questionnaire.length, 1);
+});
