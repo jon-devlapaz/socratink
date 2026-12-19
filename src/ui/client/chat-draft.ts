@@ -162,7 +162,18 @@ export function mountChatDraft(input: HTMLTextAreaElement, conversationId: strin
 	const draft = openTabDraft(`socratink-chat-draft:${conversationId}`);
 	if (draft.restored !== undefined) input.value = draft.restored;
 	input.addEventListener('input', () => draft.save(input.value));
-	return { clear: () => draft.save('') };
+	return {
+		clear: () => draft.save(''),
+		/** After a reload, the restored draft is dropped if it is the learner's last message, already sent: the reload
+		 * came before the send was taken, so the draft was never cleared (swarm, 2026-12-19). */
+		dropIfSent(lastSent: string | undefined) {
+			const restored = draft.restored;
+			draft.restored = undefined;
+			if (!restored || lastSent === undefined || input.value !== restored || restored.trim() !== lastSent.trim()) return;
+			input.value = '';
+			draft.save('');
+		},
+	};
 }
 
 const savedQuestion = v.object({ questionId: v.string(), answer: v.object({ values: v.array(v.string()), freeform: v.string() }) });

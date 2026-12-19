@@ -615,6 +615,7 @@ export function mountChatSurface(options: Readonly<{
 				}
 			}
 			turns = visible;
+			draft.dropIfSent(visible.findLast((turn) => turn.role === 'You')?.text);
 			await paint('restore');
 		} finally {
 			applyRequestControls(requestState);
