@@ -316,9 +316,11 @@ export function stepNote(step: Step): string {
 	}
 	if (step.kind === 'room-start') {
 		const placed = step.placed.map((room) => `${room.title}: ${room.mark}`).join('; ');
-		const lead = `Socratink step: the learner answered Socratink's placement questions on this course map (${placed}) and chose to begin at "${step.roomTitle}": they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `;
+		// A map a typed topic started had no placement (curated-start.ts): its chat asked one question instead.
+		const tookPlacement = step.placed.some((room) => room.mark !== 'not checked');
+		const lead = `Socratink step: the learner ${tookPlacement ? `answered Socratink's placement questions on this course map (${placed}) and ` : ''}chose to begin at "${step.roomTitle}": they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `;
 		const before = step.placementQuestion
-			? `On the placement question "${step.placementQuestion}" they ${step.move === 'ask' ? 'had it' : step.move === 'finish' ? 'were half there' : 'did not have the idea yet'}${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
+			? `On the ${tookPlacement ? 'placement ' : 'earlier '}question "${step.placementQuestion}" they ${step.move === 'ask' ? 'had it' : step.move === 'finish' ? 'were half there' : 'did not have the idea yet'}${step.misconception ? `, with this wrong idea: ${step.misconception}` : ''}. `
 			: '';
 		const first = step.reading
 			? `an assigned reading, "${step.reading.title}" by ${step.reading.author} (${step.reading.section}), with the words "Read it once, alone. Then close it and answer from memory.", then `
@@ -332,7 +334,7 @@ export function stepNote(step: Step): string {
 		const key = answerKey(step.keyIdeas) + quoteBack;
 		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
 			+ key + reply + asksNext(step.next, '')
-			+ 'They have been placed already: run no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.';
+			+ `${tookPlacement ? 'They have been placed already: run' : 'Run'} no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.`;
 	}
 	if (step.kind === 'room-next' && step.seeIt) {
 		return `Socratink step: in the room "${step.roomTitle}", the learner answered this written question: "${step.open.question}" `

@@ -446,9 +446,6 @@ export async function mapUseFor(store: SkillMapStore, conversationId: string): P
 	return store.mapUse(home, mapOwners(owner, home));
 }
 
-/** Who may read the map at `home` from a conversation of `owner`: the owner, and also the home's own owner
- * when a link leads to a map drawn under a guest alias before sign-in. Links are made only after the route
- * checked that the session owns the map (its id or an alias), so following one grants nothing new. */
 /** The library map at a map home: a library copy (curatedAtHome), or a library map a typed topic started in its own
  * conversation (curated-start.ts). Room engine lookups go through here, so both get the same rooms, written questions,
  * practice and later checks (swarm finding L08, prod 2026-12-19: typed-topic rooms had none of them). */
@@ -459,6 +456,9 @@ export async function libraryAt(store: SkillMapStore, home: string, owners: read
 	return map && curatedForMap(map);
 }
 
+/** Who may read the map at `home` from a conversation of `owner`: the owner, and also the home's own owner
+ * when a link leads to a map drawn under a guest alias before sign-in. Links are made only after the route
+ * checked that the session owns the map (its id or an alias), so following one grants nothing new. */
 export function mapOwners(owner: string, home: string): string[] {
 	const homeOwner = userIdFromConversationId(home);
 	return homeOwner && homeOwner !== owner ? [owner, homeOwner] : [owner];

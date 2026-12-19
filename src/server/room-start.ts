@@ -1,5 +1,5 @@
 import { userIdFromConversationId } from '../config/session.ts';
-import { laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
+import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
@@ -40,7 +40,11 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 	if (!curated || !room || !checks[0]) return undefined;
 	const placed = (await store.checks(home, owners)).filter((check) => check.kind === 'placement');
 	const at = (id: string) => placed.filter((check) => check.roomId === id).at(-1);
-	const asked = curated.map.rooms.slice(0, placementRooms).findIndex((entry) => entry.id === roomId) >= 0 ? at(roomId) : undefined;
+	// A typed topic's chat asked its first room's first written question (curated-start.ts): that answer is spent the
+	// way a placement answer is, so the room does not ask the same words again.
+	const typedStart = curatedAtHome(home) ? undefined
+		: (await store.checks(home, owners)).find((check) => check.roomId === roomId && check.kind !== 'placement' && check.item === 0);
+	const asked = (curated.map.rooms.slice(0, placementRooms).findIndex((entry) => entry.id === roomId) >= 0 ? at(roomId) : undefined) ?? typedStart;
 	// A practice visit before the room's check asks first, with no lesson: the question the learner missed, then one
 	// more, then it ends (practice rule 1). Nothing of placement shows: that answer is old.
 	if (await store.linkMode(conversationId, [owner]) === 'practice') {
