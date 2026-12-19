@@ -14,7 +14,8 @@ import { Hono } from 'hono';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { conversationOpening } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
-import { learnerIdsFrom, withLearnerIds } from '../src/server/learner-ids.ts';
+import { learnerIdsFrom, storeForConversation } from '../src/server/learner-ids.ts';
+import { mapOwners } from '../src/server/skill-map-store.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 
@@ -239,8 +240,8 @@ test('a later check already answered after sign-in is not stored again from a gu
 		assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: signedIn, snapshot: answer('a'), submissionId: 'a', now: day(2) }), { grade: 'recorded' });
 		const old = `${guest}:old-room`;
 		await store.linkMap(old, guestHome, roomId, day(1, 8));
-		// After sign-in the guest id is the user's alias (app.ts reads every map row under both).
-		const both = withLearnerIds(store, async (id) => (id === guest || id === user ? [user, guest] : [id]));
+		// After sign-in the guest id is the user's alias: the engine reads this chat's map under both (learner-ids.ts).
+		const both = await storeForConversation(store, old, async (id) => (id === guest || id === user ? [user, guest] : [id]));
 		const again = await judgeSubmission({ store: both, complete: grader({}), conversationId: old, snapshot: answer('b'), submissionId: 'b', now: day(2, 12) });
 		assert.equal(again.grade, 'skipped', 'one result for each later check, whichever of the learner\'s ids the chat carries');
 		assert.equal((await store.mapChecks(guestHome, [user, guest])).filter((check) => check.later === 0).length, 1);
@@ -257,4 +258,47 @@ test('a learner\'s ids are the user and the guest ids they took over, and never 
 	assert.deepEqual(await ids('user-a'), ['user-a', 'guest-1', 'guest-2']);
 	assert.deepEqual(await ids('guest-9'), ['guest-9'], 'a guest who never signed in is only themselves');
 	assert.equal((await ids('user-b')).includes('guest-1'), false);
+});
+
+test('a send or grade reads the map as one learner, resolved once, and never another account\'s rows', async () => {
+	// Astra audit of PR 627: a guest id can move to another account (auth-db.ts createAlias), so ids a caller passes are
+	// never widened one by one. The conversation's learner is resolved once and replaces them.
+	const a = 'user_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+	const b = 'user_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+	const c = 'user_cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+	const guest = 'guest_99999999-9999-4999-8999-999999999999';
+	const store = createSqliteSkillMapStore(':memory:');
+	const owners = new Map([[guest, a]]);
+	let lookups = 0;
+	const idsOf = learnerIdsFrom({ findAliasOwner: async (id) => { lookups += 1; return owners.get(id); },
+		findAliases: async (user) => [...owners].filter(([, owner]) => owner === user).map(([id]) => id) });
+	try {
+		const guestHome = curatedHomeId(guest, 'recursion');
+		const unrelatedHome = curatedHomeId(c, 'recursion');
+		for (const home of [guestHome, unrelatedHome]) await store.saveMap(home, curated.map);
+		const visit = `${a}:visit`;
+		await store.linkMap(visit, guestHome, roomId, day(1));
+		const asA = await storeForConversation(store, visit, idsOf);
+		assert.ok(await asA.latestMap(guestHome, [a]), 'while the guest id is A\'s, A reads the map it drew as a guest');
+
+		// Guest claimed by B mid-request: the ids resolved when the operation started hold for all of its reads.
+		const resolved = lookups;
+		owners.set(guest, b);
+		assert.ok(await asA.latestMap(guestHome, mapOwners(a, guestHome)), 'reads keep the learner resolved at the start');
+		assert.equal(lookups, resolved, 'no read resolves the learner again');
+
+		// Changed alias: a new operation for A no longer reaches the guest home, now B's, even when the caller names it.
+		const afterMove = await storeForConversation(store, visit, idsOf);
+		assert.equal(await afterMove.latestMap(guestHome, mapOwners(a, guestHome)), undefined);
+		assert.ok(await store.latestMap(guestHome, mapOwners(a, guestHome)), 'the raw store would have read it');
+
+		// Unrelated home: a link to another learner's map reads as nothing.
+		assert.equal(await afterMove.latestMap(unrelatedHome, mapOwners(a, unrelatedHome)), undefined);
+		assert.deepEqual(await afterMove.mapChecks(unrelatedHome, mapOwners(a, unrelatedHome)), []);
+
+		// Listing maps is the session's own business and is never widened here.
+		assert.equal(afterMove.listMaps, store.listMaps);
+	} finally {
+		await store.close();
+	}
 });

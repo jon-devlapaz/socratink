@@ -93,6 +93,30 @@ test('with a store, the tutor\'s first skill map draws a map and later answers a
 		} finally { await engine.close(); await store.close(); }
 	}));
 
+test('each send and each grade reads the map as the conversation\'s learner, resolved once; a failed lookup admits no first message', async () => fixture(
+	(prompt) => prompt.startsWith('You plan') ? mapReply
+		: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+	async ({ options, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const asked = [];
+		let down = true;
+		const learnerIds = async (owner) => { asked.push(owner); if (down) throw new Error('auth down'); return [owner]; };
+		const engine = await openEngine({ ...options, skillMap: store, learnerIds });
+		try {
+			await assert.rejects(engine.submit(id, 'I want to learn recursion.'), { message: 'Your map could not be checked. Please try again.' });
+			assert.deepEqual((await engine.snapshot(id)).submissions, [], 'nothing admitted');
+			down = false;
+			asked.length = 0;
+			await turn(engine, settle, 'I want to learn recursion.');
+			await turn(engine, settle, 'It stops at some point.');
+			assert.ok(await store.latestMap(id, owners));
+			asked.length = 0;
+			const answered = await turn(engine, settle, 'It just stops after enough runs.');
+			assert.deepEqual((await store.checks(id, owners)).map((check) => check.submissionId), [answered]);
+			assert.deepEqual(asked, [owners[0], owners[0]], 'one lookup for the send, one for its grade, both by the conversation\'s owner');
+		} finally { await engine.close(); await store.close(); }
+	}));
+
 test('with a trace store, every map and grade call keeps its prompt and raw reply, and each judged turn its outcome', async () => fixture(
 	(prompt) => prompt.startsWith('You plan') ? mapReply
 		: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),

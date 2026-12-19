@@ -1,6 +1,7 @@
+import { userIdFromConversationId } from '../config/session.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 
-/** Every id one learner has: the registered user and each guest id they took over at sign-in. */
+/** Every id one learner has now: the registered user and each guest id they took over at sign-in. */
 export type LearnerIds = (id: string) => Promise<readonly string[]>;
 
 type Aliases = { findAliases(durableUserId: string): Promise<string[]>; findAliasOwner(guestUserId: string): Promise<string | undefined> };
@@ -15,17 +16,20 @@ export function learnerIdsFrom(aliases: Aliases): LearnerIds {
 
 const reads = ['latestMap', 'checks', 'linkMode', 'linkedRoom', 'mapHome', 'mapChecks', 'mapConversations', 'mapLinks', 'mapName', 'mapUse'] as const;
 
-/** Reads a learner's map rows under all of their ids, whichever one a conversation id carries (Fable audit of PR 626,
- * 2026-12-19). A chat left open from guest days and reopened after sign-in otherwise read the map without the signed-in
- * visits: it could store a later check a second time and grade against a partial record. Rows are only ever written
- * under a conversation's own owner, and every id added here is the same person's, so no one else's rows are reached. */
-export function withLearnerIds(store: SkillMapStore, idsOf: LearnerIds): SkillMapStore {
-	const widen = async (ownerIds: readonly string[]) => [...new Set([...ownerIds, ...(await Promise.all(ownerIds.map(idsOf))).flat()])];
-	const wrapped: SkillMapStore = { ...store };
+/** The map store for one operation on one conversation (a send or a grade): every read is made under the ids of the
+ * conversation's learner, resolved once when the operation starts, and under no others. A chat left open from guest days
+ * and reopened after sign-in otherwise read the map without the signed-in visits, and could store a later check a second
+ * time (Fable audit of PR 626, 2026-12-19). Ids a caller passes are replaced, not added to: a map home owned by someone
+ * who is not this learner now, as after a guest id moved to another account, reads as nothing (Astra audit of PR 627).
+ * Listing a learner's maps is not here: it reads the session's own ids (skill-map-route.ts). */
+export async function storeForConversation(store: SkillMapStore, conversationId: string, idsOf?: LearnerIds): Promise<SkillMapStore> {
+	const owner = userIdFromConversationId(conversationId);
+	if (!idsOf || !owner) return store;
+	const ids = await idsOf(owner);
+	const scoped: SkillMapStore = { ...store };
 	for (const name of reads) {
-		const read = store[name] as (id: string, ownerIds: readonly string[]) => Promise<unknown>;
-		(wrapped as unknown as Record<string, unknown>)[name] = async (id: string, ownerIds: readonly string[]) => read.call(store, id, await widen(ownerIds));
+		const read = store[name] as (first: unknown, ownerIds: readonly string[]) => Promise<unknown>;
+		(scoped as unknown as Record<string, unknown>)[name] = (first: unknown, ownerIds: readonly string[]) => read.call(store, first, ownerIds.length === 0 ? [] : ids);
 	}
-	wrapped.listMaps = async (ownerIds, now) => store.listMaps(await widen(ownerIds), now);
-	return wrapped;
+	return scoped;
 }
