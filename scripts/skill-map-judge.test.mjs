@@ -1,3 +1,4 @@
+import { notJson } from '../src/learning/skill-map-grader.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
@@ -323,9 +324,9 @@ test('the judge says what help code saw before the answer, and why a grade was r
 	why.length = 0;
 	const garbled = async () => 'I cannot grade this.';
 	assert.deepEqual(await run(garbled, snapshot(opener, diagnostic, ['Yes, the base case.', lecture], practice, ['It calls itself twice.', 'Next?']), '5'),
-		{ grade: 'failed', problems: ['The reply was not a JSON object.'] }, 'the record says why the grade failed');
+		{ grade: 'failed', problems: [notJson] }, 'the record says why the grade failed');
 	assert.deepEqual(why, [{ 'socratink.help.marked': false, 'socratink.help.statement_words': 1, 'socratink.help.after_right': true },
-		{ 'socratink.grade.problems': ['The reply was not a JSON object.'] }]);
+		{ 'socratink.grade.problems': [notJson] }]);
 	await store.close();
 });
 

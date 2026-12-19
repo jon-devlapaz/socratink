@@ -122,12 +122,37 @@ ${card ? '- reasoned: true if the learner wrote reasoning for the choice and it 
 Add no other fields.`;
 }
 
-/** The first JSON object in a reply, allowing a fenced block. */
+/** The first JSON object in a reply, allowing a fenced block. A note that quotes the learner often comes back with
+ * its quote marks unescaped (eval run 50391126918: 20 of 30 grades of an answer with quoted words were lost), so a reply
+ * that does not parse is read once more with those marks escaped. */
 export function parseGrade(reply: string): unknown {
 	const start = reply.indexOf('{');
 	const end = reply.lastIndexOf('}');
 	if (start < 0 || end < start) return undefined;
-	try { return JSON.parse(reply.slice(start, end + 1)); } catch { return undefined; }
+	const object = reply.slice(start, end + 1);
+	try { return JSON.parse(object); } catch { /* try the escaped reading below */ }
+	const repaired = escapeInnerQuotes(object);
+	// Quoted words that themselves read as a field ("result":"solid") must not become part of the grade: lose it instead.
+	const keys = [...repaired.matchAll(/(?<!\\)"((?:[^"\\]|\\.)*)"\s*:/gu)].map((match) => match[1]);
+	// A skip names no grade to repair, so only a reply that parsed as written can skip.
+	if (new Set(keys).size !== keys.length || keys.includes('skip')) return undefined;
+	try { return JSON.parse(repaired); } catch { return undefined; }
+}
+
+/** Escapes a quote mark inside a JSON string when what follows it cannot end the string (a comma, colon, brace or
+ * bracket). Valid JSON never reaches this, and a note with a quote mark before a comma is still lost. */
+function escapeInnerQuotes(text: string): string {
+	let out = '';
+	let inString = false;
+	for (let i = 0; i < text.length; i += 1) {
+		const char = text[i];
+		if (inString && char === '\\') { out += char + (text[i + 1] ?? ''); i += 1; continue; }
+		if (char !== '"') { out += char; continue; }
+		if (!inString) { inString = true; out += char; continue; }
+		const next = text.slice(i + 1).trimStart()[0];
+		if (next === undefined || ',:}]'.includes(next)) { inString = false; out += char; } else out += '\\"';
+	}
+	return out;
 }
 
 /** The grader's note on a wrong idea, cut to the stored limit at the end of a word. Placement cuts its note the same way. */
@@ -138,6 +163,9 @@ export function cutNote(text: string, limit = misconceptionLimit): string {
 	const space = head.lastIndexOf(' ');
 	return `${(space > 0 ? head.slice(0, space) : head).trimEnd()}…`;
 }
+
+/** The retry names the usual cause, so the second reply does not repeat it. */
+export const notJson = 'The reply was not valid JSON. Write a quote mark inside a string as \\" or use single quotes.';
 
 /** Grades an answer; on a reply that fails validation, asks once more with the problems named. A message
  * that code finds is no answer is skipped with no model call (attempts 0). When the question carried a
@@ -159,7 +187,7 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 			: `${prompt}\n\nYour last reply was rejected: ${problems.join(' ')} Reply again with a corrected JSON object.`);
 		const parsed = parseGrade(reply);
 		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-			problems = ['The reply was not a JSON object.'];
+			problems = [notJson];
 			continue;
 		}
 		if ((parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
@@ -240,7 +268,7 @@ export async function draftMap(complete: Complete, exchanges: readonly Exchange[
 		const { placements, ...input } = (parsed && typeof parsed === 'object' ? parsed : {}) as { placements?: unknown };
 		const drawn = drawMap(parsed ? input : parsed, previous);
 		if (drawn.ok) return { ok: true, map: drawn.value, placements: validPlacements(placements, drawn.value, exchanges.length), attempts: attempt };
-		problems = parsed ? drawn.problems : ['The reply was not a JSON object.'];
+		problems = parsed ? drawn.problems : [notJson];
 	}
 	return { ok: false, problems, attempts: 2 };
 }

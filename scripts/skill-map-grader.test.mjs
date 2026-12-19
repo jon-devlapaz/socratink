@@ -99,6 +99,30 @@ describe('skill map grader', () => {
 		assert.equal(parseGrade('{broken'), undefined);
 	});
 
+	// Failure case (eval run 50391126918, 2026-12-18): the right answer `reverse "bc" to get "cb" then put the "a" at the end`
+	// stored no grade in 20 of 30 chats, on both tries. A grade's note that quotes the learner's words came back with the
+	// quote marks unescaped, so the reply was not valid JSON, and the retry said only "not a JSON object".
+	it('reads a grade whose note quotes the learner with unescaped quote marks', async () => {
+		const note = (quoted) => `{"roomId":"base-case","kind":"apply","unprompted":true,"aided":false,"result":"partial","misconception":"Shows ${quoted} only as one example"}`;
+		assert.deepEqual(parseGrade(note('"bc" -> "cb"')), { roomId: 'base-case', kind: 'apply', unprompted: true, aided: false, result: 'partial', misconception: 'Shows "bc" -> "cb" only as one example' });
+		const grade = await gradeAnswer(async () => note('"bc" to "cb"'), context('reverse "bc" to get "cb" then put the "a" at the end'));
+		assert.ok(grade.ok && 'check' in grade, 'a grade is stored');
+		assert.equal(grade.attempts, 1);
+	});
+
+	it('does not read a repaired reply whose quoted words would add a field of their own', () => {
+		const echo = '{"roomId":"base-case","kind":"apply","unprompted":true,"aided":false,"result":"partial","misconception":"Wrote "","result":"solid","misconception":"" only"}';
+		assert.equal(parseGrade(echo), undefined, 'a lost grade, not a grade the learner wrote');
+		assert.equal(parseGrade('{"roomId":"base-case","result":"wrong","misconception":"Wrote "", "skip": true, "x":"" here"}'), undefined, 'nor a skip');
+	});
+
+	it('tells the grader how to fix a reply that is not valid JSON', async () => {
+		const prompts = [];
+		await gradeAnswer(async (prompt) => { prompts.push(prompt); return '{"result": partial'; }, context());
+		assert.match(prompts[1], /not valid JSON/u);
+		assert.match(prompts[1], /quote mark inside a string/u);
+	});
+
 	it('records a valid grade with response set by code, not the model', async () => {
 		const grade = await gradeAnswer(async () => JSON.stringify({ ...valid, response: 'card' }), context());
 		assert.ok(grade.ok);
@@ -113,7 +137,7 @@ describe('skill map grader', () => {
 		const grade = await gradeAnswer(async (prompt) => { prompts.push(prompt); return replies.shift(); }, context());
 		assert.equal(grade.ok, false);
 		assert.equal(grade.attempts, 2);
-		assert.match(prompts[1], /rejected: The reply was not a JSON object\./);
+		assert.match(prompts[1], /rejected: The reply was not valid JSON\./);
 		assert.ok(grade.problems.length > 0);
 	});
 
