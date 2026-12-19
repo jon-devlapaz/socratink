@@ -234,6 +234,8 @@ test('the tutor judges the first answer in a begun room against its key ideas, n
 		for (const idea of check.keyIdeas) assert.ok(note.includes(idea), `the tutor knows the key idea "${idea}"`);
 		assert.match(note, /Before you call any part of their answer wrong, work through their own numbers/);
 		assert.match(note, /quote only what they wrote/);
+		// The ink under the learner's words shows only when the reply quotes them (ink-marks.ts; prod walk 2026-12-19: 0 of 5).
+		assert.match(note, /quote one short phrase of their answer word for word, in double quote marks/);
 		const opening = await roomOpening(store, id);
 		assert.equal('keyIdeas' in opening, false, 'the learner never sees the key ideas');
 		assert.ok(!JSON.stringify(opening).includes('99 false positives'));
@@ -564,6 +566,8 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		for (const idea of second.keyIdeas) assert.ok(note.includes(idea), `the tutor judges against "${idea}"`);
 		for (const idea of third.keyIdeas) assert.ok(!note.includes(idea), 'the key to the next question stays out of the note that asks it');
 		assert.match(note, /quote only what they wrote/);
+		assert.match(note, /quote one short phrase of their answer word for word, in double quote marks/);
+		assert.doesNotMatch(stepNote({ ...next, noAttempt: true }), /quote one short phrase/, 'an answer they did not try has no words to quote');
 		// A hint keeps the question open for their next answer. "I don't know" gives it up: the tutor explains and the next one shows.
 		assert.deepEqual(await roomNextStep(store, id, state, { text: 'A hint, please.', cardHelp: { kind: 'hint' } }), { kind: 'room-help', roomTitle: start.roomTitle, open: second });
 		assert.deepEqual(await roomNextStep(store, id, state, { text: 'I don\'t know' }), { ...next, noAttempt: true });
