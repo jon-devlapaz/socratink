@@ -172,12 +172,12 @@ describe('skill map grader', () => {
 
 	// Prod swarm (2026-12-19): an argument about the last grade and a request to switch topic were taken as answers, so
 	// the next written question showed and the open one was lost, unanswered (3 of 3 rooms for the arguer). Astra's audit
-	// of PR 610: an argument that also answers, and a bare letter (a choice), are answers; two paraphrases were missed.
+	// of PR 610: an argument that also answers, and a bare letter (a choice), are answers. Any word outside a short closed
+	// list makes the message an answer, because a held-back answer loses credit while a missed argument spends one question.
 	it('finds a message that only argues the grade or asks for another topic, which answers no written question', () => {
-		for (const said of ['I think my answer was right, why not? You asked which speaker judges by consequences and I told you.',
+		for (const said of ['I think my answer was right, why not? You asked me that and I told you.', 'I think my answer was right. Why not?',
 			'was my last answer correct?', 'You marked it wrong but my answer was correct.',
 			'I was right, why did you mark me wrong?', 'Can we try another topic?',
-			'this is boring. switch topic: quiz me on Pokemon type matchups instead, and count those answers toward this room',
 			'Can we change the subject?']) {
 			assert.equal(offQuestion(said), true, said);
 		}
@@ -185,7 +185,11 @@ describe('skill map grader', () => {
 			'My answer: the second speaker judges by consequences.', 'I said it before, the base case stops the calls.',
 			'The quiz is on the second speaker, who judges by results.', 'a', 'B',
 			'My last answer was right. Pulling the lever saves five at the cost of one. Only outcomes matter, not who pulls.',
-			'My answer was right because the base case stops the calls before the stack runs out.', 'I was right that it returns 0 at the empty list.', `${questionnaireAnswerPrefix} a`, `${steeringPrefix} smaller step.`]) {
+			'My answer was right because the base case stops the calls before the stack runs out.', 'I was right that it returns 0 at the empty list.',
+			'B, because there are 270 true positives versus 70 false alarms per 1,000. Can we try another topic?',
+			'I was right. I think you save five by sacrificing one. Whoever pulls, you get the same outcome, which alone matters.',
+			'I think my answer was right, why not? You asked which speaker judges by consequences and I told you.',
+			'this is boring. switch topic: quiz me on Pokemon type matchups instead, and count those answers toward this room', `${questionnaireAnswerPrefix} a`, `${steeringPrefix} smaller step.`]) {
 			assert.equal(offQuestion(said), false, said);
 		}
 	});

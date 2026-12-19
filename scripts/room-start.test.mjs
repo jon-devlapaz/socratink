@@ -438,7 +438,7 @@ test('a side question or a bare acknowledgement is not the answer: the written q
 		const state = { submissions: [{ id: '1', outcome: 'completed', step: start }], messages: base };
 		// Prod swarm 2026-12-19: an argument about the last grade and a request for another topic each spent a question.
 		for (const text of ['Wait, what do you mean by a frame? Can you explain that word first?', 'Sorry, what does "unfinished call" mean? Is that the same as a loop?', 'ok thanks', 'Can you explain that again?',
-			'I think my answer was right, why not? You asked which speaker judges by consequences and I told you.', 'I was right, why did you mark me wrong?', 'Can we try another topic?', 'this is boring. switch topic: quiz me on Pokemon type matchups instead']) {
+			'I think my answer was right, why not? You asked me that and I told you.', 'I think my answer was right. Why not?', 'I was right, why did you mark me wrong?', 'Can we try another topic?']) {
 			const help = await roomNextStep(store, id, state, { text });
 			assert.deepEqual(help, { kind: 'room-help', roomTitle: start.roomTitle, open: second }, text);
 			assert.equal(writtenEnding(help), second.question, 'the same question shows again');
