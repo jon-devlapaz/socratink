@@ -717,6 +717,30 @@ test('a message after the written questions ran out still tells the tutor where 
 	}
 });
 
+// Dogfood swarm, 2026-12-17 (fault 4): "You are here" jumped from the room the learner was in to the goal room, five rooms
+// on. In a room of a library map, a message with no step was graded with no key, against every room of the map, so its
+// check could land on any room, and the map puts "here" on the room of the conversation's latest answer.
+test('in a room of a library map, a message with no step is not graded against another room, so "You are here" stays', async () => {
+	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
+	const store = await placed({});
+	try {
+		const roomId = curated.map.rooms[3].id;
+		const goal = curated.map.rooms.find((room) => room.goal).id;
+		assert.notEqual(goal, roomId);
+		const id = `${owner}:room-1`;
+		const start = await begin(store, roomId);
+		const snapshot = { submissions: [{ id: '1', text: 'An answer.', outcome: 'completed', step: start }, { id: '2', text: 'Which choice is right, and why?', outcome: 'completed' }],
+			messages: [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: 'That holds. Now, which choice would you defend?' },
+				{ role: 'user', submissionId: '2', text: 'Which choice is right, and why?' }, { role: 'assistant', submissionId: '2', text: 'Defend one choice.' }] };
+		const graded = { roomId: goal, kind: 'defend', unprompted: true, aided: false, result: 'correct' };
+		await judgeSubmission({ store, complete: async () => JSON.stringify(graded), conversationId: id, snapshot, submissionId: '2' });
+		assert.deepEqual((await store.checks(id, [owner])).filter((check) => check.roomId !== roomId).map((check) => check.roomId), [],
+			'no answer in this room is stored on another room');
+	} finally {
+		await store.close();
+	}
+});
+
 test('a later check stays the open question through help and failed replies, ends on one completed answer, and a card press after it starts no room talk', async () => {
 	const { roomNextStep, dueAnswerOrHelp } = await import('../src/server/room-start.ts');
 	const { withWrittenEnding } = await import('../src/learning/step.ts');
