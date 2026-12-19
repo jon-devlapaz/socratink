@@ -43,7 +43,7 @@ function Block({ block }: { block: MarkdownBlock }) {
 		case 'blockquote': return <blockquote><p>{inline(block.text)}</p></blockquote>;
 		case 'list': {
 			const List = block.ordered ? 'ol' : 'ul';
-			return <List>{block.items.map((item, index) => <li key={index}>{inline(item)}</li>)}</List>;
+			return <List start={block.start}>{block.items.map((item, index) => <li key={index}>{inline(item)}</li>)}</List>;
 		}
 		case 'table': return <Table className="markdown-table">
 			<TableHeader><TableRow>
@@ -82,7 +82,7 @@ function Inline({ node }: { node: InlineNode }): ReactNode {
 }
 
 function CodeBlock({ text, language }: { text: string; language: string }) {
-	const [copied, setCopied] = useState(false);
+	const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
 	const active = useRef(false);
 	const timer = useRef<number | undefined>(undefined);
 	useLayoutEffect(() => {
@@ -93,22 +93,24 @@ function CodeBlock({ text, language }: { text: string; language: string }) {
 		};
 	}, []);
 	async function copy() {
+		let outcome: 'copied' | 'failed' = 'copied';
 		try {
 			await navigator.clipboard.writeText(text);
 		} catch {
-			return;
+			// A refused write says so, so a learner who pastes nothing knows why (#316).
+			outcome = 'failed';
 		}
 		if (!active.current) return;
 		window.clearTimeout(timer.current);
-		setCopied(true);
-		timer.current = window.setTimeout(() => setCopied(false), 2000);
+		setCopied(outcome);
+		timer.current = window.setTimeout(() => setCopied('idle'), 2000);
 	}
 	return <div className="code-block">
 		<div className="code-block-head">
 			<span className="code-block-lang">{language || 'text'}</span>
 			<Button variant="ghost" size="sm" className="code-block-copy" type="button"
-				aria-label={copied ? 'Copied code' : 'Copy code'} onClick={copy}>
-				{copied ? 'Copied' : 'Copy'}
+				aria-label={copied === 'copied' ? 'Copied code' : copied === 'failed' ? 'Copy failed. Select the code to copy it by hand.' : 'Copy code'} onClick={copy}>
+				{copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy'}
 			</Button>
 		</div>
 		<pre><code>{text}</code></pre>
