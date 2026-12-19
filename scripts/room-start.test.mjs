@@ -729,9 +729,9 @@ test('in a room of a library map, a message with no step is not graded against a
 		assert.notEqual(goal, roomId);
 		const id = `${owner}:room-1`;
 		const start = await begin(store, roomId);
-		const snapshot = { submissions: [{ id: '1', text: 'An answer.', outcome: 'completed', step: start }, { id: '2', text: 'Which choice is right, and why?', outcome: 'completed' }],
+		const snapshot = { submissions: [{ id: '1', text: 'An answer.', outcome: 'completed', step: start }, { id: '2', text: 'The second choice, because it treats everyone the same.', outcome: 'completed' }],
 			messages: [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: 'That holds. Now, which choice would you defend?' },
-				{ role: 'user', submissionId: '2', text: 'Which choice is right, and why?' }, { role: 'assistant', submissionId: '2', text: 'Defend one choice.' }] };
+				{ role: 'user', submissionId: '2', text: 'The second choice, because it treats everyone the same.' }, { role: 'assistant', submissionId: '2', text: 'Defend one choice.' }] };
 		const graded = { roomId: goal, kind: 'defend', unprompted: true, aided: false, result: 'correct' };
 		await judgeSubmission({ store, complete: async () => JSON.stringify(graded), conversationId: id, snapshot, submissionId: '2' });
 		assert.deepEqual((await store.checks(id, [owner])).filter((check) => check.roomId !== roomId).map((check) => check.roomId), [],
