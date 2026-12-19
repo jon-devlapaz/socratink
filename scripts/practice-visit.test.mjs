@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { conversationOpening } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { learnerIdsFrom, withLearnerIds } from '../src/server/learner-ids.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 
@@ -219,4 +220,41 @@ test('Practice now never goes back into a visit whose answers count', async (t) 
 	assert.equal(await store.linkMode(practice, [owner]), 'practice');
 	histories.set(practice, { revision: 1, messages: [], submissions: [{ id: 'p1', text: said, outcome: 'completed', step: asked(q2, q3) }] });
 	assert.deepEqual(await link(`${owner}:again`), { resume: practice, opening: true }, 'an open practice visit is the one to go back to');
+});
+
+test('a later check already answered after sign-in is not stored again from a guest-era chat of the same learner', async () => {
+	// A learner drew this map as a guest, signed in, and passed the room's first later check in a signed-in visit. Then they
+	// reopened a room chat left open from their guest days and answered the same later check there (Fable audit of PR 626).
+	const guest = 'guest_77777777-7777-4777-8777-777777777777';
+	const user = 'user_88888888-8888-4888-8888-888888888888';
+	const guestHome = curatedHomeId(guest, 'recursion');
+	const store = createSqliteSkillMapStore(':memory:');
+	try {
+		await store.saveMap(guestHome, curated.map);
+		const signedIn = `${user}:check`;
+		await store.linkMap(signedIn, guestHome, roomId, day(1));
+		const held = curated.checks.get(roomId).at(-1);
+		const step = { kind: 'due-check', roomId, title: 'Call stack', question: held.prompt, keyIdeas: held.keyIdeas, later: 0 };
+		const answer = (id) => ({ revision: 1, submissions: [{ id, text: said, outcome: 'completed', step }], messages: [{ role: 'user', submissionId: id, text: said }] });
+		assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: signedIn, snapshot: answer('a'), submissionId: 'a', now: day(2) }), { grade: 'recorded' });
+		const old = `${guest}:old-room`;
+		await store.linkMap(old, guestHome, roomId, day(1, 8));
+		// After sign-in the guest id is the user's alias (app.ts reads every map row under both).
+		const both = withLearnerIds(store, async (id) => (id === guest || id === user ? [user, guest] : [id]));
+		const again = await judgeSubmission({ store: both, complete: grader({}), conversationId: old, snapshot: answer('b'), submissionId: 'b', now: day(2, 12) });
+		assert.equal(again.grade, 'skipped', 'one result for each later check, whichever of the learner\'s ids the chat carries');
+		assert.equal((await store.mapChecks(guestHome, [user, guest])).filter((check) => check.later === 0).length, 1);
+	} finally {
+		await store.close();
+	}
+});
+
+test('a learner\'s ids are the user and the guest ids they took over, and never another learner\'s', async () => {
+	const owners = { 'guest-1': 'user-a', 'guest-2': 'user-a', 'guest-3': 'user-b' };
+	const ids = learnerIdsFrom({ findAliasOwner: async (id) => owners[id],
+		findAliases: async (user) => Object.keys(owners).filter((guest) => owners[guest] === user) });
+	assert.deepEqual(await ids('guest-1'), ['user-a', 'guest-1', 'guest-2'], 'a guest id reaches its user and the user\'s other guest ids');
+	assert.deepEqual(await ids('user-a'), ['user-a', 'guest-1', 'guest-2']);
+	assert.deepEqual(await ids('guest-9'), ['guest-9'], 'a guest who never signed in is only themselves');
+	assert.equal((await ids('user-b')).includes('guest-1'), false);
 });

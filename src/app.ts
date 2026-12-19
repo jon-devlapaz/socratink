@@ -18,13 +18,16 @@ import { completeWith, converseWith } from './server/skill-map-judge.ts';
 import { mountSkillMapRoute } from './server/skill-map-route.ts';
 import { createSkillMapStore } from './server/skill-map-store.ts';
 import { getTraceStore } from './server/trace-store.ts';
+import { learnerIdsFrom, withLearnerIds } from './server/learner-ids.ts';
 
 const target = resolveDatabaseTarget(process.env);
 const inference = appInference(process.env);
 // Skill maps and the course map library are always on (Jon, 2026-12-08: no more switches for them). Each judged turn
 // costs extra model calls (#290 slice 2). Home lists the curated maps and code asks their placement questions
 // (placement-route.ts); a typed first message that names one starts on its map.
-const skillMap = createSkillMapStore(target);
+// Map reads cover every id of the learner (a guest id and the user who took it over at sign-in), whichever the chat carries.
+const skillMap = withLearnerIds(createSkillMapStore(target), learnerIdsFrom({
+	findAliases: (user) => getAuthDb().findAliases(user), findAliasOwner: (guest) => getAuthDb().findAliasOwner(guest) }));
 // Every model call and judging outcome goes to socratink_events (trace-store.ts), so each learner's session can be read back whole.
 const trace = getTraceStore();
 const roomLab = createRoomLabStore(target);
