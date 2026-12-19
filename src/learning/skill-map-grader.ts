@@ -91,6 +91,8 @@ const topicWords = new Set(['can', 'could', 'would', 'we', 'i', 'id', 'like', 'w
  * part of the grade phrase). */
 export function offQuestion(answer: string): boolean {
 	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix)) return false;
+	// A symbol may be the answer ("[]", "0", "n-1"), and normalizing would erase it.
+	if (/[^\p{L}\s'’".,?!:;-]/u.test(answer)) return false;
 	const words = normalized(answer);
 	if (!aboutGrade.test(words) && !otherTopic.test(words)) return false;
 	const arguesGrade = aboutGrade.test(words);
