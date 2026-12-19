@@ -70,17 +70,32 @@ export function asksOwnQuestion(answer: string): boolean {
 	return words.split(' ').length <= 40 && interrogative.test(words) && !attempt.test(words) && !hedgedAnswer.test(words);
 }
 
-const aboutGrade = /\b(?:my (?:last |previous |earlier |first )?answer (?:was|is) (?:right|correct|fine|ok|wrong)|(?:was|is) my (?:last |previous |earlier )?answer (?:right|correct|wrong)|you (?:marked|graded) (?:it|that|me|mine|my))\b/u;
-const otherTopic = /\b(?:(?:switch|change) (?:the )?(?:topic|subject)|quiz me on|talk about something else|(?:a )?different topic)\b/u;
+const aboutGrade = /\b(?:(?:my (?:last |previous |earlier |first )?answer|i) (?:was|is) (?:right|correct|fine|ok|wrong)|(?:was|is) my (?:last |previous |earlier )?answer (?:right|correct|wrong)|you (?:marked|graded) (?:it|that|me|mine|my)|(?:why|how come) (?:did|do) you (?:mark|grade|say)|mark(?:ed)? (?:me|it|that|mine) (?:wrong|incorrect))\b/gu;
+const otherTopic = /\b(?:(?:switch|change) (?:the )?(?:topic|subject)|quiz me on|talk about something else|(?:a )?(?:different|another|new) (?:topic|subject))\b/u;
+const gradeFiller = new Set(['i', 'think', 'thought', 'pretty', 'sure', 'really', 'actually', 'but', 'so', 'though', 'why', 'not', 'how', 'come',
+	'wrong', 'right', 'correct', 'it', 'that', 'me', 'was', 'is', 'am', 'no', 'yes', 'hey', 'wait', 'ok', 'okay', 'then', 'the', 'my', 'answer']);
+const speaker = /\b(?:i|me|my|you|your)\b/u;
 
-/** A message that answers no written question though it may hold words of an answer: it argues about the last grade,
- * asks for another topic, or is a single letter. Taken as an answer, it spent the open question and the next one
- * showed (prod swarm, 2026-12-19: 3 of 3 rooms for a learner who argued a grade). */
+/** A sentence that only argues: it names the last grade with at most a few words besides, or is a short line about who
+ * said what ("You asked me that and I told you"). A sentence that carries an answer of its own is not. */
+function argues(sentence: string): boolean {
+	const left = sentence.replace(aboutGrade, ' ').trim().split(/\s+/u).filter(Boolean);
+	if (left.length < sentence.split(' ').length) return left.every((word) => gradeFiller.has(word));
+	return sentence.split(' ').length <= 12 && speaker.test(sentence) && !attempt.test(sentence.replace(/\bi think\b/gu, ''));
+}
+
+/** A message that answers no written question: it only argues about the last grade, or asks for another topic. Taken
+ * as an answer, it spent the open question and the next one showed (prod swarm, 2026-12-19: 3 of 3 rooms for a
+ * learner who argued a grade). A grade argument that also answers ("My last answer was right. Pulling the lever
+ * saves five...") is an answer, and so is a bare letter, which may be a choice (Astra's audit of PR 610). */
 export function offQuestion(answer: string): boolean {
 	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix)) return false;
 	const words = normalized(answer);
-	if (/^\p{L}$/u.test(words)) return true;
-	return words.split(' ').length <= 40 && (aboutGrade.test(words) || otherTopic.test(words));
+	if (words.split(' ').length > 40) return false;
+	if (otherTopic.test(words)) return true;
+	if (!new RegExp(aboutGrade.source, 'u').test(words)) return false;
+	const sentences = answer.split(/[.!?;\n]+/u).map(normalized).filter(Boolean);
+	return sentences.every(argues);
 }
 
 function normalized(text: string): string {
