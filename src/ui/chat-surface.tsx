@@ -465,6 +465,7 @@ export function mountChatSurface(options: Readonly<{
 			: replacesAttempt && previous.text === text ? previous.cardAnswer : undefined;
 		const learnerTurn = displayedLearnerTurn(text, before.at(-1)?.questionnaire, cardHelp, cardAnswer);
 		liveReply = createLiveReply(text, cardHelp?.kind);
+		if (submittedDraft !== undefined) draft.sending(submittedDraft);
 		const result = requests.start(text, {
 			cardHelp,
 			cardAnswer,
@@ -472,6 +473,7 @@ export function mountChatSurface(options: Readonly<{
 			...(!before.some((turn) => turn.role !== 'You') && typeof opening === 'object' && opening.question ? { shown: opening.question } : {}),
 			onAdmitted() {
 				if (!keepsQuestionDraft(learnerTurn, before.at(-1)?.questionnaire)) cardDraft.discard(questionsWithDrafts(before).current);
+				if (submittedDraft !== undefined) draft.taken();
 				if (submittedDraft === undefined || input.value !== submittedDraft) return;
 				input.value = '';
 				draft.clear();
@@ -537,6 +539,8 @@ export function mountChatSurface(options: Readonly<{
 		requestState = state;
 		// The room's question changed while this page was open: show the one that an answer now goes to.
 		if (state.kind === 'terminal' && state.code === 'opening_changed') { openingRefused = true; void loadOpening(); }
+		// A refused send was never taken, so a reload keeps its words in the composer.
+		if (state.kind === 'terminal' && state.outcome === 'not-admitted') draft.taken();
 		if (state.kind === 'completed' || (state.kind === 'terminal' && state.outcome !== 'not-admitted')) {
 			announceChatTurnSettled(conversation.id);
 		}

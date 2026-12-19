@@ -58,7 +58,10 @@ test('after a reload, words the conversation shows as sent are not put back in t
 	await page.goto(origin);
 	await page.getByText(sent).waitFor();
 	// The tab saved the words as they were typed, and the reload came before the send was taken.
-	await page.evaluate(([id, text]) => sessionStorage.setItem(`socratink-chat-draft:${id}`, text), [seen.id, sent]);
+	await page.evaluate(([id, text]) => {
+		sessionStorage.setItem(`socratink-chat-draft:${id}`, text);
+		sessionStorage.setItem(`socratink-chat-sending:${id}`, text);
+	}, [seen.id, sent]);
 	await page.reload();
 	await page.getByText(sent).first().waitFor();
 	await page.waitForTimeout(300);
@@ -75,4 +78,16 @@ test('after a reload, a draft that differs from what was sent stays in the compo
 	await page.getByText(sent).first().waitFor();
 	await page.waitForTimeout(300);
 	assert.equal(await page.locator('#message').inputValue(), 'half a thought');
+});
+
+test('after a reload, a draft that repeats an earlier message the server took stays in the composer', async (t) => {
+	const { page, origin, seen } = await open(t);
+	await page.goto(origin);
+	await page.getByText(sent).waitFor();
+	// The same short answer typed again for the next question, not sent yet: nothing is in flight.
+	await page.evaluate(([id, text]) => sessionStorage.setItem(`socratink-chat-draft:${id}`, text), [seen.id, sent]);
+	await page.reload();
+	await page.getByText(sent).first().waitFor();
+	await page.waitForTimeout(300);
+	assert.equal(await page.locator('#message').inputValue(), sent);
 });

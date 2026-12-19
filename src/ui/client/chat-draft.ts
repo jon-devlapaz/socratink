@@ -160,16 +160,38 @@ export function practiceStart(conversationId: string): { roomTitle: string; canD
 
 export function mountChatDraft(input: HTMLTextAreaElement, conversationId: string) {
 	const draft = openTabDraft(`socratink-chat-draft:${conversationId}`);
+	const sendingKey = `socratink-chat-sending:${conversationId}`;
+	let restoredSending: string | null = null;
+	try {
+		restoredSending = draft.restored !== undefined ? sessionStorage.getItem(sendingKey) : null;
+		sessionStorage.removeItem(sendingKey);
+	} catch {
+	}
+	function sending(text: string | undefined) {
+		try {
+			if (text) sessionStorage.setItem(sendingKey, text);
+			else sessionStorage.removeItem(sendingKey);
+		} catch {
+		}
+	}
 	if (draft.restored !== undefined) input.value = draft.restored;
 	input.addEventListener('input', () => draft.save(input.value));
 	return {
-		clear: () => draft.save(''),
-		/** After a reload, the restored draft is dropped if it is the learner's last message, already sent: the reload
-		 * came before the send was taken, so the draft was never cleared (swarm, 2026-12-19). */
+		clear: () => { draft.save(''); sending(undefined); },
+		/** The composer's words are on their way; until the server takes them, a reload must know (dropIfSent). */
+		sending: (text: string) => sending(text),
+		/** The server took the send, so the saved words are no longer in flight. */
+		taken: () => sending(undefined),
+		/** After a reload that came while the composer's words were in flight, before the server's answer reached the
+		 * tab, the restored draft is dropped once the conversation shows those words as sent (swarm, 2026-12-19). A
+		 * draft that only repeats an earlier, taken message stays. */
 		dropIfSent(lastSent: string | undefined) {
 			const restored = draft.restored;
+			const inFlight = restoredSending;
 			draft.restored = undefined;
-			if (!restored || lastSent === undefined || input.value !== restored || restored.trim() !== lastSent.trim()) return;
+			restoredSending = null;
+			if (!restored || inFlight === null || lastSent === undefined || input.value !== restored) return;
+			if (inFlight.trim() !== restored.trim() || restored.trim() !== lastSent.trim()) return;
 			input.value = '';
 			draft.save('');
 		},
