@@ -10,7 +10,7 @@ import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
-import { withWrittenEnding, writtenEnding } from '../../learning/step.ts';
+import { seeItRetryBody, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import type { CommittedStorage } from './storage.ts';
@@ -139,6 +139,8 @@ function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<s
 	onHidden?: () => void): boolean {
 	for (const message of entry.model ?? []) {
 		if (message.role === 'user' && asksForNoText(messageText(message))) silenced = true;
+		// A See it reply sent back for saying too little: the explanation written next replaces its words (step.ts owesSeeItWords).
+		if ((message.role === 'user' || message.role === 'toolResult') && messageText(message) === seeItRetryBody) assistant.text = '';
 		if (message.role === 'assistant') {
 			// Each attempt replaces the previous candidate. Only the final question can be shown.
 			if (tryOnceMore && !silenced) {

@@ -65,6 +65,13 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						if (shown) result = { ...result, output: [{ type: 'text', text: shown.text }],
 							details: { ...(result.details as object), questionnaire: [shown.card] } };
 					}
+					// A short See it reply that ends on a card is sent back too: the card's error result carries the note.
+					const step = input?.step;
+					const owesFloor = !corrections(earlier).length && !seeItRetried(earlier) && owesSeeItWords(step, replySoFar(entries));
+					if (owesFloor && call.name === 'present_question' && !result.isError) {
+						logSeeItFloor({ phase: 'sent_back', words: wordCount(replySoFar(entries)) });
+						return { isError: true, output: [{ type: 'text', text: seeItRetryBody }], control: { terminate: false } };
+					}
 					const assistant = entries[assistantIndex];
 					const calls = assistant?.model?.flatMap((message) =>
 						message.role === 'assistant' ? message.content.filter((block) => block.type === 'toolCall') : []) ?? [];
@@ -78,7 +85,8 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					// Pi requires every call of a mixed tool round to request termination, including a reveal beside it.
 					const correctedReveal = calls.every((round) => round.name === revealToolName)
 						&& corrections(earlier).some((body) => revealBodies.includes(body));
-					const terminate = hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal;
+					const terminate = !owesFloor && (hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal);
+					if (terminate) logResent(entries, step);
 					const help = input?.cardHelp && hasQuestion && call.name === 'present_question' && !result.isError
 						&& !revealed(earlier) && !calls.some((round) => round.name === revealToolName)
 						? cardHelpReveal(input.cardHelp.kind, input.cardHelp.target) : undefined;
@@ -117,6 +125,13 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					}
 					const messages = entries.flatMap((entry) => entry.model ?? []);
 					const alreadyRetried = corrections(entries).length > 0;
+					// After See it the reply must explain. This check comes first: a short reply that says "The answer is"
+					// would otherwise draw the mark-only correction and end on it (Astra's audit of PR 602).
+					const step = inputData(entries[0])?.step;
+					if (!alreadyRetried && owesSeeItWords(step, replySoFar(entries, answer))) {
+						logSeeItFloor({ phase: 'sent_back', words: wordCount(replySoFar(entries, answer)) });
+						return { continue: seeItRetryBody };
+					}
 					const question = presentQuestionRetryReason({
 						toolCalls: messages.flatMap((message) => message.role === 'toolResult'
 							? [{ tool: message.toolName, isError: message.isError }] : []),
@@ -129,13 +144,8 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						cardHelp: inputData(entries[0])?.cardHelp?.kind,
 					});
 					if (reveal) return { continue: markRevealRetryBodies[reveal] };
-					// The whole reply of this turn so far: the words before a mark count, and a round's text counts once.
-					const said = [...new Set([...messages.flatMap((message) => message.role === 'assistant' ? [messageText(message)] : []), messageText(answer)])].join(' ');
-					const step = inputData(entries[0])?.step;
-					if (corrections(entries).includes(seeItRetryBody)) logSeeItFloor({ phase: 'resent', words: wordCount(messageText(answer)), short: owesSeeItWords(step, messageText(answer)) });
-					if (alreadyRetried || !owesSeeItWords(step, said)) return undefined;
-					logSeeItFloor({ phase: 'sent_back', words: wordCount(said) });
-					return { continue: seeItRetryBody };
+					logResent(entries, step, answer);
+					return undefined;
 				},
 			}),
 		],
@@ -145,6 +155,29 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 
 function inputData(entry?: EntryRecord): InputData | undefined {
 	return entry?.kind === inputKind ? entry.data as InputData : undefined;
+}
+
+/** The text the tutor has written this turn, the answer still arriving included; a round's text counts once. */
+function replySoFar(entries: readonly EntryRecord[], answer?: Message, after = -1): string {
+	const texts = entries.slice(after + 1).flatMap((entry) => (entry.model ?? []).flatMap((message) => message.role === 'assistant' ? [messageText(message)] : []));
+	return [...new Set([...texts, ...(answer ? [messageText(answer)] : [])])].join(' ');
+}
+
+/** Where the See it note was sent back, as a message or as a card's error result. */
+function seeItRetryAt(entries: readonly EntryRecord[]): number {
+	return entries.findIndex((entry) => entry.model?.some((message) => (message.role === 'user' || message.role === 'toolResult') && messageText(message) === seeItRetryBody));
+}
+
+function seeItRetried(entries: readonly EntryRecord[]): boolean {
+	return seeItRetryAt(entries) >= 0;
+}
+
+/** One line for the reply written after the See it note, when it finishes: its words across every round since the note. */
+function logResent(entries: readonly EntryRecord[], step: InputData['step'], answer?: Message) {
+	const at = seeItRetryAt(entries);
+	if (at < 0) return;
+	const said = replySoFar(entries, answer, at);
+	logSeeItFloor({ phase: 'resent', words: wordCount(said), short: owesSeeItWords(step, said) });
 }
 
 function isTryOnceMore(entries: readonly EntryRecord[]): boolean {
