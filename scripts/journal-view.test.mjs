@@ -111,6 +111,22 @@ test('a room is due once its next check has come', () => {
 	assert.equal(room(journal(checks, said(1), start + 25 * hour), 'base-case').due, true);
 });
 
+test('a due room holds back its earlier words, growth pair and share until the fresh attempt (ALPHA step 4, PEDAGOGY rule 6)', () => {
+	// Cleared on their own, 26 hours apart, so the room has a growth pair and words to share before its next check comes.
+	const checks = checksFor([{ result: 'correct' }, { result: 'correct', hours: 26 }]);
+	const before = room(journal(checks, said(2), start + 27 * hour), 'base-case');
+	assert.equal(before.due, false);
+	assert.equal(before.entries.length, 2);
+	assert.ok(before.growth, 'the pair shows while no check is due');
+	const due = room(journal(checks, said(2), start + 26 * hour + 400 * 24 * hour), 'base-case');
+	assert.equal(due.due, true);
+	assert.deepEqual(due.entries, [], 'no earlier answer reaches the page while the check is due');
+	assert.equal(due.growth, undefined);
+	assert.equal(due.share, undefined);
+	assert.equal(due.held, 2, 'the page can say how many answers wait for after the attempt');
+	assert.equal(JSON.stringify(due).includes('answer'), false, 'none of the earlier words is sent at all');
+});
+
 test('practice turns from a linked conversation join on their prefixed ids', () => {
 	const checks = checksFor([{ submission: 'conv-b/s4', result: 'correct' }]);
 	const view = journal(checks, [{ submissionId: 's4', words: 'home turn' }, { submissionId: 'conv-b/s4', words: 'practice turn' }]);
@@ -195,6 +211,38 @@ test('GET :id/journal reads the words of the map\'s own and linked conversations
 	const off = new Hono();
 	mountJournalRoute(off, undefined, engine);
 	assert.deepEqual(await (await off.request(`/${encodeURIComponent(home)}/journal`)).json(), { journal: null, off: true });
+});
+
+test('GET :id/journal holds back the words of a due room\'s linked visits too, which no check placed in the room (Astra, PR 625)', async () => {
+	const owner = 'guest_22222222-2222-4222-8222-222222222222';
+	const home = `${owner}:home`;
+	const practice = `${owner}:practice`;
+	const other = `${owner}:other-room`;
+	const words = (said) => ({ revision: 1, submissions: said.map((text, index) => ({ id: String(index + 1), text, outcome: 'completed' })),
+		messages: said.flatMap((text, index) => [{ role: 'user', submissionId: String(index + 1), text }, { role: 'assistant', submissionId: String(index + 1), text: `asks ${index + 1}` }]) });
+	const logs = { [home]: words(['Teach me recursion', 'It stops at zero']), [practice]: words(['PRACTICE ANSWER stops when n is 0']), [other]: words(['The stack keeps each call']) };
+	const engine = { snapshot: async (id) => logs[id] ?? { revision: 0, submissions: [], messages: [] } };
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	// Base case was answered at the start; a day and more later its next check has come.
+	mountJournalRoute(app, store, engine, () => start + 400 * 24 * hour);
+	try {
+		await store.saveMap(home, map);
+		const [stops] = checksFor([{ submission: '2', result: 'correct' }]);
+		await store.recordCheck(home, stops);
+		// Practice stores no check, so its words are unjudged; so are the words of a visit to a room with nothing due.
+		await store.linkMap(practice, home, 'base-case', new Date(start + hour), 'practice');
+		await store.linkMap(other, home, 'call-stack', new Date(start + 2 * hour), 'practice');
+		const response = await app.request(`/${encodeURIComponent(home)}/journal`);
+		const body = await response.text();
+		const { journal } = JSON.parse(body);
+		assert.equal(journal.rooms.find((each) => each.id === 'base-case').due, true);
+		assert.equal(body.includes('PRACTICE ANSWER'), false, 'a practice answer in the due room is not sent anywhere in the journal');
+		assert.equal(body.includes('It stops at zero'), false);
+		assert.deepEqual(journal.other.map((entry) => entry.words), ['Teach me recursion', 'The stack keeps each call'], 'words of other rooms stay');
+	} finally {
+		await store.close();
+	}
 });
 
 test('a cleared room offers its latest own answer to share, and an uncleared room offers none', () => {
