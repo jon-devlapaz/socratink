@@ -131,11 +131,16 @@ export function parseGrade(reply: string): unknown {
 	if (start < 0 || end < start) return undefined;
 	const object = reply.slice(start, end + 1);
 	try { return JSON.parse(object); } catch { /* try the escaped reading below */ }
-	try { return JSON.parse(escapeInnerQuotes(object)); } catch { return undefined; }
+	const repaired = escapeInnerQuotes(object);
+	// Quoted words that themselves read as a field ("result":"solid") must not become part of the grade: lose it instead.
+	const keys = [...repaired.matchAll(/(?<!\\)"((?:[^"\\]|\\.)*)"\s*:/gu)].map((match) => match[1]);
+	// A skip names no grade to repair, so only a reply that parsed as written can skip.
+	if (new Set(keys).size !== keys.length || keys.includes('skip')) return undefined;
+	try { return JSON.parse(repaired); } catch { return undefined; }
 }
 
 /** Escapes a quote mark inside a JSON string when what follows it cannot end the string (a comma, colon, brace or
- * bracket). Valid JSON never reaches this. */
+ * bracket). Valid JSON never reaches this, and a note with a quote mark before a comma is still lost. */
 function escapeInnerQuotes(text: string): string {
 	let out = '';
 	let inString = false;
