@@ -8,6 +8,7 @@ import { messageRoute } from './provider.ts';
 import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
+import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
 import { withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
@@ -70,20 +71,25 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 }
 
 /** Socratink shows the written question under a room reply, and the tutor is told to ask none. A question card it adds
- * anyway would take the question sentence and leave the rest in the text (prod practice walk, 2026-12-19), so it is
- * dropped and its question put back in the text. A card from a hint press is Socratink's own and stays. */
+ * anyway would take a sentence of that question and leave the rest in the text (prod practice walk, 2026-12-19), or
+ * ask a second question. So the card goes, with the call that made it; a card question that is part of the written
+ * question goes back after the text, so the split copy reads as one copy, which withWrittenEnding then drops. A card
+ * from a hint press is Socratink's own and stays, as does a quiz card. */
 export function withoutCardBesideWrittenQuestion(snapshot: Snapshot, hintCards: ReadonlyMap<string, unknown>) {
 	for (const submission of snapshot.submissions) {
-		if (submission.outcome !== 'completed' || hintCards.has(submission.id) || !writtenEnding(submission.step)) continue;
+		const ending = submission.outcome === 'completed' && !hintCards.has(submission.id) ? writtenEnding(submission.step) : undefined;
+		if (!ending) continue;
 		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
 		const card = reply && questionnaireFromReplyData(reply.data);
 		if (!reply?.data || card?.kind !== 'question') continue;
-		// The card's question goes back after the text it followed, so a copy of the written question split across
-		// the two reads as one copy, which withWrittenEnding then drops.
-		reply.text = [reply.text.trimEnd(), ...card.items.map((item) => item.prompt)].filter(Boolean).join(' ');
+		const partOfEnding = card.items.map((item) => item.prompt).filter((prompt) => squeezed(ending).includes(squeezed(prompt)));
+		reply.text = [reply.text.trimEnd(), ...partOfEnding].filter(Boolean).join('\n\n');
 		delete reply.data.questionnaire;
+		reply.tools = reply.tools?.filter((tool) => tool.name !== presentQuestionToolName);
 	}
 }
+
+const squeezed = (text: string) => text.replace(/\s+/gu, ' ').trim().toLowerCase();
 
 /** A completed reply to the card's Hint or I don't know gave assistance, so it
  * carries that help label even when the tutor never marked it (#65). */
