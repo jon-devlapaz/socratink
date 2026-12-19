@@ -9,6 +9,7 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
+import { owesSeeItWords, seeItRetryBody } from '../../learning/step.ts';
 import { revealToolName } from '../../reveal.ts';
 import { executeLearningTool as executeTool, learningToolDefinitions as toolDefinitions } from '../../learning/tools.ts';
 import { repeatedCardToolResult } from './card-hint.ts';
@@ -16,7 +17,7 @@ import { createCardHelpContext } from './card-help-context.ts';
 import { hintCardSource, inputKind, type InputData, type ProductMessage, type Snapshot } from './contract.ts';
 import { tryOnceMoreRule } from './reveal-consent.ts';
 
-const retryBodies: readonly string[] = Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies });
+const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies }), seeItRetryBody];
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
 const revealBodies: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked];
 
@@ -126,7 +127,10 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						revealed: revealed(entries), learnerText: learnerText(entries), assistantText: messageText(answer), alreadyRetried,
 						cardHelp: inputData(entries[0])?.cardHelp?.kind,
 					});
-					return reveal ? { continue: markRevealRetryBodies[reveal] } : undefined;
+					if (reveal) return { continue: markRevealRetryBodies[reveal] };
+					// The whole reply of this turn so far: the words before a mark count, and a round's text counts once.
+					const said = [...new Set([...messages.flatMap((message) => message.role === 'assistant' ? [messageText(message)] : []), messageText(answer)])].join(' ');
+					return !alreadyRetried && owesSeeItWords(inputData(entries[0])?.step, said) ? { continue: seeItRetryBody } : undefined;
 				},
 			}),
 		],

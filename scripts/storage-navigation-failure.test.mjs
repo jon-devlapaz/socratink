@@ -96,6 +96,9 @@ async function run(t, mode, action) {
 			await page.locator('#history-dialog').waitFor({ state: 'detached' });
 			assert.equal(reloads, 0, 'current entry only closes History');
 			assert.equal(await page.locator('#message').inputValue(), draft);
+			// The menu closes with the History dialog. A press on its trigger while it is still closing shuts it instead,
+			// and the History key never shows (CI run 50420932863, under load).
+			await page.locator('#history-trigger').waitFor({ state: 'hidden' });
 			await page.locator('#menu-trigger').click();
 			await page.locator('#history-trigger').click();
 			await page.getByRole('button', { name: /Why is Mars red\?/ }).click();
