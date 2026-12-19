@@ -3,7 +3,7 @@ export type MarkdownBlock =
 	| { type: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; text: string }
 	| { type: 'code'; language: string; text: string }
 	| { type: 'blockquote'; text: string }
-	| { type: 'list'; ordered: boolean; items: string[] }
+	| { type: 'list'; ordered: boolean; start?: number; items: string[] }
 	| { type: 'table'; header: string[]; rows: string[][] }
 	| { type: 'hr' };
 
@@ -302,6 +302,8 @@ function readList(
 	const first = listPattern.exec(lines[start] ?? '');
 	if (!first) return undefined;
 	const ordered = /^\d/.test(first[2] ?? '');
+	// An exercise that goes on after a paragraph or in a later turn keeps its step numbers (#311).
+	const startNumber = ordered ? Number.parseInt(first[2] ?? '1', 10) : 1;
 	const items: string[] = [first[3] ?? ''];
 	let index = start + 1;
 	while (index < lines.length) {
@@ -326,6 +328,7 @@ function readList(
 		block: {
 			type: 'list',
 			ordered,
+			...(startNumber !== 1 ? { start: startNumber } : {}),
 			items,
 		},
 		next: index,
@@ -368,7 +371,8 @@ export function parseInline(source: string, flags: InlineFlags = { strong: true,
 
 	while (index < source.length) {
 		const current = source[index];
-		if (current === '\\' && index + 1 < source.length) {
+		// Only punctuation can be escaped, so set difference A\B keeps its backslash (#308).
+		if (current === '\\' && index + 1 < source.length && asciiPunctuation.test(source[index + 1] ?? '')) {
 			flush(index);
 			nodes.push({ type: 'text', value: source[index + 1] ?? '' });
 			index += 2;
@@ -475,8 +479,15 @@ function inlineNodePlain(node: InlineNode): string {
 	}
 }
 
+const asciiPunctuation = /^[!-/:-@[-`{-~]$/;
+
 function canOpenEmphasis(source: string, index: number, marker: string): boolean {
 	if (source[index + 1] === marker) return false;
+	// A marker with a space after it opens nothing, and * between two digits is multiplication:
+	// "2 * 3 * 4" and "2*3*4" stay the calculation the tutor wrote (#308).
+	const next = source[index + 1];
+	if (next === undefined || /\s/.test(next)) return false;
+	if (marker === '*' && /\d/.test(source[index - 1] ?? '') && /\d/.test(next)) return false;
 	if (marker === '_') {
 		const previous = source[index - 1];
 		if (previous && /[A-Za-z0-9]/.test(previous)) return false;
