@@ -99,6 +99,19 @@ function answered(step: Extract<Step, { kind: 'room-start' | 'room-next' }>): Fi
 	return step.kind === 'room-next' ? step.open : { question: step.question, keyIdeas: step.keyIdeas };
 }
 
+/** Sent back to a tutor whose reply to a press of See it explained nothing. */
+export const seeItRetryBody = 'The learner cannot see any earlier reply of yours: Socratink kept it back. Write the explanation in this reply now. '
+	+ 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. Do not point to an earlier message, and do not mention this note.';
+
+/** After a press of See it the reply must hold the explanation. In runs 50395792518 and 50408118848 the tutor wrote only
+ * "I've written out the full explanation above", about the reply the learner never saw. A sentence on the miss and a
+ * few on the idea take far more than 40 words, and a pointer to another message takes far fewer. */
+export function owesSeeItWords(step: Step | undefined, replyText: string): boolean {
+	return step?.kind === 'room-next' && step.seeIt === true && wordCount(replyText) < 40;
+}
+
+export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}]+/gu) ?? []).length;
+
 /** The last room step, when its reply was kept behind a See it card: the learner saw none of it (run 49613693899). */
 export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-start' | 'room-next' }> | undefined {
 	const last = state.submissions.findLast(({ step }) => step?.kind === 'room-start' || step?.kind === 'room-next');

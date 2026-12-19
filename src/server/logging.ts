@@ -40,6 +40,12 @@ export function logPlacement(conversationId: string, detail: { map: string; room
 	console.log(JSON.stringify({ event: 'socratink_placement', session: sessionHash(conversationId), ...detail }));
 }
 
+/** One line each time the See it floor sends a reply back (step.ts owesSeeItWords), and one for the reply written in its
+ * place: word counts only, so prod shows how often it fires and whether the resent reply still says too little. */
+export function logSeeItFloor(detail: { phase: 'sent_back'; words: number } | { phase: 'resent'; words: number; short: boolean }): void {
+	console.log(JSON.stringify({ event: 'socratink_see_it_floor', ...detail }));
+}
+
 export function logTurn(turn: TurnRecord): void {
 	const error = turnErrors[turn.status];
 	console.log(JSON.stringify({ event: 'socratink_turn', route: appConfig.chatAgentPath,

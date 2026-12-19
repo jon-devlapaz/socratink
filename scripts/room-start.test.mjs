@@ -773,6 +773,51 @@ test('a later check stays the open question through help and failed replies, end
 	assert.equal(withWrittenEnding('Which part?', goal), 'Which part?');
 });
 
+// Runs 50395792518 and 50408118848: after a press of See it the tutor marked its reveal and wrote only "I've written out
+// the full explanation above." The reply it pointed to was the one Socratink kept back, so the learner got no
+// explanation at all (2 of about 50 presses). The step note already says the learner has not seen it. Code now checks
+// the reply: one that is too short to explain anything is sent back once.
+test('after See it, a reply that only points to the kept reply is sent back for the explanation', async () => {
+	const { fixture, chunk, finish, finishTool, until } = await import('./durable-engine-fixture.mjs');
+	const { openEngine } = await import('../src/server/durable/engine.ts');
+	const { formatQuestionnaireAnswers, parseQuestionnaireDefinition } = await import('../src/questionnaire.ts');
+	await fixture(async ({ requests, responses, options }) => {
+		const store = await placed({});
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+		// Each time the floor fires it logs one line, and one for the reply sent in its place, so prod shows whether those are any good.
+		const lines = [];
+		const log = console.log;
+		console.log = (line, ...rest) => { if (String(line).includes('socratink_see_it_floor')) lines.push(JSON.parse(line)); else log(line, ...rest); };
+		const tutorAt = (count) => until(async () => requests.flatMap((messages, index) =>
+			messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]), (found) => found.length >= count)
+			.then((found) => found[count - 1]);
+		try {
+			const id = `${owner}:room-see-it`;
+			await store.linkMap(id, home, curated.map.rooms[3].id);
+			await engine.submit(id, 'A wrong answer.');
+			const first = await tutorAt(1);
+			chunk(responses[first], { content: 'Not quite. The answer is the rest of the list.' });
+			finishTool(responses[first], 'mark_reveal', { kind: 'full_answer' });
+			finish(responses[await tutorAt(2)], '');
+			const kept = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome === 'completed');
+			const card = parseQuestionnaireDefinition(kept.messages.at(-1).data?.questionnaire?.at(-1));
+			assert.equal(card?.kind, 'reveal-consent', 'the reply is kept behind the See it card');
+			await engine.submit(id, formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['see-it'] }]));
+			finishTool(responses[await tutorAt(3)], 'mark_reveal', { kind: 'full_answer' });
+			finish(responses[await tutorAt(4)], "I've explained the base case above.");
+			const again = await tutorAt(5);
+			assert.match(JSON.stringify(requests[again].at(-1)), /cannot see/, 'the tutor is told the learner cannot see the earlier reply');
+			const explanation = 'Your answer named the whole list, so nothing got smaller. Set the first item aside and count the rest of the list, which is a shorter list of the same kind. Then add one for the item you set aside. An empty list counts as zero, and that is where it stops.';
+			finish(responses[again], explanation);
+			const settled = await until(() => engine.snapshot(id), (value) => value.submissions[1]?.outcome === 'completed');
+			assert.ok(settled.messages.at(-1).text.includes(explanation), 'the learner gets the explanation');
+			assert.equal((await tutorAt(5)), again, 'sent back once only');
+			assert.deepEqual(lines, [{ event: 'socratink_see_it_floor', phase: 'sent_back', words: 7 },
+				{ event: 'socratink_see_it_floor', phase: 'resent', words: 52, short: false }]);
+		} finally { console.log = log; await engine.close(); await store.close(); }
+	});
+});
+
 // Prod practice walk (2026-12-19 00:38Z): Socratink shows the next written question under the reply, and the tutor is
 // told to ask no question. It asked one anyway, on a card. The card took the question sentence and the scenario stayed
 // in the reply's text, so the written question showed split in two. Code owns the written question: a card beside it
