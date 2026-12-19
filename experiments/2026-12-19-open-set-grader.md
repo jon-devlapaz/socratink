@@ -1,6 +1,6 @@
 # Open-set keys: does the grader credit a fair other pair?
 
-Date: 2026-12-19 | Owner: map quality thread | Status: planned (free part built; paid run waits on a workflow step)
+Date: 2026-12-19 | Owner: map quality thread | Status: done (run 50444762373, 2026-12-19)
 
 ## Question
 When a written question asks for "two" things from an open set and the key names one pair, does the production grader give full credit to a fair, complete answer that names a different valid pair?
@@ -43,9 +43,10 @@ None yet. This is the first run.
 `node evals/map-quality/open-set-grader.ts --live`, only through the tutor-eval workflow. The workflow has no step for it, and adding one edits `.github/workflows/tutor-eval.yml`, which needs Jon's yes.
 
 ## Result
-Fill after the run.
-- Workflow run id:
-- Per question verdicts:
-- Near misses graded correct:
-- Hand-read of other answers graded below correct:
-- Decision and one-line reason:
+- Workflow run id: 50444762373 (approved by Jon 15:26Z, 120 grades, 0 failed, 1 repeat split: measuring-pleasure Q2#2, majority partial).
+- Per question verdicts: FAULT on 7 of 8: context-window Q2, retrieval Q2, prompt-injection Q2, word-vectors Q3, explain-a-reply Q4, measuring-pleasure Q2, measuring-pleasure Q4. Agent-loop Q2 inconclusive: control #3 (a step cap plus "a fixed plan, then answer") came back partial, and both other answers did too.
+- Fair other answers graded correct: 2 of 21 (explain-a-reply #2 and #3). 18 partial, 1 wrong (prompt-injection #3: allow-list plus rate limit, wrong 3/3).
+- Key controls graded correct: 10 of 11.
+- Near misses graded correct: 0 of 8 (all partial, as expected).
+- Hand-read of other answers graded below correct (all still count): every one names two valid items that answer the prompt as asked. Some partly overlap a key idea: word-vectors #3 ("wasteful" = key idea 1), measuring-pleasure Q4 #4 (the price holds more than pain, close to key idea 1), prompt-injection #3 (an allow-list is a kind of permission limit). Those still got partial or wrong, so the grader asks for the key's own second idea, not a valid second one. Agent-loop control #3 is my weak case: "a fixed plan" is only arguably a done test.
+- Decision and one-line reason: FAULT CONFIRMED on 7 questions. The production grader holds an open-set answer to the key's one pair, so a learner who answers fairly with another valid pair is told "partly right". This is wrong credit, a trust bug. The reproducing test is this suite (`--suite open-set-grader`). Owner of the fix is the audit thread (grader and map text). The fix is a later PR: either the key says "any two valid X, for example ..." and the grader is told to accept any valid pair, or the prompt narrows to the items the key names. `keyIdeasMode: "any"` would not fix it as written: it means one idea is enough, not "any valid pair".
