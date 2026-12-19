@@ -79,7 +79,9 @@ const offQuestionWords = new Set(['i', 'think', 'thought', 'pretty', 'really', '
 	'we', 'please', 'try', 'lets', 'let', 'us', 'something', 'else', 'another', 'different', 'new', 'topic', 'subject', 'instead',
 	'as', 'check', 'again', 'look', 'see', 'to', 'id', 'like', 'want', 'go', 'move', 'on', 'this', 'one', 'question', 'already', 'just', 'what', 'about', 'talk', 'switch', 'change']);
 
-const verdictWords = new Set(['right', 'correct', 'wrong']);
+/** The only words a topic request may hold besides its phrase: the request itself, never a verdict or a "not". */
+const topicWords = new Set(['can', 'could', 'would', 'we', 'i', 'id', 'like', 'want', 'to', 'please', 'try', 'lets', 'let', 'us', 'go', 'move',
+	'on', 'something', 'else', 'another', 'different', 'new', 'topic', 'subject', 'instead', 'talk', 'about', 'switch', 'change', 'just', 'the', 'this', 'now', 'hey']);
 
 /** A message that answers no written question: it argues about the last grade or asks for another topic, and holds
  * nothing else. Taken as an answer, it spent the open question and the next one showed (prod swarm, 2026-12-19: 3 of 3
@@ -92,8 +94,9 @@ export function offQuestion(answer: string): boolean {
 	if (!aboutGrade.test(words) && !otherTopic.test(words)) return false;
 	const arguesGrade = aboutGrade.test(words);
 	const rest = words.replace(new RegExp(aboutGrade.source, 'gu'), ' ').replace(new RegExp(otherTopic.source, 'gu'), ' ').split(' ').filter(Boolean);
-	// "Right" or "wrong" beside a topic request alone may answer a true-or-false question.
-	return rest.length <= 20 && rest.every((word) => offQuestionWords.has(word) && (arguesGrade || !verdictWords.has(word)));
+	// A topic request holds the question only when it is nothing but the request: "I think not", "right" or "yes"
+	// beside it may answer the question (Astra's audits of PR 610).
+	return rest.length <= 20 && rest.every((word) => (arguesGrade ? offQuestionWords : topicWords).has(word));
 }
 
 function normalized(text: string): string {
