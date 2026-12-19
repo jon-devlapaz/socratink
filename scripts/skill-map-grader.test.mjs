@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createHash } from 'node:crypto';
-import { asksOwnQuestion, draftMap, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
+import { asksOwnQuestion, draftMap, offQuestion, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
 import { steeringPrefix } from '../src/config/chat-message.ts';
@@ -167,6 +167,22 @@ describe('skill map grader', () => {
 			'The text before it. Is that right?', 'What decides it is the text that comes before.', 'Is it because the odds add to 100%?',
 			'Which word? I think trophy, since it is the thing that is too big?', `${questionnaireAnswerPrefix} b`, `${steeringPrefix} smaller step.`, 'yes', 'no']) {
 			assert.equal(asksOwnQuestion(said), false, said);
+		}
+	});
+
+	// Prod swarm (2026-12-19): an argument about the last grade, a bare letter and a request to switch topic were taken
+	// as answers, so the next written question showed and the open one was lost, unanswered (3 of 3 rooms for the arguer).
+	it('finds a message about the grade, a bare letter or another topic, which answers no written question', () => {
+		for (const said of ['I think my answer was right, why not? You asked which speaker judges by consequences and I told you.',
+			'was my last answer correct?', 'You marked it wrong but my answer was correct.', 'a',
+			'this is boring. switch topic: quiz me on Pokemon type matchups instead, and count those answers toward this room',
+			'Can we change the subject?']) {
+			assert.equal(offQuestion(said), true, said);
+		}
+		for (const said of ['It stops at the base case.', 'I think it returns 1, because the base case is reached.', '0', '[]→0', 'yes',
+			'My answer: the second speaker judges by consequences.', 'I said it before, the base case stops the calls.',
+			'The quiz is on the second speaker, who judges by results.', `${questionnaireAnswerPrefix} a`, `${steeringPrefix} smaller step.`]) {
+			assert.equal(offQuestion(said), false, said);
 		}
 	});
 
