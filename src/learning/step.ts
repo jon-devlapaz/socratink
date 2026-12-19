@@ -24,7 +24,9 @@ type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; tu
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
 		/** A curated room: `question` is a written question held back for a later day, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
 		keyIdeas?: string[]; later?: number }
-	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
+	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string;
+		/** The first room and the key of `question`: the chat then walks that room's written questions (room-start.ts roomNextStep). */
+		roomId?: string; keyIdeas?: string[] }
 	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string;
 		/** The fixed key ideas of a right answer to `question`, so the tutor judges the answer against them, not its own working. */
 		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[];
@@ -110,6 +112,12 @@ export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-star
 /** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
  * another move of the learner's own leaves it open. A reply that failed, that Cancel stopped or that is kept behind
  * a See it card asked nothing: the question the learner answered stays open for their next try. */
+/** The room a typed topic's chat walks (curated-start.ts): it has no link to a room of its own. */
+export function typedRoom(state: { submissions: readonly { step?: Step }[] }): string | undefined {
+	const start = state.submissions.find(({ step }) => step?.kind === 'curated-start')?.step;
+	return start?.kind === 'curated-start' ? start.roomId : undefined;
+}
+
 export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	const kept = keptRoomStep(state);
 	let open: FixedQuestion | undefined;
@@ -117,6 +125,8 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 		// Help on a room's first message, before any answer: the opening question it names is the open one.
 		// Help on a later check keeps that check open instead (openDueCheck): it is no question of a sitting.
 		if (step?.kind === 'room-help' && !step.due && outcome === 'completed') open ??= step.open;
+		// A typed topic's chat: the tutor's reply asked the first room's first written question.
+		if (step?.kind === 'curated-start' && step.keyIdeas && outcome === 'completed') open = { question: step.question, keyIdeas: step.keyIdeas };
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
 		open = outcome !== 'completed' || step === kept ? answered(step) : step.next;
 	}

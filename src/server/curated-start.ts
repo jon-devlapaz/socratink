@@ -13,6 +13,7 @@ export async function curatedStartStep(store: SkillMapStore, conversationId: str
 	if (await store.linkedRoom(conversationId, [owner]) || await store.latestMap(conversationId, [owner])) return undefined;
 	await store.saveMap(conversationId, match.map, now);
 	const first = match.map.rooms[0]!;
-	const question = match.checks.get(first.id)?.[0]?.prompt;
-	return question ? { kind: 'curated-start', topic: match.topic, rooms: match.map.rooms.map((room) => room.title), roomTitle: first.title, question } : undefined;
+	const check = match.checks.get(first.id)?.[0];
+	return check ? { kind: 'curated-start', topic: match.topic, rooms: match.map.rooms.map((room) => room.title), roomTitle: first.title, question: check.prompt,
+		roomId: first.id, keyIdeas: check.keyIdeas } : undefined;
 }

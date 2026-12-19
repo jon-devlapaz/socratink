@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { curatedAtHome, sittingChecks } from '../src/learning/curated-maps.ts';
 import { roomDoneLine } from '../src/learning/learner-text.ts';
 import { gradePlacement } from '../src/learning/placement.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { practiceQueue } from '../src/learning/practice-queue.ts';
-import { roomOver, stepNote, writtenEnding } from '../src/learning/step.ts';
+import { roomOver, stepNote, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { conversationOpening, roomNextStep, roomOpeningStep, roomStartStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -199,5 +199,37 @@ test('a library map started by typing its topic opens its rooms, practice and la
 		await openVisit(made, due, typed, roomId, day(3));
 		const check = await dueCheckStep(made, due, day(3));
 		assert.equal(check?.question, curated.checks.get(roomId).at(-1).prompt, 'the later check asks the held-back written question');
+	} finally { await made.close(); }
+});
+
+// Jon 2026-12-19 ("Yes" to routing typed topics): a typed topic that matches a library map goes through the same room
+// flow as a Home card: its first room's written questions, each graded on its own key, then the room's ending, with the
+// tutor still there. Before, the typed chat asked the first question and then talked freely (swarm finding L08).
+test('a typed topic that names a library map walks its first room\'s written questions, then ends the room', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const typed = `${owner}:typed-room-flow`;
+		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const turns = [sent('t0', 'I want to learn recursion', opened)];
+		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt }];
+		const sitting = sittingChecks(written);
+		for (const [index, check] of sitting.entries()) {
+			const state = { revision: index + 1, submissions: turns, messages };
+			const step = await roomNextStep(made, typed, state, { text: 'An answer.' });
+			assert.deepEqual(step?.kind === 'room-next' && [step.open.question, step.next?.question], [check.prompt, sitting[index + 1]?.prompt], `answer ${index + 1} answers written question ${index + 1}`);
+			const id = `a${index}`;
+			turns.push(sent(id, 'An answer.', step));
+			messages.push({ role: 'user', submissionId: id, text: 'An answer.' });
+			const prompts = [];
+			assert.deepEqual(await judgeSubmission({ store: made, complete: async (prompt) => { prompts.push(JSON.stringify(prompt)); return grader({ result: 'wrong' })(); },
+				conversationId: typed, snapshot: { revision: index + 2, submissions: turns, messages }, submissionId: id, now: day(1, 9 + index) }), { grade: 'recorded' });
+			assert.ok(prompts.some((prompt) => prompt.includes(check.keyIdeas[0].slice(0, 20))), 'graded on that question\'s own key');
+			assert.equal((await made.mapChecks(typed, [owner])).at(-1)?.item, written.indexOf(check));
+			messages.push({ role: 'assistant', submissionId: id, text: withWrittenEnding('Not quite.', step) });
+		}
+		assert.match(messages.at(-1).text, new RegExp(roomDoneLine.slice(0, 30)), 'the room ends under the last answer');
+		assert.equal(roomOver({ submissions: turns, messages }), opened.roomTitle);
+		assert.deepEqual(await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'Why is that?' }), { kind: 'room-over', roomTitle: opened.roomTitle }, 'the tutor stays');
 	} finally { await made.close(); }
 });

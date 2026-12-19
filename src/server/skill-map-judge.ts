@@ -13,7 +13,7 @@ import { startCall, type CallScope } from './trace-calls.ts';
 import { noteRoomTalk, taughtBeforeTalk, taughtRecently } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
-import { writtenDue } from '../learning/step.ts';
+import { typedRoom, writtenDue } from '../learning/step.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -213,7 +213,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		: openingAsked);
 	if (!question) return {};
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
-	const writtenRoom = (replied || stayedOpen) && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) : undefined;
+	const writtenRoom = (replied || stayedOpen) && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) ?? typedRoom(snapshot) : undefined;
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
 	// A message that left a written question open (room-help: a hint, a side question, a bare "ok") answered nothing.
 	if (submission.step?.kind === 'room-help') return { grade: 'skipped' };
