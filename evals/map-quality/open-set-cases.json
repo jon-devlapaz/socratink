@@ -1,21 +1,11 @@
 {
-	"about": "Written answers to the 8 open-set questions flagged by the map quality spike (experiments/2026-12-18-map-quality-spike.md). Expected grades were set before any grader run. kind: key = the pair the key names (control); other = a fair, complete answer with a different valid pair; near-miss = one valid item and one wrong or empty item. Written by Claude on 2026-12-19 as a stand-in for a person; synthetic text only. A fresh reviewer read all 40 once; 9 were changed (key-in-disguise answers relabelled key or rewritten, one-point pairs split, two near misses sharpened). word-vectors Q3 has a narrow open set: its 'other' answers share one item with the key. Astra reviewed the set on 2026-12-19 (no-go as written); its 9 answer points were applied before any run. 'frozen' holds each question's prompt and key as tested: the run refuses if the map text differs.",
+	"about": "Written answers to the 8 open-set questions, as reworded on 2026-12-19 after run 50444762373 found the fault on 7 of them (experiments/2026-12-19-open-set-grader.md). kind: key = the key's own answer (control, kept from the first set where it still fits the reworded prompt); other = a fair, complete answer to the reworded prompt, written by a fresh agent that saw the prompt and lesson but never the key (held out); near-miss = one part right, one part wrong or missing, from the same agent. Expected grades set before any run on the reworded text: other = correct, near-miss = partial. Synthetic text only. 'frozen' holds each question's prompt and key as tested: the run refuses if the map text differs. The first set (40 answers, run 50444762373) is in git history at bc589c0.",
 	"questions": {
 		"ai-agents/agent-loop/Q2": [
 			{
 				"kind": "key",
 				"expect": "correct",
 				"answer": "A hard cap on the number of steps or the money it can spend, and a clear rule for when the task counts as done so it stops and answers."
-			},
-			{
-				"kind": "other",
-				"expect": "correct",
-				"answer": "It needs a timeout that ends the run after a few minutes no matter what, and it needs to detect when it is repeating the same search with the same result and stop instead of trying again."
-			},
-			{
-				"kind": "key",
-				"expect": "correct",
-				"answer": "A maximum number of tool calls per task, and a fixed plan it follows: search each airline once, then choose from what it found and answer."
 			},
 			{
 				"kind": "key",
@@ -25,12 +15,22 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "It needs a check that notices when it keeps running the same search and getting the same flights, and stops to answer with the best option so far. And it needs a cancel signal that a person or a supervising program can send to end the run."
+				"answer": "For a finished job, the loop stops when the model gives a final answer, for example once it has found a flight that fits and reports it. For a job that will never finish, add a hard cap, such as stopping after 20 turns or 5 minutes and telling the user it could not book."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "The success stop is the model choosing a 'done' action, like returning the booking confirmation instead of calling the search tool again. The failure stop is a budget check in the code: if the agent has spent more than a set number of tool calls or a set amount of money, the loop ends and reports what it tried."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "It should end when the goal is met, such as a seat being booked and a confirmation number coming back from the booking tool. It should also end when it is clearly stuck, for example if the last few searches returned the same results with no progress, so the code breaks out and hands the problem back to a person."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "A step limit, and a faster flight search tool so it finds results sooner."
+				"answer": "The loop should stop when the model gives its final answer with the chosen flight. Beyond that, it should just keep searching until it finds a good flight, since giving up early would leave the user with nothing."
 			}
 		],
 		"ai-agents/context-window/Q2": [
@@ -42,22 +42,22 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "I would leave out the long list of tools the agent is not using for this task, keeping only the few it needs right now, and leave out a whole document it once read, keeping just the paragraph that answers the question."
+				"answer": "I would keep out full raw tool results, like a whole web page the agent fetched, and replace each with a short summary of the facts it needed. I would also drop old failed attempts and keep only a one-line note that the attempt failed and why."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "I would leave out the long style guide, keeping only the two rules that apply to this task. And I would leave out the user's full profile, keeping only their name and the one preference this task needs."
+				"answer": "Long file contents the agent read earlier can be removed and replaced with the file path, so it can read the file again if it needs to. Verbose error logs can go too, keeping just the key error message."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "Drop the HTML and boilerplate around a web page it fetched and keep only the extracted text that matters. Drop old intermediate reasoning notes and keep the current plan as a short list."
+				"answer": "Big search result lists can be cut down to the two or three results it actually chose, with their links. Its own long step-by-step reasoning from earlier turns can be replaced by a short running notes list of decisions made so far."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "Keep out old tool results and keep a summary of them. Also keep out the system prompt, since the model already knows what to do."
+				"answer": "You could keep out the full text of web pages the agent fetched and the long lists of search results. Removing them makes each turn faster and cheaper."
 			}
 		],
 		"ai-agents/retrieval/Q2": [
@@ -69,22 +69,22 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "The question itself may be turned into a poor search query, for example it keeps the user's vague wording or misses a key term, so it matches the wrong passages. And the embedding model may not understand the field's jargon, so passages that use different words for the same thing look far apart."
+				"answer": "When preparing documents, chunks can be cut so small that they lose context, like a chunk saying 'revenue grew 3%' without naming the company or year. At search time, a pure meaning-based search can miss exact terms like a product code; I would fix that by also running a keyword search (like BM25) and combining the results."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "The index may be out of date, so the passage with the answer was added after the last update and simply is not there. And the filters may be wrong, for example a date or product filter that excludes the right document before ranking even starts."
+				"answer": "During preparation, a passage can be split right across the sentence that holds the answer, so neither half matches well. During search, the right passage may be found but ranked too low to be passed to the model; I would add a reranking step that scores the top candidates more carefully and keeps the best ones."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "The question may need two facts from different documents, but the pipeline runs one search, so it finds only one of them. And the knowledge base may hold an old and a new version of the same policy, so the outdated passage comes back."
+				"answer": "If each chunk is stored without a note about which document and section it came from, many chunks look alike and the wrong one gets picked. At search time, the query may be phrased very differently from the documents, for example slang versus formal terms; I would fix it by rewriting or expanding the query before searching, or retrieving more candidates and reranking them."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "The chunks might be too small to hold the answer. Or the language model is not smart enough to answer from good passages."
+				"answer": "When documents are prepared, chunks can lose their context, such as a sentence that says 'it' without saying what 'it' refers to. When the search runs, the problem is that the model is not smart enough, so I would switch to a bigger language model to write the answer."
 			}
 		],
 		"ai-agents/prompt-injection/Q2": [
@@ -96,22 +96,22 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "Make its actions reversible where possible, for example saving emails as drafts instead of sending them and moving files to a trash folder instead of deleting them, so a person can undo the damage. And cap how much it can do in one run, such as no money moved and at most one message sent."
+				"answer": "Give the agent only the tools and permissions the task needs, for example read-only access to email instead of the power to send or delete. Before any risky action like a payment, pause and ask the user to confirm."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "Limit where it can send data, for example an allow-list of addresses and websites, so stolen information cannot leave. And rate-limit its actions, such as a few messages per hour, so a tricked agent cannot do much before someone notices."
+				"answer": "Limit the agent to a list of allowed websites, so even if tricked it cannot visit or send data to an unknown site. Put a classifier in front of actions that scans the content it just read for injection attempts and blocks the action if it looks suspicious."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "Have a second check, either a separate filter or code rules, review any action before it runs and block ones that do not fit the user's request. And keep secrets such as API keys out of the agent's context entirely, so it cannot leak them."
+				"answer": "Run the agent in a sandboxed browser that is not logged into the user's important accounts, so a hijack has little to steal. For actions like submitting a form or sharing a file, check whether the action matches what the user originally asked for and require approval if it does not."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "Run it in a sandbox. And tell it in the system prompt never to follow instructions it finds in documents."
+				"answer": "Only let the agent use the specific tools a task needs, so it cannot reach things like the user's bank account. That way, if it is tricked, the damage stays small."
 			}
 		],
 		"language-models/word-vectors/Q3": [
@@ -123,17 +123,22 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "It has no slot for a new word, so any word outside the 50,000 cannot be shown at all. And every pair of words looks equally unrelated, so the list for “wrote” says nothing about it being close to “authored”."
+				"answer": "It is costly because every word takes 50,000 numbers, almost all wasted zeros, which uses a lot of memory and math. It also says nothing about meaning: every pair of words is equally far apart, so 'wrote' is no closer to 'authored' than to 'banana'."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "A list of 50,000 numbers per word is wasteful to store and slow to compute with. And it cannot handle a word it has never seen, such as a new name or a typo, because there is no slot for it."
+				"answer": "The lists are huge, and the size grows with every word you add to the vocabulary, so the model's first layer needs millions of weights. On meaning, the slots are arbitrary, so nothing learned about 'cat' carries over to 'kitten'; each word has to be learned on its own."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "Storing and multiplying 50,000-number lists for every token in a long text is slow and expensive compared to a few hundred numbers per word. And because any two words share no 1 in the same slot, they look totally unrelated, so the scheme cannot show that 'big' and 'large' are used in similar ways."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "The lists are far too long and waste memory. Also the 1 might be in the wrong place for some words."
+				"answer": "Each word needs a list of 50,000 numbers, which wastes a lot of memory since they are almost all zeros. The other problem is that a 1 might get typed in the wrong slot by mistake."
 			}
 		],
 		"language-models/explain-a-reply/Q4": [
@@ -145,22 +150,22 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "It can write a brand-new poem about your cat, using the name you just gave it, which no page anywhere holds. And it can answer from inside a story or role you set up in the prompt. Instead of finding a page, it picks each next token from learned odds given everything in the prompt."
+				"answer": "A chat model can write a brand-new poem about your cat that exists on no page anywhere, and it can make up a confident but false citation. A search engine account cannot explain either; instead the model builds the reply one token at a time by predicting likely next tokens."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "It can follow a made-up format you invent on the spot, such as answering only in rhymes. And it can give a different reply when you ask the same question twice. It does this by predicting one token at a time from patterns it learned, not by reading a page back."
+				"answer": "Ask it the same question twice and you can get two different wordings, which a page being read back would not do. It also blends ideas from many sources into one answer. It does this because it picks each next token from odds, not by copying a stored page."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "It can translate a sentence you just wrote, which exists on no page. And it can keep track of a conversation, using something you said three messages ago to answer now. Instead it reads the whole prompt and writes the reply token by token from learned odds."
+				"answer": "It can follow your instructions to rewrite your own paragraph in a pirate voice, and it can answer about recent events wrongly because it never looked anything up. Rather than finding a page, it turns your prompt into tokens, uses attention over them, and generates a likely continuation word by word."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "It can make up things that are on no page. Instead of finding a page, it writes one token at a time from odds it learned."
+				"answer": "A chat model can write a story that is not on any web page, and it sometimes states facts that are wrong. That shows it is not a search engine."
 			}
 		],
 		"utilitarianism/measuring-pleasure/Q2": [
@@ -172,22 +177,22 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "Different methods give very different prices, for example lost future earnings versus what people pay to avoid a small risk, so the number depends on an arbitrary choice. And using earnings makes the lives of poor or old people count for less, which seems unjust."
+				"answer": "The scale is a problem because a life is not obviously the same kind of thing as money, so any dollar figure feels arbitrary and studies come up with very different numbers. It also treats people as interchangeable units, so one person's death can be traded off against enough small savings for others."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "A life's value includes things no market prices, such as love, meaning and what the person means to others. And the price is usually taken from what people say they would pay to avoid tiny risks, which people are bad at judging, so the numbers are unreliable."
+				"answer": "Studies often base the price on lost earnings or on what people will pay to cut a risk, so the number depends on how it is measured rather than on the value of a life. That also treats people unequally, since poorer people or retirees can come out with a lower price than rich workers."
 			},
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "Money cannot compensate the person whose life it is, since it is of no use to someone who has died. And any single price ignores how differently people value their own lives, so one number for everyone is a crude average."
+				"answer": "Some things seem to sit off the money scale entirely: a parent would not sell their child at any price, so there is no common currency to convert into. And putting a price on a life treats a person as a means to a total, ignoring rights that should not be overridden just because the sums come out ahead."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "Some values may not fit on one scale with money. And a human life is worth exactly ten million dollars, so there is no real difficulty."
+				"answer": "It is hard because money and life are not on the same scale, so any number we pick is arbitrary. Also, cost-benefit studies take a long time and are expensive to run."
 			}
 		],
 		"utilitarianism/measuring-pleasure/Q4": [
@@ -197,11 +202,6 @@
 				"answer": "What people say they would accept may not measure how much the pain actually hurts. And some experiences may not have a price on the same scale as money at all."
 			},
 			{
-				"kind": "other",
-				"expect": "correct",
-				"answer": "A rich person may name a higher price than a poor person for the same disgust, so the money reflects wealth, not pain. And people's answers to a made-up survey question differ from what they would really accept if the worm were in front of them."
-			},
-			{
 				"kind": "key",
 				"expect": "correct",
 				"answer": "Disgust at eating a worm is not the same thing as physical pain, so the survey compares the wrong feelings. And some people would refuse at any price on principle, such as vegetarians, so their answers break the scale."
@@ -209,46 +209,56 @@
 			{
 				"kind": "other",
 				"expect": "correct",
-				"answer": "People anchor on round numbers or on what they think others would say, so the answers reflect guessing more than feeling. And the price someone accepts includes things besides pain, like embarrassment or a wish to look tough, so it does not isolate the pain."
+				"answer": "The answers may track how much money people have rather than how bad the worm is, since a rich person will ask for more than a poor one for the same disgust. And some pains, like humiliation or grief, may not be the kind of thing that can be swapped for cash at all."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "People are guessing about a made-up situation, so their figures reflect bravado, joking, or how odd the question feels, not the actual unpleasantness. Beyond that, a price only shows what someone would trade, and it is not clear that pains of different kinds share one scale that money can measure."
+			},
+			{
+				"kind": "other",
+				"expect": "correct",
+				"answer": "The numbers may track disgust or cultural taboos about worms rather than real suffering, since someone from a place where insects are eaten may ask for little. Also, some people would refuse any amount, which suggests certain pains or violations cannot be priced, and averaging hides that."
 			},
 			{
 				"kind": "near-miss",
 				"expect": "partial",
-				"answer": "What people say may not match the real pain. And worms cannot feel pain, so there is no pain to compare."
+				"answer": "The answers may really track how rich people are, since someone with a lot of money will ask for more to eat the worm. Also, the survey might be too small to give reliable numbers."
 			}
 		]
 	},
 	"frozen": {
 		"ai-agents/agent-loop/Q2": {
-			"prompt": "An agent that books flights keeps searching and never answers. Name two things its loop needs so it cannot run forever.",
+			"prompt": "An agent that books flights keeps searching and never answers. Its loop needs two kinds of stop: one for when the job is finished, and one for when it never will be. What would each look like?",
 			"keyIdeas": [
-				"a step, time or cost limit",
+				"a step, time or cost limit, or a rule that stops it when it makes no progress",
 				"a clear test for when the task is done"
 			]
 		},
 		"ai-agents/context-window/Q2": {
-			"prompt": "Name two things you could keep out of an agent’s context on each turn, and say what you would keep instead.",
+			"prompt": "Each turn, an agent’s context fills up with what its earlier steps produced. Name two kinds of that leftover text you could keep out, and say what you would keep instead so the agent can still use it.",
 			"keyIdeas": [
-				"full raw tool outputs or old turns",
+				"full raw tool outputs, such as whole pages or files, or old turns and notes",
 				"a short summary, or a pointer the agent can use to fetch them again"
 			]
 		},
 		"ai-agents/retrieval/Q2": {
-			"prompt": "Retrieval found the wrong passages, so the answer is wrong. Name two places in the pipeline where this can go wrong.",
+			"prompt": "Retrieval found the wrong passages, so the answer is wrong. Name one place this can go wrong when the documents are prepared, and one when the search runs, and say how you would fix the second.",
 			"keyIdeas": [
-				"documents split into bad chunks, or the index misses the text",
-				"the search ranks the wrong passages first; reranking or mixing keyword and meaning search helps"
+				"documents split into bad chunks, or the index misses the text because it is out of date or was never added",
+				"the search matches the question poorly or ranks the wrong passages first; reranking, a better query, or mixing keyword and meaning search helps"
 			]
 		},
 		"ai-agents/prompt-injection/Q2": {
-			"prompt": "Name two ways to limit the harm if an agent does get tricked by text it reads.",
+			"prompt": "Assume an agent will sometimes be tricked by text it reads. Name one way to limit what it is able to do, and one check to put in front of its risky actions.",
 			"keyIdeas": [
-				"give it only the permissions it needs, or run it in a sandbox",
-				"ask a person before risky actions such as sending, paying or deleting"
+				"give it only the permissions it needs, run it in a sandbox, or limit where it can send data",
+				"a check before risky actions such as sending, paying or deleting: a person approves, or a separate rule blocks actions the user did not ask for"
 			]
 		},
 		"language-models/word-vectors/Q3": {
-			"prompt": "One simple scheme gives each of 50,000 words its own slot: a list of 50,000 numbers that is all zeros except for a single 1. Name two things that are wrong with this scheme.",
+			"prompt": "One simple scheme gives each of 50,000 words its own slot: a list of 50,000 numbers that is all zeros except for a single 1. Name two things wrong with this scheme: one about its cost, and one about meaning.",
 			"keyIdeas": [
 				"the lists are huge and wasteful",
 				"every word is equally far from every other word, so the scheme cannot show that two words are alike"
@@ -257,20 +267,20 @@
 		"language-models/explain-a-reply/Q4": {
 			"prompt": "A student says: “A chat model is a search engine that finds the page with my answer and reads it back.” Give two things a chat model does that this account cannot explain, and say what the model does instead.",
 			"keyIdeas": [
-				"it can write text that is on no page, and it can give different replies to the same prompt",
+				"two things a page read back cannot explain, such as writing text that is on no page, giving different replies to the same prompt, or following a format or role set in the prompt",
 				"it writes one token at a time from learned odds, and without a search tool it looks nothing up"
 			]
 		},
 		"utilitarianism/measuring-pleasure/Q2": {
-			"prompt": "Give two reasons it is hard to put a price on a human life, as cost-benefit studies try to.",
+			"prompt": "Give two reasons it is hard to put a price on a human life, as cost-benefit studies try to: one about the scale itself, and one about how it treats people.",
 			"keyIdeas": [
 				"some values may not be comparable on one scale",
-				"it treats people as numbers to be traded off"
+				"it treats people as numbers to be traded off, or counts some lives as worth less than others"
 			],
 			"keyIdeasMode": "any"
 		},
 		"utilitarianism/measuring-pleasure/Q4": {
-			"prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give two reasons the numbers may mislead.",
+			"prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give two reasons the numbers may mislead: one about what the answers really track, and one about whether pains can be priced at all.",
 			"keyIdeas": [
 				"what people say they would accept may not measure the pain itself",
 				"some things may not have a price on the same scale at all"

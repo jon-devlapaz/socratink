@@ -203,10 +203,10 @@
           ]
         },
         {
-          "prompt": "Give two reasons it is hard to put a price on a human life, as cost-benefit studies try to.",
+          "prompt": "Give two reasons it is hard to put a price on a human life, as cost-benefit studies try to: one about the scale itself, and one about how it treats people.",
           "keyIdeas": [
             "some values may not be comparable on one scale",
-            "it treats people as numbers to be traded off"
+            "it treats people as numbers to be traded off, or counts some lives as worth less than others"
           ],
           "keyIdeasMode": "any"
         },
@@ -218,7 +218,7 @@
           ]
         },
         {
-          "prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give two reasons the numbers may mislead.",
+          "prompt": "A survey asks people how much money they would accept to eat a live worm, and then uses the answers to compare pains. Give two reasons the numbers may mislead: one about what the answers really track, and one about whether pains can be priced at all.",
           "keyIdeas": [
             "what people say they would accept may not measure the pain itself",
             "some things may not have a price on the same scale at all"

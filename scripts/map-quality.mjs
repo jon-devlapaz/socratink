@@ -51,7 +51,9 @@ export function checkMap(curated) {
 			flags.push({ rule: 'asks-fewer', detail: `asks for ${asks}, key holds ${item.keyIdeas.length}` });
 		}
 		// "Name two ways..." has many fair pairs; a key that fixes one pair marks a fair answer partly right (PR 551 residual 2).
-		if (OPEN_SET.test(item.prompt)) {
+		// Closed again when the prompt names each part ("one about X, and one about Y") or the key names the class ("such as").
+		const closed = /\bone\b[^.?]*\band one\b/iu.test(item.prompt) || item.keyIdeas.some((idea) => /\bsuch as\b/iu.test(idea) && /\b(?:two|three) things\b/iu.test(idea));
+		if (OPEN_SET.test(item.prompt) && !closed) {
 			flags.push({ rule: 'open-set-key', detail: 'asks for a number of things from an open set; check the key accepts other fair ones' });
 		}
 		for (const idea of item.keyIdeas) {

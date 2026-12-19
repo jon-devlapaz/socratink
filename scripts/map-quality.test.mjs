@@ -80,3 +80,27 @@ test('model answers must cover every task of the pack, in two "asked" passes, or
 	const flags = modelFlags({ asked: [pass, [pass[0], { id: 'r/Q1/K2', asked: 'no', reason: 'not asked' }]] }, pack);
 	assert.deepEqual([...flags.keys()], ['r/Q1'], 'either pass saying "not asked" flags the question');
 });
+
+test('no curated question asks for "two" things from an open set while its key names one pair', async () => {
+	const { readdirSync, readFileSync } = await import('node:fs');
+	const dir = new URL('../src/learning/curated-maps/', import.meta.url);
+	const open = readdirSync(dir).filter((name) => name.endsWith('.json')).flatMap((name) => {
+		const flags = checkMap(JSON.parse(readFileSync(new URL(name, dir), 'utf8')));
+		return flags.flatMap((item) => item.flags.some((flag) => flag.rule === 'open-set-key') ? [`${name} ${item.id}`] : []);
+	});
+	// Run 50444762373: on 7 such questions the production grader marked a fair other pair partly right.
+	// These two ask for a closed set: a posterior depends on exactly the base rate and the test's error rates.
+	const closedSets = ['base-rates.json updating/Q2', 'base-rates.json judge-evidence/Q2'];
+	assert.deepEqual(open.filter((id) => !closedSets.includes(id)), []);
+});
+
+test('an open-set count is closed when the prompt names each part or the key names the class', () => {
+	const [plain, parts, classKey] = checkMap(map([room('r', '', [
+		{ prompt: 'Name two ways to limit the harm.', keyIdeas: ['a sandbox', 'a person approves'] },
+		{ prompt: 'Give two reasons the numbers mislead: one about what they measure, and one about the scale.', keyIdeas: ['a', 'b'] },
+		{ prompt: 'Give two things a model does that a page cannot explain.', keyIdeas: ['two things a page cannot explain, such as new text or varied replies'] },
+	])]));
+	assert.ok(plain.flags.some((flag) => flag.rule === 'open-set-key'));
+	assert.ok(!parts.flags.some((flag) => flag.rule === 'open-set-key'));
+	assert.ok(!classKey.flags.some((flag) => flag.rule === 'open-set-key'));
+});

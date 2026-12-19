@@ -218,7 +218,7 @@
           ]
         },
         {
-          "prompt": "One simple scheme gives each of 50,000 words its own slot: a list of 50,000 numbers that is all zeros except for a single 1. Name two things that are wrong with this scheme.",
+          "prompt": "One simple scheme gives each of 50,000 words its own slot: a list of 50,000 numbers that is all zeros except for a single 1. Name two things wrong with this scheme: one about its cost, and one about meaning.",
           "keyIdeas": [
             "the lists are huge and wasteful",
             "every word is equally far from every other word, so the scheme cannot show that two words are alike"
@@ -403,7 +403,7 @@
         {
           "prompt": "A student says: “A chat model is a search engine that finds the page with my answer and reads it back.” Give two things a chat model does that this account cannot explain, and say what the model does instead.",
           "keyIdeas": [
-            "it can write text that is on no page, and it can give different replies to the same prompt",
+            "two things a page read back cannot explain, such as writing text that is on no page, giving different replies to the same prompt, or following a format or role set in the prompt",
             "it writes one token at a time from learned odds, and without a search tool it looks nothing up"
           ]
         }
