@@ -22,7 +22,7 @@ const jaccard = (a, b) => {
 	return union ? [...a].filter((word) => b.has(word)).length / union : 0;
 };
 
-const OPEN_SET = /\b(?:two|three) (?:\w+ )?(?:ways|reasons|places|things|flaws|safeguards|problems|risks|signs|costs|benefits|limits)\b/iu;
+const OPEN_SET = /\b(?:two|three) (?:\w+ )?(?:ways|reasons|places|things|kinds|flaws|safeguards|problems|risks|signs|costs|benefits|limits)\b/iu;
 const COUNT = { two: 2, three: 3, both: 2 };
 /** How many separate things a prompt asks for: extra question marks, ", and what/why/..." clauses, "two reasons". */
 export function askCount(prompt) {
@@ -51,9 +51,8 @@ export function checkMap(curated) {
 			flags.push({ rule: 'asks-fewer', detail: `asks for ${asks}, key holds ${item.keyIdeas.length}` });
 		}
 		// "Name two ways..." has many fair pairs; a key that fixes one pair marks a fair answer partly right (PR 551 residual 2).
-		// Closed again when the prompt names each part ("one about X, and one about Y") or the key names the class ("such as").
-		const closed = /\bone\b[^.?]*\band one\b/iu.test(item.prompt) || item.keyIdeas.some((idea) => /\bsuch as\b/iu.test(idea) && /\b(?:two|three) things\b/iu.test(idea));
-		if (OPEN_SET.test(item.prompt) && !closed) {
+		// A flag for review, never a pass: no wording proves the set closed. Reviewed prompt and key pairs live in the tests.
+		if (OPEN_SET.test(item.prompt)) {
 			flags.push({ rule: 'open-set-key', detail: 'asks for a number of things from an open set; check the key accepts other fair ones' });
 		}
 		for (const idea of item.keyIdeas) {
