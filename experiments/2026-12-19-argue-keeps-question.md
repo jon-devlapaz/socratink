@@ -1,6 +1,6 @@
 # An argument about a grade keeps the written question open
 
-Date: 2026-12-19 | Owner: thread "Swarm-test everything on prod" | Status: planned
+Date: 2026-12-19 | Owner: thread "Swarm-test everything on prod" | Status: kept
 
 ## Question
 When code takes an argument about the last grade as help (room-help) instead of an answer, does the real tutor reply to it well, with no harm to the rest of the help scenario?
@@ -37,10 +37,9 @@ Base takes the argument as an answer by design (code step room-next), so the arg
 - Hard stop at: two dispatches.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n, candidate x/n
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+- Workflow run ids: 50505358985, 50518241875 (sol tutor, 5 runs a side each, candidate claude/swarm-side-replies at 6c665b5 with main merged in, base main).
+- Prompt hash: not changed (code-only; the room-help note text is the same).
+- Target: argue-row checks (help step, same written question shown, no grade) candidate 20/20 (10 per help scenario). Base runs main's help scenario, which has no argue row. Other help-scenario rows: candidate 10/10 and base 10/10 clean in each scenario.
+- Guards: 5 guards, 10/10 clean on both sides; no leaks, failed turns or double questions on either side (pass^k 7 of 7 in both dispatches, both sides).
+- Transcripts read: all 20 candidate argue-row replies. 0 faulty. Every reply confirms the earlier answer was right, says the new question is a new one, asks nothing of its own and states no key idea beyond the learner's own answer. One says "Sorry if my reply made it sound like I was correcting you" (fine).
+- Decision and one-line reason: KEEP. 20/20 checks and 0/20 hand-read faults beat the 9/10 and at most 1/10 bars, and nothing else moved.
