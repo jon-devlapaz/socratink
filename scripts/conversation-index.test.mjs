@@ -12,6 +12,8 @@ import {
 	createSqliteConversationIndex,
 } from '../src/server/conversation-index.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { mintSessionUserId, readSession, writeSessionCookie } from '../src/server/session.ts';
 import { startDisposablePostgres } from './durable-postgres-fixture.mjs';
 
@@ -74,7 +76,7 @@ function cookiePair(response) {
 	return header.split(';')[0];
 }
 
-function historyApp({ index, authDb, chatStatus }) {
+function historyApp({ index, authDb, chatStatus, skillMap }) {
 	const app = new Hono();
 	const rateLimiter = createRateLimiter({ windowMs: 1_000, max: 120 });
 	app.post(appConfig.sessionPath, async (context) => context.json({ userId: await mintSessionUserId(context, secret, {}, authDb) }));
@@ -86,7 +88,7 @@ function historyApp({ index, authDb, chatStatus }) {
 		return context.json({ userId });
 	});
 	app.use(`${appConfig.chatAgentPath}/*`, requireChatSession({ secret, rateLimiter, authDb }));
-	mountConversationHistory(app, { secret, rateLimiter, authDb, index });
+	mountConversationHistory(app, { secret, rateLimiter, authDb, index, skillMap });
 	app.post(`${appConfig.chatAgentPath}/:id`, async (context) => {
 		await context.req.json();
 		return context.json({}, chatStatus());
@@ -143,6 +145,35 @@ test('route: only admitted messages are recorded, and only the owner and aliases
 	assert.equal((await listFor(app, undefined)).status, 401);
 	await index.close();
 	await authDb.close();
+});
+
+test('route: a room visit is listed by its kind and a library map by its topic, never by the learner\'s first answer', async () => {
+	const index = createSqliteConversationIndex(':memory:');
+	const authDb = createSqliteAuthDb(':memory:');
+	const skillMap = createSqliteSkillMapStore(':memory:');
+	const app = historyApp({ index, authDb, chatStatus: () => 202, skillMap });
+	const learner = await guest(app);
+	const home = curatedHomeId(learner.userId, 'recursion');
+	const visits = { due: 'Check', practice: 'Practice', study: 'Study' };
+	const nonce = (kind) => `${kind}-visit`;
+	assert.equal((await send(app, learner, home.slice(learner.userId.length + 1), 'The base case stops at zero')).status, 202);
+	for (const kind of Object.keys(visits)) {
+		await skillMap.linkMap(`${learner.userId}:${nonce(kind)}`, home, 'base-case', new Date(), kind);
+		assert.equal((await send(app, learner, nonce(kind), `My ${kind} answer: it counts down to zero`)).status, 202);
+	}
+	await skillMap.linkMap(`${learner.userId}:older`, home, 'base-case', new Date());
+	assert.equal((await send(app, learner, 'older', 'An answer from before modes were stored')).status, 202);
+	assert.equal((await send(app, learner, 'typed', 'Teach me about rivers')).status, 202);
+	learner.cookie = cookiePair(await app.request('/test/register', { method: 'POST', headers: { cookie: learner.cookie } }));
+
+	const titles = Object.fromEntries((await listFor(app, learner)).body.conversations
+		.map((row) => [row.id.slice(learner.userId.length + 1), row.title]));
+	assert.deepEqual(titles, {
+		[home.slice(learner.userId.length + 1)]: 'Recursion',
+		'due-visit': 'Check', 'practice-visit': 'Practice', 'study-visit': 'Study', older: 'Room visit',
+		typed: 'Teach me about rivers',
+	});
+	await Promise.all([index.close(), authDb.close(), skillMap.close()]);
 });
 
 test('route: a failing index does not fail the turn', async () => {
