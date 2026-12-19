@@ -65,10 +65,11 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						if (shown) result = { ...result, output: [{ type: 'text', text: shown.text }],
 							details: { ...(result.details as object), questionnaire: [shown.card] } };
 					}
-					// A short See it reply that ends on a card is sent back too: the card's error result carries the note.
+					// A short See it reply that ends on a card is sent back too, a card that failed included: the card's error result
+					// carries the note. The floor is its own retry, once a turn, whatever other correction came first (Astra's recheck of PR 624).
 					const step = input?.step;
-					const owesFloor = !corrections(earlier).length && !seeItRetried(earlier) && owesSeeItWords(step, replySoFar(entries));
-					if (owesFloor && call.name === 'present_question' && !result.isError) {
+					const owesFloor = !seeItRetried(earlier) && owesSeeItWords(step, replySoFar(entries));
+					if (owesFloor && call.name === 'present_question') {
 						logSeeItFloor({ phase: 'sent_back', words: wordCount(replySoFar(entries)) });
 						return { isError: true, output: [{ type: 'text', text: seeItRetryBody }], control: { terminate: false } };
 					}
@@ -86,7 +87,8 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					const correctedReveal = calls.every((round) => round.name === revealToolName)
 						&& corrections(earlier).some((body) => revealBodies.includes(body));
 					const terminate = !owesFloor && (hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal);
-					if (terminate) logResent(entries, step);
+					// One line for the round: every call of it runs this hook.
+					if (terminate && call.id === calls.at(-1)?.id) logResent(entries, step);
 					const help = input?.cardHelp && hasQuestion && call.name === 'present_question' && !result.isError
 						&& !revealed(earlier) && !calls.some((round) => round.name === revealToolName)
 						? cardHelpReveal(input.cardHelp.kind, input.cardHelp.target) : undefined;
@@ -128,7 +130,7 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					// After See it the reply must explain. This check comes first: a short reply that says "The answer is"
 					// would otherwise draw the mark-only correction and end on it (Astra's audit of PR 602).
 					const step = inputData(entries[0])?.step;
-					if (!alreadyRetried && owesSeeItWords(step, replySoFar(entries, answer))) {
+					if (!seeItRetried(entries) && owesSeeItWords(step, replySoFar(entries, answer))) {
 						logSeeItFloor({ phase: 'sent_back', words: wordCount(replySoFar(entries, answer)) });
 						return { continue: seeItRetryBody };
 					}
