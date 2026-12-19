@@ -9,6 +9,7 @@ import { mapNameLimit, mapView } from '../learning/skill-map-view.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
 import type { Engine } from './durable/contract.ts';
+import { noteRoomTalk } from './door-checks.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
@@ -62,7 +63,7 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
  * `aliasesOf` gives a learner's guest ids from before sign-in, so a map drawn as a guest can be practiced. */
 export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 	aliasesOf: (userId: string) => Promise<string[]> = async () => [],
-	lab?: { store: Pick<RoomLabStore, 'list'>; learner: (c: Context) => Promise<string | undefined> },
+	lab?: { store: Pick<RoomLabStore, 'list' | 'read' | 'write'>; learner: (c: Context) => Promise<string | undefined> },
 	/** Reads a conversation's turns, so Continue can go back to a room's open conversation (`resume` below). */
 	chat?: { snapshot: Engine['snapshot']; now?: () => Date }) {
 	app.get('/:id/map', async (c) => {
@@ -147,6 +148,11 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 			if (!same) return c.json({ error: { type: 'conflict', message: 'This conversation already has a map.' } }, 409);
 		}
 		if (use) await store.saveMapUse(home, use);
-		return c.json({ linked: true, opening: await roomOpening(store, id) !== undefined });
+		const opening = await roomOpening(store, id);
+		// A lesson or reading on screen is help for the room, whether or not the learner sends anything: a check soon
+		// after in another visit is not an answer from memory (fault log, 2026-12-18). It is noted as tutor talk is.
+		const library = curatedForMap(map);
+		if (lab && library && (opening?.lesson || opening?.reading)) await noteRoomTalk(lab.store, owner, library.id, roomId, 'lesson shown', chat?.now?.() ?? new Date());
+		return c.json({ linked: true, opening: opening !== undefined });
 	});
 }
