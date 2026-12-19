@@ -245,6 +245,9 @@ export function writtenEnding(step: Step | undefined): string | undefined {
 	if (step?.kind === 'room-help') return step.open.question;
 	// A later check is one written question: its reply ends the test the same way a sitting ends.
 	if (writtenDue(step)) return roomDoneLine;
+	// A typed topic's chat asks its first room's first written question (curated-start.ts). It is graded on that question's
+	// key, so code shows it, word for word, whatever the reply wrote (Astra's audit of PR 622, 2026-12-19).
+	if (step?.kind === 'curated-start') return step.keyIdeas ? step.question : undefined;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
 	return step.next?.question ?? (endsSitting(step) ? roomDoneLine : undefined);
 }
