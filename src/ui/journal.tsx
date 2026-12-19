@@ -111,11 +111,11 @@ function JournalRoom({ room, titled, onPractice }: { room: Room; titled: boolean
 				</div>
 			)}
 			{!titled && room.share && <ShareRoom title={room.title} words={room.share} />}
-			<ol className="journal-entries">{room.entries.map((entry, index) =>
-				<JournalEntry key={entry.submissionId} entry={entry} repeatsTime={sameTime(entry, room.entries[index - 1])} />)}</ol>
+			{room.entries.length > 0 && <ol className="journal-entries">{room.entries.map((entry, index) =>
+				<JournalEntry key={entry.submissionId} entry={entry} repeatsTime={sameTime(entry, room.entries[index - 1])} />)}</ol>}
 			{room.due && (
 				<div className="journal-due">
-					<p className="skill-map-quiet">Worth trying again from memory, before you reread anything here.</p>
+					<p className="skill-map-quiet">Try this room from memory first. Your words here show again after.</p>
 					{onPractice && (
 						<Button type="button" className="journal-try" disabled={practice === 'opening'} onClick={() => {
 							setPractice('opening');

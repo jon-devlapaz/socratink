@@ -111,6 +111,22 @@ test('a room is due once its next check has come', () => {
 	assert.equal(room(journal(checks, said(1), start + 25 * hour), 'base-case').due, true);
 });
 
+test('a due room holds back its earlier words, growth pair and share until the fresh attempt (ALPHA step 4, PEDAGOGY rule 6)', () => {
+	// Cleared on their own, 26 hours apart, so the room has a growth pair and words to share before its next check comes.
+	const checks = checksFor([{ result: 'correct' }, { result: 'correct', hours: 26 }]);
+	const before = room(journal(checks, said(2), start + 27 * hour), 'base-case');
+	assert.equal(before.due, false);
+	assert.equal(before.entries.length, 2);
+	assert.ok(before.growth, 'the pair shows while no check is due');
+	const due = room(journal(checks, said(2), start + 26 * hour + 400 * 24 * hour), 'base-case');
+	assert.equal(due.due, true);
+	assert.deepEqual(due.entries, [], 'no earlier answer reaches the page while the check is due');
+	assert.equal(due.growth, undefined);
+	assert.equal(due.share, undefined);
+	assert.equal(due.held, 2, 'the page can say how many answers wait for after the attempt');
+	assert.equal(JSON.stringify(due).includes('answer'), false, 'none of the earlier words is sent at all');
+});
+
 test('practice turns from a linked conversation join on their prefixed ids', () => {
 	const checks = checksFor([{ submission: 'conv-b/s4', result: 'correct' }]);
 	const view = journal(checks, [{ submissionId: 's4', words: 'home turn' }, { submissionId: 'conv-b/s4', words: 'practice turn' }]);
