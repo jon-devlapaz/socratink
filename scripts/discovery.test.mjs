@@ -181,6 +181,8 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 	// The deck goes round: the first pile comes after the last.
 	await page.getByRole('button', { name: 'Next card' }).click();
 	await expect(card.locator('.discovery-hook')).toHaveText(/How can a function/);
+	// The dots are hidden from a screen reader, so a polite status says which card is in front after a flip.
+	await expect(page.locator('.discovery-deck-row [role="status"]')).toHaveText('Card 1 of 4: How can a function solve a problem by calling itself?');
 	assert.notEqual(await page.locator('.discovery-cards > li[data-front]').evaluate((li) => getComputedStyle(li, '::after').content), 'none');
 	// Round again, and a swipe left deals the next card.
 	await expect(card.locator('.discovery-hook')).toHaveText(/How can a function/);
@@ -440,6 +442,11 @@ test('the preview shows the map, and placement asks three questions on the card,
 	// Goal on top and the first room at the foot, the way the rail and the map page draw it.
 	assert.deepEqual(await page.locator('.discovery-room-title').allTextContents(), recursion.map.rooms.map((room) => room.title).reverse());
 	await expect(page.locator('.discovery-trail > li').first().locator('.discovery-mark')).toHaveAttribute('data-goal', 'true');
+	// Read top down, the goal comes first, so the goal row says so to a screen reader, and the foot row,
+	// the room "Start at the beginning" opens, says "Start here" (prod walk at phone width, 2026-12-19).
+	await expect(page.locator('.discovery-trail > li').first()).toContainText('Goal:');
+	await expect(page.locator('.discovery-trail .discovery-here')).toHaveCount(1);
+	await expect(page.locator('.discovery-trail > li').last().locator('.discovery-here')).toHaveText('Start here');
 	await expect(page.getByText('Follows Harvard CS50x, Week 3: Algorithms')).toBeVisible();
 	await expect(page.locator('.dock')).toBeHidden();
 	await expect(page.getByText('Three short questions. A guess is a fine answer.')).toBeVisible();
