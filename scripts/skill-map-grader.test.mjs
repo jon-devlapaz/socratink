@@ -186,7 +186,7 @@ describe('skill map grader', () => {
 			'My answer: the second speaker judges by consequences.', 'I said it before, the base case stops the calls.',
 			'The quiz is on the second speaker, who judges by results.', 'a', 'B',
 			'My last answer was right. Pulling the lever saves five at the cost of one. Only outcomes matter, not who pulls.',
-			'My answer was right because the base case stops the calls before the stack runs out.', 'I was right that it returns 0 at the empty list.', 'I think A. Can we try another topic?', 'My answer to this one is no. Can we try another topic?', 'Yes. Can we change the subject?', 'Wrong. Can we try another topic?', 'I think not. Can we try another topic?', 'It is not, I think. Can we switch topic?',
+			'My answer was right because the base case stops the calls before the stack runs out.', 'I was right that it returns 0 at the empty list.', 'I think A. Can we try another topic?', 'My answer to this one is no. Can we try another topic?', 'Yes. Can we change the subject?', 'Wrong. Can we try another topic?', 'I think not. Can we try another topic?', 'My last answer was right. This one? I think not.', 'My answer was right. This one is wrong.', 'It is not, I think. Can we switch topic?',
 			'B, because there are 270 true positives versus 70 false alarms per 1,000. Can we try another topic?',
 			'I was right. I think you save five by sacrificing one. Whoever pulls, you get the same outcome, which alone matters.',
 			'I think my answer was right, why not? You asked which speaker judges by consequences and I told you.',
