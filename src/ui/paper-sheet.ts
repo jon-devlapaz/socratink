@@ -8,6 +8,7 @@ import { useCallback, useLayoutEffect, useRef, type MouseEvent as ReactMouseEven
 type Spring = { readonly x: number; to: (target: number, speed?: number) => void; set: (x: number) => void; stop: () => void };
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const turnVars = ['--turn-lift', '--turn-cos', '--turn-edge-left', '--turn-edge-right'];
 
 /** A damped spring on 0..1 (stiffness 325, damping 31), drawn each frame; done runs once it rests. */
 function spring(draw: (x: number) => void, done: (x: number) => void): Spring {
@@ -82,7 +83,7 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 		// A drag waits for a clear downward intent before it takes the sheet, so taps and scrolls inside stay theirs. As an
 		// iOS sheet, it takes a drag from anywhere on the sheet while the page is scrolled to its top; further down, a
 		// drag scrolls the page. Touch goes through touch events, so a pull can stop the page's own scroll.
-		const scroller = element.closest('#skill-map-dialog') ?? document.scrollingElement;
+		const scroller = element.closest('#skill-map-dialog, .conversation-layout') ?? document.scrollingElement;
 		let hold: { y: number; x: number; prev: number; when: number; v: number; active: boolean; base: number; id?: number } | undefined;
 		const begin = (x: number, y: number, when: number, id?: number) => {
 			hold = leaving.current ? undefined : { id, x, y, prev: 0, when, v: 0, active: false, base: pull.x };
@@ -157,22 +158,49 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
  * face changes at the half turn, and on release the same spring carries it on or back from where it is, at the
  * finger's speed. A drag that catches a settling turn goes on from there. With Reduce Motion nothing follows the finger:
  * a swipe past 48px turns the card at once (`swipe`). `flip` changes the face without the button's swing; the caller
- * calls `reapply` after each render so the new face keeps the turn's angle. */
-export function useCardTurn(card: RefObject<HTMLElement | null>, live: { current: { can: boolean; flip: () => void; swipe: () => void } }) {
+ * calls `reapply` after each render so the new face keeps the turn's angle. `turn` is the same turn from a key: it
+ * starts the spring from rest, a second press mid-turn sends the card back from where it is, and a finger can catch it.
+ * While the card is off the table its deck carries how far (`--turn-lift`, 0 to 1), how narrow the card looks
+ * (`--turn-cos`) and how much of its near edge shows (`--turn-edge-left`, `--turn-edge-right`, in px of the card's own
+ * plane), so a stylesheet can draw the shadow it leaves and the edge it shows (question-card.css). `dip` is how far the
+ * card shrinks at the half turn: 0.13 keeps its near edge inside its own outline, where the page has no room above it. */
+export function useCardTurn(card: RefObject<HTMLElement | null>, live: { current: { can: boolean; flip: () => void; swipe: () => void } }, dip = 0.07) {
 	const state = useRef<{ style: string; swiped: boolean }>({ style: '', swiped: false });
 	const handlers = useRef<{ down: (e: ReactPointerEvent) => void; move: (e: ReactPointerEvent) => void; up: (e: ReactPointerEvent) => void }>(undefined);
+	const keyTurn = useRef<(way: 1 | -1) => void>(() => undefined);
 	if (!handlers.current) {
 		let hold: { id: number; x: number; y: number; dir: number; width: number; prev: number; when: number; v: number; active: boolean; base: number } | undefined;
 		let side = 0;
 		let dir = 1;
+		/** Where the spring is headed: 1 is the other face. */
+		let goal = 0;
 		const draw = (p: number) => {
 			if (p > 0.5 !== (side === 1)) { side = p > 0.5 ? 1 : 0; live.current.flip(); }
 			const lift = Math.sin(Math.PI * Math.min(1, Math.max(0, p)));
 			const angle = dir * (p <= 0.5 ? 180 * p : 180 * p - 180);
-			state.current.style = p <= 0 || p >= 1 ? '' : `perspective(1350px) translateY(${-9 * lift}px) scale(${1 - 0.07 * lift}) rotateY(${angle}deg)`;
-			if (card.current) card.current.style.transform = state.current.style;
+			const flat = p <= 0 || p >= 1;
+			state.current.style = flat ? '' : `perspective(1350px) translateY(${-9 * lift}px) scale(${1 - dip * lift}) rotateY(${angle}deg)`;
+			if (!card.current) return;
+			card.current.style.transform = state.current.style;
+			const deck = card.current.parentElement?.style;
+			if (!deck) return;
+			if (flat) { for (const name of turnVars) deck.removeProperty(name); return; }
+			// A card of 3px stock: its near edge shows as it turns, drawn in the card's own plane, so it widens by the tangent.
+			const turned = (Math.abs(angle) * Math.PI) / 180;
+			const edge = `${Math.min(40, 3 * Math.tan(turned)).toFixed(2)}px`;
+			deck.setProperty('--turn-lift', lift.toFixed(3));
+			deck.setProperty('--turn-cos', Math.max(0.02, Math.cos(turned)).toFixed(3));
+			// Turned to a positive angle the card's left edge comes toward the reader.
+			deck.setProperty('--turn-edge-left', angle > 0 ? edge : '0px');
+			deck.setProperty('--turn-edge-right', angle < 0 ? edge : '0px');
 		};
-		const turn = spring(draw, (p) => { side = 0; turn.set(0); if (p >= 1) state.current.style = ''; });
+		const turn = spring(draw, (p) => { side = 0; goal = 0; turn.set(0); if (p >= 1) state.current.style = ''; });
+		keyTurn.current = (way) => {
+			if (reduced()) { live.current.swipe(); return; }
+			if (turn.x > 0 && turn.x < 1) goal = goal === 1 ? 0 : 1;
+			else { dir = way; side = 0; goal = 1; turn.set(0); }
+			turn.to(goal);
+		};
 		handlers.current = {
 			down(event) {
 				if (!event.isPrimary || event.button !== 0 || !live.current.can) return;
@@ -213,7 +241,8 @@ export function useCardTurn(card: RefObject<HTMLElement | null>, live: { current
 					return;
 				}
 				const speed = event.timeStamp - current.when > 80 ? 0 : Math.max(-3, Math.min(current.v, 3));
-				turn.to(turn.x + 0.12 * speed > 0.5 ? 1 : 0, speed);
+				goal = turn.x + 0.12 * speed > 0.5 ? 1 : 0;
+				turn.to(goal, speed);
 			},
 		};
 	}
@@ -226,5 +255,7 @@ export function useCardTurn(card: RefObject<HTMLElement | null>, live: { current
 			return swiped;
 		},
 		reapply: () => { if (card.current) card.current.style.transform = state.current.style; },
+		/** Turns the card from a key, toward `way` (1 brings its left edge forward). With Reduce Motion it calls `swipe`. */
+		turn: (way: 1 | -1) => keyTurn.current(way),
 	};
 }

@@ -6,11 +6,11 @@ import { libraryPiles, pileCount } from '../learning/library-piles.ts';
 import { roomCount } from '../learning/skill-map-view.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
-import { mapUseLimit } from '../learning/map-use.ts';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { saveCuratedMap, sendPlacement } from './client/discovery.ts';
 import { flowName, flowTo } from './flow-transition.ts';
+import { QuestionCard } from './question-card.tsx';
 
 /** Home with the library: pick a question, see its map, find where you
  * stand, then begin. The library lays its questions out as paper flash cards side by side, and a
@@ -66,7 +66,6 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 }
 /** An open pile is one step in from the piles, and each screen of a map is one step more. */
 const stepsTo = (screen: Screen, pile: boolean) => (screen === 'library' ? 0 : screen === 'preview' ? 1 : 2) + (pile ? 1 : 0);
-const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
 export function Discovery({ library, userId, onBegin, onOpenMap, desk }: DiscoveryProps) {
 	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
@@ -384,21 +383,11 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 
 	if (screen === 'preview') {
 		const placed = answers.length >= entry.questions.length;
+		// The room a start opens on: the first, until placement has said where the learner stands.
+		const marks = answers.map((answer) => answer.mark);
+		const start = placed && !marks.includes('pending') ? suggestedStart(marks as PlacementMark[], entry.rooms.length) : 0;
 		return (
-			<section className="discovery discovery-preview" aria-labelledby="discovery-title">
-				{back}
-				<h1 id="discovery-title" ref={heading} tabIndex={-1} style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
-				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
-				<Trail entry={entry} answers={answers} />
-				<p className="discovery-source">Follows {entry.source}</p>
-				<div className="discovery-use">
-					<p className="discovery-use-label">
-						<label htmlFor="discovery-use">Where will you use this?</label>{' '}
-						<span id="discovery-use-note">Optional. Socratink sets its examples there.</span>
-					</p>
-					<input id="discovery-use" name="use" type="text" autoComplete="off" placeholder="Your job, a class, a project"
-						maxLength={mapUseLimit} aria-describedby="discovery-use-note" value={use} onChange={(event) => setUse(event.target.value)} />
-				</div>
+			<QuestionCard entry={entry} said={answers.map((answer) => answer.said)} start={start} use={use} onUse={setUse} heading={heading} back={back}>
 				<div className="discovery-actions">
 					<Button className="discovery-primary" type="button" onClick={() => go(placed ? 'result' : 'place')}>
 						{placed ? 'See where I stand' : answers.length ? 'Carry on' : 'Find where I stand'}
@@ -424,7 +413,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 					)}
 					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
-			</section>
+			</QuestionCard>
 		);
 	}
 

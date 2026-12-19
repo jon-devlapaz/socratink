@@ -1,0 +1,207 @@
+/* A library question as the paper map card (question-card.tsx): the map page's card and sheet (skill-map.css,
+ * paper-sheet.css) on Home, with the question as its title. This sheet adds what that card does not have: the title,
+ * the back's words, and what the paper does while it turns. */
+
+/* The page is the card. The header keeps its keys with no rule under it; the wordmark is its ink dot, as during a
+ * conversation, and still goes Home, and the way back takes the name's place, so the card starts where the header ends. */
+body.question-card-on .app-header {
+	border-bottom-color: transparent;
+}
+
+body.question-card-on .brand-name {
+	display: none;
+}
+
+body.question-card-on .brand-lockup {
+	justify-content: flex-start;
+	min-width: 44px;
+	padding-inline-start: 0.25rem;
+}
+
+.question-card-back-slot {
+	display: flex;
+	margin-inline: -0.625rem auto;
+}
+
+.question-card-back-slot .discovery-back {
+	margin: 0;
+}
+
+.question-card-back-slot + .menu-trigger {
+	margin-left: 0;
+}
+
+.conversation-empty.question-card-on .stage {
+	/* Room for the card to lift as it turns, under the header. */
+	padding-top: 0.75rem;
+	padding-inline: max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-left));
+	padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* A phone: the card takes the height the screen has, its drawing in the middle of it, and the keys wait at the floor. */
+@media (max-width: 639.98px) {
+	.question-deck {
+		flex: 1 1 auto;
+	}
+
+	.question-card > .skill-map-graph {
+		margin-block: auto;
+	}
+
+	.question-card .skill-map-graph ol {
+		row-gap: clamp(12px, 2.6dvh, 26px);
+	}
+}
+
+.question-deck {
+	/* Set by the turn (paper-sheet.ts) while the card is off the table. */
+	--turn-lift: 0;
+	--turn-cos: 1;
+	--turn-edge-left: 0px;
+	--turn-edge-right: 0px;
+}
+
+/* The card's shadow stays on the table while the card turns over it: it narrows as the card does, and drops and pales
+ * as the card lifts. A soft blot under the card, not a box's shadow, so it has no edge of its own when the card is
+ * narrower than it. The card itself keeps only the hairline of shade it rests on. */
+.question-deck::after {
+	content: '';
+	z-index: -1;
+	grid-area: 1 / 1;
+	margin: 1.5rem 0.75rem -0.25rem;
+	pointer-events: none;
+	border-radius: var(--radius-card);
+	background: color-mix(in srgb, black 20%, transparent);
+	filter: blur(11px);
+	opacity: calc(1 - 0.4 * var(--turn-lift));
+	transform: translateY(calc(12px * var(--turn-lift))) scaleX(var(--turn-cos));
+}
+
+/* Under an open sheet the card fades into the page (paper-sheet.css), and its shadow with it. */
+.question-deck:has(> .skill-map-sheet)::after {
+	opacity: 0;
+}
+
+.question-card {
+	position: relative;
+	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent);
+}
+
+/* The face takes less light as it turns away. */
+.question-card::before {
+	content: '';
+	position: absolute;
+	inset: -1px;
+	pointer-events: none;
+	z-index: 2;
+	border-radius: inherit;
+	background: black;
+	opacity: calc(0.05 * var(--turn-lift));
+}
+
+/* The edge of the card's stock, on the side turned toward the reader. It is drawn in the card's plane, so the turn
+ * foreshortens it to the stock's own few pixels. */
+.question-card::after {
+	content: '';
+	position: absolute;
+	inset-block: 2px;
+	left: calc(-1 * var(--turn-edge-left));
+	right: calc(-1 * var(--turn-edge-right));
+	z-index: -1;
+	pointer-events: none;
+	background:
+		linear-gradient(var(--edge), var(--edge)) left / var(--turn-edge-left) 100% no-repeat,
+		linear-gradient(var(--edge), var(--edge)) right / var(--turn-edge-right) 100% no-repeat;
+	--edge: color-mix(in srgb, var(--map-face) 84%, var(--ink));
+}
+
+/* The question is the card's title, on the map card's ruled lines, at the size a title takes. */
+.discovery .question-card h1 {
+	--rule-step: calc(2.125rem * var(--type-scale, 1));
+	margin-top: 0.5rem;
+	padding-inline: 0;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
+	font-size: calc(1.75rem * var(--type-scale, 1));
+	line-height: var(--rule-step);
+	letter-spacing: -0.015em;
+}
+
+/* The back: what the map is for, where the learner will use it, and what it follows at the foot. */
+.question-card-back {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	padding-top: 1.25rem;
+}
+
+.question-card-goal {
+	max-width: 34ch;
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.55;
+}
+
+.question-card-back .discovery-use {
+	margin-top: 1.75rem;
+}
+
+.question-card-back .discovery-use-label {
+	padding-inline: 0;
+}
+
+.question-card-back .discovery-use input {
+	padding-inline: 0.875rem;
+	border-radius: var(--radius-sm);
+}
+
+/* The source in full: the back has the room the old page's two lines did not. */
+.question-card-back .discovery-source {
+	display: block;
+	margin-top: auto;
+	padding: 1.75rem 0 0.25rem;
+	overflow: visible;
+}
+
+/* The keys under the card: the one ink key, what it costs, then the two pencils side by side. */
+.discovery-preview .discovery-actions {
+	flex-flow: row wrap;
+	justify-content: center;
+	gap: 0 1.25rem;
+	margin-top: 1rem;
+	padding-top: 0;
+}
+
+.discovery-preview .discovery-actions > :is(.discovery-primary, .discovery-note, .discovery-error) {
+	flex: 1 0 100%;
+}
+
+.discovery-preview .discovery-actions .discovery-note {
+	margin-bottom: 0;
+	text-align: center;
+}
+
+.discovery-preview .discovery-actions .discovery-quiet {
+	align-self: center;
+	margin-inline: 0;
+}
+
+.discovery-preview .discovery-actions .discovery-error {
+	text-align: center;
+}
+
+@media (min-width: 640px) {
+	.discovery-preview .discovery-actions .discovery-primary {
+		flex: 0 0 auto;
+		margin-inline: auto;
+	}
+}
+
+/* Nothing here moves by a stylesheet: the turn and the sheet are springs in script (paper-sheet.ts), which stand
+ * still under Reduce Motion, so the shadow and the edge do too. */
+@media (prefers-reduced-motion: reduce) {
+	.question-deck::after {
+		transform: none;
+	}
+}

@@ -130,6 +130,9 @@ async function openTopic(page, hook) {
 	await card.click();
 }
 
+/** The question card's back, where it says what it follows and asks where the learner will use it. */
+const turnCard = (page) => page.getByRole('button', { name: 'About', exact: true }).click();
+
 /** The card in front of the phone deck. */
 const front = (page) => page.locator('.discovery-cards > li[data-front] .discovery-card');
 
@@ -435,12 +438,23 @@ test('the preview shows the map, and placement asks three questions on the card,
 		grade: (body) => body.roomId === 'call-stack' ? { status: 500, json: {} } : { json: { mark: marks[body.roomId] } } });
 	await openTopic(page, /How can a function solve a problem/);
 	await expect(page.getByRole('heading', { level: 1, name: 'How can a function solve a problem by calling itself?' })).toBeFocused();
-	await expect(page.getByText('Seven rooms. By the end you can write and trace recursive functions.')).toBeVisible();
-	assert.equal(await page.getByRole('list', { name: 'The Recursion map' }).getByRole('listitem').count(), 7);
+	// The page is the map's card: the question is its title, and its rooms are the stones of the drawn map.
+	const card = page.locator('.question-card');
+	await expect(card.getByText('Computer science · 7 rooms')).toBeVisible();
+	const stones = card.getByRole('list', { name: 'Rooms, goal first' }).getByRole('listitem');
+	assert.equal(await stones.count(), 7);
 	// Goal on top and the first room at the foot, the way the rail and the map page draw it.
-	assert.deepEqual(await page.locator('.discovery-room-title').allTextContents(), recursion.map.rooms.map((room) => room.title).reverse());
-	await expect(page.locator('.discovery-trail > li').first().locator('.discovery-mark')).toHaveAttribute('data-goal', 'true');
+	await expect(stones.first()).toHaveAttribute('data-goal', 'true');
+	await expect(stones.first()).toContainText('Goal');
+	await expect(stones.last()).toContainText('Base case');
+	await expect(stones.last()).toContainText('Start here');
+	assert.deepEqual((await card.locator('.skill-map-name').allTextContents()).sort(), recursion.map.rooms.map((room) => room.title).sort());
+	assert.equal(await card.locator('.skill-map-door').count(), recursion.map.doors.length, 'every door of the map is drawn');
+	// What the map is for and what it follows are on the card's back; the key under the card stays where it was.
+	await turnCard(page);
+	await expect(page.getByText('By the end you can write and trace recursive functions.')).toBeVisible();
 	await expect(page.getByText('Follows Harvard CS50x, Week 3: Algorithms')).toBeVisible();
+	await page.getByRole('button', { name: 'Map', exact: true }).click();
 	await expect(page.locator('.dock')).toBeHidden();
 	await expect(page.getByText('Three short questions. A guess is a fine answer.')).toBeVisible();
 
@@ -602,6 +616,7 @@ test('a room the learner did not know opens saying so; a question that does not 
 	await openTopic(page, /How can a function solve a problem/);
 	// One optional line on the preview, before any teaching: where the learner will use this map goes with the link,
 	// so every room's tutor reads it from the first turn (PEDAGOGY.md rule 7).
+	await turnCard(page);
 	const use = page.getByRole('textbox', { name: 'Where will you use this?' });
 	await expect(use).toHaveAccessibleDescription('Optional. Socratink sets its examples there.');
 	assert.equal(await use.getAttribute('maxlength'), '200');
@@ -628,6 +643,7 @@ test('a room the learner did not know opens saying so; a question that does not 
 test('"Start at the beginning" opens the first room at once: two presses from the card to its question', async (t) => {
 	const { page, posts } = await openApp(t, { linkAfterMs: 400 });
 	await openTopic(page, /How can a function solve a problem/);
+	await turnCard(page);
 	await page.getByRole('textbox', { name: 'Where will you use this?' }).fill('A coding interview');
 	const start = page.getByRole('button', { name: 'Start at the beginning' });
 	await start.click();
@@ -885,8 +901,11 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	await page.getByRole('textbox', { name: 'Your answer' }).fill('half a thought');
 
 	await page.getByRole('button', { name: 'Back' }).click();
-	await expect(page.getByText('“It stops at n == 0.”')).toBeVisible();
 	await expect(page.getByText('Your answer is kept.')).toBeVisible();
+	// The kept answer is on its room's sheet, in the learner's words.
+	await page.getByRole('button', { name: /^Base case/ }).click();
+	await expect(page.getByRole('group', { name: 'Your answer in this room' })).toContainText('It stops at n == 0.');
+	await page.getByRole('button', { name: 'Map', exact: true }).click();
 	await page.getByRole('button', { name: 'All questions' }).click();
 	await openTopic(page, /How can a function solve a problem/);
 	await page.getByRole('button', { name: 'Carry on' }).click();
@@ -907,8 +926,19 @@ test('Back keeps the learner\'s answers, and only another map starts clean', asy
 	await page.getByRole('button', { name: 'All questions' }).click();
 	await openTopic(page, /Why can a positive test/);
 	await expect(page.getByRole('button', { name: 'Find where I stand' })).toBeVisible();
-	assert.equal(await page.locator('.discovery-said').count(), 0);
-	// The long course title is a caption of two lines at most.
-	const source = await page.locator('.discovery-source').evaluate((line) => ({ height: line.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(line).lineHeight) }));
-	assert.ok(source.height <= source.lineHeight * 2 + 1, `the source line is ${source.height}px high`);
+	// Another map starts clean: no room on it is answered, and none shows an answer.
+	assert.equal(await page.locator('.question-card .skill-map-room[data-checked]').count(), 0);
+	await page.getByRole('button', { name: /^Base rate, start here/ }).click();
+	await expect(page.locator('.skill-map-sheet h3')).toHaveText('Base rate');
+	assert.equal(await page.getByRole('group', { name: 'Your answer in this room' }).count(), 0);
+	await page.getByRole('button', { name: 'Map', exact: true }).click();
+	// The long course title is on the card's back in full, inside the card, and the card stays the size it was.
+	const front = await page.locator('.question-card').boundingBox();
+	await turnCard(page);
+	const source = page.locator('.discovery-source');
+	await expect(source).toContainText('base-rate neglect from Tversky and Kahneman');
+	const fit = await source.evaluate((line) => ({ clipped: line.scrollHeight > line.clientHeight + 1, bottom: line.getBoundingClientRect().bottom, card: line.closest('.question-card').getBoundingClientRect().bottom }));
+	assert.equal(fit.clipped, false, 'the source is not cut short');
+	assert.ok(fit.bottom <= fit.card, 'the source is inside the card');
+	assert.equal((await page.locator('.question-card').boundingBox()).height, front.height);
 });

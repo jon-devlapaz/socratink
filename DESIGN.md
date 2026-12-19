@@ -59,6 +59,11 @@ When a reply quotes the learner's own words, draw a pencil line in plain ink und
 those words in their answer, once, as the reply lands. It shows what the tutor read,
 not a grade, so it takes no pin or help colour.
 
+A library question opens as its map's card: the question is the card's title, its rooms are the map's stones,
+a stone lifts its room's sheet, and the card turns over to what it follows and where the learner will use it.
+While it turns, its shadow stays on the table and its near edge shows; with Reduce Motion it turns at once.
+There the wordmark is its ink dot and the way back sits beside it in the header. [Question card](src/ui/question-card.tsx)
+
 Keep the current map visible. Use a left rail from 70rem and a strip below the header
 on smaller screens. Both open the full map. Show due work for this map without
 hiding fresh feedback. The count is a reminder of available checks, not a score.

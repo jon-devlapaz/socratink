@@ -464,15 +464,3 @@ body.conversation-empty.discovery-on:not(.discovery-deep) .stage {
 	-webkit-line-clamp: 4;
 	line-clamp: 4;
 }
-
-/* A phone: the card's rooms are read, not pressed, so they sit a little closer, and "Start at the beginning"
- * stays on a 390x844 screen with a seven-room map (phone dogfood, 2026-12-17). */
-@media (max-width: 639.98px) {
-	.discovery-preview .discovery-trail {
-		margin-top: 1.25rem;
-	}
-
-	.discovery-preview .discovery-room {
-		--room-pad: 0.3125rem;
-	}
-}
