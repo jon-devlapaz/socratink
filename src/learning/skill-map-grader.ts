@@ -73,23 +73,27 @@ export function asksOwnQuestion(answer: string): boolean {
 const aboutGrade = /\b(?:(?:my (?:last |previous |earlier |first )?answer|i) (?:was|is) (?:right|correct|fine|ok|wrong)|(?:was|is) my (?:last |previous |earlier )?answer (?:right|correct|wrong)|you (?:marked|graded) (?:it|that|me|mine|my)|(?:why|how come) (?:did|do) you (?:mark|grade|say)|mark(?:ed)? (?:me|it|that|mine) (?:wrong|incorrect))\b/u;
 const otherTopic = /\b(?:(?:switch|change) (?:the )?(?:topic|subject)|talk about something else|(?:a )?(?:different|another|new) (?:topic|subject))\b/u;
 /** The only words an off-question message may hold besides its grade or topic phrase. Anything else may be an answer. */
-const offQuestionWords = new Set(['i', 'think', 'thought', 'pretty', 'sure', 'really', 'actually', 'but', 'so', 'though', 'why', 'not',
-	'how', 'come', 'wrong', 'right', 'correct', 'it', 'that', 'me', 'was', 'is', 'am', 'no', 'yes', 'hey', 'wait', 'ok', 'okay', 'then',
+const offQuestionWords = new Set(['i', 'think', 'thought', 'pretty', 'really', 'actually', 'but', 'so', 'though', 'why', 'not',
+	'how', 'come', 'wrong', 'right', 'correct', 'it', 'that', 'me', 'was', 'is', 'am', 'hey', 'wait', 'then',
 	'the', 'my', 'answer', 'you', 'your', 'asked', 'told', 'said', 'and', 'did', 'do', 'mark', 'marked', 'grade', 'graded', 'can', 'could',
 	'we', 'please', 'try', 'lets', 'let', 'us', 'something', 'else', 'another', 'different', 'new', 'topic', 'subject', 'instead',
 	'as', 'check', 'again', 'look', 'see', 'to', 'id', 'like', 'want', 'go', 'move', 'on', 'this', 'one', 'question', 'already', 'just', 'what', 'about', 'talk', 'switch', 'change']);
+
+const verdictWords = new Set(['right', 'correct', 'wrong']);
 
 /** A message that answers no written question: it argues about the last grade or asks for another topic, and holds
  * nothing else. Taken as an answer, it spent the open question and the next one showed (prod swarm, 2026-12-19: 3 of 3
  * rooms for a learner who argued a grade). Any word outside a short closed list makes it an answer, because a held-back
  * answer loses credit the learner earned while a missed argument only spends one question (Astra's audits of PR 610).
- * No letter but "i" is on the list: "I think A" is a choice. */
+ * No letter but "i" is on the list ("I think A" is a choice), nor "yes", "no", "ok" or "sure", which can stand alone as answers. */
 export function offQuestion(answer: string): boolean {
 	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix)) return false;
 	const words = normalized(answer);
 	if (!aboutGrade.test(words) && !otherTopic.test(words)) return false;
+	const arguesGrade = aboutGrade.test(words);
 	const rest = words.replace(new RegExp(aboutGrade.source, 'gu'), ' ').replace(new RegExp(otherTopic.source, 'gu'), ' ').split(' ').filter(Boolean);
-	return rest.length <= 20 && rest.every((word) => offQuestionWords.has(word));
+	// "Right" or "wrong" beside a topic request alone may answer a true-or-false question.
+	return rest.length <= 20 && rest.every((word) => offQuestionWords.has(word) && (arguesGrade || !verdictWords.has(word)));
 }
 
 function normalized(text: string): string {
