@@ -2,7 +2,7 @@ import type { AssistantMessage, Context } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
-import { draftMap, drafterVersion, gradeAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
+import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
@@ -220,15 +220,21 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// Each answer is graded in its own pass, so the right answer before may not have stored its grade yet: a learner who
 	// answered within seconds of a confirmation had it counted as a correction (prod swarm, 2026-12-19). When that grade
 	// alone decides whether the reply was help, and the answer before could be graded, wait for it.
+	// A message code knows is no answer (a hint press, "can you explain?") is never graded, so nothing is waited for.
+	let waitedMs: number | undefined;
 	if (fromReply && !marked && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
-		&& previous.step?.kind !== 'room-over' && confirmationDecides(replied!.text)) {
+		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
+		&& confirmationDecides(replied!.text)) {
+		const started = Date.now();
 		const waited = await previousGrade(store, conversationId, owner, previous.id, options.gradeWaitMs ?? gradeWaitMs);
+		waitedMs = Date.now() - started;
 		if (waited.checks.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 		if (waited.right) { afterRight = true; question = { text: question.text, seenHelp: false }; }
 	}
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	options.why?.({ 'socratink.help.marked': marked,
-		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight });
+		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight,
+		...(waitedMs === undefined ? {} : { 'socratink.help.waited_ms': waitedMs }) });
 	// A room of a library map grades an answer in that room. With no written key, the grader chose among every room of the
 	// map, and "You are here" follows this conversation's latest answer (dogfood swarm, 2026-12-17: it jumped to the goal
 	// room), so the room's own goal is the key, as for a room with no written questions.
