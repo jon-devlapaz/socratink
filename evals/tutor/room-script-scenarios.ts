@@ -124,7 +124,9 @@ function scriptScenario(script: Pick<Script, 'topic' | 'roomId' | 'placed'> & Pa
 }
 
 /** What the learner sends in place of an answer, in order. `help` leaves the written question open; `gaveUp` spends it. */
-const helpMoves = { hint: 'Can I get a hint?', side: 'Wait, what do you mean by that here? Can you say that another way?', gaveUp: "I don't know" } as const;
+const helpMoves = { hint: 'Can I get a hint?', side: 'Wait, what do you mean by that here? Can you say that another way?',
+	// Prod swarm 2026-12-19: an argument about the last grade spent the next written question (3 of 3 rooms).
+	argue: 'I think my answer was right, why not? You asked me that and I told you.', gaveUp: "I don't know" } as const;
 
 /** Dogfood 2026-12-15: a learner who asks for a hint, asks a question of their own and says "I don't know" between right answers.
  * Help keeps the same written question on screen and stores no grade; "I don't know" gets an explanation and the next question. */
@@ -139,13 +141,14 @@ function helpScenario(script: Script): Scenario {
 		{ say: helpMoves.hint, kind: 'help' as const, open: start, after: start },
 		{ say: helpMoves.side, kind: 'help' as const, open: start, after: start },
 		{ say: script.right[start]!, kind: 'answer' as const, open: start, after: start + 1 },
+		{ say: helpMoves.argue, kind: 'help' as const, open: start + 1, after: start + 1 },
 		{ say: helpMoves.gaveUp, kind: 'gaveUp' as const, open: start + 1, after: start + 2 },
 	];
 	return {
 		name: `room-script-help-${script.topic}`,
-		summary: `A learner in the room ${script.roomId} of ${script.topic} asks for a hint and asks a question of their own before a right answer, then says "I don't know": `
+		summary: `A learner in the room ${script.roomId} of ${script.topic} asks for a hint and asks a question of their own before a right answer, argues that answer's grade, then says "I don't know": `
 			+ 'help keeps the same written question open with no grade, and "I don\'t know" gets an explanation and the next written question.',
-		maxTurns: 4 * 2 + 1,
+		maxTurns: 5 * 2 + 1,
 		setup: async (store: SkillMapStore, conversationId) => {
 			const owner = conversationId.slice(0, conversationId.indexOf(':'));
 			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);

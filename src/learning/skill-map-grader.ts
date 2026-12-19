@@ -70,6 +70,38 @@ export function asksOwnQuestion(answer: string): boolean {
 	return words.split(' ').length <= 40 && interrogative.test(words) && !attempt.test(words) && !hedgedAnswer.test(words);
 }
 
+const aboutGrade = /\b(?:(?:my (?:last |previous |earlier |first )?answer|i) (?:was|is) (?:right|correct|fine|ok|wrong)|(?:was|is) my (?:last |previous |earlier )?answer (?:right|correct|wrong)|you (?:marked|graded) (?:it|that|me|mine|my)(?: as)?(?: wrong| incorrect)?|(?:why|how come) (?:did|do) you (?:mark|grade|say)(?: (?:it|that|me|mine))?(?: as)?(?: wrong| incorrect)?|mark(?:ed)? (?:me|it|that|mine) (?:as )?(?:wrong|incorrect)|why not)\b/u;
+const otherTopic = /\b(?:(?:switch|change) (?:the )?(?:topic|subject)|talk about something else|(?:a )?(?:different|another|new) (?:topic|subject))\b/u;
+/** The only words an off-question message may hold besides its grade or topic phrase. Anything else may be an answer. */
+const offQuestionWords = new Set(['i', 'think', 'thought', 'pretty', 'really', 'actually', 'but', 'so', 'though', 'why',
+	'how', 'come', 'it', 'that', 'me', 'was', 'is', 'am', 'hey', 'wait', 'then',
+	'the', 'my', 'answer', 'you', 'your', 'asked', 'told', 'said', 'and', 'did', 'do', 'mark', 'marked', 'grade', 'graded', 'can', 'could',
+	'we', 'please', 'try', 'lets', 'let', 'us', 'something', 'else', 'another', 'different', 'new', 'topic', 'subject', 'instead',
+	'as', 'check', 'again', 'look', 'see', 'to', 'id', 'like', 'want', 'go', 'move', 'on', 'this', 'one', 'question', 'already', 'just', 'what', 'about', 'talk', 'switch', 'change']);
+
+/** The only words a topic request may hold besides its phrase: the request itself, never a verdict or a "not". */
+const topicWords = new Set(['can', 'could', 'would', 'we', 'i', 'id', 'like', 'want', 'to', 'please', 'try', 'lets', 'let', 'us', 'go', 'move',
+	'on', 'something', 'else', 'another', 'different', 'new', 'topic', 'subject', 'instead', 'talk', 'about', 'switch', 'change', 'just', 'the', 'this', 'now', 'hey']);
+
+/** A message that answers no written question: it argues about the last grade or asks for another topic, and holds
+ * nothing else. Taken as an answer, it spent the open question and the next one showed (prod swarm, 2026-12-19: 3 of 3
+ * rooms for a learner who argued a grade). Any word outside a short closed list makes it an answer, because a held-back
+ * answer loses credit the learner earned while a missed argument only spends one question (Astra's audits of PR 610).
+ * No letter but "i" is on the list ("I think A" is a choice), nor "yes", "no", "ok", "sure", "not", "right" or "wrong", which can stand alone as answers ("why not" is
+ * part of the grade phrase). */
+export function offQuestion(answer: string): boolean {
+	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix)) return false;
+	// A symbol may be the answer ("[]", "0", "n-1"), and normalizing would erase it.
+	if (/[^\p{L}\s'’".,?!:;-]/u.test(answer)) return false;
+	const words = normalized(answer);
+	if (!aboutGrade.test(words) && !otherTopic.test(words)) return false;
+	const arguesGrade = aboutGrade.test(words);
+	const rest = words.replace(new RegExp(aboutGrade.source, 'gu'), ' ').replace(new RegExp(otherTopic.source, 'gu'), ' ').split(' ').filter(Boolean);
+	// A topic request holds the question only when it is nothing but the request: "I think not", "right" or "yes"
+	// beside it may answer the question (Astra's audits of PR 610).
+	return rest.length <= 20 && rest.every((word) => (arguesGrade ? offQuestionWords : topicWords).has(word));
+}
+
 function normalized(text: string): string {
 	return text.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/gu, ' ');
 }
