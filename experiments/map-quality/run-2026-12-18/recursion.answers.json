@@ -1,0 +1,568 @@
+{
+	"asked": [
+		[
+			{
+				"id": "infinite-recursion/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-case/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursive-step/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-case/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursive-step/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "call-stack/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "call-stack/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "infinite-recursion/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "call-stack/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "merge-sort/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-case/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "infinite-recursion/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "infinite-recursion/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "call-stack/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "write-recursion/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursion-vs-loop/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "merge-sort/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "write-recursion/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "write-recursion/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "merge-sort/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursion-vs-loop/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursive-step/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursive-step/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "call-stack/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "infinite-recursion/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "write-recursion/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursion-vs-loop/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "merge-sort/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursive-step/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "write-recursion/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "recursion-vs-loop/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks which to choose and why; being a simple repeat is enough, and the stack point is extra."
+			},
+			{
+				"id": "base-case/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "recursion-vs-loop/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "recursive-step/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "recursion-vs-loop/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "merge-sort/Q4/K2",
+				"asked": "no",
+				"reason": "The reason is that one item is already sorted; returning without splitting is just what a base case means."
+			},
+			{
+				"id": "recursive-step/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "base-case/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "write-recursion/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "write-recursion/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "infinite-recursion/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "infinite-recursion/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "base-case/Q3/K2",
+				"asked": "no",
+				"reason": "This is a generic property of base cases; the question asks for the specific base case."
+			},
+			{
+				"id": "write-recursion/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "merge-sort/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "recursive-step/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "call-stack/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "recursion-vs-loop/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "call-stack/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "base-case/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "recursion-vs-loop/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "merge-sort/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "infinite-recursion/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "base-case/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "merge-sort/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "call-stack/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			}
+		],
+		[
+			{
+				"id": "infinite-recursion/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what could be done about the crash, and switching to a loop or shallower recursion is that remedy."
+			},
+			{
+				"id": "base-case/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks whether the n == 0 check protects against -3 and why, so the answer must say the base case has to be reachable, e.g. n <= 0."
+			},
+			{
+				"id": "infinite-recursion/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks what happens when stepping by 2 from 5, and the answer is that n runs 5, 3, 1, -1 and skips 0 so it never stops."
+			},
+			{
+				"id": "merge-sort/Q2/K2",
+				"asked": "no",
+				"reason": "The question asks how to merge and what to compare at each step, which is the procedure; stating the final list is a result not requested in the wording."
+			},
+			{
+				"id": "base-case/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks for the base case of a folder search, which is a folder with no subfolders or the file being found."
+			},
+			{
+				"id": "call-stack/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks which multiplication is first and why, and the reason is that each call waits on the one it made so work completes from the deepest outward."
+			},
+			{
+				"id": "merge-sort/Q4/K2",
+				"asked": "no",
+				"reason": "The question asks why a single item is a base case, which is that it is already sorted; returning without splitting is a further detail."
+			},
+			{
+				"id": "base-case/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks what to check first and what happens otherwise, and the calls never ending is the consequence."
+			},
+			{
+				"id": "merge-sort/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks to describe merge sort step by step, which must include merging sorted halves back in order."
+			},
+			{
+				"id": "recursion-vs-loop/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks for the loop version, which needs a running total starting at 0."
+			},
+			{
+				"id": "recursive-step/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks how to use the smaller problem's answer, and attaching the removed character at the other end is the step."
+			},
+			{
+				"id": "base-case/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks what the sum function returns for the simplest list, and the answer is 0."
+			},
+			{
+				"id": "call-stack/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what f(3) prints and why not 3 2 1, and printing only after the deeper call returns is the reason."
+			},
+			{
+				"id": "write-recursion/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks for a recursive function, so the recursive step of checking the first letter and recursing on the rest is required."
+			},
+			{
+				"id": "recursion-vs-loop/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks for the loop rewrite, which adds each number from 1 to n."
+			},
+			{
+				"id": "merge-sort/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks for the merges in order, and the last merge producing [2, 3, 6, 7] is part of it."
+			},
+			{
+				"id": "recursive-step/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what is wrong with the recursive step and how to fix it, and using x times power(x, n - 1) is the fix."
+			},
+			{
+				"id": "infinite-recursion/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks the name of the crash, and stack overflow is the answer."
+			},
+			{
+				"id": "merge-sort/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks how to merge and what to compare, and comparing the front items and taking the smaller is the answer."
+			},
+			{
+				"id": "write-recursion/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks what the base case is, and a word of zero or one letters being a palindrome is the answer."
+			},
+			{
+				"id": "infinite-recursion/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks what happens when called with 5, and calls piling up until the stack runs out of memory is the answer."
+			},
+			{
+				"id": "recursion-vs-loop/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks for a problem where recursion is more natural and why, so tree or nested structure or divide and conquer is the answer."
+			},
+			{
+				"id": "call-stack/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks which multiplication is first, and 1 times f(0) as the deepest call is the answer."
+			},
+			{
+				"id": "call-stack/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks why f(2) prints what it does, and printing on the way down then again after the deeper call returns is the reason."
+			},
+			{
+				"id": "call-stack/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks which call finishes first, and f(0) first with f(3) last is the answer."
+			},
+			{
+				"id": "base-case/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks for the base case of the folder search, which the folder with no subfolders states; the generic definition adds nothing required."
+			},
+			{
+				"id": "write-recursion/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks for the bug and how to test the fix, and recursing on the rest with empty and short list tests is the answer."
+			},
+			{
+				"id": "recursive-step/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks what smaller problem to solve first, and reversing the rest after removing one end character is the answer."
+			},
+			{
+				"id": "base-case/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks for the simplest list answered without recursion, and the empty list is the answer."
+			},
+			{
+				"id": "merge-sort/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks for the steps of merge sort, which begin by splitting into halves until single items."
+			},
+			{
+				"id": "write-recursion/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks for a palindrome function and its base case, and comparing first and last letters then recursing on the middle is the step."
+			},
+			{
+				"id": "recursion-vs-loop/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what the list does that recursion gives free, and the call stack doing that is the answer."
+			},
+			{
+				"id": "infinite-recursion/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks why unfinished calls use memory, and each keeping its own frame on the stack until it returns is the reason."
+			},
+			{
+				"id": "recursive-step/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks what is wrong with the step, and that the call does not get smaller so never reaches the base case is the answer."
+			},
+			{
+				"id": "recursion-vs-loop/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks which to choose and why; the reason (simple repeat, no nesting, no stack cost) is the justification asked for."
+			},
+			{
+				"id": "infinite-recursion/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks what happens with n-2 from 5 and why; never hitting 0 leads to a stack overflow, the outcome."
+			},
+			{
+				"id": "call-stack/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks what f(3) prints; 3 2 1 is the output."
+			},
+			{
+				"id": "write-recursion/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks for a recursive max function; a base case of a one-item list is required for it to be correct."
+			},
+			{
+				"id": "recursive-step/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks what the smaller problem is; counting the rest after the first item is it."
+			},
+			{
+				"id": "merge-sort/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks why one item can be the base case; one item already being sorted is the reason."
+			},
+			{
+				"id": "write-recursion/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks for the function and why it stops; the empty-string base case is needed."
+			},
+			{
+				"id": "base-case/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks what to check first; stopping at a smallest case like n == 0 is required."
+			},
+			{
+				"id": "call-stack/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what f(3) prints and why not 3 2 1; the output 1 2 3 is the answer."
+			},
+			{
+				"id": "recursive-step/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks to express factorial of 5 via a smaller one; 5! = 5 x 4! is that."
+			},
+			{
+				"id": "call-stack/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks what f(2) prints; 2 1 1 2 is the output."
+			},
+			{
+				"id": "recursion-vs-loop/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks why recursion is natural; the problem containing smaller copies of itself is the reason."
+			},
+			{
+				"id": "recursive-step/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks how to use the smaller answer; adding 1 to that count is it."
+			},
+			{
+				"id": "write-recursion/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks for the recursive max function; returning the larger of the first and max of the rest is the recursive step."
+			},
+			{
+				"id": "merge-sort/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks for the merges in order; the first two pair merges are required."
+			},
+			{
+				"id": "base-case/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks whether base case protects; no, n moves away from 0."
+			},
+			{
+				"id": "infinite-recursion/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks the cause; each call keeps a frame so a million calls overflow the stack."
+			},
+			{
+				"id": "recursion-vs-loop/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what the list does; remembers where to go back to."
+			},
+			{
+				"id": "recursive-step/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks why number must shrink; to reach the base case and stop."
+			},
+			{
+				"id": "write-recursion/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks for the bug; call not on a smaller list so never ends."
+			},
+			{
+				"id": "recursion-vs-loop/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks which to choose; a loop."
+			},
+			{
+				"id": "infinite-recursion/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks what happens; n never reaches 0."
+			}
+		]
+	]
+}

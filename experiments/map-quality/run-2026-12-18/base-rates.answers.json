@@ -1,0 +1,598 @@
+{
+	"asked": [
+		[
+			{
+				"id": "judge-evidence/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "judge-evidence/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "test-accuracy/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "updating/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate-neglect/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "rare-vs-common/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate-neglect/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate-neglect/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "judge-evidence/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "judge-evidence/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "judge-evidence/Q4/K3",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "counting-cases/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "judge-evidence/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "test-accuracy/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate-neglect/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "test-accuracy/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "test-accuracy/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "test-accuracy/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "updating/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate-neglect/Q4/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "judge-evidence/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "updating/Q1/K1",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "test-accuracy/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "base-rate/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "base-rate/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rare-vs-common/Q2/K2",
+				"asked": "no",
+				"reason": "The core reason is that most positives in a low-risk group are false; the second-positive point is further."
+			},
+			{
+				"id": "counting-cases/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "updating/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "judge-evidence/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rare-vs-common/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "base-rate/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "test-accuracy/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "counting-cases/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "counting-cases/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "test-accuracy/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "base-rate-neglect/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rare-vs-common/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "counting-cases/Q1/K3",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "counting-cases/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "updating/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rare-vs-common/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "judge-evidence/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "counting-cases/Q3/K3",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "counting-cases/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "updating/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "updating/Q3/K1",
+				"asked": "no",
+				"reason": "The question asks only for the rough chance; the per-1,000 counts are one method."
+			},
+			{
+				"id": "rare-vs-common/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "base-rate-neglect/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rare-vs-common/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "counting-cases/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "updating/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rare-vs-common/Q4/K1",
+				"asked": "no",
+				"reason": "The question asks for the share, not the per-1,000 counts."
+			},
+			{
+				"id": "base-rate-neglect/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "counting-cases/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			}
+		],
+		[
+			{
+				"id": "judge-evidence/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks what to ask first about the scanner, and the needed answer is how often it flags people who are unarmed (false alarm rate)."
+			},
+			{
+				"id": "rare-vs-common/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks where a positive is more likely true, so the answer must name the symptomatic clinic population."
+			},
+			{
+				"id": "base-rate-neglect/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what the hospitalised-were-vaccinated reasoning misses, and that is that high vaccination makes most cases vaccinated even if the vaccine works."
+			},
+			{
+				"id": "base-rate/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks which number to want first, and that is the overall spam share (the base rate)."
+			},
+			{
+				"id": "base-rate-neglect/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks why people ignore base rates and which shortcut is blamed, so the vivid specific evidence feeling more relevant than the statistic is the explanation."
+			},
+			{
+				"id": "updating/Q1/K1",
+				"asked": "no",
+				"reason": "The question asks only for the rough chance of having the disease; the per-1,000 counts are one way to work it out but a correct roughly-8% answer need not state them."
+			},
+			{
+				"id": "updating/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks for the two things the chance depends on, and the base rate is one of them."
+			},
+			{
+				"id": "counting-cases/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks the total flagged and how many are spam, which come out as 305 and 270; the 35 good emails flagged is only an intermediate component."
+			},
+			{
+				"id": "rare-vs-common/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks which group's positive means more and why, and the reason is that true positives outnumber false alarms there."
+			},
+			{
+				"id": "rare-vs-common/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks the rough share of positives that are real, and about 2% is the answer."
+			},
+			{
+				"id": "base-rate/Q2/K2",
+				"asked": "no",
+				"reason": "The question asks why base rate matters; the point that a rare thing stays unlikely suffices, and the evidence-shifts-odds framing is an extra."
+			},
+			{
+				"id": "base-rate-neglect/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks what the friend ignored, which is the base rate; why it was dropped (the description fitting a librarian) is extra."
+			},
+			{
+				"id": "base-rate/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks which number is the base rate and what it describes, so how common the condition is before any test is needed."
+			},
+			{
+				"id": "counting-cases/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks how many of the flagged emails are spam, and 270 is that number."
+			},
+			{
+				"id": "updating/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks the rough chance of having the condition, and about 14% is the answer."
+			},
+			{
+				"id": "test-accuracy/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks why one figure is not enough, and a test catching most real cases yet flagging many fine people is the reason."
+			},
+			{
+				"id": "test-accuracy/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks how many of 200 healthy people test positive, and about 20 is the answer."
+			},
+			{
+				"id": "judge-evidence/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks whether to dismiss on one positive, and the answer is about a 1 in 5 chance so confirm with a second test."
+			},
+			{
+				"id": "rare-vs-common/Q2/K2",
+				"asked": "no",
+				"reason": "The question asks why doctors confirm a positive in low-risk people; the answer is mostly false positives in a rare-condition group, not the second-test framing."
+			},
+			{
+				"id": "base-rate/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks which number is the base rate, and the answer is 1 in 200 or 0.5%."
+			},
+			{
+				"id": "test-accuracy/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks for the hit rate and the false-alarm rate, and the false-alarm rate of 5% is the second."
+			},
+			{
+				"id": "updating/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks for two things the chance depends on, and how often the test is right and raises false alarms is the second."
+			},
+			{
+				"id": "rare-vs-common/Q4/K1",
+				"asked": "no",
+				"reason": "The question asks the rough share of positives that are real, which is about 2%; the per-1,000 counts are working not required."
+			},
+			{
+				"id": "judge-evidence/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what to know to judge worry, and how often the app flags harmless moles is the missing figure."
+			},
+			{
+				"id": "counting-cases/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks for the false positive count, and 95 is that number."
+			},
+			{
+				"id": "base-rate/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks why base rate matters, and a rare thing staying fairly unlikely even after some evidence is the reason."
+			},
+			{
+				"id": "judge-evidence/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks to show reasoning for dismissal, and the per-1,000 counts of about 5 true and 20 false positives is the working."
+			},
+			{
+				"id": "rare-vs-common/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks why confirm a positive in symptom-free people; false positives dominating in a low-risk group is the whole reason."
+			},
+			{
+				"id": "judge-evidence/Q4/K3",
+				"asked": "yes",
+				"reason": "Asks what you need to know to judge worry; how often it catches real dangerous moles (hit rate) is a required piece."
+			},
+			{
+				"id": "counting-cases/Q1/K3",
+				"asked": "yes",
+				"reason": "Asks total positives; 116 is the number requested."
+			},
+			{
+				"id": "updating/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks the chance of having it; about 8%, far below 90%, is the requested figure."
+			},
+			{
+				"id": "judge-evidence/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what to know to judge worry; how common dangerous moles are among people like you is the base rate needed."
+			},
+			{
+				"id": "counting-cases/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks for true positives and false positives; 40 true positives is half the answer."
+			},
+			{
+				"id": "counting-cases/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks what the student got wrong and the right count; 99 false positives is the count."
+			},
+			{
+				"id": "base-rate/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks which number describes the test; 99% describing the test not prevalence is half the question."
+			},
+			{
+				"id": "rare-vs-common/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks where a positive is likelier true and why; the condition being more common so true positives outnumber false alarms is the why."
+			},
+			{
+				"id": "base-rate/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks which number first and why; the starting chance before the flag is the reason."
+			},
+			{
+				"id": "updating/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks whether the chance goes up; yes is the answer."
+			},
+			{
+				"id": "judge-evidence/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks which is likelier; more likely green, about 41% blue, is the answer."
+			},
+			{
+				"id": "base-rate-neglect/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks for the shortcut blamed; representativeness."
+			},
+			{
+				"id": "test-accuracy/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks for number of sick people testing positive; about 45."
+			},
+			{
+				"id": "base-rate-neglect/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what is missing; how many in the population are vaccinated."
+			},
+			{
+				"id": "counting-cases/Q3/K3",
+				"asked": "yes",
+				"reason": "Asks how many flagged; 305 in total."
+			},
+			{
+				"id": "rare-vs-common/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks which group; group B."
+			},
+			{
+				"id": "counting-cases/Q1/K1",
+				"asked": "no",
+				"reason": "Asks for total positives; the 18 true positives is a component, the total 116 stands without stating it."
+			},
+			{
+				"id": "test-accuracy/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks to name hit rate and false-alarm rate; hit rate 98%."
+			},
+			{
+				"id": "judge-evidence/Q1/K1",
+				"asked": "no",
+				"reason": "Asks to show reasoning; the specific 100-cab counting is one method, other valid methods work."
+			},
+			{
+				"id": "base-rate-neglect/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks what mistake; naming base-rate neglect or confusing the two conditional chances."
+			},
+			{
+				"id": "base-rate-neglect/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks what was ignored; how rare the disease is."
+			},
+			{
+				"id": "updating/Q3/K1",
+				"asked": "no",
+				"reason": "Asks the chance; counting per 1,000 is one method, the percentage can be reached otherwise."
+			},
+			{
+				"id": "updating/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks why the second test counts more; starting from a higher base rate."
+			},
+			{
+				"id": "test-accuracy/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what two numbers; hit rate and false-alarm rate."
+			},
+			{
+				"id": "test-accuracy/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks which is the false-alarm rate; 7%."
+			},
+			{
+				"id": "base-rate/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks which is the base rate; 3 in 100."
+			},
+			{
+				"id": "counting-cases/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what the student got wrong; 10% applies to 990 healthy."
+			},
+			{
+				"id": "base-rate-neglect/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks what the friend ignored; far more shop workers than librarians."
+			},
+			{
+				"id": "counting-cases/Q1/K2",
+				"asked": "no",
+				"reason": "Asks for total positives; 98 false positives is a component not required."
+			},
+			{
+				"id": "judge-evidence/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks what to ask first; how rare weapons are among passengers."
+			},
+			{
+				"id": "test-accuracy/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks what the false-alarm rate means; healthy people testing positive."
+			}
+		]
+	]
+}

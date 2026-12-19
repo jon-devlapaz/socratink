@@ -1,0 +1,598 @@
+{
+	"asked": [
+		[
+			{
+				"id": "consequences/Q4/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "consequences/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "consequences/Q3/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "mill-on-justice/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "defend-a-verdict/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "rights-objection/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "higher-pleasures/Q1/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "rights-objection/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "higher-pleasures/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "principle-of-utility/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "rights-objection/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "consequences/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "higher-pleasures/Q4/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "higher-pleasures/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "mill-on-justice/Q2/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "defend-a-verdict/Q3/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "principle-of-utility/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "measuring-pleasure/Q1/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "higher-pleasures/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "principle-of-utility/Q2/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "principle-of-utility/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "principle-of-utility/Q3/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "defend-a-verdict/Q3/K3",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "measuring-pleasure/Q3/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "mill-on-justice/Q4/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "defend-a-verdict/Q4/K1",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "measuring-pleasure/Q2/K1",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "measuring-pleasure/Q2/K2",
+				"asked": "no",
+				"reason": "The question does not ask for this point, which is a further or alternative detail."
+			},
+			{
+				"id": "principle-of-utility/Q2/K2",
+				"asked": "yes",
+				"reason": "The question as worded needs this idea, so leaving it out would make the answer incomplete."
+			},
+			{
+				"id": "rights-objection/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "higher-pleasures/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "mill-on-justice/Q2/K1",
+				"asked": "no",
+				"reason": "The question asks for any one reason, so this particular reason is not mandatory."
+			},
+			{
+				"id": "mill-on-justice/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "defend-a-verdict/Q1/K3",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "defend-a-verdict/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "principle-of-utility/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rights-objection/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "defend-a-verdict/Q4/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "defend-a-verdict/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "defend-a-verdict/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "mill-on-justice/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "defend-a-verdict/Q2/K3",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rights-objection/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "defend-a-verdict/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "measuring-pleasure/Q3/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "measuring-pleasure/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "mill-on-justice/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "consequences/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "consequences/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rights-objection/Q4/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "consequences/Q1/K2",
+				"asked": "no",
+				"reason": "The question asks which reason is about consequences and why; the contrast about the first reason is extra."
+			},
+			{
+				"id": "principle-of-utility/Q1/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "measuring-pleasure/Q4/K1",
+				"asked": "no",
+				"reason": "The question asks for one reason, so this particular one is not required."
+			},
+			{
+				"id": "consequences/Q2/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "rights-objection/Q3/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "higher-pleasures/Q2/K2",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "higher-pleasures/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			},
+			{
+				"id": "measuring-pleasure/Q4/K2",
+				"asked": "no",
+				"reason": "The question asks for one reason, so this particular one is not required."
+			},
+			{
+				"id": "mill-on-justice/Q1/K1",
+				"asked": "yes",
+				"reason": "A complete, correct answer to the question as worded must include this idea."
+			}
+		],
+		[
+			{
+				"id": "principle-of-utility/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks whose happiness counts and how much, so that everyone's pleasure counts equally is the direct answer."
+			},
+			{
+				"id": "principle-of-utility/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks how Bentham would decide between park and clinic, and the answer is to choose whichever gives the larger total of happiness."
+			},
+			{
+				"id": "mill-on-justice/Q3/K1",
+				"asked": "yes",
+				"reason": "The question asks why a utilitarian might refuse, and the answer is that confidentiality gives everyone security and breaking it weakens that trust."
+			},
+			{
+				"id": "higher-pleasures/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks what Mill adds to Bentham, and the answer is quality, that some pleasures are higher."
+			},
+			{
+				"id": "principle-of-utility/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks how Bentham would decide, and adding up pleasure and pain for everyone affected is the method."
+			},
+			{
+				"id": "rights-objection/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks what the lifeboat variations show, and the answer is that the wrong lies in what is done to the person, not in the sum."
+			},
+			{
+				"id": "defend-a-verdict/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks what Bentham's sum says about framing, and the answer is that it favours framing him."
+			},
+			{
+				"id": "principle-of-utility/Q3/K2",
+				"asked": "yes",
+				"reason": "The question asks what Bentham must find out, and that is which option gives the larger total of happiness."
+			},
+			{
+				"id": "defend-a-verdict/Q1/K3",
+				"asked": "yes",
+				"reason": "The question explicitly asks what you think, so a defended personal verdict is required."
+			},
+			{
+				"id": "principle-of-utility/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks what Bentham would reply to the mayor, and that the mayor's pleasure weighs the same as anyone else's is the reply."
+			},
+			{
+				"id": "consequences/Q2/K2",
+				"asked": "no",
+				"reason": "The question asks why pulling the lever appeals to a consequence judge, which is that five saved beats one lost; who acts not mattering is an extra."
+			},
+			{
+				"id": "mill-on-justice/Q2/K1",
+				"asked": "yes",
+				"reason": "The question asks for a reason Mill's answer might not fully meet the objection, and rights still depending on totals is that reason."
+			},
+			{
+				"id": "defend-a-verdict/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks for the utilitarian case for approving, which is that the total benefit to 1,000 outweighs the harm to one."
+			},
+			{
+				"id": "measuring-pleasure/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks why every pleasure must sit on one scale, and the answer is to add them up and compare options."
+			},
+			{
+				"id": "measuring-pleasure/Q4/K2",
+				"asked": "no",
+				"reason": "The question asks for one reason the survey numbers may mislead, and the idea that some things have no price is only one of several valid reasons."
+			},
+			{
+				"id": "consequences/Q1/K1",
+				"asked": "yes",
+				"reason": "The question asks which reason is about consequences and why, and the second judging by results is the answer."
+			},
+			{
+				"id": "defend-a-verdict/Q3/K3",
+				"asked": "yes",
+				"reason": "The question explicitly asks for your verdict, so a defended personal verdict is required."
+			},
+			{
+				"id": "defend-a-verdict/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks for the strongest objection, and that it violates the innocent man's rights is the answer."
+			},
+			{
+				"id": "consequences/Q4/K1",
+				"asked": "yes",
+				"reason": "The question asks for a rewrite as a consequence reason, so pointing to results like harm to the owner or lost trust is required."
+			},
+			{
+				"id": "defend-a-verdict/Q1/K2",
+				"asked": "yes",
+				"reason": "The question asks how Mill would reply, and the long-run harm to trust and security outweighing the gain is the reply."
+			},
+			{
+				"id": "higher-pleasures/Q4/K2",
+				"asked": "yes",
+				"reason": "The question asks whether the preference is a problem for Mill's test, and that they still judge the play higher in worth beyond preference is the answer."
+			},
+			{
+				"id": "higher-pleasures/Q2/K2",
+				"asked": "yes",
+				"reason": "The question asks why Mill's addition breaks simple addition, and a small higher pleasure outweighing more of a lower one is the reason."
+			},
+			{
+				"id": "consequences/Q3/K2",
+				"asked": "no",
+				"reason": "The question asks which promise reason is about consequences; the second is the answer, and saying the first is wrong in itself is an extra."
+			},
+			{
+				"id": "principle-of-utility/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks what Bentham must find out; per-person pleasure and pain magnitudes for each option is exactly that."
+			},
+			{
+				"id": "higher-pleasures/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks if the comedy preference is a problem for Mill's test; saying yes and why is the answer."
+			},
+			{
+				"id": "rights-objection/Q3/K2",
+				"asked": "no",
+				"reason": "Asks for the rights objection; the means-only formulation is one wording, while a right not to be used also answers it."
+			},
+			{
+				"id": "measuring-pleasure/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks why one scale is needed; otherwise totals cannot be weighed is the reason."
+			},
+			{
+				"id": "defend-a-verdict/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks what a simple utilitarian says; that totals favour taking the organs is that statement."
+			},
+			{
+				"id": "mill-on-justice/Q4/K2",
+				"asked": "no",
+				"reason": "Asks what would have to be true; the secrecy example is only an illustration, the general condition is a different idea."
+			},
+			{
+				"id": "principle-of-utility/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks what makes an action right; the greatest balance of pleasure over pain is the answer."
+			},
+			{
+				"id": "measuring-pleasure/Q2/K2",
+				"asked": "no",
+				"reason": "Asks for one reason; treating people as numbers is just one of several acceptable reasons."
+			},
+			{
+				"id": "consequences/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks which reason is about consequences and why; the second pointing to what would happen is the answer."
+			},
+			{
+				"id": "rights-objection/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks whether it would differ and what it shows; consent or a lottery shifting verdicts is the point."
+			},
+			{
+				"id": "principle-of-utility/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks Bentham's reply; each person counts for one and none for more is it."
+			},
+			{
+				"id": "measuring-pleasure/Q3/K2",
+				"asked": "no",
+				"reason": "Asks what is assumed; one scale covers it, adding up and comparing is a restatement of purpose rather than needed."
+			},
+			{
+				"id": "measuring-pleasure/Q2/K1",
+				"asked": "no",
+				"reason": "Asks for one reason; incomparability of values is only one acceptable reason."
+			},
+			{
+				"id": "mill-on-justice/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks why a utilitarian might refuse; long-run harm outweighing the single gain is Mill's argument."
+			},
+			{
+				"id": "rights-objection/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks whether the fear reply answers the objection; it only works when sums happen to fall that way."
+			},
+			{
+				"id": "higher-pleasures/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks how Mill decides which is higher; asking people who have experienced both is the test."
+			},
+			{
+				"id": "defend-a-verdict/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks for the rights reply; the one should not be sacrificed without consent whatever the total."
+			},
+			{
+				"id": "mill-on-justice/Q4/K1",
+				"asked": "yes",
+				"reason": "Asks what must be true for Mill to permit violation; raising total happiness even long term is the condition."
+			},
+			{
+				"id": "measuring-pleasure/Q4/K1",
+				"asked": "no",
+				"reason": "Asks for one reason numbers may mislead; stated price not measuring the pain is only one acceptable reason."
+			},
+			{
+				"id": "rights-objection/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks for the rights objection; the person's right not to be used regardless of total is it."
+			},
+			{
+				"id": "defend-a-verdict/Q2/K3",
+				"asked": "yes",
+				"reason": "Asks whether Mill's reply removes the objection; trust in justice outweighing in the long run is Mill's reply."
+			},
+			{
+				"id": "mill-on-justice/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks why rights respect yields happiness; short-term rights breaking causing wider harm later."
+			},
+			{
+				"id": "mill-on-justice/Q2/K2",
+				"asked": "yes",
+				"reason": "Asks for one reason Mill may fail; a case where violation truly maximises utility."
+			},
+			{
+				"id": "rights-objection/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks for the rights objection; killing an innocent violates rights regardless of total."
+			},
+			{
+				"id": "consequences/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks to rewrite the reason; it must not rest on the rule itself but on outcomes."
+			},
+			{
+				"id": "consequences/Q2/K1",
+				"asked": "yes",
+				"reason": "Asks why trolley appeals; five lives outweighing one."
+			},
+			{
+				"id": "defend-a-verdict/Q3/K2",
+				"asked": "yes",
+				"reason": "Asks for the strongest objection; the daughter is innocent with a right not to be harmed."
+			},
+			{
+				"id": "rights-objection/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks how to defend; more survive so total greater."
+			},
+			{
+				"id": "higher-pleasures/Q1/K2",
+				"asked": "yes",
+				"reason": "Asks how Mill decides; the preferred pleasure even with less of it is higher."
+			},
+			{
+				"id": "mill-on-justice/Q1/K1",
+				"asked": "yes",
+				"reason": "Asks why respecting rights yields happiness; security and trust are basic to wellbeing."
+			},
+			{
+				"id": "higher-pleasures/Q3/K2",
+				"asked": "no",
+				"reason": "Asks how Mill uses this person; knowing both and ranking is the use, the less-enjoyment detail is extra."
+			},
+			{
+				"id": "rights-objection/Q4/K2",
+				"asked": "yes",
+				"reason": "Asks whether the reply answers; objection is wrong even if total favours."
+			},
+			{
+				"id": "consequences/Q1/K2",
+				"asked": "no",
+				"reason": "Asks which is about consequences and why; why the first is not is not needed."
+			},
+			{
+				"id": "measuring-pleasure/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks what it assumes; all on one scale."
+			},
+			{
+				"id": "higher-pleasures/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks how Mill uses evidence; one who knows both ranking one higher shows it higher."
+			},
+			{
+				"id": "defend-a-verdict/Q3/K1",
+				"asked": "yes",
+				"reason": "Asks what the sum says; may favour it if many lives saved."
+			}
+		]
+	]
+}
