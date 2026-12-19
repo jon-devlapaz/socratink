@@ -7,8 +7,9 @@ import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
 import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
+import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { revealToolName } from '../../reveal.ts';
-import { withWrittenEnding } from '../../learning/step.ts';
+import { withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import type { CommittedStorage } from './storage.ts';
@@ -45,6 +46,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
 	labelCardHelp(snapshot);
+	withoutCardBesideWrittenQuestion(snapshot, hintCards);
 	const settled = new Set(snapshot.submissions.filter((entry) => entry.outcome).map((entry) => entry.id));
 	for (const message of snapshot.messages) {
 		if (hintCards.has(message.submissionId)) continue;
@@ -65,6 +67,22 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	projected.messages = projected.messages.filter((message) => message.role === 'user'
 		|| message.text || message.reasoning || message.tools?.length || Object.keys(message.data ?? {}).length);
 	return projected;
+}
+
+/** Socratink shows the written question under a room reply, and the tutor is told to ask none. A question card it adds
+ * anyway would take the question sentence and leave the rest in the text (prod practice walk, 2026-12-19), so it is
+ * dropped and its question put back in the text. A card from a hint press is Socratink's own and stays. */
+export function withoutCardBesideWrittenQuestion(snapshot: Snapshot, hintCards: ReadonlyMap<string, unknown>) {
+	for (const submission of snapshot.submissions) {
+		if (submission.outcome !== 'completed' || hintCards.has(submission.id) || !writtenEnding(submission.step)) continue;
+		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
+		const card = reply && questionnaireFromReplyData(reply.data);
+		if (!reply?.data || card?.kind !== 'question') continue;
+		// The card's question goes back after the text it followed, so a copy of the written question split across
+		// the two reads as one copy, which withWrittenEnding then drops.
+		reply.text = [reply.text.trimEnd(), ...card.items.map((item) => item.prompt)].filter(Boolean).join(' ');
+		delete reply.data.questionnaire;
+	}
 }
 
 /** A completed reply to the card's Hint or I don't know gave assistance, so it
