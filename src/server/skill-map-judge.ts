@@ -104,7 +104,9 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
-	if (options.catchUp && !linked) return {};
+	// A typed topic's chat walks its first room with no link (curated-start.ts): its room steps are judged as a room's.
+	const typed = linked ? undefined : typedRoom(snapshot);
+	if (options.catchUp && !linked && !(typed && submission.step?.kind === 'room-next')) return {};
 	const previousMap = await store.latestMap(home, mapOwners(owner, home));
 	// Practice never changes the schedule, the level or the credit (Jon, 2026-12-18). The visit's mode was stored when
 	// it opened, so a late grade or a catch-up pass decides the same. The tutor's reply is the feedback; no grade call
@@ -120,8 +122,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// checks. A catch-up pass comes later than the reply, so it must not move the time of that help.
 	if (submission.step?.kind === 'room-over') {
 		// In a conversation that opened on a later check the note is already written (laterCheckTalk).
-		const library = options.roomLab && !options.catchUp && taughtBefore === undefined && linked && previousMap ? curatedForMap(previousMap) : undefined;
-		const roomId = library && await store.linkedRoom(conversationId, [owner]);
+		const library = options.roomLab && !options.catchUp && taughtBefore === undefined && (linked || typed) && previousMap ? curatedForMap(previousMap) : undefined;
+		const roomId = library && (await store.linkedRoom(conversationId, [owner]) ?? typed);
 		if (library && roomId) await noteRoomTalk(options.roomLab!, owner, library.id, roomId, submission.text, now);
 		return { grade: 'skipped' };
 	}

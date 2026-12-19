@@ -122,15 +122,15 @@ export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-star
 	return showsConsentCard(state.messages.find((message) => message.role === 'assistant' && message.submissionId === last.id)) ? step : undefined;
 }
 
-/** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
- * another move of the learner's own leaves it open. A reply that failed, that Cancel stopped or that is kept behind
- * a See it card asked nothing: the question the learner answered stays open for their next try. */
 /** The room a typed topic's chat walks (curated-start.ts): it has no link to a room of its own. */
 export function typedRoom(state: { submissions: readonly { step?: Step }[] }): string | undefined {
 	const start = state.submissions.find(({ step }) => step?.kind === 'curated-start')?.step;
 	return start?.kind === 'curated-start' ? start.roomId : undefined;
 }
 
+/** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
+ * another move of the learner's own leaves it open. A reply that failed, that Cancel stopped or that is kept behind
+ * a See it card asked nothing: the question the learner answered stays open for their next try. */
 export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	const kept = keptRoomStep(state);
 	let open: FixedQuestion | undefined;

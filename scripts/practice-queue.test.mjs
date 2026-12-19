@@ -10,6 +10,7 @@ import { conversationOpening, roomNextStep, roomOpeningStep, roomStartStep } fro
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
+import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 
 // Failure case (Jon's prod dogfood, 2026-12-18): "Practice now" before a room's check opened the same lesson and the
 // same question the learner had just done. Rule Jon agreed to (practice rule 1, Astra's review): practice opens on a
@@ -230,6 +231,31 @@ test('a typed topic that names a library map walks its first room\'s written que
 		}
 		assert.match(messages.at(-1).text, new RegExp(roomDoneLine.slice(0, 30)), 'the room ends under the last answer');
 		assert.equal(roomOver({ submissions: turns, messages }), opened.roomTitle);
-		assert.deepEqual(await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'Why is that?' }), { kind: 'room-over', roomTitle: opened.roomTitle }, 'the tutor stays');
+		const over = await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'Why is that?' });
+		assert.deepEqual(over, { kind: 'room-over', roomTitle: opened.roomTitle }, 'the tutor stays');
+		// Talk after the room ended is help for the room's next check, as in a room opened from Home.
+		const roomLab = createSqliteRoomLabStore(':memory:');
+		try {
+			turns.push(sent('w1', 'Why is that?', over));
+			messages.push({ role: 'user', submissionId: 'w1', text: 'Why is that?' }, { role: 'assistant', submissionId: 'w1', text: 'Because the calls must stop somewhere.' });
+			await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot: { revision: 9, submissions: turns, messages }, submissionId: 'w1', now: day(1, 14) });
+			assert.equal((await roomLab.read(owner, curated.id, roomId)).record.taughtAt, day(1, 14).toISOString());
+		} finally { await roomLab.close(); }
+	} finally { await made.close(); }
+});
+
+test('a typed topic\'s room catches up a written answer whose grade was lost', async () => {
+	const { curatedStartStep } = await import('../src/server/curated-start.ts');
+	const made = createSqliteSkillMapStore(':memory:');
+	try {
+		const typed = `${owner}:typed-catch-up`;
+		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const turns = [sent('t0', 'I want to learn recursion', opened)];
+		const step = await roomNextStep(made, typed, { submissions: turns, messages: [] }, { text: 'An answer.' });
+		turns.push(sent('a0', 'An answer.', step));
+		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt },
+			{ role: 'user', submissionId: 'a0', text: 'An answer.' }, { role: 'assistant', submissionId: 'a0', text: withWrittenEnding('Not quite.', step) }];
+		assert.deepEqual(await judgeSubmission({ store: made, complete: grader({ result: 'wrong' }), conversationId: typed, catchUp: true,
+			snapshot: { revision: 2, submissions: turns, messages }, submissionId: 'a0', now: day(1, 9) }), { grade: 'recorded' });
 	} finally { await made.close(); }
 });
