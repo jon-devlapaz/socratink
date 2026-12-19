@@ -36,8 +36,13 @@ async function registeredLearner(context: Context) {
 	const session = await readSession(context, resolveSessionSecret(process.env), getAuthDb());
 	return session?.kind === 'registered' ? session.userId : undefined;
 }
-mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine);
-mountJournalRoute(chat, skillMap, engine);
+/** The signed-in learner and the guest ids they took over at sign-in, from the session (never from a conversation id). */
+async function sessionPeople(context: Context): Promise<string[]> {
+	const session = await readSession(context, resolveSessionSecret(process.env), getAuthDb());
+	return session ? [session.userId, ...await getAuthDb().findAliases(session.userId)] : [];
+}
+mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine, sessionPeople);
+mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople);
 mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };

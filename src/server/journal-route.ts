@@ -1,4 +1,4 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome } from '../learning/curated-maps.ts';
 import { journalView } from '../learning/journal-view.ts';
@@ -15,7 +15,10 @@ import { mapOwners, mapSubmissionId, type SkillMapStore } from './skill-map-stor
  * link is only ever made to a map the learner owns, so following one grants nothing new. Learner data:
  * never log what this returns. */
 export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, engine: Pick<Engine, 'snapshot'>,
-	now: () => number = Date.now) {
+	now: () => number = Date.now,
+	/** The session's learner and the guest ids they took over at sign-in. Read from the session, never from the
+	 * conversation id, so a guest-drawn home and a signed-in visit show one journal and a stale guest cookie gains nothing. */
+	sessionPeople: (c: Context) => Promise<readonly string[]> = async () => []) {
 	app.get('/:id/journal', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		if (!store) return c.json({ journal: null, off: true });
@@ -23,7 +26,7 @@ export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, e
 		const owner = userIdFromConversationId(id);
 		if (!owner) return c.json({ journal: null });
 		const home = await store.mapHome(id, [owner]);
-		const owners = mapOwners(owner, home);
+		const owners = [...new Set([...mapOwners(owner, home), ...await sessionPeople(c)])];
 		const map = await store.latestMap(home, owners);
 		if (!map) return c.json({ journal: null });
 		const [checks, links, name] = await Promise.all([store.mapChecks(home, owners), store.mapLinks(home, owners),

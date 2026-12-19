@@ -245,6 +245,38 @@ test('GET :id/journal holds back the words of a due room\'s linked visits too, w
 	}
 });
 
+test('GET :id/journal is the same from a guest-drawn home and a signed-in visit, and holds both people\'s ids of one learner (Astra, Alpha 1)', async () => {
+	const guest = 'guest_33333333-3333-4333-8333-333333333333';
+	const user = 'user_44444444-4444-4444-8444-444444444444';
+	const home = `${guest}:home`;
+	const visit = `${user}:visit`;
+	const words = (said) => ({ revision: 1, submissions: said.map((text, index) => ({ id: String(index + 1), text, outcome: 'completed' })),
+		messages: said.flatMap((text, index) => [{ role: 'user', submissionId: String(index + 1), text }, { role: 'assistant', submissionId: String(index + 1), text: `asks ${index + 1}` }]) });
+	const logs = { [home]: words(['Teach me recursion', 'Guest says it stops at zero']), [visit]: words(['Signed in: the stack unwinds']) };
+	const engine = { snapshot: async (id) => logs[id] ?? { revision: 0, submissions: [], messages: [] } };
+	const store = createSqliteSkillMapStore(':memory:');
+	// The signed-in session: the user and the guest id it took over at sign-in.
+	const people = async () => [user, guest];
+	const app = new Hono();
+	mountJournalRoute(app, store, engine, () => start, people);
+	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/journal`)).json()).journal;
+	try {
+		await store.saveMap(home, map);
+		const [stops] = checksFor([{ submission: '2', result: 'correct' }]);
+		await store.recordCheck(home, stops);
+		await store.linkMap(visit, home, 'call-stack');
+		const [unwinds] = checksFor([{ submission: '1', roomId: 'call-stack', result: 'correct' }]);
+		await store.recordCheck(visit, unwinds);
+		const fromVisit = await get(visit);
+		const fromHome = await get(home);
+		const said = (journal) => journal.rooms.flatMap((each) => each.entries.map((entry) => entry.words));
+		assert.deepEqual(said(fromVisit), ['Guest says it stops at zero', 'Signed in: the stack unwinds']);
+		assert.deepEqual(fromHome, fromVisit, 'the guest-drawn home shows the signed-in visit too');
+	} finally {
+		await store.close();
+	}
+});
+
 test('a cleared room offers its latest own answer to share, and an uncleared room offers none', () => {
 	const cleared = checksFor([{}, {}, {}, { hours: 22 }, { hours: 23, aided: true }]);
 	assert.equal(mapView(map, cleared).rooms.find((each) => each.id === 'base-case').state, 'cleared');
