@@ -36,4 +36,4 @@ Tests can show what the software did. Simulations can suggest what to investigat
 - Code owns structure across turns. The tutor model owns the turn. A separate model call grades answers; code validates the record and applies progress rules. See the [eight tutor rules](PEDAGOGY.md).
 
 ## Accessibility & Inclusion
-Phone first. Use 44px targets, readable large text, reduced motion and both themes. Follow [DESIGN.md](DESIGN.md) for generous space and Kinetik UI in plain CSS.
+Phone first. Use 44px targets, readable large text, reduced motion and both themes. Use the [design north star](DESIGN.md) to shape the learner’s experience and the [design system](DESIGN-SYSTEM.md) to implement it with Kinetik UI in plain CSS.
