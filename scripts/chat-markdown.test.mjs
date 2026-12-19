@@ -61,14 +61,24 @@ for (const end of ['destroy', 'update']) {
 	});
 }
 
-test('a rejected clipboard write does not announce a successful copy', async () => {
+test('a rejected clipboard write says the copy failed, then offers Copy again', async () => {
 	await withRenderer(async ({ renderer, timers }) => {
 		renderer.update('```\none\n```');
 		const [button] = copyButtons(renderer);
 		await act(async () => button.click());
+		// A learner who pastes nothing should know why (#316), and is never told it was copied.
+		assert.equal(button.textContent, 'Copy failed');
+		assert.equal(button.getAttribute('aria-label'), 'Copy failed. Select the code to copy it by hand.');
+		assert.equal(timers.size, 1);
+		act(() => [...timers.values()][0]());
 		assert.equal(button.textContent, 'Copy');
-		assert.equal(timers.size, 0);
+		assert.equal(button.getAttribute('aria-label'), 'Copy code');
 	}, () => Promise.reject(new Error('Clipboard unavailable')));
+});
+
+test('an ordered list keeps its first step number', () => {
+	assert.match(renderToStaticMarkup(createElement(Markdown, { text: '4. Add the base case.\n5. Call it again.' })), /<ol start="4">/);
+	assert.match(renderToStaticMarkup(createElement(Markdown, { text: '1. one\n2. two' })), /<ol>/);
 });
 
 function copyButtons(renderer) {
@@ -149,6 +159,8 @@ describe('parseMarkdownBlocks', () => {
 		['a code fence with a language', '~~~ts\nlet n = 1;\n~~~', [{ type: 'code', language: 'ts', text: 'let n = 1;' }]],
 		['an open code fence', '~~~\nfirst line', [{ type: 'code', language: '', text: 'first line' }]],
 		['a continued list item', '- a\n  b\n- c', [{ type: 'list', ordered: false, items: ['a\nb', 'c'] }]],
+		// #311: an exercise that goes on after a paragraph keeps its step numbers.
+		['an ordered list that starts at 4', '4. four\n5. five', [{ type: 'list', ordered: true, start: 4, items: ['four', 'five'] }]],
 		['a change from ordered to unordered items', '1. one\n2. two\n- end', [
 			{ type: 'list', ordered: true, items: ['one', 'two'] }, { type: 'list', ordered: false, items: ['end'] },
 		]],
@@ -175,6 +187,11 @@ describe('parseInline', () => {
 		['a link with formatted text', '[**guide**](/docs)', [{ type: 'link', href: '/docs', children: [{ type: 'strong', children: [text('guide')] }] }]],
 		['image alt text', '![range diagram](range.png)', [text('range diagram')]],
 		['an unfinished link', '[guide](/docs', [text('[guide](/docs')]],
+		// #308: a learner reads the calculation the tutor wrote, so maths markers stay text.
+		['multiplication with spaces', 'V = 2 * 3 * 4', [text('V = 2 * 3 * 4')]],
+		['multiplication between digits', 'The example 2*3*4 is hard to read.', [text('The example 2*3*4 is hard to read.')]],
+		['a backslash before a letter (set difference)', 'A\\B', [text('A\\B')]],
+		['emphasis with asterisks still works', 'a *real* point', [text('a '), { type: 'em', children: [text('real')] }, text(' point')]],
 	]) {
 		it(name, () => assert.deepEqual(parseInline(source), nodes));
 	}
@@ -189,6 +206,8 @@ describe('compactMarkdownText', () => {
 		['a code block with extra whitespace', '~~~\na  b\n  c\n~~~', 'a b c'],
 		['a table with inline formatting', 'A|B\n---|---\n*x*|y', 'A B x y'],
 		['a separator between two paragraphs', 'before\n\n---\n\nafter', 'before after'],
+		['a feedback report with a calculation (#308)', 'The example 2*3*4 is hard to read.', 'The example 2*3*4 is hard to read.'],
+		['spaced multiplication and set difference (#308)', 'V = 2 * 3 * 4 and A\\B', 'V = 2 * 3 * 4 and A\\B'],
 	]) {
 		it(name, () => assert.equal(compactMarkdownText(source), expected));
 	}

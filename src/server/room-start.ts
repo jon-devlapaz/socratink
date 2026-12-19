@@ -5,7 +5,7 @@ import { asksOwnQuestion, isNonAnswer, offQuestion } from '../learning/skill-map
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
-import { mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store.ts';
+import { libraryAt, mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store.ts';
 
 /** What a room begun from a curated map shows before the learner says anything (room-opening.tsx).
  * Code writes all of it, so it shows at once and puts no words in the learner's mouth. A room the
@@ -32,15 +32,19 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 	const roomId = await store.linkedRoom(conversationId, [owner]);
 	if (!roomId) return undefined;
 	const home = knownHome ?? await store.mapHome(conversationId, [owner]);
-	const curated = curatedAtHome(home);
+	const owners = mapOwners(owner, home);
+	const curated = await libraryAt(store, home, owners);
 	const room = curated?.map.rooms.find((entry) => entry.id === roomId);
 	// The room's last written question is held back for its check on a later day (curated-maps.ts).
 	const checks = sittingChecks(curated?.checks.get(roomId) ?? []);
 	if (!curated || !room || !checks[0]) return undefined;
-	const owners = mapOwners(owner, home);
 	const placed = (await store.checks(home, owners)).filter((check) => check.kind === 'placement');
 	const at = (id: string) => placed.filter((check) => check.roomId === id).at(-1);
-	const asked = curated.map.rooms.slice(0, placementRooms).findIndex((entry) => entry.id === roomId) >= 0 ? at(roomId) : undefined;
+	// A typed topic's chat asked its first room's first written question (curated-start.ts): that answer is spent the
+	// way a placement answer is, so the room does not ask the same words again.
+	const typedStart = curatedAtHome(home) ? undefined
+		: (await store.checks(home, owners)).find((check) => check.roomId === roomId && check.kind !== 'placement' && check.item === 0);
+	const asked = (curated.map.rooms.slice(0, placementRooms).findIndex((entry) => entry.id === roomId) >= 0 ? at(roomId) : undefined) ?? typedStart;
 	// A practice visit before the room's check asks first, with no lesson: the question the learner missed, then one
 	// more, then it ends (practice rule 1). Nothing of placement shows: that answer is old.
 	if (await store.linkMode(conversationId, [owner]) === 'practice') {
@@ -173,7 +177,8 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	const owner = userIdFromConversationId(conversationId);
 	const roomId = owner && await store.linkedRoom(conversationId, [owner]);
 	if (!roomId) return undefined;
-	const curated = curatedAtHome(await store.mapHome(conversationId, [owner]));
+	const home = await store.mapHome(conversationId, [owner]);
+	const curated = await libraryAt(store, home, mapOwners(owner, home));
 	const room = curated?.map.rooms.find((entry) => entry.id === roomId);
 	if (!curated || !room) return undefined;
 	const checks = sittingChecks(curated.checks.get(roomId) ?? []);

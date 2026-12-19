@@ -458,6 +458,20 @@ test('after sign-in, Practice this room works on a map drawn as a guest, and onl
 	}
 });
 
+// Prod walk, 2026-12-19: two wrong answers after the reading and a full answer read "2 with help" on the map, as if
+// they were right with help. A miss after help says the miss first, and keeps the help (Jon's pick).
+test('a wrong or partly right answer after help says so, and keeps the help', () => {
+	const view = mapView(map, checksFor([
+		{ roomId: 'base-case', result: 'wrong', aided: true, unprompted: false },
+		{ roomId: 'base-case', result: 'partial', aided: true, unprompted: false },
+		{ roomId: 'base-case', aided: true, unprompted: false },
+	]));
+	assert.deepEqual(room(view, 'base-case').marks, ['notYetHelped', 'partlyHelped', 'helped']);
+	assert.equal(evidenceSentence(room(view, 'base-case').marks),
+		'3 answers: 1 partly there, with help; 1 with help; 1 not there yet, with help.', 'a semicolon keeps each count apart');
+	assert.equal(evidenceSentence(['notYetHelped'], true), '1 answer: 1 not there yet, after the reading.');
+});
+
 test('a room shows one mark per standing answer, in plain words', () => {
 	const view = mapView(map, checksFor([
 		{ roomId: 'base-case' },
@@ -662,7 +676,7 @@ test('Map switcher: the maps in use, without the one already open, and never an 
 test('a room shows what is left to clear it as the rules that clear it, never a level (2026-12-11, founder)', () => {
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
 	assert.deepEqual(room(view, 'base-case').toClear.steps.map((each) => [clearStepWords[each.step], each.done]),
-		[['Right on your own', true], ['Recalled with no prompt', true], ['Right again on a later day', false]]);
+		[['Right on your own', true], ['Written from memory, no hint', true], ['Right again on a later day', false]]);
 	assert.equal(toClearLine(room(view, 'call-stack').toClear), 'Answers with help do not count.');
 	assert.equal(room(view, 'trace-tree').toClear, undefined, 'a fogged room shows nothing');
 	assert.ok(view.rooms.every((each) => !('level' in each)));
@@ -686,15 +700,15 @@ test('an answer that help still reaches reads the same for credit, mark and sche
 	];
 	const taught = room(mapView(map, checks), 'base-case');
 	assert.equal(taught.toClear.steps.find((each) => each.step === 'own').done, false, 'the right answer after help does not count');
-	assert.deepEqual(taught.marks, ['helped', 'helped'], 'so its mark is not "on your own"');
+	assert.deepEqual(taught.marks, ['notYetHelped', 'helped'], 'so its mark is not "on your own"');
 	// The first answer of the learner's own comes a day later: it is the first rep, so the next check is a day on, not a week.
 	const nextDay = { ...base, aided: false, result: 'correct', submissionId: 'c', callId: 'c', turn: 9, at: at(24 * 60) };
 	const later = room(mapView(map, [...checks, nextDay]), 'base-case');
-	assert.deepEqual(later.marks, ['helped', 'helped', 'own']);
+	assert.deepEqual(later.marks, ['notYetHelped', 'helped', 'own']);
 	assert.equal(later.nextCheckAt, at(48 * 60));
 	// A miss in the help's reach keeps its own word: "with help" is for an answer that was right.
 	const miss = { ...base, aided: false, result: 'partial', submissionId: 'b', callId: 'b', turn: 2, at: at(2) };
-	assert.deepEqual(room(mapView(map, [checks[0], miss]), 'base-case').marks, ['helped', 'partly']);
+	assert.deepEqual(room(mapView(map, [checks[0], miss]), 'base-case').marks, ['notYetHelped', 'partly']);
 });
 
 // Phone dogfood, 2026-12-17: a library room opened from Home read "Your map is ready" on its strip, then the room's

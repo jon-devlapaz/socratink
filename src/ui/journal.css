@@ -114,7 +114,9 @@
 	color: var(--tutor-help);
 }
 
-.journal-entry[data-mark='notYet'] .journal-note {
+.journal-entry[data-mark='notYet'] .journal-note,
+.journal-entry[data-mark='notYetHelped'] .journal-note,
+.journal-entry[data-mark='placedNew'] .journal-note {
 	--mark: var(--quiet);
 }
 

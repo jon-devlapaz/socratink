@@ -347,6 +347,69 @@ test('a long confirmation of a right answer does not count as help; a long corre
 	assert.equal(await after('wrong'), true, 'after a miss the opening paragraph is a correction, which is help');
 });
 
+// Prod swarm (2026-12-19): learners who answered within seconds of a confirmation had the next answer stored "with help".
+// The answer before is graded in its own pass; when the next answer's pass read the checks first, the confirmation
+// counted as a correction. Whether the reply's words were help waits for that grade.
+test('a confirmation stays no help when the next answer is judged before the right answer\'s grade is stored', async () => {
+	const confirm = `Yes. ${'You named the input where the function answers without calling itself again. '.repeat(5)}\n\nWhat does factorial(2) return?`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const correct = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+	let release;
+	const held = new Promise((done) => { release = done; });
+	const model = fakeModel(placed, correct);
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const slow = { complete: async (prompt) => { await held; return model.complete(prompt); } };
+	const state = snapshot(opener, diagnostic, ['It stops at 1.', confirm], ['It returns 2.', 'Good. Next?']);
+	const first = judge(store, slow, state, '3');
+	const second = judge(store, model, state, '4');
+	setTimeout(release, 50);
+	await Promise.all([first, second]);
+	const [check] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
+	await store.close();
+	assert.equal(check.seenHelp, false, 'the right answer\'s grade decides, however late it is stored');
+});
+
+test('a grade that never comes is waited for only so long, and the confirmation then counts as help, as before', async () => {
+	const confirm = `Yes. ${'You named the input where the function answers without calling itself again. '.repeat(5)}\n\nWhat does factorial(2) return?`;
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed, JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	const state = snapshot(opener, diagnostic, ['It stops at 1.', confirm], ['It returns 2.', 'Good. Next?']);
+	assert.equal((await judgeSubmission({ store, complete: async () => 'I cannot grade this.', conversationId: id, snapshot: state, submissionId: '3' })).grade, 'failed');
+	const started = Date.now();
+	await judgeSubmission({ store, complete: model.complete, conversationId: id, snapshot: state, submissionId: '4', gradeWaitMs: 300 });
+	assert.ok(Date.now() - started < 2_000, 'the wait is bounded');
+	const [check] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
+	await store.close();
+	assert.equal(check.seenHelp, true, 'with no grade for the answer before, its reply counts as help');
+});
+
+test('a late grade that is wrong keeps the reply counted as help, and a message code knows is no answer is not waited for', async () => {
+	const confirm = `Yes. ${'You named the input where the function answers without calling itself again. '.repeat(5)}\n\nWhat does factorial(2) return?`;
+	const wrong = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' });
+	const store = createSqliteSkillMapStore(':memory:');
+	const model = fakeModel(placed, wrong);
+	await judge(store, model, snapshot(opener, diagnostic), '2');
+	let release;
+	const held = new Promise((done) => { release = done; });
+	const slow = { complete: async (prompt) => { await held; return model.complete(prompt); } };
+	const state = snapshot(opener, diagnostic, ['It stops at 1.', confirm], ['It returns 2.', 'Good. Next?']);
+	const first = judge(store, slow, state, '3');
+	const second = judge(store, model, state, '4');
+	setTimeout(release, 50);
+	await Promise.all([first, second]);
+	const [late] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
+	assert.equal(late.seenHelp, true, 'only a right answer before turns its feedback into no help');
+	await store.close();
+	const fresh = createSqliteSkillMapStore(':memory:');
+	await judge(fresh, model, snapshot(opener, diagnostic), '2');
+	const asked = snapshot(opener, diagnostic, ['Can you explain?', confirm], ['It returns 2.', 'Good. Next?']);
+	const started = Date.now();
+	assert.equal((await judgeSubmission({ store: fresh, complete: model.complete, conversationId: id, snapshot: asked, submissionId: '4', gradeWaitMs: 5_000 })).grade, 'recorded');
+	assert.ok(Date.now() - started < 2_000, 'a request for an explanation is never graded, so its grade is not waited for');
+	await fresh.close();
+});
+
 // Test accuracy asks for two counts after placement. A free grader can choose Counting cases instead.
 async function accuracyRoom(t) {
 	const store = createSqliteSkillMapStore(':memory:');
