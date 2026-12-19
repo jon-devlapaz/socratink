@@ -12,7 +12,7 @@ import { deriveMap, helpInForce, latestJudgments, type Check, type ClearStep, ty
 /** Placement answers set where a room starts and never count toward clearing (skill-map.ts). */
 export const placementMarks: ReadonlySet<Mark> = new Set(['placed', 'placedPartly', 'placedNew']);
 
-export type Mark = 'own' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'helped' | 'notYet';
+export type Mark = 'own' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'partlyHelped' | 'helped' | 'notYet' | 'notYetHelped';
 
 type RoomView = {
 	/** The door verdict. Only individual answers can move the steps to clear. */
@@ -145,9 +145,10 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 }
 
 /** `helped` is the one verdict on help for this answer (`helpInForce`), so a right answer the room's credit does not
- * count never reads "on your own". A partial or wrong answer keeps its own word unless the help was its own. */
+ * count never reads "on your own". A partial or wrong answer keeps its own word unless the help was its own; then it
+ * says the miss first and keeps the help, so it never reads as right with help (prod walk, 2026-12-19, Jon's pick). */
 export function markOf(check: Check, helped: boolean): Mark {
-	if (helpedFor('mark', check)) return 'helped';
+	if (helpedFor('mark', check)) return check.result === 'correct' ? 'helped' : check.result === 'partial' ? 'partlyHelped' : 'notYetHelped';
 	// A right placement answer only sets where the room starts; it never counts toward clearing (skill-map.ts), so it
 	// does not read "on your own" beside "Right on your own, not yet" (prod dogfood, 2026-12-18).
 	if (check.result === 'correct') return helped ? 'helped' : check.kind === 'placement' ? 'placed' : 'own';
@@ -157,12 +158,14 @@ export function markOf(check: Check, helped: boolean): Mark {
 }
 
 export const markWords: Record<Mark, string> = { own: 'on your own', placed: 'right at the start', placedPartly: 'partly there at the start',
-	placedNew: 'new at the start', partly: 'partly there', helped: 'with help', notYet: 'not there yet' };
+	placedNew: 'new at the start', partly: 'partly there', partlyHelped: 'partly there, with help', helped: 'with help',
+	notYet: 'not there yet', notYetHelped: 'not there yet, with help' };
 
 /** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
  * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
 function markWord(mark: Mark, helpWasReading?: boolean): string {
-	return mark === 'helped' && helpWasReading ? 'after the reading' : markWords[mark];
+	if (!helpWasReading) return markWords[mark];
+	return mark === 'helped' ? 'after the reading' : markWords[mark].replace(/with help$/u, 'after the reading');
 }
 
 export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Written from memory, no hint',
@@ -189,10 +192,12 @@ export function evidenceSentence(marks: readonly Mark[] | undefined, helpWasRead
 
 /** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
 export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean): string {
-	return (['own', 'partly', 'helped', 'notYet', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
+	const counts = (['own', 'partly', 'partlyHelped', 'helped', 'notYet', 'notYetHelped', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
 		return count ? [`${count} ${markWord(mark, helpWasReading)}`] : [];
-	}).join(', ');
+	});
+	// "not there yet, with help" has its own comma, so a list that holds one keeps each count apart with a semicolon.
+	return counts.join(counts.some((each) => each.includes(',')) ? '; ' : ', ');
 }
 
 /** The page title: the map's name on the shelf when the route set one, else the goal room's short name, not the
