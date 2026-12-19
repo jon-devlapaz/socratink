@@ -33,6 +33,7 @@ async function open(t) {
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 	const seen = { id: undefined };
+	const history = { fail: false };
 	await context.route('**/*', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.origin !== origin) return route.abort();
@@ -43,6 +44,7 @@ async function open(t) {
 		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
 		seen.id = id;
 		if (rest.length) return route.fulfill({ status: 404, json: {} });
+		if (history.fail) return route.fulfill({ status: 500, json: { error: 'down' } });
 		return route.fulfill({ json: conversation(id) });
 	});
 	const page = await context.newPage();
@@ -50,7 +52,7 @@ async function open(t) {
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	t.after(() => assert.deepEqual(errors, []));
-	return { page, origin, seen };
+	return { page, origin, seen, history };
 }
 
 test('after a reload, words the conversation shows as sent are not put back in the composer', async (t) => {
@@ -60,7 +62,7 @@ test('after a reload, words the conversation shows as sent are not put back in t
 	// The tab saved the words as they were typed, and the reload came before the send was taken.
 	await page.evaluate(([id, text]) => {
 		sessionStorage.setItem(`socratink-chat-draft:${id}`, text);
-		sessionStorage.setItem(`socratink-chat-sending:${id}`, text);
+		sessionStorage.setItem(`socratink-chat-sending:${id}`, JSON.stringify({ text, sentBefore: 0 }));
 	}, [seen.id, sent]);
 	await page.reload();
 	await page.getByText(sent).first().waitFor();
@@ -84,10 +86,33 @@ test('after a reload, a draft that repeats an earlier message the server took st
 	const { page, origin, seen } = await open(t);
 	await page.goto(origin);
 	await page.getByText(sent).waitFor();
-	// The same short answer typed again for the next question, not sent yet: nothing is in flight.
-	await page.evaluate(([id, text]) => sessionStorage.setItem(`socratink-chat-draft:${id}`, text), [seen.id, sent]);
+	// The same short answer typed again for the next question, not sent yet. An old in-flight mark from a send that
+	// never arrived (Cancel, a lost connection) is still in the tab: it was for the first message, not a second.
+	await page.evaluate(([id, text]) => {
+		sessionStorage.setItem(`socratink-chat-draft:${id}`, text);
+		sessionStorage.setItem(`socratink-chat-sending:${id}`, JSON.stringify({ text, sentBefore: 1 }));
+	}, [seen.id, sent]);
 	await page.reload();
 	await page.getByText(sent).first().waitFor();
 	await page.waitForTimeout(300);
 	assert.equal(await page.locator('#message').inputValue(), sent);
+});
+
+test('a reload whose conversation fails to load keeps the in-flight mark for the next reload', async (t) => {
+	const { page, origin, seen, history } = await open(t);
+	await page.goto(origin);
+	await page.getByText(sent).waitFor();
+	await page.evaluate(([id, text]) => {
+		sessionStorage.setItem(`socratink-chat-draft:${id}`, text);
+		sessionStorage.setItem(`socratink-chat-sending:${id}`, JSON.stringify({ text, sentBefore: 0 }));
+	}, [seen.id, sent]);
+	history.fail = true;
+	await page.reload();
+	await page.locator('#message').waitFor();
+	await page.waitForTimeout(500);
+	history.fail = false;
+	await page.reload();
+	await page.getByText(sent).first().waitFor();
+	await page.waitForTimeout(300);
+	assert.equal(await page.locator('#message').inputValue(), '', 'the second reload still knows the words were sent');
 });

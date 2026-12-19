@@ -465,7 +465,7 @@ export function mountChatSurface(options: Readonly<{
 			: replacesAttempt && previous.text === text ? previous.cardAnswer : undefined;
 		const learnerTurn = displayedLearnerTurn(text, before.at(-1)?.questionnaire, cardHelp, cardAnswer);
 		liveReply = createLiveReply(text, cardHelp?.kind);
-		if (submittedDraft !== undefined) draft.sending(submittedDraft);
+		if (submittedDraft !== undefined) draft.sending(submittedDraft, before.filter((turn) => turn.role === 'You').length);
 		const result = requests.start(text, {
 			cardHelp,
 			cardAnswer,
@@ -619,7 +619,7 @@ export function mountChatSurface(options: Readonly<{
 				}
 			}
 			turns = visible;
-			draft.dropIfSent(visible.findLast((turn) => turn.role === 'You')?.text);
+			draft.dropIfSent(visible.filter((turn) => turn.role === 'You').map((turn) => turn.text));
 			await paint('restore');
 		} finally {
 			applyRequestControls(requestState);
