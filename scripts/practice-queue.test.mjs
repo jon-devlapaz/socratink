@@ -338,6 +338,7 @@ test('the reply that opens a typed topic\'s room ends on its first written quest
 		assert.equal(writtenEnding(opened), written[0].prompt);
 		assert.equal(withWrittenEnding(`${lead} ${written[0].prompt}`, opened), `${lead}\n\n${written[0].prompt}`, 'the tutor\'s own copy shows once');
 		assert.equal(withWrittenEnding(lead, opened), `${lead}\n\n${written[0].prompt}`, 'a reply that left it out still shows it');
+		assert.equal(withWrittenEnding('Hello! Ready? Here we go.', opened), `${lead}\n\n${written[0].prompt}`, 'code shows the whole opening');
 		const { keyIdeas, roomId: _room, ...legacy } = opened;
 		assert.equal(writtenEnding(legacy), undefined, 'a start stored before it named the key is left as it was');
 		assert.ok(keyIdeas.length > 0);
@@ -382,12 +383,16 @@ test('the reply that opens a typed topic\'s room shows exactly its one written q
 	try {
 		const opened = await curatedStartStep(made, `${owner}:typed-one`, 'I want to learn recursion', day(1, 8));
 		const lead = "Let's start with one question to see where you stand.";
-		assert.equal(withWrittenEnding(`${lead} **Imagine counting down from 10. When should the countdown stop?**`, opened), `${lead}\n\n${written[0].prompt}`);
-		assert.equal(withWrittenEnding('When should a countdown stop?', opened), written[0].prompt);
+		const shown = `${lead}\n\n${written[0].prompt}`;
+		assert.equal(withWrittenEnding(`${lead} **Imagine counting down from 10. When should the countdown stop?**`, opened), shown);
+		assert.equal(withWrittenEnding('When should a countdown stop?', opened), shown);
+		// Astra's pass 3: a question of the tutor's own before the exact copy, or one with no question mark, showed too.
+		assert.equal(withWrittenEnding(`What is a base case? ${written[0].prompt}`, opened), shown);
+		assert.equal(withWrittenEnding('Name a base case for a list.', opened), shown);
 		const card = { kind: 'question', submitLabel: 'Submit', items: [{ name: 'item', prompt: 'When should a countdown stop?', required: true, multiple: false,
 			choices: [{ value: 'a', label: 'At zero' }, { value: 'b', label: 'Never' }] }] };
 		const reply = { role: 'assistant', submissionId: 't0', text: '', tools: [{ id: 'c', name: 'present_question', state: 'done', input: {} }], data: { questionnaire: [card] } };
 		withoutCardBesideWrittenQuestion({ revision: 1, submissions: [sent('t0', 'I want to learn recursion', opened)], messages: [reply] }, new Map());
-		assert.equal(withWrittenEnding(reply.text, opened, Boolean(reply.data.questionnaire?.length)), written[0].prompt, 'a card-only reply still shows the written question');
+		assert.equal(withWrittenEnding(reply.text, opened, Boolean(reply.data.questionnaire?.length)), shown, 'a card-only reply still shows the written question');
 	} finally { await made.close(); }
 });

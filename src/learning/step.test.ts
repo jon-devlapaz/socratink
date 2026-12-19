@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
 import { keepsRevealBack, nextStep, stepNote, withWrittenEnding, type Step, type StepState } from './step.ts';
+import { laterHelpLine } from './learner-text.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
 // learner's own move, repeats on back-to-back turns, counts a hidden reveal or a
@@ -191,5 +192,8 @@ describe('withWrittenEnding', () => {
 		assert.equal(withWrittenEnding('', asking, true), '', 'a reply with no text beside its card, such as the See it card, gets nothing');
 		// Astra's recheck of PR 622: a card beside the written question goes (projection.ts), and the empty reply left must still ask it.
 		assert.equal(withWrittenEnding('', asking), next.question, 'a reply with no text and no card still shows the written question');
+		const due = { kind: 'due-check' as const, roomId: 'tokens', title: 'Tokens', question: 'What is a token?', keyIdeas: ['k'], later: 0 };
+		const helpOnDue: Step = { kind: 'room-help', roomTitle: 'Tokens', open: { question: due.question, keyIdeas: due.keyIdeas }, due };
+		assert.equal(withWrittenEnding('', helpOnDue), `${laterHelpLine}\n\n${due.question}`, 'an empty reply after help on a later check still says the try is practice');
 	});
 });

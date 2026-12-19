@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { laterHelpLine, practiceLabel, roomDoneLine } from './learner-text.ts';
+import { laterHelpLine, practiceLabel, roomDoneLine, typedStartLead } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -201,18 +201,6 @@ function ownCopy(text: string, ending: string): number {
 	return starts.some((start) => start < 0) ? -1 : Math.min(...starts);
 }
 
-/** The text without the question it asks: paragraphs that ask none stay. When every paragraph asks one, the first keeps
- * what comes before its question: before a bold or quoted span that holds the question, or before the question sentence. */
-function withoutQuestions(text: string): string {
-	const paragraphs = text.trim().split(/\n[ \t]*\n/);
-	const plain = paragraphs.filter((paragraph) => !paragraph.includes('?'));
-	if (plain.length) return plain.join('\n\n');
-	const first = paragraphs[0]!;
-	const span = first.search(/(\*\*|__|["“])[^*_"”]*\?/u);
-	const sentence = first.search(/[^.?!]*\?/u);
-	return first.slice(0, span < 0 ? sentence : Math.min(span, sentence)).trim();
-}
-
 /** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
  * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
  * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it. */
@@ -220,17 +208,18 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	if (step?.kind === 'room-over') return withPracticeLabel(text, card);
 	const ending = writtenEnding(step);
 	if (!ending) return text;
-	// A reply that asked only on a card, which goes (projection.ts), still shows the written question. A reply kept behind
-	// the See it card shows that card alone.
-	if (!text.trim()) return card ? text : ending;
-	const own = ownCopy(text, ending);
-	// A label the tutor put over its copy ("Next question:") goes with the copy.
-	const kept = own < 0 ? text : text.slice(0, own).replace(/\n[^\n.?!]{0,40}:[\s*_"“>]*$/u, '');
-	// The reply that opens a typed topic's room says it will start with one question, then asks it. Code shows that
-	// question, so a question the tutor wrote in other words goes: the learner sees the one their answer is graded on.
-	const feedback = (step?.kind === 'curated-start' && own < 0 ? withoutQuestions(kept) : kept).replace(/[\s*_"“>]+$/u, '');
+	// The reply that opens a typed topic's room says it will start with one question, then asks it, and the answer is
+	// graded on that question's key. Code shows the whole opening, so the learner sees exactly that one question,
+	// whatever the reply wrote (Astra's audits of PR 622, 2026-12-19: a question in other words showed beside it).
+	if (step?.kind === 'curated-start') return `${typedStartLead}\n\n${ending}`;
 	// After help on a later check the learner may still answer, and is told what that answer is worth.
 	const shown = step?.kind === 'room-help' && step.due ? `${laterHelpLine}\n\n${ending}` : ending;
+	// A reply that asked only on a card, which goes (projection.ts), still shows the written question. A reply kept behind
+	// the See it card shows that card alone.
+	if (!text.trim()) return card ? text : shown;
+	const own = ownCopy(text, ending);
+	// A label the tutor put over its copy ("Next question:") goes with the copy.
+	const feedback = (own < 0 ? text : text.slice(0, own).replace(/\n[^\n.?!]{0,40}:[\s*_"“>]*$/u, '')).replace(/[\s*_"“>]+$/u, '');
 	return feedback ? `${feedback}\n\n${shown}` : shown;
 }
 
