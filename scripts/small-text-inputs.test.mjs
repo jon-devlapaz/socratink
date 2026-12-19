@@ -98,6 +98,7 @@ test('at Small text, the Home composer and the topic field stay 16px or more', {
 	assertNoZoom(await typedFields(page), 'Home');
 	await page.reload();
 	await page.getByRole('list', { name: 'Questions' }).getByRole('button').first().click();
+	await page.getByRole('button', { name: 'About this question' }).click();
 	await page.locator('#discovery-use').waitFor();
 	assertNoZoom(await typedFields(page), 'topic preview');
 });

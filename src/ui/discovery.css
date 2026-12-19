@@ -298,7 +298,6 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 }
 
 /* Rooms with no answer are named in graphite; on the result they still pass AA, since each is a choice. */
-.discovery-preview .discovery-room-title,
 .discovery-room[data-quiet] .discovery-room-title,
 .discovery-pick:not(:has([data-mark])):not(:has(:checked)) .discovery-room-title {
 	color: var(--muted);
@@ -418,15 +417,9 @@ li:first-child > .discovery-divider {
 	border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
-/* A long course title stays a caption: two lines at most. */
+/* The course a map follows, in full on the question's About sheet (question-card.css). */
 .discovery-source {
-	display: -webkit-box;
-	overflow: hidden;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
 	margin: 1.25rem 0 0;
-	padding-inline: var(--conversation-text-inset);
 	color: var(--quiet);
 	font-size: calc(0.8125rem * var(--type-scale, 1));
 	line-height: 1.5;
@@ -573,11 +566,6 @@ li:first-child > .discovery-divider {
 	:is(.discovery-preview, .discovery-result) .discovery-actions {
 		margin-top: auto;
 		padding-top: 1.75rem;
-	}
-
-	.discovery-preview .discovery-actions {
-		align-items: stretch;
-		padding-top: 1rem;
 	}
 
 	.discovery-actions .discovery-quiet {

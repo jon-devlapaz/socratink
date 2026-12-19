@@ -1,0 +1,111 @@
+/* A question's page on Home as the paper map card (question-card.tsx): the card and its sheets are the map page's
+ * (skill-map.css, paper-sheet.css); this file sets only what the question adds. The card holds the question and the
+ * stones. What the map is for, what it follows and where the learner will use it are one sheet, lifted off its quiet
+ * control. The way on is pinned at the foot of the screen. */
+.conversation-empty.discovery-on .question-page {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+}
+
+.question-page > .discovery-back {
+	margin-bottom: 0.25rem;
+}
+
+/* The question is this card's title: Newsreader on the card's ruled lines, a size up from the map page's, where the
+ * drawing leads. */
+.discovery .question-card h1.question-title {
+	--rule-step: calc(2rem * var(--type-scale, 1));
+	margin: 0.625rem 0 0;
+	padding: 0;
+	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
+		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
+	font: 400 calc(1.5rem * var(--type-scale, 1)) / var(--rule-step) var(--font-serif);
+	letter-spacing: -0.012em;
+	text-wrap: balance;
+}
+
+/* The About sheet: its name, what the map is for on ruled lines, the course it follows, then the one optional line. */
+.question-about .discovery-source {
+	margin-top: 1rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+.question-about .discovery-use {
+	margin-top: 1.25rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--rule);
+}
+
+.question-about .discovery-use-label {
+	padding-inline: 0;
+	color: var(--muted);
+}
+
+.question-about .discovery-use input {
+	padding-inline: 0.875rem;
+	border-radius: var(--radius-sm);
+}
+
+/* The way on, pinned at the foot of the screen over the card, on paper under a soft page edge, as the map page pins a
+ * room's key. Only the filled key and its one line stay pinned; the two quiet ways in rest under them. */
+.discovery-actions.question-foot {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	align-items: stretch;
+	gap: 0;
+	margin-top: auto;
+	padding-top: 0.875rem;
+	background: var(--paper);
+}
+
+.question-foot::before {
+	position: absolute;
+	inset-inline: 0;
+	bottom: 100%;
+	height: 1.25rem;
+	background: linear-gradient(to bottom, transparent, var(--paper));
+	content: '';
+	pointer-events: none;
+}
+
+.question-foot .discovery-primary {
+	min-height: 48px;
+}
+
+.question-foot .discovery-note {
+	margin: 0.5rem 0 0;
+	padding-inline: 0;
+	text-align: center;
+}
+
+.question-ways {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0 0.5rem;
+}
+
+.discovery-actions .question-ways .discovery-quiet {
+	align-self: center;
+	margin-inline-start: 0;
+}
+
+.question-foot .discovery-error {
+	padding-inline: 0;
+	text-align: center;
+}
+
+@media (min-width: 640px) {
+	.discovery-actions.question-foot {
+		padding-inline-start: 0;
+	}
+
+	.discovery-actions .question-foot .discovery-primary,
+	.question-foot .discovery-primary {
+		margin-inline-start: 0;
+	}
+}

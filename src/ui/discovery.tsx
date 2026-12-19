@@ -6,11 +6,11 @@ import { libraryPiles, pileCount } from '../learning/library-piles.ts';
 import { roomCount } from '../learning/skill-map-view.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
-import { mapUseLimit } from '../learning/map-use.ts';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { saveCuratedMap, sendPlacement } from './client/discovery.ts';
 import { flowName, flowTo } from './flow-transition.ts';
+import { countWord, QuestionCard, type Answer } from './question-card.tsx';
 
 /** Home with the library: pick a question, see its map, find where you
  * stand, then begin. The library lays its questions out as paper flash cards side by side, and a
@@ -21,8 +21,6 @@ import { flowName, flowTo } from './flow-transition.ts';
 
 type Room = LibraryEntry['rooms'][number];
 type Screen = 'library' | 'preview' | 'place' | 'result';
-/** `said` is empty when the learner pressed "I don't know yet". */
-type Answer = { said: string; mark: PlacementMark | 'pending' };
 
 type DiscoveryProps = {
 	library: LibraryEntry[];
@@ -42,7 +40,6 @@ const holdMs = 800;
 /** Room for any honest answer, and far below what the server takes (chat-message.ts). */
 const maxAnswer = 1_000;
 const homePlaceholder = 'Photosynthesis, the French Revolution…';
-const counts = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 /** Authored icons in the composer's 1.5 stroke (conversation-layout.tsx), not text glyphs. */
 const backIcon = <svg className="discovery-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const sendIcon = <svg className="discovery-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5.5M6.5 11 12 5.5 17.5 11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -66,7 +63,6 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 }
 /** An open pile is one step in from the piles, and each screen of a map is one step more. */
 const stepsTo = (screen: Screen, pile: boolean) => (screen === 'library' ? 0 : screen === 'preview' ? 1 : 2) + (pile ? 1 : 0);
-const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
 export function Discovery({ library, userId, onBegin, onOpenMap, desk }: DiscoveryProps) {
 	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
@@ -385,46 +381,36 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk }: Discove
 	if (screen === 'preview') {
 		const placed = answers.length >= entry.questions.length;
 		return (
-			<section className="discovery discovery-preview" aria-labelledby="discovery-title">
-				{back}
-				<h1 id="discovery-title" ref={heading} tabIndex={-1} style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
-				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
-				<Trail entry={entry} answers={answers} />
-				<p className="discovery-source">Follows {entry.source}</p>
-				<div className="discovery-use">
-					<p className="discovery-use-label">
-						<label htmlFor="discovery-use">Where will you use this?</label>{' '}
-						<span id="discovery-use-note">Optional. Socratink sets its examples there.</span>
-					</p>
-					<input id="discovery-use" name="use" type="text" autoComplete="off" placeholder="Your job, a class, a project"
-						maxLength={mapUseLimit} aria-describedby="discovery-use-note" value={use} onChange={(event) => setUse(event.target.value)} />
-				</div>
-				<div className="discovery-actions">
+			<QuestionCard entry={entry} answers={answers} use={use} onUse={setUse} heading={heading} titleStyle={flowName(`question-${entry.id}`)} back={back}>
+				{/* The way on stays in thumb reach: the one filled key is pinned to the foot of the screen, and the two quiet ways in rest under it. */}
+				<div className="discovery-actions question-foot">
 					<Button className="discovery-primary" type="button" onClick={() => go(placed ? 'result' : 'place')}>
 						{placed ? 'See where I stand' : answers.length ? 'Carry on' : 'Find where I stand'}
 					</Button>
 					<p className="discovery-note">
-						{answers.length ? `Your ${answers.length === 1 ? 'answer is' : 'answers are'} kept.` : `${counts[entry.questions.length]} short questions. A guess is a fine answer.`}
+						{answers.length ? `Your ${answers.length === 1 ? 'answer is' : 'answers are'} kept.` : `${countWord(entry.questions.length)} short questions. A guess is a fine answer.`}
 					</p>
-					<Button variant="ghost" className="discovery-quiet" type="button" aria-busy={begin === 'starting' || undefined}
-						aria-disabled={begin === 'starting' || undefined} onClick={() => { void startHere(); }}>
-						{begin === 'starting' ? 'Opening…' : 'Start at the beginning'}
-					</Button>
-					{onOpenMap && (
-						<Button variant="ghost" className="discovery-quiet" type="button" disabled={begin === 'map' || begin === 'starting'}
-							onClick={async () => {
-								const home = curatedHomeId(userId, entry.id);
-								setBegin('map');
-								try { await saveCuratedMap(home); } catch { setBegin('failed'); return; }
-								setBegin('idle');
-								if (target.current === 'preview') onOpenMap(home);
-							}}>
-							{begin === 'map' ? 'Opening…' : 'Open the map'}
+					<div className="question-ways">
+						<Button variant="ghost" className="discovery-quiet" type="button" aria-busy={begin === 'starting' || undefined}
+							aria-disabled={begin === 'starting' || undefined} onClick={() => { void startHere(); }}>
+							{begin === 'starting' ? 'Opening…' : 'Start at the beginning'}
 						</Button>
-					)}
+						{onOpenMap && (
+							<Button variant="ghost" className="discovery-quiet" type="button" disabled={begin === 'map' || begin === 'starting'}
+								onClick={async () => {
+									const home = curatedHomeId(userId, entry.id);
+									setBegin('map');
+									try { await saveCuratedMap(home); } catch { setBegin('failed'); return; }
+									setBegin('idle');
+									if (target.current === 'preview') onOpenMap(home);
+								}}>
+								{begin === 'map' ? 'Opening…' : 'Open the map'}
+							</Button>
+						)}
+					</div>
 					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
-			</section>
+			</QuestionCard>
 		);
 	}
 

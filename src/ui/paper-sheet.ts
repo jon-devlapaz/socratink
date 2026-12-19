@@ -82,7 +82,7 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 		// A drag waits for a clear downward intent before it takes the sheet, so taps and scrolls inside stay theirs. As an
 		// iOS sheet, it takes a drag from anywhere on the sheet while the page is scrolled to its top; further down, a
 		// drag scrolls the page. Touch goes through touch events, so a pull can stop the page's own scroll.
-		const scroller = element.closest('#skill-map-dialog') ?? document.scrollingElement;
+		const scroller = element.closest('#skill-map-dialog, .conversation-layout') ?? document.scrollingElement;
 		let hold: { y: number; x: number; prev: number; when: number; v: number; active: boolean; base: number; id?: number } | undefined;
 		const begin = (x: number, y: number, when: number, id?: number) => {
 			hold = leaving.current ? undefined : { id, x, y, prev: 0, when, v: 0, active: false, base: pull.x };
