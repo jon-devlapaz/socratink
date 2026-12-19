@@ -16,7 +16,7 @@ import { curatedStartStep } from '../curated-start.ts';
 import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
-import { completeWith, judgeSubmission, type JudgeFacts } from '../skill-map-judge.ts';
+import { completeWith, judgeSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
 import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
@@ -119,10 +119,11 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					const submission = turn.submissions.find((entry) => entry.id === String(submissionId));
 					const reply = turn.messages.findLast((m) => m.role === 'assistant' && m.submissionId === submission?.id);
 					ended = { status: submission?.outcome ?? 'unsettled', model: reply?.metadata?.socratink?.routedModel ?? owner.modelId() };
-					// A reply on a later check that was stopped or failed after it showed words is still help for that room (skill-map-judge.ts).
+					// A reply that was stopped or failed after it showed words is still help for its room (skill-map-judge.ts noteRoomHelp).
+					// On a later check its answer can still be graded; elsewhere only the help is noted.
 					const opened = turn.submissions[0]?.step;
 					const laterCheck = opened?.kind === 'due-check' || (opened?.kind === 'room-help' && opened.due !== undefined);
-					if (submission && options.skillMap && (submission.outcome === 'completed' || (submission.outcome && laterCheck))) judge(id, turn, submission.id, options.skillMap);
+					if (submission?.outcome && options.skillMap) judge(id, turn, submission.id, options.skillMap, submission.outcome === 'completed' || laterCheck);
 					// The learner never sees a tool input written as text, so count it: the eval cannot.
 					if (submission?.outcome === 'completed' && reply && hidesToolCallJson(reply.text)) {
 						report('tool_text_hidden', { conversationId: id, submissionId: submission.id, model: ended.model });
@@ -153,7 +154,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. A call the provider
 	 * fails is made once more. In a room, the answer before this one is graded first when it has no grade yet,
 	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
-	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore) {
+	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore, grades: boolean) {
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		const one = async (target: string, at: number, catchUp: boolean) => {
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
@@ -171,8 +172,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
+		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
+		const noted = noteRoomHelp({ store, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).catch(() => {});
 		const earlier = snapshot.submissions[turn - 1];
-		const judging = (earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : Promise.resolve()).then(() => one(submissionId, turn, false))
+		const judging = !grades ? noted : noted.then(() => earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : undefined).then(() => one(submissionId, turn, false))
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
 		bestEffort(() => options.keepAlive?.(judging));
 	}

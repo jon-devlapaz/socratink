@@ -2,7 +2,7 @@ import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
-import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, typedRoom, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { libraryAt, mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store.ts';
@@ -174,7 +174,8 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 		return over && !press ? { kind: 'room-over', roomTitle: over } : undefined;
 	}
 	const owner = userIdFromConversationId(conversationId);
-	const roomId = owner && await store.linkedRoom(conversationId, [owner]);
+	// A typed topic's chat walks its first room as a room visit does (curated-start.ts).
+	const roomId = owner && (await store.linkedRoom(conversationId, [owner]) ?? typedRoom(state));
 	if (!roomId) return undefined;
 	const home = await store.mapHome(conversationId, [owner]);
 	const curated = await libraryAt(store, home, mapOwners(owner, home));

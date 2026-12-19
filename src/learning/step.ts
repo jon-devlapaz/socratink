@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { laterHelpLine, practiceLabel, roomDoneLine } from './learner-text.ts';
+import { laterHelpLine, practiceLabel, roomDoneLine, typedStartLead } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -24,7 +24,9 @@ type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; tu
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
 		/** A curated room: `question` is a written question held back for a later day, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
 		keyIdeas?: string[]; later?: number }
-	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string }
+	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string;
+		/** The first room and the key of `question`: the chat then walks that room's written questions (room-start.ts roomNextStep). */
+		roomId?: string; keyIdeas?: string[] }
 	| { kind: 'room-start'; roomTitle: string; canDo: string; move: 'teach' | 'finish' | 'ask'; lesson?: string; reading?: Reading; question: string;
 		/** The fixed key ideas of a right answer to `question`, so the tutor judges the answer against them, not its own working. */
 		keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[];
@@ -120,6 +122,12 @@ export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-star
 	return showsConsentCard(state.messages.find((message) => message.role === 'assistant' && message.submissionId === last.id)) ? step : undefined;
 }
 
+/** The room a typed topic's chat walks (curated-start.ts): it has no link to a room of its own. */
+export function typedRoom(state: { submissions: readonly { step?: Step }[] }): string | undefined {
+	const start = state.submissions.find(({ step }) => step?.kind === 'curated-start')?.step;
+	return start?.kind === 'curated-start' ? start.roomId : undefined;
+}
+
 /** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
  * another move of the learner's own leaves it open. A reply that failed, that Cancel stopped or that is kept behind
  * a See it card asked nothing: the question the learner answered stays open for their next try. */
@@ -130,6 +138,8 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 		// Help on a room's first message, before any answer: the opening question it names is the open one.
 		// Help on a later check keeps that check open instead (openDueCheck): it is no question of a sitting.
 		if (step?.kind === 'room-help' && !step.due && outcome === 'completed') open ??= step.open;
+		// A typed topic's chat: the tutor's reply asked the first room's first written question.
+		if (step?.kind === 'curated-start' && step.keyIdeas && outcome === 'completed') open = { question: step.question, keyIdeas: step.keyIdeas };
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
 		open = outcome !== 'completed' || step === kept ? answered(step) : step.next;
 	}
@@ -197,12 +207,19 @@ function ownCopy(text: string, ending: string): number {
 export function withWrittenEnding(text: string, step: Step | undefined, card = false): string {
 	if (step?.kind === 'room-over') return withPracticeLabel(text, card);
 	const ending = writtenEnding(step);
-	if (!text.trim() || !ending) return text;
+	if (!ending) return text;
+	// The reply that opens a typed topic's room says it will start with one question, then asks it, and the answer is
+	// graded on that question's key. Code shows the whole opening, so the learner sees exactly that one question,
+	// whatever the reply wrote (Astra's audits of PR 622, 2026-12-19: a question in other words showed beside it).
+	if (step?.kind === 'curated-start') return `${typedStartLead}\n\n${ending}`;
+	// After help on a later check the learner may still answer, and is told what that answer is worth.
+	const shown = step?.kind === 'room-help' && step.due ? `${laterHelpLine}\n\n${ending}` : ending;
+	// A reply that asked only on a card, which goes (projection.ts), still shows the written question. A reply kept behind
+	// the See it card shows that card alone.
+	if (!text.trim()) return card ? text : shown;
 	const own = ownCopy(text, ending);
 	// A label the tutor put over its copy ("Next question:") goes with the copy.
 	const feedback = (own < 0 ? text : text.slice(0, own).replace(/\n[^\n.?!]{0,40}:[\s*_"“>]*$/u, '')).replace(/[\s*_"“>]+$/u, '');
-	// After help on a later check the learner may still answer, and is told what that answer is worth.
-	const shown = step?.kind === 'room-help' && step.due ? `${laterHelpLine}\n\n${ending}` : ending;
 	return feedback ? `${feedback}\n\n${shown}` : shown;
 }
 
@@ -235,6 +252,9 @@ export function writtenEnding(step: Step | undefined): string | undefined {
 	if (step?.kind === 'room-help') return step.open.question;
 	// A later check is one written question: its reply ends the test the same way a sitting ends.
 	if (writtenDue(step)) return roomDoneLine;
+	// A typed topic's chat asks its first room's first written question (curated-start.ts). It is graded on that question's
+	// key, so code shows it, word for word, whatever the reply wrote (Astra's audit of PR 622, 2026-12-19).
+	if (step?.kind === 'curated-start') return step.keyIdeas ? step.question : undefined;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
 	return step.next?.question ?? (endsSitting(step) ? roomDoneLine : undefined);
 }

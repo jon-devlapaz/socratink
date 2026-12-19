@@ -819,6 +819,47 @@ test('after See it, a reply that only points to the kept reply is sent back for 
 	});
 });
 
+// Astra's audit of PR 622 (2026-12-19), finding 3: the help a room reply gave was noted only after the grade of the
+// answer before it, which can take seconds; in that gap a fresh chat could answer the same question as the learner's
+// own. And a reply that Cancel stopped after showing words was never noted outside a later check.
+test('help a room reply gave is noted before a slow grade of the answer before it, and a stopped reply that showed words is noted too', async () => {
+	const { fixture, chunk, finish, until } = await import('./durable-engine-fixture.mjs');
+	const { openEngine } = await import('../src/server/durable/engine.ts');
+	const { createSqliteRoomLabStore } = await import('../src/server/room-lab-store.ts');
+	await fixture(async ({ requests, responses, options }) => {
+		const store = await placed({});
+		const roomLab = createSqliteRoomLabStore(':memory:');
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, roomLab, keepAlive: () => {} });
+		const grading = (messages) => messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content));
+		const tutorAt = (count) => until(async () => requests.flatMap((messages, index) => grading(messages) ? [] : [index]), (found) => found.length >= count)
+			.then((found) => found[count - 1]);
+		const talk = async () => (await roomLab.read(owner, curated.id, roomId)).record.talk?.map((entry) => entry.by.split('/').at(-1)) ?? [];
+		const roomId = curated.map.rooms[3].id;
+		try {
+			const id = `${owner}:room-noted`;
+			await store.linkMap(id, home, roomId);
+			const answer = await engine.submit(id, 'A wrong answer.');
+			finish(responses[await tutorAt(1)], 'Not quite.');
+			// The answer's grade call is held: its grade has not come back.
+			await until(async () => requests.filter(grading).length, (count) => count >= 1);
+			const hint = await engine.submit(id, 'Can I get a hint?');
+			finish(responses[await tutorAt(2)], 'Think about what gets smaller each time.');
+			// The hint is help: the tutor is asked once to mark it, and ends with no text.
+			finish(responses[await tutorAt(3)], '');
+			await until(talk, (by) => by.includes(String(hint)));
+			assert.ok(!(await store.checks(id, [owner])).some((check) => check.submissionId === String(answer)), 'noted while the grade before it was still out');
+			const stopped = await engine.submit(id, 'Another hint, please?');
+			chunk(responses[await tutorAt(4)], { content: 'Look at the list you are given. ' });
+			await until(() => engine.snapshot(id), (value) => value.messages.at(-1)?.text.includes('Look at the list'));
+			await engine.abort(id, String(stopped));
+			await until(talk, (by) => by.includes(String(stopped)));
+		} finally {
+			for (const response of responses) if (!response.writableEnded) response.end();
+			await engine.close(); await store.close(); await roomLab.close();
+		}
+	});
+});
+
 // Astra's audit of PR 602 (2026-12-19): a short See it reply that says "The answer is ..." drew the mark-only correction
 // first, so the floor never ran and the learner got that sentence and the next question; a short reply that ended on a
 // card ended the turn before the floor; and the resent reply's words were counted from its last round only.
