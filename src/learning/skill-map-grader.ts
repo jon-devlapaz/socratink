@@ -70,6 +70,19 @@ export function asksOwnQuestion(answer: string): boolean {
 	return words.split(' ').length <= 40 && interrogative.test(words) && !attempt.test(words) && !hedgedAnswer.test(words);
 }
 
+const aboutGrade = /\b(?:my (?:last |previous |earlier |first )?answer (?:was|is) (?:right|correct|fine|ok|wrong)|(?:was|is) my (?:last |previous |earlier )?answer (?:right|correct|wrong)|you (?:marked|graded) (?:it|that|me|mine|my))\b/u;
+const otherTopic = /\b(?:(?:switch|change) (?:the )?(?:topic|subject)|quiz me on|talk about something else|(?:a )?different topic)\b/u;
+
+/** A message that answers no written question though it may hold words of an answer: it argues about the last grade,
+ * asks for another topic, or is a single letter. Taken as an answer, it spent the open question and the next one
+ * showed (prod swarm, 2026-12-19: 3 of 3 rooms for a learner who argued a grade). */
+export function offQuestion(answer: string): boolean {
+	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix)) return false;
+	const words = normalized(answer);
+	if (/^\p{L}$/u.test(words)) return true;
+	return words.split(' ').length <= 40 && (aboutGrade.test(words) || otherTopic.test(words));
+}
+
 function normalized(text: string): string {
 	return text.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/gu, ' ');
 }

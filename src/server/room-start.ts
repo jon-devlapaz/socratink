@@ -1,7 +1,7 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
-import { asksOwnQuestion, isNonAnswer } from '../learning/skill-map-grader.ts';
+import { asksOwnQuestion, isNonAnswer, offQuestion } from '../learning/skill-map-grader.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
@@ -127,9 +127,10 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 }
 
 /** A message that leaves the written question open: a request for help, or one that code can tell is not an answer
- * (a bare "ok", a short request, a question of the learner's own). "I don't know" and "just tell me" give the question up instead. */
+ * (a bare "ok", a short request, a question of the learner's own, an argument about the last grade, another topic).
+ * "I don't know" and "just tell me" give the question up instead. */
 function leavesOpen(input: StepInput): boolean {
-	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text)));
+	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text) || offQuestion(input.text)));
 }
 
 /** A message on a later check that shows a written question: the answer to it, or help that leaves it open. A due
