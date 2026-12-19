@@ -1,6 +1,6 @@
 import { helpedFor } from './help.ts';
 import { nextCheckAt } from './check-schedule.ts';
-import { deriveMap, helpInForce, latestJudgments, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
+import { deriveMap, helpInForce, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
  * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
@@ -123,7 +123,7 @@ export function startedRoom(checks: readonly Check[], starts: readonly RoomStart
 export function mapView(map: SkillMap, checks: readonly Check[], here?: string): MapView {
 	const derived = deriveMap(map, checks, []);
 	const hereId = here && map.rooms.some((room) => room.id === here) ? here : derived.here;
-	const standing = latestJudgments([...checks].sort((a, b) => a.turn - b.turn));
+	const standing = standingChecks(checks);
 	const helped = helpInForce(checks, (roomId) => map.rooms.some((room) => room.id === roomId));
 	const visited = new Set(derived.trail.map((visit) => visit.roomId));
 	const rooms = derived.rooms.map((room): RoomView => {
@@ -393,8 +393,8 @@ export function myMapsParts<Entry extends { id: string }>(maps: readonly MapList
 }
 
 /** What practice before a room's check does (PR 587): it stores no check, so the check and progress stay. The tutor's
- * help still makes a check within 12 hours count as with help, so a close check says so (practice rules, 2026-12-18). */
-export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < 12 * 3_600_000;
+ * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18). */
+export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < spacedClearMs;
 export const practiceWarning = 'Practicing now can make that check count as with help.';
 export function practiceLine(at: string, now: number): string {
 	return `Practice won't move your check or change your progress.${practiceSoon(at, now) ? ` ${practiceWarning}` : ''}`;
