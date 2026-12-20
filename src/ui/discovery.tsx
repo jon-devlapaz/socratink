@@ -96,7 +96,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	// The piles start shut, so the card last looked at stands for its pile: the pile's top card.
 	const [entry, setEntry] = useState(() => sent ?? pileOf(library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!).maps[0]!);
 	// A map another page sent the learner to opens on its kept writing, if this tab has some (placement-draft.ts).
-	const [kept] = useState(() => sent && readPlacementDraft(userId, sent.id));
+	const [kept] = useState(() => sent && readPlacementDraft(userId, sent.id, sent.questions.map((question) => question.roomId)));
 	const [answers, setAnswers] = useState<Answer[]>(() => (kept?.answers ?? []) as Answer[]);
 	/** The map the answers, the draft and the use line belong to. It changes only when another map is opened, never
 	 * while the learner browses the cards (Astra, PR 632). */
@@ -114,8 +114,9 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	useEffect(() => { removeBrowserStorage(appConfig.homeCardOpenStorageKey); }, []);
 	useEffect(() => {
 		// A sent answer shown through the hold is not a draft.
-		if (owner.current) writePlacementDraft(userId, { mapId: owner.current, answers, draft: lifting ? '' : draft, use });
-	}, [userId, answers, draft, use, lifting]);
+		const map = library.find((topic) => topic.id === owner.current);
+		if (map) writePlacementDraft(userId, { mapId: map.id, answers: answers.map((answer, index) => ({ roomId: map.questions[index]!.roomId, ...answer })), draft: lifting ? '' : draft, use });
+	}, [userId, library, answers, draft, use, lifting]);
 	const heading = useRef<HTMLHeadingElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
 	/** Grades for a map the learner left for another are dropped. */
@@ -211,7 +212,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			owner.current = topic.id;
 			run.current += 1;
 			// Writing this tab kept for the map comes back (the logo or a reload left it); any other map opens clean.
-			const kept = readPlacementDraft(userId, topic.id);
+			const kept = readPlacementDraft(userId, topic.id, topic.questions.map((question) => question.roomId));
 			setAnswers((kept?.answers ?? []) as Answer[]);
 			setDraft(kept?.draft ?? '');
 			setUse(kept?.use ?? '');

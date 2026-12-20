@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { expect, front, libraryHeading, openApp } from './home-browser.mjs';
+import { curatedLibrary } from '../src/learning/curated-maps.ts';
+import { cardMarks, expect, front, libraryHeading, openApp } from './home-browser.mjs';
 
 // Begin, a new guest's Home (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
 // the composer is not real or not in view; Try an example writes over the learner's words; the shelf opens nothing or
@@ -198,4 +199,45 @@ test('the logo and a reload keep a placement under way for its own map; another 
 	await expect(use).toHaveValue('');
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	await expect(answer).toHaveValue('');
+});
+
+test('an answer still being graded keeps its room through the logo and a reload: nothing moves up into its place', async (t) => {
+	const map = curatedLibrary().find((topic) => topic.id === 'recursion');
+	const [first, second, third] = map.questions;
+	for (const { leave, secondGraded } of [{ leave: 'logo', secondGraded: false }, { leave: 'reload', secondGraded: true }]) {
+		// The first answer's grade never lands; the second's lands only when this run asks for it.
+		const { page, posts } = await openApp(t, { fresh: true, grade: (body) => body.roomId === first.roomId
+			? new Promise(() => {}) : { json: { mark: 'solid' } } });
+		const answer = page.getByLabel('Your answer');
+		const begin = page.getByRole('heading', { name: 'What would you like to understand?' });
+		await begin.waitFor();
+		await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+		await page.getByRole('button', { name: 'Find where I stand' }).click();
+		await answer.fill('First words');
+		await page.getByRole('button', { name: 'Send answer' }).click();
+		await expect(page.locator('.discovery-question')).toHaveText(second.prompt);
+		if (secondGraded) {
+			await answer.fill('Second words');
+			await page.getByRole('button', { name: 'Send answer' }).click();
+			await expect(page.locator('.discovery-question')).toHaveText(third.prompt);
+			await expect.poll(() => cardMarks(page)).toEqual(['pending', 'solid', 'here']);
+		} else await answer.fill('Second draft');
+		if (leave === 'logo') await page.locator('#home-trigger').click();
+		else await page.reload();
+		await begin.waitFor();
+		await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+		await page.getByRole('button', { name: 'Carry on' }).click();
+		if (secondGraded) {
+			// Not checked stays in the first room, the second keeps its grade, and the third question is asked.
+			await expect(page.locator('.discovery-question')).toHaveText(third.prompt);
+			assert.deepEqual(await cardMarks(page), ['unchecked', 'solid', 'here']);
+		} else {
+			await expect(page.locator('.discovery-question')).toHaveText(second.prompt);
+			assert.deepEqual(await cardMarks(page), ['unchecked', 'here', 'open']);
+			await expect(answer).toHaveValue('Second draft');
+			await page.getByRole('button', { name: 'Send answer' }).click();
+			await expect.poll(() => posts.filter((post) => post.action === 'placement' && post.body.roomId).map((post) => [post.body.roomId, post.body.answer]))
+				.toEqual([[first.roomId, 'First words'], [second.roomId, 'Second draft']]);
+		}
+	}
 });

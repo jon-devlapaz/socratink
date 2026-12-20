@@ -1,18 +1,23 @@
 /** The placement a learner has under way on Home, kept for this tab: the logo remounts Home and a reload starts the page
  * again, and neither may drop words the learner wrote (Astra, PR 632). One map at a time, per learner; another map
- * opens clean. Answers still being graded are not kept: their grade lands on the server, and the question asks again. */
-export type PlacementDraft = { mapId: string; answers: { said: string; mark: string }[]; draft: string; use: string };
+ * opens clean. Every sent answer keeps its place and its room: an answer whose grade had not landed comes back
+ * "not checked" (never a grade, never sent again), so no later answer moves up into its room. */
+export type PlacementDraft = { mapId: string; answers: { roomId: string; said: string; mark: string }[]; draft: string; use: string };
 
-const marks: unknown[] = ['solid', 'partly', 'new', 'unchecked'];
+const marks: unknown[] = ['solid', 'partly', 'new', 'unchecked', 'pending'];
 const key = (userId: string) => `socratink-placement:${userId}`;
 
-export function readPlacementDraft(userId: string, mapId: string): PlacementDraft | undefined {
+/** `roomIds` are the map's placement rooms in order: kept answers come back only while each still matches its room. */
+export function readPlacementDraft(userId: string, mapId: string, roomIds: readonly string[]): PlacementDraft | undefined {
 	try {
 		const stored = JSON.parse(sessionStorage.getItem(key(userId)) ?? 'null') as Partial<PlacementDraft> | null;
 		if (!stored || stored.mapId !== mapId || !Array.isArray(stored.answers)) return undefined;
-		const answers = stored.answers.filter((answer): answer is PlacementDraft['answers'][number] =>
-			typeof answer?.said === 'string' && marks.includes(answer?.mark));
-		return { mapId, answers, draft: typeof stored.draft === 'string' ? stored.draft : '', use: typeof stored.use === 'string' ? stored.use : '' };
+		const answers = stored.answers.map((answer, index) => (answer && typeof answer.said === 'string' && marks.includes(answer.mark)
+			&& answer.roomId === roomIds[index] ? { roomId: answer.roomId, said: answer.said, mark: answer.mark === 'pending' ? 'unchecked' : answer.mark } : undefined));
+		// One answer that no longer fits its room would shift every later one: keep nothing kept from then on.
+		const fit = answers.findIndex((answer) => !answer);
+		return { mapId, answers: (fit === -1 ? answers : answers.slice(0, fit)) as PlacementDraft['answers'],
+			draft: fit === -1 && typeof stored.draft === 'string' ? stored.draft : '', use: typeof stored.use === 'string' ? stored.use : '' };
 	} catch {
 		return undefined;
 	}
@@ -20,9 +25,8 @@ export function readPlacementDraft(userId: string, mapId: string): PlacementDraf
 
 export function writePlacementDraft(userId: string, placement: PlacementDraft) {
 	try {
-		const settled = placement.answers.filter((answer) => answer.mark !== 'pending');
-		if (!settled.length && !placement.draft.trim() && !placement.use.trim()) sessionStorage.removeItem(key(userId));
-		else sessionStorage.setItem(key(userId), JSON.stringify({ ...placement, answers: settled }));
+		if (!placement.answers.length && !placement.draft.trim() && !placement.use.trim()) sessionStorage.removeItem(key(userId));
+		else sessionStorage.setItem(key(userId), JSON.stringify(placement));
 	} catch {
 	}
 }
