@@ -4,6 +4,7 @@ import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import type { Judged } from '../skill-map-judge.ts';
 import type { RoomLabStore } from '../room-lab-store.ts';
+import type { LearnerIds } from '../learner-ids.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
 import type { Step } from '../../learning/step.ts';
 import type { TraceStore } from '../trace-store.ts';
@@ -58,6 +59,8 @@ export type EngineOptions = {
 	executionMs?: number;
 	/** When set, each completed learner turn is judged into this store (#290 slice 2). Off when absent. */
 	skillMap?: SkillMapStore;
+	/** Every id of a conversation's learner now; each send and each grade reads the map under these, resolved once (learner-ids.ts). */
+	learnerIds?: LearnerIds;
 	/** Live only: tutor replies after a missed door are help on that room. */
 	roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
 	/** On in the app: a first message that names a curated topic starts on its map (curated-start.ts). */

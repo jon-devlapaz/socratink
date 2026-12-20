@@ -18,6 +18,7 @@ import { dueCheckStep } from '../due-check.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
+import { storeForConversation } from '../learner-ids.ts';
 import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
@@ -154,7 +155,9 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. A call the provider
 	 * fails is made once more. In a room, the answer before this one is graded first when it has no grade yet,
 	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
-	function judge(id: string, snapshot: Snapshot, submissionId: string, store: SkillMapStore, grades: boolean) {
+	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean) {
+		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
+		let learnerStore: Promise<SkillMapStore> | undefined;
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		const one = async (target: string, at: number, catchUp: boolean) => {
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
@@ -168,12 +171,15 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
 			const config = await options.resolveModel(id);
+			const store = await (learnerStore ??= storeForConversation(base, id, options.learnerIds));
 			const attempt = () => judgeSubmission({ store, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
 				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
-		const noted = noteRoomHelp({ store, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).catch(() => {});
+		// It reads only this conversation's own link and map, so it never waits on the learner lookup: a failed lookup must
+		// not lose help the learner saw, or their next answer in a fresh chat would count as their own (Astra re-audit of PR 627).
+		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).catch(() => {});
 		const earlier = snapshot.submissions[turn - 1];
 		const judging = !grades ? noted : noted.then(() => earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : undefined).then(() => one(submissionId, turn, false))
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
@@ -217,11 +223,15 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
-				const step = state.submissions.length === 0 && options.skillMap
-					? await openingStep(options.skillMap, id, text, options.curatedMaps === true, shown)
-					: (options.skillMap && options.curatedMaps === true ? await bounded(roomNextStep(options.skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
+				// The map as this conversation's learner has it now, resolved once for this send. Without it a first message
+				// could be graded as a lesson answer when a check is due, so that is refused like a failed due lookup.
+				const skillMap = options.skillMap && await bounded(storeForConversation(options.skillMap, id, options.learnerIds));
+				if (options.skillMap && !skillMap && state.submissions.length === 0) throw new DueLookupError();
+				const step = state.submissions.length === 0 && skillMap
+					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown)
+					: (skillMap && options.curatedMaps === true ? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
 						?? nextStep(state, { text, cardHelp, tryOnceMore });
-				const use = options.skillMap ? await bounded(mapUseFor(options.skillMap, id)) : undefined;
+				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
 				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use ? { use } : {}),

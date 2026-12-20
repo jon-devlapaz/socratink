@@ -18,6 +18,7 @@ import { completeWith, converseWith } from './server/skill-map-judge.ts';
 import { mountSkillMapRoute } from './server/skill-map-route.ts';
 import { createSkillMapStore } from './server/skill-map-store.ts';
 import { getTraceStore } from './server/trace-store.ts';
+import { learnerIdsFrom } from './server/learner-ids.ts';
 
 const target = resolveDatabaseTarget(process.env);
 const inference = appInference(process.env);
@@ -25,11 +26,13 @@ const inference = appInference(process.env);
 // costs extra model calls (#290 slice 2). Home lists the curated maps and code asks their placement questions
 // (placement-route.ts); a typed first message that names one starts on its map.
 const skillMap = createSkillMapStore(target);
+// Each send and grade reads the map under every id of the conversation's learner now (a guest id and the user who took it over).
+const learnerIds = learnerIdsFrom({ findAliases: (user) => getAuthDb().findAliases(user), findAliasOwner: (guest) => getAuthDb().findAliasOwner(guest) });
 // Every model call and judging outcome goes to socratink_events (trace-store.ts), so each learner's session can be read back whole.
 const trace = getTraceStore();
 const roomLab = createRoomLabStore(target);
 const standIn = process.env.VERCEL_ENV !== 'production';
-const engine = await openEngine({ target, roomLab: standIn ? undefined : roomLab, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, logJudged, curatedMaps: true, trace });
+const engine = await openEngine({ target, roomLab: standIn ? undefined : roomLab, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, trace });
 const chat = new Hono();
 
 async function registeredLearner(context: Context) {
