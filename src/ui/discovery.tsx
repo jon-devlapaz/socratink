@@ -634,16 +634,17 @@ function Begin({ heading, library, onOpen, onAll }: { heading: RefObject<HTMLHea
 					<ul className="begin-books">
 						{library.map((topic, index) => (
 							<li key={topic.id}>
-								<button type="button" className="begin-book" aria-label={topic.topic} aria-describedby={`begin-book-${topic.id}`}
+								<button type="button" className="begin-book" aria-describedby={`begin-book-${topic.id}`}
 									style={{ '--cloth': cloths[index % cloths.length] } as CSSProperties} onClick={() => onOpen(topic)}>
-									<span className="begin-binding" aria-hidden="true">
-										<span className="begin-series">Socratink · {String(index + 1).padStart(2, '0')}</span>
+									{/* The cover's name is its title alone; the series line, art and subject are decoration. */}
+									<span className="begin-binding">
+										<span className="begin-series" aria-hidden="true">Socratink · {String(index + 1).padStart(2, '0')}</span>
 										<b>{topic.topic}</b>
-										<svg className="begin-engraving" viewBox="0 0 100 80" fill="none">{engravings[topic.field] ?? typeLines}</svg>
-										<span className="begin-subject">{topic.field}</span>
+										<svg className="begin-engraving" viewBox="0 0 100 80" fill="none" aria-hidden="true">{engravings[topic.field] ?? typeLines}</svg>
+										<span className="begin-subject" aria-hidden="true">{topic.field}</span>
 									</span>
-									<span className="sr-only" id={`begin-book-${topic.id}`}>{topic.hook}</span>
 								</button>
+								<span className="sr-only" id={`begin-book-${topic.id}`}>{topic.hook}</span>
 							</li>
 						))}
 					</ul>
