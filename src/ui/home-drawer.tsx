@@ -34,7 +34,8 @@ export function HomeDrawer() {
 		const dock = handle.current?.closest<HTMLElement>('.dock');
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!dock || !input) return;
-		const focused = (event: FocusEvent) => { if (event.target !== handle.current) set(true); };
+		// On Begin the composer, its shelf and "See all" stand in the page: focus there opens no drawer.
+		const focused = (event: FocusEvent) => { if (event.target !== handle.current && !document.body.classList.contains('discovery-begin')) set(true); };
 		const key = (event: KeyboardEvent) => {
 			// On Begin the composer stands open in the page, with no drawer to shut (begin.css).
 			if (event.key !== 'Escape' || input.value.trim() || document.body.classList.contains('discovery-begin')) return;

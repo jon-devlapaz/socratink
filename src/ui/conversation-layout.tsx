@@ -30,7 +30,9 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 
 	function tryExample() {
 		const input = message.current;
-		if (!input || input.disabled || isOwn(input.value)) return;
+		if (!input || input.disabled) return;
+		// A draft put back on load sends no input event: found here, it keeps its place and the key steps away.
+		if (isOwn(input.value)) { setOwn(true); input.focus(); return; }
 		example.current = (example.current + 1) % examples.length;
 		input.setRangeText(examples[example.current]!, 0, input.value.length, 'end');
 		input.dispatchEvent(new Event('input', { bubbles: true }));

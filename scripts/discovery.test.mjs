@@ -790,6 +790,15 @@ test('Begin gives a fresh guest a real composer, a shelf and a way back to their
 	assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
 });
 
+test('See all on Begin opens the cards with the composer drawer shut, so the deck key is not under it', async (t) => {
+	const { page } = await openApp(t, { fresh: true, viewport: { width: 375, height: 667 } });
+	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
+	await page.getByRole('button', { name: 'See all' }).click();
+	await expect(libraryHeading(page)).toBeVisible();
+	assert.equal(await page.evaluate(() => document.body.classList.contains('home-drawer-open')), false, 'the drawer opened over the cards');
+	await expect(page.getByRole('button', { name: 'Next card' })).toBeInViewport({ ratio: 1 });
+});
+
 test('an invite link does not hold Home: the library lands while the claim is still on its way', async (t) => {
 	// Pilot learners open invite links (/?invite=<code>), and Home waited for the claim: one more round trip, and a
 	// claim that never answered kept the library away for good.
