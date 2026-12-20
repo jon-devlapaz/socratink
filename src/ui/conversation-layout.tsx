@@ -26,7 +26,9 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 	const example = useRef(-1);
 	/** The learner's own words are in the box: an example never writes over them, so its key steps away. */
 	const [own, setOwn] = useState(false);
-	const isOwn = (text: string) => text.trim() !== '' && !examples.includes(text.trim());
+	/** The example the key itself put in the box: anything else there, even an example's own words typed by hand, is the learner's. */
+	const inserted = useRef('');
+	const isOwn = (text: string) => text.trim() !== '' && text !== inserted.current;
 
 	function tryExample() {
 		const input = message.current;
@@ -34,7 +36,8 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 		// A draft put back on load sends no input event: found here, it keeps its place and the key steps away.
 		if (isOwn(input.value)) { setOwn(true); input.focus(); return; }
 		example.current = (example.current + 1) % examples.length;
-		input.setRangeText(examples[example.current]!, 0, input.value.length, 'end');
+		inserted.current = examples[example.current]!;
+		input.setRangeText(inserted.current, 0, input.value.length, 'end');
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		input.focus();
 	}

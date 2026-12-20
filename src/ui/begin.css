@@ -154,6 +154,8 @@
 }
 
 .begin-books > li {
+	/* Holds the cover's hidden description, so it never widens the page. */
+	position: relative;
 	flex: none;
 	width: calc((100% - 112px) / 4);
 	min-width: 106px;
@@ -301,6 +303,21 @@
 	.begin-books > li {
 		width: 28.6%;
 		min-width: 92px;
+	}
+}
+
+/* Under 561px the dock's side padding is 1rem (styles.css): the shelf bleeds by as much, no more. */
+@media (max-width: 560px) {
+	.conversation-empty.discovery-begin #home-shelf {
+		margin-right: -1rem;
+	}
+
+	.begin-shelf-head {
+		margin-right: 1rem;
+	}
+
+	.begin-books {
+		padding-right: 1rem;
 	}
 }
 

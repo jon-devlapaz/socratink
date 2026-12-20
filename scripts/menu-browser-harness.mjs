@@ -32,6 +32,8 @@ export async function menuHarness() {
 					userId: 'guest-menu-test', aliases: [], kind: 'guest', ...(library && { library: true }),
 				} });
 				if (library && url.pathname === '/api/library') return route.fulfill({ json: { library: curatedLibrary() } });
+				// A guest with no maps: Home is Begin (discovery.tsx).
+				if (library && url.pathname === '/api/maps') return route.fulfill({ json: { maps: [] } });
 				if (url.pathname.startsWith('/api/agents/chat/')) return route.fulfill({ json: {
 					v: 1, conversationId: 'synthetic', messages: [], settlements: [],
 				} });

@@ -47,6 +47,8 @@ const holdMs = 800;
 const maxAnswer = 1_000;
 const homePlaceholder = 'Photosynthesis, the French Revolution…';
 const beginPlaceholder = 'I’m trying to understand why prices rise…';
+/** Told on each change of Home's screen (home-drawer.tsx shuts on it). */
+export const homeScreenEvent = 'socratink:home-screen';
 const counts = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 /** Authored icons in the composer's 1.5 stroke (conversation-layout.tsx), not text glyphs. */
 const backIcon = <svg className="discovery-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -150,6 +152,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	useEffect(() => {
 		document.body.classList.toggle('discovery-deep', screen !== 'library' && screen !== 'begin');
 		document.body.classList.toggle('discovery-begin', screen === 'begin');
+		// A new screen starts with the composer drawer shut, so it never covers the screen Back or a key brings in.
+		window.dispatchEvent(new Event(homeScreenEvent));
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (input) {
 			const words = screen === 'begin' ? beginPlaceholder : homePlaceholder;
@@ -191,6 +195,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	/** Moving between the screens of one map keeps the learner's answers: Back costs nothing. Another
 	 * map starts clean. */
 	const go = (next: Screen, topic = entry, room?: number) => {
+		// "See all" from Begin puts the last map's pile in front by its top card, as the piles show them shut.
+		if (target.current === 'begin' && next === 'library') topic = pileOf(topic).maps[0]!;
 		clearTimeout(hold.current);
 		moved.current = true;
 		if (topic.id !== entry.id) {

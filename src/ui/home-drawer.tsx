@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { homeScreenEvent } from './discovery.tsx';
 
 /** Home's composer as a desk drawer under the library's cards: shut, only its grab bar and "Or name
  * your own" show at the foot of the page, as the menu's bar shows at the top. A tap or a swipe up
@@ -42,9 +43,11 @@ export function HomeDrawer() {
 			set(false);
 			handle.current?.focus();
 		};
+		const shut = () => setOpen(false);
+		window.addEventListener(homeScreenEvent, shut);
 		dock.addEventListener('focusin', focused);
 		input.addEventListener('keydown', key);
-		return () => { dock.removeEventListener('focusin', focused); input.removeEventListener('keydown', key); document.body.classList.remove('home-drawer-moved'); };
+		return () => { window.removeEventListener(homeScreenEvent, shut); dock.removeEventListener('focusin', focused); input.removeEventListener('keydown', key); document.body.classList.remove('home-drawer-moved'); };
 	}, []);
 
 	const toggle = (next: boolean) => {
