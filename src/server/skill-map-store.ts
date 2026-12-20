@@ -495,6 +495,15 @@ export function mapOwners(owner: string, home: string): string[] {
 	return homeOwner && homeOwner !== owner ? [owner, homeOwner] : [owner];
 }
 
+/** Who may read the map at `home` for one request: the conversation's owner and the session's people (its learner and the
+ * guest ids they took over, from the session), and only when one of them owns the home. A link to a home that someone else
+ * owns now, as after a guest id moved to another account, reads as nothing (Astra audit of PR 630). */
+export function readableOwners(owner: string, home: string, people: readonly string[]): string[] | undefined {
+	const owners = [...new Set([owner, ...people])];
+	const homeOwner = userIdFromConversationId(home);
+	return homeOwner && owners.includes(homeOwner) ? owners : undefined;
+}
+
 function ownerOf(conversationId: string): string {
 	const owner = userIdFromConversationId(conversationId);
 	if (!owner) throw new Error('A skill map needs a conversation id that names its owner.');

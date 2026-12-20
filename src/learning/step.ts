@@ -76,7 +76,7 @@ function taught(reply: Reply | undefined): RevealDefinition | undefined {
 	return reply && reveals(reply).find((reveal) => reveal.kind !== 'hint');
 }
 
-function showsConsentCard(reply: Reply | undefined): boolean {
+export function showsConsentCard(reply: Reply | undefined): boolean {
 	return parseQuestionnaireDefinition(reply?.data?.questionnaire?.at(-1))?.kind === 'reveal-consent';
 }
 
