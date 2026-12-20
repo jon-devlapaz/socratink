@@ -72,7 +72,7 @@ const visitModes: readonly string[] = ['study', 'practice', 'due'];
 const parseMode = (mode: string | null | undefined): VisitMode | undefined => mode && visitModes.includes(mode) ? mode as VisitMode : undefined;
 
 /** A conversation started on a map at a room: Start with, Practice, or one of Home's keys. */
-type MapLink = RoomStart & { conversationId: string; mode?: VisitMode };
+export type MapLink = RoomStart & { conversationId: string; mode?: VisitMode };
 
 const mapListLimit = 50;
 
