@@ -93,18 +93,21 @@ test('a flag from a closed tab: the logo says what is safe in plain words, and G
 	assert.match(await dialog.locator('[data-slot="dialog-description"]').innerText(), /^Your unsent text in this tab will be deleted\. .*Everything you sent is saved\. You can open it again from History\.$/);
 });
 
-test("on a card's map the logo goes back to the question cards and keeps the composer draft", async (t) => {
+test("on a card's map the logo goes back to Home and keeps the composer draft", async (t) => {
 	const harness = await menuHarness();
 	t.after(() => harness.close());
 	const page = await harness.page(t, 500, { library: true });
 	const before = await id(page);
+	// A guest with no maps: Home is Begin, and its "See all" opens the question cards.
+	const begin = page.getByRole('heading', { name: 'What would you like to understand?' });
 	const cards = page.getByRole('list', { name: 'Questions', exact: true });
 	await page.locator('#message').fill('My own topic, not sent.');
+	await page.getByRole('button', { name: 'See all' }).click();
 	await cards.getByRole('button').first().click();
 	await page.getByRole('button', { name: 'All questions', exact: true }).waitFor();
 	const draft = await page.locator('#message').inputValue();
 	await page.locator('#home-trigger').click();
-	await cards.waitFor();
+	await begin.waitFor();
 	assert.equal(await page.getByRole('button', { name: 'All questions', exact: true }).count(), 0);
 	assert.equal(await page.getByRole('dialog').count(), 0, 'Home itself needs no question');
 	assert.equal(await page.locator('#message').inputValue(), draft, 'the composer keeps what it held');

@@ -336,7 +336,7 @@
 
 /* The composer as a desk drawer at the foot of Home (home-drawer.tsx): shut, only its grab bar and
  * label show, as the menu's bar shows at the top; open, the composer rides up under them. */
-.conversation-empty.discovery-on:not(.discovery-deep) .home-drawer {
+.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .home-drawer {
 	position: relative;
 	display: block;
 	width: 100%;
@@ -394,7 +394,7 @@
 
 /* The drawer slides at the page's foot instead of standing in the column under the cards (intro.css).
  * Open, it is a tray of paper over the page; shut, it sinks until only the handle stands above the foot. */
-body.conversation-empty.discovery-on:not(.discovery-deep) .dock {
+body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .dock {
 	position: fixed;
 	background: var(--paper);
 	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
@@ -404,28 +404,28 @@ body.conversation-empty.discovery-on:not(.discovery-deep) .dock {
 
 /* Once the learner has moved it (home-drawer.tsx), the tray keeps its paper as it slides: paper and
  * shadow fade over the same slide, not at its start. */
-body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep) .dock {
+body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .dock {
 	transition-property: transform, background-color, box-shadow, opacity, visibility;
 	transition-duration: 300ms, 300ms, 300ms, 240ms, 240ms;
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1), cubic-bezier(0.2, 0, 0, 1), var(--ease-out), var(--ease-out);
 }
 
 /* While a finger holds the handle, the tray is the finger (home-drawer.tsx): no easing. */
-body.conversation-empty.discovery-on:not(.discovery-deep) .dock[data-dragging] {
+body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .dock[data-dragging] {
 	background: var(--paper);
 	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
 	transition: none;
 }
 
 /* Shut, the bar keeps the tray's paper, so nothing that scrolls under it prints through its words or grab bar. */
-body.conversation-empty.discovery-on:not(.discovery-deep):not(.home-drawer-open) .dock {
+body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin):not(.home-drawer-open) .dock {
 	transform: translateY(calc(100% - 2.75rem - env(safe-area-inset-bottom, 0px)));
 	box-shadow: none;
 }
 
 /* Just above the shut bar the page fades into that paper, as a page edge, not a hard line. Open or held, the
  * tray's own shadow marks its edge instead. */
-body.conversation-empty.discovery-on:not(.discovery-deep) .dock::before {
+body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .dock::before {
 	position: absolute;
 	inset-inline: 0;
 	bottom: 100%;
@@ -437,17 +437,17 @@ body.conversation-empty.discovery-on:not(.discovery-deep) .dock::before {
 	transition: opacity 200ms var(--ease-out);
 }
 
-body.conversation-empty.discovery-on:not(.discovery-deep):not(.home-drawer-open) .dock:not([data-dragging])::before {
+body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin):not(.home-drawer-open) .dock:not([data-dragging])::before {
 	opacity: 1;
 }
 
 /* Room for the last line to rest above the bar and its fade, with air (1.25rem) between. */
-body.conversation-empty.discovery-on:not(.discovery-deep) .stage {
+body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .stage {
 	padding-bottom: calc(2.75rem + 1.25rem + 1.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (prefers-reduced-motion: reduce) {
-	body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep) .dock {
+	body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .dock {
 		transition-property: opacity, visibility;
 	}
 

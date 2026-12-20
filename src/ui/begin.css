@@ -1,0 +1,328 @@
+/* Begin (discovery.tsx): a new learner's Home. The heading and its line, then the real composer brought up
+ * from the dock under them, then the library as a shelf of covers. From Experience Astra's prototype
+ * (Socratink-Begin.html, 2026-12-20). Ink, paper and rule, as the rest of Home. */
+
+.begin-example,
+#home-shelf {
+	display: none;
+}
+
+.conversation-empty.discovery-begin .stage {
+	padding-bottom: 1.8rem;
+}
+
+.conversation-empty.discovery-on .discovery-begin {
+	text-align: center;
+}
+
+.discovery-begin h1 {
+	margin: 0;
+	font: 400 calc(clamp(2.25rem, 4.1vw, 3.4rem) * var(--type-scale, 1)) / 1.07 var(--font-serif);
+	letter-spacing: -0.034em;
+	text-wrap: balance;
+	outline: none;
+}
+
+/* "understand?" is written in italic and underlined once by hand: the line draws in as the page lands. */
+.begin-ink {
+	position: relative;
+	display: inline-block;
+	font-style: italic;
+}
+
+.begin-ink svg {
+	position: absolute;
+	bottom: -6px;
+	left: 0;
+	width: 100%;
+	height: 10px;
+	fill: none;
+	stroke: var(--ink);
+	stroke-width: 1.1;
+	stroke-linecap: round;
+	opacity: 0.6;
+}
+
+.begin-ink path {
+	stroke-dasharray: 1;
+	/* long-motion: one hand-drawn stroke, drawn once as the page lands; nothing waits on it */
+	animation: begin-ink 580ms 250ms var(--ease-out) both;
+}
+
+@keyframes begin-ink {
+	from { stroke-dashoffset: 1; }
+	to { stroke-dashoffset: 0; }
+}
+
+.begin-line {
+	max-width: 400px;
+	margin: 1.0625rem auto 0;
+	color: var(--muted);
+	font-size: 0.98rem;
+	line-height: 1.5;
+	text-wrap: balance;
+}
+
+/* The composer, as a page laid on the desk: an outline, no lift, three lines to write on. */
+.conversation-empty.discovery-begin #chat {
+	border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+	border-radius: var(--radius-card);
+	background: transparent;
+	box-shadow: none;
+	transition: border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+
+.conversation-empty.discovery-begin #chat:focus-within {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+
+.conversation-empty.discovery-begin #message {
+	min-height: calc(3 * 1.7rem + 1.1rem + 3.6rem);
+	padding-top: 1.1rem;
+	line-height: 1.7rem;
+	-webkit-mask-image: none;
+	mask-image: none;
+}
+
+.conversation-empty.discovery-begin .composer-hint {
+	display: none;
+}
+
+.conversation-empty.discovery-begin .begin-example {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: 44px;
+	padding: 0;
+	color: var(--muted);
+	font-size: 0.875rem;
+	font-weight: 470;
+}
+
+.begin-example svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* The shelf: a rule, its name and "See all", then the covers in one row that scrolls sideways. */
+.conversation-empty.discovery-begin #home-shelf {
+	display: block;
+	margin-top: 2.25rem;
+}
+
+.begin-shelf-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin: 0 3px;
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--rule);
+}
+
+.begin-shelf-head h2 {
+	margin: 0;
+	font: 400 1.4rem / 1.3 var(--font-serif);
+	letter-spacing: -0.02em;
+}
+
+.begin-all {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-height: 44px;
+	color: var(--muted);
+	font-size: 0.84rem;
+}
+
+.begin-all svg {
+	width: 15px;
+	height: 15px;
+}
+
+.begin-books {
+	display: flex;
+	gap: clamp(20px, 4vw, 36px);
+	margin: 0;
+	padding: 10px 6px 2.25rem;
+	overflow-x: auto;
+	overscroll-behavior-inline: contain;
+	scroll-snap-type: x proximity;
+	scroll-padding-inline-start: 6px;
+	list-style: none;
+}
+
+.begin-books > li {
+	flex: none;
+	width: calc((100% - 112px) / 4);
+	min-width: 106px;
+	scroll-snap-align: start;
+}
+
+/* A cloth-bound volume: page edges at the fore-edge, a spine's crease at the left, the cloth's weave over all.
+ * The cloth and the pages are drawn behind the binding's words, inside the button's own layer. */
+.begin-book {
+	position: relative;
+	display: block;
+	width: 100%;
+	aspect-ratio: 0.742;
+	padding: 0;
+	isolation: isolate;
+	container-type: inline-size;
+	border: 0;
+	/* free-shape: a bound book, square at the spine and rounded at the fore-edge. */
+	border-radius: 4px 8px 8px 4px;
+	color: #efe6cf;
+	background: transparent;
+	box-shadow: 0 1px 3px #25140666, 0 8px 14px -6px #2514063d, 0 16px 22px -14px #2615054a;
+	cursor: pointer;
+	transition: transform 260ms var(--ease-out);
+	-webkit-tap-highlight-color: transparent;
+}
+
+.begin-book::before {
+	position: absolute;
+	inset: 2% -1% -1.5% 2%;
+	z-index: -2;
+	border: 1px solid #9b927d;
+	/* free-shape: the page block inside the boards, as the cover's own shape. */
+	border-radius: 3px 5px 7px 3px;
+	background: repeating-linear-gradient(0deg, #d3c6aa 0 1px, #ede5ce 1px 2px, #fffbe9 2px 3px);
+	content: '';
+}
+
+.begin-book::after {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: inherit;
+	background-color: var(--cloth);
+	background-image:
+		linear-gradient(90deg, #17100324, transparent 1%, #ffffff19 2.5%, transparent 5%, #140d0433 6.6%, #ffffff17 7.3%, transparent 10%),
+		var(--grain);
+	background-blend-mode: normal, soft-light;
+	box-shadow: inset 0 1px 2px #ffffff40, inset -1px -1px 2px #0004;
+	content: '';
+}
+
+.begin-book:active {
+	transform: translateY(1px) scale(0.98);
+	transition-duration: 100ms;
+}
+
+.begin-book:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+	.begin-book:hover {
+		transform: translateY(-4px) rotate(-1.25deg);
+	}
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.begin-example:hover,
+	.begin-all:hover {
+		color: var(--ink);
+	}
+}
+
+.begin-binding {
+	position: absolute;
+	inset: 6% 7% 6% 11%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: space-between;
+	padding: 6% 0;
+	border-block: 1px solid color-mix(in srgb, currentColor 56%, transparent);
+	text-align: center;
+}
+
+.begin-series {
+	font: 500 3.3cqw / 1.1 var(--font-sans);
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+}
+
+.begin-binding b {
+	max-width: 100%;
+	font: 400 11.3cqw / 0.98 var(--font-serif);
+	letter-spacing: -0.035em;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+
+.begin-engraving {
+	display: block;
+	width: 70%;
+	height: 40%;
+	stroke: currentColor;
+	stroke-width: 1.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	opacity: 0.85;
+}
+
+.begin-subject {
+	font: italic 400 5cqw / 1.1 var(--font-serif);
+}
+
+/* A phone: the covers run off the right edge, so the row reads as one that scrolls. */
+@media (max-width: 639.98px) {
+	.discovery-begin h1 {
+		font-size: calc(clamp(2rem, 8.9vw, 2.85rem) * var(--type-scale, 1));
+	}
+
+	.begin-line {
+		margin-top: 0.8125rem;
+		font-size: 0.9rem;
+	}
+
+	.conversation-empty.discovery-begin #home-shelf {
+		margin: 2rem -1.5rem 0 0;
+	}
+
+	.begin-shelf-head {
+		margin-right: 1.5rem;
+	}
+
+	.begin-shelf-head h2 {
+		font-size: 1.22rem;
+	}
+
+	.begin-books {
+		gap: 18px;
+		padding-right: 1.5rem;
+	}
+
+	.begin-books > li {
+		width: 28.6%;
+		min-width: 92px;
+	}
+}
+
+/* A short screen: two lines to write on, and the shelf comes closer. */
+@media (max-height: 690px) {
+	.conversation-empty.discovery-begin #message {
+		min-height: calc(2 * 1.7rem + 1.1rem + 3.6rem);
+	}
+
+	.conversation-empty.discovery-begin #home-shelf {
+		margin-top: 1.125rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.begin-ink path {
+		animation: none;
+	}
+
+	.begin-book,
+	.begin-book:active {
+		transform: none;
+		transition: none;
+	}
+}

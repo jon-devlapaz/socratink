@@ -49,6 +49,9 @@ test('Back steps back through the discovery screens to the question cards', asyn
 	const cards = page.getByRole('heading', { name: /^Pick one\./ });
 	const card = page.locator('[data-front] .discovery-card');
 	const find = page.getByRole('button', { name: 'Find where I stand' });
+	// A guest with no maps lands on Begin: its "See all" is one step in, and Back goes back to it.
+	const begin = page.getByRole('heading', { name: 'What would you like to understand?' });
+	await page.getByRole('button', { name: 'See all' }).click();
 	await card.click();
 	await expect(find).toBeVisible();
 	await back(page);
@@ -70,4 +73,13 @@ test('Back steps back through the discovery screens to the question cards', asyn
 	await card.click();
 	await back(page);
 	await expect(cards).toBeVisible();
+	await back(page);
+	await expect(begin).toBeVisible();
+	expect(page.url()).toBe(url);
+
+	// A map opened from Begin's shelf steps back to Begin.
+	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+	await expect(find).toBeVisible();
+	await back(page);
+	await expect(begin).toBeVisible();
 });

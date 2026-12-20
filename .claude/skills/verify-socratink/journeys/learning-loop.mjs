@@ -134,6 +134,8 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 
 	// Day 1. Home, the pilot map's library card, its preview.
 	const card = tab.locator('.discovery-card:visible', { hasText: plan.card });
+	// A new guest lands on Begin: its "See all" opens the library cards.
+	await tab.getByRole('button', { name: 'See all' }).click();
 	await tab.locator('.discovery-card:visible').first().waitFor();
 	// Home shows one pile for each subject. A map that is not its pile's top card is reached through the pile.
 	const pile = tab.locator('.discovery-cards > li:visible', { has: tab.locator('.discovery-tab', { hasText: field }) }).locator('.discovery-card');

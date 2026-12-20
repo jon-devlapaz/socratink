@@ -36,7 +36,8 @@ export function HomeDrawer() {
 		if (!dock || !input) return;
 		const focused = (event: FocusEvent) => { if (event.target !== handle.current) set(true); };
 		const key = (event: KeyboardEvent) => {
-			if (event.key !== 'Escape' || input.value.trim()) return;
+			// On Begin the composer stands open in the page, with no drawer to shut (begin.css).
+			if (event.key !== 'Escape' || input.value.trim() || document.body.classList.contains('discovery-begin')) return;
 			set(false);
 			handle.current?.focus();
 		};

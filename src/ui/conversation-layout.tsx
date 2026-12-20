@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -10,9 +10,32 @@ import type { TranscriptContent } from './chat-surface.tsx';
 import { HomeDrawer } from './home-drawer.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
+/** Begin's "Try an example" (discovery.tsx): things a learner might bring, one per press. */
+const examples = [
+	'I’m studying neuroscience this semester.',
+	'I have an exam on Friday and I’m struggling with recursion.',
+	'I’m halfway through Thinking, Fast and Slow.',
+	'Why does losing £100 feel worse than gaining £100 feels good?',
+	'I want to understand inflation.',
+	'I’ve always wanted to understand Nietzsche.',
+];
+
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
 export function ConversationLayout({ history, active, questionActive, discovery }: TranscriptContent & { discovery?: ReactNode }) {
 	const message = useRef<HTMLTextAreaElement>(null);
+	const example = useRef(-1);
+	/** The learner's own words are in the box: an example never writes over them, so its key steps away. */
+	const [own, setOwn] = useState(false);
+	const isOwn = (text: string) => text.trim() !== '' && !examples.includes(text.trim());
+
+	function tryExample() {
+		const input = message.current;
+		if (!input || input.disabled || isOwn(input.value)) return;
+		example.current = (example.current + 1) % examples.length;
+		input.setRangeText(examples[example.current]!, 0, input.value.length, 'end');
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.focus();
+	}
 
 	function startDraft(starter: string) {
 		const input = message.current;
@@ -106,8 +129,16 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 							placeholder="e.g. recursion, or why tides happen"
 							disabled
 							rows={2}
+							onInput={discovery ? (event) => setOwn(isOwn(event.currentTarget.value)) : undefined}
 						/>
 						<div className="composer-footer">
+							{/* Shown only on Begin (begin.css). */}
+							{discovery && !own && (
+								<Button variant="ghost" className="begin-example" type="button" onClick={tryExample}>
+									<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+									Try an example
+								</Button>
+							)}
 							<div
 								id="dictation-status"
 								className="dictation-status"
@@ -178,6 +209,8 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 						</p>
 					</form>
 					<IntroStarters onSelect={startDraft} />
+					{/* Begin's library shelf stands under the composer (discovery.tsx draws it here). */}
+					{discovery && <div id="home-shelf" />}
 				</div>
 			</footer>
 		</div>

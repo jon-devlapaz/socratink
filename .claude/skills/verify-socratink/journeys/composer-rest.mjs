@@ -32,6 +32,8 @@ async function trackAboveCard(page) {
 /** Home -> the recursion card -> Find where I stand -> I don't know yet (3) -> Begin: the room's opening and question. */
 async function beginRoom(tab) {
 	const card = tab.locator('.discovery-card:visible', { hasText: /How can a function solve a problem/ });
+	// A new guest lands on Begin: its "See all" opens the library cards.
+	await tab.getByRole('button', { name: 'See all' }).click();
 	await tab.locator('.discovery-card:visible').first().waitFor();
 	while (await card.count() === 0) await tab.getByRole('button', { name: 'Next card' }).click();
 	await card.click();
@@ -53,7 +55,7 @@ await journey('composer-rest', async ({ newLearner, model, record, shot }) => {
 		if (room) await beginRoom(tab);
 		else {
 			await shot(tab, `${size}-empty`);
-			assert.equal(await tab.locator('#message').getAttribute('placeholder'), 'Photosynthesis, the French Revolution…', 'Home with the library');
+			assert.equal(await tab.locator('#message').getAttribute('placeholder'), 'I’m trying to understand why prices rise…', 'Begin, a new guest’s Home');
 		}
 
 		const frames = await trackLastTurn(tab);

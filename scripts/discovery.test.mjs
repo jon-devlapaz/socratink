@@ -757,11 +757,37 @@ test('a first visit asks for the library with the session, and a guest minted no
 	// The library was asked for only after the session, and then waited on the learner's maps: round trips in a row,
 	// about 0.6 s each on a slow phone. The library is the same for every learner, and a new guest owns no maps.
 	const { page, asked } = await openApp(t, { fresh: true, late: { session: 1_000, maps: 1_500 } });
-	await expect(libraryHeading(page)).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'See all' })).toBeVisible();
 	const api = asked.filter((line) => line.includes(' /api/') && !line.includes(appConfig.chatAgentPath));
 	const libraryAsked = api.indexOf(`GET ${appConfig.libraryPath}`);
 	assert.ok(libraryAsked !== -1 && libraryAsked < api.indexOf(`POST ${appConfig.sessionPath}`), api.join(', '));
 	assert.ok(!api.includes(`GET ${appConfig.mapsPath}`), `a new guest's Home asked for maps: ${api.join(', ')}`);
+});
+
+test('Begin gives a fresh guest a real composer, a shelf and a way back to their words', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	const field = page.locator('#message');
+	const heading = page.getByRole('heading', { name: 'What would you like to understand?' });
+	await expect(heading).toBeVisible({ timeout: 3000 });
+	await expect(field).toBeInViewport();
+	await expect(page.getByRole('button', { name: 'Or name your own' })).toBeHidden();
+	await page.getByRole('button', { name: 'Try an example' }).click();
+	await expect(field).toHaveValue(/.+/);
+	await expect(field).toBeFocused();
+	await field.fill('Why do tides happen?');
+	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+	await expect(page.getByRole('heading', { name: /calling itself/ })).toBeVisible();
+	await page.goBack();
+	await expect(heading).toBeVisible();
+	await page.getByRole('button', { name: 'See all' }).click();
+	await expect(libraryHeading(page)).toBeVisible();
+	await page.getByRole('button', { name: 'Back to study' }).click();
+	await expect(field).toHaveValue('Why do tides happen?');
+	assert.equal(posts.length, 0);
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(heading).toBeHidden();
+	assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
 });
 
 test('an invite link does not hold Home: the library lands while the claim is still on its way', async (t) => {
