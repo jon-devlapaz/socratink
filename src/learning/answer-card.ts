@@ -1,12 +1,14 @@
+import { laterHelpLine } from './learner-text.ts';
 import { noAttempt, showsConsentCard, typedRoom, writtenDue, writtenEnding, type Step } from './step.ts';
 
 /** One answer as a card (Alpha 1, read-only): the written question the learner answered, as Socratink showed it, the room
  * it was asked in, and the feedback they saw. Built from what the conversation stored, never guessed from the tutor's words,
  * and never carrying a question's key ideas. Grades stay where they are (the journal's note): this adds no verdict.
  * `practice`: the answer was written in a practice visit, which stores no check.
- * `helpShown`: before this answer, a hint, an explanation or the room's lesson for this question was on screen. Apart from
- * `practice`: a practice answer can be unaided, and a study answer helped. A request whose reply failed or stayed behind a
- * See it card showed nothing, so it is not help shown. */
+ * `helpShown`: before this answer, words of a hint, an explanation or the room's lesson for this question were on screen,
+ * even from a reply that Cancel stopped or that failed after it showed them. Apart from `practice`: a practice answer can be
+ * unaided, and a study answer helped. A request alone is not help shown, and neither is a reply kept behind a See it card,
+ * nor one whose only words are the question again or the fixed later-check line code puts under it (Astra, PR 630). */
 export type AnswerCard = { question: string; room: { id: string; title: string }; feedback?: string; practice?: true; helpShown?: true };
 
 type Sent = { id: string; text?: string; outcome?: string; step?: Step };
@@ -59,10 +61,21 @@ export function answerCards(state: State, rooms: ReadonlyMap<string, string>, pr
 			cards.set(submission.id, { question: question.question, room: { id: room, title: question.title }, ...(feedback ? { feedback } : {}),
 				...(practice ? { practice: true as const } : {}), ...(helped.has(question.question) ? { helpShown: true as const } : {}) });
 		}
-		// What this turn showed on the open question: a hint, See it's explanation, or the answer after "just tell me".
-		if (seen && (step?.kind === 'room-help' || (step?.kind === 'room-next' && (step.seeIt || step.noAttempt)))) helped.add(step.open.question);
+		// What this turn showed on the open question, finished or not: a hint, See it's explanation, the answer after "just
+		// tell me", or words of an answer's reply that stopped or failed, after which the same question is answered again.
+		const shown = reply && !showsConsentCard(reply) ? helpWords(reply.text, step) : '';
+		const open = step?.kind === 'room-help' || (step?.kind === 'room-next' && (step.seeIt || step.noAttempt)) ? step.open.question
+			: submission.outcome !== 'completed' ? question?.question : undefined;
+		if (shown && open) helped.add(open);
 	}
 	return cards;
+}
+
+/** A reply's own words, without what code puts under it: the written question again, and after help on a later check the
+ * line that says the answer still counts as practice. */
+function helpWords(text: string, step: Step | undefined): string {
+	const body = withoutEnding(text, writtenEnding(step));
+	return (body.endsWith(laterHelpLine) ? body.slice(0, -laterHelpLine.length) : body).replace(/[\s*_"“>]+$/u, '').trim();
 }
 
 function withoutEnding(text: string, ending: string | undefined): string {

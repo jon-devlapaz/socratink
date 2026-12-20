@@ -505,3 +505,31 @@ test('answer cards: only a turn that answers a written question gets one, with t
 		e: { question: second.question, room: baseCase, feedback: 'Right.', practice: true },
 	});
 });
+
+test('answer cards: help shown is the words a learner saw, finished or stopped, never the question again or the fixed later-check line (Astra re-audit, PR 630)', async () => {
+	const { answerCards, answerRooms } = await import('../src/learning/answer-card.ts');
+	const { laterHelpLine } = await import('../src/learning/learner-text.ts');
+	const q = (question) => ({ question, keyIdeas: ['k'] });
+	const [a, b, c, d] = [q('Question A?'), q('Question B?'), q('Question C?'), q('Question D?')];
+	const due = { kind: 'due-check', roomId: 'base-case', title: 'Base case', ...d, later: 0 };
+	const room = (kind, open, extra = {}) => ({ kind, roomTitle: 'Base case', open, ...extra });
+	const sent = [
+		// A hint whose reply only repeated the question: nothing was shown.
+		['1', 'Can I get a hint?', 'completed', room('room-help', a), a.question],
+		['2', 'An answer to A', 'completed', room('room-next', a, { next: b }), `Fine.\n\n${b.question}`],
+		// A hint stopped by Cancel after its words showed: help was shown.
+		['3', 'Can I get a hint?', 'aborted', room('room-help', b), 'Think about where it stops.'],
+		['4', 'An answer to B', 'completed', room('room-next', b, { next: c }), `Yes.\n\n${c.question}`],
+		// An answer whose reply showed words and then failed: the retry on the same question saw them.
+		['5', 'First try at C', 'failed', room('room-next', c), 'It is the base case, which'],
+		['6', 'Second try at C', 'completed', room('room-next', c), 'Right.'],
+		// Help on a later check that said nothing of its own: the fixed line and the question are code's.
+		['7', 'Can I get a hint?', 'completed', room('room-help', d, { due }), `${laterHelpLine}\n\n${d.question}`],
+		['8', 'An answer to D', 'completed', due, 'Right.'],
+	];
+	const state = { submissions: sent.map(([id, text, outcome, step]) => ({ id, text, outcome, step })),
+		messages: sent.flatMap(([id, text, , , reply]) => [{ role: 'user', submissionId: id, text }, { role: 'assistant', submissionId: id, text: reply }]) };
+	const cards = answerCards(state, answerRooms(state, 'base-case'), false);
+	assert.deepEqual([...cards].map(([id, card]) => [id, card.helpShown ?? false, card.feedback ?? null]), [
+		['2', false, 'Fine.'], ['4', true, 'Yes.'], ['5', false, null], ['6', true, 'Right.'], ['8', false, 'Right.']]);
+});

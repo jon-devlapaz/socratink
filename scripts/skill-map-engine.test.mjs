@@ -621,3 +621,41 @@ test('the countdown practice answer reaches the journal as one card: the questio
 		} finally { tutorScript.length = 0; await engine.close(); await store.close(); }
 	});
 });
+
+test('a later check\'s card shows help the learner saw before Cancel stopped it, and no help when the hint only asked the question again (Astra re-audit, PR 630)', async () => {
+	const { Hono } = await import('hono');
+	const { mountJournalRoute } = await import('../src/server/journal-route.ts');
+	const cardFor = async (store, engine, home, words) => {
+		const app = new Hono();
+		mountJournalRoute(app, store, engine);
+		const { journal } = await (await app.request(`/${encodeURIComponent(home)}/journal`)).json();
+		return journal.rooms.flatMap((each) => each.entries).find((entry) => entry.words === words);
+	};
+	const answer = 'It stops at the base case, where the function returns without calling itself again.';
+	// A hint whose words showed, then Cancel: the grade counts it as help, and so does the card.
+	await dueRoom(() => generous, async ({ engine, store, home, post, say, settle }) => {
+		let release;
+		heldTutorReply = { words: 'Think about the call that does not call itself.', until: new Promise((resolve) => { release = resolve; }) };
+		const { submissionId } = await (await post(id, { kind: 'user', body: 'Can I get a hint?' })).json();
+		const shown = () => engine.snapshot(id).then((state) => state.messages.some((message) => message.role === 'assistant' && /does not call itself/.test(message.text)));
+		for (let attempt = 0; attempt < 500 && !(await shown()); attempt++) await delay(20);
+		assert.equal((await (await post(`${id}/abort`, { submissionId })).json()).aborted, true);
+		release();
+		for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
+		for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+		await say(answer);
+		const entry = await cardFor(store, engine, home, answer);
+		assert.equal(entry.note.mark, 'helped');
+		assert.equal(entry.card.helpShown, true, 'the hint words the learner saw are help shown, though Cancel stopped the reply');
+	});
+	// A hint whose reply said nothing but the question again: the grade still counts the help turn, the card shows no help.
+	await dueRoom(() => generous, async ({ engine, store, home, opening, say }) => {
+		tutorScript.push((await opening()).question);
+		await say('Can I get a hint?');
+		tutorScript.length = 0;
+		await say(answer);
+		const entry = await cardFor(store, engine, home, answer);
+		assert.equal(entry.card.helpShown, undefined, 'the question again and the fixed later-check line are no help shown');
+		assert.ok(entry.card.question && entry.card.room.id === 'base-case');
+	});
+});
