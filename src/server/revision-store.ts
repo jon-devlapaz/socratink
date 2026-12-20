@@ -29,7 +29,9 @@ export interface RevisionStore {
 	close(): Promise<void>;
 }
 
-const CREATE_SQL = [`CREATE TABLE IF NOT EXISTS socratink_answer_revisions (
+// Named afresh after its shape changed in review: an early preview may have made a table of the old shape, which
+// CREATE TABLE IF NOT EXISTS would keep (Astra re-audit of PR 631).
+const CREATE_SQL = [`CREATE TABLE IF NOT EXISTS socratink_answer_versions (
 	id TEXT PRIMARY KEY,
 	writer_user_id TEXT NOT NULL,
 	conversation_id TEXT NOT NULL,
@@ -43,14 +45,14 @@ type P = (n: number) => string;
 const columns = 'id, writer_user_id, conversation_id, submission_id, words, created_at';
 // Each revision of an answer takes the next numbered slot, unique per answer, and only while a slot under the limit is
 // free. Two saves at once that pick the same slot: one is kept, the other conflicts and is settled by its id.
-const insertSql = (p: P, cast: (sql: string, type: string) => string) => `INSERT INTO socratink_answer_revisions (${columns}, slot)
+const insertSql = (p: P, cast: (sql: string, type: string) => string) => `INSERT INTO socratink_answer_versions (${columns}, slot)
 	SELECT ${cast(p(1), 'text')}, ${cast(p(2), 'text')}, ${cast(p(3), 'text')}, ${cast(p(4), 'text')}, ${cast(p(5), 'text')}, ${cast(p(6), 'text')}, COUNT(*) + 1
-	FROM socratink_answer_revisions WHERE conversation_id = ${p(3)} AND submission_id = ${p(4)}
+	FROM socratink_answer_versions WHERE conversation_id = ${p(3)} AND submission_id = ${p(4)}
 	HAVING COUNT(*) < ${cast(p(7), 'integer')} ON CONFLICT DO NOTHING RETURNING id`;
-const byIdSql = (p: P) => `SELECT ${columns} FROM socratink_answer_revisions WHERE id = ${p(1)}`;
-const countSql = (p: P) => `SELECT COUNT(*) AS n FROM socratink_answer_revisions WHERE conversation_id = ${p(1)} AND submission_id = ${p(2)}`;
+const byIdSql = (p: P) => `SELECT ${columns} FROM socratink_answer_versions WHERE id = ${p(1)}`;
+const countSql = (p: P) => `SELECT COUNT(*) AS n FROM socratink_answer_versions WHERE conversation_id = ${p(1)} AND submission_id = ${p(2)}`;
 const listSql = (conversations: string, writers: string) => `SELECT ${columns}
-	FROM socratink_answer_revisions WHERE conversation_id IN (${conversations}) AND writer_user_id IN (${writers}) ORDER BY created_at, id`;
+	FROM socratink_answer_versions WHERE conversation_id IN (${conversations}) AND writer_user_id IN (${writers}) ORDER BY created_at, id`;
 
 type Row = { id: string; writer_user_id: string; conversation_id: string; submission_id: string; words: string; created_at: string };
 const revision = (row: object): Revision => {
