@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { curatedLibrary } from '../src/learning/curated-maps.ts';
-import { cardMarks, expect, front, libraryHeading, openApp } from './home-browser.mjs';
+import { cardMarks, expect, front, libraryHeading, openApp, userId } from './home-browser.mjs';
 
 // Begin, a new guest's Home (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
 // the composer is not real or not in view; Try an example writes over the learner's words; the shelf opens nothing or
@@ -239,5 +239,49 @@ test('an answer still being graded keeps its room through the logo and a reload:
 			await expect.poll(() => posts.filter((post) => post.action === 'placement' && post.body.roomId).map((post) => [post.body.roomId, post.body.answer]))
 				.toEqual([[first.roomId, 'First words'], [second.roomId, 'Second draft']]);
 		}
+	}
+});
+
+test('an unfinished answer comes back only under the question it was written for: a moved or reworded question opens empty', async (t) => {
+	const recursion = curatedLibrary().find((topic) => topic.id === 'recursion');
+	const swap = (list) => [list[0], list[2], list[1], ...list.slice(3)];
+	const changes = {
+		// The second and third rooms trade places, with their questions.
+		moved: (map) => ({ ...map, rooms: swap(map.rooms), questions: swap(map.questions) }),
+		// The same room asks a reworded question.
+		reworded: (map) => ({ ...map, questions: map.questions.map((question, index) => index === 1 ? { ...question, prompt: `${question.prompt} Say it in one line.` } : question) }),
+	};
+	for (const [name, change] of Object.entries(changes)) {
+		let changed = false;
+		const shelf = () => curatedLibrary().map((map) => changed && map.id === 'recursion' ? change(map) : map);
+		const { page, posts } = await openApp(t, { fresh: true, shelf });
+		const answer = page.getByLabel('Your answer');
+		const begin = page.getByRole('heading', { name: 'What would you like to understand?' });
+		await begin.waitFor();
+		await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+		await page.getByRole('button', { name: 'Find where I stand' }).click();
+		await answer.fill('First words');
+		await page.getByRole('button', { name: 'Send answer' }).click();
+		await expect(page.locator('.discovery-question')).toHaveText(recursion.questions[1].prompt);
+		const stale = `Stale words for ${name}`;
+		await answer.fill(stale);
+		changed = true;
+		await page.reload();
+		await begin.waitFor();
+		await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+		await page.getByRole('button', { name: 'Carry on' }).click();
+		const now = change(recursion).questions[1];
+		await expect(page.locator('.discovery-question')).toHaveText(now.prompt);
+		// The first answer still fits its question and stays; the words written for another question do not come back.
+		assert.deepEqual(await cardMarks(page), ['solid', 'here', 'open']);
+		await expect(answer).toHaveValue('');
+		await answer.fill('New words');
+		await page.getByRole('button', { name: 'Send answer' }).click();
+		await expect.poll(() => posts.filter((post) => post.action === 'placement' && post.body.roomId).map((post) => [post.body.roomId, post.body.answer]))
+			.toEqual([[recursion.questions[0].roomId, 'First words'], [now.roomId, 'New words']]);
+		// The words are set aside with the question they were written for, never sent.
+		const aside = await page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? '[]'), `socratink-placement-unmatched:${userId}`);
+		assert.deepEqual(aside.map((each) => [each.roomId, each.prompt, each.words]), [[recursion.questions[1].roomId, recursion.questions[1].prompt, stale]]);
+		assert.ok(!posts.some((post) => JSON.stringify(post.body ?? {}).includes(stale)));
 	}
 });

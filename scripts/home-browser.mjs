@@ -17,7 +17,7 @@ export const recursion = curatedFor('recursion');
  * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
  * `asked` lists the requests in the order they left. */
 export async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
-	late = {}, fresh = false, guest = fresh, mapsFail = false, invite, path = '/', scriptFails = false, grade = () => ({ json: { mark: 'solid' } }) } = {}) {
+	late = {}, fresh = false, guest = fresh, mapsFail = false, invite, path = '/', scriptFails = false, grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -52,7 +52,7 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 		if (url.pathname === appConfig.mapsPath && late.maps) return wait(late.maps).then(() => route.fulfill({ json: { maps: [] } }));
 		if (url.pathname === appConfig.libraryPath && library === 'hangs') return;
 		if (url.pathname === appConfig.libraryPath) await wait(late.library);
-		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });
+		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: shelf() } }) : route.fulfill({ status: 404, json: {} });
 		if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) return url.pathname.startsWith('/api/') ? route.abort() : route.continue();
 		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
 		const action = rest.join('/');
