@@ -169,3 +169,33 @@ test('browsing the cards never moves an unfinished answer: another map opens cle
 	await phone.page.getByRole('button', { name: 'Find where I stand' }).click();
 	await expect(phone.page.getByLabel('Your answer')).toHaveValue('My unfinished answer');
 });
+
+test('the logo and a reload keep a placement under way for its own map; another map opens clean', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	const answer = page.getByLabel('Your answer');
+	const use = page.getByRole('textbox', { name: 'Where will you use this?' });
+	const begin = page.getByRole('heading', { name: 'What would you like to understand?' });
+	await begin.waitFor();
+	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+	await use.fill('A coding interview');
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await answer.fill('It calls itself on a smaller input');
+	await page.locator('#home-trigger').click();
+	await begin.waitFor();
+	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+	await expect(use).toHaveValue('A coding interview');
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await expect(answer).toHaveValue('It calls itself on a smaller input');
+	await page.reload();
+	await begin.waitFor();
+	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+	await expect(use).toHaveValue('A coding interview');
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await expect(answer).toHaveValue('It calls itself on a smaller input');
+	await page.locator('#home-trigger').click();
+	await begin.waitFor();
+	await page.getByRole('button', { name: 'Utilitarianism', exact: true }).click();
+	await expect(use).toHaveValue('');
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await expect(answer).toHaveValue('');
+});

@@ -11,6 +11,7 @@ import { mapUseLimit } from '../learning/map-use.ts';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { saveCuratedMap, sendPlacement } from './client/discovery.ts';
+import { clearPlacementDraft, readPlacementDraft, writePlacementDraft } from './client/placement-draft.ts';
 import { flowName, flowTo } from './flow-transition.ts';
 
 /** Home with the library: pick a question, see its map, find where you
@@ -94,14 +95,16 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	const opened = useRef<string>(undefined);
 	// The piles start shut, so the card last looked at stands for its pile: the pile's top card.
 	const [entry, setEntry] = useState(() => sent ?? pileOf(library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!).maps[0]!);
-	const [answers, setAnswers] = useState<Answer[]>([]);
+	// A map another page sent the learner to opens on its kept writing, if this tab has some (placement-draft.ts).
+	const [kept] = useState(() => sent && readPlacementDraft(userId, sent.id));
+	const [answers, setAnswers] = useState<Answer[]>(() => (kept?.answers ?? []) as Answer[]);
 	/** The map the answers, the draft and the use line belong to. It changes only when another map is opened, never
 	 * while the learner browses the cards (Astra, PR 632). */
-	const owner = useRef(entry.id);
-	const [draft, setDraft] = useState('');
+	const owner = useRef(sent?.id ?? '');
+	const [draft, setDraft] = useState(() => kept?.draft ?? '');
 	/** Where the learner will use this map: one optional line on the preview, kept with the map (map-use.ts). It is asked
 	 * before any teaching, so the tutor sets its examples there from the first turn (PEDAGOGY.md rule 7). */
-	const [use, setUse] = useState('');
+	const [use, setUse] = useState(() => kept?.use ?? '');
 	/** The answer just sent is landing on its room; the next question waits for it. */
 	const [lifting, setLifting] = useState(false);
 	const [picked, setPicked] = useState<number>();
@@ -109,6 +112,10 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	const [news, setNews] = useState('');
 	useEffect(() => { writeBrowserStorage(appConfig.homeCardStorageKey, entry.id); }, [entry.id]);
 	useEffect(() => { removeBrowserStorage(appConfig.homeCardOpenStorageKey); }, []);
+	useEffect(() => {
+		// A sent answer shown through the hold is not a draft.
+		if (owner.current) writePlacementDraft(userId, { mapId: owner.current, answers, draft: lifting ? '' : draft, use });
+	}, [userId, answers, draft, use, lifting]);
 	const heading = useRef<HTMLHeadingElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
 	/** Grades for a map the learner left for another are dropped. */
@@ -203,9 +210,11 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		if (next !== 'library' && next !== 'begin' && topic.id !== owner.current) {
 			owner.current = topic.id;
 			run.current += 1;
-			setAnswers([]);
-			setDraft('');
-			setUse('');
+			// Writing this tab kept for the map comes back (the logo or a reload left it); any other map opens clean.
+			const kept = readPlacementDraft(userId, topic.id);
+			setAnswers((kept?.answers ?? []) as Answer[]);
+			setDraft(kept?.draft ?? '');
+			setUse(kept?.use ?? '');
 		}
 		returning.current = target.current === 'preview' && next === 'library';
 		const from = target.current;
@@ -290,6 +299,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		setBegin('starting');
 		const opened = await onBegin(entry, room, answers[0]?.said, use.trim() || undefined);
 		if (!opened) setBegin('failed');
+		else clearPlacementDraft(userId);
 	};
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
@@ -550,6 +560,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 							setBegin('starting');
 							const opened = await onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said, use.trim() || undefined);
 							if (!opened) { setBegin('failed'); throw new Error('not opened'); }
+							clearPlacementDraft(userId);
 						}}>
 						{`Start with ${room.title}`}
 					</InkKey>
