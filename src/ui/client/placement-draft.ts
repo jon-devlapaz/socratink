@@ -28,7 +28,8 @@ export function readPlacementDraft(userId: string, mapId: string, questions: rea
 		const unmatched: { roomId: unknown; prompt: unknown; words: string }[] = [];
 		let shifted = false;
 		stored.answers.forEach((answer, index) => {
-			if (!answer || typeof answer.said !== 'string') return;
+			// A missing slot is a gap too: nothing after it may move up into its question.
+			if (!answer || typeof answer.said !== 'string') { shifted = true; return; }
 			// One answer that no longer fits its question would shift every later one: keep nothing in place from then on.
 			if (!shifted && marks.includes(answer.mark) && fits(answer, questions[index])) {
 				answers.push({ roomId: answer.roomId, prompt: answer.prompt, said: answer.said, mark: answer.mark === 'pending' ? 'unchecked' : answer.mark });
