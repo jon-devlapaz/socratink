@@ -613,11 +613,13 @@ test('the countdown practice answer reaches the journal as one card: the questio
 			assert.equal(answer.length, 1, 'the answer shows once');
 			const room = curated.map.rooms.find((each) => each.id === 'base-case');
 			assert.deepEqual(answer[0].card, { question: shown.question, room: { id: 'base-case', title: room.title },
-				feedback: 'FEEDBACK: yes, n == 0 returns without another call.', practice: true, helpShown: true });
+				feedback: 'FEEDBACK: yes, n == 0 returns without another call.', practice: true, helpShown: true,
+				source: { conversationId: id, submissionId: answer[0].card.source.submissionId } });
 			assert.equal(body.includes('HINT'), false, 'the hint is no card\'s feedback and no learner words');
 			for (const idea of shown.keyIdeas) assert.equal(body.includes(idea), false, 'key ideas are never sent');
 			const studyEntry = journal.rooms.find((each) => each.id === 'base-case').entries[0];
-			assert.deepEqual(studyEntry.card, { question: studied.question, room: { id: 'base-case', title: room.title }, feedback: 'Not quite. It stops at its base case.' });
+			assert.deepEqual(studyEntry.card, { question: studied.question, room: { id: 'base-case', title: room.title }, feedback: 'Not quite. It stops at its base case.',
+				source: { conversationId: study, submissionId: studyEntry.card.source.submissionId } });
 		} finally { tutorScript.length = 0; await engine.close(); await store.close(); }
 	});
 });

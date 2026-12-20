@@ -8,7 +8,7 @@ import { learnerWordsFromHistory } from '../ui/chat-turns.ts';
 import { project } from './durable/browser-projection.ts';
 import type { Engine } from './durable/contract.ts';
 import type { Check, SkillMap } from '../learning/skill-map.ts';
-import type { RevisionStore } from './revision-store.ts';
+import { sameRevision, type RevisionStore } from './revision-store.ts';
 import { mapSubmissionId, readableOwners, type MapLink, type SkillMapStore } from './skill-map-store.ts';
 
 /** `GET <chat path>/:id/journal`: the learner's journal (#395 stage 1) for the map conversation `:id`
@@ -45,6 +45,7 @@ async function cardsOf(engine: Pick<Engine, 'snapshot'>, scope: Scope, index: nu
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const revisionLimit = 4000;
+const revisionsPerAnswer = 20;
 
 export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, engine: Pick<Engine, 'snapshot'>,
 	now: () => number = Date.now,
@@ -62,47 +63,75 @@ export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, e
 		const [name, kept] = await Promise.all([store.mapName(home, owners), revisions?.list(conversations, owners) ?? []]);
 		// The name the shelf and the map page show: the learner's own, else the library topic, else the map's goal.
 		const title = name?.title ?? curatedAtHome(home)?.topic;
+		// Revisions by answer, read once. Only revisions these learner ids wrote: never another account's (Astra, PR 631).
+		const versions = Map.groupBy(kept, (each) => `${each.conversationId}\n${each.submissionId}`);
 		const words = (await Promise.all(conversations.map(async (conversation, index) => {
 			const { snapshot, rooms, cards } = await cardsOf(engine, scope, index);
-			const revised = (submissionId: string) => kept.filter((each) => each.conversationId === conversation && each.submissionId === submissionId)
-				.map(({ id, words, at }) => ({ id, words, at }));
 			return learnerWordsFromHistory(project(conversation, snapshot))
 				.map((each) => {
 					const card = cards.get(each.submissionId);
-					const versions = card ? revised(each.submissionId) : [];
+					const revised = (versions.get(`${conversation}\n${each.submissionId}`) ?? []).map(({ id, words, at }) => ({ id, words, at }));
 					return { ...each, submissionId: mapSubmissionId(conversations, index, each.submissionId),
 						...(rooms.has(each.submissionId) ? { roomId: rooms.get(each.submissionId) } : {}),
-						...(card ? { card: versions.length ? { ...card, revisions: versions } : card } : {}) };
+						// `source` names the original a revision goes to: this conversation and its own submission id.
+						...(card ? { card: { ...card, source: { conversationId: conversation, submissionId: each.submissionId },
+							...(revised.length ? { revisions: revised } : {}) } } : {}) };
 				});
 		}))).flat();
 		return c.json({ journal: journalView({ ...mapView(map, checks), ...(title && { title }) }, checks, words, now()) });
 	});
 
 	/** `POST <chat path>/:id/journal/revisions` `{ id, submissionId, words }`: keep the learner's revision of one of their
-	 * answers in conversation `:id`, beside the original (Alpha 1, Jon's approval 2026-12-20). Only an answer that has a card
-	 * can be revised, only on a map this learner owns, and not while its room's check is due, so earlier work cannot come back
-	 * before the fresh attempt. Nothing else changes: no tutor turn, grade, check, level or schedule. `id` is made by the
-	 * page: sent again after a lost receipt, it answers 200 with nothing new; under other words, 409. */
+	 * answers in conversation `:id`, beside the original (Alpha 1, Jon's approval 2026-12-20). Only a finished answer that the
+	 * journal shows with a card can be revised, only on a map this learner owns, and not while its room's check is due, so
+	 * earlier work cannot come back before the fresh attempt. The revision is kept under the signed-in writer, with the words
+	 * exactly as sent. Nothing else changes: no tutor turn, grade, check, level or schedule. `id` is made by the page: sent
+	 * again after a lost receipt, it answers 200 with nothing new and no words back, even once the room is due; under other
+	 * words, 409. At most `revisionsPerAnswer` versions per answer, so the journal's read stays bounded. */
 	app.post('/:id/journal/revisions', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		if (!store || !revisions) return c.json({ error: { type: 'off', message: 'Revisions are off.' } }, 404);
 		const body = await c.req.json().catch(() => undefined) as { id?: unknown; submissionId?: unknown; words?: unknown } | undefined;
-		const words = typeof body?.words === 'string' ? body.words.trim() : '';
-		if (typeof body?.id !== 'string' || !uuid.test(body.id) || typeof body.submissionId !== 'string' || !words || words.length > revisionLimit) {
+		const words = typeof body?.words === 'string' ? body.words : '';
+		if (typeof body?.id !== 'string' || !uuid.test(body.id) || typeof body.submissionId !== 'string' || !keepable(words)) {
 			return c.json({ error: { type: 'invalid', message: `Write your revision in up to ${revisionLimit} characters.` } }, 400);
 		}
 		const id = c.req.param('id');
-		const scope = await scopeOf(store, id, await sessionPeople(c));
+		const people = await sessionPeople(c);
+		const scope = await scopeOf(store, id, people);
 		const index = scope ? scope.conversations.indexOf(id) : -1;
-		const card = scope && index >= 0 ? (await cardsOf(engine, scope, index)).cards.get(body.submissionId) : undefined;
+		const card = scope && index >= 0 ? await finishedCard(engine, scope, index, body.submissionId) : undefined;
 		if (!scope || !card) return c.json({ error: { type: 'not_found', message: 'There is no answer of yours to revise here.' } }, 404);
+		// The session's learner wrote it. A chat with no session behind it (tests) has only its owner.
+		const wanted = { id: body.id, writer: people[0] ?? scope.owner, conversationId: id, submissionId: body.submissionId, words };
+		const earlier = await revisions.get(body.id);
+		if (earlier) return sameRevision(earlier, wanted) ? c.json({ revision: { id: body.id } }, 200)
+			: c.json({ error: { type: 'conflict', message: 'That revision is already kept with other words.' } }, 409);
 		const nextCheck = mapView(scope.map, scope.checks).rooms.find((room) => room.id === card.room.id)?.nextCheckAt;
 		if (nextCheck !== undefined && Date.parse(nextCheck) <= now()) {
 			return c.json({ error: { type: 'due', message: 'Try this room from memory first. You can revise after.' } }, 409);
 		}
+		if (await revisions.count(id, body.submissionId) >= revisionsPerAnswer) {
+			return c.json({ error: { type: 'limit', message: `This answer already has ${revisionsPerAnswer} revisions.` } }, 409);
+		}
 		const at = new Date(now());
-		const kept = await revisions.append({ id: body.id, owner: scope.owner, conversationId: id, submissionId: body.submissionId, words, at });
+		const kept = await revisions.append({ ...wanted, at });
 		if (kept === 'conflict') return c.json({ error: { type: 'conflict', message: 'That revision is already kept with other words.' } }, 409);
 		return c.json({ revision: { id: body.id, ...(kept === 'added' ? { at: at.toISOString() } : {}) } }, kept === 'added' ? 201 : 200);
 	});
+}
+
+/** Words a revision can keep exactly: not blank, at most `revisionLimit` UTF-16 units, and nothing a store would change
+ * (a NUL, which SQLite cuts at, or half of a surrogate pair). */
+function keepable(words: string): boolean {
+	return words.trim() !== '' && words.length <= revisionLimit && !words.includes('\u0000') && (words as { isWellFormed(): boolean }).isWellFormed();
+}
+
+/** The card of a finished answer the journal shows, or none: a failed, stopped or waiting turn, or one a retry superseded,
+ * is no original to revise (Astra, PR 631: a revision of a failed answer vanished once its retry succeeded). */
+async function finishedCard(engine: Pick<Engine, 'snapshot'>, scope: Scope, index: number, submissionId: string) {
+	const { snapshot, cards } = await cardsOf(engine, scope, index);
+	const finished = snapshot.submissions.find((each) => each.id === submissionId)?.outcome === 'completed';
+	const shown = learnerWordsFromHistory(project(scope.conversations[index]!, snapshot)).some((each) => each.submissionId === submissionId);
+	return finished && shown ? cards.get(submissionId) : undefined;
 }

@@ -11,7 +11,9 @@ import { noAttempt, showsConsentCard, typedRoom, writtenDue, writtenEnding, type
  * nor one whose only words are the question again or the fixed later-check line code puts under it (Astra, PR 630). */
 export type AnswerCard = { question: string; room: { id: string; title: string }; feedback?: string; practice?: true; helpShown?: true;
 	/** The learner's own later versions of this answer, oldest first (revision-store.ts). The original stays as it was. */
-	revisions?: { id: string; words: string; at: string }[] };
+	revisions?: { id: string; words: string; at: string }[];
+	/** The original a revision goes to: its conversation and that conversation's own submission id (the journal route sets it). */
+	source?: { conversationId: string; submissionId: string } };
 
 type Sent = { id: string; text?: string; outcome?: string; step?: Step };
 type Said = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]> };
