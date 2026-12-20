@@ -121,7 +121,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					const reply = turn.messages.findLast((m) => m.role === 'assistant' && m.submissionId === submission?.id);
 					ended = { status: submission?.outcome ?? 'unsettled', model: reply?.metadata?.socratink?.routedModel ?? owner.modelId() };
 					// A reply that was stopped or failed after it showed words is still help for its room (skill-map-judge.ts noteRoomHelp).
-					// On a later check its answer can still be graded; elsewhere only the help is noted.
+					// On a later check the grade pass still runs, so an earlier answer left ungraded is caught up. The stopped or failed
+					// answer itself is never graded (no result beats a guessed one) and its question stays open (skill-map-engine.test.mjs).
 					const opened = turn.submissions[0]?.step;
 					const laterCheck = opened?.kind === 'due-check' || (opened?.kind === 'room-help' && opened.due !== undefined);
 					if (submission?.outcome && options.skillMap) judge(id, turn, submission.id, options.skillMap, submission.outcome === 'completed' || laterCheck);

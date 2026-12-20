@@ -27,6 +27,8 @@ const tutorMap = 'Here is where you stand.\n\n```text\nbase case   [####......] 
 
 /** Tutor replies still to fail, whole (the provider answers 500), for tests of a reply that fails after its message was taken. */
 let failingTutorReplies = 0;
+/** When set, the next tutor reply streams these words and then waits, so a test can Cancel it after the learner saw them. */
+let heldTutorReply;
 
 /** A fake provider: the tutor asks one question, except its second reply shows its skill map; map and grade calls get `judge(prompt)`. */
 async function fixture(judge, run) {
@@ -40,6 +42,15 @@ async function fixture(judge, run) {
 		const prompt = typeof last.content === 'string' ? last.content : last.content.map((part) => part.text ?? '').join('');
 		const judging = messages.length === 1 && /^You (plan|grade)/.test(prompt);
 		if (!judging && failingTutorReplies > 0) { failingTutorReplies -= 1; response.writeHead(500); response.end(); return; }
+		if (!judging && heldTutorReply !== undefined) {
+			const { words, until } = heldTutorReply;
+			heldTutorReply = undefined;
+			response.writeHead(200, { 'content-type': 'text/event-stream' });
+			response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [{ index: 0, delta: { role: 'assistant', content: words }, finish_reason: null }] })}\n\n`);
+			await until;
+			response.destroy();
+			return;
+		}
 		requests[judging ? 'judge' : 'tutor'] += 1;
 		if (!judging) requests.tutorSystem.push(messages.filter((message) => message.role === 'system').map((message) => typeof message.content === 'string' ? message.content : message.content.map((part) => part.text ?? '').join('')).join('\n'));
 		// The tutor's second reply ends its diagnostic with its text skill map, as the skill does.
@@ -423,19 +434,22 @@ test('a later check whose reply fails keeps the answer and leaves the check open
 		const first = await engine.snapshot(id);
 		assert.deepEqual(first.submissions.map((entry) => [entry.text, entry.outcome, entry.step?.kind]), [[answer, 'failed', 'due-check']]);
 		assert.deepEqual(first.messages.filter((message) => message.role === 'user').map((message) => message.text), [answer], 'the answer is kept');
+		assert.equal(first.messages.some((message) => message.role === 'assistant' && message.text.trim()), false, 'the failed reply showed nothing');
 		assert.deepEqual(await graded(), [], 'no result from an answer whose reply failed');
 		assert.equal(requests.judge, 0);
 		assert.equal((await opening()).question, shown.question, 'the same question is still open');
 		await say(answer);
-		assert.deepEqual((await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind), ['due-check', 'due-check']);
-		assert.deepEqual((await graded()).map((check) => [check.later, check.unprompted]), [[0, true]], 'the retry is graded once, as the learner\'s own');
+		const retried = await engine.snapshot(id);
+		assert.deepEqual(retried.submissions.map((entry) => entry.step?.kind), ['due-check', 'due-check']);
+		assert.deepEqual((await graded()).map((check) => [check.submissionId, check.later, check.aided, check.seenHelp ?? false, check.unprompted]),
+			[[retried.submissions[1].id, 0, false, false, true]], 'the retry is graded once, as the learner\'s own: the failure showed nothing');
 		await say(answer);
 		assert.deepEqual((await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind), ['due-check', 'due-check', 'room-over']);
 		assert.equal((await graded()).length, 1, 'exactly one result for the check');
 	});
 });
 
-test('the same answer sent again after its reply (a lost receipt) is counted and never graded twice', async () => {
+test('the same answer sent again by hand after its reply is counted and never graded twice', async () => {
 	const reported = [];
 	await dueRoom(() => generous, async ({ engine, say, graded }) => {
 		const answer = 'It stops when it reaches the base case.';
@@ -445,6 +459,71 @@ test('the same answer sent again after its reply (a lost receipt) is counted and
 		assert.equal((await graded()).length, 1);
 		assert.deepEqual(reported.map((entry) => entry.category), ['repeated_send'], 'the repeat is counted, so it can be watched');
 	}, undefined, { report: (category, detail) => reported.push({ category, detail }) });
+});
+
+test('a later check whose reply showed the answer and was then stopped: the retry is helped, never the learner\'s own', async () => {
+	// Astra audit of PR 629: unaided is right only when the failed reply showed nothing. A supplied answer never earns independent credit.
+	await dueRoom(() => generous, async ({ engine, post, say, graded, settle }) => {
+		let release;
+		heldTutorReply = { words: 'Not quite. It stops at the base case: the function returns without calling itself again.', until: new Promise((resolve) => { release = resolve; }) };
+		const response = await post(id, { kind: 'user', body: 'It stops when it gets small enough.' });
+		assert.equal(response.status, 202);
+		const { submissionId } = await response.json();
+		const shown = () => engine.snapshot(id).then((state) => state.messages.some((message) => message.role === 'assistant' && /base case/.test(message.text)));
+		for (let attempt = 0; attempt < 500 && !(await shown()); attempt++) await delay(20);
+		assert.ok(await shown(), 'the learner saw the answer');
+		assert.equal((await (await post(`${id}/abort`, { submissionId })).json()).aborted, true, 'Cancel stopped the reply');
+		release();
+		for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
+		for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+		assert.equal((await engine.snapshot(id)).submissions[0].outcome, 'aborted');
+		assert.deepEqual(await graded(), [], 'a stopped answer is not graded');
+		await say('It stops at the base case, where the function returns without calling itself again.');
+		assert.deepEqual((await graded()).map((check) => [check.aided, check.seenHelp, check.unprompted]), [[true, true, false]]);
+	});
+});
+
+test('a later check whose grade fails is unknown, never wrong or the learner\'s own, and the answer is graded once when the next turn ends', async () => {
+	let calls = 0;
+	await dueRoom(() => (calls += 1) <= 2 ? undefined : generous, async ({ engine, say, graded }) => {
+		await say('It stops when it reaches the base case.');
+		const [answered] = (await engine.snapshot(id)).submissions;
+		assert.equal(answered.outcome, 'completed');
+		assert.deepEqual(await graded(), [], 'both tries of the grade call failed: no result, not a wrong one');
+		await say('Thanks, that makes sense.');
+		const checks = await graded();
+		assert.deepEqual(checks.map((check) => [check.submissionId, check.later]), [[answered.id, 0]], 'the answer itself is graded once, on catch-up');
+	});
+});
+
+test('a lost receipt: the answer is taken, the response never arrives, and a reload finds one answer, its reply and one check', async () => {
+	const { ChatRequestCoordinator } = await import('../src/ui/client/conversation.ts');
+	await dueRoom(() => generous, async ({ engine, post, graded, settle }) => {
+		const answer = 'It stops when it reaches the base case.';
+		let sends = 0;
+		const conversation = {
+			async send({ message }) {
+				sends += 1;
+				assert.equal((await post(id, message)).status, 202, 'the server took the answer');
+				throw new Error('connection lost');
+			},
+			async read() { throw new Error('no id to read'); },
+			async abort() { return { aborted: false }; },
+		};
+		const coordinator = new ChatRequestCoordinator(conversation, {});
+		const state = await coordinator.start(answer);
+		assert.equal(state.kind, 'recovery', 'the page says it cannot tell yet, and does not resend');
+		assert.throws(() => coordinator.start(answer), /already active/);
+		assert.equal(sends, 1);
+		for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
+		for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+		// A reload reads the conversation.
+		const reloaded = await engine.snapshot(id);
+		assert.deepEqual(reloaded.messages.filter((message) => message.role === 'user').map((message) => message.text), [answer], 'one visible answer');
+		const [submission] = reloaded.submissions;
+		assert.ok(reloaded.messages.some((message) => message.role === 'assistant' && message.submissionId === submission.id && message.text.trim()), 'its reply');
+		assert.deepEqual((await graded()).map((check) => [check.submissionId, check.roomId]), [[submission.id, 'base-case']], 'one check, on the right room');
+	});
 });
 
 test('an answer written on a screen that shows an old question is not admitted: the learner reads the new one first', async () => {
