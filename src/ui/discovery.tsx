@@ -163,7 +163,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		if (!moved.current) return;
 		heading.current?.closest('.conversation-layout')?.scrollTo({ top: 0 });
 		// Flipping to another question keeps focus on the button pressed; coming back lands on Start.
-		if (screen === 'library') { if (!flipping.current) document.getElementById(`discovery-topic-${entry.id}`)?.focus({ preventScroll: true }); flipping.current = false; }
+		if (screen === 'library') { if (!flipping.current) (document.getElementById(`discovery-topic-${entry.id}`) ?? document.getElementById(`discovery-topic-${pileOf(entry).maps[0]!.id}`))?.focus({ preventScroll: true }); flipping.current = false; }
 		else if (screen === 'place') field.current?.focus({ preventScroll: true });
 		else {
 			// A map sent from another page mounts before the page shows Home (chat-surface sets conversation-empty),
@@ -195,8 +195,6 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	/** Moving between the screens of one map keeps the learner's answers: Back costs nothing. Another
 	 * map starts clean. */
 	const go = (next: Screen, topic = entry, room?: number) => {
-		// "See all" from Begin puts the last map's pile in front by its top card, as the piles show them shut.
-		if (target.current === 'begin' && next === 'library') topic = pileOf(topic).maps[0]!;
 		clearTimeout(hold.current);
 		moved.current = true;
 		if (topic.id !== entry.id) {
@@ -240,7 +238,9 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		moved.current = true;
 		opened.current = field;
 		setOpen(field);
-		setEntry(top);
+		// The map whose answers are open stays chosen while its own pile opens or shuts, so its unsent work is kept;
+		// another pile puts its top card in front.
+		if (field !== undefined && field !== entry.field) setEntry(top);
 		setSteps(stepsTo('library', field !== undefined, under()));
 	};
 	const shutPile = () => setPile(undefined, pileOf(entry).maps[0]!);
@@ -308,13 +308,16 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	if (screen === 'library') {
 		const pile = open === undefined ? undefined : piles.find((each) => each.field === open);
 		const shown = pile ? pile.maps : piles.map((each) => each.maps[0]!);
-		const at = Math.max(0, shown.findIndex((topic) => topic.id === entry.id));
+		// The map whose work is open stays `entry`; with its pile shut ("See all" from Begin) its pile's top card stands for it,
+		// so its unsent answer is kept and the deck still has a card in front.
+		const inFront = shown.find((topic) => topic.id === entry.id) ?? shown.find((topic) => topic.field === entry.field) ?? shown[0]!;
+		const at = shown.indexOf(inFront);
 		/** Sends the question off toward `step`'s far side (1 = forward, off to the left), from where a drag
 		 * left it and at the drag's speed, then brings the next one in. */
 		const flip = (step: 1 | -1, from = 0, speed = 0) => {
 			const next = shown[(at + step + shown.length) % shown.length]!;
 			const element = card.current;
-			if (next.id === entry.id || leaving.current !== undefined) return;
+			if (next.id === inFront.id || leaving.current !== undefined) return;
 			const done = () => { leaving.current = undefined; flipping.current = true; go('library', next); };
 			if (!element || reducedMotion()) { done(); return; }
 			const to = -step * Math.max(leavePx, Math.abs(from) + leavePx);
@@ -366,9 +369,9 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		const deckRow = shown.length > 1 && (
 			<div className="discovery-deck-row">
 				<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => flip(1)}>Next card</Button>
-				<span className="discovery-pager" aria-hidden="true">{shown.map((topic) => <i key={topic.id} data-on={topic.id === entry.id || undefined} />)}</span>
+				<span className="discovery-pager" aria-hidden="true">{shown.map((topic) => <i key={topic.id} data-on={topic.id === inFront.id || undefined} />)}</span>
 				{/* The dots are hidden from a screen reader, so a polite status names the card in front after a flip. */}
-				<span className="sr-only" role="status">{`Card ${at + 1} of ${shown.length}: ${entry.hook}`}</span>
+				<span className="sr-only" role="status">{`Card ${at + 1} of ${shown.length}: ${inFront.hook}`}</span>
 			</div>
 		);
 		return (
@@ -389,7 +392,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 				)}
 				<ul className="discovery-cards" aria-label={pile ? `${pile.field} questions` : 'Questions'} data-pile-open={pile ? '' : undefined}>
 					{shown.map((topic, index) => {
-						const front = topic.id === entry.id;
+						const front = topic.id === inFront.id;
 						const size = pile ? 1 : pileOf(topic).maps.length;
 						return (
 							<li key={topic.id} data-front={front || undefined} data-pile={pile ? undefined : size > 1 ? 'many' : 'one'}>

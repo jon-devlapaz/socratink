@@ -110,3 +110,34 @@ test('a returning guest with no maps lands on Begin', async (t) => {
 	const { page } = await openApp(t, { guest: true, late: { maps: 1 } });
 	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
 });
+
+test('an unfinished placement answer survives See all, its pile and Back to study', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	const answer = page.getByLabel('Your answer');
+	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
+	await page.getByRole('button', { name: 'How a language model writes', exact: true }).click();
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await answer.fill('It predicts the next word');
+	await page.goBack();
+	await page.goBack();
+	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
+	await page.getByRole('button', { name: 'See all' }).click();
+	await expect(libraryHeading(page)).toBeVisible();
+	await page.getByRole('button', { name: 'Back to study' }).click();
+	await page.getByRole('button', { name: 'How a language model writes', exact: true }).click();
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await expect(answer).toHaveValue('It predicts the next word');
+});
+
+test('Try an example gives up its claim once the learner changes the box: a retyped example is theirs', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	const field = page.locator('#message');
+	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
+	await page.getByRole('button', { name: 'Try an example' }).click();
+	const example = await field.inputValue();
+	await field.fill('');
+	await field.fill(example);
+	const key = page.getByRole('button', { name: 'Try an example' });
+	if (await key.count()) await key.click();
+	await expect(field).toHaveValue(example);
+});

@@ -134,7 +134,11 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 							placeholder="e.g. recursion, or why tides happen"
 							disabled
 							rows={2}
-							onInput={discovery ? (event) => setOwn(isOwn(event.currentTarget.value)) : undefined}
+							onInput={discovery ? (event) => {
+								// Any change by the learner ends the example's claim: only presses back to back on its own words cycle it.
+								if (event.currentTarget.value !== inserted.current) inserted.current = '';
+								setOwn(isOwn(event.currentTarget.value));
+							} : undefined}
 						/>
 						<div className="composer-footer">
 							{/* Shown only on Begin (begin.css). */}
