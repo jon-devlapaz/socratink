@@ -25,6 +25,9 @@ const mapReply = JSON.stringify({
 
 const tutorMap = 'Here is where you stand.\n\n```text\nbase case   [####......]  2/5\ncall stack  [##........]  1/5\n```';
 
+/** Tutor replies still to fail, whole (the provider answers 500), for tests of a reply that fails after its message was taken. */
+let failingTutorReplies = 0;
+
 /** A fake provider: the tutor asks one question, except its second reply shows its skill map; map and grade calls get `judge(prompt)`. */
 async function fixture(judge, run) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratink-skill-map-engine-'));
@@ -36,6 +39,7 @@ async function fixture(judge, run) {
 		const last = messages.at(-1);
 		const prompt = typeof last.content === 'string' ? last.content : last.content.map((part) => part.text ?? '').join('');
 		const judging = messages.length === 1 && /^You (plan|grade)/.test(prompt);
+		if (!judging && failingTutorReplies > 0) { failingTutorReplies -= 1; response.writeHead(500); response.end(); return; }
 		requests[judging ? 'judge' : 'tutor'] += 1;
 		if (!judging) requests.tutorSystem.push(messages.filter((message) => message.role === 'system').map((message) => typeof message.content === 'string' ? message.content : message.content.map((part) => part.text ?? '').join('')).join('\n'));
 		// The tutor's second reply ends its diagnostic with its text skill map, as the skill does.
@@ -406,6 +410,41 @@ test('a later check answered straight away is one attempt: what the learner writ
 		assert.equal(requests.judge, 1);
 		assert.deepEqual((await graded()).map((check) => [check.later, check.aided, check.unprompted]), [[0, false, true]]);
 	});
+});
+
+test('a later check whose reply fails keeps the answer and leaves the check open, and the retry is its one graded attempt', async () => {
+	// Alpha 1 retry: a send that was taken but whose reply failed whole. The learner's words stay in the record, nothing is
+	// graded (no result is better than a guessed one), the same question stays open, and the retry is graded once.
+	await dueRoom(() => generous, async ({ engine, requests, say, graded, opening }) => {
+		const shown = await opening();
+		const answer = 'It stops when it reaches the base case, where the function answers without calling itself.';
+		failingTutorReplies = 3;
+		try { assert.equal((await say(answer)).status, 202); } finally { failingTutorReplies = 0; }
+		const first = await engine.snapshot(id);
+		assert.deepEqual(first.submissions.map((entry) => [entry.text, entry.outcome, entry.step?.kind]), [[answer, 'failed', 'due-check']]);
+		assert.deepEqual(first.messages.filter((message) => message.role === 'user').map((message) => message.text), [answer], 'the answer is kept');
+		assert.deepEqual(await graded(), [], 'no result from an answer whose reply failed');
+		assert.equal(requests.judge, 0);
+		assert.equal((await opening()).question, shown.question, 'the same question is still open');
+		await say(answer);
+		assert.deepEqual((await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind), ['due-check', 'due-check']);
+		assert.deepEqual((await graded()).map((check) => [check.later, check.unprompted]), [[0, true]], 'the retry is graded once, as the learner\'s own');
+		await say(answer);
+		assert.deepEqual((await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind), ['due-check', 'due-check', 'room-over']);
+		assert.equal((await graded()).length, 1, 'exactly one result for the check');
+	});
+});
+
+test('the same answer sent again after its reply (a lost receipt) is counted and never graded twice', async () => {
+	const reported = [];
+	await dueRoom(() => generous, async ({ engine, say, graded }) => {
+		const answer = 'It stops when it reaches the base case.';
+		await say(answer);
+		await say(answer);
+		assert.deepEqual((await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind), ['due-check', 'room-over']);
+		assert.equal((await graded()).length, 1);
+		assert.deepEqual(reported.map((entry) => entry.category), ['repeated_send'], 'the repeat is counted, so it can be watched');
+	}, undefined, { report: (category, detail) => reported.push({ category, detail }) });
 });
 
 test('an answer written on a screen that shows an old question is not admitted: the learner reads the new one first', async () => {
