@@ -95,6 +95,9 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	// The piles start shut, so the card last looked at stands for its pile: the pile's top card.
 	const [entry, setEntry] = useState(() => sent ?? pileOf(library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!).maps[0]!);
 	const [answers, setAnswers] = useState<Answer[]>([]);
+	/** The map the answers, the draft and the use line belong to. It changes only when another map is opened, never
+	 * while the learner browses the cards (Astra, PR 632). */
+	const owner = useRef(entry.id);
 	const [draft, setDraft] = useState('');
 	/** Where the learner will use this map: one optional line on the preview, kept with the map (map-use.ts). It is asked
 	 * before any teaching, so the tutor sets its examples there from the first turn (PEDAGOGY.md rule 7). */
@@ -192,12 +195,13 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		place(element, 0, 1, enterMs);
 	}, [entry]);
 
-	/** Moving between the screens of one map keeps the learner's answers: Back costs nothing. Another
-	 * map starts clean. */
+	/** Moving between the screens of one map keeps the learner's answers: Back costs nothing. Browsing the cards
+	 * (`entry`, the deck's place) changes nothing; only opening another map starts it clean. */
 	const go = (next: Screen, topic = entry, room?: number) => {
 		clearTimeout(hold.current);
 		moved.current = true;
-		if (topic.id !== entry.id) {
+		if (next !== 'library' && next !== 'begin' && topic.id !== owner.current) {
+			owner.current = topic.id;
 			run.current += 1;
 			setAnswers([]);
 			setDraft('');
@@ -238,9 +242,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		moved.current = true;
 		opened.current = field;
 		setOpen(field);
-		// The map whose answers are open stays chosen while its own pile opens or shuts, so its unsent work is kept;
-		// another pile puts its top card in front.
-		if (field !== undefined && field !== entry.field) setEntry(top);
+		setEntry(top);
 		setSteps(stepsTo('library', field !== undefined, under()));
 	};
 	const shutPile = () => setPile(undefined, pileOf(entry).maps[0]!);

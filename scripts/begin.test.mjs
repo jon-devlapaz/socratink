@@ -141,3 +141,31 @@ test('Try an example gives up its claim once the learner changes the box: a rety
 	if (await key.count()) await key.click();
 	await expect(field).toHaveValue(example);
 });
+
+test('browsing the cards never moves an unfinished answer: another map opens clean, and a flip loses nothing', async (t) => {
+	const typeThenLeave = async (page, cover) => {
+		await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
+		await page.getByRole('button', { name: cover, exact: true }).click();
+		await page.getByRole('button', { name: 'Find where I stand' }).click();
+		await page.getByLabel('Your answer').fill('My unfinished answer');
+		await page.goBack();
+		await page.goBack();
+		await page.getByRole('button', { name: 'See all' }).click();
+		await expect(libraryHeading(page)).toBeVisible();
+	};
+	// A wide screen: another pile's map opens with an empty answer, not the Recursion draft.
+	const wide = await openApp(t, { fresh: true, viewport: { width: 1440, height: 900 } });
+	await typeThenLeave(wide.page, 'Recursion');
+	await wide.page.locator('.discovery-card', { hasText: 'What turns a language model into an agent' }).click();
+	await wide.page.locator('.discovery-card', { hasText: 'What turns a language model into an agent' }).click();
+	await wide.page.getByRole('button', { name: 'Find where I stand' }).click();
+	await expect(wide.page.getByLabel('Your answer')).toHaveValue('');
+	// A phone: a flip through the deck keeps the open map's draft.
+	const phone = await openApp(t, { fresh: true });
+	await typeThenLeave(phone.page, 'How a language model writes');
+	await phone.page.getByRole('button', { name: 'Next card' }).click();
+	await phone.page.getByRole('button', { name: 'Back to study' }).click();
+	await phone.page.getByRole('button', { name: 'How a language model writes', exact: true }).click();
+	await phone.page.getByRole('button', { name: 'Find where I stand' }).click();
+	await expect(phone.page.getByLabel('Your answer')).toHaveValue('My unfinished answer');
+});
