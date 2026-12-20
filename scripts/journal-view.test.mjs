@@ -277,6 +277,77 @@ test('GET :id/journal is the same from a guest-drawn home and a signed-in visit,
 	}
 });
 
+test('GET :id/journal and GET :id/map read nothing through a link to a map someone else owns now (Astra, PR 630)', async () => {
+	const { mountSkillMapRoute } = await import('../src/server/skill-map-route.ts');
+	const mine = 'guest_55555555-5555-4555-8555-555555555555';
+	const theirs = 'guest_66666666-6666-4666-8666-666666666666';
+	const home = `${theirs}:home`;
+	const visit = `${mine}:visit`;
+	const logs = { [home]: { revision: 1, submissions: [{ id: '1', text: 'THEIR WORDS', outcome: 'completed' }],
+		messages: [{ role: 'user', submissionId: '1', text: 'THEIR WORDS' }, { role: 'assistant', submissionId: '1', text: 'THEIR FEEDBACK' }] } };
+	const engine = { snapshot: async (id) => logs[id] ?? { revision: 0, submissions: [], messages: [] } };
+	const store = createSqliteSkillMapStore(':memory:');
+	// This session is one guest; the link was made to a map that belongs to another learner now (a guest id moved to another account).
+	const people = async () => [mine];
+	const journalApp = new Hono();
+	mountJournalRoute(journalApp, store, engine, () => start, people);
+	const mapApp = new Hono();
+	mountSkillMapRoute(mapApp, store, undefined, undefined, undefined, people);
+	try {
+		await store.saveMap(home, map);
+		await store.recordCheck(home, checksFor([{ submission: '1', result: 'correct' }])[0]);
+		await store.linkMap(visit, home, 'base-case');
+		const journal = await (await journalApp.request(`/${encodeURIComponent(visit)}/journal`)).text();
+		assert.equal(journal.includes('THEIR'), false, 'no words or feedback of the other learner');
+		assert.deepEqual(JSON.parse(journal), { journal: null });
+		assert.deepEqual(await (await mapApp.request(`/${encodeURIComponent(visit)}/map`)).json(), { map: null });
+		// Nor can a new visit be linked to that map through the stale link.
+		const linked = await mapApp.request(`/${encodeURIComponent(`${mine}:again`)}/map/link`, { method: 'POST',
+			headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: visit, roomId: 'base-case' }) });
+		assert.equal(linked.status, 400);
+		assert.equal(await store.mapHome(`${mine}:again`, [mine]), `${mine}:again`, 'no link was made');
+	} finally {
+		await store.close();
+	}
+});
+
+test('GET :id/journal holds back every word of a due typed-topic room, graded or not, and keeps other rooms (Astra, PR 630)', async () => {
+	const owner = 'guest_77777777-7777-4777-8777-777777777777';
+	const home = `${owner}:typed`;
+	const other = `${owner}:other-room`;
+	const first = { question: 'What stops a recursion?', keyIdeas: ['PRIVATE KEY'] };
+	const second = { question: 'HELD QUESTION: which call runs last?', keyIdeas: ['PRIVATE KEY'] };
+	const said = [
+		['1', 'Recursion', { kind: 'curated-start', topic: 'Recursion', rooms: ['base-case'], roomTitle: 'Base case', ...first, roomId: 'base-case' }, `Let's start.\n\n${first.question}`],
+		['2', 'HELD ANSWER 1 the base case', { kind: 'room-next', roomTitle: 'Base case', open: first, next: second }, `HELD FEEDBACK 0\n\n${second.question}`],
+		['3', 'HELD ANSWER 2 the last one', { kind: 'room-next', roomTitle: 'Base case', open: second }, 'HELD FEEDBACK 1'],
+	];
+	const logs = {
+		[home]: { revision: 1, submissions: said.map(([id, text, step]) => ({ id, text, outcome: 'completed', step })),
+			messages: said.flatMap(([id, text, , reply]) => [{ role: 'user', submissionId: id, text }, { role: 'assistant', submissionId: id, text: reply }]) },
+		[other]: { revision: 1, submissions: [{ id: '1', text: 'The stack keeps each call', outcome: 'completed' }],
+			messages: [{ role: 'user', submissionId: '1', text: 'The stack keeps each call' }, { role: 'assistant', submissionId: '1', text: 'Yes.' }] },
+	};
+	const engine = { snapshot: async (id) => logs[id] ?? { revision: 0, submissions: [], messages: [] } };
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountJournalRoute(app, store, engine, () => start + 400 * 24 * hour);
+	try {
+		await store.saveMap(home, map);
+		// Only the first answer was graded; the second waits ungraded, as after a grader outage.
+		await store.recordCheck(home, checksFor([{ submission: '2', result: 'correct' }])[0]);
+		await store.linkMap(other, home, 'call-stack', new Date(start + hour), 'practice');
+		const body = await (await app.request(`/${encodeURIComponent(home)}/journal`)).text();
+		const { journal } = JSON.parse(body);
+		assert.deepEqual(journal.rooms.find((each) => each.id === 'base-case'), { id: 'base-case', title: 'Base case', goal: false, entries: [], due: true, held: 1 });
+		assert.equal(body.includes('HELD'), false, 'no answer, question or feedback of the due room is sent anywhere');
+		assert.equal(body.includes('PRIVATE KEY'), false);
+		assert.deepEqual(journal.other.map((entry) => entry.words), ['Recursion', 'The stack keeps each call'], 'the typed request and another room stay');
+	} finally {
+		await store.close();
+	}
+});
+
 test('a cleared room offers its latest own answer to share, and an uncleared room offers none', () => {
 	const cleared = checksFor([{}, {}, {}, { hours: 22 }, { hours: 23, aided: true }]);
 	assert.equal(mapView(map, cleared).rooms.find((each) => each.id === 'base-case').state, 'cleared');
@@ -342,12 +413,14 @@ test('GET :id/journal gives a practice answer its card: the question as asked, t
 		const body = await (await app.request(`/${encodeURIComponent(home)}/journal`)).text();
 		const { journal } = JSON.parse(body);
 		const byWords = Object.fromEntries(journal.other.map((entry) => [entry.words, entry]));
-		assert.deepEqual(byWords['It prints 3 2 1'].card, { question: countdown.question,
+		const baseCase = { id: 'base-case', title: 'Base case' };
+		assert.deepEqual(byWords['It prints 3 2 1'].card, { question: countdown.question, room: baseCase,
 			feedback: 'Close: it prints 3 2 1 and then stops, because n reaches 0.', practice: true },
-			'the question from the step, the reply without the next question Socratink put under it');
+			'the question from the step, the room of the visit, the reply without the next question Socratink put under it');
 		assert.equal(byWords['Can I get a hint?'], undefined, 'a hint request is not the learner\'s words, as before');
 		assert.equal(body.includes('Look for the line'), false, 'the hint\'s reply is no card\'s feedback');
-		assert.deepEqual(byWords['The if n == 0 line'].card, { question: next.question, practice: true }, 'a failed reply gives no feedback, and the answer stays');
+		assert.deepEqual(byWords['The if n == 0 line'].card, { question: next.question, room: baseCase, practice: true, helpShown: true },
+			'a failed reply gives no feedback, the answer stays, and the hint the learner saw on this question shows, apart from the visit\'s mode');
 		assert.equal(byWords['Teach me recursion'].card, undefined);
 		assert.equal(body.includes('PRIVATE KEY'), false, 'key ideas are never sent');
 		const fromVisit = JSON.parse(await (await app.request(`/${encodeURIComponent(practice)}/journal`)).text()).journal;
@@ -365,35 +438,70 @@ test('GET :id/journal gives a practice answer its card: the question as asked, t
 });
 
 test('answer cards: only a turn that answers a written question gets one, with the question that was open and the feedback above Socratink\'s ending', async () => {
-	const { answerCards } = await import('../src/learning/answer-card.ts');
+	const { answerCards, answerRooms } = await import('../src/learning/answer-card.ts');
 	const { roomDoneLine } = await import('../src/learning/learner-text.ts');
 	const first = { question: 'What stops a recursion?', keyIdeas: ['k1'] };
 	const second = { question: 'Which call runs last?', keyIdeas: ['k2'] };
+	const third = { question: 'What does the base case return?', keyIdeas: ['k4'] };
 	const due = { kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'Why does countdown stop?', keyIdeas: ['k3'], later: 0 };
-	const submissions = [
-		{ id: '1', outcome: 'completed', step: { kind: 'curated-start', topic: 'Recursion', rooms: [], roomTitle: 'Base case', ...first, roomId: 'base-case' } },
-		{ id: '2', outcome: 'completed', step: { kind: 'room-next', roomTitle: 'Base case', open: first, next: second } },
-		{ id: '3', outcome: 'aborted', step: { kind: 'room-next', roomTitle: 'Base case', open: second } },
-		{ id: '4', outcome: 'completed', step: { kind: 'room-over', roomTitle: 'Base case' } },
-		{ id: '5', outcome: 'completed', step: due },
-		{ id: '6', outcome: 'completed', step: { kind: 'room-next', roomTitle: 'Base case', open: second, seeIt: true } },
-		{ id: '7', outcome: 'completed' },
+	const room = (kind, open, extra = {}) => ({ kind, roomTitle: 'Base case', open, ...extra });
+	const { questionnaireFromPresentQuestion } = await import('../src/questionnaire.ts');
+	// The snapshot shows a See it card in place of the reply it keeps back.
+	const consent = { questionnaire: [{ ...questionnaireFromPresentQuestion({ prompt: 'I can show a full answer.',
+		choices: [{ value: 'see-it', label: 'See it' }, { value: 'try-once-more', label: 'Try once more' }] }), kind: 'reveal-consent' }] };
+	const sent = [
+		['1', 'Recursion', 'completed', { kind: 'curated-start', topic: 'Recursion', rooms: [], roomTitle: 'Base case', ...first, roomId: 'base-case' }],
+		['2', 'It stops at the base case', 'completed', room('room-next', first, { next: second })],
+		['3', 'The last call made', 'aborted', room('room-next', second)],
+		['4', 'Thanks!', 'completed', { kind: 'room-over', roomTitle: 'Base case' }],
+		['5', 'n reaches zero', 'completed', due],
+		['6', 'See it', 'completed', room('room-next', second, { seeIt: true })],
+		['7', 'Just tell me', 'completed', room('room-next', second, { next: third, noAttempt: true })],
+		['8', 'Give me a hint', 'failed', room('room-help', third)],
+		['9', 'Give me a hint', 'completed', room('room-help', third)],
+		['10', 'It returns 1', 'completed', room('room-next', third)],
+		['11', 'free chat', 'completed', undefined],
 	];
-	const replies = [
-		{ submissionId: '1', text: `Let's start.\n\n${first.question}` },
-		{ submissionId: '2', text: `Yes, the base case stops it. The tutor also asks: what is a stack?\n\n${second.question}` },
-		{ submissionId: '3', text: 'Words shown before Cancel' },
-		{ submissionId: '4', text: 'Anything after the room' },
-		{ submissionId: '5', text: `Right: n reaches 0.\n\n${roomDoneLine}` },
-		{ submissionId: '6', text: '' },
-		{ submissionId: '7', text: 'A free chat reply' },
-	];
-	const cards = Object.fromEntries(answerCards(submissions, replies, false));
+	const state = {
+		submissions: sent.map(([id, text, outcome, step]) => ({ id, text, outcome, ...(step ? { step } : {}) })),
+		messages: sent.flatMap(([id, text]) => [{ role: 'user', submissionId: id, text }]).concat([
+			['1', `Let's start.\n\n${first.question}`], ['2', `Yes, the base case stops it. The tutor also asks: what is a stack?\n\n${second.question}`],
+			['3', 'Words shown before Cancel'], ['4', 'Anything after the room'], ['5', `Right: n reaches 0.\n\n${roomDoneLine}`],
+			['6', `The last call is the base case.\n\n${second.question}`], ['7', `It is the base case.\n\n${third.question}`],
+			['8', 'HINT THAT FAILED'], ['9', `It is a number.\n\n${third.question}`], ['10', 'Yes, 1.'], ['11', 'A free chat reply'],
+		].map(([submissionId, text]) => ({ role: 'assistant', submissionId, text }))),
+	};
+	// A typed topic's chat: its room is the one its start named (typedRoom), and the later check names its own.
+	const rooms = answerRooms(state);
+	assert.deepEqual([...rooms], [['2', 'base-case'], ['3', 'base-case'], ['4', 'base-case'], ['5', 'base-case'], ['6', 'base-case'], ['7', 'base-case'],
+		['8', 'base-case'], ['9', 'base-case'], ['10', 'base-case']], 'the typed request and free chat belong to no room');
+	const baseCase = { id: 'base-case', title: 'Base case' };
+	const cards = Object.fromEntries(answerCards(state, rooms, false));
 	assert.deepEqual(cards, {
-		2: { question: first.question, feedback: 'Yes, the base case stops it. The tutor also asks: what is a stack?' },
-		3: { question: second.question },
-		5: { question: due.question, feedback: 'Right: n reaches 0.' },
-		6: { question: second.question },
-	}, 'a typed topic\'s request, a message after the room and a free chat answer no written question; a stopped or empty reply is no feedback');
+		2: { question: first.question, room: baseCase, feedback: 'Yes, the base case stops it. The tutor also asks: what is a stack?' },
+		3: { question: second.question, room: baseCase },
+		5: { question: due.question, room: baseCase, feedback: 'Right: n reaches 0.' },
+		10: { question: third.question, room: baseCase, feedback: 'Yes, 1.', helpShown: true },
+	}, 'a typed request, a message after the room, See it, "just tell me" and free chat answer no question; a stopped reply is no feedback');
 	assert.equal(JSON.stringify(cards).includes('k1'), false);
+	assert.deepEqual(answerCards(state, new Map(), false).size, 0, 'no card when the room is not known');
+
+	// An opening or a later check the learner gave up on is no answer either; a lesson before the question is help shown,
+	// a reply kept behind See it is neither feedback nor help, and a visit's room is its link's.
+	const opening = { kind: 'room-start', roomTitle: 'Base case', canDo: 'c', move: 'teach', lesson: 'LESSON', placed: [], ...first };
+	const visit = {
+		submissions: [{ id: 'a', text: 'Just tell me', outcome: 'completed', step: { ...opening, move: 'ask', lesson: undefined } },
+			{ id: 'b', text: "I don't know", outcome: 'completed', step: { ...due, roomId: 'call-stack', title: 'Call stack' } },
+			{ id: 'c', text: 'It stops at the base case', outcome: 'completed', step: opening },
+			{ id: 'd', text: 'Can I get a hint?', outcome: 'completed', step: room('room-help', second) },
+			{ id: 'e', text: 'The last one made', outcome: 'completed', step: room('room-next', second) }],
+		messages: [{ role: 'assistant', submissionId: 'c', text: 'KEPT', data: consent }, { role: 'assistant', submissionId: 'd', text: 'KEPT HINT', data: consent },
+			{ role: 'assistant', submissionId: 'e', text: 'Right.' }],
+	};
+	const visitRooms = answerRooms(visit, 'base-case');
+	assert.deepEqual([...visitRooms.values()], ['base-case', 'call-stack', 'base-case', 'base-case', 'base-case'], 'a later check names its room; the rest are the visit\'s');
+	assert.deepEqual(Object.fromEntries(answerCards(visit, visitRooms, true)), {
+		c: { question: first.question, room: baseCase, practice: true, helpShown: true },
+		e: { question: second.question, room: baseCase, feedback: 'Right.', practice: true },
+	});
 });

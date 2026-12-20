@@ -29,6 +29,8 @@ const tutorMap = 'Here is where you stand.\n\n```text\nbase case   [####......] 
 let failingTutorReplies = 0;
 /** When set, the next tutor reply streams these words and then waits, so a test can Cancel it after the learner saw them. */
 let heldTutorReply;
+/** Tutor replies to give, in order, before the default ones. */
+const tutorScript = [];
 
 /** A fake provider: the tutor asks one question, except its second reply shows its skill map; map and grade calls get `judge(prompt)`. */
 async function fixture(judge, run) {
@@ -54,7 +56,7 @@ async function fixture(judge, run) {
 		requests[judging ? 'judge' : 'tutor'] += 1;
 		if (!judging) requests.tutorSystem.push(messages.filter((message) => message.role === 'system').map((message) => typeof message.content === 'string' ? message.content : message.content.map((part) => part.text ?? '').join('')).join('\n'));
 		// The tutor's second reply ends its diagnostic with its text skill map, as the skill does.
-		const reply = judging ? judge(prompt) : requests.tutor === 2 ? tutorMap : 'What makes a recursion stop?';
+		const reply = judging ? judge(prompt) : tutorScript.length ? tutorScript.shift() : requests.tutor === 2 ? tutorMap : 'What makes a recursion stop?';
 		if (reply === undefined) { response.writeHead(500); response.end(); return; }
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const emit = (delta, finish_reason = null) =>
@@ -563,4 +565,59 @@ test('when the screen showed a question and the room cannot be read, the answer 
 		if (reads >= 0 && (reads += 1) > 1) throw new Error('map offline');
 		return store.linkedRoom(...args);
 	} }));
+});
+
+test('the countdown practice answer reaches the journal as one card: the question shown, its room, the hint seen and only the feedback seen (Alpha 1, Astra PR 630)', async () => {
+	const missed = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' });
+	await fixture(() => missed, async ({ options, settle }) => {
+		const { Hono } = await import('hono');
+		const { curatedHomeId } = await import('../src/learning/placement-view.ts');
+		const { curatedAtHome } = await import('../src/learning/curated-maps.ts');
+		const { findOpening } = await import('../src/server/room-start.ts');
+		const { mountJournalRoute } = await import('../src/server/journal-route.ts');
+		const home = curatedHomeId(owners[0], 'recursion');
+		const curated = curatedAtHome(home);
+		const store = createSqliteSkillMapStore(':memory:');
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store });
+		const send = async (conversation, text) => {
+			const submissionId = await engine.submit(conversation, text);
+			for (let attempt = 0; attempt < 500 && !(await engine.snapshot(conversation)).submissions.find((entry) => entry.id === submissionId)?.outcome; attempt++) await delay(20);
+			for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+		};
+		try {
+			// The library map with no placement: the learner studies Base case and misses its first written question.
+			await store.saveMap(home, curated.map);
+			const study = `${owners[0]}:study`;
+			await store.linkMap(study, home, 'base-case', new Date(), 'study');
+			const studied = await findOpening(store, study);
+			assert.equal(studied.question, curated.checks.get('base-case')[0].prompt);
+			tutorScript.push('Not quite. It stops at its base case.');
+			await send(study, 'It stops when the computer runs out of memory.');
+			const before = await store.mapChecks(home, owners);
+			assert.deepEqual(before.map((check) => [check.roomId, check.result]), [['base-case', 'wrong']]);
+			// Practice before the first due check opens on that missed question; a hint shows, then the learner answers.
+			await store.linkMap(id, home, 'base-case', new Date(), 'practice');
+			const shown = await findOpening(store, id);
+			assert.equal(shown.practice, true);
+			tutorScript.push(`HINT: look for the call that does not call itself.\n\n${shown.question}`);
+			await send(id, 'Can I get a hint?');
+			tutorScript.length = 0;
+			tutorScript.push('FEEDBACK: yes, n == 0 returns without another call.');
+			await send(id, 'It prints 3 2 1, then stops because n == 0 returns.');
+			assert.deepEqual(await store.mapChecks(home, owners), before, 'practice stores no check and moves nothing');
+			const app = new Hono();
+			mountJournalRoute(app, store, engine);
+			const body = await (await app.request(`/${encodeURIComponent(home)}/journal`)).text();
+			const { journal } = JSON.parse(body);
+			const answer = journal.other.filter((entry) => entry.words === 'It prints 3 2 1, then stops because n == 0 returns.');
+			assert.equal(answer.length, 1, 'the answer shows once');
+			const room = curated.map.rooms.find((each) => each.id === 'base-case');
+			assert.deepEqual(answer[0].card, { question: shown.question, room: { id: 'base-case', title: room.title },
+				feedback: 'FEEDBACK: yes, n == 0 returns without another call.', practice: true, helpShown: true });
+			assert.equal(body.includes('HINT'), false, 'the hint is no card\'s feedback and no learner words');
+			for (const idea of shown.keyIdeas) assert.equal(body.includes(idea), false, 'key ideas are never sent');
+			const studyEntry = journal.rooms.find((each) => each.id === 'base-case').entries[0];
+			assert.deepEqual(studyEntry.card, { question: studied.question, room: { id: 'base-case', title: room.title }, feedback: 'Not quite. It stops at its base case.' });
+		} finally { tutorScript.length = 0; await engine.close(); await store.close(); }
+	});
 });

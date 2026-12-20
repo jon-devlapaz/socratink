@@ -13,7 +13,7 @@ import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import type { RateLimiter } from './rate-limit.ts';
-import { mapOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
+import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
 
 /** `GET /api/maps`: every map the signed-in learner and their guest aliases own (saved maps,
  * slice A). The owner comes from the session only, as in History. 404 while skill maps are off. */
@@ -74,9 +74,11 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const id = c.req.param('id');
 		const owner = userIdFromConversationId(id);
 		const home = owner ? await store.mapHome(id, [owner]) : id;
-		const map = owner ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
-		if (!owner || !map) return c.json({ map: null });
-		const owners = [...new Set([...mapOwners(owner, home), ...await sessionPeople(c)])];
+		// A link to a map that someone else owns now reads as nothing (readableOwners): the home must be the learner's, one of
+		// their guest ids from before sign-in, or the session's.
+		const owners = owner ? readableOwners(owner, home, [...await aliasesOf(owner), ...await sessionPeople(c)]) : undefined;
+		const map = owners && await store.latestMap(home, owners);
+		if (!owner || !owners || !map) return c.json({ map: null });
 		// The page carries the name the shelf shows: the learner's own, else the library topic (My maps dogfood, 2026-12-08),
 		// and the map's own id, so the page can rename or archive it. A library map also carries its Home card's field and
 		// question, so the page is the card the learner picked (map cards build, 2026-12-14).
@@ -132,7 +134,8 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
 		const home = await store.mapHome(from, mapOwners(owner, from));
-		const map = await store.latestMap(home, mapOwners(owner, home));
+		// The map a link leads to must be this learner's too: a link to a map someone else owns now grants nothing (Astra, PR 630).
+		const map = conversationBelongsToUser(home, owner, await aliasesOf(owner)) ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
 		if (!map?.rooms.some((room) => room.id === roomId)) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}

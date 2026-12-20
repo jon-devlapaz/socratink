@@ -352,7 +352,8 @@ test('the map reads all five door states once for the signed-in learner, not the
 	let learner;
 	const calls = [];
 	const app = new Hono();
-	mountSkillMapRoute(app, maps, undefined, { learner: async () => learner, store: {
+	// The old guest id is the learner's own from before sign-in: a link to its map reads only for that reason (Astra, PR 630).
+	mountSkillMapRoute(app, maps, async (id) => id === 'learner' ? ['old-guest'] : [], { learner: async () => learner, store: {
 		list: (...args) => { calls.push(args); return store.list(...args); },
 	} });
 	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map;
