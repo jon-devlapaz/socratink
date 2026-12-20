@@ -10,6 +10,11 @@ web
 Adults studying a difficult idea on a phone or laptop. Start with someone who will soon need to explain it without their assistant. This is a target learner, not a verified customer segment.
 
 ## Product Purpose
+**A lifelong learning instrument.** Aim for the relationship a reader has with
+a Kindle: when there’s something to learn, this is the place they reach for.
+The learner brings the subject. Their explanations and revisions become a
+personal library. AI helps them think and leaves a visible record of its help.
+
 Help one learner move from following an explanation to producing their own reasoning days later. The [North Star](NORTH-STAR.md) defines the four abilities and the limits of the current measure.
 
 The [alpha mission](ALPHA.md) starts with one study card worth keeping. Preserve
@@ -35,6 +40,10 @@ Think deeply. Speak clearly. Seek truth. Use calm, direct language. No model pro
 Tests can show what the software did. Simulations can suggest what to investigate. Neither establishes what real learners remember. No demonstrated Socratink learning benefit yet. Do not invent usage, learner quotes, partnerships or results.
 
 ## Product Principles
+- **The professor test:** Could the learner show a professor what they attempted,
+  what the tutor supplied, what they changed and what they later did unaided?
+  Make gaps in that record clear. This is a test of transparency, not a claim
+  of institutional approval or permission to use AI on an assignment.
 - Remove effort spent operating the app. Keep the effort of choosing, reasoning and explaining.
 - Only the learner's answers can advance progress. Mark help. Never treat assisted success as independent evidence.
 - Code owns structure across turns. The tutor model owns the turn. A separate model call grades answers; code validates the record and applies progress rules. See the [eight tutor rules](PEDAGOGY.md).

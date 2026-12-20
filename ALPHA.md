@@ -25,6 +25,20 @@ It is not a production storage design, a grading policy or evidence of learning.
 - **The learner owns the words.** Keep the original and the revision legible.
   Show help on the attempt that received it. Never attribute a sample to the learner.
 
+## First encounter: can I use this for what I’m learning?
+
+Test the entrance alongside the card. The ambition is a personal learning
+library, but the first proof fits on one sheet. No home layout is approved yet.
+
+- Show a first-time learner the entrance without a tour. Ask “What would you
+  use this for?” Then invite them to begin with something they’re studying.
+  Separately, see whether someone without a topic can start from an example.
+- Watch the first action and where they hesitate. Can they get to a useful
+  question without first learning our vocabulary? Before they keep the card,
+  ask what they expect to find when they come back. Check that against what
+  they can actually reopen. Record unsupported requests rather than promising
+  imports, permanent storage or subjects the product cannot teach.
+
 ## First proof: one real room on a phone
 
 Start with the countdown question in [Recursion](src/learning/curated-maps/recursion.json),
@@ -48,9 +62,17 @@ appearances, keyboard access and reduced motion. Ask a learner to find their
 first explanation without coaching. Record where they hesitate. Report the
 later unaided attempt separately from whether they liked the card.
 
+Apply the [professor test](PRODUCT.md#product-principles) to the reopened work.
+Can the learner point to their first words, the help they saw and their revision?
+Can they distinguish those from a later attempt without help, or tell that
+there isn’t one yet? Record a voluntary return separately from a scheduled
+follow-up. Neither a first impression nor a single return proves lasting use.
+
 ## Order of work
 
-Prove the card first. Then extend the stack across a subject. The journal shows
-how the writing changed, the map connects ideas and the desk offers a place to
-resume. These are roles, not a requirement for five new screens. Defer broad
-navigation changes, exports and celebrations until the first journey works.
+Keep and reopen first, then revise. Prove the card before expanding the stack
+across a subject. The library is the long-term home for a learner’s subjects;
+the desk is where they resume today. The map connects ideas, the journal shows
+how writing changed and the tutor helps throughout. These are roles, not a
+screen count or a navigation plan. Defer broad navigation changes, imports,
+exports and celebrations until the first journey works.

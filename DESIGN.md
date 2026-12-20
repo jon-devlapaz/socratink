@@ -16,6 +16,27 @@ serif question, ruled writing area and quiet ink. Feedback belongs beside the
 words it refers to. On a phone, the margin can be the line beneath an answer.
 Let a sheet lift or settle to show where it went. Leave scenery out.
 
+## Design for the first five minutes and the fifth year
+
+Aim for the focus of a dedicated reading device. A Kindle opens a book where
+its reader stopped. Socratink should return a learner to their own unfinished
+thought. Borrow that continuity, not the hardware or the look of a bookstore.
+
+**First visit: recognition.** Imagine someone leaving a lecture with a question
+still on their mind. Can they start with that question? Give an equally clear
+way to try an example if they have nothing in mind. Let the first card show
+what they will keep. Don’t make them choose a discipline, decode a room count
+or commit to a test before they understand the value.
+
+**Returning: belonging.** Put the learner’s work ahead of our catalogue. Make
+it easy to resume a draft, find an old explanation or choose a fresh check.
+During recall, keep earlier work and method clues out of previews too.
+
+**Years later: trust.** Imagine finding an explanation written three years
+ago. Can you still tell which words were yours, which help you received and
+why you changed your mind? Make the record readable without replaying a chat.
+Never imply that work will outlive the storage or account that holds it.
+
 ## How to use this north star
 
 Start with a moment in a learner’s day. What are they trying to do? How should
@@ -52,7 +73,7 @@ not the appearance.
 3. **Know when to disappear.** Let controls recede while someone reads or
    writes. Keep essential actions easy to find without guessing a gesture.
 4. **Reveal detail when it helps.** A room’s name may be enough to explore.
-   Show what it teaches before asking someone to enter. Let history go deeper.
+   Show its purpose when exploring. Withhold method cues during a memory check.
 5. **Give objects a physical character.** Paper unfolds, a pencil draws
    attention, paths connect ideas. Use these familiar behaviours to explain
    the interface. A texture alone does little to help someone find their way.
