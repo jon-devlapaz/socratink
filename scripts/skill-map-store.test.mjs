@@ -255,6 +255,9 @@ for (const [name, open] of backends) {
 		assert.deepEqual([...modes].sort(), [[id('modes-due'), 'due'], [id('modes-old'), undefined]]);
 		assert.deepEqual(await store.linkModes([], [learner]), new Map());
 		assert.deepEqual(await store.linkModes([id('modes-due')], []), new Map());
+		assert.deepEqual([...await store.drawnMaps([id('modes-home'), id('modes-due'), `other-${name}:modes-x`], [learner])], [id('modes-home')],
+			'only conversations that saved a map of their own, for their owners');
+		assert.deepEqual(await store.drawnMaps([], [learner]), new Set());
 		await store.close();
 	});
 
