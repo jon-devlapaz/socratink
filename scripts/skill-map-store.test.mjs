@@ -245,6 +245,22 @@ for (const [name, open] of backends) {
 		await store.close();
 	});
 
+	test(`${name}: linkModes names only the given conversations that are linked, for their owners, with each mode`, { skip }, async () => {
+		const store = open();
+		assert.equal(await store.saveMap(id('modes-home'), drawMap(input).value), true);
+		await store.linkMap(id('modes-due'), id('modes-home'), 'r1', new Date(), 'due');
+		await store.linkMap(id('modes-old'), id('modes-home'), 'r1', new Date());
+		await store.linkMap(`other-${name}:modes-x`, id('modes-home'), 'r1', new Date(), 'practice');
+		const modes = await store.linkModes([id('modes-due'), id('modes-old'), id('modes-home'), `other-${name}:modes-x`], [learner]);
+		assert.deepEqual([...modes].sort(), [[id('modes-due'), 'due'], [id('modes-old'), undefined]]);
+		assert.deepEqual(await store.linkModes([], [learner]), new Map());
+		assert.deepEqual(await store.linkModes([id('modes-due')], []), new Map());
+		assert.deepEqual([...await store.drawnMaps([id('modes-home'), id('modes-due'), `other-${name}:modes-x`], [learner])], [id('modes-home')],
+			'only conversations that saved a map of their own, for their owners');
+		assert.deepEqual(await store.drawnMaps([], [learner]), new Set());
+		await store.close();
+	});
+
 	test(`${name}: reads only the owner and their guest aliases`, { skip }, async () => {
 		const store = open();
 		const guest = `guest-${name}`;

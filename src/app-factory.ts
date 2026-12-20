@@ -76,7 +76,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		`${appConfig.chatAgentPath}/*`,
 		requireChatSession({ secret: sessionSecret, rateLimiter: chatRateLimiter, authDb }),
 	);
-	mountConversationHistory(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, index: conversationIndex });
+	mountConversationHistory(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, index: conversationIndex, skillMap });
 	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap });
 	mountLibrary?.(app);
 

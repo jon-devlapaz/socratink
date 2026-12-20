@@ -31,6 +31,10 @@ export interface SkillMapStore {
 	linkMap(conversationId: string, mapConversationId: string, roomId: string, at?: Date, mode?: VisitMode): Promise<boolean>;
 	/** What a linked conversation opened as, stored once with its link. None for a conversation with no link, or one linked before modes were stored. */
 	linkMode(conversationId: string, ownerIds: readonly string[]): Promise<VisitMode | undefined>;
+	/** Which of these conversations are linked room visits, and what each opened as (undefined for one linked before modes were stored). One read, for History. */
+	linkModes(conversationIds: readonly string[], ownerIds: readonly string[]): Promise<Map<string, VisitMode | undefined>>;
+	/** Which of these conversations drew or saved a map of their own (typed topics and library maps alike). One read, for History. */
+	drawnMaps(conversationIds: readonly string[], ownerIds: readonly string[]): Promise<Set<string>>;
 	/** The room a linked conversation was started at, if it was linked. */
 	linkedRoom(conversationId: string, ownerIds: readonly string[]): Promise<string | undefined>;
 	/** The conversation that owns the map this conversation works on: itself unless it was linked. */
@@ -136,6 +140,8 @@ VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING 1`,
 	linkMode: `SELECT mode FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	mapHome: `SELECT map_conversation_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	linkedRoom: `SELECT room_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
+	linkModes: `SELECT conversation_id, mode FROM socratink_map_links WHERE conversation_id = ANY($1::text[]) AND owner_user_id = ANY($2::text[])`,
+	drawnMaps: `SELECT DISTINCT conversation_id FROM socratink_maps WHERE conversation_id = ANY($1::text[]) AND owner_user_id = ANY($2::text[])`,
 	links: `SELECT conversation_id, room_id, created_at, mode FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY created_at, conversation_id`,
 	homes: `SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps WHERE owner_user_id = ANY($1::text[])
@@ -203,6 +209,16 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 			if (ownerIds.length === 0) return undefined;
 			await ensure();
 			return parseMode(((await client.query(POSTGRES.linkMode, [conversationId, ownerIds])).rows[0] as { mode: string | null } | undefined)?.mode);
+		},
+		async linkModes(conversationIds, ownerIds) {
+			if (conversationIds.length === 0 || ownerIds.length === 0) return new Map();
+			await ensure();
+			return modesOf((await client.query(POSTGRES.linkModes, [conversationIds, ownerIds])).rows as ModeRow[]);
+		},
+		async drawnMaps(conversationIds, ownerIds) {
+			if (conversationIds.length === 0 || ownerIds.length === 0) return new Set();
+			await ensure();
+			return new Set(((await client.query(POSTGRES.drawnMaps, [conversationIds, ownerIds])).rows as { conversation_id: string }[]).map((row) => row.conversation_id));
 		},
 		async linkedRoom(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return undefined;
@@ -308,6 +324,18 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				.get(conversationId, ...ownerIds) as { mode: string | null } | undefined;
 			return parseMode(row?.mode);
 		},
+		async linkModes(conversationIds, ownerIds) {
+			if (conversationIds.length === 0 || ownerIds.length === 0) return new Map();
+			return modesOf(database.prepare(`SELECT conversation_id, mode FROM socratink_map_links
+				WHERE conversation_id IN (${owners(conversationIds)}) AND owner_user_id IN (${owners(ownerIds)})`)
+				.all(...conversationIds, ...ownerIds) as ModeRow[]);
+		},
+		async drawnMaps(conversationIds, ownerIds) {
+			if (conversationIds.length === 0 || ownerIds.length === 0) return new Set();
+			return new Set((database.prepare(`SELECT DISTINCT conversation_id FROM socratink_maps
+				WHERE conversation_id IN (${owners(conversationIds)}) AND owner_user_id IN (${owners(ownerIds)})`)
+				.all(...conversationIds, ...ownerIds) as { conversation_id: string }[]).map((row) => row.conversation_id));
+		},
 		async linkedRoom(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return undefined;
 			const row = database.prepare(`SELECT room_id FROM socratink_map_links
@@ -381,6 +409,9 @@ export function wholeMapHere(home: string, checks: readonly Check[], links: read
 }
 
 type Home = { conversation_id: string; drawn_at: string };
+
+type ModeRow = { conversation_id: string; mode: string | null };
+const modesOf = (rows: readonly ModeRow[]) => new Map(rows.map((row) => [row.conversation_id, parseMode(row.mode)]));
 
 type LinkRow = { conversation_id: string; room_id: string; created_at: string; mode?: string | null };
 

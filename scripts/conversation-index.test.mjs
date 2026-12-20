@@ -12,6 +12,8 @@ import {
 	createSqliteConversationIndex,
 } from '../src/server/conversation-index.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { mintSessionUserId, readSession, writeSessionCookie } from '../src/server/session.ts';
 import { startDisposablePostgres } from './durable-postgres-fixture.mjs';
 
@@ -74,7 +76,7 @@ function cookiePair(response) {
 	return header.split(';')[0];
 }
 
-function historyApp({ index, authDb, chatStatus }) {
+function historyApp({ index, authDb, chatStatus, skillMap }) {
 	const app = new Hono();
 	const rateLimiter = createRateLimiter({ windowMs: 1_000, max: 120 });
 	app.post(appConfig.sessionPath, async (context) => context.json({ userId: await mintSessionUserId(context, secret, {}, authDb) }));
@@ -86,7 +88,7 @@ function historyApp({ index, authDb, chatStatus }) {
 		return context.json({ userId });
 	});
 	app.use(`${appConfig.chatAgentPath}/*`, requireChatSession({ secret, rateLimiter, authDb }));
-	mountConversationHistory(app, { secret, rateLimiter, authDb, index });
+	mountConversationHistory(app, { secret, rateLimiter, authDb, index, skillMap });
 	app.post(`${appConfig.chatAgentPath}/:id`, async (context) => {
 		await context.req.json();
 		return context.json({}, chatStatus());
@@ -143,6 +145,78 @@ test('route: only admitted messages are recorded, and only the owner and aliases
 	assert.equal((await listFor(app, undefined)).status, 401);
 	await index.close();
 	await authDb.close();
+});
+
+test('route: a room visit is listed by its kind and a library map by its topic, never by the learner\'s first answer', async () => {
+	const index = createSqliteConversationIndex(':memory:');
+	const authDb = createSqliteAuthDb(':memory:');
+	const skillMap = createSqliteSkillMapStore(':memory:');
+	const app = historyApp({ index, authDb, chatStatus: () => 202, skillMap });
+	const learner = await guest(app);
+	const home = curatedHomeId(learner.userId, 'recursion');
+	const visits = { due: 'Memory check', practice: 'Practice session', study: 'Study session' };
+	const nonce = (kind) => `${kind}-visit`;
+	assert.equal((await send(app, learner, home.slice(learner.userId.length + 1), 'The base case stops at zero')).status, 202);
+	for (const kind of Object.keys(visits)) {
+		await skillMap.linkMap(`${learner.userId}:${nonce(kind)}`, home, 'base-case', new Date(), kind);
+		assert.equal((await send(app, learner, nonce(kind), `My ${kind} answer: it counts down to zero`)).status, 202);
+	}
+	await skillMap.linkMap(`${learner.userId}:older`, home, 'base-case', new Date());
+	assert.equal((await send(app, learner, 'older', 'An answer from before modes were stored')).status, 202);
+	assert.equal((await send(app, learner, 'typed', 'Teach me about rivers')).status, 202);
+	learner.cookie = cookiePair(await app.request('/test/register', { method: 'POST', headers: { cookie: learner.cookie } }));
+
+	const titles = Object.fromEntries((await listFor(app, learner)).body.conversations
+		.map((row) => [row.id.slice(learner.userId.length + 1), row.title]));
+	assert.deepEqual(titles, {
+		[home.slice(learner.userId.length + 1)]: 'Recursion',
+		'due-visit': 'Memory check', 'practice-visit': 'Practice session', 'study-visit': 'Study session', older: 'Room visit',
+		typed: 'Teach me about rivers',
+	});
+	await Promise.all([index.close(), authDb.close(), skillMap.close()]);
+});
+
+test('route: a map started from a typed topic is listed by its topic even when its first message was never indexed', async () => {
+	// Astra audit of PR 628: a typed curated start has no link, and a missed index write makes the next message, an answer, the title.
+	const { curatedFor } = await import('../src/learning/curated-maps.ts');
+	const sqlite = createSqliteConversationIndex(':memory:');
+	let failNext = false;
+	const index = { ...sqlite, recordAdmitted: async (...args) => { if (failNext) { failNext = false; throw new Error('index down'); } return sqlite.recordAdmitted(...args); } };
+	const authDb = createSqliteAuthDb(':memory:');
+	const skillMap = createSqliteSkillMapStore(':memory:');
+	const app = historyApp({ index, authDb, chatStatus: () => 202, skillMap });
+	const learner = await guest(app);
+	const original = console.error;
+	console.error = () => {};
+	try {
+		failNext = true;
+		assert.equal((await send(app, learner, 'typed', 'I want to learn recursion')).status, 202);
+		await skillMap.saveMap(`${learner.userId}:typed`, curatedFor('I want to learn recursion').map);
+		assert.equal((await send(app, learner, 'typed', 'Stop at zero or recursion never ends')).status, 202);
+		failNext = true;
+		assert.equal((await send(app, learner, 'free', 'What is a monad?')).status, 202);
+		assert.equal((await send(app, learner, 'free', 'A follow-up question')).status, 202);
+	} finally { console.error = original; }
+	learner.cookie = cookiePair(await app.request('/test/register', { method: 'POST', headers: { cookie: learner.cookie } }));
+	const titles = Object.fromEntries((await listFor(app, learner)).body.conversations
+		.map((row) => [row.id.slice(learner.userId.length + 1), row.title]));
+	assert.deepEqual(titles, { typed: 'Recursion', free: 'A follow-up question' }, 'a free chat keeps its own first indexed words');
+	await Promise.all([sqlite.close(), authDb.close(), skillMap.close()]);
+});
+
+test('route: when room visits cannot be read, History fails rather than show stored titles that may be answers', async () => {
+	const index = createSqliteConversationIndex(':memory:');
+	const authDb = createSqliteAuthDb(':memory:');
+	const skillMap = { linkModes: async () => { throw new Error('map store down'); }, drawnMaps: async () => new Set(), latestMap: async () => undefined, mapName: async () => undefined };
+	const app = historyApp({ index, authDb, chatStatus: () => 202, skillMap });
+	app.onError((_error, context) => context.json({ error: 'failed' }, 500));
+	const learner = await guest(app);
+	assert.equal((await send(app, learner, 'visit', 'An earlier answer')).status, 202);
+	learner.cookie = cookiePair(await app.request('/test/register', { method: 'POST', headers: { cookie: learner.cookie } }));
+	const listed = await listFor(app, learner);
+	assert.equal(listed.status, 500);
+	assert.doesNotMatch(JSON.stringify(listed.body), /earlier answer/);
+	await Promise.all([index.close(), authDb.close()]);
 });
 
 test('route: a failing index does not fail the turn', async () => {
