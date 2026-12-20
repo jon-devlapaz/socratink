@@ -29,6 +29,8 @@ try {
 				await tab.waitForTimeout(700);
 				await tab.screenshot({ path: join(folder, `${colorScheme}-${viewport.width}-${String(step += 1).padStart(2, '0')}-${name}.png`) });
 			};
+			// A new learner lands on Begin; its "See all" opens the library cards.
+			await tab.getByRole('button', { name: 'See all' }).click();
 			await tab.getByRole('heading', { name: 'Pick one. Socratink asks, you answer.' }).waitFor();
 			await shot('library');
 			const next = tab.getByRole('button', { name: 'Next card' });

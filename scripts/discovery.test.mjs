@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
-import { expect as baseExpect } from 'playwright/test';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
-import { startStaticServer } from './static-test-server.mjs';
+import { cardMarks, expect, front, home, libraryHeading, openApp, openTopic, recursion, watchHome } from './home-browser.mjs';
 
 // The discovery start in a real browser, with the server's routes scripted. Failure cases: the library
 // shows while curated maps are off, or hides the composer, or stops reading as paper flash cards
@@ -18,123 +14,6 @@ import { startStaticServer } from './static-test-server.mjs';
 // is below the fold on a phone; long answers push the third writing field off a phone screen; a first
 // visit shows the plain Home and then swaps the whole page for the library.
 // The fast check runs three stages at once, and each step here loads a page from Vite.
-const expect = baseExpect.configure({ timeout: 15_000 });
-const userId = 'discovery-test';
-const home = `${userId}:curated-recursion`;
-const recursion = curatedFor('recursion');
-
-/** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time.
- * `late`: how long the page's script, the session, the library or the map list takes to arrive, as on a slow phone.
- * `fresh`: the browser holds no session yet, so the first read is refused and Home mints a guest.
- * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
- * `asked` lists the requests in the order they left. */
-async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
-	late = {}, fresh = false, invite, path = '/', scriptFails = false, grade = () => ({ json: { mark: 'solid' } }) } = {}) {
-	const server = await startStaticServer();
-	let browser;
-	t.after(async () => {
-		try { await browser?.close(); } finally { await server.close(); }
-	});
-	browser = await chromium.launch();
-	const { origin } = server;
-	const context = await browser.newContext({ viewport, reducedMotion: motion ? 'no-preference' : 'reduce', serviceWorkers: 'block' });
-	const posts = [];
-	const messages = [];
-	const settlements = [];
-	const linked = new Map();
-	if (init) await context.addInitScript(init);
-	if (remembered) await context.addInitScript((key) => localStorage.setItem(key, '1'), appConfig.libraryStorageKey);
-	const asked = [];
-	const wait = (ms = 0) => new Promise((resolve) => { setTimeout(resolve, ms); });
-	await context.route('**/*', async (route) => {
-		const request = route.request();
-		const url = new URL(request.url());
-		if (url.origin !== origin) return route.abort();
-		asked.push(`${request.method()} ${url.pathname}`);
-		if (scriptFails && /^\/assets\/main-[\w-]+\.js$/.test(url.pathname)) return route.abort();
-		if (late.script && /^\/assets\/main-[\w-]+\.js$/.test(url.pathname)) return wait(late.script).then(() => route.continue());
-		if (url.pathname === appConfig.sessionPath) {
-			if (session === 'hangs') return;
-			await wait(late.session);
-			if (fresh && request.method() === 'GET') return route.fulfill({ status: 401, json: {} });
-			return route.fulfill({ json: { userId, aliases: [], kind: fresh ? 'guest' : 'registered', ...(library ? { library: true } : {}) } });
-		}
-		if (url.pathname === `${appConfig.sessionPath}/invite` && invite === 'hangs') return;
-		if (url.pathname === appConfig.mapsPath && late.maps) return wait(late.maps).then(() => route.fulfill({ json: { maps: [] } }));
-		if (url.pathname === appConfig.libraryPath && library === 'hangs') return;
-		if (url.pathname === appConfig.libraryPath) await wait(late.library);
-		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });
-		if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) return url.pathname.startsWith('/api/') ? route.abort() : route.continue();
-		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
-		const action = rest.join('/');
-		if (request.method() === 'POST') {
-			const body = request.postDataJSON();
-			posts.push({ id, action, body });
-			if (action === 'placement') return body.roomId ? route.fulfill(await grade(body)) : route.fulfill({ json: { saved: true } });
-			if (action === 'map/link') {
-				linked.set(id, body.roomId);
-				await new Promise((resolve) => { setTimeout(resolve, linkAfterMs); });
-				return route.fulfill({ json: { linked: true } });
-			}
-			messages.push({ role: 'user', display: 'visible', submissionId: 'first', parts: [{ type: 'text', text: body.body }] });
-			return route.fulfill({ status: 202, json: { submissionId: 'first' } });
-		}
-		// The server's opening for a begun room (room-start.ts): a half-there room finishes on its lesson.
-		if (action === 'opening') {
-			if (openingFails > 0 && linked.has(id)) { openingFails -= 1; return route.fulfill({ status: 500, json: {} }); }
-			const roomId = linked.get(id);
-			if (!roomId) return route.fulfill({ status: 404, json: {} });
-			const room = recursion.map.rooms.find((entry) => entry.id === roomId);
-			return route.fulfill({ json: { opening: { roomTitle: room.title, canDo: room.canDo, move: 'finish',
-				lesson: recursion.lessons.get(roomId), question: recursion.checks.get(roomId)[1].prompt } } });
-		}
-		if (action === 'map') return route.fulfill({ json: { map: null } });
-		if (action === 'events') return route.abort();
-		return route.fulfill({ json: { v: 1, conversationId: id, messages: [...messages], settlements: [...settlements] } });
-	});
-	const page = await context.newPage();
-	page.setDefaultTimeout(15_000);
-	const errors = [];
-	page.on('pageerror', (error) => errors.push(error.message));
-	t.after(() => assert.deepEqual(errors, []));
-	await page.goto(`${origin}${path}`);
-	if (session === true) await expect(page.locator('#message')).toBeEnabled();
-	return { page, posts, context, origin, asked };
-}
-
-/** Pass as `init`: records whether the plain Home ever showed, and where the stage stood on each frame once the
- * library showed (offsetTop, so a card's own lift or fade does not count). */
-const watchHome = () => {
-	window.homeSeen = { plain: false, stageTops: [] };
-	const look = () => {
-		const layout = document.querySelector('.conversation-layout');
-		const styled = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() !== '';
-		if (styled && layout && getComputedStyle(layout).visibility === 'visible') {
-			if (document.body.classList.contains('discovery-on')) window.homeSeen.stageTops.push(document.querySelector('.stage').offsetTop);
-			else if (document.querySelector('.intro')?.checkVisibility()) window.homeSeen.plain = true;
-		}
-		requestAnimationFrame(look);
-	};
-	requestAnimationFrame(look);
-};
-const libraryHeading = (page) => page.getByRole('heading', { name: 'Pick one. Socratink asks, you answer.' });
-
-/** Press the card asked for: on a phone, deal through the deck until it is in front. */
-async function openTopic(page, hook) {
-	const card = page.locator('.discovery-card:visible', { hasText: hook });
-	await page.locator('.discovery-card:visible').first().waitFor();
-	for (let flips = 0; await card.count() === 0; flips += 1) {
-		assert.ok(flips < 4, `no library question matches ${hook}`);
-		await page.getByRole('button', { name: 'Next card' }).click();
-	}
-	await card.click();
-}
-
-/** The card in front of the phone deck. */
-const front = (page) => page.locator('.discovery-cards > li[data-front] .discovery-card');
-
-/** The placement card's head: one mark per question, its grade once landed, else the question asked now or open. */
-const cardMarks = (page) => page.locator('.discovery-sheet-marks .discovery-mark').evaluateAll((all) => all.map((mark) => mark.dataset.mark ?? (mark.dataset.here ? 'here' : 'open')));
 
 test('with curated maps off, Home is the plain composer', async (t) => {
 	const { page } = await openApp(t, { library: false });
@@ -757,7 +636,8 @@ test('a first visit asks for the library with the session, and a guest minted no
 	// The library was asked for only after the session, and then waited on the learner's maps: round trips in a row,
 	// about 0.6 s each on a slow phone. The library is the same for every learner, and a new guest owns no maps.
 	const { page, asked } = await openApp(t, { fresh: true, late: { session: 1_000, maps: 1_500 } });
-	await expect(libraryHeading(page)).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'See all' })).toBeVisible();
 	const api = asked.filter((line) => line.includes(' /api/') && !line.includes(appConfig.chatAgentPath));
 	const libraryAsked = api.indexOf(`GET ${appConfig.libraryPath}`);
 	assert.ok(libraryAsked !== -1 && libraryAsked < api.indexOf(`POST ${appConfig.sessionPath}`), api.join(', '));

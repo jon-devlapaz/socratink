@@ -19,7 +19,7 @@ import { conversationBelongsToUser, namespacedConversationId } from '../config/s
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { dueRooms, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
-import { markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
+import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { randomId } from './client/random-id.ts';
@@ -79,6 +79,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	// The learner's maps in use, for Home's desk; empty for a first visit, so Home shows the library alone.
 	const [deskMaps, setDeskMaps] = useState<MapListing[]>([]);
+	/** The map list answered: an empty desk then means no maps, not a list that failed or was slow. */
+	const [mapsKnown, setMapsKnown] = useState(false);
 	// Under the desk, "Start something new" leaves out the library maps the learner already has, unless none would be left.
 	const owned = new Set(deskMaps.map((listing) => listing.library));
 	const unowned = library.filter((entry) => !owned.has(entry.id));
@@ -129,11 +131,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		// The desk and the cards land together, so the cards never jump down when the maps arrive. A slow or
 		// failed map list shows Home without the desk, never a longer wait. A guest minted just now has no maps.
 		const maps = session.user.fresh ? Promise.resolve<MapListing[]>([])
-			: Promise.race([fetchMapList().catch(() => []), new Promise<MapListing[]>((done) => setTimeout(() => done([]), deskWithinMs))]);
+			: Promise.race([fetchMapList().catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), deskWithinMs))]);
 		const asked = libraryAnswer ?? askForLibrary();
 		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
 			if (!active) return;
-			const inUse = listed.filter((each) => !each.archived);
+			setMapsKnown(listed !== undefined);
+			const inUse = (listed ?? []).filter((each) => !each.archived);
 			if (inUse.length) setMapsOn(true);
 			setDeskMaps(inUse);
 			setLibrary(found);
@@ -257,6 +260,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			await linkSkillMap(next, home, room.id, use);
 		} catch { return false; }
 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
+		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
 		return session.switchConversation(next);
 	};
 	/** The library has one way in, Home's question cards, so placement is always offered (map consolidation PR 6,
@@ -374,6 +378,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<RoomCheck.Provider value={roomCheck}>
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin}
+							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							desk={deskMaps.length > 0 ? <HomeDesk registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />

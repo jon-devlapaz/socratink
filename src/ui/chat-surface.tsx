@@ -22,7 +22,7 @@ import {
 	watchChatTurnSettled,
 } from './client/conversation.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
-import { mountChatDraft, openQuestionDraft, practiceStart, roomStart } from './client/chat-draft.ts';
+import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { RoomOpening } from './room-opening.tsx';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
@@ -344,6 +344,11 @@ export function mountChatSurface(options: Readonly<{
 			const empty = nothingSaidYet && !room;
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
+			// A blank Home takes back words left in Home's composer when a room was begun from it (chat-draft.ts).
+			if (empty && !input.value) {
+				const kept = takeHomeDraft(options.userId);
+				if (kept) { input.value = kept; input.dispatchEvent(new Event('input', { bubbles: true })); }
+			}
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
 			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? (loaded.question ? 'Answer from memory' : 'Ask for a check')
 				: opening === 'none' ? 'Your message' : 'Your answer')

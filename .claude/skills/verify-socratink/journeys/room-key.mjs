@@ -33,6 +33,8 @@ await journey('room-key', async ({ state, newLearner, record, shot }) => {
 	};
 
 	// Placement on the library map, every answer "I don't know yet": only Base case is started, the rest are met in placement.
+	// A new guest lands on Begin: its "See all" opens the library cards.
+	await tab.getByRole('button', { name: 'See all' }).click();
 	await tab.getByText('How can a function', { exact: false }).first().click();
 	await tab.getByRole('button', { name: 'Find where I stand' }).click();
 	for (let i = 0; i < 3; i += 1) {

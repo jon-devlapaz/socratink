@@ -124,6 +124,28 @@ export function markRoomStart(conversationId: string, start: RoomStart) {
 	}
 }
 
+/** Words left in Home's composer when a room is begun from Home wait for the learner's next Home in this tab: the room
+ * opens in a new conversation, so they would sit under the Home they left, where nothing leads back (Astra, PR 632). */
+const homeDraftKey = (userId: string) => `socratink-home-draft:${userId}`;
+
+export function keepHomeDraft(userId: string, text: string) {
+	try {
+		if (text.trim()) sessionStorage.setItem(homeDraftKey(userId), text);
+	} catch {
+	}
+}
+
+/** The words keepHomeDraft kept, once: taking them clears them. */
+export function takeHomeDraft(userId: string): string | undefined {
+	try {
+		const text = sessionStorage.getItem(homeDraftKey(userId)) ?? undefined;
+		sessionStorage.removeItem(homeDraftKey(userId));
+		return text;
+	} catch {
+		return undefined;
+	}
+}
+
 /** The mark markRoomStart left, if this conversation was begun at a room in this browser. */
 export function roomStart(conversationId: string): RoomStart | undefined {
 	try {

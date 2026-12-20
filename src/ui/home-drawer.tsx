@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { homeScreenEvent } from './discovery.tsx';
 
 /** Home's composer as a desk drawer under the library's cards: shut, only its grab bar and "Or name
  * your own" show at the foot of the page, as the menu's bar shows at the top. A tap or a swipe up
@@ -34,15 +35,19 @@ export function HomeDrawer() {
 		const dock = handle.current?.closest<HTMLElement>('.dock');
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!dock || !input) return;
-		const focused = (event: FocusEvent) => { if (event.target !== handle.current) set(true); };
+		// On Begin the composer, its shelf and "See all" stand in the page: focus there opens no drawer.
+		const focused = (event: FocusEvent) => { if (event.target !== handle.current && !document.body.classList.contains('discovery-begin')) set(true); };
 		const key = (event: KeyboardEvent) => {
-			if (event.key !== 'Escape' || input.value.trim()) return;
+			// On Begin the composer stands open in the page, with no drawer to shut (begin.css).
+			if (event.key !== 'Escape' || input.value.trim() || document.body.classList.contains('discovery-begin')) return;
 			set(false);
 			handle.current?.focus();
 		};
+		const shut = () => setOpen(false);
+		window.addEventListener(homeScreenEvent, shut);
 		dock.addEventListener('focusin', focused);
 		input.addEventListener('keydown', key);
-		return () => { dock.removeEventListener('focusin', focused); input.removeEventListener('keydown', key); document.body.classList.remove('home-drawer-moved'); };
+		return () => { window.removeEventListener(homeScreenEvent, shut); dock.removeEventListener('focusin', focused); input.removeEventListener('keydown', key); document.body.classList.remove('home-drawer-moved'); };
 	}, []);
 
 	const toggle = (next: boolean) => {
