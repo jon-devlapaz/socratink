@@ -551,6 +551,12 @@ test('answer revisions are kept by id and writer: a retry with the same words is
 		assert.deepEqual(await revisions.list([one.conversationId], [writer]), [kept]);
 		assert.deepEqual(await revisions.list([one.conversationId], [other]), [], 'only revisions written by these learner ids');
 		assert.equal(await revisions.count(one.conversationId, '1'), 1);
+		// The limit and the id are settled in one write, so two saves at once can never pass it.
+		const at = (n) => ({ ...one, id: `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`, words: `v${n}` });
+		assert.equal(await revisions.append(at(2), 2), 'added');
+		assert.equal(await revisions.append(at(3), 2), 'full');
+		assert.equal(await revisions.append(at(2), 2), 'same', 'a replay at the limit is still the same revision');
+		assert.equal(await revisions.count(one.conversationId, '1'), 2);
 	} finally {
 		await revisions.close();
 	}
@@ -620,8 +626,14 @@ test('POST :id/journal/revisions keeps a revision under its original answer, exa
 			assert.equal((await revise(practice, { id: fresh(9), submissionId: '1', words: bad })).status, 400, why);
 		}
 		assert.equal((await revise(practice, { id: 'not-a-uuid', submissionId: '1', words })).status, 400);
-		// A bounded number of versions per answer, so the journal's read stays bounded.
-		for (let n = 2; n <= 20; n++) assert.equal((await revise(practice, { id: fresh(100 + n), submissionId: '1', words: `version ${n}` })).status, 201);
+		// A bounded number of versions per answer, so the journal's read stays bounded, even with two saves at once (Astra, PR 631).
+		for (let n = 2; n <= 18; n++) assert.equal((await revise(practice, { id: fresh(100 + n), submissionId: '1', words: `version ${n}` })).status, 201);
+		const same = { id: fresh(119), submissionId: '1', words: 'version 19' };
+		assert.deepEqual((await Promise.all([revise(practice, same), revise(practice, same)])).map((each) => each.status).sort(), [200, 201]);
+		const racing = await Promise.all([revise(practice, { id: fresh(120), submissionId: '1', words: 'version 20' }),
+			revise(practice, { id: fresh(121), submissionId: '1', words: 'version 21' })]);
+		assert.deepEqual(racing.map((each) => each.status).sort(), [201, 409]);
+		assert.equal(await revisions.count(practice, '1'), 20);
 		assert.equal((await revise(practice, { id: fresh(200), submissionId: '1', words: 'one too many' })).status, 409);
 		// While the room's check is due, earlier work stays hidden: no new revision, a replay of a kept one is acknowledged
 		// without its words, and the kept ones wait with the rest.
@@ -660,8 +672,20 @@ test('a revision belongs to the learner who wrote it: after a guest id moves to 
 			body: JSON.stringify({ id, submissionId: '1', words: 'A wrote this' }) })).status, 201);
 		assert.equal((await revisions.get(id)).writer, a, 'kept under the signed-in writer, not the guest id that owns the chat');
 		assert.deepEqual((await revisionsShown()).map((each) => each.words), ['A wrote this']);
+		// A guest's own save, retried word for word after they sign in: the same revision, kept under the guest id.
+		const asGuest = '55555555-5555-4555-8555-555555555555';
+		const post = (body) => app.request(`/${encodeURIComponent(practice)}/journal/revisions`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ submissionId: '1', ...body }) });
+		people = [guest];
+		assert.equal((await post({ id: asGuest, words: 'Guest wrote this' })).status, 201);
+		people = [a, guest];
+		const retried = await post({ id: asGuest, words: 'Guest wrote this' });
+		assert.equal(retried.status, 200, 'an exact retry after sign-in is the same revision, not a conflict');
+		assert.deepEqual(await retried.json(), { revision: { id: asGuest } });
+		assert.equal((await revisions.get(asGuest)).writer, guest, 'the stored writer stays');
 		people = [b, guest];
-		assert.equal(await revisionsShown(), undefined, 'B took over the guest id, not A\'s revision');
+		assert.equal((await post({ id, words: 'A wrote this' })).status, 409, 'A\'s revision id is never B\'s, word for word or not');
+		assert.deepEqual((await revisionsShown()).map((each) => each.words), ['Guest wrote this'], 'B took over the guest id and its words, not A\'s revision');
 	} finally {
 		await store.close();
 		await revisions.close();

@@ -17,8 +17,10 @@ type Revision = { id: string; conversationId: string; submissionId: string; word
 type NewRevision = { id: string; writer: string; conversationId: string; submissionId: string; words: string; at?: Date };
 
 export interface RevisionStore {
-	/** `same`: this id already holds these words for this answer and writer. `conflict`: it holds something else. */
-	append(revision: NewRevision): Promise<'added' | 'same' | 'conflict'>;
+	/** `same`: this id already holds these words for this answer and writer. `conflict`: it holds something else. `full`:
+	 * the answer already has `limit` revisions. The limit and the id are settled in one write per answer, so saves at the
+	 * same time can never pass it (Astra re-audit of PR 631). */
+	append(revision: NewRevision, limit?: number): Promise<'added' | 'same' | 'conflict' | 'full'>;
 	get(id: string): Promise<Revision | undefined>;
 	/** How many revisions one answer has. */
 	count(conversationId: string, submissionId: string): Promise<number>;
@@ -33,12 +35,18 @@ const CREATE_SQL = [`CREATE TABLE IF NOT EXISTS socratink_answer_revisions (
 	conversation_id TEXT NOT NULL,
 	submission_id TEXT NOT NULL,
 	words TEXT NOT NULL,
-	created_at TEXT NOT NULL
-)`, `CREATE INDEX IF NOT EXISTS socratink_answer_revisions_answer ON socratink_answer_revisions (conversation_id, submission_id)`];
+	created_at TEXT NOT NULL,
+	slot INTEGER NOT NULL,
+	UNIQUE (conversation_id, submission_id, slot)
+)`];
 type P = (n: number) => string;
 const columns = 'id, writer_user_id, conversation_id, submission_id, words, created_at';
-const insertSql = (p: P) => `INSERT INTO socratink_answer_revisions (${columns})
-	VALUES (${p(1)}, ${p(2)}, ${p(3)}, ${p(4)}, ${p(5)}, ${p(6)}) ON CONFLICT (id) DO NOTHING RETURNING id`;
+// Each revision of an answer takes the next numbered slot, unique per answer, and only while a slot under the limit is
+// free. Two saves at once that pick the same slot: one is kept, the other conflicts and is settled by its id.
+const insertSql = (p: P, cast: (sql: string, type: string) => string) => `INSERT INTO socratink_answer_revisions (${columns}, slot)
+	SELECT ${cast(p(1), 'text')}, ${cast(p(2), 'text')}, ${cast(p(3), 'text')}, ${cast(p(4), 'text')}, ${cast(p(5), 'text')}, ${cast(p(6), 'text')}, COUNT(*) + 1
+	FROM socratink_answer_revisions WHERE conversation_id = ${p(3)} AND submission_id = ${p(4)}
+	HAVING COUNT(*) < ${cast(p(7), 'integer')} ON CONFLICT DO NOTHING RETURNING id`;
 const byIdSql = (p: P) => `SELECT ${columns} FROM socratink_answer_revisions WHERE id = ${p(1)}`;
 const countSql = (p: P) => `SELECT COUNT(*) AS n FROM socratink_answer_revisions WHERE conversation_id = ${p(1)} AND submission_id = ${p(2)}`;
 const listSql = (conversations: string, writers: string) => `SELECT ${columns}
@@ -56,22 +64,32 @@ export function sameRevision(kept: Revision, wanted: Omit<NewRevision, 'at'>): b
 		&& kept.words === wanted.words;
 }
 
-function outcome(added: boolean, existing: object | undefined, wanted: NewRevision): 'added' | 'same' | 'conflict' {
-	if (added) return 'added';
-	return existing && sameRevision(revision(existing), wanted) ? 'same' : 'conflict';
+const unlimited = 1_000_000;
+const tries = 3;
+
+/** Settle one save: added, or else what the id now holds, or else whether the answer is full. A slot taken by another
+ * save at the same moment, with room left, is tried again. */
+async function settle(insert: () => Promise<boolean>, byId: () => Promise<object | undefined>, count: () => Promise<number>,
+	wanted: NewRevision, limit: number): Promise<'added' | 'same' | 'conflict' | 'full'> {
+	for (let attempt = 1; ; attempt += 1) {
+		if (await insert()) return 'added';
+		const existing = await byId();
+		if (existing) return sameRevision(revision(existing), wanted) ? 'same' : 'conflict';
+		if (await count() >= limit || attempt >= tries) return 'full';
+	}
 }
 
-const values = (wanted: NewRevision) => [wanted.id, wanted.writer, wanted.conversationId, wanted.submissionId, wanted.words,
-	(wanted.at ?? new Date()).toISOString()];
+const values = (wanted: NewRevision, limit: number) => [wanted.id, wanted.writer, wanted.conversationId, wanted.submissionId, wanted.words,
+	(wanted.at ?? new Date()).toISOString(), limit];
 
 function createPostgresRevisionStore(client: AuthPgClient): RevisionStore {
 	const ensure = setupOnce(async () => { for (const sql of CREATE_SQL) await client.query(sql); });
 	const p: P = (n) => `$${n}`;
 	return {
-		async append(wanted) {
+		async append(wanted, limit = unlimited) {
 			await ensure();
-			const added = (await client.query(insertSql(p), values(wanted))).rows.length === 1;
-			return outcome(added, added ? undefined : (await client.query(byIdSql(p), [wanted.id])).rows[0], wanted);
+			return settle(async () => (await client.query(insertSql(p, (sql, type) => `${sql}::${type}`), values(wanted, limit))).rows.length === 1,
+				async () => (await client.query(byIdSql(p), [wanted.id])).rows[0], () => this.count(wanted.conversationId, wanted.submissionId), wanted, limit);
 		},
 		async get(id) {
 			await ensure();
@@ -99,9 +117,9 @@ export function createSqliteRevisionStore(filename: string): RevisionStore {
 	for (const sql of CREATE_SQL) database.exec(sql);
 	const p: P = (n) => `?${n}`;
 	return {
-		async append(wanted) {
-			const added = database.prepare(insertSql(p)).all(...values(wanted)).length === 1;
-			return outcome(added, added ? undefined : database.prepare(byIdSql(p)).get(wanted.id), wanted);
+		async append(wanted, limit = unlimited) {
+			return settle(async () => database.prepare(insertSql(p, (sql) => sql)).all(...values(wanted, limit)).length === 1,
+				async () => database.prepare(byIdSql(p)).get(wanted.id), () => this.count(wanted.conversationId, wanted.submissionId), wanted, limit);
 		},
 		async get(id) {
 			const row = database.prepare(byIdSql(p)).get(id);

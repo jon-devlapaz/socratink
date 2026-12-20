@@ -104,18 +104,18 @@ export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, e
 		if (!scope || !card) return c.json({ error: { type: 'not_found', message: 'There is no answer of yours to revise here.' } }, 404);
 		// The session's learner wrote it. A chat with no session behind it (tests) has only its owner.
 		const wanted = { id: body.id, writer: people[0] ?? scope.owner, conversationId: id, submissionId: body.submissionId, words };
+		// A receipt lost and the same revision sent again, perhaps after signing in: settled by its id, before anything else,
+		// when one of this learner's ids wrote it. The stored writer stays as it was.
 		const earlier = await revisions.get(body.id);
-		if (earlier) return sameRevision(earlier, wanted) ? c.json({ revision: { id: body.id } }, 200)
-			: c.json({ error: { type: 'conflict', message: 'That revision is already kept with other words.' } }, 409);
+		if (earlier) return scope.owners.includes(earlier.writer) && sameRevision(earlier, { ...wanted, writer: earlier.writer })
+			? c.json({ revision: { id: body.id } }, 200) : c.json({ error: { type: 'conflict', message: 'That revision is already kept with other words.' } }, 409);
 		const nextCheck = mapView(scope.map, scope.checks).rooms.find((room) => room.id === card.room.id)?.nextCheckAt;
 		if (nextCheck !== undefined && Date.parse(nextCheck) <= now()) {
 			return c.json({ error: { type: 'due', message: 'Try this room from memory first. You can revise after.' } }, 409);
 		}
-		if (await revisions.count(id, body.submissionId) >= revisionsPerAnswer) {
-			return c.json({ error: { type: 'limit', message: `This answer already has ${revisionsPerAnswer} revisions.` } }, 409);
-		}
 		const at = new Date(now());
-		const kept = await revisions.append({ ...wanted, at });
+		const kept = await revisions.append({ ...wanted, at }, revisionsPerAnswer);
+		if (kept === 'full') return c.json({ error: { type: 'limit', message: `This answer already has ${revisionsPerAnswer} revisions.` } }, 409);
 		if (kept === 'conflict') return c.json({ error: { type: 'conflict', message: 'That revision is already kept with other words.' } }, 409);
 		return c.json({ revision: { id: body.id, ...(kept === 'added' ? { at: at.toISOString() } : {}) } }, kept === 'added' ? 201 : 200);
 	});
