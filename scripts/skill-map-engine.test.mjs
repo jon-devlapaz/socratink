@@ -303,7 +303,7 @@ test('an answer left ungraded in a room is graded when the next turn ends, each 
 });
 
 /** A curated room whose later check is due, opened in the app: the screen shows the held-back written question. */
-async function dueRoom(judge, run, wrap = (store) => store) {
+async function dueRoom(judge, run, wrap = (store) => store, extra = {}) {
 	return fixture(judge, async ({ options, requests, settle }) => {
 		const { Hono } = await import('hono');
 		const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
@@ -312,7 +312,7 @@ async function dueRoom(judge, run, wrap = (store) => store) {
 		const home = curatedHomeId(owners[0], 'recursion');
 		const store = createSqliteSkillMapStore(':memory:');
 		const app = new Hono();
-		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: wrap(store) });
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: wrap(store), ...extra });
 		try {
 			let now = new Date(Date.now() - 48 * 3_600_000);
 			mountPlacementRoute(app, { store, snapshot: engine.snapshot, now: () => now, modelFor: async () => ({}) });
@@ -335,7 +335,7 @@ async function dueRoom(judge, run, wrap = (store) => store) {
 				return response;
 			};
 			const graded = async () => (await store.checks(id, owners)).filter((check) => check.kind !== 'placement');
-			await run({ engine, store, app, home, requests, opening, say, graded, post });
+			await run({ engine, store, app, home, requests, opening, say, graded, post, settle });
 		} finally { await engine.close(); await store.close(); }
 	});
 }
@@ -372,6 +372,30 @@ test('a later check: a hint keeps the shown question open, the answer after it i
 		assert.equal(requests.judge, 1, 'a message after the test is practice: it is not graded');
 		assert.equal((await graded()).length, 1);
 	});
+});
+
+test('a hint is help for the next check in a fresh chat even when the grade\'s learner lookup fails', async () => {
+	// Astra re-audit of PR 627: help was noted behind the lookup, so a failed lookup lost it and the fresh chat's answer counted as the learner's own.
+	const { createSqliteRoomLabStore } = await import('../src/server/room-lab-store.ts');
+	const roomLab = createSqliteRoomLabStore(':memory:');
+	let lookups = 0;
+	const learnerIds = async (owner) => { lookups += 1; if (lookups === 2) throw new Error('auth down'); return [owner]; };
+	try {
+		await dueRoom(() => generous, async ({ engine, store, home, say, post, settle }) => {
+			await say('Can I get a hint?');
+			assert.equal(lookups, 2, 'the send looked the learner up, and the lookup for its grade failed');
+			assert.ok((await roomLab.read(owners[0], 'recursion', 'base-case')).record.taughtAt, 'the hint is noted for the room');
+			const fresh = `${owners[0]}:fresh`;
+			await store.linkMap(fresh, home, 'base-case');
+			const response = await post(fresh, { kind: 'user', body: 'It stops when it reaches the base case, where the function answers without calling itself.' });
+			assert.equal(response.status, 202);
+			const { submissionId } = await response.json();
+			for (let attempt = 0; attempt < 500 && !(await engine.snapshot(fresh)).submissions.find((entry) => entry.id === submissionId)?.outcome; attempt++) await delay(20);
+			for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+			const [check] = (await store.checks(fresh, owners)).filter((entry) => entry.kind !== 'placement');
+			assert.deepEqual([check?.seenHelp, check?.aided, check?.unprompted], [true, true, false], 'never counted as the learner\'s own work');
+		}, undefined, { roomLab, learnerIds });
+	} finally { await roomLab.close(); }
 });
 
 test('a later check answered straight away is one attempt: what the learner writes next is not graded', async () => {

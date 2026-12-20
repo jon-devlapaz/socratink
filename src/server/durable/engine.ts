@@ -156,8 +156,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	 * fails is made once more. In a room, the answer before this one is graded first when it has no grade yet,
 	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean) {
-		// One learner for the whole grade, catch-up included, resolved once.
-		const learnerStore = storeForConversation(base, id, options.learnerIds);
+		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
+		let learnerStore: Promise<SkillMapStore> | undefined;
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		const one = async (target: string, at: number, catchUp: boolean) => {
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
@@ -171,13 +171,15 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
 			const config = await options.resolveModel(id);
-			const store = await learnerStore;
+			const store = await (learnerStore ??= storeForConversation(base, id, options.learnerIds));
 			const attempt = () => judgeSubmission({ store, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
 				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
-		const noted = learnerStore.then((store) => noteRoomHelp({ store, roomLab: options.roomLab, conversationId: id, snapshot, submissionId })).catch(() => {});
+		// It reads only this conversation's own link and map, so it never waits on the learner lookup: a failed lookup must
+		// not lose help the learner saw, or their next answer in a fresh chat would count as their own (Astra re-audit of PR 627).
+		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).catch(() => {});
 		const earlier = snapshot.submissions[turn - 1];
 		const judging = !grades ? noted : noted.then(() => earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : undefined).then(() => one(submissionId, turn, false))
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
