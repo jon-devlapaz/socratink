@@ -11,6 +11,7 @@ import { mountGauntletRoute } from './server/gauntlet-route.ts';
 import { mountRoomLabRoute } from './server/room-lab-route.ts';
 import { createRoomLabStore } from './server/room-lab-store.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
+import { createRevisionStore } from './server/revision-store.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
 import { mountLibraryRoute, mountPlacementRoute } from './server/placement-route.ts';
@@ -31,6 +32,8 @@ const learnerIds = learnerIdsFrom({ findAliases: (user) => getAuthDb().findAlias
 // Every model call and judging outcome goes to socratink_events (trace-store.ts), so each learner's session can be read back whole.
 const trace = getTraceStore();
 const roomLab = createRoomLabStore(target);
+// A learner's revisions of their answers: kept beside the originals, read by the journal only, never graded (revision-store.ts).
+const revisions = createRevisionStore(target);
 const standIn = process.env.VERCEL_ENV !== 'production';
 const engine = await openEngine({ target, roomLab: standIn ? undefined : roomLab, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, trace });
 const chat = new Hono();
@@ -45,7 +48,7 @@ async function sessionPeople(context: Context): Promise<string[]> {
 	return session ? [session.userId, ...await getAuthDb().findAliases(session.userId)] : [];
 }
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine, sessionPeople);
-mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople);
+mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople, revisions);
 mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };

@@ -189,6 +189,11 @@ test(`past the limit, only answers to an open card are admitted, for ${guestCard
 		assert.deepEqual(await ceiling.json(), { error: guestTurnLimitError });
 		assert.equal(received.includes('typed past the limit'), false);
 		assert.equal(received.length, guestTurnLimit + 1 + guestCardGrace);
+		// A revision of an answer sends no tutor turn: past the ceiling it still goes through, and it counts nothing (Astra, PR 631).
+		const revision = await app.request(`${path}/journal/revisions`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+			body: JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', submissionId: '1', words: 'revised' }) });
+		assert.equal(revision.status, 202);
+		assert.equal(revision.headers.get(guestTurnsHeader), null, 'the guest allowance is untouched');
 	});
 });
 

@@ -57,6 +57,8 @@ export function guestTurnGateMiddleware(options: {
 }): MiddlewareHandler {
 	return async (context, next) => {
 		if (context.req.method !== 'POST') return next();
+		// A revision of an answer sends no tutor turn (journal-route.ts): it is never a guest turn and never refused as one.
+		if (context.req.path.endsWith('/journal/revisions')) return next();
 
 		const session = await readSession(context, options.secret, options.authDb);
 		if (!session || session.kind === 'registered') return next();

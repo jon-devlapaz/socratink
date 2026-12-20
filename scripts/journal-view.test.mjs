@@ -415,11 +415,11 @@ test('GET :id/journal gives a practice answer its card: the question as asked, t
 		const byWords = Object.fromEntries(journal.other.map((entry) => [entry.words, entry]));
 		const baseCase = { id: 'base-case', title: 'Base case' };
 		assert.deepEqual(byWords['It prints 3 2 1'].card, { question: countdown.question, room: baseCase,
-			feedback: 'Close: it prints 3 2 1 and then stops, because n reaches 0.', practice: true },
+			feedback: 'Close: it prints 3 2 1 and then stops, because n reaches 0.', practice: true, source: { conversationId: practice, submissionId: '1' } },
 			'the question from the step, the room of the visit, the reply without the next question Socratink put under it');
 		assert.equal(byWords['Can I get a hint?'], undefined, 'a hint request is not the learner\'s words, as before');
 		assert.equal(body.includes('Look for the line'), false, 'the hint\'s reply is no card\'s feedback');
-		assert.deepEqual(byWords['The if n == 0 line'].card, { question: next.question, room: baseCase, practice: true, helpShown: true },
+		assert.deepEqual(byWords['The if n == 0 line'].card, { question: next.question, room: baseCase, practice: true, helpShown: true, source: { conversationId: practice, submissionId: '3' } },
 			'a failed reply gives no feedback, the answer stays, and the hint the learner saw on this question shows, apart from the visit\'s mode');
 		assert.equal(byWords['Teach me recursion'].card, undefined);
 		assert.equal(body.includes('PRIVATE KEY'), false, 'key ideas are never sent');
@@ -532,4 +532,162 @@ test('answer cards: help shown is the words a learner saw, finished or stopped, 
 	const cards = answerCards(state, answerRooms(state, 'base-case'), false);
 	assert.deepEqual([...cards].map(([id, card]) => [id, card.helpShown ?? false, card.feedback ?? null]), [
 		['2', false, 'Fine.'], ['4', true, 'Yes.'], ['5', false, null], ['6', true, 'Right.'], ['8', false, 'Right.']]);
+});
+
+test('answer revisions are kept by id and writer: a retry with the same words is the same revision, anything else under that id is refused (Alpha 1)', async () => {
+	const { createSqliteRevisionStore } = await import('../src/server/revision-store.ts');
+	const revisions = createSqliteRevisionStore(':memory:');
+	const writer = 'guest_88888888-8888-4888-8888-888888888888';
+	const other = 'guest_99999999-9999-4999-8999-999999999999';
+	const one = { id: '11111111-1111-4111-8111-111111111111', writer, conversationId: `${writer}:practice`, submissionId: '1', words: '  if n == 0:\n      return\n' };
+	try {
+		assert.equal(await revisions.get(one.id), undefined);
+		assert.equal(await revisions.append({ ...one, at: new Date(start) }), 'added');
+		assert.equal(await revisions.append({ ...one, at: new Date(start + hour) }), 'same', 'a lost receipt retried by id adds nothing');
+		assert.equal(await revisions.append({ ...one, words: one.words.trim() }), 'conflict', 'the exact words, spaces and all');
+		assert.equal(await revisions.append({ ...one, writer: other }), 'conflict');
+		const kept = { id: one.id, conversationId: one.conversationId, submissionId: '1', words: one.words, writer, at: new Date(start).toISOString() };
+		assert.deepEqual(await revisions.get(one.id), kept);
+		assert.deepEqual(await revisions.list([one.conversationId], [writer]), [kept]);
+		assert.deepEqual(await revisions.list([one.conversationId], [other]), [], 'only revisions written by these learner ids');
+		assert.equal(await revisions.count(one.conversationId, '1'), 1);
+		// The limit and the id are settled in one write, so two saves at once can never pass it.
+		const at = (n) => ({ ...one, id: `${String(n).padStart(8, '0')}-1111-4111-8111-111111111111`, words: `v${n}` });
+		assert.equal(await revisions.append(at(2), 2), 'added');
+		assert.equal(await revisions.append(at(3), 2), 'full');
+		assert.equal(await revisions.append(at(2), 2), 'same', 'a replay at the limit is still the same revision');
+		assert.equal(await revisions.count(one.conversationId, '1'), 2);
+	} finally {
+		await revisions.close();
+	}
+});
+
+/** A home and a practice visit whose countdown answer has a card, and the other kinds of turn a revision must refuse. */
+function revisionFixture(owner) {
+	const home = `${owner}:home`;
+	const practice = `${owner}:practice`;
+	const countdown = { question: 'What must countdown check first?', keyIdeas: ['PRIVATE KEY'] };
+	const opening = { kind: 'room-start', roomTitle: 'Base case', canDo: 'Name when a recursion stops', move: 'ask', practice: true, placed: [], ...countdown };
+	const answer = (id, text, outcome, reply) => ({ submission: { id, text, ...(outcome ? { outcome } : {}), step: opening },
+		messages: [{ role: 'user', submissionId: id, text }, ...(reply ? [{ role: 'assistant', submissionId: id, text: reply }] : [])] });
+	// 1 answered; 2 failed, then 3 retried the same words (2 is superseded); 4 stopped; 5 still waiting.
+	const turns = [answer('1', 'It prints numbers', 'completed', 'Close. What stops it?'), answer('2', 'n hits zero', 'failed'),
+		answer('3', 'n hits zero', 'completed', 'Yes.'), answer('4', 'It stops', 'aborted', 'Partly'), answer('5', 'Still sending')];
+	const logs = {
+		[home]: { revision: 1, submissions: [{ id: '1', text: 'Teach me recursion', outcome: 'completed' }],
+			messages: [{ role: 'user', submissionId: '1', text: 'Teach me recursion' }, { role: 'assistant', submissionId: '1', text: 'Here is your map.' }] },
+		[practice]: { revision: 5, submissions: turns.map((each) => each.submission), messages: turns.flatMap((each) => each.messages) },
+	};
+	return { home, practice, countdown, logs };
+}
+
+test('POST :id/journal/revisions keeps a revision under its original answer, exactly as written, with no tutor turn, grade, check or schedule change (Alpha 1)', async () => {
+	const { createSqliteRevisionStore } = await import('../src/server/revision-store.ts');
+	const owner = 'guest_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+	const { home, practice, countdown, logs } = revisionFixture(owner);
+	let sent = 0;
+	const engine = { snapshot: async (id) => logs[id] ?? { revision: 0, submissions: [], messages: [] }, submit: async () => { sent += 1; } };
+	const store = createSqliteSkillMapStore(':memory:');
+	const revisions = createSqliteRevisionStore(':memory:');
+	let now = start + hour;
+	const app = new Hono();
+	mountJournalRoute(app, store, engine, () => now, async () => [owner], revisions);
+	const revise = (conversation, body) => app.request(`/${encodeURIComponent(conversation)}/journal/revisions`, { method: 'POST',
+		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+	const journalBody = async () => (await app.request(`/${encodeURIComponent(home)}/journal`)).text();
+	const id = '22222222-2222-4222-8222-222222222222';
+	const words = '  It must check n == 0 first,\n    or it never stops.\n';
+	const fresh = (n) => `${String(n).padStart(8, '0')}-3333-4333-8333-333333333333`;
+	try {
+		await store.saveMap(home, map);
+		await store.linkMap(practice, home, 'base-case', new Date(start), 'practice');
+		await store.recordCheck(home, checksFor([{ submission: '9', result: 'wrong', hours: 0 }])[0]);
+		const checksBefore = await store.mapChecks(home, [owner]);
+		const saved = await revise(practice, { id, submissionId: '1', words });
+		assert.equal(saved.status, 201);
+		assert.deepEqual(await saved.json(), { revision: { id, at: new Date(now).toISOString() } });
+		assert.equal((await revise(practice, { id, submissionId: '1', words })).status, 200, 'the same revision again, by id: nothing new');
+		assert.equal((await revise(practice, { id, submissionId: '1', words: words.trim() })).status, 409, 'other words under that id');
+		const { journal } = JSON.parse(await journalBody());
+		const entry = journal.other.find((each) => each.words === 'It prints numbers');
+		assert.deepEqual(entry.card.revisions, [{ id, words, at: new Date(start + hour).toISOString() }], 'kept exactly, the original stays, the revision sits under it');
+		assert.deepEqual(entry.card.source, { conversationId: practice, submissionId: '1' }, 'the card says where a revision goes');
+		assert.equal(entry.card.question, countdown.question);
+		assert.equal(sent, 0, 'no tutor turn');
+		assert.deepEqual(await store.mapChecks(home, [owner]), checksBefore, 'no grade, check or schedule change');
+		assert.deepEqual(await engine.snapshot(practice), logs[practice], 'the conversation is unchanged');
+		// Only a finished answer the journal shows can be revised: never a failed, superseded, stopped or waiting one, a typed request or nothing.
+		for (const [submissionId, why] of [['2', 'failed and superseded by its retry'], ['4', 'stopped'], ['5', 'still waiting'], ['7', 'no such turn']]) {
+			assert.equal((await revise(practice, { id: fresh(submissionId), submissionId, words })).status, 404, why);
+		}
+		assert.equal((await revise(home, { id: fresh(8), submissionId: '1', words })).status, 404, 'a typed request is no answer');
+		assert.equal((await revise(practice, { id: fresh(3), submissionId: '3', words: 'The retry can be revised' })).status, 201);
+		for (const [bad, why] of [['   ', 'blank'], ['x'.repeat(4001), 'too long'], ['a\u0000b', 'a character the store cannot keep']]) {
+			assert.equal((await revise(practice, { id: fresh(9), submissionId: '1', words: bad })).status, 400, why);
+		}
+		assert.equal((await revise(practice, { id: 'not-a-uuid', submissionId: '1', words })).status, 400);
+		// A bounded number of versions per answer, so the journal's read stays bounded, even with two saves at once (Astra, PR 631).
+		for (let n = 2; n <= 18; n++) assert.equal((await revise(practice, { id: fresh(100 + n), submissionId: '1', words: `version ${n}` })).status, 201);
+		const same = { id: fresh(119), submissionId: '1', words: 'version 19' };
+		assert.deepEqual((await Promise.all([revise(practice, same), revise(practice, same)])).map((each) => each.status).sort(), [200, 201]);
+		const racing = await Promise.all([revise(practice, { id: fresh(120), submissionId: '1', words: 'version 20' }),
+			revise(practice, { id: fresh(121), submissionId: '1', words: 'version 21' })]);
+		assert.deepEqual(racing.map((each) => each.status).sort(), [201, 409]);
+		assert.equal(await revisions.count(practice, '1'), 20);
+		assert.equal((await revise(practice, { id: fresh(200), submissionId: '1', words: 'one too many' })).status, 409);
+		// While the room's check is due, earlier work stays hidden: no new revision, a replay of a kept one is acknowledged
+		// without its words, and the kept ones wait with the rest.
+		now = start + 400 * 24 * hour;
+		assert.equal((await revise(practice, { id: fresh(300), submissionId: '1', words: 'During the check' })).status, 409);
+		const replay = await revise(practice, { id, submissionId: '1', words });
+		assert.equal(replay.status, 200);
+		assert.deepEqual(await replay.json(), { revision: { id } });
+		const held = await journalBody();
+		assert.equal(held.includes('It must check'), false, 'a due room holds back its revisions too');
+	} finally {
+		await store.close();
+		await revisions.close();
+	}
+});
+
+test('a revision belongs to the learner who wrote it: after a guest id moves to another account, the new owner never sees it (Astra, PR 631)', async () => {
+	const { createSqliteRevisionStore } = await import('../src/server/revision-store.ts');
+	const guest = 'guest_cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+	const a = 'user_dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+	const b = 'user_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+	const { home, practice, logs } = revisionFixture(guest);
+	const engine = { snapshot: async (id) => logs[id] ?? { revision: 0, submissions: [], messages: [] } };
+	const store = createSqliteSkillMapStore(':memory:');
+	const revisions = createSqliteRevisionStore(':memory:');
+	let people = [a, guest];
+	const app = new Hono();
+	mountJournalRoute(app, store, engine, () => start + hour, async () => people, revisions);
+	const revisionsShown = async () => JSON.parse(await (await app.request(`/${encodeURIComponent(practice)}/journal`)).text())
+		.journal.other.find((each) => each.words === 'It prints numbers').card.revisions;
+	try {
+		await store.saveMap(home, map);
+		await store.linkMap(practice, home, 'base-case', new Date(start), 'practice');
+		const id = '44444444-4444-4444-8444-444444444444';
+		assert.equal((await app.request(`/${encodeURIComponent(practice)}/journal/revisions`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ id, submissionId: '1', words: 'A wrote this' }) })).status, 201);
+		assert.equal((await revisions.get(id)).writer, a, 'kept under the signed-in writer, not the guest id that owns the chat');
+		assert.deepEqual((await revisionsShown()).map((each) => each.words), ['A wrote this']);
+		// A guest's own save, retried word for word after they sign in: the same revision, kept under the guest id.
+		const asGuest = '55555555-5555-4555-8555-555555555555';
+		const post = (body) => app.request(`/${encodeURIComponent(practice)}/journal/revisions`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ submissionId: '1', ...body }) });
+		people = [guest];
+		assert.equal((await post({ id: asGuest, words: 'Guest wrote this' })).status, 201);
+		people = [a, guest];
+		const retried = await post({ id: asGuest, words: 'Guest wrote this' });
+		assert.equal(retried.status, 200, 'an exact retry after sign-in is the same revision, not a conflict');
+		assert.deepEqual(await retried.json(), { revision: { id: asGuest } });
+		assert.equal((await revisions.get(asGuest)).writer, guest, 'the stored writer stays');
+		people = [b, guest];
+		assert.equal((await post({ id, words: 'A wrote this' })).status, 409, 'A\'s revision id is never B\'s, word for word or not');
+		assert.deepEqual((await revisionsShown()).map((each) => each.words), ['Guest wrote this'], 'B took over the guest id and its words, not A\'s revision');
+	} finally {
+		await store.close();
+		await revisions.close();
+	}
 });

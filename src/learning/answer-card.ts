@@ -9,7 +9,11 @@ import { noAttempt, showsConsentCard, typedRoom, writtenDue, writtenEnding, type
  * even from a reply that Cancel stopped or that failed after it showed them. Apart from `practice`: a practice answer can be
  * unaided, and a study answer helped. A request alone is not help shown, and neither is a reply kept behind a See it card,
  * nor one whose only words are the question again or the fixed later-check line code puts under it (Astra, PR 630). */
-export type AnswerCard = { question: string; room: { id: string; title: string }; feedback?: string; practice?: true; helpShown?: true };
+export type AnswerCard = { question: string; room: { id: string; title: string }; feedback?: string; practice?: true; helpShown?: true;
+	/** The learner's own later versions of this answer, oldest first (revision-store.ts). The original stays as it was. */
+	revisions?: { id: string; words: string; at: string }[];
+	/** The original a revision goes to: its conversation and that conversation's own submission id (the journal route sets it). */
+	source?: { conversationId: string; submissionId: string } };
 
 type Sent = { id: string; text?: string; outcome?: string; step?: Step };
 type Said = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]> };
