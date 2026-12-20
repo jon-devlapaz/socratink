@@ -68,11 +68,25 @@ Can they distinguish those from a later attempt without help, or tell that
 there isn’t one yet? Record a voluntary return separately from a scheduled
 follow-up. Neither a first impression nor a single return proves lasting use.
 
+## Three separate tests of [ownership](PRODUCT.md#own-your-learning)
+
+- **Direction, on arrival:** Can the learner decline our example and pursue
+  their own idea without starting over? Ask where they want to go next.
+- **Record, on return:** Can they find their original explanation and revision?
+  Ask what they would need to take with them if they left Socratink. Record the
+  gap between what they expect and what they can actually recover.
+- **Knowledge, days later:** With the card and suggested connections out of
+  view, try a different problem without naming the method. Ask why the idea
+  applies. Compare the reasoning only after the independent attempt is over.
+
+Report these separately. A growing collection, a suggested connection and a
+voluntary return are not evidence that someone can apply an idea unaided.
+
 ## Order of work
 
 Keep and reopen first, then revise. Prove the card before expanding the stack
 across a subject. The library is the long-term home for a learner’s subjects;
 the desk is where they resume today. The map connects ideas, the journal shows
 how writing changed and the tutor helps throughout. These are roles, not a
-screen count or a navigation plan. Defer broad navigation changes, imports,
-exports and celebrations until the first journey works.
+screen count or a navigation plan. Defer broad navigation changes, a cross-subject graph,
+imports, exports and celebrations until the first journey works.

@@ -37,6 +37,12 @@ ago. Can you still tell which words were yours, which help you received and
 why you changed your mind? Make the record readable without replaying a chat.
 Never imply that work will outlive the storage or account that holds it.
 
+**Let organisation follow curiosity.** Start from the idea, whether it came
+from a book, a lecture or a conversation. Don’t ask people to set up folders
+or classify a source before writing. When the tutor suggests a connection,
+let the learner explain it, question it or pass. A line on a graph cannot
+show whether the learner understands why two ideas belong together.
+
 ## How to use this north star
 
 Start with a moment in a learner’s day. What are they trying to do? How should

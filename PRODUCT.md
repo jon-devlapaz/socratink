@@ -21,6 +21,15 @@ The [alpha mission](ALPHA.md) starts with one study card worth keeping. Preserve
 the question, the learner’s words and their revisions together. Saving a card
 records work. Only the learner’s answers can demonstrate understanding.
 
+## Own your learning
+
+- **Knowledge:** I can put the card away and explain the idea in a new situation.
+- **Record:** I can find my original words, see what changed and ultimately take
+  my work with me independently of Socratink. Reopening a card is the first
+  proof of recovery, not a promise of portability.
+- **Direction:** I choose the subject, depth and next question. The tutor can
+  recommend a path. I can decline it without losing my place.
+
 ## Positioning
 Use Socratink when you need to find out what you can still explain after the tutor is gone. The difference we aim for is a later independent attempt, not a better-sounding answer today.
 
