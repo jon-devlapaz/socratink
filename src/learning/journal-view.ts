@@ -1,3 +1,4 @@
+import type { AnswerCard } from './answer-card.ts';
 import { helpedFor } from './help.ts';
 import { helpInForce, latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
 import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
@@ -12,7 +13,9 @@ import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
  * linked practice conversation carry the same `${conversationId}/` prefix `mapChecks` gives their checks. */
 export type LearnerWords = { submissionId: string; words: string; question?: string;
 	/** The room a linked visit was opened at. A due room holds back these words too, though no check placed them there. */
-	roomId?: string };
+	roomId?: string;
+	/** The written question these words answered and the feedback the learner saw, from the stored conversation (answer-card.ts). */
+	card?: AnswerCard };
 
 type JournalNote = {
 	mark: Mark;
@@ -22,7 +25,7 @@ type JournalNote = {
 	fixedAt?: string;
 };
 
-type JournalEntry = { submissionId: string; words: string; question?: string; at?: string; note?: JournalNote };
+type JournalEntry = { submissionId: string; words: string; question?: string; card?: AnswerCard; at?: string; note?: JournalNote };
 
 type JournalRoom = {
 	id: string;

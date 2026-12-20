@@ -305,3 +305,95 @@ test('a room on the map shows the learner\'s latest words, or then and now, and 
 	assert.deepEqual(roomWords(journal(checksFor([{ result: 'correct' }]), said(1), start + 25 * hour), 'base-case'), { kind: 'due' },
 		'a due room hides its words, so the learner tries from memory first');
 });
+
+test('GET :id/journal gives a practice answer its card: the question as asked, the words, and only the feedback the learner saw (Alpha 1)', async () => {
+	// The Recursion countdown in practice: a practice visit opens on the missed question, the answer stores no check, so it sits in `other`.
+	const owner = 'guest_33333333-3333-4333-8333-333333333333';
+	const home = `${owner}:home`;
+	const practice = `${owner}:practice`;
+	const countdown = { question: 'What does countdown(3) print, and why does it stop?', keyIdeas: ['PRIVATE KEY prints 3 2 1 then stops at 0'] };
+	const next = { question: 'Which line is the base case?', keyIdeas: ['PRIVATE KEY the if n == 0 line'] };
+	const opening = { kind: 'room-start', roomTitle: 'Base case', canDo: 'Name when a recursion stops', move: 'ask', practice: true, placed: [], ...countdown, next };
+	const helpStep = { kind: 'room-help', roomTitle: 'Base case', open: next };
+	const logs = {
+		[home]: { revision: 1, submissions: [{ id: '1', text: 'Teach me recursion', outcome: 'completed' }],
+			messages: [{ role: 'user', submissionId: '1', text: 'Teach me recursion' }, { role: 'assistant', submissionId: '1', text: 'Here is your map.' }] },
+		[practice]: { revision: 3, submissions: [
+			{ id: '1', text: 'It prints 3 2 1', outcome: 'completed', step: opening },
+			{ id: '2', text: 'Can I get a hint?', outcome: 'completed', step: helpStep },
+			{ id: '3', text: 'The if n == 0 line', outcome: 'failed', step: { kind: 'room-next', roomTitle: 'Base case', open: next } },
+		], messages: [
+			{ role: 'user', submissionId: '1', text: 'It prints 3 2 1' },
+			// As the engine's snapshot gives it (projection.ts): Socratink's next written question sits under the reply.
+			{ role: 'assistant', submissionId: '1', text: `Close: it prints 3 2 1 and then stops, because n reaches 0.\n\n${next.question}` },
+			{ role: 'user', submissionId: '2', text: 'Can I get a hint?' },
+			{ role: 'assistant', submissionId: '2', text: `Look for the line that returns without calling itself.\n\n${next.question}` },
+			{ role: 'user', submissionId: '3', text: 'The if n == 0 line' },
+			{ role: 'assistant', submissionId: '3', text: 'PARTIAL REPLY that failed' },
+		] },
+	};
+	const engine = { snapshot: async (id) => logs[id] ?? { revision: 0, submissions: [], messages: [] } };
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountJournalRoute(app, store, engine, () => start + hour);
+	try {
+		await store.saveMap(home, map);
+		await store.linkMap(practice, home, 'base-case', new Date(start), 'practice');
+		const body = await (await app.request(`/${encodeURIComponent(home)}/journal`)).text();
+		const { journal } = JSON.parse(body);
+		const byWords = Object.fromEntries(journal.other.map((entry) => [entry.words, entry]));
+		assert.deepEqual(byWords['It prints 3 2 1'].card, { question: countdown.question,
+			feedback: 'Close: it prints 3 2 1 and then stops, because n reaches 0.', practice: true },
+			'the question from the step, the reply without the next question Socratink put under it');
+		assert.equal(byWords['Can I get a hint?'], undefined, 'a hint request is not the learner\'s words, as before');
+		assert.equal(body.includes('Look for the line'), false, 'the hint\'s reply is no card\'s feedback');
+		assert.deepEqual(byWords['The if n == 0 line'].card, { question: next.question, practice: true }, 'a failed reply gives no feedback, and the answer stays');
+		assert.equal(byWords['Teach me recursion'].card, undefined);
+		assert.equal(body.includes('PRIVATE KEY'), false, 'key ideas are never sent');
+		const fromVisit = JSON.parse(await (await app.request(`/${encodeURIComponent(practice)}/journal`)).text()).journal;
+		assert.deepEqual(fromVisit.other, journal.other, 'the same cards from the practice visit itself');
+		// Once Base case's check comes due, the card waits with the rest of the room's words.
+		const later = new Hono();
+		await store.recordCheck(home, checksFor([{ submission: '1', result: 'correct' }])[0]);
+		mountJournalRoute(later, store, engine, () => start + 400 * 24 * hour);
+		const held = await (await later.request(`/${encodeURIComponent(home)}/journal`)).text();
+		assert.equal(held.includes(countdown.question), false, 'a due room holds back its cards too');
+		assert.equal(held.includes('Close: it prints'), false);
+	} finally {
+		await store.close();
+	}
+});
+
+test('answer cards: only a turn that answers a written question gets one, with the question that was open and the feedback above Socratink\'s ending', async () => {
+	const { answerCards } = await import('../src/learning/answer-card.ts');
+	const { roomDoneLine } = await import('../src/learning/learner-text.ts');
+	const first = { question: 'What stops a recursion?', keyIdeas: ['k1'] };
+	const second = { question: 'Which call runs last?', keyIdeas: ['k2'] };
+	const due = { kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'Why does countdown stop?', keyIdeas: ['k3'], later: 0 };
+	const submissions = [
+		{ id: '1', outcome: 'completed', step: { kind: 'curated-start', topic: 'Recursion', rooms: [], roomTitle: 'Base case', ...first, roomId: 'base-case' } },
+		{ id: '2', outcome: 'completed', step: { kind: 'room-next', roomTitle: 'Base case', open: first, next: second } },
+		{ id: '3', outcome: 'aborted', step: { kind: 'room-next', roomTitle: 'Base case', open: second } },
+		{ id: '4', outcome: 'completed', step: { kind: 'room-over', roomTitle: 'Base case' } },
+		{ id: '5', outcome: 'completed', step: due },
+		{ id: '6', outcome: 'completed', step: { kind: 'room-next', roomTitle: 'Base case', open: second, seeIt: true } },
+		{ id: '7', outcome: 'completed' },
+	];
+	const replies = [
+		{ submissionId: '1', text: `Let's start.\n\n${first.question}` },
+		{ submissionId: '2', text: `Yes, the base case stops it. The tutor also asks: what is a stack?\n\n${second.question}` },
+		{ submissionId: '3', text: 'Words shown before Cancel' },
+		{ submissionId: '4', text: 'Anything after the room' },
+		{ submissionId: '5', text: `Right: n reaches 0.\n\n${roomDoneLine}` },
+		{ submissionId: '6', text: '' },
+		{ submissionId: '7', text: 'A free chat reply' },
+	];
+	const cards = Object.fromEntries(answerCards(submissions, replies, false));
+	assert.deepEqual(cards, {
+		2: { question: first.question, feedback: 'Yes, the base case stops it. The tutor also asks: what is a stack?' },
+		3: { question: second.question },
+		5: { question: due.question, feedback: 'Right: n reaches 0.' },
+		6: { question: second.question },
+	}, 'a typed topic\'s request, a message after the room and a free chat answer no written question; a stopped or empty reply is no feedback');
+	assert.equal(JSON.stringify(cards).includes('k1'), false);
+});
