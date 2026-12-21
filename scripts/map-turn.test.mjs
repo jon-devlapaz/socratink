@@ -17,7 +17,7 @@ const home = `${userId}:curated-recursion`;
 const recursion = curatedFor('recursion');
 const view = { ...mapView(recursion.map, []), id: home, title: 'Recursion', course: 'Harvard CS50x', field: recursion.field, hook: recursion.hook };
 
-async function openApp(t, { reducedMotion = 'reduce' } = {}) {
+async function openApp(t, { reducedMotion = 'reduce', hasTouch = false } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -26,7 +26,7 @@ async function openApp(t, { reducedMotion = 'reduce' } = {}) {
 	await listenOnFreePort(server);
 	browser = await chromium.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion, serviceWorkers: 'block' });
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion, hasTouch, serviceWorkers: 'block' });
 	await context.route('**/*', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.origin !== origin) return route.abort();
@@ -368,4 +368,66 @@ test('a room opens with the card still under its sheet, and Done puts the sheet 
 	await expect(dialog).toBeVisible();
 	await page.locator('#skill-map-close').click();
 	await expect(dialog).toBeHidden();
+});
+
+// Astra's review of PR 599 (2026-12-21): a second finger during a drag cleared the drag without settling the sheet, so
+// lifting both fingers left it 90px down and tilted. And with Reduce Motion the sheet still moved, tilted and scaled
+// under a drag. Failure cases: after two fingers lift the sheet keeps a transform; a cancelled touch puts the sheet
+// away; with Reduce Motion the sheet carries a transform during a drag, or a long drag does not put it away at once.
+test('a second finger or a cancelled touch puts a dragged sheet back to rest, never away', async (t) => {
+	const page = await openApp(t, { reducedMotion: 'no-preference', hasTouch: true });
+	// On a touch phone the home mark lies over the menu key's edge, so the keys are pressed as a screen reader would.
+	await page.locator('#menu-trigger').evaluate((button) => button.click());
+	await page.locator('#map-trigger').evaluate((button) => button.click());
+	const dialog = page.locator('#skill-map-dialog');
+	await expect(dialog).toBeVisible();
+	await dialog.locator('.skill-map-graph button[aria-pressed="true"]').evaluate((button) => button.click());
+	const sheet = dialog.locator('.skill-map-sheet');
+	await expect(sheet).toHaveCSS('transform', 'none');
+	const band = await sheet.locator('.skill-map-band').boundingBox();
+	const x = band.x + 24;
+	const y = band.y + band.height / 2;
+	const cdp = await page.context().newCDPSession(page);
+	const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+	const pull = async () => {
+		await touch('touchStart', [{ x, y, id: 0 }]);
+		for (let step = 1; step <= 9; step++) await touch('touchMove', [{ x, y: y + step * 10, id: 0 }]);
+		assert.notEqual(await sheet.evaluate((element) => element.style.transform), '', 'the sheet follows the finger');
+	};
+	await pull();
+	await touch('touchStart', [{ x, y: y + 90, id: 0 }, { x: x + 80, y: y + 40, id: 1 }]);
+	await touch('touchEnd', []);
+	await expect(sheet).toHaveCSS('transform', 'none');
+	await expect(sheet).toHaveCount(1);
+	await pull();
+	for (let step = 10; step <= 22; step++) await touch('touchMove', [{ x, y: y + step * 10, id: 0 }]);
+	await touch('touchCancel', []);
+	await expect(sheet).toHaveCSS('transform', 'none');
+	await expect(sheet).toHaveCount(1);
+});
+
+test('with Reduce Motion a drag down never moves the sheet, and past a third of the way puts it away at once', async (t) => {
+	const page = await openApp(t);
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	await dialog.locator('.skill-map-graph button[aria-pressed="true"]').click();
+	const sheet = dialog.locator('.skill-map-sheet');
+	const band = await sheet.locator('.skill-map-band').boundingBox();
+	const x = band.x + 24;
+	const y = band.y + band.height / 2;
+	const drag = async (distance) => {
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		const seen = [];
+		for (let step = 1; step <= 10; step++) {
+			await page.mouse.move(x, y + (distance * step) / 10);
+			seen.push(await sheet.evaluate((element) => getComputedStyle(element).transform));
+		}
+		await page.mouse.up();
+		return seen;
+	};
+	assert.deepEqual(new Set(await drag(40)), new Set(['none']), 'a short drag leaves the sheet still');
+	await expect(sheet).toHaveCount(1);
+	assert.deepEqual(new Set(await drag(220)), new Set(['none']), 'a long drag leaves the sheet still');
+	await expect(sheet).toHaveCount(0, { timeout: 500 });
 });

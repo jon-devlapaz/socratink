@@ -1,8 +1,9 @@
 /** A room's back as a sheet of paper lifted off its stone (paper map card, Jon 2026-12-18: "its amazing. its what i
  * wanted."). The sheet grows from the stone the learner tapped, follows a finger dragged down, and settles back onto
  * the stone when let go far or fast enough, or onto the card when not. A spring keeps place and speed, so a tap or drag
- * mid-flight carries on from where the sheet is and never jumps. With Reduce Motion the sheet is shown and put away at
- * once. Values from the Taste prototype (Freehand run-2b). */
+ * mid-flight carries on from where the sheet is and never jumps. A second finger or a cancelled touch puts the sheet back
+ * to rest, never away. With Reduce Motion the sheet never moves under the finger: it is shown and put away at once, and a
+ * drag down past the same point puts it away at once. Values from the Taste prototype (Freehand run-2b). */
 import { useCallback, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 
 type Spring = { readonly x: number; to: (target: number, speed?: number) => void; set: (x: number) => void; stop: () => void };
@@ -83,9 +84,9 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 		// iOS sheet, it takes a drag from anywhere on the sheet while the page is scrolled to its top; further down, a
 		// drag scrolls the page. Touch goes through touch events, so a pull can stop the page's own scroll.
 		const scroller = element.closest('#skill-map-dialog') ?? document.scrollingElement;
-		let hold: { y: number; x: number; prev: number; when: number; v: number; active: boolean; base: number; id?: number } | undefined;
+		let hold: { y: number; x: number; prev: number; when: number; v: number; active: boolean; base: number; at: number; id?: number } | undefined;
 		const begin = (x: number, y: number, when: number, id?: number) => {
-			hold = leaving.current ? undefined : { id, x, y, prev: 0, when, v: 0, active: false, base: pull.x };
+			hold = leaving.current ? undefined : { id, x, y, prev: 0, when, v: 0, active: false, base: pull.x, at: pull.x };
 		};
 		/** True while the drag is the sheet's. */
 		const track = (x: number, y: number, when: number): boolean => {
@@ -100,16 +101,23 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 			}
 			const dt = when - hold.when;
 			if (dt > 0) { hold.v = hold.v * 0.4 + (0.6 * (down - hold.prev) / reach) * (1000 / dt); hold.prev = down; hold.when = when; }
-			pull.set(hold.base + down / reach);
+			hold.at = Math.min(1, Math.max(0, hold.base + down / reach));
+			// Reduce Motion: the drag is measured, and the sheet stays still.
+			if (!reduced()) pull.set(hold.at);
 			return true;
 		};
-		const finish = (when: number) => {
+		/** Ends the drag; `cancel` (a second finger, a cancelled touch) always puts the sheet back to rest. */
+		const finish = (when: number, cancel = false) => {
 			const current = hold;
 			hold = undefined;
 			if (!current?.active) return;
-			const speed = when - current.when > 80 ? 0 : Math.max(-3, Math.min(current.v, 3));
-			if (pull.x + 0.09 * speed > 0.4) { leaving.current = true; element.dataset.leaving = ''; pull.to(0, 0); lift.to(0, 0); }
-			else pull.to(0, 0);
+			const speed = cancel || when - current.when > 80 ? 0 : Math.max(-3, Math.min(current.v, 3));
+			if (cancel || current.at + 0.09 * speed <= 0.4) { pull.to(0, 0); return; }
+			leaving.current = true;
+			element.dataset.leaving = '';
+			if (reduced()) { awayRef.current(); return; }
+			pull.to(0, 0);
+			lift.to(0, 0);
 		};
 		const down = (event: PointerEvent) => {
 			if (event.pointerType !== 'touch' && event.isPrimary && event.button === 0) begin(event.clientX, event.clientY, event.timeStamp, event.pointerId);
@@ -119,17 +127,20 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 			const was = hold.active;
 			if (track(event.clientX, event.clientY, event.timeStamp) && !was) element.setPointerCapture(event.pointerId);
 		};
-		const up = (event: PointerEvent) => { if (event.pointerType !== 'touch' && hold?.id === event.pointerId) finish(event.timeStamp); };
+		const up = (event: PointerEvent) => { if (event.pointerType !== 'touch' && hold?.id === event.pointerId) finish(event.timeStamp, event.type === 'pointercancel'); };
 		const touchDown = (event: TouchEvent) => {
 			const touch = event.touches.length === 1 ? event.touches[0] : undefined;
 			if (touch) begin(touch.clientX, touch.clientY, event.timeStamp);
-			else hold = undefined;
+			else finish(event.timeStamp, true);
 		};
 		const touchMove = (event: TouchEvent) => {
 			const touch = event.touches[0];
 			if (touch && track(touch.clientX, touch.clientY, event.timeStamp) && event.cancelable) event.preventDefault();
 		};
-		const touchUp = (event: TouchEvent) => finish(event.timeStamp);
+		const touchUp = (event: TouchEvent) => finish(event.timeStamp, event.type === 'touchcancel');
+		// A second finger anywhere on the page, not only on the sheet, ends the drag.
+		const anyTouch = (event: TouchEvent) => { if (event.touches.length > 1) finish(event.timeStamp, true); };
+		addEventListener('touchstart', anyTouch, { capture: true, passive: true });
 		const listeners: [string, EventListener, AddEventListenerOptions?][] = [['pointerdown', down as EventListener], ['pointermove', move as EventListener],
 			['pointerup', up as EventListener], ['pointercancel', up as EventListener], ['touchstart', touchDown as EventListener, { passive: true }],
 			['touchmove', touchMove as EventListener, { passive: false }], ['touchend', touchUp as EventListener], ['touchcancel', touchUp as EventListener]];
@@ -138,6 +149,7 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 			lift.stop();
 			pull.stop();
 			for (const [type, listener] of listeners) element.removeEventListener(type, listener);
+			removeEventListener('touchstart', anyTouch, { capture: true });
 		};
 		// Lifts once per sheet: the stone is read as the sheet mounts.
 	}, [sheet]);
