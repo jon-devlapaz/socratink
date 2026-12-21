@@ -29,6 +29,9 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		if (message.shown !== undefined && (typeof message.shown !== 'string' || message.shown.length > 4_000)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown opening question.' } }, 400);
 		}
+		if (message.shownReading !== undefined && (typeof message.shownReading !== 'string' || message.shown === undefined || message.shownReading.length > 500)) {
+			return c.json({ error: { type: 'invalid_message', message: 'Unknown opening reading.' } }, 400);
+		}
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
 		const id = c.req.param('id');
@@ -37,7 +40,7 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		let submissionId: string;
 		try {
 			const selected = await select(message.tutor);
-			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer, message.shown);
+			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer, message.shown, message.shownReading);
 		} catch (error) {
 			if (error instanceof InferenceUnavailableError) {
 				return c.json({ error: { type: 'inference_unconfigured', message: 'Socratink can’t reply right now. Try again later.' } }, 503);

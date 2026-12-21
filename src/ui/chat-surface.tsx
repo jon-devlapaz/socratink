@@ -475,7 +475,9 @@ export function mountChatSurface(options: Readonly<{
 			cardHelp,
 			cardAnswer,
 			// The first message answers the question this screen shows: the server refuses it if that question has changed.
-			...(!before.some((turn) => turn.role !== 'You') && typeof opening === 'object' && opening.question ? { shown: opening.question } : {}),
+			...(!before.some((turn) => turn.role !== 'You') && typeof opening === 'object' && opening.question ? { shown: opening.question,
+				// The reading above it, if any: the server keeps it on the answer even when it would no longer open on it.
+				...('reading' in opening && opening.reading ? { shownReading: opening.reading.title } : {}) } : {}),
 			onAdmitted() {
 				if (!keepsQuestionDraft(learnerTurn, before.at(-1)?.questionnaire)) cardDraft.discard(questionsWithDrafts(before).current);
 				if (submittedDraft !== undefined) draft.taken();
