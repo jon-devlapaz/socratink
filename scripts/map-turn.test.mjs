@@ -428,6 +428,8 @@ test('with Reduce Motion a drag down never moves the sheet, and past a third of 
 	};
 	assert.deepEqual(new Set(await drag(40)), new Set(['none']), 'a short drag leaves the sheet still');
 	await expect(sheet).toHaveCount(1);
+	const page2 = await dialog.evaluate((element) => ({ scrollTop: element.scrollTop, selection: String(getSelection()).slice(0, 40), band: document.querySelector('.skill-map-band')?.getBoundingClientRect().top }));
 	assert.deepEqual(new Set(await drag(220)), new Set(['none']), 'a long drag leaves the sheet still');
-	await expect(sheet).toHaveCount(0, { timeout: 500 });
+	const after = await dialog.evaluate((element) => ({ scrollTop: element.scrollTop, selection: String(getSelection()).slice(0, 40), leaving: document.querySelector('.skill-map-sheet')?.hasAttribute('data-leaving') }));
+	await expect(sheet, `before ${JSON.stringify(page2)} after ${JSON.stringify(after)} band ${JSON.stringify(band)}`).toHaveCount(0, { timeout: 500 });
 });
