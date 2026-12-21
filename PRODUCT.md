@@ -10,7 +10,25 @@ web
 Adults studying a difficult idea on a phone or laptop. Start with someone who will soon need to explain it without their assistant. This is a target learner, not a verified customer segment.
 
 ## Product Purpose
+**A lifelong learning instrument.** Aim for the relationship a reader has with
+a Kindle: when there’s something to learn, this is the place they reach for.
+The learner brings the subject. Their explanations and revisions become a
+personal library. AI helps them think and leaves a visible record of its help.
+
 Help one learner move from following an explanation to producing their own reasoning days later. The [North Star](NORTH-STAR.md) defines the four abilities and the limits of the current measure.
+
+The [alpha mission](ALPHA.md) starts with one study card worth keeping. Preserve
+the question, the learner’s words and their revisions together. Saving a card
+records work. Only the learner’s answers can demonstrate understanding.
+
+## Own your learning
+
+- **Knowledge:** I can put the card away and explain the idea in a new situation.
+- **Record:** I can find my original words, see what changed and ultimately take
+  my work with me independently of Socratink. Reopening a card is the first
+  proof of recovery, not a promise of portability.
+- **Direction:** I choose the subject, depth and next question. The tutor can
+  recommend a path. I can decline it without losing my place.
 
 ## Positioning
 Use Socratink when you need to find out what you can still explain after the tutor is gone. The difference we aim for is a later independent attempt, not a better-sounding answer today.
@@ -31,9 +49,13 @@ Think deeply. Speak clearly. Seek truth. Use calm, direct language. No model pro
 Tests can show what the software did. Simulations can suggest what to investigate. Neither establishes what real learners remember. No demonstrated Socratink learning benefit yet. Do not invent usage, learner quotes, partnerships or results.
 
 ## Product Principles
+- **The professor test:** Could the learner show a professor what they attempted,
+  what the tutor supplied, what they changed and what they later did unaided?
+  Make gaps in that record clear. This is a test of transparency, not a claim
+  of institutional approval or permission to use AI on an assignment.
 - Remove effort spent operating the app. Keep the effort of choosing, reasoning and explaining.
 - Only the learner's answers can advance progress. Mark help. Never treat assisted success as independent evidence.
 - Code owns structure across turns. The tutor model owns the turn. A separate model call grades answers; code validates the record and applies progress rules. See the [eight tutor rules](PEDAGOGY.md).
 
 ## Accessibility & Inclusion
-Phone first. Use 44px targets, readable large text, reduced motion and both themes. Follow [DESIGN.md](DESIGN.md) for generous space and Kinetik UI in plain CSS.
+Phone first. Use 44px targets, readable large text, reduced motion and both themes. Use the [design north star](DESIGN.md) to shape the learner’s experience and the [design system](DESIGN-SYSTEM.md) to implement it with Kinetik UI in plain CSS.

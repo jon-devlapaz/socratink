@@ -1,115 +1,145 @@
-# Socratink conversation
+# A living collection of your understanding
 
-Socratink should feel like an open book with room to write. The active
-conversation rests directly on the same warm paper as the landing page. Give
-the current question and the learner’s own words the clearest space on the
-page. A change in type, a margin, or a fine rule is usually enough to show
-where the next part begins.
-[Landing page design](https://github.com/jon-devlapaz/socratink-landing-page/blob/main/DESIGN.md)
+**The card is the part you keep.** Write in your own words. See what the tutor
+noticed on that same piece of paper. Come back to it, change your mind and still
+be able to read what you thought the first time.
 
-## Paper and ink
+[My Cards v1](research/my-cards/v1.html) is the approved visual and interaction
+reference for the [alpha mission](ALPHA.md). Download and open it locally. Try
+sample → Keep card → Revise → Save revision → My cards. Compare the feeling of
+writing, saving and returning, not just the first screen.
 
-In light mode, set carbon ink (`#100f0f`) on warm cream (`#fffcf0`).
-In dark mode, set pale ink (`#cecdc3`) on carbon. Use graphite for supporting
-text and a slight change in paper tone for a control. The default dividing
-line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
-[Theme colors and type](src/ui/styles.css)
+![My Cards: question, draft, annotated answer and saved stack](research/my-cards/v1.jpg)
 
-Reserve verdigris teal for a room that is due and for keyboard focus.
-Three map pins name places, never grades. Cobalt (`#395895`; `#afc4f1` in dark)
-marks where the learner is: the room they are in wherever a map is drawn (its node,
-name, title and key), the room they will start in after placement, and, as a light
-wash with the words “Open now”, the current conversation in History. Moss
-(`#385b3d`; `#afcba2`) fills the stone of a room they have cleared; its name stays
-ink. Oxblood (`#853c46`; `#e4a5a8`) rings the goal and letters its name, with the
-word “Goal” under it. None of the three marks an answer.
-Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
-holds this. Use red for an
-error, and red letters on the card that ends a conversation.
-Round every corner from one scale: `--radius-sm` (6px) for small parts,
-`--radius-card` (12px) for cards and sheets, and `--radius-pill` for keys and
-chips. Circles stay round. `pnpm check:shape` holds both rules.
+**Make the learner’s mind the centrepiece.** Protect the generous space, readable
+serif question, ruled writing area and quiet ink. Feedback belongs beside the
+words it refers to. On a phone, the margin can be the line beneath an answer.
+Let a sheet lift or settle to show where it went. Leave scenery out.
 
-## Type and margins
+## Design for the first five minutes and the fifth year
 
-Use Newsreader at regular weight for headings, structured tutor questions,
-and quotations. Use Inter for explanations, the learner’s writing, and
-controls. Set code and keyboard shortcuts in monospace.
+Aim for the focus of a dedicated reading device. A Kindle opens a book where
+its reader stopped. Socratink should return a learner to their own unfinished
+thought. Borrow that continuity, not the hardware or the look of a bookstore.
 
-Keep the conversation in one column, up to 580px wide. Boxes such as the
-writing field and the starters sit on the column edge. Align text to the same
-1.25rem inset: the opening heading and invitation, the current turn, the
-text in the composer, and the dictation status. Start the first text action
-under a question on the question’s left edge. The header shares the landing page’s 72rem width and side margins of
-1rem on phones and 2rem from 640px up.
+**First visit: recognition.** Imagine someone leaving a lecture with a question
+still on their mind. Can they start with that question? Give an equally clear
+way to try an example if they have nothing in mind. Let the first card show
+what they will keep. Don’t make them choose a discipline, decode a room count
+or commit to a test before they understand the value.
 
-## Reading and writing
+**Returning: belonging.** Put the learner’s work ahead of our catalogue. Make
+it easy to resume a draft, find an old explanation or choose a fresh check.
+During recall, keep earlier work and method clues out of previews too.
 
-Lead with a question, not a slogan. Let the learner choose a map or name a topic.
-Keep the first action reachable on a phone. A draft is editable; only the learner sends it.
+**Years later: trust.** Imagine finding an explanation written three years
+ago. Can you still tell which words were yours, which help you received and
+why you changed your mind? Make the record readable without replaying a chat.
+Never imply that work will outlive the storage or account that holds it.
 
-Give a question a fine rule above and below it. Set the choices in rows with
-a divider between them. Mark help with an ochre label in Inter, such as “Hint from Socratink”, and
-no rule in the margin. Set the explanation in ordinary text ink and align it
-with the label and the question below. Name who speaks for screen readers
-only: the question's type and the learner's right-hand column show it.
-In the journal, the tutor's short mark beside an answer (“On your own.”, “With help.”) is written
-once by hand in Caveat strokes, in the mark's own colour. Everything else stays in Newsreader and Inter.
-When a reply quotes the learner's own words, draw a pencil line in plain ink under
-those words in their answer, once, as the reply lands. It shows what the tutor read,
-not a grade, so it takes no pin or help colour.
+**Let organisation follow curiosity.** Start from the idea, whether it came
+from a book, a lecture or a conversation. Don’t ask people to set up folders
+or classify a source before writing. When the tutor suggests a connection,
+let the learner explain it, question it or pass. A line on a graph cannot
+show whether the learner understands why two ideas belong together.
 
-Keep the current map visible. Use a left rail from 70rem and a strip below the header
-on smaller screens. Both open the full map. Show due work for this map without
-hiding fresh feedback. The count is a reminder of available checks, not a score.
+## How to use this north star
 
-Use the bookmark beside “Earlier steps” to reopen earlier work. In History,
-give each conversation a row with a fine divider. On sign-in, place the
-provider buttons side by side at equal widths when space allows.
+Start with a moment in a learner’s day. What are they trying to do? How should
+it feel? What might break their concentration?
 
-## Controls and motion
+**Explore around the card.** Try better ways to keep the question in reach,
+connect a note to a phrase or find a saved thought. Show a proposed departure
+from the reference side by side with v1 before adopting it.
 
-Give the writing field a paper fill and a hairline edge. One stamp per screen:
-only the ink key, the one forward action, is filled: one flat face of solid ink
-on a soft shadow, with no ring, gap or sheet, and a press puts it 1px down onto
-the paper (Jon, 2026-12-15). A second way on is a plain outlined paper pill with
-no shadow, and the same plain key made round for icons (the menu orbs,
-close, the mic). Pencil (an underlined word, no box) is for skip, back and tools. Send is an ink key; empty, it is a dashed cut line. While a reply runs, an ink
-Stop key takes Send's place. A disabled key is
-a cut line, and a selected one stays pressed. An answer is a bubble on an
-answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
-press that counts as help (Hint, “See it”) is lettered in ochre. For the
-choice to reveal an answer, “Try once more” is ink and “See it” is a paper key.
-For an async commit that opens or keeps something (Start
-with a room), use the liquid ink key: one hand-laid pool of unlit ink, painted as the
-landing page's drop (a wash lighter at the top, an edge that thins into the paper, fine tooth),
-with its arrow inside, flat on a soft shadow as every ink key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
-a press blooms slowly from where it landed and the pool settles darker. One per screen, never for instant
-navigation or a repeated Send.
-In Settings, the pick in a set of choices (appearance, text size) is an
-ink thumb that slides to the new pick. No glass anywhere (Jon, 2026-12-14).
-[Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
+**Implement carefully.** Follow the [design system](DESIGN-SYSTEM.md) for
+current colours, type, layout, controls and motion. If a better experience
+calls for a different convention, show why and propose the change explicitly.
+Keep accessibility, the learner’s work, [teaching rules](PEDAGOGY.md) and
+[honest evidence of learning](NORTH-STAR.md) intact. Existing checks still apply.
 
-Give each thing one name everywhere: the menu, the map and the page title.
-The wordmark goes Home. The menu opens from its own key beside Settings; on a touch phone that key hides, and the pull-down handle opens the menu.
-The learner's answers are Your words, and the shelf of maps is Your maps.
-Every sheet closes with Done in its header. A form's own Close, beside Send,
-stays. Give every sheet the same header: a Newsreader title that wraps in its own
-column, Done at 44px in the trailing slot, and on a full-page sheet a fine rule under it.
+## Design for a phone first
 
-Give each control a touch target at least 44px high. Make the whole choice label
-selectable. Keep keyboard and reading order together. Keyboard focus draws a
-2px teal line around a key. Words and links that are not keys underline, and
-the wordmark gets a 2px ink rule under it. Preserve accessible names. Let headings and button labels wrap at larger text sizes.
-On a short screen, keep the writing field and its actions reachable. Let wide code and
-tables scroll within the reading column.
+Imagine reading on a moving train, writing with one thumb, then putting the
+phone away halfway through a thought. Keep the next action in reach, leave
+room for the keyboard and make it easy to pick up the thread. On a larger
+screen, use the extra space for context without stretching the reading line.
 
-Rest a short current step on the writing field, with the free space above it,
-so the question and the composer stay together. Keep the
-question in place as controls appear or a reply ends, and never scroll the
-start of the current step out of view on the learner’s behalf. During a
-conversation, the wordmark fades to its ink dot. The name returns on hover
-or keyboard focus. Thinking is one plain line, with no
-shimmer and no toggle. Transcribing remains readable as plain text with
-reduced motion. Support the learner’s text size
-and their choice of light, dark, or system appearance.
+Study the restraint of Things, the intimacy of Apple Books and the way Apple
+Maps keeps you oriented. Look to Linear for responsiveness, Headspace for
+warmth and Monument Valley for the pleasure of discovery. Borrow the lesson,
+not the appearance.
+
+## Eight principles
+
+1. **Acknowledge every touch.** Show the press immediately. Distinguish
+   “sending” from “sent” so responsiveness never implies a save that failed.
+2. **Keep a sense of place.** Show where a room opens from. On return, put
+   the learner back at the same spot on the map.
+3. **Know when to disappear.** Let controls recede while someone reads or
+   writes. Keep essential actions easy to find without guessing a gesture.
+4. **Reveal detail when it helps.** A room’s name may be enough to explore.
+   Show its purpose when exploring. Withhold method cues during a memory check.
+5. **Give objects a physical character.** Paper unfolds, a pencil draws
+   attention, paths connect ideas. Use these familiar behaviours to explain
+   the interface. A texture alone does little to help someone find their way.
+6. **Let delight be earned.** Save special moments for real accomplishments.
+   A comparison between two attempts can say more than a celebration after
+   every tap. Never confuse activity, assisted success or one right answer
+   with mastery.
+7. **Be considerate.** Protect drafts, make mistakes recoverable and explain
+   delays. Never make a learner retype an answer because the connection failed.
+8. **Vary the emotional rhythm.** Welcome someone back. Invite curiosity on
+   the map, then quiet the page for concentration. Make a mistake feel safe
+   to examine. Give a hard-won insight time to sink in.
+
+## Five experiences to design for
+
+### The living knowledge map
+
+Let someone follow a path, discover why two ideas belong together and open a
+room without losing sight of where they are. Make it clear which room is
+current, which is due and which they have cleared. A map is a place to
+explore, not a scoreboard.
+
+### The thinking space
+
+A beautiful question and room to answer it. As the answer grows, let the
+learner refer back to the question. When the keyboard opens or a hint arrives,
+keep their place. Give writing the freedom of a notebook rather than the
+pressure of keeping up with a chat.
+
+### The attentive tutor
+
+Let the learner see exactly what the tutor noticed. If the tutor quotes a
+phrase, a quiet pencil line under those words can connect the reply to the
+original thought. The line means “I read this”, not “this is right”.
+
+### The moment of mastery
+
+Let learners compare their own earlier reasoning with what they can explain
+independently days later. Show the actual words, dates and help received.
+Only claim what the record supports. Keep earlier answers out of sight until
+a fresh retrieval attempt is over.
+
+### The return
+
+Invite someone back into an idea without giving away the method. Let them
+choose a check or resume their work. No guilt about time away, no streak to
+protect and no dashboard to clear before they can think.
+
+## Review the journey in motion
+
+Watch the interaction on a real phone. A screenshot can show spacing, but it
+cannot show a question jumping as a reply lands. Try a first visit, repeated
+use, a slow reply, a failed send and an interruption halfway through writing.
+Check large text, keyboard navigation, both themes and reduced motion.
+
+- Where does attention go first? Is the next action obvious and reachable?
+- Does each touch get a response? Can the learner tell what changed and why?
+- Does motion explain a relationship, guide attention or recognise an
+  accomplishment? Remove it if it delays the learner or wears thin with use.
+- Can the learner return without losing words, position or context?
+- What could disappear? What small kindness would make this feel like Socratink?
+
+**Make difficult thinking feel inviting. Make understanding feel extraordinary.**
