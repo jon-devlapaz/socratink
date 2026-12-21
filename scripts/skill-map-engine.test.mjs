@@ -740,3 +740,79 @@ test('the page sends the reading it showed with the first answer, and the server
 		assert.equal(response.status, 400, 'a reading is only ever shown above a question');
 	});
 });
+
+// Astra's review of structural fix B (2026-12-21): a study room's first message asks for a hint and Cancel stops it. The
+// opening question stays on the screen, so the next message answers it: it must keep that question as its step, so the
+// journal shows it as a card on the question shown, and the grade and the card agree on the help the learner saw.
+test('an answer after a stopped first hint in a study room answers the opening question: same question on the step, the check and the card', async () => {
+	const { Hono } = await import('hono');
+	const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
+	const { mountPlacementRoute } = await import('../src/server/placement-route.ts');
+	const { mountJournalRoute } = await import('../src/server/journal-route.ts');
+	const { curatedHomeId } = await import('../src/learning/placement-view.ts');
+	const { curatedAtHome } = await import('../src/learning/curated-maps.ts');
+	const { helpedFor } = await import('../src/learning/help.ts');
+	const right = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+	const answer = 'It stops at the base case, where the function returns without calling itself again.';
+	for (const words of ['Think about the call that does not call itself.', '']) {
+		await fixture(() => right, async ({ options, settle }) => {
+			const home = curatedHomeId(owners[0], 'recursion');
+			const store = createSqliteSkillMapStore(':memory:');
+			const app = new Hono();
+			const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store });
+			try {
+				mountPlacementRoute(app, { store, snapshot: engine.snapshot, modelFor: async () => ({}) });
+				mountBrowserBridge(app, engine, async () => undefined);
+				mountJournalRoute(app, store, engine);
+				const post = (path, message) => app.request(`/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
+				const done = async (submissionId) => {
+					for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions.find((entry) => entry.id === submissionId)?.outcome; attempt++) await delay(20);
+					for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+				};
+				await store.saveMap(home, curatedAtHome(home).map);
+				await store.linkMap(id, home, 'base-case', new Date(), 'study');
+				const shown = (await (await app.request(`/${id}/opening`)).json()).opening;
+				const authored = curatedAtHome(home).checks.get('base-case');
+				assert.equal(shown.question, authored[0].prompt);
+				let release;
+				heldTutorReply = { words, until: new Promise((resolve) => { release = resolve; }) };
+				const { submissionId: hint } = await (await post(id, { kind: 'user', body: 'Can I get a hint?', shown: shown.question })).json();
+				const visible = () => engine.snapshot(id).then((state) => state.messages.some((message) => message.role === 'assistant' && message.submissionId === hint));
+				for (let attempt = 0; words && attempt < 500 && !(await visible()); attempt++) await delay(20);
+				if (!words) await delay(200);
+				assert.equal((await (await post(`${id}/abort`, { submissionId: hint })).json()).aborted, true);
+				release();
+				await done(hint);
+				const { submissionId: answered } = await (await post(id, { kind: 'user', body: answer })).json();
+				await done(answered);
+				const step = (await engine.snapshot(id)).submissions.find((entry) => entry.id === answered).step;
+				assert.equal(step?.kind === 'room-next' ? step.open.question : undefined, shown.question, 'the answer keeps the question the screen showed');
+				const [check] = (await store.checks(id, owners)).filter((each) => each.kind !== 'placement');
+				assert.equal(check?.submissionId, answered, 'the answer is graded');
+				assert.equal(check.item, 0, 'the record names the opening question');
+				assert.equal(helpedFor('roomCredit', check), Boolean(words), words ? 'hint words that showed are help' : 'a hint that showed nothing is no help');
+				const { journal } = await (await app.request(`/${encodeURIComponent(home)}/journal`)).json();
+				const entry = journal.rooms.flatMap((each) => each.entries).find((each) => each.words === answer);
+				assert.equal(entry?.card?.question, authored[check.item].prompt, 'the card shows the question the record graded');
+				assert.equal(entry.card.helpShown, words ? true : undefined, 'the card shows the same help the grade counted');
+			} finally { heldTutorReply = undefined; await engine.close(); await store.close(); }
+		});
+	}
+});
+
+// Astra's audit of PR 635: before that fix, the answer after a stopped first hint was stored with no step, and the tutor
+// went on to ask its own question. That answer closed the opening question: the next answer must not be keyed to it.
+test('a stopped first hint stored before the fix does not reopen its question past the answer that was stored with no step', async () => {
+	const { openFixedQuestion } = await import('../src/learning/step.ts');
+	const opening = { question: 'What must it check first?', keyIdeas: ['a base case'] };
+	const help = { kind: 'room-help', roomTitle: 'Base case', open: opening };
+	const said = (submissionId, role, text) => ({ role, submissionId, text });
+	const stopped = { id: '1', text: 'Can I get a hint?', outcome: 'aborted', step: help };
+	assert.deepEqual(openFixedQuestion({ submissions: [stopped], messages: [said('1', 'user', 'Can I get a hint?')] }), opening,
+		'after the stopped hint the opening question is still open');
+	const failed = { id: '2', text: 'Another hint?', outcome: 'failed', step: help };
+	assert.deepEqual(openFixedQuestion({ submissions: [stopped, failed], messages: [] }), opening, 'and stays open across more stopped tries');
+	const legacy = { id: '3', text: 'It returns at n == 0.', outcome: 'completed' };
+	assert.equal(openFixedQuestion({ submissions: [stopped, failed, legacy], messages: [said('3', 'assistant', 'Right. Now, what does the stack hold?')] }), undefined,
+		'the answer stored with no step closed it');
+});

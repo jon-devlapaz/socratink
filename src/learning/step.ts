@@ -134,14 +134,21 @@ export function typedRoom(state: { submissions: readonly { step?: Step }[] }): s
 export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 	const kept = keptRoomStep(state);
 	let open: FixedQuestion | undefined;
+	let fromHelp = false;
 	for (const { step, outcome } of state.submissions) {
-		// Help on a room's first message, before any answer: the opening question it names is the open one.
-		// Help on a later check keeps that check open instead (openDueCheck): it is no question of a sitting.
-		if (step?.kind === 'room-help' && !step.due && outcome === 'completed') open ??= step.open;
+		// Before PR 635 the answer after a stopped first hint was stored with no step: it answered that question, so the
+		// question is closed, and the tutor's own question that followed has no key (Astra's audit of PR 635).
+		if (!step && outcome === 'completed' && fromHelp) { open = undefined; fromHelp = false; continue; }
+		// Help on a room's first message, before any answer: the opening question it names is the open one. Code showed
+		// that question before the help, so it stays open when the help's reply failed or Cancel stopped it (Astra, 2026-12-21:
+		// the answer after a stopped first hint had no question, and the journal no card). Whether that reply was help is
+		// the grade's and the card's own call. Help on a later check keeps that check open instead (openDueCheck).
+		if (step?.kind === 'room-help' && !step.due && !open) { open = step.open; fromHelp = true; }
 		// A typed topic's chat: the tutor's reply asked the first room's first written question.
-		if (step?.kind === 'curated-start' && step.keyIdeas && outcome === 'completed') open = { question: step.question, keyIdeas: step.keyIdeas };
+		if (step?.kind === 'curated-start' && step.keyIdeas && outcome === 'completed') { open = { question: step.question, keyIdeas: step.keyIdeas }; fromHelp = false; }
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
 		open = outcome !== 'completed' || step === kept ? answered(step) : step.next;
+		fromHelp = false;
 	}
 	return open;
 }
