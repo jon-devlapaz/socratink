@@ -799,3 +799,20 @@ test('an answer after a stopped first hint in a study room answers the opening q
 		});
 	}
 });
+
+// Astra's audit of PR 635: before that fix, the answer after a stopped first hint was stored with no step, and the tutor
+// went on to ask its own question. That answer closed the opening question: the next answer must not be keyed to it.
+test('a stopped first hint stored before the fix does not reopen its question past the answer that was stored with no step', async () => {
+	const { openFixedQuestion } = await import('../src/learning/step.ts');
+	const opening = { question: 'What must it check first?', keyIdeas: ['a base case'] };
+	const help = { kind: 'room-help', roomTitle: 'Base case', open: opening };
+	const said = (submissionId, role, text) => ({ role, submissionId, text });
+	const stopped = { id: '1', text: 'Can I get a hint?', outcome: 'aborted', step: help };
+	assert.deepEqual(openFixedQuestion({ submissions: [stopped], messages: [said('1', 'user', 'Can I get a hint?')] }), opening,
+		'after the stopped hint the opening question is still open');
+	const failed = { id: '2', text: 'Another hint?', outcome: 'failed', step: help };
+	assert.deepEqual(openFixedQuestion({ submissions: [stopped, failed], messages: [] }), opening, 'and stays open across more stopped tries');
+	const legacy = { id: '3', text: 'It returns at n == 0.', outcome: 'completed' };
+	assert.equal(openFixedQuestion({ submissions: [stopped, failed, legacy], messages: [said('3', 'assistant', 'Right. Now, what does the stack hold?')] }), undefined,
+		'the answer stored with no step closed it');
+});
