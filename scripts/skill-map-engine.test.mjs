@@ -662,11 +662,12 @@ test('a later check\'s card shows help the learner saw before Cancel stopped it,
 	});
 });
 
-// Astra's audit of PR 633: the screen shows a room's opening, reading included, and the engine works the opening out
-// again when the learner sends. Whether a room shows its reading depends on what other visits have stored, so when
-// another visit to the room is graded in between, the same question comes back without the reading: the answer was
-// admitted, stored and graded as the learner's own work although the reading was on their screen.
-test('an answer sent under a reading stays helped when another visit to the room is graded between display and send', async () => {
+// Astra's audits of PRs 633 and 634: the screen shows a room's opening, reading included, and the engine works the opening
+// out again when the learner sends. Whether a room shows its reading depends on what other visits have stored, so when
+// another visit's check lands between display and send, the same question came back without the reading: the answer was
+// admitted, stored and graded as the learner's own work although the reading was on their screen. A grade already in
+// flight when this visit opened stores a check stamped before it opened, so the visit's open time alone cannot tell.
+async function readingRoom(run) {
 	const partial = JSON.stringify({ roomId: 'rights-objection', kind: 'recall', unprompted: true, aided: false, result: 'partial' });
 	await fixture(() => partial, async ({ options, settle }) => {
 		const { Hono } = await import('hono');
@@ -682,24 +683,60 @@ test('an answer sent under a reading stays helped when another visit to the room
 			mountPlacementRoute(app, { store, snapshot: engine.snapshot, modelFor: async () => ({}) });
 			mountBrowserBridge(app, engine, async () => undefined);
 			await store.saveMap(home, curatedAtHome(home).map);
-			await store.linkMap(id, home, 'rights-objection');
+			const opened = new Date(Date.now() - 60_000);
+			await store.linkMap(id, home, 'rights-objection', opened);
 			const shown = (await (await app.request(`/${id}/opening`)).json()).opening;
 			assert.ok(shown.reading, 'the screen shows the reading above the question');
-			// Another visit to the room is answered and graded while this screen stays open.
-			const other = `${owners[0]}:other`;
-			await store.linkMap(other, home, 'rights-objection');
-			const authored = curatedAtHome(home).checks.get('rights-objection')[0];
-			await store.recordCheck(other, { roomId: 'rights-objection', kind: 'recall', result: 'partial', unprompted: true, aided: false,
-				submissionId: 'answer-2', callId: 'grade-2', turn: 0, at: new Date().toISOString(), item: 0, question: authored.prompt });
-			const response = await app.request(`/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ kind: 'user', body: 'They saved three by killing one, but he had a right to life.', shown: shown.question }) });
-			if (response.status === 409) return; // The learner is shown the room as it is now before anything is graded: no wrong credit.
-			assert.equal(response.status, 202);
-			for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
-			for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
-			const [check] = (await store.checks(id, owners)).filter((entry) => entry.kind !== 'placement');
-			assert.ok(check, 'the answer was graded');
-			assert.equal(check.seenHelp, true, 'the reading was on the screen above the question, so the answer is help');
+			/** Another visit to the room stores a check graded at `at`, while this screen stays open. */
+			const otherVisit = async (at) => {
+				const other = `${owners[0]}:other`;
+				await store.linkMap(other, home, 'rights-objection', new Date(opened.getTime() - 120_000));
+				const authored = curatedAtHome(home).checks.get('rights-objection')[0];
+				await store.recordCheck(other, { roomId: 'rights-objection', kind: 'recall', result: 'partial', unprompted: true, aided: false,
+					submissionId: 'answer-2', callId: 'grade-2', turn: 0, at: at.toISOString(), item: 0, question: authored.prompt });
+			};
+			/** Sends the answer as the page does and returns the stored check of this visit. */
+			const send = async (extra) => {
+				const response = await app.request(`/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ kind: 'user', body: 'They saved three by killing one, but he had a right to life.', shown: shown.question, ...extra }) });
+				assert.equal(response.status, 202, 'the same question is on the screen, so the answer is admitted');
+				for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
+				for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+				const [check] = (await store.checks(id, owners)).filter((entry) => entry.kind !== 'placement');
+				assert.ok(check, 'the answer was graded');
+				return check;
+			};
+			await run({ app, opened, shown, otherVisit, send });
 		} finally { await engine.close(); await store.close(); }
+	});
+}
+
+test('an answer sent under a reading stays helped when another visit is graded after this one opened', async () => {
+	await readingRoom(async ({ opened, shown, otherVisit, send }) => {
+		await otherVisit(new Date(opened.getTime() + 30_000));
+		assert.equal((await send({ shownReading: shown.reading.title })).seenHelp, true, 'the reading was on the screen above the question');
+	});
+});
+
+test('an answer sent under a reading stays helped when a grade in flight before this visit opened lands before the send', async () => {
+	await readingRoom(async ({ opened, shown, otherVisit, send }) => {
+		// The other visit's grade started before this visit opened and stored its check after the screen showed the reading.
+		await otherVisit(new Date(opened.getTime() - 30_000));
+		const check = await send({ shownReading: shown.reading.title });
+		assert.equal(check.seenHelp, true, 'the reading was on the screen above the question');
+		assert.equal(check.helpFrom, 'reading');
+	});
+});
+
+test('the page sends the reading it showed with the first answer, and the server refuses a reading with no question', async () => {
+	const { ChatRequestCoordinator } = await import('../src/ui/client/conversation.ts');
+	const sent = [];
+	const conversation = { async send({ message }) { sent.push(message); throw new Error('stop here'); }, async read() { throw new Error('no read'); }, async abort() { return { aborted: false }; } };
+	await new ChatRequestCoordinator(conversation, {}).start('An answer.', { shown: 'The question?', shownReading: 'A reading' });
+	assert.deepEqual([sent[0].shown, sent[0].shownReading], ['The question?', 'A reading']);
+	await readingRoom(async ({ app, shown }) => {
+		const response = await app.request(`/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ kind: 'user', body: 'An answer.', shownReading: shown.reading.title }) });
+		assert.equal(response.status, 400, 'a reading is only ever shown above a question');
 	});
 });

@@ -201,7 +201,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		} catch (error) { await owner.stop(); active.delete(id); throw error; }
 	}
 	return {
-		async submit(id, text, selection, help, answer, shown) {
+		async submit(id, text, selection, help, answer, shown, shownReading) {
 			const owner = await claim(id);
 			if (!owner) throw new DurableBusyError();
 			try {
@@ -229,7 +229,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const skillMap = options.skillMap && await bounded(storeForConversation(options.skillMap, id, options.learnerIds));
 				if (options.skillMap && !skillMap && state.submissions.length === 0) throw new DueLookupError();
 				const step = state.submissions.length === 0 && skillMap
-					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown)
+					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
 					: (skillMap && options.curatedMaps === true ? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
 						?? nextStep(state, { text, cardHelp, tryOnceMore });
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
@@ -359,12 +359,12 @@ const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
 /** A missing due decision is not a decision that nothing is due. Do not admit a request
  * that could be graded as a lesson answer. Keep the optional study lookup best effort. */
-async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string): Promise<Step | undefined> {
+async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string, shownReading?: string): Promise<Step | undefined> {
 	let checked = false;
 	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
 		checked = true;
-		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }) ?? await curatedStartStep(store, id, text) : undefined;
+		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }, shownReading) ?? await curatedStartStep(store, id, text) : undefined;
 	})());
 	if (!checked) throw new DueLookupError();
 	// The screen and this request each read the schedule. When the check was answered elsewhere in between, or came

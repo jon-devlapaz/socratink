@@ -31,7 +31,7 @@ async function studiedBefore(store: SkillMapStore, home: string, owners: readonl
 }
 
 /** Server only: the judge needs the selected check, not just the public opening. */
-export async function findOpening(store: SkillMapStore, conversationId: string, knownHome?: string): Promise<Found | undefined> {
+export async function findOpening(store: SkillMapStore, conversationId: string, knownHome?: string, shownReading?: string): Promise<Found | undefined> {
 	const owner = userIdFromConversationId(conversationId);
 	if (!owner) return undefined;
 	const roomId = await store.linkedRoom(conversationId, [owner]);
@@ -66,7 +66,9 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 	const lesson = curated.lessons.get(roomId);
 	const move = !asked || asked.result === 'correct' || !lesson ? 'ask' : asked.result === 'partial' ? 'finish' : 'teach';
 	const assigned = curated.readings.get(roomId);
-	const reading = assigned && asked?.result !== 'correct' && !await studiedBefore(store, home, owners, conversationId, roomId) ? assigned : undefined;
+	// A screen that showed the reading above the question keeps it on the answer sent under it, however other visits landed
+	// since (Astra's audit of PR 634: a grade still in flight when this visit opened stores its check later).
+	const reading = assigned && (shownReading === assigned.title || (asked?.result !== 'correct' && !await studiedBefore(store, home, owners, conversationId, roomId))) ? assigned : undefined;
 	// The placement question is spent once asked; the room's next check opens instead.
 	const check = (asked ? checks[1] : undefined) ?? checks[0];
 	const after = checks[checks.indexOf(check) + 1];
@@ -128,8 +130,8 @@ function publicOpening(found: RoomOpening): RoomOpening {
 
 /** The learner's first message in a begun room answers the question its opening showed. The step tells
  * the tutor what the screen showed, so its first reply is feedback on that answer, not a diagnostic. */
-export async function roomStartStep(store: SkillMapStore, conversationId: string): Promise<Step | undefined> {
-	const found = await findOpening(store, conversationId);
+export async function roomStartStep(store: SkillMapStore, conversationId: string, shownReading?: string): Promise<Step | undefined> {
+	const found = await findOpening(store, conversationId, undefined, shownReading);
 	if (!found) return undefined;
 	const { roomId: _roomId, ...step } = found;
 	return { kind: 'room-start', ...step };
@@ -155,8 +157,8 @@ export function shownQuestion(step: Step | undefined): string | undefined {
 }
 
 /** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
-export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput): Promise<Step | undefined> {
-	const start = await roomStartStep(store, conversationId);
+export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput, shownReading?: string): Promise<Step | undefined> {
+	const start = await roomStartStep(store, conversationId, shownReading);
 	if (start?.kind !== 'room-start' || !leavesOpen(input)) return start;
 	return { kind: 'room-help', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, start };
 }
