@@ -98,6 +98,9 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 				if (down < 6 || Math.abs(down) < Math.abs(x - hold.x) || (scroller?.scrollTop ?? 0) > 0) { hold = undefined; return false; }
 				hold.active = true;
 				pull.stop();
+				// The drag is the sheet's, so it selects no text: a later drag from selected text would drag the text.
+				element.style.userSelect = 'none';
+				getSelection()?.removeAllRanges();
 			}
 			const dt = when - hold.when;
 			if (dt > 0) { hold.v = hold.v * 0.4 + (0.6 * (down - hold.prev) / reach) * (1000 / dt); hold.prev = down; hold.when = when; }
@@ -111,6 +114,7 @@ export function usePaperSheet(sheet: RefObject<HTMLElement | null>, stone: () =>
 			const current = hold;
 			hold = undefined;
 			if (!current?.active) return;
+			element.style.userSelect = '';
 			const speed = cancel || when - current.when > 80 ? 0 : Math.max(-3, Math.min(current.v, 3));
 			if (cancel || current.at + 0.09 * speed <= 0.4) { pull.to(0, 0); return; }
 			leaving.current = true;
@@ -200,6 +204,9 @@ export function useCardTurn(card: RefObject<HTMLElement | null>, live: { current
 					hold.active = true;
 					state.current.swiped = true;
 					event.currentTarget.setPointerCapture(event.pointerId);
+					// The drag is the card's, so it selects no text: a later drag from selected text would drag the text.
+					(event.currentTarget as HTMLElement).style.userSelect = 'none';
+					getSelection()?.removeAllRanges();
 					// A turn still settling is caught where it is, in the direction it was going.
 					if (turn.x > 0 && turn.x < 1) hold.base = turn.x;
 					else { dir = dx < 0 ? -1 : 1; side = 0; }
@@ -215,6 +222,7 @@ export function useCardTurn(card: RefObject<HTMLElement | null>, live: { current
 				if (!hold || hold.id !== event.pointerId) return;
 				const current = hold;
 				hold = undefined;
+				(event.currentTarget as HTMLElement).style.userSelect = '';
 				if (!current.active) {
 					// Reduce Motion: a plain swipe turns the card at once.
 					const dx = event.clientX - current.x;

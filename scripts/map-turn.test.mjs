@@ -307,6 +307,8 @@ test('the card turns under the finger and settles on or back; the sheet comes do
 		return held;
 	};
 	assert.match(await turn(60, { hold: 150 }), /rotateY\(-\d/u, 'the card turns under the finger');
+	// A turn selects no text: on Linux a drag that starts on selected text drags the text, and the card does not turn.
+	assert.equal(await page.evaluate(() => String(getSelection())), '', 'the turn selects no text');
 	await expect(dialog.locator('.skill-map-graph')).toBeVisible();
 	await expect(dialog.locator('.skill-map-card').first()).toHaveJSProperty('style.transform', '');
 	await expect(dialog.locator('.skill-map-rows')).toHaveCount(0);
@@ -428,8 +430,8 @@ test('with Reduce Motion a drag down never moves the sheet, and past a third of 
 	};
 	assert.deepEqual(new Set(await drag(40)), new Set(['none']), 'a short drag leaves the sheet still');
 	await expect(sheet).toHaveCount(1);
-	const page2 = await dialog.evaluate((element) => ({ scrollTop: element.scrollTop, selection: String(getSelection()).slice(0, 40), band: document.querySelector('.skill-map-band')?.getBoundingClientRect().top }));
+	// A drag that is the sheet's selects no text: on Linux a drag that starts on selected text drags the text instead.
+	assert.equal(await page.evaluate(() => String(getSelection())), '', 'the drag selects no text');
 	assert.deepEqual(new Set(await drag(220)), new Set(['none']), 'a long drag leaves the sheet still');
-	const after = await dialog.evaluate((element) => ({ scrollTop: element.scrollTop, selection: String(getSelection()).slice(0, 40), leaving: document.querySelector('.skill-map-sheet')?.hasAttribute('data-leaving') }));
-	await expect(sheet, `before ${JSON.stringify(page2)} after ${JSON.stringify(after)} band ${JSON.stringify(band)}`).toHaveCount(0, { timeout: 500 });
+	await expect(sheet).toHaveCount(0, { timeout: 500 });
 });
