@@ -74,15 +74,20 @@ pasted words (Jon, 2026-12-21). Nothing else goes in it, and nowhere else takes 
 
 Shut, it shows a grab bar and one line saying what it takes. A tap, a pull up or a dropped file opens it over the desk,
 and a key beside the writing field opens the same tray. What arrives lies in it as a sheet of paper with its name and
-first words, so the learner can see it is the right one, take it out, or go on. Going on is the tray's one ink key.
+first words, so the learner can see it is the right one or take it out.
 
-The tray leads to questions, never to a summary: Socratink reads the page and offers three questions it answers, and
-the learner picks one. They guess before they see the line that answers it. A question whose line is not on the page,
-word for word, is not offered.
+A page that can be read shuts the tray by itself and shows at the top of the writing field, with a way to take it out.
+The field then suggests questions the page answers, one at a time, in faded ink, as soon as the first is ready (Jon,
+2026-12-21). Tab or "Another question" moves to the next, and a swipe does on a phone. Tab leaves the field after the
+last one, so nobody is caught in it. Send takes the question showing. Typing clears it, because the learner's own
+question always comes first.
 
-Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. If a page can't be read, say so
-in the tray and leave the page there. The composer's drawer (`home-drawer.tsx`) already moves this way; build the tray on it,
-so Home never has two drawers at its foot.
+The tray leads to questions, never to a summary. The learner guesses before they see the line that answers the question.
+A question whose line is not on the page, word for word, is not offered.
+
+Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. If a file won't open, say so in
+the tray. If no question can be found, say so under the writing field and keep the page. The composer's drawer
+(`home-drawer.tsx`) already moves this way; build the tray on it, so Home never has two drawers at its foot.
 
 ## Controls and motion
 
