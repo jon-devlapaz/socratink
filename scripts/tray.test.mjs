@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { describeFile } from '../src/ui/client/tray.ts';
+import { expect, libraryHeading, openApp } from './home-browser.mjs';
+
+// The tray at the foot of Home (tray.tsx, tray.css), in a real browser with the server's routes scripted. Failure cases:
+// a file sent anywhere before the learner is told so; a file or words lost on the way through another screen; a page
+// typed into the tray thrown away; two trays at the foot of Home; a drop that opens the file over Socratink; the tray
+// left standing over a conversation; a page that scrolls sideways.
+
+const begin = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
+const add = (page) => page.getByRole('button', { name: 'Add what you’re studying' });
+const chapter = { name: 'Chapter 5.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2_400_000, 1) };
+
+async function drag(page, type, name = 'notes.txt', text = 'Osmosis') {
+	await page.evaluate(([type, name, text]) => {
+		const data = new DataTransfer();
+		data.items.add(new File([text], name, { type: 'text/plain' }));
+		const event = new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true });
+		document.body.dispatchEvent(event);
+		window.lastDragStopped = event.defaultPrevented;
+	}, [type, name, text]);
+	return page.evaluate(() => window.lastDragStopped);
+}
+
+test('a file goes in the tray, stays through another screen and comes out, and nothing is sent', async (t) => {
+	const { page, posts, asked } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	const before = asked.length;
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	await expect(tray).toBeVisible();
+	await expect(tray.getByText('Socratink can’t read it yet')).toBeVisible();
+	const choosing = page.waitForEvent('filechooser');
+	await tray.getByRole('button', { name: 'Choose a file' }).click();
+	await (await choosing).setFiles(chapter);
+	await expect(tray.getByText('PDF, 2.4 MB')).toBeVisible();
+	await tray.getByRole('button', { name: 'Done' }).click();
+	await expect(tray).toBeHidden();
+	const full = page.getByRole('button', { name: 'In your tray: Chapter 5.pdf' });
+	await expect(full).toBeFocused();
+	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+	await expect(full).toBeHidden();
+	await page.goBack();
+	await full.click();
+	await tray.getByRole('button', { name: 'Take it out' }).click();
+	await expect(tray.getByRole('button', { name: 'Choose a file' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(add(page)).toBeVisible();
+	assert.equal(posts.length, 0);
+	assert.deepEqual(asked.slice(before).filter((each) => !each.startsWith('GET')), []);
+});
+
+test('words being pasted are kept when the tray shuts, and go back to their field when taken out', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	await tray.getByRole('button', { name: 'Paste words' }).click();
+	const field = tray.getByRole('textbox');
+	await expect(field).toBeFocused();
+	await expect(tray.getByRole('button', { name: 'Lay it in the tray' })).toBeDisabled();
+	await field.fill('Osmosis is the movement of water.');
+	await page.keyboard.press('Escape');
+	await add(page).click();
+	await expect(field).toHaveValue('Osmosis is the movement of water.');
+	await tray.getByRole('button', { name: 'Lay it in the tray' }).click();
+	await expect(tray.locator('.tray-sheet')).toHaveText('Osmosis is the movement of water.');
+	await tray.getByRole('button', { name: 'Take it out' }).click();
+	await expect(field).toHaveValue('Osmosis is the movement of water.');
+});
+
+test('a dropped file lands in the tray instead of opening over the page, and a second one never replaces it', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	assert.equal(await drag(page, 'dragover'), true);
+	await expect(tray.getByText('Let go to lay it here.')).toBeVisible();
+	await drag(page, 'dragleave');
+	await expect(tray).toBeHidden();
+	await drag(page, 'dragover');
+	assert.equal(await drag(page, 'drop'), true);
+	await expect(tray.getByText('notes.txt', { exact: true })).toBeVisible();
+	await drag(page, 'drop', 'other.txt');
+	await expect(tray.getByRole('alert')).toHaveText(/one thing at a time/);
+	await expect(tray.getByText('notes.txt', { exact: true })).toBeVisible();
+	await tray.getByRole('button', { name: 'Take it out' }).click();
+	await drag(page, 'drop', 'empty.txt', '');
+	await expect(tray.getByRole('alert')).toHaveText(/empty/);
+});
+
+test('a file dropped while the menu is open leaves the tray shut and does not open over the page', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await page.getByRole('button', { name: 'Menu' }).first().click();
+	await page.getByRole('dialog', { name: 'Menu' }).waitFor();
+	assert.equal(await drag(page, 'dragover'), true);
+	assert.equal(await drag(page, 'drop'), true);
+	await expect(page.getByRole('dialog', { name: 'Your tray' })).toBeHidden();
+});
+
+test('a pull on the head shuts the tray, a short one lets it settle back', async (t) => {
+	const { page } = await openApp(t, { fresh: true, motion: true });
+	await begin(page).waitFor();
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const top = async () => (await tray.boundingBox()).y;
+	await expect.poll(async () => Math.round((await top()) * 10) === Math.round((await top()) * 10) && await tray.evaluate((each) => each.getAnimations().length)).toBe(0);
+	const rest = await top();
+	const pull = async (distance) => {
+		await page.mouse.move(60, rest + 40);
+		await page.mouse.down();
+		await page.mouse.move(60, rest + 40 + distance, { steps: 5 });
+		assert.ok(Math.abs(await top() - rest - distance) < 2, 'the tray is not under the finger');
+		await page.waitForTimeout(120);
+		await page.mouse.up();
+	};
+	await pull(40);
+	await expect.poll(top).toBe(rest);
+	await pull(260);
+	await expect(tray).toBeHidden();
+});
+
+test('Home with the cards has one drawer at its foot, and the key in it opens the same tray', async (t) => {
+	const { page } = await openApp(t, { fresh: true, viewport: { width: 320, height: 640 } });
+	await begin(page).waitFor();
+	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+	await page.getByRole('button', { name: 'See all' }).click();
+	await expect(libraryHeading(page)).toBeVisible();
+	await expect(page.locator('.tray-lip')).toBeHidden();
+	await page.getByRole('button', { name: 'Or name your own' }).click();
+	await add(page).click();
+	await expect(page.getByRole('dialog', { name: 'Your tray' })).toBeVisible();
+	await page.getByRole('button', { name: 'Done' }).click();
+	await expect(add(page)).toBeInViewport();
+});
+
+test('the tray leaves with Home when a conversation begins', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await page.locator('#message').fill('Why do tides happen?');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(begin(page)).toBeHidden();
+	await expect(add(page)).toHaveCount(0);
+	assert.equal(await drag(page, 'dragover'), false);
+	await expect(page.getByRole('dialog', { name: 'Your tray' })).toBeHidden();
+});
+
+test('a file is described by its ending and size', () => {
+	assert.equal(describeFile({ name: 'notes.docx', size: 41_200 }), 'DOCX, 41 KB');
+	assert.equal(describeFile({ name: 'README', size: 12 }), '1 KB');
+	assert.equal(describeFile({ name: 'Chapter 5.pdf', size: 2_400_000 }), 'PDF, 2.4 MB');
+});

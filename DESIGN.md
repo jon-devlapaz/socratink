@@ -72,9 +72,14 @@ provider buttons side by side at equal widths when space allows.
 Home is a desk, and the tray sits at its foot. It is where a learner's own material comes in: a file, a photo or
 pasted words (Jon, 2026-12-21). Nothing else goes in it, and nowhere else takes a document.
 
-Shut, it shows a grab bar and one line saying what it takes. A tap, a pull up or a dropped file opens it over the desk,
-and a key beside the writing field opens the same tray. What arrives lies in it as a sheet of paper with its name and
+Shut, it shows a grab bar and one line saying what it takes. A tap, a pull up or a dropped file opens it over the desk.
+Where the library's cards show, the foot already holds the writing field's drawer, so a key beside that field opens the
+same tray and Home never has two drawers at its foot. What arrives lies in it as a sheet of paper with its name and
 first words, so the learner can see it is the right one or take it out.
+
+It holds one thing at a time, and a second never replaces the first. Shut with something in it, the paper's edge stands
+up behind the lip and the line names it. Today nothing reads the tray: what is in it stays in the open tab and the tray
+says so ([tray](src/ui/tray.tsx)). The next two paragraphs are for when it can be read.
 
 A page that can be read shuts the tray by itself and shows at the top of the writing field, with a way to take it out.
 The field then suggests questions the page answers, one at a time, in faded ink, as soon as the first is ready (Jon,
@@ -86,8 +91,7 @@ The tray leads to questions, never to a summary. The learner guesses before they
 A question whose line is not on the page, word for word, is not offered.
 
 Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. If a file won't open, say so in
-the tray. If no question can be found, say so under the writing field and keep the page. The composer's drawer
-(`home-drawer.tsx`) already moves this way; build the tray on it, so Home never has two drawers at its foot.
+the tray. If no question can be found, say so under the writing field and keep the page.
 
 ## Controls and motion
 

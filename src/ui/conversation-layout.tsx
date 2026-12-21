@@ -8,6 +8,7 @@ import { Bookmark } from 'lucide-react';
 
 import type { TranscriptContent } from './chat-surface.tsx';
 import { HomeDrawer } from './home-drawer.tsx';
+import { Tray, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** Begin's "Try an example" (discovery.tsx): things a learner might bring, one per press. */
@@ -170,6 +171,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 								<span className="dictation-announcement sr-only"></span>
 							</div>
 							<div className="composer-send">
+								{discovery && <TrayKey />}
 								<span className="composer-hint">⌘ / Ctrl + Enter to send</span>
 								<Button
 									id="dictation-toggle"
@@ -222,6 +224,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 					{discovery && <div id="home-shelf" />}
 				</div>
 			</footer>
+			{discovery && <Tray />}
 		</div>
 	);
 }
