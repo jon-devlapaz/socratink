@@ -4,9 +4,9 @@ import { openTrayDraft } from './chat-draft.ts';
  * draft does. A file lives in this page's memory, so the reload that leaves a conversation takes it out. */
 export type TrayThing = { kind: 'file'; file: File; preview?: string } | { kind: 'words'; text: string };
 
-/** `ready`: the page knows whose tray this is. `unkept`: the browser refused to store these words, so a reload would
+/** `ready`: the page knows whose tray this is. `covered`: it is finding out again, so nothing in it shows. `unkept`: the browser refused to store these words, so a reload would
  * lose them. */
-type TrayState = { thing?: TrayThing; draft: string; ready?: boolean; unkept?: boolean };
+type TrayState = { thing?: TrayThing; draft: string; ready?: boolean; covered?: boolean; unkept?: boolean };
 
 /** One copy for the tab, with its owner's id on it: it is never shown to anyone else, and goes once someone else is here. */
 type Kept = { owner: string; words?: string; draft: string };
@@ -47,6 +47,9 @@ export const tray = {
 			return kept;
 		};
 		change({ ...keptFor([owner, ...aliases], restored), ready: true });
+	},
+	cover(covered: boolean) {
+		if (Boolean(state.covered) !== covered) change({ ...state, covered });
 	},
 	/** Someone else is here now: nothing stays, on the page or in the tab. */
 	leave() {

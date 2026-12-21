@@ -126,23 +126,50 @@ test('an empty tray left open under one account never keeps the next learner’s
 	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
 });
 
-test('words put in while the page is still finding out who is here are kept for nobody else', async (t) => {
+test('words put in before the page notices someone else is here are kept for nobody else', async (t) => {
 	const { page } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
-	let answer;
-	const slow = new Promise((resolve) => { answer = resolve; });
-	await page.route('**/api/session', async (route) => {
-		await slow;
-		await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId: 'someone-else' } });
-	});
-	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await signedInAs(page, { userId: 'someone-else' });
 	await layWords(page);
-	await Promise.all([page.waitForEvent('load'), answer()]);
+	await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
 	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
 	assert.ok(!(await page.evaluate(() => JSON.stringify(sessionStorage))).includes('return 42'));
 	await signedInAs(page, { userId });
 	await page.reload();
 	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+});
+
+test('while a slow page finds out who is here, the tray covers what is in it and still takes a file', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	let slow;
+	await page.route('**/api/session', async (route) => {
+		await slow;
+		await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } });
+	});
+	const slowSession = async () => {
+		let answer;
+		slow = new Promise((resolve) => { answer = resolve; });
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		return answer;
+	};
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	await layWords(page);
+	let answer = await slowSession();
+	await add(page).click();
+	await expect(tray.getByText('One moment.')).toBeVisible();
+	assert.ok(!(await page.locator('body').innerHTML()).includes('return 42'));
+	await expect(tray.getByRole('button', { name: 'Take it out' })).toHaveCount(0);
+	answer();
+	await expect(tray.locator('.tray-sheet')).toContainText('return 42');
+	await tray.getByRole('button', { name: 'Take it out' }).click();
+	answer = await slowSession();
+	await expect(tray.getByText('One moment.')).toBeVisible();
+	await expect(tray.getByRole('textbox')).toHaveCount(0);
+	await tray.locator('input[type=file]').setInputFiles(chapter);
+	await expect(tray.getByText('Chapter 5.pdf')).toHaveCount(0);
+	answer();
+	await expect(tray.getByText('PDF, 2.4 MB')).toBeVisible();
 });
 
 test('words this browser cannot keep say so, and leaving asks first', async (t) => {

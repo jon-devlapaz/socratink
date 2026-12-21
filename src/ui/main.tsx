@@ -65,11 +65,19 @@ async function startChat(
 }
 
 /** Someone else signed in from another tab: what the last learner brought must not wait here for them, nor their words
- * be kept as the last learner's, so the page starts again as theirs. A read that fails says nothing about who is here. */
+ * be kept as the last learner's, so the page starts again as theirs. A slow answer covers the tray until it comes; a
+ * quick one never shows. A read that fails says nothing about who is here. */
 function watchTrayOwner(userId: string) {
+	let latest = 0;
 	const check = async () => {
+		const mine = ++latest;
+		const slow = setTimeout(() => tray.cover(true), 150);
 		const now = await readSession();
-		if (now === undefined || now?.userId === userId || now?.aliases.includes(userId)) return;
+		clearTimeout(slow);
+		if (now === undefined || now?.userId === userId || now?.aliases.includes(userId)) {
+			if (mine === latest) tray.cover(false);
+			return;
+		}
 		tray.leave();
 		location.reload();
 	};

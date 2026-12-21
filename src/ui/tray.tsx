@@ -15,9 +15,15 @@ const nameOf = (thing: TrayThing) => thing.kind === 'file' ? thing.file.name : '
 
 const sheetIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.5 3.5h7.8l3.7 3.7v13.3H6.5zM14 3.5v4h4M12.2 11v5.5M9.5 13.75H15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
+/** The tray as it may be shown: covered, it says nothing about what is in it. */
+function useTray() {
+	const { thing, covered, ...rest } = useSyncExternalStore(tray.subscribe, tray.read);
+	return { ...rest, covered, thing: covered ? undefined : thing };
+}
+
 /** The way into the tray from inside the composer (tray.css shows it on Home with the cards only). */
 export function TrayKey() {
-	const { thing, ready } = useSyncExternalStore(tray.subscribe, tray.read);
+	const { thing, ready } = useTray();
 	return (
 		<Button size="icon" variant="ghost" className="tray-open" type="button" disabled={!ready} aria-haspopup="dialog" data-full={thing ? '' : undefined}
 			aria-label={thing ? `Your tray: ${nameOf(thing)}` : 'Add a file, photo or text'}
@@ -36,7 +42,7 @@ function quietFocus() {
 }
 
 export function Tray() {
-	const { thing, draft, ready, unkept } = useSyncExternalStore(tray.subscribe, tray.read);
+	const { thing, draft, ready, covered, unkept } = useTray();
 	const dialog = useRef<HTMLDialogElement>(null);
 	const tapped = useRef(false);
 	const title = useRef<HTMLHeadingElement>(null);
@@ -130,7 +136,7 @@ export function Tray() {
 						<h2 id="tray-title" ref={title} tabIndex={-1}>Your tray</h2>
 						<button type="button" className="tray-key" onClick={close}>Done</button>
 					</div>
-					{writing && !thing ? (
+					{covered ? <div className="tray-well"><p>One moment.</p></div> : writing && !thing ? (
 						<>
 							<textarea autoFocus className="tray-words" aria-label="The words you’re studying" placeholder="Paste a page or a section here"
 								value={draft} onChange={(event) => tray.write(event.target.value)} />
