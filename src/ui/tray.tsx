@@ -17,9 +17,9 @@ const sheetIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path 
 
 /** The way into the tray from inside the composer (tray.css shows it on Home with the cards only). */
 export function TrayKey() {
-	const { thing } = useSyncExternalStore(tray.subscribe, tray.read);
+	const { thing, ready } = useSyncExternalStore(tray.subscribe, tray.read);
 	return (
-		<Button size="icon" variant="ghost" className="tray-open" type="button" aria-haspopup="dialog" data-full={thing ? '' : undefined}
+		<Button size="icon" variant="ghost" className="tray-open" type="button" disabled={!ready} aria-haspopup="dialog" data-full={thing ? '' : undefined}
 			aria-label={thing ? `Your tray: ${nameOf(thing)}` : 'Add a file, photo or text'}
 			onClick={() => window.dispatchEvent(new Event(openEvent))}>
 			{sheetIcon}
@@ -36,7 +36,7 @@ function quietFocus() {
 }
 
 export function Tray() {
-	const { thing, draft, unkept } = useSyncExternalStore(tray.subscribe, tray.read);
+	const { thing, draft, ready, unkept } = useSyncExternalStore(tray.subscribe, tray.read);
 	const dialog = useRef<HTMLDialogElement>(null);
 	const tapped = useRef(false);
 	const title = useRef<HTMLHeadingElement>(null);
@@ -48,13 +48,14 @@ export function Tray() {
 
 	/** The title takes focus, not Done: Safari draws a ring on a key it focuses itself, even after a tap. */
 	const open = () => {
-		if (dialog.current?.open) return;
+		if (dialog.current?.open || !tray.read().ready) return;
 		dialog.current?.showModal();
 		title.current?.focus({ preventScroll: true });
 	};
 	const close = () => dialog.current?.close();
 
 	function put(file: File) {
+		if (!tray.read().ready) return;
 		if (tray.read().thing) { setError('Take this out first. The tray holds one thing at a time.'); return; }
 		if (!file.size) { setError('That file is empty. Try another one.'); return; }
 		setError('');
@@ -119,7 +120,7 @@ export function Tray() {
 
 	return (
 		<>
-			<TrayLip thing={thing} onOpen={open} />
+			<TrayLip thing={thing} ready={ready} onOpen={open} />
 			<dialog ref={dialog} className="tray" aria-labelledby="tray-title" aria-describedby="tray-note" data-over={over ? '' : undefined}
 				onPointerDownCapture={() => { tapped.current = true; }} onKeyDownCapture={() => { tapped.current = false; }}
 				onClose={() => { setError(''); if (tapped.current) quietFocus(); }}
@@ -185,12 +186,12 @@ function Sheet({ thing }: { thing: TrayThing }) {
 }
 
 /** The tray's lip at the foot of Begin. With something in it, the paper's edge stands up behind the lip. */
-function TrayLip({ thing, onOpen }: { thing?: TrayThing; onOpen: () => void }) {
+function TrayLip({ thing, ready, onOpen }: { thing?: TrayThing; ready?: boolean; onOpen: () => void }) {
 	const from = useRef<number>(undefined);
 	return (
 		<div className="tray-lip" data-full={thing ? '' : undefined}>
 			<span className="tray-peek" aria-hidden="true" />
-			<button type="button" aria-haspopup="dialog" onClick={onOpen}
+			<button type="button" disabled={!ready} aria-haspopup="dialog" onClick={onOpen}
 				onPointerDown={(event) => { from.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
 				onPointerMove={(event) => { if (from.current !== undefined && from.current - event.clientY > 12) { from.current = undefined; onOpen(); } }}
 				onPointerUp={() => { from.current = undefined; }} onPointerCancel={() => { from.current = undefined; }}>

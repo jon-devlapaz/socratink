@@ -111,7 +111,7 @@ test('another learner signing in from a second tab never finds what the last one
 	await begin(page).waitFor();
 	await layWords(page);
 	await signedInAs(page, { userId: 'someone-else' });
-	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
 	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
 	await page.reload();
 	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
@@ -126,26 +126,30 @@ test('an empty tray left open under one account never keeps the next learner’s
 	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
 });
 
-test('a guest who signs in to an account with words of its own loses neither', async (t) => {
+test('words put in while the page is still finding out who is here are kept for nobody else', async (t) => {
 	const { page } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
+	let answer;
+	const slow = new Promise((resolve) => { answer = resolve; });
+	await page.route('**/api/session', async (route) => {
+		await slow;
+		await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId: 'someone-else' } });
+	});
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await layWords(page);
-	await page.evaluate(() => sessionStorage.setItem('socratink-tray:signed-in', JSON.stringify({ words: 'Older words', draft: 'and a start' })));
-	await signedInAs(page, { userId: 'signed-in', aliases: [userId] });
+	await Promise.all([page.waitForEvent('load'), answer()]);
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	assert.ok(!(await page.evaluate(() => JSON.stringify(sessionStorage))).includes('return 42'));
+	await signedInAs(page, { userId });
 	await page.reload();
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Your tray: Your words');
-	await page.reload();
-	await holds(page).evaluate((key) => key.click());
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
-	await tray.getByRole('button', { name: 'Take it out' }).click();
-	await expect(tray.getByRole('textbox')).toHaveValue(`${verse}\n\nOlder words\n\nand a start`);
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
 });
 
 test('words this browser cannot keep say so, and leaving asks first', async (t) => {
 	const { page } = await openApp(t, { fresh: true, init: () => {
 		const keep = Storage.prototype.setItem;
 		Storage.prototype.setItem = function setItem(key, value) {
-			if (key.startsWith('socratink-tray:')) throw new DOMException('full', 'QuotaExceededError');
+			if (key === 'socratink-tray') throw new DOMException('full', 'QuotaExceededError');
 			keep.call(this, key, value);
 		};
 	} });
@@ -172,6 +176,13 @@ test('a guest who signs in keeps the words in their tray', async (t) => {
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await page.reload();
 	await expect(holds(page)).toHaveAttribute('aria-label', 'Your tray: Your words');
+	// Taken out as the account, they do not come back from a copy the guest left.
+	await holds(page).evaluate((key) => key.click());
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	await tray.getByRole('button', { name: 'Take it out' }).click();
+	await tray.getByRole('textbox').fill('');
+	await page.reload();
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
 });
 
 test('with Reduce Motion a pull shuts the tray without carrying it', async (t) => {
