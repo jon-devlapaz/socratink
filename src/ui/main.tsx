@@ -64,14 +64,13 @@ async function startChat(
 	return { user, ...controls };
 }
 
-/** Someone else signed in from another tab: what the last learner brought must not wait here for them, so the page
- * starts again as theirs. A read that fails says nothing about who is here. */
+/** Someone else signed in from another tab: what the last learner brought must not wait here for them, nor their words
+ * be kept as the last learner's, so the page starts again as theirs. A read that fails says nothing about who is here. */
 function watchTrayOwner(userId: string) {
 	const check = async () => {
-		const { thing, draft } = tray.read();
-		if (!thing && !draft) return;
 		const now = await readSession();
 		if (now === undefined || now?.userId === userId || now?.aliases.includes(userId)) return;
+		tray.leave();
 		location.reload();
 	};
 	window.addEventListener('focus', () => void check());

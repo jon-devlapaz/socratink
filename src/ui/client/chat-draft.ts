@@ -46,7 +46,9 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 		try {
 			if (text) sessionStorage.setItem(key, text);
 			else sessionStorage.removeItem(key);
+			return true;
 		} catch {
+			return false;
 		}
 	}
 
@@ -71,12 +73,17 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 	return { restored, save };
 }
 
-/** Words in Home's tray last as a chat draft does: in this tab, for this learner, through a reload or a sign-in. */
+/** Words in Home's tray last as a chat draft does: in this tab, for this learner, through a reload or a sign-in. What
+ * they kept as a guest comes first, then what this account already had. */
 export function openTrayDraft(userId: string, aliases: readonly string[]) {
-	const [own, ...earlier] = [userId, ...aliases].map((id) => openTabDraft(`socratink-tray:${id}`));
-	// Once signed in, the words are kept under the new id alone, so taking them out does not bring the guest's copy back.
-	for (const draft of earlier) draft.save('');
-	return { restored: own?.restored || earlier.find((draft) => draft.restored)?.restored, save: own!.save };
+	const own = openTabDraft(`socratink-tray:${userId}`);
+	const asGuest = aliases.map((id) => openTabDraft(`socratink-tray:${id}`));
+	return {
+		restored: [...asGuest, own].flatMap(({ restored }) => restored || []),
+		save: own.save,
+		/** Only once everything is safe under the account's own id. */
+		forgetGuest() { for (const draft of asGuest) draft.save(''); },
+	};
 }
 
 /** Puts text in a conversation's composer for when this tab reloads into it. */

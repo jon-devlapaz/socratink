@@ -36,7 +36,7 @@ function quietFocus() {
 }
 
 export function Tray() {
-	const { thing, draft } = useSyncExternalStore(tray.subscribe, tray.read);
+	const { thing, draft, unkept } = useSyncExternalStore(tray.subscribe, tray.read);
 	const dialog = useRef<HTMLDialogElement>(null);
 	const tapped = useRef(false);
 	const title = useRef<HTMLHeadingElement>(null);
@@ -102,6 +102,13 @@ export function Tray() {
 		};
 	}, []);
 
+	useEffect(() => {
+		if (!unkept) return;
+		const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+		window.addEventListener('beforeunload', ask);
+		return () => window.removeEventListener('beforeunload', ask);
+	}, [unkept]);
+
 	const write = () => { setError(''); setWriting(true); };
 	const takeOut = () => {
 		setError('');
@@ -152,6 +159,7 @@ export function Tray() {
 					<p className="tray-error" role="alert">{error}</p>
 					<p className="tray-note" id="tray-note">
 						Only in this tab. Nothing is uploaded, and the tutor can’t use it yet.{thing?.kind === 'file' && ' Starting a topic takes the file out.'}
+						{unkept && ' This browser couldn’t keep these words. Starting a topic takes them out.'}
 					</p>
 				</div>
 				<input ref={picker} type="file" hidden aria-label="A file you’re studying"
