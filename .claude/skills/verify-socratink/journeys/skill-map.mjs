@@ -154,6 +154,9 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await shot(tab, `${size}-3-later-room`);
 		await assertAccessible(tab, `${size} later room`);
 
+		// Escape puts the room's sheet back first, and a second Escape closes the page.
+		await tab.keyboard.press('Escape');
+		await dialog.locator('.skill-map-sheet').waitFor({ state: 'detached' });
 		await tab.keyboard.press('Escape');
 		await dialog.waitFor({ state: 'detached' });
 		const focusBack = await tab.evaluate(() => document.activeElement?.id);
