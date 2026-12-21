@@ -87,6 +87,34 @@ async function turn(engine, settle, text) {
 	return submissionId;
 }
 
+/** The journal and the grade agree on every answer of `conversation` (structural fix B, Astra 2026-12-21): a graded answer
+ * has a card on the written question its check names, a card that shows help is on a helped check, and a practice answer
+ * has a card and no check. A missing card or check fails, so evidence lost on either side cannot slip past. */
+async function agree(store, engine, home, conversation = id) {
+	const { Hono } = await import('hono');
+	const { mountJournalRoute } = await import('../src/server/journal-route.ts');
+	const { curatedAtHome } = await import('../src/learning/curated-maps.ts');
+	const { helpedFor } = await import('../src/learning/help.ts');
+	const app = new Hono();
+	mountJournalRoute(app, store, engine);
+	const { journal } = await (await app.request(`/${encodeURIComponent(home)}/journal`)).json();
+	const cards = [...journal.rooms.flatMap((room) => room.entries), ...journal.other].map((entry) => entry.card)
+		.filter((card) => card?.source?.conversationId === conversation);
+	const checks = (await store.checks(conversation, owners)).filter((check) => check.kind !== 'placement');
+	const authored = curatedAtHome(home).checks;
+	for (const card of cards) {
+		const check = checks.find((each) => each.submissionId === card.source.submissionId);
+		if (card.practice) { assert.equal(check, undefined, 'a practice answer stores no check'); continue; }
+		if (!check) continue;
+		if (check.item !== undefined && check.item >= 0) assert.equal(card.question, authored.get(check.roomId)[check.item].prompt, 'the card shows the question the check graded');
+		if (card.helpShown) assert.equal(helpedFor('roomCredit', check), true, 'help the card shows is help on the check');
+	}
+	for (const check of checks.filter((each) => each.item !== undefined && each.item >= 0)) {
+		assert.ok(cards.some((card) => card.source.submissionId === check.submissionId), 'every graded written answer has a card');
+	}
+	return { cards, checks };
+}
+
 test('with a store, the tutor\'s first skill map draws a map and later answers are graded beside the tutor', async () => fixture(
 	(prompt) => prompt.startsWith('You plan') ? mapReply
 		: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
@@ -353,6 +381,7 @@ async function dueRoom(judge, run, wrap = (store) => store, extra = {}) {
 			};
 			const graded = async () => (await store.checks(id, owners)).filter((check) => check.kind !== 'placement');
 			await run({ engine, store, app, home, requests, opening, say, graded, post, settle });
+			await agree(store, engine, home);
 		} finally { await engine.close(); await store.close(); }
 	});
 }
@@ -620,6 +649,8 @@ test('the countdown practice answer reaches the journal as one card: the questio
 			const studyEntry = journal.rooms.find((each) => each.id === 'base-case').entries[0];
 			assert.deepEqual(studyEntry.card, { question: studied.question, room: { id: 'base-case', title: room.title }, feedback: 'Not quite. It stops at its base case.',
 				source: { conversationId: study, submissionId: studyEntry.card.source.submissionId } });
+			assert.equal((await agree(store, engine, home, study)).checks.length, 1);
+			assert.equal((await agree(store, engine, home, id)).cards.some((card) => card.practice), true);
 		} finally { tutorScript.length = 0; await engine.close(); await store.close(); }
 	});
 });
@@ -707,6 +738,7 @@ async function readingRoom(run) {
 				return check;
 			};
 			await run({ app, opened, shown, otherVisit, send });
+			await agree(store, engine, home);
 		} finally { await engine.close(); await store.close(); }
 	});
 }
@@ -795,6 +827,7 @@ test('an answer after a stopped first hint in a study room answers the opening q
 				const entry = journal.rooms.flatMap((each) => each.entries).find((each) => each.words === answer);
 				assert.equal(entry?.card?.question, authored[check.item].prompt, 'the card shows the question the record graded');
 				assert.equal(entry.card.helpShown, words ? true : undefined, 'the card shows the same help the grade counted');
+				await agree(store, engine, home);
 			} finally { heldTutorReply = undefined; await engine.close(); await store.close(); }
 		});
 	}
