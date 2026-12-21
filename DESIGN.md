@@ -78,8 +78,8 @@ same tray and Home never has two drawers at its foot. What arrives lies in it as
 first words, so the learner can see it is the right one or take it out.
 
 It holds one thing at a time, and a second never replaces the first. Shut with something in it, the paper's edge stands
-up behind the lip and the line names it. Today nothing reads the tray: what is in it stays in the open tab and the tray
-says so ([tray](src/ui/tray.tsx)). The next two paragraphs are for when it can be read.
+up behind the lip and the line names it. Today nothing reads it and nothing is uploaded. Words stay in the tab as an unsent
+draft does; a file goes when a topic starts, and the tray says so ([tray](src/ui/tray.tsx)). The next two paragraphs are for when it can be read.
 
 A page that can be read shuts the tray by itself and shows at the top of the writing field, with a way to take it out.
 The field then suggests questions the page answers, one at a time, in faded ink, as soon as the first is ready (Jon,

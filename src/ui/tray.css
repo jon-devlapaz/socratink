@@ -400,7 +400,7 @@
 	}
 }
 
-/* Reduce Motion: things fade where they stand; a finger still carries the tray. */
+/* Reduce Motion: things fade where they stand, and a pull shuts the tray without carrying it. */
 @media (prefers-reduced-motion: reduce) {
 	.tray,
 	.tray[open] {

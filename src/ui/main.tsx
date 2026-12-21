@@ -1,6 +1,7 @@
 import { hydrateRoot } from 'react-dom/client';
 import { ChatPage } from './chat-page.tsx';
-import { readOrCreateSession } from './session.ts';
+import { tray } from './client/tray.ts';
+import { readOrCreateSession, readSession } from './session.ts';
 import { askForLibrary, showHomeWithoutLibrary } from './client/discovery.ts';
 import { mountChatSurface, type TranscriptContent } from './chat-surface.tsx';
 import { forgetLegacyHistory } from './history.tsx';
@@ -47,6 +48,8 @@ async function startChat(
 		location.replace('/login.html');
 		return;
 	}
+	tray.openFor(user.userId, user.aliases);
+	watchTrayOwner(user.userId);
 	forgetLegacyHistory();
 	offerTutorPick(user.tutorModels);
 	// Show Home before the composer turns on, so focus never lands on a hidden field.
@@ -59,6 +62,20 @@ async function startChat(
 		onTranscriptChange,
 	});
 	return { user, ...controls };
+}
+
+/** Someone else signed in from another tab: what the last learner brought must not wait here for them, so the page
+ * starts again as theirs. A read that fails says nothing about who is here. */
+function watchTrayOwner(userId: string) {
+	const check = async () => {
+		const { thing, draft } = tray.read();
+		if (!thing && !draft) return;
+		const now = await readSession();
+		if (now === undefined || now?.userId === userId || now?.aliases.includes(userId)) return;
+		location.reload();
+	};
+	window.addEventListener('focus', () => void check());
+	window.addEventListener('pageshow', (event) => { if (event.persisted) void check(); });
 }
 
 unlockTutorPickFromUrl(location.search);

@@ -1,5 +1,7 @@
-/** What lies in Home's tray: one thing the learner brought. It stays in this page's memory, so nothing is sent or
- * stored, and a reload empties it. Kept outside React because a new conversation draws Home again. */
+import { openTrayDraft } from './chat-draft.ts';
+
+/** What lies in Home's tray: one thing the learner brought. Nothing is sent. Words stay in this tab, as an unsent
+ * draft does. A file lives in this page's memory, so the reload that leaves a conversation takes it out. */
 export type TrayThing = { kind: 'file'; file: File; preview?: string } | { kind: 'words'; text: string };
 
 type TrayState = { thing?: TrayThing; draft: string };
@@ -7,13 +9,33 @@ type TrayState = { thing?: TrayThing; draft: string };
 let state: TrayState = { draft: '' };
 const listeners = new Set<() => void>();
 
+let save: ((text: string) => void) | undefined;
+
 function change(next: TrayState) {
 	state = next;
+	const words = next.thing?.kind === 'words' ? next.thing.text : undefined;
+	save?.(words || next.draft ? JSON.stringify({ words, draft: next.draft }) : '');
 	for (const listener of listeners) listener();
+}
+
+function wordsFrom(stored: string | undefined): TrayState | undefined {
+	if (!stored) return undefined;
+	try {
+		const { words, draft } = JSON.parse(stored) as { words?: string; draft?: string };
+		return { ...(words ? { thing: { kind: 'words', text: words } } : {}), draft: draft ?? '' };
+	} catch {
+		return undefined;
+	}
 }
 
 export const tray = {
 	read: () => state,
+	/** The tray belongs to one learner. What they put in before the session answered stays. */
+	openFor(userId: string, aliases: readonly string[]) {
+		const kept = openTrayDraft(userId, aliases);
+		save = kept.save;
+		change(state.thing || state.draft ? state : wordsFrom(kept.restored) ?? state);
+	},
 	subscribe(listener: () => void) {
 		listeners.add(listener);
 		return () => { listeners.delete(listener); };
@@ -24,8 +46,8 @@ export const tray = {
 	/** Words being written in the tray, before they are laid in it. */
 	write(draft: string) { change({ ...state, draft }); },
 	putWords() {
-		const text = state.draft.trim();
-		if (text) change({ thing: { kind: 'words', text }, draft: '' });
+		// Kept exactly as pasted: in code and verse the spaces mean something.
+		if (state.draft.trim()) change({ thing: { kind: 'words', text: state.draft }, draft: '' });
 	},
 	/** Words taken out go back to the field they were written in: the learner's own words are never thrown away. */
 	takeOut() {

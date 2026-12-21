@@ -71,6 +71,14 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 	return { restored, save };
 }
 
+/** Words in Home's tray last as a chat draft does: in this tab, for this learner, through a reload or a sign-in. */
+export function openTrayDraft(userId: string, aliases: readonly string[]) {
+	const [own, ...earlier] = [userId, ...aliases].map((id) => openTabDraft(`socratink-tray:${id}`));
+	// Once signed in, the words are kept under the new id alone, so taking them out does not bring the guest's copy back.
+	for (const draft of earlier) draft.save('');
+	return { restored: own?.restored || earlier.find((draft) => draft.restored)?.restored, save: own!.save };
+}
+
 /** Puts text in a conversation's composer for when this tab reloads into it. */
 function seedChatDraft(conversationId: string, text: string) {
 	try {

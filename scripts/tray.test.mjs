@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { describeFile } from '../src/ui/client/tray.ts';
-import { expect, libraryHeading, openApp } from './home-browser.mjs';
+import { expect, libraryHeading, openApp, userId } from './home-browser.mjs';
 
 // The tray at the foot of Home (tray.tsx, tray.css), in a real browser with the server's routes scripted. Failure cases:
 // a file sent anywhere before the learner is told so; a file or words lost on the way through another screen; a page
@@ -9,7 +9,7 @@ import { expect, libraryHeading, openApp } from './home-browser.mjs';
 // left standing over a conversation; a page that scrolls sideways.
 
 const begin = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
-const add = (page) => page.getByRole('button', { name: 'Add what you’re studying' });
+const add = (page) => page.getByRole('button', { name: 'Add a file, photo or text' });
 const chapter = { name: 'Chapter 5.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2_400_000, 1) };
 
 async function drag(page, type, name = 'notes.txt', text = 'Osmosis') {
@@ -30,11 +30,12 @@ test('a file goes in the tray, stays through another screen and comes out, and n
 	await add(page).click();
 	const tray = page.getByRole('dialog', { name: 'Your tray' });
 	await expect(tray).toBeVisible();
-	await expect(tray.getByText('Socratink can’t read it yet')).toBeVisible();
+	await expect(tray).toHaveAccessibleDescription('Only in this tab. Nothing is uploaded, and the tutor can’t use it yet.');
 	const choosing = page.waitForEvent('filechooser');
 	await tray.getByRole('button', { name: 'Choose a file' }).click();
 	await (await choosing).setFiles(chapter);
 	await expect(tray.getByText('PDF, 2.4 MB')).toBeVisible();
+	await expect(tray.getByText('Starting a topic takes the file out.')).toBeVisible();
 	await tray.getByRole('button', { name: 'Done' }).click();
 	await expect(tray).toBeHidden();
 	const full = page.getByRole('button', { name: 'In your tray: Chapter 5.pdf' });
@@ -68,6 +69,77 @@ test('words being pasted are kept when the tray shuts, and go back to their fiel
 	await expect(tray.locator('.tray-sheet')).toHaveText('Osmosis is the movement of water.');
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await expect(field).toHaveValue('Osmosis is the movement of water.');
+});
+
+const verse = '\n    return 42\n';
+
+async function layWords(page) {
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	await tray.getByRole('button', { name: 'Paste words' }).click();
+	await tray.getByRole('textbox').fill(verse);
+	await tray.getByRole('button', { name: 'Lay it in the tray' }).click();
+	await tray.getByRole('button', { name: 'Done' }).click();
+}
+
+test('words in the tray outlast a reload exactly as pasted, and once taken out and cleared they stay gone', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	// Every way from a conversation back to Home is a reload (switchChatConversation).
+	await page.reload();
+	await page.getByRole('button', { name: 'In your tray: Your words' }).click();
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	await tray.getByRole('button', { name: 'Take it out' }).click();
+	await expect(tray.getByRole('textbox')).toHaveValue(verse);
+	await tray.getByRole('textbox').fill('');
+	await page.reload();
+	await expect(add(page)).toBeVisible();
+	await add(page).click();
+	await tray.getByRole('button', { name: 'Paste words' }).click();
+	await expect(tray.getByRole('textbox')).toHaveValue('');
+});
+
+/** The session answers as `user` from now on, as it does once another tab signs in. */
+const signedInAs = (page, user) => page.route('**/api/session', (route) => route.fulfill({ json: { kind: 'registered', library: true, aliases: [], ...user } }));
+
+/** What the tray's key says it holds; the key is on the page on every Home, in view or not. */
+const holds = (page) => page.locator('.tray-open');
+
+test('another learner signing in from a second tab never finds what the last one left in the tray', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await signedInAs(page, { userId: 'someone-else' });
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	await page.reload();
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	await expect(page.getByText('return 42')).toHaveCount(0);
+});
+
+test('a guest who signs in keeps the words in their tray', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await signedInAs(page, { userId: 'signed-in', aliases: [userId] });
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await page.reload();
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Your tray: Your words');
+});
+
+test('with Reduce Motion a pull shuts the tray without carrying it', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const rest = (await tray.boundingBox()).y;
+	await page.mouse.move(60, rest + 40);
+	await page.mouse.down();
+	await page.mouse.move(60, rest + 300, { steps: 5 });
+	assert.equal((await tray.boundingBox()).y, rest);
+	await page.mouse.up();
+	await expect(tray).toBeHidden();
 });
 
 test('a dropped file lands in the tray instead of opening over the page, and a second one never replaces it', async (t) => {

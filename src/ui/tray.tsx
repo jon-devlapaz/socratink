@@ -20,7 +20,7 @@ export function TrayKey() {
 	const { thing } = useSyncExternalStore(tray.subscribe, tray.read);
 	return (
 		<Button size="icon" variant="ghost" className="tray-open" type="button" aria-haspopup="dialog" data-full={thing ? '' : undefined}
-			aria-label={thing ? `Your tray: ${nameOf(thing)}` : 'Add what you’re studying'}
+			aria-label={thing ? `Your tray: ${nameOf(thing)}` : 'Add a file, photo or text'}
 			onClick={() => window.dispatchEvent(new Event(openEvent))}>
 			{sheetIcon}
 		</Button>
@@ -113,7 +113,7 @@ export function Tray() {
 	return (
 		<>
 			<TrayLip thing={thing} onOpen={open} />
-			<dialog ref={dialog} className="tray" aria-labelledby="tray-title" data-over={over ? '' : undefined}
+			<dialog ref={dialog} className="tray" aria-labelledby="tray-title" aria-describedby="tray-note" data-over={over ? '' : undefined}
 				onPointerDownCapture={() => { tapped.current = true; }} onKeyDownCapture={() => { tapped.current = false; }}
 				onClose={() => { setError(''); if (tapped.current) quietFocus(); }}
 				onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -137,7 +137,7 @@ export function Tray() {
 					) : (
 						<>
 							<div className="tray-well">
-								{thing ? <Sheet thing={thing} /> : <p>{over ? 'Let go to lay it here.' : 'A chapter, a syllabus, a photo of your notes. Anything you’re studying.'}</p>}
+								{thing ? <Sheet thing={thing} /> : <p>{over ? 'Let go to lay it here.' : 'A chapter, a syllabus, a photo of your notes.'}</p>}
 							</div>
 							<div className="tray-actions">
 								{thing ? <button type="button" className="tray-key" onClick={takeOut}>Take it out</button> : (
@@ -150,7 +150,9 @@ export function Tray() {
 						</>
 					)}
 					<p className="tray-error" role="alert">{error}</p>
-					<p className="tray-note">For now it only stays in this tab. Socratink can’t read it yet.</p>
+					<p className="tray-note" id="tray-note">
+						Only in this tab. Nothing is uploaded, and the tutor can’t use it yet.{thing?.kind === 'file' && ' Starting a topic takes the file out.'}
+					</p>
 				</div>
 				<input ref={picker} type="file" hidden aria-label="A file you’re studying"
 					onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) put(file); }} />
@@ -163,7 +165,7 @@ export function Tray() {
 /** The thing itself, as a sheet of paper lying in the tray. */
 function Sheet({ thing }: { thing: TrayThing }) {
 	const [broken, setBroken] = useState(false);
-	if (thing.kind === 'words') return <div className="tray-sheet"><p className="tray-sheet-words">{thing.text.slice(0, 600)}</p></div>;
+	if (thing.kind === 'words') return <div className="tray-sheet"><p className="tray-sheet-words">{thing.text.replace(/^\s*\n/, '').slice(0, 600)}</p></div>;
 	// A photo the browser can't draw (HEIC outside Safari) is still in the tray: it shows by its name alone.
 	return (
 		<div className="tray-sheet">
@@ -184,7 +186,7 @@ function TrayLip({ thing, onOpen }: { thing?: TrayThing; onOpen: () => void }) {
 				onPointerDown={(event) => { from.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
 				onPointerMove={(event) => { if (from.current !== undefined && from.current - event.clientY > 12) { from.current = undefined; onOpen(); } }}
 				onPointerUp={() => { from.current = undefined; }} onPointerCancel={() => { from.current = undefined; }}>
-				<span>{thing ? `In your tray: ${nameOf(thing)}` : 'Add what you’re studying'}</span>
+				<span>{thing ? `In your tray: ${nameOf(thing)}` : 'Add a file, photo or text'}</span>
 			</button>
 		</div>
 	);
@@ -224,7 +226,8 @@ function usePullDown(dialog: { current: HTMLDialogElement | null }, close: () =>
 			if (dt > 0) now.speed = (event.clientY - now.lastY) / dt;
 			now.lastY = event.clientY;
 			now.lastT = event.timeStamp;
-			sheet.style.transform = `translateY(${dy < 0 ? dy * 0.12 : dy}px)`;
+			// Reduce Motion: the pull is measured and the tray stays where it is.
+			if (!matchMedia('(prefers-reduced-motion: reduce)').matches) sheet.style.transform = `translateY(${dy < 0 ? dy * 0.12 : dy}px)`;
 		},
 		onPointerUp(event: PointerEvent<HTMLElement>) { release(event, true); },
 		onPointerCancel(event: PointerEvent<HTMLElement>) { release(event, false); },
