@@ -87,14 +87,17 @@ async function turn(engine, settle, text) {
 	return submissionId;
 }
 
-/** The journal and the grade agree on every answer of `conversation` (structural fix B, Astra 2026-12-21): a graded answer
- * has a card on the written question its check names, a card that shows help is on a helped check, and a practice answer
- * has a card and no check. A missing card or check fails, so evidence lost on either side cannot slip past. */
-async function agree(store, engine, home, conversation = id) {
+/** The journal and the grade agree on every answer of `conversation` (structural fix B, Astra 2026-12-21). Expected answers come
+ * from the stored steps, not from either reader: each completed message that answered a written question (a room's opening, a
+ * room-next's open question, a later check) must have a check whose item is that authored question, and a card on the same
+ * question. A card that shows help sits on a helped check, and a practice answer has a card and no check. `ungraded` names
+ * answers a test leaves without a grade on purpose (a grader that failed). */
+async function agree(store, engine, home, conversation = id, { ungraded = [] } = {}) {
 	const { Hono } = await import('hono');
 	const { mountJournalRoute } = await import('../src/server/journal-route.ts');
 	const { curatedAtHome } = await import('../src/learning/curated-maps.ts');
 	const { helpedFor } = await import('../src/learning/help.ts');
+	const { noAttempt, writtenDue } = await import('../src/learning/step.ts');
 	const app = new Hono();
 	mountJournalRoute(app, store, engine);
 	const { journal } = await (await app.request(`/${encodeURIComponent(home)}/journal`)).json();
@@ -102,15 +105,26 @@ async function agree(store, engine, home, conversation = id) {
 		.filter((card) => card?.source?.conversationId === conversation);
 	const checks = (await store.checks(conversation, owners)).filter((check) => check.kind !== 'placement');
 	const authored = curatedAtHome(home).checks;
+	const cardOf = (submissionId) => cards.find((card) => card.source.submissionId === submissionId);
+	for (const { id: submissionId, text, outcome, step } of (await engine.snapshot(conversation)).submissions) {
+		const question = step?.kind === 'room-start' ? step.question : step?.kind === 'room-next' && !step.seeIt && !step.noAttempt ? step.open.question
+			: writtenDue(step)?.question;
+		if (!question || outcome !== 'completed' || noAttempt({ text }) || ungraded.includes(submissionId)) continue;
+		const card = cardOf(submissionId);
+		assert.equal(card?.question, question, 'an answer to a written question has a card on that question');
+		if (card.practice) continue;
+		const check = checks.find((each) => each.submissionId === submissionId);
+		assert.ok(check, 'an answer to a written question is graded');
+		assert.equal(authored.get(check.roomId)?.[check.item]?.prompt, question, 'the check names the question the screen showed');
+	}
 	for (const card of cards) {
 		const check = checks.find((each) => each.submissionId === card.source.submissionId);
 		if (card.practice) { assert.equal(check, undefined, 'a practice answer stores no check'); continue; }
-		if (!check) continue;
-		if (check.item !== undefined && check.item >= 0) assert.equal(card.question, authored.get(check.roomId)[check.item].prompt, 'the card shows the question the check graded');
-		if (card.helpShown) assert.equal(helpedFor('roomCredit', check), true, 'help the card shows is help on the check');
+		if (check?.item !== undefined && check.item >= 0) assert.equal(card.question, authored.get(check.roomId)[check.item].prompt, 'the card shows the question the check graded');
+		if (card.helpShown && check) assert.equal(helpedFor('roomCredit', check), true, 'help the card shows is help on the check');
 	}
 	for (const check of checks.filter((each) => each.item !== undefined && each.item >= 0)) {
-		assert.ok(cards.some((card) => card.source.submissionId === check.submissionId), 'every graded written answer has a card');
+		assert.ok(cardOf(check.submissionId), 'every graded written answer has a card');
 	}
 	return { cards, checks };
 }
@@ -440,6 +454,7 @@ test('a hint is help for the next check in a fresh chat even when the grade\'s l
 			for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
 			const [check] = (await store.checks(fresh, owners)).filter((entry) => entry.kind !== 'placement');
 			assert.deepEqual([check?.seenHelp, check?.aided, check?.unprompted], [true, true, false], 'never counted as the learner\'s own work');
+			assert.equal((await agree(store, engine, home, fresh)).checks.length, 1, 'the fresh chat\'s answer is the one compared');
 		}, undefined, { roomLab, learnerIds });
 	} finally { await roomLab.close(); }
 });
