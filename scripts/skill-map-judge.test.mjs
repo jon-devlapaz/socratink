@@ -529,13 +529,50 @@ test('a re-grade after a failed grade keeps the reading as help when another vis
 			snapshots.push({ revision: 1, submissions: [{ id: 'a', text, outcome: 'completed', step }], messages: [{ role: 'user', submissionId: 'a', text }] });
 		}
 		const outage = async () => { throw new Error('grader down'); };
-		const first = await judgeSubmission({ store, complete: outage, conversationId: visits[0], snapshot: snapshots[0], submissionId: 'a' }).catch(() => ({ grade: 'failed' }));
-		assert.equal(first.grade, 'failed', 'the first grade fails and stores nothing');
-		assert.deepEqual(await store.checks(visits[0], [readingOwner]), []);
+		await assert.rejects(judgeSubmission({ store, complete: outage, conversationId: visits[0], snapshot: snapshots[0], submissionId: 'a' }), /grader down/);
+		assert.deepEqual(await store.checks(visits[0], [readingOwner]), [], 'the failed grade stores nothing');
+		// The engine catches up on the learner's next message (engine.ts), so that message is in the snapshot.
+		snapshots[0].submissions.push({ id: 'b', text: 'Is that right?', outcome: 'completed' });
+		snapshots[0].messages.push({ role: 'user', submissionId: 'b', text: 'Is that right?' });
 		assert.deepEqual(await judgeSubmission({ store, complete: async () => graded, conversationId: visits[1], snapshot: snapshots[1], submissionId: 'a' }), { grade: 'recorded' });
 		assert.deepEqual(await judgeSubmission({ store, complete: async () => graded, conversationId: visits[0], snapshot: snapshots[0], submissionId: 'a', catchUp: true }), { grade: 'recorded' });
 		const [check] = await store.checks(visits[0], [readingOwner]);
 		assert.equal(check.seenHelp, true, 'the caught-up answer was written under the reading');
 		assert.equal(check.helpFrom, 'reading');
+	} finally { await store.close(); }
+});
+
+// Astra's audit of PR 633: a room-start step stored before PR 443 holds the question and reading the screen showed, but no key.
+test('a catch-up grade of an opening stored without its key takes the key from the authored question, keeping the reading', async () => {
+	const store = await readingMap();
+	try {
+		const id = `${readingOwner}:util-legacy`;
+		await store.linkMap(id, readingHome, 'rights-objection');
+		const { keyIdeas: _key, ...step } = await roomStartStep(store, id);
+		assert.ok(step.reading, 'the stored opening showed the reading');
+		const text = 'They saved three by killing one, but he had a right to life.';
+		const snapshot = { revision: 1, submissions: [{ id: 'a', text, outcome: 'completed', step }, { id: 'b', text: 'ok', outcome: 'completed' }],
+			messages: [{ role: 'user', submissionId: 'a', text }, { role: 'user', submissionId: 'b', text: 'ok' }] };
+		const graded = JSON.stringify({ roomId: 'rights-objection', kind: 'recall', unprompted: true, aided: false, result: 'partial' });
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => graded, conversationId: id, snapshot, submissionId: 'a', catchUp: true }), { grade: 'recorded' });
+		const [check] = await store.checks(id, [readingOwner]);
+		assert.equal(check.seenHelp, true, 'the reading the screen showed still counts');
+		assert.equal(check.helpFrom, 'reading');
+	} finally { await store.close(); }
+});
+
+test('an opening stored without its key, whose question no longer matches an authored one, is not graded', async () => {
+	const store = await readingMap();
+	try {
+		const id = `${readingOwner}:util-legacy`;
+		await store.linkMap(id, readingHome, 'rights-objection');
+		const { keyIdeas: _key, ...step } = await roomStartStep(store, id);
+		const text = 'They saved three by killing one, but he had a right to life.';
+		const snapshot = { revision: 1, submissions: [{ id: 'a', text, outcome: 'completed', step: { ...step, question: 'A question since reworded?' } }],
+			messages: [{ role: 'user', submissionId: 'a', text }] };
+		let called = false;
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => { called = true; return '{}'; }, conversationId: id, snapshot, submissionId: 'a' }), { grade: 'skipped' });
+		assert.equal(called, false, 'no grade call without a safe key');
+		assert.deepEqual(await store.checks(id, [readingOwner]), []);
 	} finally { await store.close(); }
 });

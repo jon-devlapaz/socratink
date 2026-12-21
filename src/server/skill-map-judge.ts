@@ -14,7 +14,7 @@ import { noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.t
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
 import { typedRoom, writtenDue } from '../learning/step.ts';
-import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
+import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
  * (#290 slice 3), beside the tutor and never inside it: the tutor's prompt and tools are unchanged.
@@ -209,7 +209,9 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A typed-topic map's rooms open on written questions only since PR 619: a message stored with no step there was
 	// sent before, so no written question was on the screen.
 	const shownOpening = submission.step !== undefined || curatedAtHome(home) !== undefined;
-	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked && shownOpening ? await shownOpeningOf(store, conversationId, home, snapshot) : undefined;
+	const stored = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked && shownOpening ? await shownOpeningOf(store, conversationId, home, snapshot) : undefined;
+	if (stored === null) return { grade: 'skipped' };
+	const opening = stored;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
 	// A curated room asked a written question held back for this day (due-check.ts): its own key ideas are the key.
 	// Any other room asked its goal as a question (checkQuestion), so the goal is the key.
@@ -309,7 +311,6 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 /** How long an answer's grade waits for the grade of the answer before it, when that grade decides its help. */
 const gradeWaitMs = 20_000;
 
-/** Whether the reply's words count as help only because the answer before was not graded right (seen-help.ts). */
 /** The opening this conversation's screen showed, as the engine stored it on the first message's step when it was sent.
  * Rebuilt now, it can differ: whether a room shows its reading depends on what other visits have stored since
  * (room-start.ts studiedBefore), so an answer written under the reading was graded as the learner's own work when
@@ -322,9 +323,14 @@ async function shownOpeningOf(store: SkillMapStore, conversationId: string, home
 	const roomId = start?.kind === 'room-start' && owner ? await store.linkedRoom(conversationId, [owner]) : undefined;
 	if (start?.kind !== 'room-start' || !roomId) return findOpening(store, conversationId, home);
 	const { kind: _kind, ...shown } = start;
-	return { ...shown, roomId };
+	if (shown.keyIdeas) return { ...shown, roomId };
+	// A step stored before the opening carried its key (PR 443) still says what the screen showed, reading included: the key
+	// comes from the room's authored question with the same words. With none, no key is safe, and the answer is not graded.
+	const authored = (await libraryAt(store, home, mapOwners(owner!, home)))?.checks.get(roomId)?.find((check) => check.prompt === shown.question);
+	return authored ? { ...shown, keyIdeas: authored.keyIdeas, roomId } : null;
 }
 
+/** Whether the reply's words count as help only because the answer before was not graded right (seen-help.ts). */
 function confirmationDecides(text: string): boolean {
 	return sawHelp({ text, revealed: false }) && !sawHelp({ text, revealed: false, afterRight: true });
 }
