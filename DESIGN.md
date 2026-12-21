@@ -67,6 +67,23 @@ Use the bookmark beside “Earlier steps” to reopen earlier work. In History,
 give each conversation a row with a fine divider. On sign-in, place the
 provider buttons side by side at equal widths when space allows.
 
+## The tray
+
+Home is a desk, and the tray sits at its foot. It is where a learner's own material comes in: a file, a photo or
+pasted words (Jon, 2026-12-21). Nothing else goes in it, and nowhere else takes a document.
+
+Shut, it shows a grab bar and one line saying what it takes. A tap, a pull up or a dropped file opens it over the desk,
+and a key beside the writing field opens the same tray. What arrives lies in it as a sheet of paper with its name and
+first words, so the learner can see it is the right one, take it out, or go on. Going on is the tray's one ink key.
+
+The tray leads to questions, never to a summary: Socratink reads the page and offers three questions it answers, and
+the learner picks one. They guess before they see the line that answers it. A question whose line is not on the page,
+word for word, is not offered.
+
+Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. If a page can't be read, say so
+in the tray and leave the page there. The composer's drawer (`home-drawer.tsx`) already moves this way; build the tray on it,
+so Home never has two drawers at its foot.
+
 ## Controls and motion
 
 Give the writing field a paper fill and a hairline edge. One stamp per screen:
