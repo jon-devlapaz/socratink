@@ -211,13 +211,18 @@ export function roomState(dialog) {
 	return dialog.locator('.skill-map-bar-state, .skill-map-kicker').first().textContent();
 }
 
-/** Turns the map card to a room's back (map page redesign, 2026-12-17: a tapped room turns the card over; the band's
- * switch turns it back to the face it came from). With a name, picks that room from the drawing; without one, the room the page picked. Journeys
+/** Opens a room's back as a sheet over the map card (paper map card, PR 599: a tapped room lifts its sheet, and the
+ * band's key puts it back; the card under an open sheet takes no taps). With a name, picks that room from the drawing; without one, the room the page picked. Journeys
  * that read a room's facts (Answers, Next check, Your words here) call this first: those live on the room's back now. */
 export async function roomBack(dialog, name) {
 	const face = dialog.locator('#skill-map-face');
 	if (name === undefined && await dialog.locator('.skill-map-details').count()) return;
-	// A room's back turns back to the face it came from (the drawing or All rooms), so at most two turns reach the drawing.
+	const sheet = dialog.locator('.skill-map-sheet');
+	if (await sheet.count()) {
+		await face.click();
+		await sheet.waitFor({ state: 'detached' });
+	}
+	// The card may lie on All rooms, so at most two turns reach the drawing.
 	const graph = dialog.locator('.skill-map-graph');
 	for (let turns = 0; turns < 2 && !(await graph.count()); turns += 1) await face.click();
 	await graph.waitFor();
@@ -228,11 +233,13 @@ export async function roomBack(dialog, name) {
 	await cardSettled(dialog);
 }
 
-/** Waits for the map card's turn to end. The new face deals in with a fade (260ms, 180ms with reduced motion), and
- * a contrast check part-way through it measures muted text at part opacity: #575653 at 0.78 read as #7c7a75 on the
- * paper, 4.17:1 (CI 2026-12-17). Waits on the card's own animations, not a timer. */
+/** Waits for the map card's turn to end, and for a room's sheet to lie at rest on it. The new face deals in with a fade
+ * (260ms, 180ms with reduced motion), and a contrast check part-way through it measures muted text at part opacity:
+ * #575653 at 0.78 read as #7c7a75 on the paper, 4.17:1 (CI 2026-12-17). Waits on the cards' own animations, and on the
+ * sheet's spring putting off its transform, not a timer. */
 export async function cardSettled(dialog) {
-	await dialog.locator('.skill-map-card').evaluate((card) => Promise.all(card.getAnimations().map((animation) => animation.finished)));
+	await dialog.locator('.skill-map-card').evaluateAll((cards) => Promise.all(cards.flatMap((card) => card.getAnimations().map((animation) => animation.finished))));
+	await dialog.page().waitForFunction(() => !document.querySelector('.skill-map-sheet')?.style.transform);
 }
 
 /** Snapshot of what the learner sees in a tab, for result files. */

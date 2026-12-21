@@ -49,7 +49,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		const mapTitle = dialog.locator('[data-slot=dialog-title]');
 		const openMapPage = async () => {
 			// The card, on whichever face it opens: an offered check opens on its room's back (map page redesign, 2026-12-17).
-			await dialog.locator('.skill-map-card').waitFor();
+			await dialog.locator('.skill-map-card:not(.skill-map-sheet)').waitFor();
 			await settle();
 		};
 		const manage = async () => {

@@ -20,13 +20,16 @@ await journey('room-key', async ({ state, newLearner, record, shot }) => {
 	const openMap = async () => {
 		await tab.locator('#menu-trigger').click();
 		await tab.locator('#map-trigger').click();
-		await dialog.locator('.skill-map-card').waitFor();
+		await dialog.locator('.skill-map-card:not(.skill-map-sheet)').waitFor();
 	};
 	const key = async (room, name) => {
 		await openMap();
 		await roomBack(dialog, room);
 		await shot(tab, name);
 		const text = (await dialog.locator('#skill-map-practice').textContent())?.trim();
+		// Escape puts the room's sheet back first, and a second Escape closes the page.
+		await tab.keyboard.press('Escape');
+		await dialog.locator('.skill-map-sheet').waitFor({ state: 'detached' });
 		await tab.keyboard.press('Escape');
 		await dialog.waitFor({ state: 'detached' });
 		return text;
