@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { gradePlacement } from '../src/learning/placement.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
-import { roomOpening } from '../src/server/room-start.ts';
+import { roomOpening, roomStartStep } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 
@@ -473,4 +473,69 @@ test('a curated opening skips non-answers and asks the grader to skip unrelated 
 	assert.equal(model.prompts.length, 1);
 	assert.match(model.prompts[0], /unrelated.*"skip": true/i);
 	assert.deepEqual(await store.checks(id, owners), []);
+});
+
+// A library room with an assigned reading (utilitarianism, rights-objection), placed on nothing, so its first visit shows the reading.
+const readingOwner = 'learner-reading';
+const readingHome = curatedHomeId(readingOwner, 'utilitarianism');
+async function readingMap() {
+	const store = createSqliteSkillMapStore(':memory:');
+	await store.saveMap(readingHome, curatedAtHome(readingHome).map);
+	return store;
+}
+
+// Predicted by a fresh Astra review (2026-12-20), from reading the code: the judge rebuilds a room's opening when it
+// grades (findOpening), and studiedBefore asks whether ANOTHER visit has a check NOW. Two visits that both opened on the
+// reading before either was graded both showed it. If the second visit's answer is graded first, the first visit's
+// grade no longer finds the reading, so an answer written under the reading is stored as the learner's own work.
+test('an answer under a reading stays helped when another visit to the room is graded first', async () => {
+	const store = await readingMap();
+	try {
+		const complete = async () => JSON.stringify({ roomId: 'rights-objection', kind: 'recall', unprompted: true, aided: false, result: 'partial' });
+		const visits = [`${readingOwner}:util-1`, `${readingOwner}:util-2`];
+		const snapshots = [];
+		for (const id of visits) {
+			await store.linkMap(id, readingHome, 'rights-objection');
+			// Both open before either is graded: each screen shows the reading, and the engine stores that step.
+			const step = await roomStartStep(store, id);
+			assert.ok(step.reading, `${id} opened on the reading`);
+			const text = 'They saved three by killing one, but he had a right to life.';
+			snapshots.push({ revision: 1, submissions: [{ id: 'a', text, outcome: 'completed', step }], messages: [{ role: 'user', submissionId: 'a', text }] });
+		}
+		// Graded in reverse order: the second visit's grade lands first.
+		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: visits[1], snapshot: snapshots[1], submissionId: 'a' }), { grade: 'recorded' });
+		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: visits[0], snapshot: snapshots[0], submissionId: 'a' }), { grade: 'recorded' });
+		for (const id of visits) {
+			const [check] = await store.checks(id, [readingOwner]);
+			assert.equal(check.seenHelp, true, `${id}: the reading was on screen above the question, so the answer is help`);
+			assert.equal(check.helpFrom, 'reading', `${id}: the help was the reading`);
+		}
+	} finally { await store.close(); }
+});
+
+// The same gap on the catch-up path: a grade that failed is graded again later (engine.ts catchUp), by when another visit
+// to the room may have stored its own check.
+test('a re-grade after a failed grade keeps the reading as help when another visit was graded meanwhile', async () => {
+	const store = await readingMap();
+	try {
+		const graded = JSON.stringify({ roomId: 'rights-objection', kind: 'recall', unprompted: true, aided: false, result: 'partial' });
+		const visits = [`${readingOwner}:util-1`, `${readingOwner}:util-2`];
+		const snapshots = [];
+		for (const id of visits) {
+			await store.linkMap(id, readingHome, 'rights-objection');
+			const step = await roomStartStep(store, id);
+			assert.ok(step.reading, `${id} opened on the reading`);
+			const text = 'They saved three by killing one, but he had a right to life.';
+			snapshots.push({ revision: 1, submissions: [{ id: 'a', text, outcome: 'completed', step }], messages: [{ role: 'user', submissionId: 'a', text }] });
+		}
+		const outage = async () => { throw new Error('grader down'); };
+		const first = await judgeSubmission({ store, complete: outage, conversationId: visits[0], snapshot: snapshots[0], submissionId: 'a' }).catch(() => ({ grade: 'failed' }));
+		assert.equal(first.grade, 'failed', 'the first grade fails and stores nothing');
+		assert.deepEqual(await store.checks(visits[0], [readingOwner]), []);
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => graded, conversationId: visits[1], snapshot: snapshots[1], submissionId: 'a' }), { grade: 'recorded' });
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => graded, conversationId: visits[0], snapshot: snapshots[0], submissionId: 'a', catchUp: true }), { grade: 'recorded' });
+		const [check] = await store.checks(visits[0], [readingOwner]);
+		assert.equal(check.seenHelp, true, 'the caught-up answer was written under the reading');
+		assert.equal(check.helpFrom, 'reading');
+	} finally { await store.close(); }
 });

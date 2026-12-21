@@ -209,7 +209,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A typed-topic map's rooms open on written questions only since PR 619: a message stored with no step there was
 	// sent before, so no written question was on the screen.
 	const shownOpening = submission.step !== undefined || curatedAtHome(home) !== undefined;
-	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked && shownOpening ? await findOpening(store, conversationId, home) : undefined;
+	const opening = ((!replied && index === 0) || afterHelpOnly) && linked && !dueAsked && shownOpening ? await shownOpeningOf(store, conversationId, home, snapshot) : undefined;
 	// A due room opened on the question Home showed, with nothing above it: the first message is the unaided answer.
 	// A curated room asked a written question held back for this day (due-check.ts): its own key ideas are the key.
 	// Any other room asked its goal as a question (checkQuestion), so the goal is the key.
@@ -310,6 +310,21 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 const gradeWaitMs = 20_000;
 
 /** Whether the reply's words count as help only because the answer before was not graded right (seen-help.ts). */
+/** The opening this conversation's screen showed, as the engine stored it on the first message's step when it was sent.
+ * Rebuilt now, it can differ: whether a room shows its reading depends on what other visits have stored since
+ * (room-start.ts studiedBefore), so an answer written under the reading was graded as the learner's own work when
+ * another visit to the room was graded first (fresh Astra review, 2026-12-20). A step stored before openings were kept,
+ * or a conversation with no linked room, rebuilds it. */
+async function shownOpeningOf(store: SkillMapStore, conversationId: string, home: string, snapshot: Snapshot) {
+	const first = snapshot.submissions[0]?.step;
+	const start = first?.kind === 'room-help' ? first.start : first;
+	const owner = userIdFromConversationId(conversationId);
+	const roomId = start?.kind === 'room-start' && owner ? await store.linkedRoom(conversationId, [owner]) : undefined;
+	if (start?.kind !== 'room-start' || !roomId) return findOpening(store, conversationId, home);
+	const { kind: _kind, ...shown } = start;
+	return { ...shown, roomId };
+}
+
 function confirmationDecides(text: string): boolean {
 	return sawHelp({ text, revealed: false }) && !sawHelp({ text, revealed: false, afterRight: true });
 }
