@@ -17,10 +17,15 @@ export type RoomOpening = { roomTitle: string; canDo: string; move: 'teach' | 'f
 
 type Found = RoomOpening & { roomId: string; keyIdeas: string[]; placementQuestion?: string; misconception?: string; placed: { title: string; mark: string }[]; next?: FixedQuestion; practice?: true };
 
-/** Whether the learner answered a question on this room in any other conversation of the map. */
+/** Whether the learner answered a question on this room in another conversation of the map before this one opened.
+ * Answers stored after it opened do not count: the screen already showed this visit's opening, reading included, and the
+ * learner may have read it. Counted at read time, an answer another visit stored between display and send took the
+ * reading off the stored step, and the answer written under it was graded as the learner's own work (Astra's audit of PR 633). */
 async function studiedBefore(store: SkillMapStore, home: string, owners: readonly string[], conversationId: string, roomId: string) {
+	const opened = (await store.mapLinks(home, owners)).find((link) => link.conversationId === conversationId)?.at;
 	for (const id of await store.mapConversations(home, owners)) {
-		if (id !== conversationId && (await store.checks(id, owners)).some((check) => check.roomId === roomId && check.kind !== 'placement')) return true;
+		if (id !== conversationId && (await store.checks(id, owners)).some((check) => check.roomId === roomId && check.kind !== 'placement'
+			&& (opened === undefined || Date.parse(check.at) <= Date.parse(opened)))) return true;
 	}
 	return false;
 }

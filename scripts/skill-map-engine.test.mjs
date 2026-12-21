@@ -661,3 +661,45 @@ test('a later check\'s card shows help the learner saw before Cancel stopped it,
 		assert.ok(entry.card.question && entry.card.room.id === 'base-case');
 	});
 });
+
+// Astra's audit of PR 633: the screen shows a room's opening, reading included, and the engine works the opening out
+// again when the learner sends. Whether a room shows its reading depends on what other visits have stored, so when
+// another visit to the room is graded in between, the same question comes back without the reading: the answer was
+// admitted, stored and graded as the learner's own work although the reading was on their screen.
+test('an answer sent under a reading stays helped when another visit to the room is graded between display and send', async () => {
+	const partial = JSON.stringify({ roomId: 'rights-objection', kind: 'recall', unprompted: true, aided: false, result: 'partial' });
+	await fixture(() => partial, async ({ options, settle }) => {
+		const { Hono } = await import('hono');
+		const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
+		const { mountPlacementRoute } = await import('../src/server/placement-route.ts');
+		const { curatedHomeId } = await import('../src/learning/placement-view.ts');
+		const { curatedAtHome } = await import('../src/learning/curated-maps.ts');
+		const home = curatedHomeId(owners[0], 'utilitarianism');
+		const store = createSqliteSkillMapStore(':memory:');
+		const app = new Hono();
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store });
+		try {
+			mountPlacementRoute(app, { store, snapshot: engine.snapshot, modelFor: async () => ({}) });
+			mountBrowserBridge(app, engine, async () => undefined);
+			await store.saveMap(home, curatedAtHome(home).map);
+			await store.linkMap(id, home, 'rights-objection');
+			const shown = (await (await app.request(`/${id}/opening`)).json()).opening;
+			assert.ok(shown.reading, 'the screen shows the reading above the question');
+			// Another visit to the room is answered and graded while this screen stays open.
+			const other = `${owners[0]}:other`;
+			await store.linkMap(other, home, 'rights-objection');
+			const authored = curatedAtHome(home).checks.get('rights-objection')[0];
+			await store.recordCheck(other, { roomId: 'rights-objection', kind: 'recall', result: 'partial', unprompted: true, aided: false,
+				submissionId: 'answer-2', callId: 'grade-2', turn: 0, at: new Date().toISOString(), item: 0, question: authored.prompt });
+			const response = await app.request(`/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ kind: 'user', body: 'They saved three by killing one, but he had a right to life.', shown: shown.question }) });
+			if (response.status === 409) return; // The learner is shown the room as it is now before anything is graded: no wrong credit.
+			assert.equal(response.status, 202);
+			for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
+			for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
+			const [check] = (await store.checks(id, owners)).filter((entry) => entry.kind !== 'placement');
+			assert.ok(check, 'the answer was graded');
+			assert.equal(check.seenHelp, true, 'the reading was on the screen above the question, so the answer is help');
+		} finally { await engine.close(); await store.close(); }
+	});
+});
