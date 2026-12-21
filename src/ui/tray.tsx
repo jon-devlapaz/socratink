@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { checkTrayOwner } from './client/tray-owner.ts';
 import { describeFile, tray, type TrayThing } from './client/tray.ts';
 
-/** The tray at the foot of Home (DESIGN.md, "The tray"): where a learner's own page, file or words come in. Nothing
+/** The tray at the foot of Home (DESIGN-SYSTEM.md, "The tray"): where a learner's own page, file or words come in. Nothing
  * reads it yet, and it says so. On Begin its lip stands at the foot of the page; on Home with the cards the foot holds
  * the composer's drawer, so `TrayKey` beside the writing field opens the same tray. */
 
