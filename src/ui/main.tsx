@@ -1,7 +1,8 @@
 import { hydrateRoot } from 'react-dom/client';
 import { ChatPage } from './chat-page.tsx';
 import { tray } from './client/tray.ts';
-import { readOrCreateSession, readSession } from './session.ts';
+import { watchTrayOwner } from './client/tray-owner.ts';
+import { readOrCreateSession } from './session.ts';
 import { askForLibrary, showHomeWithoutLibrary } from './client/discovery.ts';
 import { mountChatSurface, type TranscriptContent } from './chat-surface.tsx';
 import { forgetLegacyHistory } from './history.tsx';
@@ -62,27 +63,6 @@ async function startChat(
 		onTranscriptChange,
 	});
 	return { user, ...controls };
-}
-
-/** Someone else signed in from another tab: what the last learner brought must not wait here for them, nor their words
- * be kept as the last learner's, so the page starts again as theirs. A slow answer covers the tray until it comes; a
- * quick one never shows. A read that fails says nothing about who is here. */
-function watchTrayOwner(userId: string) {
-	let latest = 0;
-	const check = async () => {
-		const mine = ++latest;
-		const slow = setTimeout(() => tray.cover(true), 150);
-		const now = await readSession();
-		clearTimeout(slow);
-		if (now === undefined || now?.userId === userId || now?.aliases.includes(userId)) {
-			if (mine === latest) tray.cover(false);
-			return;
-		}
-		tray.leave();
-		location.reload();
-	};
-	window.addEventListener('focus', () => void check());
-	window.addEventListener('pageshow', (event) => { if (event.persisted) void check(); });
 }
 
 unlockTutorPickFromUrl(location.search);

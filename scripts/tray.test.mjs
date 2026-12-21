@@ -172,6 +172,45 @@ test('while a slow page finds out who is here, the tray covers what is in it and
 	await expect(tray.getByText('PDF, 2.4 MB')).toBeVisible();
 });
 
+test('a slow check that a newer one has overtaken neither covers the tray nor empties it', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	let answer;
+	const slow = new Promise((resolve) => { answer = resolve; });
+	let asked = 0;
+	await page.route('**/api/session', async (route) => {
+		const first = !asked++;
+		if (first) await slow;
+		await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId: first ? 'someone-before' : userId } });
+	});
+	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
+	await page.waitForTimeout(400);
+	const full = page.getByRole('button', { name: 'In your tray: Your words' });
+	await expect(full).toBeVisible();
+	answer();
+	await page.waitForTimeout(200);
+	await expect(full).toBeVisible();
+	assert.equal(asked, 2);
+});
+
+test('a check that fails keeps the tray covered until Try again finds the same learner', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	let fails = true;
+	await page.route('**/api/session', (route) => fails ? route.fulfill({ status: 503, json: {} })
+		: route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } }));
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	await expect(tray.getByText('Socratink couldn’t check who’s here. What’s in your tray is safe.')).toBeVisible();
+	assert.ok(!(await page.locator('body').innerHTML()).includes('return 42'));
+	fails = false;
+	await tray.getByRole('button', { name: 'Try again' }).click();
+	await expect(tray.locator('.tray-sheet')).toContainText('return 42');
+});
+
 test('words this browser cannot keep say so, and leaving asks first', async (t) => {
 	const { page } = await openApp(t, { fresh: true, init: () => {
 		const keep = Storage.prototype.setItem;

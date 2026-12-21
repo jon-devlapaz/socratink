@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { checkTrayOwner } from './client/tray-owner.ts';
 import { describeFile, tray, type TrayThing } from './client/tray.ts';
 
 /** The tray at the foot of Home (DESIGN.md, "The tray"): where a learner's own page, file or words come in. Nothing
@@ -136,7 +137,14 @@ export function Tray() {
 						<h2 id="tray-title" ref={title} tabIndex={-1}>Your tray</h2>
 						<button type="button" className="tray-key" onClick={close}>Done</button>
 					</div>
-					{covered ? <div className="tray-well"><p>One moment.</p></div> : writing && !thing ? (
+					{covered ? (
+						<>
+							<div className="tray-well">
+								<p role="status">{covered === 'failed' ? 'Socratink couldn’t check who’s here. What’s in your tray is safe.' : 'One moment.'}</p>
+							</div>
+							{covered === 'failed' && <div className="tray-actions"><button type="button" className="tray-key" onClick={() => void checkTrayOwner()}>Try again</button></div>}
+						</>
+					) : writing && !thing ? (
 						<>
 							<textarea autoFocus className="tray-words" aria-label="The words you’re studying" placeholder="Paste a page or a section here"
 								value={draft} onChange={(event) => tray.write(event.target.value)} />
