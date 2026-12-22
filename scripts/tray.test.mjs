@@ -623,6 +623,40 @@ test('a file dropped while the menu is open leaves the tray shut and does not op
 	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeHidden();
 });
 
+test('the tray comes up with the finger that pulls the lip, and is one sheet with it', async (t) => {
+	const { page } = await openApp(t, { fresh: true, motion: true });
+	await begin(page).waitFor();
+	const tray = page.locator('dialog.tray');
+	await expect(lip(page)).toBeEnabled();
+	const { x, y, height } = await lip(page).boundingBox();
+	const top = () => tray.evaluate((sheet) => sheet.getBoundingClientRect().top);
+	const pull = async (distance) => {
+		await page.mouse.move(x + 60, y + 10);
+		await page.mouse.down();
+		await page.mouse.move(x + 60, y + 10 - distance, { steps: 5 });
+		assert.ok(Math.abs(await top() - (y - distance)) < 2, `${await top()} is not ${distance}px above ${y}`);
+		// A finger that rests carries no flick.
+		await page.waitForTimeout(120);
+		await page.mouse.move(x + 60, y + 10 - distance);
+		await page.mouse.up();
+	};
+	const paper = (part, pseudo) => page.locator(part).evaluate((node, pseudo) => getComputedStyle(node, pseudo).backgroundColor, pseudo);
+	for (const colorScheme of ['light', 'dark']) {
+		await page.emulateMedia({ colorScheme });
+		assert.equal(await paper('.tray-lip button', '::after'), await paper('.tray-body'));
+	}
+	await pull(40);
+	await expect(tray).toBeHidden();
+	assert.equal(await tray.evaluate((sheet) => sheet.open), false);
+	await pull(240);
+	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeVisible();
+	await page.getByRole('button', { name: 'Done' }).click();
+	await expect(tray).toBeHidden();
+	await lip(page).click();
+	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeVisible();
+	assert.ok(height >= 44);
+});
+
 test('a pull on the head shuts the tray, a short one lets it settle back', async (t) => {
 	const { page } = await openApp(t, { fresh: true, motion: true });
 	await begin(page).waitFor();
@@ -758,6 +792,37 @@ test('the folder comes and goes without moving the field or the shelf', async (t
 	await expect(folder(page)).toBeHidden();
 	await expect(page.locator('.begin-line')).toBeVisible();
 	assert.deepEqual(await places(), before);
+});
+
+test('the pages under the field give a finger 44px, on Begin and in the cards’ drawer', async (t) => {
+	const { page } = await withGoals(t);
+	const reach = () => page.locator('.tray-more').evaluate((key) => {
+		const { left, width, top, height } = key.getBoundingClientRect();
+		let hit = 0;
+		for (let y = Math.ceil(top); y < top + height; y += 1) if (document.elementFromPoint(left + width - 60, y)?.closest('.tray-more')) hit += 1;
+		return hit;
+	});
+	await expect(page.locator('.tray-more')).toBeVisible();
+	assert.ok(await reach() >= 43, `${await reach()}px on Begin`);
+	await page.getByRole('button', { name: 'See all' }).click();
+	await page.getByRole('button', { name: 'Or name your own' }).click();
+	await expect(page.locator('.tray-more')).toBeInViewport();
+	await page.waitForTimeout(400);
+	assert.ok(await reach() >= 43, `${await reach()}px in the drawer`);
+});
+
+test('words taken from a goal show at once, though the goal was still coming up', async (t) => {
+	const { page } = await withGoals(t);
+	const field = page.locator('#message');
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	assert.equal(await field.evaluate((input) => new Promise((resolve) => {
+		new MutationObserver(() => requestAnimationFrame(() => {
+			input.focus();
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+			resolve([input.value, input.getAnimations().filter((ink) => ink.playState === 'running' && !(ink instanceof CSSTransition)).length].join());
+		})).observe(input, { attributeFilter: ['placeholder'] });
+		document.querySelector('.tray-more').click();
+	})), `${offered[1]},0`);
 });
 
 test('goals that come late leave words being written alone', async (t) => {

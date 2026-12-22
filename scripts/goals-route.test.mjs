@@ -84,3 +84,10 @@ test('one learner cannot have page after page read without end', async () => {
 	assert.deepEqual([statuses.at(14), statuses.at(15), asked.length], [200, 429, 15]);
 	assert.equal((await post({ page }, goalsConversation('another-learner'))).status, 200);
 });
+
+test('learners share sixty reads an hour, so new guests cannot keep the model reading', async () => {
+	const { asked, post } = open(async () => '{"none":true}');
+	const statuses = [];
+	for (let guest = 0; guest < 62; guest += 1) statuses.push((await post({ page }, goalsConversation(`guest-${guest}`))).status);
+	assert.deepEqual([statuses.at(59), statuses.at(60), statuses.at(61), asked.length], [200, 429, 429, 60]);
+});

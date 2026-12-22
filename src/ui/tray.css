@@ -40,12 +40,13 @@
 
 .tray-lip button::after {
 	position: absolute;
-	inset: 0 0 -6px;
-	border: 1px solid var(--rule);
+	/* It runs on under the browser's own bar, and has no side lines to stop short there. */
+	inset: 0 0 -8rem;
+	border-top: 1px solid var(--rule);
 	/* free-shape: a sheet that stands on the foot of the page, square where it meets it. */
 	border-radius: var(--radius-card) var(--radius-card) 0 0;
 	background: var(--card-face);
-	box-shadow: inset 0 1px 0 color-mix(in srgb, white 45%, transparent), 0 -8px 20px -14px color-mix(in srgb, black 40%, transparent);
+	box-shadow: 0 -8px 20px -14px color-mix(in srgb, black 40%, transparent);
 	z-index: -1;
 	content: '';
 	transition: translate 200ms var(--ease-out);
@@ -85,14 +86,21 @@
 	outline-offset: -3px;
 }
 
-/* With a page in, the folder names it: the lip keeps its bar and lets its words go. */
+/* With a page in, the folder names it: the lip is down to its bar. A finger still has 44px of it. */
 .tray-lip span {
 	transition: opacity 160ms var(--ease-out);
 }
 
-.tray-lip[data-full] button::after,
+.tray-lip[data-full] button {
+	height: calc(44px + env(safe-area-inset-bottom, 0px));
+}
+
+.tray-lip[data-full] button::after {
+	top: 16px;
+}
+
 .tray-lip[data-full] button::before {
-	translate: 0 14px;
+	top: calc(16px + 0.5rem);
 }
 
 .tray-lip[data-full] span {
@@ -159,25 +167,32 @@
 	--folder-label: #2a2416;
 	--folder-page: #f5e6bf;
 	--folder-page-2: #efdcab;
+	--folder-focus: #80642a;
+	--tray-well: var(--paper-2);
 }
 
+/* At night the card keeps its manila, as the library's covers keep their cloth, and the page lying on it is dark paper. */
 :root[data-theme="dark"] {
-	--folder-front: #2a251a;
-	--folder-line: #4d432c;
-	--folder-back: #5a4c2e;
-	--folder-label: #fffcf0;
-	--folder-page: #352e20;
-	--folder-page-2: #403826;
+	--folder-front: #1f1d19;
+	--folder-line: #8d7649;
+	--folder-back: #c2a468;
+	--folder-label: #1b1710;
+	--folder-page: #4a3f29;
+	--folder-page-2: #6b5a38;
+	--folder-focus: #e0c288;
+	--tray-well: var(--paper);
 }
 
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme="light"]) {
-		--folder-front: #2a251a;
-		--folder-line: #4d432c;
-		--folder-back: #5a4c2e;
-		--folder-label: #fffcf0;
-		--folder-page: #352e20;
-		--folder-page-2: #403826;
+		--folder-front: #1f1d19;
+		--folder-line: #8d7649;
+		--folder-back: #c2a468;
+		--folder-label: #1b1710;
+		--folder-page: #4a3f29;
+		--folder-page-2: #6b5a38;
+		--folder-focus: #e0c288;
+		--tray-well: var(--paper);
 	}
 }
 
@@ -249,7 +264,7 @@
 .tray-tab {
 	position: relative;
 	display: block;
-	min-width: 5rem;
+	min-width: 3.5rem;
 	max-width: 78%;
 	height: 29px;
 	min-height: 0;
@@ -320,8 +335,8 @@
 }
 
 .conversation-empty.discovery-begin .tray-chip[data-up] + #chat:focus-within {
-	border-color: var(--accent);
-	box-shadow: 0 0 0 1px var(--accent);
+	border-color: var(--folder-focus);
+	box-shadow: 0 0 0 1px var(--folder-focus);
 }
 
 /* Room for a whole goal where the field is short, as the cards' drawer has it: Safari does not grow a field for its placeholder. */
@@ -346,9 +361,9 @@
 	z-index: -1;
 	display: block;
 	width: 100%;
-	height: 44px;
-	/* 20px of it lie behind the field, and the rest takes no room. */
-	margin: -20px 0 -24px;
+	height: 64px;
+	/* 20px of it lie behind the field. The other 44 are a finger's, and take no room. */
+	margin: -20px 0 -44px;
 	padding: 0;
 	border: 0;
 	background: none;
@@ -394,6 +409,11 @@
 	box-shadow: 0 0 0 1px var(--accent);
 }
 
+/* The drawer has little room under the field, so the folder brings a finger's worth with it. */
+.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .composer-shell:has(> .tray-chip[data-up]) {
+	padding-bottom: 28px;
+}
+
 /* Only the page being written on, once the learner writes. */
 #chat:has(#message:not(:placeholder-shown)) ~ .tray-more {
 	visibility: hidden;
@@ -433,11 +453,21 @@
 	border: 0;
 	color: var(--ink);
 	background: transparent;
-	transform: translateY(100%);
+	/* On Begin the tray sinks only until its top is the lip, so the two are one sheet. */
+	--tray-shut: translateY(100%);
+	transform: var(--tray-shut);
 	transition:
 		transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
 		display 200ms allow-discrete,
 		overlay 200ms allow-discrete;
+}
+
+.conversation-empty.discovery-begin .tray {
+	--tray-shut: translateY(calc(100% - 48px - env(safe-area-inset-bottom, 0px)));
+}
+
+.conversation-empty.discovery-begin .tray-lip[data-full] ~ .tray {
+	--tray-shut: translateY(calc(100% - 28px - env(safe-area-inset-bottom, 0px)));
 }
 
 .tray[open] {
@@ -447,12 +477,14 @@
 
 @starting-style {
 	.tray[open] {
-		transform: translateY(100%);
+		transform: var(--tray-shut);
 	}
 }
 
-/* While a finger holds the head, the tray is the finger. */
-.tray[open][data-dragging] {
+/* While a finger holds the lip or the head, the tray is the finger. */
+.tray[data-dragging] {
+	z-index: 7;
+	display: block;
 	transition: none;
 }
 
@@ -481,19 +513,19 @@
 	padding: 0 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	border: 1px solid var(--rule);
-	border-bottom: 0;
+	border-top: 1px solid var(--rule);
 	/* free-shape: a sheet that stands on the foot of the page, square where it meets it. */
 	border-radius: var(--radius-card) var(--radius-card) 0 0;
-	background: var(--paper);
+	background: var(--card-face);
+	box-shadow: 0 -8px 20px -14px color-mix(in srgb, black 40%, transparent);
 }
 
 /* Pulled up past its top, the tray's own paper shows under it, not the desk. */
 .tray::after {
 	position: absolute;
 	inset: 100% 0 auto;
-	height: 6rem;
-	background: var(--paper);
+	height: 8rem;
+	background: var(--card-face);
 	content: '';
 }
 
@@ -521,7 +553,16 @@
 	-webkit-user-select: none;
 }
 
-/* The well: the paper's own tone, a step lower than the tray around it. */
+/* Its words go as it sinks to the lip, which has its own. */
+.tray-head > * {
+	transition: opacity 160ms var(--ease-out);
+}
+
+.tray:not([open], [data-dragging]) .tray-head > * {
+	opacity: 0;
+}
+
+/* The well: a step lower than the tray around it, in the light and in the dark. */
 .tray-well {
 	display: grid;
 	flex: none;
@@ -530,7 +571,7 @@
 	padding: 1.25rem;
 	overflow: hidden;
 	border-radius: var(--radius-card);
-	background: var(--paper-2);
+	background: var(--tray-well);
 	box-shadow: inset 0 1px 4px color-mix(in srgb, black 12%, transparent), inset 0 0 0 1px var(--rule);
 	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }

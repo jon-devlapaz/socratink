@@ -127,9 +127,10 @@ stores none of it until Send: until then words are kept in the tab as an unsent 
 ([tray](src/ui/tray.tsx)). Words that come back after a reload are not sent for goals again. A message never leaves without the page beside it.
 
 It holds one thing at a time, and a second never replaces the first. A page that can be read shuts the tray by itself and
-turns the writing field into a file folder (Jon, 2026-12-22): the field is its manila front, a deeper manila back stands up behind it,
+turns the writing field into a file folder (Jon, 2026-12-22): the field is its manila front, a deeper manila back stands up behind it (at night the card keeps its manila and the field is dark paper),
 and the page's name is on the back's cut tab. Nothing else on Home names it: the + steps away while a page is
-in, and the bevel keeps only its grab bar. The tab or the bevel opens the tray, where the page can be taken out. The folder takes the place of the line under the heading, so
+in, and the bevel keeps only its grab bar. The tab or the bevel opens the tray, where the page can be taken out. The
+bevel is the top of the tray, in the same paper: a pull brings the tray up with the finger. The folder takes the place of the line under the heading, so
 the field never moves. No label or icon explains it. Until goals come, the field asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
 pages the tutor gets and how many had little or no text, and a long PDF can start at another page. The rest of a long paste stays
 in the tray. A photo, a scan or another kind of file is refused in plain
@@ -154,7 +155,7 @@ reader is told which it was.
 
 Give each control a touch target at least 44px high. Make the whole choice label
 selectable. Keep keyboard and reading order together. Keyboard focus draws a
-2px teal line around a key. Words and links that are not keys underline, and
+2px teal line around a key. Home's writing field, which a tap focuses too, draws an ink line, or deep manila as a folder. Words and links that are not keys underline, and
 the wordmark gets a 2px ink rule under it. Preserve accessible names. Let headings and button labels wrap at larger text sizes.
 On a short screen, keep the writing field and its actions reachable. Let wide code and
 tables scroll within the reading column.

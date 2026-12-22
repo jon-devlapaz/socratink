@@ -14,8 +14,10 @@ import { createRateLimiter } from './rate-limit.ts';
 const readWithinMs = 30_000;
 /** Each call reads up to a whole page (chat-message.ts), and no guest turn is spent on it. */
 const perLearner = { windowMs: 10 * 60_000, max: 15 };
-/** Learners share these places, since a guest is free to come back as someone new. Both limits hold for one server process. */
+/** Learners share these, since a guest is free to come back as someone new: so many at once, and so many in an hour. All the
+ * limits hold for one server process. */
 const atOnce = 4;
+const everyone = { windowMs: 60 * 60_000, max: 60 };
 
 type GoalsOptions = {
 	modelFor: (conversationId: string, tutor: Tutor | undefined, signal: AbortSignal) => Promise<{ complete: Complete }>;
@@ -24,6 +26,7 @@ type GoalsOptions = {
 
 export function mountGoalsRoute(app: Hono, options: GoalsOptions) {
 	const limiter = createRateLimiter(perLearner);
+	const shared = createRateLimiter(everyone);
 	let running = 0;
 	app.post('/:id/goals', async (c) => {
 		c.header('Cache-Control', 'no-store');
@@ -34,10 +37,10 @@ export function mountGoalsRoute(app: Hono, options: GoalsOptions) {
 		if (!owner || id !== goalsConversation(owner) || !isLearnerPage(page) || (body?.tutor !== undefined && !isTutor(body.tutor))) {
 			return c.json({ error: { type: 'invalid', message: 'Add a page first.' } }, 400);
 		}
-		if (running >= atOnce || !limiter.consume(owner).ok) return c.json({ error: { type: 'rate_limited', message: 'Too many pages at once.' } }, 429);
+		if (running >= atOnce || !limiter.consume(owner).ok || !shared.consume('').ok) return c.json({ error: { type: 'rate_limited', message: 'Too many pages at once.' } }, 429);
 		const started = Date.now();
 		let outcome: 'read' | 'none' | 'threw' | 'timeout' = 'timeout';
-		// Past its time, or once the learner has gone, the model call itself stops, so nobody pays for goals no one will see.
+		// Past its time, or once the learner has gone, the model call itself is told to stop. The provider may still charge for what it had done.
 		const stop = AbortSignal.any([AbortSignal.timeout(options.readWithinMs ?? readWithinMs), c.req.raw.signal]);
 		const stopped = new Promise<undefined>((resolve) => { stop.addEventListener('abort', () => resolve(undefined), { once: true }); });
 		running += 1;

@@ -71,9 +71,10 @@
 	transition: border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
+/* The caret is in it: an ink line, not the keyboard's teal, since a tap puts it there too. */
 .conversation-empty.discovery-begin #chat:focus-within {
-	border-color: var(--accent);
-	box-shadow: 0 0 0 1px var(--accent);
+	border-color: color-mix(in srgb, var(--ink) 62%, transparent);
+	box-shadow: none;
 }
 
 .conversation-empty.discovery-begin #message {
