@@ -17,15 +17,20 @@
 	margin-inline: auto;
 }
 
-/* The key is a full touch target; what shows of it is the bevel along the foot. */
 .tray-lip button {
 	position: relative;
 	display: block;
 	width: 100%;
-	height: calc(44px + env(safe-area-inset-bottom, 0px));
-	padding: 0;
+	isolation: isolate;
+	height: calc(48px + env(safe-area-inset-bottom, 0px));
+	padding: 0.875rem 1.5rem env(safe-area-inset-bottom, 0px);
 	border: 0;
 	background: none;
+	color: var(--muted);
+	font: inherit;
+	font-size: calc(0.875rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
 	cursor: pointer;
 	touch-action: none;
 	user-select: none;
@@ -35,13 +40,13 @@
 
 .tray-lip button::after {
 	position: absolute;
-	inset: auto 0 -6px;
-	height: calc(28px + env(safe-area-inset-bottom, 0px));
+	inset: 0 0 -6px;
 	border: 1px solid var(--rule);
 	/* free-shape: a sheet that stands on the foot of the page, square where it meets it. */
 	border-radius: var(--radius-card) var(--radius-card) 0 0;
 	background: var(--card-face);
 	box-shadow: inset 0 1px 0 color-mix(in srgb, white 45%, transparent), 0 -8px 20px -14px color-mix(in srgb, black 40%, transparent);
+	z-index: -1;
 	content: '';
 	transition: translate 200ms var(--ease-out);
 }
@@ -62,9 +67,11 @@
 	transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
 
-/* On the bevel, 9px under its edge: 44px less the 22px that shows. */
-.tray-lip button::before {
-	top: 31px;
+.tray-lip button > span {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .tray-lip button:active::before,
@@ -81,7 +88,7 @@
 /* The page's edge standing up behind the lip, once something lies in the tray. */
 .tray-peek {
 	position: absolute;
-	bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+	bottom: calc(100% - 4px);
 	left: 50%;
 	width: 8.5rem;
 	height: 1.125rem;
@@ -101,7 +108,7 @@
 
 /* Room for the shelf to rest above the lip and the paper behind it. */
 .conversation-empty.discovery-begin .dock {
-	padding-bottom: calc(2.25rem + env(safe-area-inset-bottom, 0px));
+	padding-bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* The lip takes the foot's free space on a laptop, so the heading keeps its own air under the header. */
@@ -394,6 +401,10 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+	.tray-lip button:hover {
+		color: var(--ink);
+	}
+
 	.tray-lip button:hover::before {
 		background: var(--ink);
 		opacity: 1;

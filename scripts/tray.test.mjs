@@ -9,7 +9,7 @@ import { expect, libraryHeading, openApp, userId } from './home-browser.mjs';
 // left standing over a conversation; a page that scrolls sideways.
 
 const begin = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
-const add = (page) => page.getByRole('button', { name: 'Add a file, photo or text' });
+const add = (page) => page.getByRole('button', { name: 'Add pages' });
 const chapter = { name: 'Chapter 5.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(2_400_000, 1) };
 
 async function drag(page, type, name = 'notes.txt', text = 'Osmosis') {
@@ -112,9 +112,9 @@ test('another learner signing in from a second tab never finds what the last one
 	await layWords(page);
 	await signedInAs(page, { userId: 'someone-else' });
 	await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add pages');
 	await page.reload();
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add pages');
 	await expect(page.getByText('return 42')).toHaveCount(0);
 });
 
@@ -123,7 +123,7 @@ test('an empty tray left open under one account never keeps the next learner’s
 	await begin(page).waitFor();
 	await signedInAs(page, { userId: 'someone-else' });
 	await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add pages');
 });
 
 test('words put in before the page notices someone else is here are kept for nobody else', async (t) => {
@@ -132,11 +132,11 @@ test('words put in before the page notices someone else is here are kept for nob
 	await signedInAs(page, { userId: 'someone-else' });
 	await layWords(page);
 	await Promise.all([page.waitForEvent('load'), page.evaluate(() => window.dispatchEvent(new Event('focus')))]);
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add pages');
 	assert.ok(!(await page.evaluate(() => JSON.stringify(sessionStorage))).includes('return 42'));
 	await signedInAs(page, { userId });
 	await page.reload();
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add pages');
 });
 
 test('while a slow page finds out who is here, the tray covers what is in it and still takes a file', async (t) => {
@@ -248,7 +248,7 @@ test('a guest who signs in keeps the words in their tray', async (t) => {
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await tray.getByRole('textbox').fill('');
 	await page.reload();
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Add a file, photo or text');
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add pages');
 });
 
 test('with Reduce Motion a pull shuts the tray without carrying it', async (t) => {

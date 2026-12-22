@@ -27,7 +27,7 @@ export function TrayKey() {
 	const { thing, ready } = useTray();
 	return (
 		<Button size="icon" variant="ghost" className="tray-open" type="button" disabled={!ready} aria-haspopup="dialog" data-full={thing ? '' : undefined}
-			aria-label={thing ? `Your pages: ${nameOf(thing)}` : 'Add a file, photo or text'}
+			aria-label={thing ? `Your pages: ${nameOf(thing)}` : 'Add pages'}
 			onClick={() => window.dispatchEvent(new Event(openEvent))}>
 			{sheetIcon}
 		</Button>
@@ -199,7 +199,7 @@ function Sheet({ thing }: { thing: TrayThing }) {
 	);
 }
 
-/** The tray's lip at the foot of Begin: a bare bevel, named only for a screen reader. With something in it, the paper's edge stands up behind the lip. */
+/** The tray's lip at the foot of Begin: a little bevel with two words on it. With something in it, the paper's edge stands up behind the lip. */
 function TrayLip({ thing, ready, onOpen }: { thing?: TrayThing; ready?: boolean; onOpen: () => void }) {
 	const from = useRef<number>(undefined);
 	return (
@@ -209,7 +209,7 @@ function TrayLip({ thing, ready, onOpen }: { thing?: TrayThing; ready?: boolean;
 				onPointerDown={(event) => { from.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
 				onPointerMove={(event) => { if (from.current !== undefined && from.current - event.clientY > 12) { from.current = undefined; onOpen(); } }}
 				onPointerUp={() => { from.current = undefined; }} onPointerCancel={() => { from.current = undefined; }}>
-				<span className="sr-only">{thing ? `Your pages: ${nameOf(thing)}` : 'Add a file, photo or text'}</span>
+				<span>{thing ? `Your pages: ${nameOf(thing)}` : 'Add pages'}</span>
 			</button>
 		</div>
 	);
