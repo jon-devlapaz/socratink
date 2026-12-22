@@ -124,7 +124,7 @@ drawers at its foot.
 The tutor reads what is in it with the learner's first message (Jon, 2026-12-22), and the chat shows its name over their
 words. A page's text goes to the tutor's model when it is laid in, for goals, and the tray says so before a file is picked. Socratink
 stores none of it until Send: until then words are kept in the tab as an unsent draft is, and a file until a library topic opens
-([tray](src/ui/tray.tsx)). Words that come back after a reload are not sent for goals again. A message never leaves without the page beside it.
+([tray](src/ui/tray.tsx)). Words that come back after a reload bring their goals with them, and are not sent for goals again. A message never leaves without the page beside it.
 
 It holds one thing at a time, and a second never replaces the first. A page that can be read shuts the tray by itself and
 turns the writing field into a file folder (Jon, 2026-12-22): the field is its manila front, a deeper manila back stands up behind it (at night the card keeps its manila and the field is dark paper),
@@ -150,7 +150,8 @@ showing. Typing clears it, because the learner's own words always come first; Re
 A goal names something the learner will be able to do. It never sums up the page. Each comes with a line from the page, and
 one whose line is not there, word for word, is not offered. That shows the line is real, not that the goal follows from it.
 
-Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. If a file won't open, say so in
+Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. Done also adds words that were just pasted, as
+Add text does; the other ways out leave them in their field. If a file won't open, say so in
 the tray. If no goal can be found, or the page couldn't be read for them, the page stays and the field keeps its own question; a screen
 reader is told which it was.
 

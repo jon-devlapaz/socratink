@@ -881,6 +881,48 @@ test('a swipe on the field turns the goals', async (t) => {
 	await expect(field).toHaveAttribute('placeholder', offered[0]);
 });
 
+test('Done adds the words just pasted, but not words just taken out', async (t) => {
+	const { page, asked } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	const reads = () => asked.filter((each) => each.endsWith('/goals')).length;
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
+	const done = tray.getByRole('button', { name: 'Done' });
+	await tray.getByRole('button', { name: 'Paste words' }).click();
+	await tray.getByRole('textbox').fill('Osmosis moves water.');
+	await done.click();
+	await expect(tray).toBeHidden();
+	await expect(folder(page)).toBeVisible();
+	await expect.poll(reads).toBe(1);
+	await folder(page).click();
+	await tray.getByRole('button', { name: 'Take it out' }).click();
+	await done.click();
+	await expect(tray).toBeHidden();
+	await expect(folder(page)).toBeHidden();
+	assert.equal(reads(), 1);
+	await add(page).click();
+	await expect(tray.getByRole('textbox')).toHaveValue('Osmosis moves water.');
+	await tray.getByRole('textbox').fill('Osmosis moves water in.');
+	await done.click();
+	await expect(folder(page)).toBeVisible();
+});
+
+test('pasted words keep their goals through a reload, and only while they are in', async (t) => {
+	const { page, posts, asked } = await openApp(t, { fresh: true, goals: () => ({ json: { goals: offered } }) });
+	await begin(page).waitFor();
+	await layWords(page);
+	const field = page.locator('#message');
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	await page.reload();
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	await page.getByRole('button', { name: 'Another goal' }).click();
+	await expect(field).toHaveAttribute('placeholder', offered[1]);
+	assert.equal(asked.filter((each) => each.endsWith('/goals')).length, 1);
+	await send(page).click();
+	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.text])).toEqual([[offered[1], verse]]);
+	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('socratink-tray') ?? '')).not.toContain(offered[0]);
+});
+
 test('words that come back after a reload are not sent for goals again', async (t) => {
 	const { page, asked } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
