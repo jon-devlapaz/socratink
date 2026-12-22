@@ -17,6 +17,8 @@
 	font-family: "Caveat Hand", var(--font-sans);
 	/* One shape for each letter, as the pen has (hand-goal.tsx), so a goal's lines break in the same places in ink. */
 	font-feature-settings: "calt" 0, "clig" 0, "dlig" 0, "liga" 0, "rlig" 0;
+	/* The pen measures its letters exactly. Left to itself, a browser may round a field's to whole pixels. */
+	text-rendering: geometricPrecision;
 	line-height: 1.5625rem;
 }
 

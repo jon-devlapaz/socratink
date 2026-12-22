@@ -288,7 +288,7 @@ test('taking a goal up leaves every word on its line', async (t) => {
 			const input = document.querySelector('#message');
 			const set = getComputedStyle(input);
 			const twin = document.body.appendChild(document.createElement('div'));
-			for (const name of ['font-family', 'font-size', 'line-height', 'font-feature-settings', 'letter-spacing', 'word-spacing', 'text-wrap']) twin.style.setProperty(name, set.getPropertyValue(name));
+			for (const name of ['font-family', 'font-size', 'line-height', 'font-feature-settings', 'letter-spacing', 'word-spacing', 'text-rendering', 'text-wrap']) twin.style.setProperty(name, set.getPropertyValue(name));
 			Object.assign(twin.style, { position: 'fixed', whiteSpace: 'pre-wrap', width: `${input.clientWidth - parseFloat(set.paddingLeft) - parseFloat(set.paddingRight)}px` });
 			twin.textContent = input.placeholder;
 			const lines = window.linesOf(twin);
