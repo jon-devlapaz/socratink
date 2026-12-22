@@ -145,7 +145,7 @@ questions, because the page asks what they would like to understand. The page is
 pressing them brings up the next goal; Tab or a swipe does the same. They go round, so none is lost. No page curls
 (Jon's paper guide, 2026-12-17). A goal soaks in like ink, and changes at once when a key turned it. The right arrow writes it in as the
 learner's words, to change before sending. Tab leaves the field after the last one, so nobody is caught in it. Send takes the goal
-showing. Typing clears it, because the learner's own words always come first.
+showing. Typing clears it, because the learner's own words always come first; Return or a space alone leaves it standing.
 
 A goal names something the learner will be able to do. It never sums up the page. Each comes with a line from the page, and
 one whose line is not there, word for word, is not offered. That shows the line is real, not that the goal follows from it.

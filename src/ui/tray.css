@@ -613,7 +613,7 @@
 /* With nothing in it the sheet is the lip and two ruled lines (Jon's pick, 2026-12-22): the lip's words stay as its heading,
    a tap on them shuts it, and Done waits unseen for a keyboard. */
 .tray[data-short] .tray-head {
-	height: 3rem;
+	height: calc(1.75rem + 1.25rem * var(--type-scale, 1));
 	padding: 0;
 }
 

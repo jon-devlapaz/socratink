@@ -53,6 +53,8 @@ test('the tray comes up with the finger that pulls the lip, and is one sheet wit
 		const { left, top, width } = range.getBoundingClientRect();
 		return [left, top, width].map(Math.round);
 	});
+	// Shut, the sheet first slides to its place under the lip, unseen.
+	await expect.poll(() => tray.evaluate((sheet) => sheet.getAnimations().length)).toBe(0);
 	assert.deepEqual(await words('.tray-head-lip'), await words('.tray-lip span'));
 	await pull(40);
 	await expect(tray).toBeHidden();
@@ -210,4 +212,44 @@ test('a pull on the head shuts the tray, a short one lets it settle back', async
 	await expect.poll(top).toBe(rest);
 	await pull(260);
 	await expect(tray).toBeHidden();
+});
+
+test('a pull cut off by the browser, or by a conversation starting, gives the page back', async (t) => {
+	const { page } = await openApp(t, { fresh: true, motion: true });
+	await begin(page).waitFor();
+	await expect(lip(page)).toBeEnabled();
+	await page.locator('#message').fill('Why do tides happen?');
+	const held = () => page.evaluate(() => document.querySelector('.tray-shade')?.hasAttribute('data-held') ?? false);
+	const stopped = () => page.evaluate(() => !document.body.dispatchEvent(new Event('wheel', { bubbles: true, cancelable: true })));
+	const { x, y } = await lip(page).boundingBox();
+	const pull = async () => {
+		await page.mouse.move(x + 60, y + 10);
+		await page.mouse.down();
+		await page.mouse.move(x + 60, y - 60, { steps: 4 });
+		assert.deepEqual([await held(), await stopped()], [true, true]);
+	};
+	await pull();
+	await lip(page).evaluate((key) => { for (let id = 0; id < 20; id += 1) if (key.hasPointerCapture(id)) key.releasePointerCapture(id); });
+	await page.mouse.move(x + 60, y - 70);
+	await expect.poll(held).toBe(false);
+	assert.equal(await stopped(), false);
+	await page.mouse.up();
+	await expect(page.locator('dialog.tray')).toBeHidden();
+	await pull();
+	await page.evaluate(() => document.querySelector('#chat').requestSubmit());
+	await expect(begin(page)).toBeHidden();
+	await page.mouse.up();
+	await expect.poll(stopped).toBe(false);
+	await expect(page.locator('dialog.tray[open]')).toHaveCount(0);
+});
+
+test('focus goes back to the lip that opened the sheet', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await expect(lip(page)).toBeEnabled();
+	// Safari puts no focus on a key a finger presses, so the browser has nowhere to send it back to.
+	await lip(page).evaluate((key) => { document.activeElement.blur(); key.click(); });
+	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(lip(page)).toBeFocused();
 });

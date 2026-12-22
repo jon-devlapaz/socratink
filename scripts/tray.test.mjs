@@ -671,6 +671,44 @@ test('the page’s goals stand in the empty field one at a time, and Send takes 
 	await expect(folder(page)).toBeHidden();
 });
 
+test('Return and a space on a goal leave it standing, before and after it arrives, and Send still takes it', async (t) => {
+	let answer;
+	const { page, posts } = await withGoals(t, { goals: () => new Promise((resolve) => { answer = () => resolve({ json: { goals: offered } }); }) });
+	const field = page.locator('#message');
+	await field.focus();
+	await expect.poll(() => Boolean(answer)).toBe(true);
+	await page.keyboard.press('Enter');
+	answer();
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	await expect(field).toHaveValue('');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Space');
+	await expect(field).toHaveValue('');
+	await expect(page.locator('.tray-more')).toBeVisible();
+	assert.equal(posts.length, 0);
+	await send(page).click();
+	await expect.poll(() => posts.map(({ body }) => body.body)).toEqual([offered[0]]);
+});
+
+test('a goal over several lines stands clear of Send, even where the browser does not size the field for faint words', async (t) => {
+	const long = 'Explain why a chart of someone else’s essays cannot show what one student knows';
+	const { page } = await withGoals(t, { goals: () => ({ json: { goals: [long, 'Say it'] } }), viewport: { width: 375, height: 640 } });
+	const field = page.locator('#message');
+	await page.addStyleTag({ content: '#message:placeholder-shown { field-sizing: fixed !important; height: auto; }' });
+	await page.setViewportSize({ width: 360, height: 640 });
+	await expect(field).toHaveAttribute('placeholder', long);
+	const height = async () => (await field.boundingBox()).height;
+	const faint = await height();
+	await field.focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(field).toHaveValue(long);
+	assert.equal(faint, await height());
+	await field.fill('');
+	await expect.poll(height).toBe(faint);
+	await page.getByRole('button', { name: 'Another goal' }).click();
+	await expect.poll(height).toBeLessThan(faint);
+});
+
 test('Tab turns the goals and leaves the field after the last one, and Shift Tab always leaves', async (t) => {
 	const { page } = await withGoals(t);
 	const field = page.locator('#message');

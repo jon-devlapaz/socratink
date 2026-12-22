@@ -434,6 +434,8 @@ export function mountChatSurface(options: Readonly<{
 	/** The goal standing faintly in an empty writing field on Home. */
 	function goalShown() { return onHome() && !input.value ? pageGoals.current() : undefined; }
 	function syncSendButton() {
+		// Return or a space on a goal writes nothing, so the goal stays: a field of blanks would only hide it.
+		if (input.value && !input.value.trim() && onHome() && pageGoals.current()) input.value = '';
 		const empty = !input.value.trim() && !goalShown();
 		const tooLong = learnerMessageLengthError(input.value);
 		if (over) {

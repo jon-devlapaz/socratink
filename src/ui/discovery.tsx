@@ -166,6 +166,29 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		};
 	}, []);
 	const goal = useSyncExternalStore(pageGoals.subscribe, pageGoals.current);
+	/** Safari does not make the field tall enough for faint words that run over several lines, so a goal is measured as written words are. */
+	useLayoutEffect(() => {
+		const input = document.querySelector<HTMLTextAreaElement>('#message');
+		if (!input || !goal) return;
+		const fit = () => {
+			input.style.minHeight = '';
+			if (input.value) return;
+			const twin = input.cloneNode() as HTMLTextAreaElement;
+			twin.value = goal;
+			input.after(twin);
+			const height = twin.getBoundingClientRect().height;
+			twin.remove();
+			if (height > input.getBoundingClientRect().height) input.style.minHeight = `${height}px`;
+		};
+		fit();
+		input.addEventListener('input', fit);
+		window.addEventListener('resize', fit);
+		return () => {
+			input.style.minHeight = '';
+			input.removeEventListener('input', fit);
+			window.removeEventListener('resize', fit);
+		};
+	}, [goal, screen]);
 	const hasPage = useSyncExternalStore(tray.subscribe, () => Boolean(tray.read().thing || tray.read().reading));
 	useEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');

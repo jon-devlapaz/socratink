@@ -82,6 +82,8 @@ export function Tray() {
 	const { thing, draft, ready, covered, unkept, reading, hidden } = useTray();
 	const dialog = useRef<HTMLDialogElement>(null);
 	const tapped = useRef(false);
+	/** The lip opened it, so focus goes back there. */
+	const byLip = useRef(false);
 	const title = useRef<HTMLHeadingElement>(null);
 	const picker = useRef<HTMLInputElement>(null);
 	const [writing, setWriting] = useState(false);
@@ -92,8 +94,9 @@ export function Tray() {
 	const [leaving, setLeaving] = useState(false);
 
 	/** The title takes focus, not Done: Safari draws a ring on a key it focuses itself, even after a tap. */
-	const open = () => {
+	const open = (from?: unknown) => {
 		if (dialog.current?.open || !tray.read().ready) return;
+		byLip.current = from === 'lip';
 		setLeaving(false);
 		dialog.current?.showModal();
 		title.current?.focus({ preventScroll: true });
@@ -180,10 +183,13 @@ export function Tray() {
 	const pasting = writing && !thing;
 	/** Nothing to look at yet: the sheet is the lip and two lines, no taller. */
 	const short = !covered && !pasting && !over && (!thing || leaving);
-	useGrow(dialog, `${short} ${pasting} ${Boolean(thing)}`);
+	const view = `${short} ${pasting} ${Boolean(thing)}`;
+	useGrow(dialog, view);
+	// The key that was pressed may have gone with what it changed.
+	useEffect(() => { if (dialog.current?.open && document.activeElement === document.body) title.current?.focus({ preventScroll: true }); }, [view]);
 	return (
 		<>
-			<TrayLip holds={holds} ready={ready} dialog={dialog} onOpen={open} />
+			<TrayLip holds={holds} ready={ready} dialog={dialog} onOpen={() => open('lip')} />
 			<div className="tray-shade" aria-hidden="true" />
 			<dialog ref={dialog} className="tray" aria-labelledby="tray-title" aria-describedby="tray-note" data-over={over ? '' : undefined} data-short={short ? '' : undefined}
 				onTransitionEnd={(event) => { if (event.target === event.currentTarget && !event.currentTarget.open) setLeaving(false); }}
@@ -192,7 +198,7 @@ export function Tray() {
 					setError('');
 					// The key that opened the tray may be gone by now: a page in it takes the + away, and one taken out takes its folder.
 					const at = document.activeElement;
-					if (at === document.body || dialog.current?.contains(at) || at?.matches('.tray-chip:not([data-up]) .tray-tab')) document.querySelector<HTMLElement>('.tray-open, .tray-chip[data-up] .tray-tab')?.focus();
+					if (at === document.body || dialog.current?.contains(at) || at?.matches('.tray-chip:not([data-up]) .tray-tab')) document.querySelector<HTMLElement>(byLip.current ? '.tray-lip button' : '.tray-open, .tray-chip[data-up] .tray-tab')?.focus();
 					if (tapped.current) quietFocus();
 				}}
 				onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -285,7 +291,7 @@ function Sheet({ thing }: { thing: TrayThing }) {
 	return (
 		<div className="tray-sheet">
 			{thing.kind === 'file' && <><strong>{thing.file.name}</strong><span>{describeFile(thing.file)}</span></>}
-			<p className="tray-sheet-words">{thing.text.replace(/^\s*\n/, '').slice(0, 600)}</p>
+			<p className="tray-sheet-words">{thing.text.replace(/[^\P{C}\p{Cf}\n\t]/gu, '').replace(/^\s*\n/, '').slice(0, 600)}</p>
 		</div>
 	);
 }
@@ -374,7 +380,7 @@ function usePullUp(dialog: { current: HTMLDialogElement | null }, open: () => vo
 		drag.current = undefined;
 		if (!now.moved) return;
 		uncover.current?.();
-		pulled.current = decide;
+		pulled.current = true;
 		const speed = event.timeStamp - now.lastT > 80 ? 0 : now.speed;
 		if (decide && onHome() && (now.y - event.clientY > sheet.offsetHeight / 4 || speed < -0.4)) open();
 		letGo(sheet);
