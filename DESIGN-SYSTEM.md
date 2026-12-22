@@ -146,7 +146,7 @@ questions, because the page asks what they would like to understand. The page is
 pressing them brings up the next goal; Tab or a swipe does the same. They go round, so none is lost. No page curls
 (Jon's paper guide, 2026-12-17). Each goal is written by hand as it comes up
 ([hand goal](src/ui/hand-goal.tsx)): two seconds for the first, one for the rest, and turning on never waits for the pen.
-Reduce Motion shows it written. A goal with letters the pen doesn't have, or one it comes too late for, soaks in as faded
+Reduce Motion shows it written. A goal with letters the pen doesn't have, or one that is ready before the pen is, soaks in as faded
 type. The learner's own words stay in Inter, so the hand says whose words these are. The right arrow writes it in as the
 learner's words, to change before sending. Tab leaves the field after the last one, so nobody is caught in it. Send takes the goal
 showing. Typing clears it, because the learner's own words always come first; Return or a space alone leaves it standing.

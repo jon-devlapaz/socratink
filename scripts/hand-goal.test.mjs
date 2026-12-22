@@ -9,8 +9,12 @@ import { expect, openApp } from './home-browser.mjs';
 const offered = ['Explain which way water moves', 'Know why a cell doesn’t burst', 'Decide when salt water harms a cell'];
 const page5 = { name: 'Chapter 5.txt', mimeType: 'text/plain', buffer: Buffer.from('Osmosis moves water. It crosses a membrane.') };
 
-async function withGoals(t, { goals = offered, before, ...options } = {}) {
-	const app = await openApp(t, { fresh: true, motion: true, goals: () => ({ json: { goals } }), ...options });
+/** Home with a page in the tray. Its goals come once the pen is there, as they do when a model reads the page, unless `pen` is false. */
+async function withGoals(t, { goals = offered, before, pen = true, ...options } = {}) {
+	const app = await openApp(t, { fresh: true, motion: true, goals: async () => {
+		if (pen) await app.page.waitForFunction(() => [...document.fonts].some((font) => /Caveat/.test(font.family) && font.status === 'loaded'));
+		return { json: { goals } };
+	}, ...options });
 	await before?.(app.page);
 	await app.page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
 	await app.page.locator('.tray input[type=file]').setInputFiles(page5);
@@ -99,11 +103,50 @@ test('a goal the pen has no letters for comes in type, and the next one is writt
 	await expect(hand(page)).toBeEmpty();
 });
 
-for (const [what, stop] of [['never comes', () => {}], ['can’t be fetched', (route) => route.abort()]]) test(`goals come in type when the pen ${what}`, async (t) => {
-	const page = await withGoals(t, { before: (page) => page.route(/caveat|bundle-.*\.js/, stop) });
+for (const [what, stop] of [['never comes', () => {}], ['can’t be fetched', (route) => route.abort()]]) test(`a goal is there in type as soon as Send can take it when the pen ${what}`, async (t) => {
+	const page = await withGoals(t, { pen: false, before: async (page) => {
+		await page.route(/\/(caveat|bundle|core)-[^/]*$/, stop);
+		// What the learner could see in the frame that Send first takes a goal, and again on the next goal.
+		await page.evaluate(() => {
+			window.seen = [];
+			let last;
+			const look = () => {
+				const input = document.querySelector('#message');
+				const send = document.querySelector('.composer-send button[type=submit]');
+				if (input && send && !send.disabled && input.placeholder !== last) {
+					last = input.placeholder;
+					window.seen.push([last, !/, 0\)$|^transparent$/.test(getComputedStyle(input, '::placeholder').color)]);
+				}
+				requestAnimationFrame(look);
+			};
+			look();
+		});
+	} });
 	await expect(page.locator('#message')).toHaveAttribute('placeholder', offered[0]);
-	await expect.poll(() => typed(page), { timeout: 3_000 }).toBe(true);
+	await expect.poll(() => page.evaluate(() => window.seen.length)).toBe(1);
+	await next(page).click();
+	await expect.poll(() => page.evaluate(() => window.seen)).toEqual([[offered[0], true], [offered[1], true]]);
 	await expect(hand(page)).toBeEmpty();
+});
+
+test('the pen rests once a goal is written, and the goal stays', async (t) => {
+	const page = await withGoals(t, { before: (page) => page.evaluate(() => {
+		window.frames = 0;
+		const ask = window.requestAnimationFrame;
+		window.requestAnimationFrame = (step) => { window.frames++; return ask.call(window, step); };
+	}) });
+	await expect(written(page)).toHaveText(offered[0]);
+	for (const goal of [offered[0], offered[2]]) {
+		if (goal === offered[2]) { await next(page).click(); await next(page).click(); }
+		const ink = await dry(page);
+		await page.waitForTimeout(400);
+		const before = await page.evaluate(() => window.frames);
+		await page.waitForTimeout(500);
+		assert.ok(await page.evaluate(() => window.frames) - before < 3, 'no more frames are asked for');
+		assert.equal(await inked(page), ink);
+		await page.setViewportSize({ width: 360, height: 700 });
+		await expect.poll(() => inked(page)).toBeGreaterThan(0);
+	}
 });
 
 test('with Reduce Motion a goal is there at once, written', async (t) => {
