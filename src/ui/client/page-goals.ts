@@ -4,7 +4,7 @@ import { tutorField } from '../tutor-pick.ts';
 import { tray } from './tray.ts';
 
 /** The goals the page in the tray offers, one showing at a time in the empty writing field (DESIGN-SYSTEM.md, "The tray").
- * Each page is read once, when it is laid in. Words that come back after a reload are not read again. */
+ * Each page is read once, when it is laid in. Words that come back after a reload bring their goals with them, and are not read again. */
 type Goals = { pageId: string; state: 'reading' | 'read' | 'failed'; goals: readonly string[]; at: number; turned?: boolean; still?: boolean };
 
 let state: Goals | undefined;
@@ -29,7 +29,9 @@ async function ask(userId: string) {
 	const goals = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(goalsConversation(userId))}/goals`, {
 		method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page, ...tutorField() }), signal: mine.signal,
 	}).then(async (response) => response.ok ? (await response.json() as PageGoals).goals : undefined).catch(() => undefined);
-	if (state?.pageId === page.id) change({ pageId: page.id, state: goals ? 'read' : 'failed', goals: goals ?? [], at: 0 });
+	if (state?.pageId !== page.id) return;
+	change({ pageId: page.id, state: goals ? 'read' : 'failed', goals: goals ?? [], at: 0 });
+	if (goals?.length) tray.keepGoals(page.id, goals);
 }
 
 export const pageGoals = {
@@ -53,7 +55,9 @@ export const pageGoals = {
 	},
 	/** Reads each page laid in from now on, once the page knows it is still the same learner's. */
 	watch(userId: string) {
-		const restored = tray.read().thing?.id;
+		const back = tray.read().thing;
+		const restored = back?.id;
+		if (back?.kind === 'words' && back.goals) change({ pageId: back.id, state: 'read', goals: back.goals, at: 0 });
 		const look = () => {
 			const { thing, covered, asking } = tray.read();
 			if (!thing) { if (state) { reading?.abort(); change(undefined); } }

@@ -1,11 +1,8 @@
+import { maxGoalLength, maxGoals } from '../config/chat-wire.ts';
 import type { Complete } from './skill-map-grader.ts';
 
 /** The goals a learner's own page offers them, for Home's writing field (DESIGN-SYSTEM.md, "The tray"). The model writes them
  * with the line each one rests on; code drops any whose line is not on the page. */
-
-const maxGoals = 4;
-/** Two lines of the writing field on a phone. */
-const maxGoalLength = 80;
 
 const goalsPrompt = (text: string) => `<document>
 ${text}

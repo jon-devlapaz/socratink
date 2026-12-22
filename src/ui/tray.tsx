@@ -85,6 +85,8 @@ export function Tray() {
 	/** The lip opened it, so focus goes back there. */
 	const byLip = useRef(false);
 	const title = useRef<HTMLHeadingElement>(null);
+	/** Words just taken out stand in the paste field: Done must not lay them back in. */
+	const takenOut = useRef(false);
 	const picker = useRef<HTMLInputElement>(null);
 	const [writing, setWriting] = useState(false);
 	const [error, setError] = useState('');
@@ -171,11 +173,12 @@ export function Tray() {
 		return () => window.removeEventListener('beforeunload', ask);
 	}, [unkept]);
 
-	const write = () => { setError(''); setWriting(true); };
+	const write = () => { setError(''); setWriting(true); takenOut.current = false; };
+	const addWords = () => { tray.putWords(); setWriting(false); landed(); };
 	const takeOut = () => {
 		setError('');
 		tray.takeOut();
-		if (thing?.kind === 'words') write();
+		if (thing?.kind === 'words') { write(); takenOut.current = true; }
 		else { setWriting(false); requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>('.tray-lines button')?.focus()); }
 	};
 
@@ -206,7 +209,7 @@ export function Tray() {
 					<div className="tray-head" {...usePullDown(dialog, close, short)}>
 						{(!holds || short) && <span className="tray-head-lip" aria-hidden="true">Add pages</span>}
 						<h2 id="tray-title" ref={title} tabIndex={-1}>Your pages</h2>
-						<button type="button" className="tray-key" onClick={close}>Done</button>
+						<button type="button" className="tray-key" onClick={() => { if (pasting && !covered && draft.trim() && !takenOut.current) addWords(); else close(); }}>Done</button>
 					</div>
 					{covered ? (
 						<>
@@ -232,10 +235,10 @@ export function Tray() {
 					) : pasting ? (
 						<>
 							<textarea autoFocus className="tray-words" aria-label="The words you’re studying" placeholder="Paste a page or a section here"
-								value={draft} onChange={(event) => tray.write(event.target.value)} />
+								value={draft} onChange={(event) => { takenOut.current = false; tray.write(event.target.value); }} />
 							<div className="tray-actions">
 								<button type="button" className="discovery-primary" disabled={!draft.trim()}
-									onClick={() => { tray.putWords(); setWriting(false); landed(); }}>
+									onClick={addWords}>
 									Add text
 								</button>
 								<button type="button" className="discovery-quiet" onClick={() => setWriting(false)}>Back</button>

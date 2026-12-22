@@ -15,6 +15,9 @@ export function isLearnerPage(value: unknown): value is LearnerPage {
 /** Where a page the learner just added is read for goals (goals-route.ts). */
 export const goalsConversation = (userId: string) => `${userId}:goals`;
 export type PageGoals = { goals: string[] };
+export const maxGoals = 4;
+/** Two lines of the writing field on a phone. */
+export const maxGoalLength = 80;
 
 export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; tutor?: Tutor; page?: LearnerPage;
 	/** The opening question on the screen when a conversation's first message was sent, so the server can refuse an answer to a question that has changed. */
