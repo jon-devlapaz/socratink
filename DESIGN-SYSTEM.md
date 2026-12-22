@@ -62,7 +62,8 @@ no rule in the margin. Set the explanation in ordinary text ink and align it
 with the label and the question below. Name who speaks for screen readers
 only: the question's type and the learner's right-hand column show it.
 In the journal, the tutor's short mark beside an answer (“On your own.”, “With help.”) is written
-once by hand in Caveat strokes, in the mark's own colour. Everything else stays in Newsreader and Inter.
+once by hand in Caveat strokes, in the mark's own colour. The goals a page offers on Home are written by the same hand
+("The tray"). Everything else stays in Newsreader and Inter.
 When a reply quotes the learner's own words, draw a pencil line in plain ink under
 those words in their answer, once, as the reply lands. It shows what the tutor read,
 not a grade, so it takes no pin or help colour.
@@ -139,11 +140,14 @@ pages the tutor gets and how many had little or no text, and a long PDF can star
 in the tray. A photo, a scan or another kind of file is refused in plain
 words, with a way on.
 
-The field then offers goals the page can help the learner reach, one at a time, in faded ink (Jon, 2026-12-22): goals, not
+The field then offers goals the page can help the learner reach, one at a time (Jon, 2026-12-22): goals, not
 questions, because the page asks what they would like to understand. The page is read for them as soon as it is laid in
 ([goals](src/ui/client/page-goals.ts)). The other goals are pages under the field, two edges at most, and
 pressing them brings up the next goal; Tab or a swipe does the same. They go round, so none is lost. No page curls
-(Jon's paper guide, 2026-12-17). A goal soaks in like ink, and changes at once when a key turned it. The right arrow writes it in as the
+(Jon's paper guide, 2026-12-17). Each goal is written by hand as it comes up
+([hand goal](src/ui/hand-goal.tsx)): two seconds for the first, one for the rest, and turning on never waits for the pen.
+Reduce Motion shows it written. A goal with letters the pen doesn't have, or one it comes too late for, soaks in as faded
+type. The learner's own words stay in Inter, so the hand says whose words these are. The right arrow writes it in as the
 learner's words, to change before sending. Tab leaves the field after the last one, so nobody is caught in it. Send takes the goal
 showing. Typing clears it, because the learner's own words always come first; Return or a space alone leaves it standing.
 

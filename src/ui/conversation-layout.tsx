@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Bookmark } from 'lucide-react';
 
 import type { TranscriptContent } from './chat-surface.tsx';
+import { HandGoal } from './hand-goal.tsx';
 import { HomeDrawer } from './home-drawer.tsx';
 import { Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
@@ -109,6 +110,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 							disabled
 							rows={2}
 						/>
+						{discovery && <HandGoal />}
 						<div className="composer-footer">
 							{discovery && <TrayKey />}
 							<div

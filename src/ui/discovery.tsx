@@ -185,6 +185,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	useLayoutEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!input || !goal) return;
+		// The same goal by hand (hand-goal.tsx) can take more lines than it does in type.
+		const hand = document.querySelector<HTMLElement>('.hand-goal');
 		const fit = () => {
 			input.style.minHeight = '';
 			if (input.value) return;
@@ -193,7 +195,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			// Goals can't be scrolled to, so the field's own limit doesn't hold for them.
 			twin.style.maxHeight = 'none';
 			input.after(twin);
-			const height = twin.getBoundingClientRect().height;
+			const { paddingTop, paddingBottom } = getComputedStyle(input);
+			const height = Math.max(twin.getBoundingClientRect().height, (hand?.offsetHeight ?? 0) + parseFloat(paddingTop) + parseFloat(paddingBottom));
 			twin.remove();
 			if (height > input.getBoundingClientRect().height) input.style.minHeight = `${height}px`;
 		};
@@ -208,6 +211,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			frame = requestAnimationFrame(fit);
 		});
 		if (controls) larger.observe(controls);
+		if (hand) larger.observe(hand);
 		return () => {
 			larger.disconnect();
 			cancelAnimationFrame(frame);
@@ -224,14 +228,6 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		input.dataset.homePlaceholder = words;
 		if (!document.body.classList.contains('conversation-empty')) return;
 		input.placeholder = words;
-		// A goal soaks in like ink, quicker once the learner is turning through them. The field is empty then, so nothing they wrote moves.
-		const goals = pageGoals.read();
-		if (!goal || input.value || goals?.still) return;
-		const ink = input.animate(reducedMotion() ? { opacity: [0, 1] } : { opacity: [0, 1], filter: ['blur(3px)', 'blur(0)'] },
-			{ duration: goals?.turned ? 160 : 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-		const stop = () => ink.cancel();
-		input.addEventListener('input', stop, { once: true });
-		return () => { stop(); input.removeEventListener('input', stop); };
 	}, [screen, hasPage, goal]);
 	// Each screen starts at its top with focus on its heading; placement puts the caret in the answer.
 	useEffect(() => {
