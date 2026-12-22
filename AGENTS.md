@@ -3,7 +3,8 @@
 Make the smallest complete change. Follow `CONSTITUTION.md`.
 Scope `PRODUCT.md`, outcomes `NORTH-STAR.md`, tutoring `PEDAGOGY.md`, UI `DESIGN.md`, review `REVIEW.md`.
 Verify behavior in code and tests. Flag policy conflicts.
-Done means `pnpm check:fast` and `pnpm smoke` pass; paste their output in your report. `pnpm check` runs serially.
+While working, run only the tests for what you changed. Done means `pnpm check:fast` and `pnpm smoke` pass once on the final code; paste their output in your report. `pnpm check` runs serially.
+Check as much as you need to for hard-to-reproduce bugs and changes to learner data, credit or sign-in.
 For logic fixes, show a failing test first, because a fix with no failing test can pass without fixing anything. Do not weaken tests to get green.
 Run paid evals only through the `tutor-eval` GitHub workflow, because Jon's Approve tap there is the spend gate. Before one, copy `experiments/TEMPLATE.md`, fill it and commit it.
 Ask before adding dependencies, changing schemas, authentication or deployment, or deleting tests or data, because these are hard to undo.
