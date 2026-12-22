@@ -47,6 +47,8 @@ export function HandGoal() {
 			let engine: Engine | undefined;
 			engine = new pen.TegakiEngine(line, {
 				text: words, font: pen.font, pressure: 0.6, seed: 7, reducedMotion: 'user', time,
+				// One shape for each letter, in its place and in its width: hand.css says the same for the field.
+				shaper: false,
 				// With Reduce Motion it is done before it is made.
 				onComplete: () => engine?.update({ time: allWritten }),
 			});

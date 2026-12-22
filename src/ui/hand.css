@@ -2,7 +2,8 @@
  * same letters, so a goal taken up to change stays as it was (Jon, 2026-12-22). In a chat the field is Inter again. */
 
 /* Caveat by The Caveat Project Authors, OFL 1.1 (fonts/OFL-caveat.txt). Latin subset of the file in tegaki 1.1.0, whose pen
- * writes the same letters. It is drawn larger, as small as it runs; letters it lacks come from Inter at their own size. */
+ * writes the same letters. Its curly quotes and long dashes are the plain ones, as the pen writes them, so a goal keeps its
+ * lines. It is drawn larger, as small as it runs; letters it lacks come from Inter at their own size. */
 @font-face {
 	font-family: "Caveat Hand";
 	src: url("./fonts/caveat.woff2") format("woff2");
@@ -14,8 +15,8 @@
 	/* With its lines, a whole number of pixels: the shut drawer's bar (discovery-cards.css) stands on this height. */
 	padding-top: 0.75rem;
 	font-family: "Caveat Hand", var(--font-sans);
-	/* One shape for each letter, as the pen has, so a goal's lines break in the same places in ink. */
-	font-feature-settings: "calt" 0, "clig" 0, "dlig" 0, "hlig" 0, "liga" 0;
+	/* One shape for each letter, as the pen has (hand-goal.tsx), so a goal's lines break in the same places in ink. */
+	font-feature-settings: "calt" 0, "clig" 0, "dlig" 0, "liga" 0, "rlig" 0;
 	line-height: 1.5625rem;
 }
 
@@ -31,7 +32,8 @@
  * every press goes through to it. The learner's own words are never under it. */
 .hand-goal {
 	position: absolute;
-	inset: 0.75rem var(--composer-text-inset) auto;
+	/* The pen keeps a pixel at the end of its lines for itself. */
+	inset: 0.75rem calc(var(--composer-text-inset) - 1px) auto var(--composer-text-inset);
 	display: none;
 	/* In pencil: an offer, until the learner takes it up in ink. */
 	color: color-mix(in srgb, var(--ink) 74%, var(--paper));
@@ -57,6 +59,10 @@
 
 .conversation-empty #message:has(+ .hand-goal[data-pen])::placeholder {
 	color: transparent;
+}
+
+.conversation-empty.discovery-on .composer-footer {
+	container-type: inline-size;
 }
 
 /* Which goal this is, and the way to the next, where the + stood. */
@@ -116,8 +122,11 @@
 		color: var(--ink);
 	}
 
-	#chat:has(#message:focus) .goal-next:not([data-last]) kbd {
-		display: inline-block;
+	/* Only where it fits: with large text in a narrow window it would push Send out of the box. */
+	@container (min-width: 15rem) {
+		#chat:has(#message:focus) .goal-next:not([data-last]) kbd {
+			display: inline-block;
+		}
 	}
 }
 

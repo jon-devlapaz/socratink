@@ -244,9 +244,12 @@ test('the journal’s handwritten mark rests too, and takes the ink of the page'
 test('with Reduce Motion a goal is there at once, written', async (t) => {
 	const page = await withGoals(t, { before: (page) => page.emulateMedia({ reducedMotion: 'reduce' }) });
 	await expect(written(page)).toHaveText(offered[0]);
-	const first = await inked(page);
+	// The first ink there is, a frame after its canvas, is all of it.
+	const first = await (await page.waitForFunction(() => {
+		const canvas = document.querySelector('.hand-goal canvas');
+		return canvas?.width && canvas.height && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.filter((value, i) => i % 4 === 3 && value).length;
+	})).jsonValue();
 	await page.waitForTimeout(500);
-	assert.ok(first > 0);
 	assert.equal(await inked(page), first);
 });
 
@@ -261,7 +264,7 @@ test('the longest goal by hand stands clear of Send on the shortest phone, and s
 });
 
 test('taking a goal up leaves every word on its line', async (t) => {
-	const goals = ['Plan study sessions that use spacing, and explain why struggling helps', 'Explain why a great essay no longer proves what a student knows', 'Know when AI should be allowed in an assessment, and when it shouldn’t'];
+	const goals = ['Describe the three ways a university can redesign its assessments, and what each one costs', 'Plan study sessions that use spacing, and explain why struggling helps', 'Design an assessment that shows a student’s own thinking', 'Tell apart “old” learning — blocking new and new learning blocking old', 'Explain why a great essay no longer proves what a student knows', 'Know when AI should be allowed in an assessment, and when it shouldn’t'];
 	const page = await withGoals(t, { goals });
 	await page.evaluate(() => {
 		/** The words of an element, line by line, as the browser broke them. */
@@ -287,15 +290,15 @@ test('taking a goal up leaves every word on its line', async (t) => {
 			const twin = document.body.appendChild(document.createElement('div'));
 			for (const name of ['font-family', 'font-size', 'line-height', 'font-feature-settings', 'letter-spacing', 'word-spacing', 'text-wrap']) twin.style.setProperty(name, set.getPropertyValue(name));
 			Object.assign(twin.style, { position: 'fixed', whiteSpace: 'pre-wrap', width: `${input.clientWidth - parseFloat(set.paddingLeft) - parseFloat(set.paddingRight)}px` });
-			twin.textContent = input.placeholder.replace('’', '\'');
+			twin.textContent = input.placeholder;
 			const lines = window.linesOf(twin);
 			twin.remove();
-			return lines;
+			return lines.map((line) => line.replace('’', '\'').replace(/[“”]/g, '"').replace('—', '-'));
 		};
 	});
 	for (const goal of goals) {
-		await expect(written(page)).toHaveText(goal.replace('’', '\''));
-		for (const width of [320, 345, 390]) {
+		await expect(written(page)).toHaveText(goal.replace('’', '\'').replace(/[“”]/g, '"').replace('—', '-'));
+		for (const width of [320, 336, 345, 375, 390, 420]) {
 			await page.setViewportSize({ width, height: 800 });
 			await expect.poll(() => page.evaluate(() => JSON.stringify(window.linesOf(document.querySelector('.hand-goal'))) === JSON.stringify(window.fieldLines())), `${goal} at ${width}px`).toBe(true);
 		}
@@ -303,10 +306,28 @@ test('taking a goal up leaves every word on its line', async (t) => {
 	}
 });
 
-test('with very large text on the smallest phone Send stays inside the box beside the way to the next goal', async (t) => {
+test('with very large text in the smallest window Send stays inside the box, before, in and after writing', async (t) => {
 	const page = await withGoals(t, { goals: [...offered, 'Say it'], viewport: { width: 320, height: 568 } });
+	const field = page.locator('#message');
+	const hint = next(page).locator('kbd');
 	await expect(next(page)).toBeVisible();
+	/** How far inside the box Send ends, and whether a press at its far edge reaches it. */
+	const send = () => page.evaluate(() => {
+		const key = document.querySelector('.composer-send button[type=submit]');
+		// With text this large the page scrolls to it.
+		key.scrollIntoView({ block: 'center', behavior: 'instant' });
+		const { right, top, height } = key.getBoundingClientRect();
+		return [document.querySelector('#chat').getBoundingClientRect().right - right >= 8, key.contains(document.elementFromPoint(right - 4, top + height / 2))];
+	});
+	await field.focus();
+	await expect(hint).toBeVisible();
+	await expect.poll(send).toEqual([true, true]);
 	await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
-	const spare = () => page.evaluate(() => document.querySelector('#chat').getBoundingClientRect().right - document.querySelector('.composer-send button[type=submit]').getBoundingClientRect().right);
-	await expect.poll(spare).toBeGreaterThanOrEqual(8);
+	await expect(hint).toBeHidden();
+	await expect.poll(send).toEqual([true, true]);
+	await field.fill('Why does water move? '.repeat(20));
+	await expect.poll(send).toEqual([true, true]);
+	await field.fill('');
+	await field.blur();
+	await expect.poll(send).toEqual([true, true]);
 });
