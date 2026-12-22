@@ -9,7 +9,7 @@ import { Bookmark } from 'lucide-react';
 import type { TranscriptContent } from './chat-surface.tsx';
 import { HandGoal } from './hand-goal.tsx';
 import { HomeDrawer } from './home-drawer.tsx';
-import { Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
+import { GoalNext, Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
@@ -113,6 +113,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 						{discovery && <HandGoal />}
 						<div className="composer-footer">
 							{discovery && <TrayKey />}
+							{discovery && <GoalNext />}
 							<div
 								id="dictation-status"
 								className="dictation-status"

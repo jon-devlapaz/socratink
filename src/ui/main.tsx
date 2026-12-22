@@ -25,6 +25,7 @@ import './discovery.css';
 import './discovery-cards.css';
 import './begin.css';
 import './tray.css';
+import './hand.css';
 import './home-desk.css';
 import './feedback.css';
 import './transcript.css';

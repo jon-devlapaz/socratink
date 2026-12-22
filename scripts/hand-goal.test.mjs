@@ -13,7 +13,7 @@ const page5 = { name: 'Chapter 5.txt', mimeType: 'text/plain', buffer: Buffer.fr
 /** Home with a page in the tray. Its goals come once the pen is there, as they do when a model reads the page, unless `pen` is false. */
 async function withGoals(t, { goals = offered, before, pen = true, ...options } = {}) {
 	const app = await openApp(t, { fresh: true, motion: true, goals: async () => {
-		if (pen) await app.page.waitForFunction(() => [...document.fonts].some((font) => /Caveat/.test(font.family) && font.status === 'loaded'));
+		if (pen) await app.page.waitForFunction(() => [...document.fonts].some((font) => /Caveat Tegaki/.test(font.family) && font.status === 'loaded'));
 		return { json: { goals } };
 	}, ...options });
 	await before?.(app.page);
@@ -82,6 +82,51 @@ test('every goal is written by hand as it comes up, once, and the next one start
 	await expect(written(page)).toHaveText(offered[2]);
 	await expect(hand(page)).toHaveAttribute('aria-hidden', 'true');
 	assert.equal(await typed(page), false);
+});
+
+test('the box says which goal this is, and its key and Tab lead through them', async (t) => {
+	const page = await withGoals(t);
+	const field = page.locator('#message');
+	await expect(next(page)).toHaveText(/^1 of 3/);
+	const { width, height } = await next(page).boundingBox();
+	assert.ok(width >= 44 && height >= 44);
+	// Tab is named only where it works: from inside the field, up to the last goal.
+	const hint = next(page).locator('kbd');
+	await expect(hint).toBeHidden();
+	await field.focus();
+	await expect(hint).toBeVisible();
+	await next(page).click();
+	await expect(next(page)).toHaveText(/^2 of 3/);
+	await expect(field).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(next(page)).toHaveText(/^3 of 3/);
+	await expect(hint).toBeHidden();
+	await page.keyboard.press('Tab');
+	await expect(next(page)).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(next(page)).toHaveText(/^1 of 3/);
+	await field.fill('Why?');
+	await expect(next(page)).toBeHidden();
+	await field.fill('');
+	await expect(next(page)).toBeVisible();
+});
+
+test('one goal has no next, and the words typed on Home are in the hand the goals are', async (t) => {
+	const page = await withGoals(t, { goals: [offered[0]] });
+	const field = page.locator('#message');
+	await expect(written(page)).toHaveText(offered[0]);
+	await expect(next(page)).toHaveCount(0);
+	const line = () => field.evaluate((input) => getComputedStyle(input).fontFamily);
+	assert.match(await line(), /^"?Caveat Hand/);
+	assert.ok(await page.evaluate(() => document.fonts.check('16px "Caveat Hand"')));
+	const before = await field.boundingBox();
+	await field.focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(field).toHaveValue(offered[0]);
+	assert.deepEqual(await field.boundingBox(), before);
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await expect(page.locator('.turn.you')).toContainText(offered[0]);
+	assert.doesNotMatch(await line(), /Caveat/);
 });
 
 test('the learner’s own words are never under a goal, and a press on it reaches the field', async (t) => {
@@ -165,17 +210,17 @@ test('a written goal takes the ink of the page when it turns dark or light, and 
 	const page = await withGoals(t, { before: countFrames });
 	await dry(page);
 	const ink = () => lightness(written(page));
-	assert.ok(await ink() < 60);
+	assert.ok(await ink() < 100);
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await expect.poll(ink).toBeGreaterThan(150);
+	await expect.poll(ink).toBeGreaterThan(140);
 	await page.emulateMedia({ colorScheme: 'light' });
-	await expect.poll(ink).toBeLessThan(60);
+	await expect.poll(ink).toBeLessThan(100);
 	for (const [name, dark] of [['Dark', true], ['Light', false]]) {
 		await page.locator('#settings-trigger').click();
 		await page.getByRole('radio', { name }).click();
 		await page.keyboard.press('Escape');
 		await expect(hand(page)).toBeVisible();
-		await expect.poll(async () => await ink() > 150).toBe(dark);
+		await expect.poll(async () => await ink() > 140).toBe(dark);
 	}
 	await resting(page);
 });

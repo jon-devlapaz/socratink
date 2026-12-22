@@ -7,7 +7,7 @@ const config = JSON.parse(await readFile('vercel.json', 'utf8'));
 
 test('the client ships the notices for its components, fonts, and bundled dependencies', async () => {
 	const notices = await readFile('dist/client/licenses/ui.txt', 'utf8');
-	for (const source of ['components/ui/LICENSE', 'components/magicui/LICENSE', 'fonts/OFL-inter.txt', 'fonts/OFL-newsreader.txt']) {
+	for (const source of ['components/ui/LICENSE', 'components/magicui/LICENSE', 'fonts/OFL-inter.txt', 'fonts/OFL-newsreader.txt', 'fonts/OFL-caveat.txt']) {
 		assert.ok(notices.includes(await readFile(`src/ui/${source}`, 'utf8')), `Missing complete notice from ${source}`);
 	}
 	const dependencies = await readFile('dist/client/licenses/dependencies.txt', 'utf8');
