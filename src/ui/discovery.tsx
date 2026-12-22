@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type RefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type RefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { tray } from './client/tray.ts';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
@@ -48,6 +49,8 @@ const holdMs = 800;
 const maxAnswer = 1_000;
 const homePlaceholder = 'Photosynthesis, the French Revolution…';
 const beginPlaceholder = 'I’m trying to understand why prices rise…';
+/** With the learner's page in the tray: not a summary of it, the part they are stuck on. */
+const pagePlaceholder = 'What doesn’t make sense yet?';
 /** Told on each change of Home's screen (home-drawer.tsx shuts on it). */
 export const homeScreenEvent = 'socratink:home-screen';
 const counts = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
@@ -156,22 +159,24 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			document.body.classList.remove('discovery-on', 'discovery-deep', 'discovery-begin');
 			if (input) {
 				delete input.dataset.homePlaceholder;
-				if ((input.placeholder === homePlaceholder || input.placeholder === beginPlaceholder) && before) input.placeholder = before;
+				if ([homePlaceholder, beginPlaceholder, pagePlaceholder].includes(input.placeholder) && before) input.placeholder = before;
 			}
 		};
 	}, []);
+	const hasPage = useSyncExternalStore(tray.subscribe, () => Boolean(tray.read().thing));
+	useEffect(() => {
+		const input = document.querySelector<HTMLTextAreaElement>('#message');
+		if (!input) return;
+		const words = hasPage ? pagePlaceholder : screen === 'begin' ? beginPlaceholder : homePlaceholder;
+		input.dataset.homePlaceholder = words;
+		if (document.body.classList.contains('conversation-empty')) input.placeholder = words;
+	}, [screen, hasPage]);
 	// Each screen starts at its top with focus on its heading; placement puts the caret in the answer.
 	useEffect(() => {
 		document.body.classList.toggle('discovery-deep', screen !== 'library' && screen !== 'begin');
 		document.body.classList.toggle('discovery-begin', screen === 'begin');
 		// A new screen starts with the composer drawer shut, so it never covers the screen Back or a key brings in.
 		window.dispatchEvent(new Event(homeScreenEvent));
-		const input = document.querySelector<HTMLTextAreaElement>('#message');
-		if (input) {
-			const words = screen === 'begin' ? beginPlaceholder : homePlaceholder;
-			input.dataset.homePlaceholder = words;
-			if (document.body.classList.contains('conversation-empty')) input.placeholder = words;
-		}
 		if (!moved.current) return;
 		heading.current?.closest('.conversation-layout')?.scrollTo({ top: 0 });
 		// Flipping to another question keeps focus on the button pressed; coming back lands on Start.
@@ -646,7 +651,7 @@ function Begin({ heading, library, onOpen, onAll }: { heading: RefObject<HTMLHea
 			<h1 id="discovery-title" ref={heading} tabIndex={-1}>
 				What would you like to <span className="begin-ink">understand?<svg viewBox="0 0 145 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 7Q51 1 143 5" /></svg></span>
 			</h1>
-			<p className="begin-line">Tell me what you’re studying or where you’re stuck.</p>
+			<p className="begin-line">Say it however it comes out.</p>
 			{slot && createPortal(
 				<section className="begin-shelf" aria-labelledby="begin-shelf-title">
 					<div className="begin-shelf-head">

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -8,40 +8,12 @@ import { Bookmark } from 'lucide-react';
 
 import type { TranscriptContent } from './chat-surface.tsx';
 import { HomeDrawer } from './home-drawer.tsx';
-import { Tray, TrayKey } from './tray.tsx';
+import { Tray, TrayChip, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
-
-/** Begin's "Try an example" (discovery.tsx): things a learner might bring, one per press. */
-const examples = [
-	'I’m studying neuroscience this semester.',
-	'I have an exam on Friday and I’m struggling with recursion.',
-	'I’m halfway through Thinking, Fast and Slow.',
-	'Why does losing £100 feel worse than gaining £100 feels good?',
-	'I want to understand inflation.',
-	'I’ve always wanted to understand Nietzsche.',
-];
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
 export function ConversationLayout({ history, active, questionActive, discovery }: TranscriptContent & { discovery?: ReactNode }) {
 	const message = useRef<HTMLTextAreaElement>(null);
-	const example = useRef(-1);
-	/** The learner's own words are in the box: an example never writes over them, so its key steps away. */
-	const [own, setOwn] = useState(false);
-	/** The example the key itself put in the box: anything else there, even an example's own words typed by hand, is the learner's. */
-	const inserted = useRef('');
-	const isOwn = (text: string) => text.trim() !== '' && text !== inserted.current;
-
-	function tryExample() {
-		const input = message.current;
-		if (!input || input.disabled) return;
-		// A draft put back on load sends no input event: found here, it keeps its place and the key steps away.
-		if (isOwn(input.value)) { setOwn(true); input.focus(); return; }
-		example.current = (example.current + 1) % examples.length;
-		inserted.current = examples[example.current]!;
-		input.setRangeText(inserted.current, 0, input.value.length, 'end');
-		input.dispatchEvent(new Event('input', { bubbles: true }));
-		input.focus();
-	}
 
 	function startDraft(starter: string) {
 		const input = message.current;
@@ -124,6 +96,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 							input.focus();
 						}}
 					>
+						{discovery && <TrayChip />}
 						<Label className="sr-only" htmlFor="message">
 							Message Socratink
 						</Label>
@@ -135,20 +108,9 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 							placeholder="e.g. recursion, or why tides happen"
 							disabled
 							rows={2}
-							onInput={discovery ? (event) => {
-								// Any change by the learner ends the example's claim: only presses back to back on its own words cycle it.
-								if (event.currentTarget.value !== inserted.current) inserted.current = '';
-								setOwn(isOwn(event.currentTarget.value));
-							} : undefined}
 						/>
 						<div className="composer-footer">
-							{/* Shown only on Begin (begin.css). */}
-							{discovery && !own && (
-								<Button variant="ghost" className="begin-example" type="button" onClick={tryExample}>
-									<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-									Try an example
-								</Button>
-							)}
+							{discovery && <TrayKey />}
 							<div
 								id="dictation-status"
 								className="dictation-status"
@@ -171,7 +133,6 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 								<span className="dictation-announcement sr-only"></span>
 							</div>
 							<div className="composer-send">
-								{discovery && <TrayKey />}
 								<span className="composer-hint">⌘ / Ctrl + Enter to send</span>
 								<Button
 									id="dictation-toggle"
@@ -182,7 +143,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 									hidden
 									disabled
 									aria-pressed="false"
-									aria-label="Start dictation"
+									aria-label="Talk it out"
 									aria-describedby="dictation-hint"
 								>
 									<span className="dictation-icon is-mic" aria-hidden="true">
@@ -209,6 +170,8 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 											<rect x="8" y="8" width="8" height="8" rx="1" />
 										</svg>
 									</span>
+									{/* Begin says it in words (begin.css); the key's own name is the same everywhere. */}
+									<span className="dictation-label" aria-hidden="true">Talk it out</span>
 								</Button>
 								<Button size="icon" aria-label="Send message" type="submit" disabled>
 									<span aria-hidden="true">↑</span>

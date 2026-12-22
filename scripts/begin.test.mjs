@@ -4,7 +4,7 @@ import { curatedLibrary } from '../src/learning/curated-maps.ts';
 import { cardMarks, expect, front, libraryHeading, openApp, userId } from './home-browser.mjs';
 
 // Begin, a new guest's Home (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
-// the composer is not real or not in view; Try an example writes over the learner's words; the shelf opens nothing or
+// the composer is not real or not in view; the shelf opens nothing or
 // See all shows no card; Back strands the learner; the drawer opens over the cards; the page scrolls sideways on a phone;
 // words typed on Home are lost when a room is begun from it; a guest whose map list failed is taken for a new one.
 
@@ -15,9 +15,7 @@ test('Begin gives a fresh guest a real composer, a shelf and a way back to their
 	await expect(heading).toBeVisible({ timeout: 3000 });
 	await expect(field).toBeInViewport();
 	await expect(page.getByRole('button', { name: 'Or name your own' })).toBeHidden();
-	await page.getByRole('button', { name: 'Try an example' }).click();
-	await expect(field).toHaveValue(/.+/);
-	await expect(field).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Try an example' })).toHaveCount(0);
 	await field.fill('Why do tides happen?');
 	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
 	await expect(page.getByRole('heading', { name: /calling itself/ })).toBeVisible();
@@ -91,16 +89,6 @@ test('Begin never scrolls sideways on a phone: the shelf scrolls, the page does 
 	}
 });
 
-test('Try an example never writes over the learner\'s own words, even words that match an example', async (t) => {
-	const { page } = await openApp(t, { fresh: true });
-	const field = page.locator('#message');
-	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
-	await field.fill('I want to understand inflation. ');
-	const example = page.getByRole('button', { name: 'Try an example' });
-	if (await example.count()) await example.click();
-	await expect(field).toHaveValue('I want to understand inflation. ');
-});
-
 test('a returning guest whose map list fails gets the cards, not Begin: an unknown desk is not an empty one', async (t) => {
 	const { page } = await openApp(t, { guest: true, mapsFail: true });
 	await expect(libraryHeading(page)).toBeVisible();
@@ -128,19 +116,6 @@ test('an unfinished placement answer survives See all, its pile and Back to stud
 	await page.getByRole('button', { name: 'How a language model writes', exact: true }).click();
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	await expect(answer).toHaveValue('It predicts the next word');
-});
-
-test('Try an example gives up its claim once the learner changes the box: a retyped example is theirs', async (t) => {
-	const { page } = await openApp(t, { fresh: true });
-	const field = page.locator('#message');
-	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
-	await page.getByRole('button', { name: 'Try an example' }).click();
-	const example = await field.inputValue();
-	await field.fill('');
-	await field.fill(example);
-	const key = page.getByRole('button', { name: 'Try an example' });
-	if (await key.count()) await key.click();
-	await expect(field).toHaveValue(example);
 });
 
 test('browsing the cards never moves an unfinished answer: another map opens clean, and a flip loses nothing', async (t) => {

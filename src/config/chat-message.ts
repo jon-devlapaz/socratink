@@ -1,4 +1,7 @@
 const maxLearnerMessageLength = 16_000;
+/** A page from Home's tray: about 25 textbook pages. The tutor reads it again on every turn, so it has a ceiling. */
+export const maxPageLength = 60_000;
+export const maxPageNameLength = 200;
 export const steeringPrefix = 'Steering:';
 export const steeringMessages = {
 	'smaller-step': `${steeringPrefix} smaller step. The last turn moved too fast or assumed more footing than I have. Slow down to one smaller step, and check a missing assumption before continuing.`,

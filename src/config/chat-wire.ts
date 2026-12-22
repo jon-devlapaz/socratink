@@ -1,7 +1,17 @@
 import type { CardAnswer, CardHelpAction } from '../questionnaire.ts';
 import type { Tutor } from './chat-model.ts';
+import { maxPageLength, maxPageNameLength } from './chat-message.ts';
 
-export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; tutor?: Tutor;
+/** What a learner brought in Home's tray, as text. It goes with the first message. */
+export type LearnerPage = { name: string; text: string };
+
+export function isLearnerPage(value: unknown): value is LearnerPage {
+	const { name, text } = (value ?? {}) as Partial<LearnerPage>;
+	return typeof name === 'string' && name.trim() !== '' && name.length <= maxPageNameLength
+		&& typeof text === 'string' && text.trim() !== '' && text.length <= maxPageLength;
+}
+
+export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; tutor?: Tutor; page?: LearnerPage;
 	/** The opening question on the screen when a conversation's first message was sent, so the server can refuse an answer to a question that has changed. */
 	shown?: string };
 
@@ -20,7 +30,7 @@ export type WireMessage = {
 	display: 'visible';
 	submissionId?: string;
 	parts: WirePart[];
-	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
+	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { name: string } };
 };
 
 export type WireSettlement = {

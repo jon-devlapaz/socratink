@@ -1,36 +1,52 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { checkTrayOwner } from './client/tray-owner.ts';
-import { describeFile, tray, type TrayThing } from './client/tray.ts';
+import { describeFile, nameOf, onHome, partOf, tray, type TrayThing } from './client/tray.ts';
 
-/** The tray at the foot of Home (DESIGN-SYSTEM.md, "The tray"): where a learner's own page, file or words come in. Nothing
- * reads it yet, and it says so. On Begin its lip stands at the foot of the page; on Home with the cards the foot holds
- * the composer's drawer, so `TrayKey` beside the writing field opens the same tray. */
+/** The tray at the foot of Home (DESIGN-SYSTEM.md, "The tray"): where a learner's own page, file or words come in. It
+ * goes to the tutor with their first message (chat-surface.tsx). The + in the writing field opens it, and on Begin so does
+ * its lip at the foot of the page. What lies in it shows at the top of the writing field. */
 
 const openEvent = 'socratink:open-tray';
-/** Home, not a map's own screens (discovery.tsx sets these). */
-const onHome = () => document.body.matches('.conversation-empty.discovery-on:not(.discovery-deep)');
 /** Another sheet (the menu, Settings) is over Home: a file let go there does nothing. */
 const underSheet = () => Boolean(document.querySelector('[role="dialog"][data-state="open"]'));
-const nameOf = (thing: TrayThing) => thing.kind === 'file' ? thing.file.name : 'Your words';
 
-const sheetIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.5 3.5h7.8l3.7 3.7v13.3H6.5zM14 3.5v4h4M12.2 11v5.5M9.5 13.75H15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+export const sheetIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.5 3.5h7.8l3.7 3.7v13.3H6.5zM14 3.5v4h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const plusIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
+const crossIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
+const openTray = () => window.dispatchEvent(new Event(openEvent));
 
 /** The tray as it may be shown: covered, it says nothing about what is in it. */
 function useTray() {
 	const { thing, covered, ...rest } = useSyncExternalStore(tray.subscribe, tray.read);
-	return { ...rest, covered, thing: covered ? undefined : thing };
+	return { ...rest, covered, thing: covered ? undefined : thing, hidden: Boolean(covered && thing) };
 }
 
-/** The way into the tray from inside the composer (tray.css shows it on Home with the cards only). */
+/** The way into the tray from inside the writing field (tray.css shows it on Home only). */
 export function TrayKey() {
 	const { thing, ready } = useTray();
 	return (
-		<Button size="icon" variant="ghost" className="tray-open" type="button" disabled={!ready} aria-haspopup="dialog" data-full={thing ? '' : undefined}
+		<Button size="icon" variant="ghost" className="tray-open" type="button" disabled={!ready} aria-haspopup="dialog"
 			aria-label={thing ? `Your pages: ${nameOf(thing)}` : 'Add pages'}
-			onClick={() => window.dispatchEvent(new Event(openEvent))}>
-			{sheetIcon}
+			onClick={openTray}>
+			{plusIcon}
 		</Button>
+	);
+}
+
+/** What will go with the message, at the top of the writing field, with a way to open it and to take it out. */
+export function TrayChip() {
+	const { thing, reading, covered, hidden } = useTray();
+	if (!thing && !reading && !hidden) return null;
+	const name = reading ? `Reading ${reading}` : thing ? nameOf(thing) : covered === 'failed' ? 'Couldn’t check who’s here' : 'One moment';
+	return (
+		<div className="tray-chip">
+			<button type="button" className="tray-chip-name" aria-haspopup="dialog" aria-label={thing ? `Open ${name}` : undefined} onClick={openTray}>
+				{sheetIcon}<span>{name}</span>
+			</button>
+			{(thing || reading) && <button type="button" className="tray-chip-out" aria-label={`Take out ${thing ? name : reading}`}
+				onClick={() => { tray.takeOut(); document.getElementById('message')?.focus(); }}>{crossIcon}</button>}
+		</div>
 	);
 }
 
@@ -43,7 +59,7 @@ function quietFocus() {
 }
 
 export function Tray() {
-	const { thing, draft, ready, covered, unkept } = useTray();
+	const { thing, draft, ready, covered, unkept, reading } = useTray();
 	const dialog = useRef<HTMLDialogElement>(null);
 	const tapped = useRef(false);
 	const title = useRef<HTMLHeadingElement>(null);
@@ -61,13 +77,24 @@ export function Tray() {
 	};
 	const close = () => dialog.current?.close();
 
-	function put(file: File) {
-		if (!tray.read().ready) return;
-		if (tray.read().thing) { setError('Take this out first. It holds one thing at a time.'); return; }
-		if (!file.size) { setError('That file is empty. Try another one.'); return; }
+	async function put(file: File, from?: number) {
+		const now = tray.read();
+		if (!now.ready) return;
+		if (now.reading || (now.thing && !from)) { setError('Take this out first. You can add one thing at a time.'); return; }
 		setError('');
 		setWriting(false);
-		tray.putFile(file);
+		const wrong = await tray.putFile(file, from);
+		if (wrong) setError(wrong);
+		else if (!from) landed();
+	}
+
+	/** The page is in: the tray shuts and the writing field has it. One the tutor can't read whole stays open to say so. */
+	function landed() {
+		const { thing, covered } = tray.read();
+		if (!thing || covered || partOf(thing).cut || !dialog.current?.open) return;
+		tapped.current = false;
+		close();
+		document.getElementById('message')?.focus();
 	}
 
 	useEffect(() => {
@@ -96,7 +123,7 @@ export function Tray() {
 			const item = event.dataTransfer?.items[0];
 			const file = event.dataTransfer?.files[0];
 			if (item?.webkitGetAsEntry()?.isDirectory) setError('That’s a folder. Pick one file from it.');
-			else if (file) put(file);
+			else if (file) void put(file);
 		};
 		window.addEventListener(openEvent, open);
 		window.addEventListener('dragover', dragOver);
@@ -140,7 +167,7 @@ export function Tray() {
 					{covered ? (
 						<>
 							<div className="tray-well">
-								<p role="status">{covered === 'failed' ? 'Socratink couldn’t check who’s here. What’s in your tray is safe.' : 'One moment.'}</p>
+								<p role="status">{covered === 'failed' ? 'Socratink couldn’t check who’s here. Your pages are safe.' : 'One moment.'}</p>
 							</div>
 							{covered === 'failed' && <div className="tray-actions"><button type="button" className="tray-key" onClick={() => void checkTrayOwner()}>Try again</button></div>}
 						</>
@@ -150,8 +177,8 @@ export function Tray() {
 								value={draft} onChange={(event) => tray.write(event.target.value)} />
 							<div className="tray-actions">
 								<button type="button" className="discovery-primary" disabled={!draft.trim()}
-									onClick={() => { tray.putWords(); setWriting(false); requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>('.tray-actions button')?.focus()); }}>
-									Add it
+									onClick={() => { tray.putWords(); setWriting(false); landed(); }}>
+									Add text
 								</button>
 								<button type="button" className="discovery-quiet" onClick={() => setWriting(false)}>Back</button>
 							</div>
@@ -159,10 +186,11 @@ export function Tray() {
 					) : (
 						<>
 							<div className="tray-well">
-								{thing ? <Sheet thing={thing} /> : <p>{over ? 'Let go to lay it here.' : 'A chapter, a syllabus, a photo of your notes.'}</p>}
+								{thing ? <Sheet thing={thing} /> : <p role={reading ? 'status' : undefined}>{reading ? `Reading ${reading}` : over ? 'Let go to lay it here.' : 'A chapter, an article, your notes.'}</p>}
 							</div>
+							{thing && partOf(thing).cut && <Part thing={thing} onStart={(from) => { if (thing.kind === 'file') void put(thing.file, from); }} />}
 							<div className="tray-actions">
-								{thing ? <button type="button" className="tray-key" onClick={takeOut}>Take it out</button> : (
+								{thing || reading ? <button type="button" className="tray-key" onClick={takeOut}>Take it out</button> : (
 									<>
 										<button type="button" className="discovery-primary" onClick={() => picker.current?.click()}>Choose a file</button>
 										<button type="button" className="tray-key" onClick={write}>Paste words</button>
@@ -173,28 +201,42 @@ export function Tray() {
 					)}
 					<p className="tray-error" role="alert">{error}</p>
 					<p className="tray-note" id="tray-note">
-						Only in this tab. Nothing is uploaded, and the tutor can’t use it yet.{thing?.kind === 'file' && ' Starting a topic takes the file out.'}
-						{unkept && ' This browser couldn’t keep these words. Starting a topic takes them out.'}
+						The tutor reads this with your first message, and it stays in that chat. Until you send, it’s only in this tab.
+						{thing?.kind === 'file' && ' Opening a library topic takes the file out.'}
+						{unkept && ' This browser couldn’t keep these words. Opening a library topic takes them out.'}
 					</p>
 				</div>
-				<input ref={picker} type="file" hidden aria-label="A file you’re studying"
-					onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) put(file); }} />
+				<input ref={picker} type="file" hidden accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" aria-label="A file you’re studying"
+					onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void put(file); }} />
 				<p className="sr-only" role="status">{thing ? `In your pages: ${nameOf(thing)}` : ''}</p>
 			</dialog>
 		</>
 	);
 }
 
+/** What the tutor gets of a thing too long to read whole. A PDF can start at another page, as a chapter inside a book does. */
+function Part({ thing, onStart }: { thing: TrayThing; onStart: (from: number) => void }) {
+	const { pages } = partOf(thing);
+	if (!pages) return <p className="tray-part">This is longer than the tutor can read at once. It gets the first part, about 25 pages.</p>;
+	return (
+		<form className="tray-part" onSubmit={(event) => {
+			event.preventDefault();
+			onStart(Number(new FormData(event.currentTarget).get('from')));
+		}}>
+			<p role="status">The tutor gets {pages.from === pages.to ? `page ${pages.from}` : `pages ${pages.from} to ${pages.to}`} of {pages.total}.</p>
+			<label htmlFor="tray-from">Start at page</label>
+			<input key={pages.from} id="tray-from" name="from" type="number" inputMode="numeric" required min={1} max={pages.total} defaultValue={pages.from} />
+			<button type="submit" className="tray-key">Set</button>
+		</form>
+	);
+}
+
 /** The thing itself, as a sheet of paper lying in the tray. */
 function Sheet({ thing }: { thing: TrayThing }) {
-	const [broken, setBroken] = useState(false);
-	if (thing.kind === 'words') return <div className="tray-sheet"><p className="tray-sheet-words">{thing.text.replace(/^\s*\n/, '').slice(0, 600)}</p></div>;
-	// A photo the browser can't draw (HEIC outside Safari) is still in the tray: it shows by its name alone.
 	return (
 		<div className="tray-sheet">
-			{thing.preview && !broken && <img src={thing.preview} alt="" onError={() => setBroken(true)} />}
-			<strong>{thing.file.name}</strong>
-			<span>{describeFile(thing.file)}</span>
+			{thing.kind === 'file' && <><strong>{thing.file.name}</strong><span>{describeFile(thing.file)}</span></>}
+			<p className="tray-sheet-words">{thing.text.replace(/^\s*\n/, '').slice(0, 600)}</p>
 		</div>
 	);
 }

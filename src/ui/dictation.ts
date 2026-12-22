@@ -139,7 +139,7 @@ export function mountDictation(options: Readonly<{
 		toggle.dataset.state = next;
 		const active = next === 'listening' || next === 'stopping';
 		toggle.setAttribute('aria-pressed', active ? 'true' : 'false');
-		toggle.setAttribute('aria-label', active ? 'Stop dictation' : 'Start dictation');
+		toggle.setAttribute('aria-label', active ? 'Stop dictation' : 'Talk it out');
 		toggle.disabled = !enabled
 			|| Boolean(permanentError)
 			|| next === 'starting'

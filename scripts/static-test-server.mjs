@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { staleDist } from './dist-freshness.mjs';
 
 const root = fileURLToPath(new URL('../dist/client/', import.meta.url));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 /** Refuses a stale build, so a test never passes on old code: `pnpm check` builds before these tests run. */
 export async function startStaticServer() {

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { sheetIcon } from './tray.tsx';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import type { QuestionnaireAnswer } from '../questionnaire.ts';
@@ -42,6 +43,7 @@ export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepP
 				if (!showBody && !showQuestion && !draft) return null;
 				return <div key={turnIndex} className={`history-turn ${item.role.toLowerCase()}${isHelpAction(item) ? ' turn-action' : ''}`}>
 					{!reveal && <span className="sr-only">{displayLabel(item.role)}</span>}
+					{item.page && <PageName name={item.page} />}
 					{showBody && <p className={reveal ? 'reveal-copy' : undefined}>
 						{reveal && <RevealMark reveal={reveal} />}{body}
 					</p>}
@@ -110,8 +112,8 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{!reveal && !action && <span className="sr-only">{displayLabel(role)}</span>}
 		{role === 'Assistant'
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
-			: <p hidden={!shown} className={action ? 'turn-action' : undefined}>
-				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p>}
+			: <>{item.page && <PageName name={item.page} />}<p hidden={!shown} className={action ? 'turn-action' : undefined}>
+				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p></>}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
@@ -124,6 +126,11 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>;
+}
+
+/** The page that went with the learner's words: its name only, as the tutor has the rest. */
+function PageName({ name }: { name: string }) {
+	return <p className="turn-page">{sheetIcon}<span className="sr-only">With your page </span><span>{name}</span></p>;
 }
 
 function InkedWords({ text, reply, drawn }: { text: string; reply: string; drawn?: boolean }) {

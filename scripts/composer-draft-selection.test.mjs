@@ -37,7 +37,7 @@ test('a late dictation result preserves the selected starter and the learner’s
 	await input.fill('My own question');
 	await page.getByRole('button', { name: 'I want to understand…', exact: true }).tap();
 	await expect(input).toHaveValue('I want to understand My own question');
-	await page.getByRole('button', { name: 'Start dictation' }).tap();
+	await page.getByRole('button', { name: 'Talk it out' }).tap();
 	await expect(page.locator('#dictation-toggle')).toHaveAttribute('data-state', 'listening');
 	await page.getByRole('button', { name: 'I’m stuck on…', exact: true }).tap();
 	await expect(input).toHaveValue('I’m stuck on My own question');
