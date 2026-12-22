@@ -13,6 +13,7 @@ const openEvent = 'socratink:open-tray';
 const underSheet = () => Boolean(document.querySelector('[role="dialog"][data-state="open"]'));
 
 export const sheetIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.5 3.5h7.8l3.7 3.7v13.3H6.5zM14 3.5v4h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const nextIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 5l7 7-7 7" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const plusIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 const openTray = () => window.dispatchEvent(new Event(openEvent));
 
@@ -34,6 +35,21 @@ export function TrayKey() {
 	);
 }
 
+/** Which of the page's goals is showing, and the way to the next, in the place of the + (hand.css). Tab does it from the field. */
+export function GoalNext() {
+	const goals = useSyncExternalStore(pageGoals.subscribe, pageGoals.read);
+	const count = goals?.goals.length ?? 0;
+	if (!goals || count < 2) return null;
+	const place = `${goals.at + 1} of ${count}`;
+	return (
+		<button type="button" className="goal-next" data-last={goals.at + 1 === count ? '' : undefined} aria-label={`${place}, another goal`}
+			// The field keeps the caret, and a phone its keyboard.
+			onMouseDown={(event) => event.preventDefault()} onClick={() => pageGoals.turn(1)}>
+			<span>{place}</span>{nextIcon}<kbd aria-hidden="true">Tab</kbd>
+		</button>
+	);
+}
+
 /** What will go with the message: a folder's back standing up behind the writing field, which is its front, with the page's
  * name on the tab. Pressing it opens the tray, where it can be taken out. It slides away with the name it had. */
 export function TrayChip() {
@@ -52,7 +68,8 @@ export function TrayChip() {
 	);
 }
 
-/** Under the writing field's page, the edges of the other goals the document offers (page-goals.ts). They go round, so none is lost. */
+/** Under the writing field's page, the edges of the other goals the document offers (page-goals.ts). They go round, so none is lost.
+ * A press on them is GoalNext's, which has the name and the keyboard. */
 export function TrayMore() {
 	const goals = useSyncExternalStore(pageGoals.subscribe, pageGoals.read);
 	const goal = goals?.goals[goals.at];
@@ -62,7 +79,7 @@ export function TrayMore() {
 				{!goals ? '' : goal ? `Goal ${goals.at + 1} of ${goals.goals.length}: ${goal}` : goals.state === 'reading' ? 'Reading it for goals' : goals.state === 'failed' ? 'It couldn’t be read for goals. Say it your own way.' : 'No goals to suggest. Say it your own way.'}
 			</p>
 			{goals && goals.goals.length > 1 && (
-				<button type="button" className="tray-more" aria-label="Another goal" onClick={() => pageGoals.turn(1)}>
+				<button type="button" className="tray-more" tabIndex={-1} aria-hidden="true" onMouseDown={(event) => event.preventDefault()} onClick={() => pageGoals.turn(1)}>
 					{goals.goals.length > 2 && <span />}<span />
 				</button>
 			)}

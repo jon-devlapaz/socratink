@@ -1,0 +1,166 @@
+/* Home's writing field is written by hand: the goals a page offers (hand-goal.tsx), and the learner's own words in the
+ * same letters, so a goal taken up to change stays as it was (Jon, 2026-12-22). In a chat the field is Inter again. */
+
+/* Caveat by The Caveat Project Authors, OFL 1.1 (fonts/OFL-caveat.txt). Latin subset of the file in tegaki 1.1.0, whose pen
+ * writes the same letters. Its curly quotes and long dashes are the plain ones, as the pen writes them, so a goal keeps its
+ * lines. It is drawn larger, as small as it runs; letters it lacks come from Inter at their own size. */
+@font-face {
+	font-family: "Caveat Hand";
+	src: url("./fonts/caveat.woff2") format("woff2");
+	font-display: swap;
+	size-adjust: 143.75%;
+}
+
+.conversation-empty.discovery-on #message {
+	/* With its lines, a whole number of pixels: the shut drawer's bar (discovery-cards.css) stands on this height. */
+	padding-top: 0.75rem;
+	font-family: "Caveat Hand", var(--font-sans);
+	/* One shape for each letter, as the pen has (hand-goal.tsx), so a goal's lines break in the same places in ink. */
+	font-feature-settings: "calt" 0, "clig" 0, "dlig" 0, "liga" 0, "rlig" 0;
+	/* The pen measures its letters exactly. Left to itself, a browser may round a field's to whole pixels. */
+	text-rendering: geometricPrecision;
+	line-height: 1.5625rem;
+}
+
+.conversation-empty.discovery-begin #message {
+	padding-top: 0.95rem;
+}
+
+.conversation-empty.discovery-on #message::placeholder {
+	text-wrap: balance;
+}
+
+/* The goal showing lies over the empty field, on the lines its words would stand on. The field keeps the words, unseen, and
+ * every press goes through to it. The learner's own words are never under it. */
+.hand-goal {
+	position: absolute;
+	/* The pen keeps a pixel at the end of its lines for itself. */
+	inset: 0.75rem calc(var(--composer-text-inset) - 1px) auto var(--composer-text-inset);
+	display: none;
+	/* In pencil: an offer, until the learner takes it up in ink. */
+	color: color-mix(in srgb, var(--ink) 74%, var(--paper));
+	font-size: 1.4375rem;
+	/* The page's own spacing is a little tighter; a field's is not. */
+	letter-spacing: normal;
+	line-height: 1.5625rem;
+	pointer-events: none;
+	user-select: none;
+}
+
+.hand-goal > span {
+	display: block;
+}
+
+.conversation-empty #message:placeholder-shown + .hand-goal[data-pen] {
+	display: block;
+}
+
+.conversation-empty.discovery-begin .hand-goal {
+	top: 0.95rem;
+}
+
+.conversation-empty #message:has(+ .hand-goal[data-pen])::placeholder {
+	color: transparent;
+}
+
+.conversation-empty.discovery-on .composer-footer {
+	container-type: inline-size;
+}
+
+/* Which goal this is, and the way to the next, where the + stood. */
+.goal-next {
+	display: none;
+}
+
+.conversation-empty.discovery-on:not(.discovery-deep) .goal-next {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 44px;
+	height: 44px;
+	margin-left: -8px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: var(--radius-sm);
+	color: var(--muted);
+	background: none;
+	/* On a small phone with very large text it stops growing, so Send keeps its place. */
+	font: 500 min(0.875rem, 5vw) / 1 var(--font-sans);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: color 150ms var(--ease-out);
+}
+
+.goal-next svg {
+	width: 14px;
+	height: 14px;
+	transition: translate 160ms var(--ease-out);
+}
+
+.goal-next:active svg {
+	translate: 2px 0;
+}
+
+.goal-next:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+
+/* Tab turns the goals from inside the field, up to the last one. */
+.goal-next kbd {
+	display: none;
+	margin-left: 0.25rem;
+	padding: 0.1875rem 0.375rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+	border-radius: var(--radius-sm);
+	font: 500 0.75rem / 1 var(--font-sans);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.conversation-empty.discovery-on:not(.discovery-deep) .goal-next:hover {
+		color: var(--ink);
+	}
+
+	/* Only where it fits: with large text in a narrow window it would push Send out of the box. */
+	@container (min-width: 15rem) {
+		#chat:has(#message:focus) .goal-next:not([data-last]) kbd {
+			display: inline-block;
+		}
+	}
+}
+
+/* With large text on a small phone the keys in this row stop growing, and stand closer. */
+@container (max-width: 12rem) {
+	.conversation-empty.discovery-on #chat .composer-send {
+		gap: 0.25rem;
+	}
+
+	.conversation-empty.discovery-on #chat .composer-send button {
+		width: 44px;
+		min-width: 44px;
+	}
+}
+
+/* Where the words still don't fit, the arrow stands alone, as wide as the + was. */
+@container (max-width: 7rem) {
+	.conversation-empty.discovery-on:not(.discovery-deep) .goal-next {
+		justify-content: center;
+	}
+
+	.goal-next span {
+		display: none;
+	}
+}
+
+#chat:has(#message:not(:placeholder-shown)) .goal-next {
+	visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.goal-next:active svg {
+		translate: none;
+	}
+}

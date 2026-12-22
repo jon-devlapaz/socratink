@@ -56,6 +56,7 @@ export default defineConfig({
 				'Magic UI': 'components/magicui/LICENSE',
 				Inter: 'fonts/OFL-inter.txt',
 				Newsreader: 'fonts/OFL-newsreader.txt',
+				Caveat: 'fonts/OFL-caveat.txt',
 			};
 			const sections = await Promise.all(Object.entries(notices).map(async ([name, path]) =>
 				`${name}\n\n${await readFile(resolve(ui, path), 'utf8')}`));
