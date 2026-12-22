@@ -471,6 +471,11 @@ button .discovery-here {
 	text-underline-offset: 0.3em;
 }
 
+/* Scrolled into view, it stands clear of the screen's edge. */
+.discovery-error {
+	scroll-margin-block: 1.5rem;
+}
+
 /* A phone: all but the foot room are read, not pressed, so they sit a little closer, and "Start at the beginning"
  * stays on a 390x844 screen with a seven-room map (phone dogfood, 2026-12-17). */
 @media (max-width: 639.98px) {

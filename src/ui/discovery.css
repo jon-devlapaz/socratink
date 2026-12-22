@@ -117,7 +117,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	transition-duration: 0ms;
 }
 
-.discovery-pick:has(:focus-visible) .discovery-room-title {
+.discovery-pick:is(:focus-visible, :has(:focus-visible)) .discovery-room-title {
 	text-decoration-line: underline;
 }
 

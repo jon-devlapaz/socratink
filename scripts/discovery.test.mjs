@@ -544,6 +544,51 @@ test('on a phone "Start here" is on the screen and opens the first room, and say
 	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
 });
 
+test('a room still opening is called off when the learner goes another way, and what they write meanwhile stays', async (t) => {
+	for (const key of ['Start here', 'Start at the beginning']) {
+		const { page, context } = await openApp(t, { viewport: { width: 390, height: 664 } });
+		await openTopic(page, /How can a function solve a problem/);
+		const waiting = [];
+		await context.route('**/*', async (route, request) => {
+			if (request.method() !== 'POST' || !request.url().includes('/map/link')) return route.fallback();
+			await new Promise((resolve) => { waiting.push(resolve); });
+			return route.fallback();
+		});
+		const answered = () => page.waitForResponse((response) => response.url().includes('/map/link'));
+		const here = page.url();
+		await page.getByRole('button', { name: key }).click();
+		await expect.poll(() => waiting.length).toBe(1);
+		await page.getByRole('button', { name: 'Find where I stand' }).click();
+		await page.getByRole('textbox', { name: 'Your answer' }).fill('It stops at zero.');
+		const first = answered();
+		waiting[0]();
+		await first;
+		await page.waitForTimeout(300);
+		await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveValue('It stops at zero.');
+		await page.getByRole('button', { name: 'Back' }).click();
+		await page.getByRole('button', { name: key }).click();
+		await expect.poll(() => waiting.length).toBe(2);
+		await page.goBack();
+		const second = answered();
+		waiting[1]();
+		await second;
+		await page.waitForTimeout(300);
+		await expect(page.getByRole('region', { name: 'Room: Base case' })).toHaveCount(0);
+		assert.equal(page.url(), here);
+	}
+});
+
+test('the keyboard can see it is on "Start here"', async (t) => {
+	const { page } = await openApp(t);
+	await openTopic(page, /How can a function solve a problem/);
+	const title = page.locator('.discovery-trail > li').last().locator('.discovery-room-title');
+	await expect(title).toHaveCSS('text-decoration-line', 'none');
+	const start = page.getByRole('button', { name: 'Start here' });
+	for (let tabs = 0; tabs < 6 && !await start.evaluate((key) => key === document.activeElement); tabs += 1) await page.keyboard.press('Tab');
+	await expect(start).toBeFocused();
+	await expect(title).toHaveCSS('text-decoration-line', 'underline');
+});
+
 test('"Start at the beginning" keeps an answer the learner already gave to the first room', async (t) => {
 	const { page } = await openApp(t, { grade: () => ({ json: { mark: 'solid' } }) });
 	await openTopic(page, /How can a function solve a problem/);

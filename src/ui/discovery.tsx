@@ -35,7 +35,8 @@ type DiscoveryProps = {
 	/** Opens a conversation on the room. False when it could not open, so the page can say so. */
 	/** `said` is the learner's own placement answer for that room: '' when they said they did not know yet.
 	 * `use` is where they said they will use the map, when they said. */
-	onBegin: (entry: LibraryEntry, room: Room, said?: string, use?: string) => Promise<boolean>;
+	/** Opens the room, unless `wanted` says the learner has gone another way meanwhile. */
+	onBegin: (entry: LibraryEntry, room: Room, said: string | undefined, use: string | undefined, wanted: () => boolean) => Promise<boolean>;
 	/** Home's desk for a learner who has maps (home-desk.tsx): it leads the library screen, and the cards
 	 * below it become "Start something new". */
 	desk?: ReactNode;
@@ -127,6 +128,19 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	/** Grades for a map the learner left for another are dropped. */
 	const run = useRef(0);
 	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+	/** Every move to another screen, and leaving Home, calls off a room that is still opening: it must not take the learner
+	 * there later, or clear what they have written since (Astra, PR 641). */
+	const moves = useRef(0);
+	useEffect(() => () => { moves.current += 1; }, []);
+	const openRoom = async (room: Room, said?: string) => {
+		const from = moves.current;
+		const wanted = () => moves.current === from;
+		setBegin('starting');
+		const opened = await onBegin(entry, room, said, use.trim() || undefined, wanted);
+		if (opened) clearPlacementDraft(userId);
+		else if (wanted()) setBegin('failed');
+		return opened;
+	};
 	// A map opened from another page takes focus on its heading, as a move between screens does.
 	const moved = useRef(Boolean(sent));
 	/** The library's question card, moved by hand while a finger drags it (no React state per move). */
@@ -260,6 +274,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	 * (`entry`, the deck's place) changes nothing; only opening another map starts it clean. */
 	const go = (next: Screen, topic = entry, room?: number) => {
 		clearTimeout(hold.current);
+		moves.current += 1;
 		moved.current = true;
 		if (next !== 'library' && next !== 'begin' && topic.id !== owner.current) {
 			owner.current = topic.id;
@@ -349,11 +364,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	 * Placement stays the main way in, before any teaching (placement.ts grades every answer as unaided). */
 	const startHere = async () => {
 		if (begin === 'starting' || begin === 'map') return;
-		const room = entry.rooms[0]!;
-		setBegin('starting');
-		const opened = await onBegin(entry, room, answers[0]?.said, use.trim() || undefined);
-		if (!opened) setBegin('failed');
-		else clearPlacementDraft(userId);
+		await openRoom(entry.rooms[0]!, answers[0]?.said);
 	};
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
@@ -612,10 +623,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 				<div className="discovery-actions">
 					<InkKey pendingLabel="Opening…" successLabel="Opened"
 						onAction={async () => {
-							setBegin('starting');
-							const opened = await onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said, use.trim() || undefined);
-							if (!opened) { setBegin('failed'); throw new Error('not opened'); }
-							clearPlacementDraft(userId);
+							if (!await openRoom(room, answers[entry.rooms.indexOf(room)]?.said)) throw new Error('not opened');
 						}}>
 						{`Start with ${room.title}`}
 					</InkKey>
