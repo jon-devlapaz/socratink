@@ -709,6 +709,27 @@ test('a goal over several lines stands clear of Send, even where the browser doe
 	await expect.poll(height).toBeLessThan(faint);
 });
 
+test('the longest goal in a wide script stands clear of Send on the shortest phone, and still does when the text grows', async (t) => {
+	const wide = '解释为什么别人文章的图表不能说明一个学生真正知道什么'.repeat(4).slice(0, 80);
+	const { page } = await withGoals(t, { goals: () => ({ json: { goals: [wide] } }), viewport: { width: 320, height: 568 } });
+	const field = page.locator('#message');
+	await expect(field).toHaveAttribute('placeholder', wide);
+	// The words' own height, from a plain block set like the field, against the room above the mic and Send.
+	const spare = () => field.evaluate((input) => {
+		const css = getComputedStyle(input);
+		const words = document.createElement('div');
+		words.textContent = input.placeholder;
+		words.style.cssText = `position:absolute;font:${css.font};letter-spacing:${css.letterSpacing};width:${input.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)}px`;
+		document.body.append(words);
+		const bottom = input.getBoundingClientRect().top + parseFloat(css.paddingTop) + words.getBoundingClientRect().height;
+		words.remove();
+		return Math.min(...['#send', '.composer-footer'].map((part) => document.querySelector(part)).filter(Boolean).map((part) => part.getBoundingClientRect().top)) - bottom;
+	});
+	await expect.poll(spare).toBeGreaterThanOrEqual(0);
+	await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+	await expect.poll(spare).toBeGreaterThanOrEqual(0);
+});
+
 test('Tab turns the goals and leaves the field after the last one, and Shift Tab always leaves', async (t) => {
 	const { page } = await withGoals(t);
 	const field = page.locator('#message');

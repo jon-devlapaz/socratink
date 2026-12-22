@@ -175,6 +175,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			if (input.value) return;
 			const twin = input.cloneNode() as HTMLTextAreaElement;
 			twin.value = goal;
+			// Goals can't be scrolled to, so the field's own limit doesn't hold for them.
+			twin.style.maxHeight = 'none';
 			input.after(twin);
 			const height = twin.getBoundingClientRect().height;
 			twin.remove();
@@ -183,7 +185,17 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		fit();
 		input.addEventListener('input', fit);
 		window.addEventListener('resize', fit);
+		// The row of controls is inset by the text size, so it changes width when the text grows, even though the window does not.
+		const controls = document.querySelector('.composer-footer');
+		let frame = 0;
+		const larger = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(fit);
+		});
+		if (controls) larger.observe(controls);
 		return () => {
+			larger.disconnect();
+			cancelAnimationFrame(frame);
 			input.style.minHeight = '';
 			input.removeEventListener('input', fit);
 			window.removeEventListener('resize', fit);
