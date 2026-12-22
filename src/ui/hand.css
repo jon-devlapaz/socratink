@@ -11,8 +11,11 @@
 }
 
 .conversation-empty.discovery-on #message {
-	padding-top: 0.7rem;
+	/* With its lines, a whole number of pixels: the shut drawer's bar (discovery-cards.css) stands on this height. */
+	padding-top: 0.75rem;
 	font-family: "Caveat Hand", var(--font-sans);
+	/* One shape for each letter, as the pen has, so a goal's lines break in the same places in ink. */
+	font-feature-settings: "calt" 0, "clig" 0, "dlig" 0, "hlig" 0, "liga" 0;
 	line-height: 1.5625rem;
 }
 
@@ -28,11 +31,13 @@
  * every press goes through to it. The learner's own words are never under it. */
 .hand-goal {
 	position: absolute;
-	inset: 0.7rem var(--composer-text-inset) auto;
+	inset: 0.75rem var(--composer-text-inset) auto;
 	display: none;
 	/* In pencil: an offer, until the learner takes it up in ink. */
 	color: color-mix(in srgb, var(--ink) 74%, var(--paper));
 	font-size: 1.4375rem;
+	/* The page's own spacing is a little tighter; a field's is not. */
+	letter-spacing: normal;
 	line-height: 1.5625rem;
 	pointer-events: none;
 	user-select: none;
@@ -72,7 +77,8 @@
 	border-radius: var(--radius-sm);
 	color: var(--muted);
 	background: none;
-	font: 500 0.875rem / 1 var(--font-sans);
+	/* On a small phone with very large text it stops growing, so Send keeps its place. */
+	font: 500 min(0.875rem, 5vw) / 1 var(--font-sans);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	cursor: pointer;

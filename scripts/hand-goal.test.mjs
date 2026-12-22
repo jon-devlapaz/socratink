@@ -259,3 +259,54 @@ test('the longest goal by hand stands clear of Send on the shortest phone, and s
 	await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
 	await expect.poll(spare).toBeGreaterThanOrEqual(0);
 });
+
+test('taking a goal up leaves every word on its line', async (t) => {
+	const goals = ['Plan study sessions that use spacing, and explain why struggling helps', 'Explain why a great essay no longer proves what a student knows', 'Know when AI should be allowed in an assessment, and when it shouldn’t'];
+	const page = await withGoals(t, { goals });
+	await page.evaluate(() => {
+		/** The words of an element, line by line, as the browser broke them. */
+		window.linesOf = (element) => {
+			const lines = [];
+			let top = -Infinity;
+			const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+			for (let node = walk.nextNode(); node; node = walk.nextNode()) for (let i = 0; i < node.length; i++) {
+				const range = document.createRange();
+				range.setStart(node, i);
+				range.setEnd(node, i + 1);
+				const box = range.getClientRects()[0];
+				if (!box?.width) continue;
+				if (box.top > top + 10) { lines.push(''); top = box.top; }
+				lines[lines.length - 1] += node.data[i];
+			}
+			return lines.map((line) => line.trim());
+		};
+		/** The field's words in a plain element that is set as the field is: a field doesn't tell where its lines break. */
+		window.fieldLines = () => {
+			const input = document.querySelector('#message');
+			const set = getComputedStyle(input);
+			const twin = document.body.appendChild(document.createElement('div'));
+			for (const name of ['font-family', 'font-size', 'line-height', 'font-feature-settings', 'letter-spacing', 'word-spacing', 'text-wrap']) twin.style.setProperty(name, set.getPropertyValue(name));
+			Object.assign(twin.style, { position: 'fixed', whiteSpace: 'pre-wrap', width: `${input.clientWidth - parseFloat(set.paddingLeft) - parseFloat(set.paddingRight)}px` });
+			twin.textContent = input.placeholder.replace('’', '\'');
+			const lines = window.linesOf(twin);
+			twin.remove();
+			return lines;
+		};
+	});
+	for (const goal of goals) {
+		await expect(written(page)).toHaveText(goal.replace('’', '\''));
+		for (const width of [320, 345, 390]) {
+			await page.setViewportSize({ width, height: 800 });
+			await expect.poll(() => page.evaluate(() => JSON.stringify(window.linesOf(document.querySelector('.hand-goal'))) === JSON.stringify(window.fieldLines())), `${goal} at ${width}px`).toBe(true);
+		}
+		await next(page).click();
+	}
+});
+
+test('with very large text on the smallest phone Send stays inside the box beside the way to the next goal', async (t) => {
+	const page = await withGoals(t, { goals: [...offered, 'Say it'], viewport: { width: 320, height: 568 } });
+	await expect(next(page)).toBeVisible();
+	await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
+	const spare = () => page.evaluate(() => document.querySelector('#chat').getBoundingClientRect().right - document.querySelector('.composer-send button[type=submit]').getBoundingClientRect().right);
+	await expect.poll(spare).toBeGreaterThanOrEqual(8);
+});
