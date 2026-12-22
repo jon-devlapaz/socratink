@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expect, openApp } from './home-browser.mjs';
+import { openApp as openMap } from './map-browser.mjs';
 
 // The page's goals written by hand over the empty writing field (hand-goal.tsx), in a real browser. Failure cases: a goal
 // shown twice, in type and by hand; the learner's own words under a goal; an old goal left when the next one comes; a goal
@@ -35,6 +36,24 @@ const inked = (page) => hand(page).evaluate((goal) => {
 	for (let i = 3; i < data.length; i += 4) if (data[i]) marks++;
 	return marks;
 });
+/** How light the ink is, 0 to 255, where it is solid. */
+const lightness = (canvas) => canvas.evaluate((canvas) => {
+	const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+	let sum = 0, solid = 0;
+	for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 250) { sum += data[i]; solid++; }
+	return solid ? sum / solid : -1;
+});
+/** Counts the frames a page asks for. */
+const countFrames = (page) => page.evaluate(() => {
+	window.penFrames = 0;
+	const ask = window.requestAnimationFrame;
+	window.requestAnimationFrame = (step) => { window.penFrames++; return ask.call(window, step); };
+});
+const resting = (page) => expect.poll(async () => {
+	const before = await page.evaluate(() => window.penFrames);
+	await page.waitForTimeout(500);
+	return await page.evaluate(() => window.penFrames) - before;
+}, 'no more frames are asked for').toBeLessThan(3);
 /** The ink once it stops growing. */
 async function dry(page) {
 	let last = -1;
@@ -130,23 +149,51 @@ for (const [what, stop] of [['never comes', () => {}], ['can’t be fetched', (r
 });
 
 test('the pen rests once a goal is written, and the goal stays', async (t) => {
-	const page = await withGoals(t, { before: (page) => page.evaluate(() => {
-		window.frames = 0;
-		const ask = window.requestAnimationFrame;
-		window.requestAnimationFrame = (step) => { window.frames++; return ask.call(window, step); };
-	}) });
+	const page = await withGoals(t, { before: countFrames });
 	await expect(written(page)).toHaveText(offered[0]);
 	for (const goal of [offered[0], offered[2]]) {
 		if (goal === offered[2]) { await next(page).click(); await next(page).click(); }
 		const ink = await dry(page);
-		await page.waitForTimeout(400);
-		const before = await page.evaluate(() => window.frames);
-		await page.waitForTimeout(500);
-		assert.ok(await page.evaluate(() => window.frames) - before < 3, 'no more frames are asked for');
+		await resting(page);
 		assert.equal(await inked(page), ink);
 		await page.setViewportSize({ width: 360, height: 700 });
 		await expect.poll(() => inked(page)).toBeGreaterThan(0);
 	}
+});
+
+test('a written goal takes the ink of the page when it turns dark or light, and the pen still rests', async (t) => {
+	const page = await withGoals(t, { before: countFrames });
+	await dry(page);
+	const ink = () => lightness(written(page));
+	assert.ok(await ink() < 60);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await expect.poll(ink).toBeGreaterThan(150);
+	await page.emulateMedia({ colorScheme: 'light' });
+	await expect.poll(ink).toBeLessThan(60);
+	for (const [name, dark] of [['Dark', true], ['Light', false]]) {
+		await page.locator('#settings-trigger').click();
+		await page.getByRole('radio', { name }).click();
+		await page.keyboard.press('Escape');
+		await expect(hand(page)).toBeVisible();
+		await expect.poll(async () => await ink() > 150).toBe(dark);
+	}
+	await resting(page);
+});
+
+test('the journal’s handwritten mark rests too, and takes the ink of the page', async (t) => {
+	const { page } = await openMap(t);
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await page.route('**/journal', (route) => route.fulfill({ json: { journal: { title: 'Recursion', other: [],
+		rooms: [{ id: 'base-case', title: 'Base case', due: false, goal: false, entries: [{ submissionId: '1', words: 'It stops the calls.', question: 'What stops it?', note: { mark: 'own' } }] }] } } }));
+	await countFrames(page);
+	await page.locator('#menu-trigger').click();
+	await page.locator('#journal-trigger').click();
+	const mark = page.locator('.hand-note-pen canvas');
+	await expect(mark).toHaveCount(1);
+	await resting(page);
+	const light = await lightness(mark);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await expect.poll(() => lightness(mark)).toBeGreaterThan(light + 30);
 });
 
 test('with Reduce Motion a goal is there at once, written', async (t) => {

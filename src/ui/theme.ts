@@ -31,10 +31,11 @@ export function chosenAppearance(): AppearancePick {
 	return pinnedAppearance() ?? 'system';
 }
 
+/** Handwriting (Tegaki) learns that its ink changed from a transition of its own, on an element nobody sees, so that one runs. */
 function withoutColorTransitions(apply: () => void) {
 	const style = document.createElement('style');
 	style.textContent =
-		'*:not(.theme-icon),*::before,*::after{transition:none !important}';
+		'*:not(.theme-icon,[data-tegaki="sentinel"]),*::before,*::after{transition:none !important}';
 	document.head.append(style);
 	apply();
 	void document.body.offsetHeight;

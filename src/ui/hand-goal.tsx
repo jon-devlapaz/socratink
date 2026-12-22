@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { TegakiEngine as Engine } from 'tegaki/core';
 import { pageGoals } from './client/page-goals.ts';
 import { tray } from './client/tray.ts';
+import { allWritten } from './hand-note.tsx';
 
 type Pen = { TegakiEngine: typeof Engine; font: (typeof import('tegaki/fonts/caveat'))['default'] };
 let pen: Pen | undefined;
@@ -46,8 +47,8 @@ export function HandGoal() {
 			let engine: Engine | undefined;
 			engine = new pen.TegakiEngine(line, {
 				text: words, font: pen.font, pressure: 0.6, seed: 7, reducedMotion: 'user', time,
-				// Left playing, it would go on asking for frames after the last stroke. With Reduce Motion it is done before it is made.
-				onComplete: () => engine?.update({ time: { mode: 'controlled', value: 1, unit: 'progress' } }),
+				// With Reduce Motion it is done before it is made.
+				onComplete: () => engine?.update({ time: allWritten }),
 			});
 			engine.update({ time: { ...time, playing: true, speed: engine.duration / (turned ? turnedTime : firstTime) } });
 			box.dataset.pen = '';
