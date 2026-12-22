@@ -130,6 +130,29 @@
 	}
 }
 
+/* With large text on a small phone the keys in this row stop growing, and stand closer. */
+@container (max-width: 12rem) {
+	.conversation-empty.discovery-on #chat .composer-send {
+		gap: 0.25rem;
+	}
+
+	.conversation-empty.discovery-on #chat .composer-send button {
+		width: 44px;
+		min-width: 44px;
+	}
+}
+
+/* Where the words still don't fit, the arrow stands alone, as wide as the + was. */
+@container (max-width: 7rem) {
+	.conversation-empty.discovery-on:not(.discovery-deep) .goal-next {
+		justify-content: center;
+	}
+
+	.goal-next span {
+		display: none;
+	}
+}
+
 #chat:has(#message:not(:placeholder-shown)) .goal-next {
 	visibility: hidden;
 }

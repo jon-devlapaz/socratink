@@ -306,28 +306,32 @@ test('taking a goal up leaves every word on its line', async (t) => {
 	}
 });
 
-test('with very large text in the smallest window Send stays inside the box, before, in and after writing', async (t) => {
-	const page = await withGoals(t, { goals: [...offered, 'Say it'], viewport: { width: 320, height: 568 } });
+for (const width of [320, 390]) test(`Send stays inside the box at ${width}px as the text grows to twice its size, before, in and after writing`, async (t) => {
+	const page = await withGoals(t, { goals: [...offered, 'Say it'], viewport: { width, height: 568 } });
 	const field = page.locator('#message');
-	const hint = next(page).locator('kbd');
 	await expect(next(page)).toBeVisible();
-	/** How far inside the box Send ends, and whether a press at its far edge reaches it. */
+	/** Whether Send ends inside the box, and whether a press at either edge of it reaches it. */
 	const send = () => page.evaluate(() => {
 		const key = document.querySelector('.composer-send button[type=submit]');
-		// With text this large the page scrolls to it.
-		key.scrollIntoView({ block: 'center', behavior: 'instant' });
-		const { right, top, height } = key.getBoundingClientRect();
-		return [document.querySelector('#chat').getBoundingClientRect().right - right >= 8, key.contains(document.elementFromPoint(right - 4, top + height / 2))];
+		// With text this large the page scrolls to it, up and down only.
+		document.querySelector('.conversation-layout').scrollLeft = 0;
+		key.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+		const { left, right, top, height } = key.getBoundingClientRect();
+		const reached = (x) => key.contains(document.elementFromPoint(x, top + height / 2));
+		return [document.querySelector('#chat').getBoundingClientRect().right - right >= 8, reached(left + 4), reached(right - 4)];
 	});
-	await field.focus();
-	await expect(hint).toBeVisible();
-	await expect.poll(send).toEqual([true, true]);
-	await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
-	await expect(hint).toBeHidden();
-	await expect.poll(send).toEqual([true, true]);
-	await field.fill('Why does water move? '.repeat(20));
-	await expect.poll(send).toEqual([true, true]);
-	await field.fill('');
-	await field.blur();
-	await expect.poll(send).toEqual([true, true]);
+	const fits = (when) => expect.poll(send, when).toEqual([true, true, true]);
+	for (const size of [100, 125, 150, 175, 200]) {
+		await page.evaluate((size) => { document.documentElement.style.fontSize = `${size}%`; }, size);
+		await fits(`${size}%`);
+		const { width: across, height } = await next(page).boundingBox();
+		assert.ok(across >= 44 && height >= 44, `the way to the next goal can be pressed at ${size}%`);
+		await field.focus();
+		await fits(`${size}%, in the field`);
+		await field.fill('Why does water move? '.repeat(20));
+		await fits(`${size}%, a long paste`);
+		await field.fill('');
+		await field.blur();
+	}
+	await expect(page.getByRole('button', { name: '1 of 4, another goal' })).toBeVisible();
 });

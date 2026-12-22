@@ -45,7 +45,7 @@ export function GoalNext() {
 		<button type="button" className="goal-next" data-last={goals.at + 1 === count ? '' : undefined} aria-label={`${place}, another goal`}
 			// The field keeps the caret, and a phone its keyboard.
 			onMouseDown={(event) => event.preventDefault()} onClick={() => pageGoals.turn(1)}>
-			{place}{nextIcon}<kbd aria-hidden="true">Tab</kbd>
+			<span>{place}</span>{nextIcon}<kbd aria-hidden="true">Tab</kbd>
 		</button>
 	);
 }
