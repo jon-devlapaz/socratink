@@ -181,6 +181,31 @@ test('a press of Send is for the page that lay there: one swapped while who is h
 	await expect.poll(() => posts.map(({ body }) => body.page?.name)).toEqual(['notes.txt']);
 });
 
+for (const [what, before, after, sent] of [
+	['a page swapped', layWords, async (page) => { await page.getByRole('button', { name: 'Take out Your words' }).click(); await drag(page, 'drop'); }, ['Why 42?', 'notes.txt']],
+	['a page taken out', layWords, (page) => page.getByRole('button', { name: 'Take out Your words' }).click(), ['Why 42?', undefined]],
+	['a page added', async () => {}, layWords, ['Why 42?', 'Your words']],
+	['words changed', async () => {}, (page) => page.locator('#message').fill('Why 43?'), ['Why 43?', undefined]],
+]) test(`${what} while Send waits for the opening needs its own press`, async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true, init: () => {
+		const { fetch } = window;
+		const held = new Promise((resolve) => { window.openingAnswers = resolve; });
+		window.fetch = async (...args) => { if (String(args[0]).endsWith('/opening')) await held; return fetch(...args); };
+	} });
+	await begin(page).waitFor();
+	await before(page);
+	await page.locator('#message').fill('Why 42?');
+	await page.locator('#message').press('Control+Enter');
+	await after(page);
+	await page.waitForTimeout(300);
+	assert.equal(posts.length, 0);
+	await page.evaluate(() => window.openingAnswers());
+	await page.waitForTimeout(500);
+	assert.equal(posts.length, 0);
+	await send(page).click();
+	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.name])).toEqual([sent]);
+});
+
 test('a page refused because another tab began the chat goes back to its field, and Send again sends the words alone', async (t) => {
 	const { page, posts } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();

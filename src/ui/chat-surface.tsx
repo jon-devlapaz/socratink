@@ -449,6 +449,7 @@ export function mountChatSurface(options: Readonly<{
 	});
 
 	async function sendMessage(text: string, source: SendSource) {
+		const pressedWith = tray.page()?.id;
 		// Until the tutor has replied once, a message answers the opening question: never send it while that question
 		// is still being read, as after the server refused an answer to a question that had changed.
 		if (!turns.some((turn) => turn.role !== 'You')) {
@@ -464,12 +465,12 @@ export function mountChatSurface(options: Readonly<{
 		if (withPage && tray.holds()) {
 			if (askingWhose) return;
 			askingWhose = true;
-			const pressedWith = tray.page()?.id;
 			await checkTrayOwner().finally(() => { askingWhose = false; });
 			// Someone else is here now: their page is about to load, and nothing leaves this one.
-			// And the press was for the page and words that lay here then: anything changed since needs a press of its own.
-			if (tray.holds() || !pressedWith || tray.page()?.id !== pressedWith || (source.kind === 'composer' && input.value.trim() !== text)) return;
+			if (tray.holds()) return;
 		}
+		// The press was for the page and words that lay here then: anything changed during a wait above needs a press of its own.
+		if ((withPage && tray.page()?.id !== pressedWith) || (source.kind === 'composer' && input.value.trim() !== text)) return;
 		const page = withPage ? tray.page() : undefined;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
