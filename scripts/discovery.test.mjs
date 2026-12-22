@@ -578,6 +578,75 @@ test('a room still opening is called off when the learner goes another way, and 
 	}
 });
 
+test('opening another page from the menu calls off a room that is still opening', async (t) => {
+	const { page, context } = await openApp(t, { viewport: { width: 390, height: 664 } });
+	await openTopic(page, /How can a function solve a problem/);
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await page.getByRole('textbox', { name: 'Your answer' }).fill('It stops at zero.');
+	await page.getByRole('button', { name: 'Back' }).click();
+	const waiting = [];
+	await context.route('**/*', async (route, request) => {
+		if (request.method() !== 'POST' || !request.url().includes('/map/link')) return route.fallback();
+		const fail = await new Promise((resolve) => { waiting.push(resolve); });
+		return fail ? route.abort() : route.fallback();
+	});
+	const here = page.url();
+	const start = page.getByRole('button', { name: 'Start here' });
+	const history = page.locator('#history-dialog');
+	for (const fail of [false, true]) {
+		await start.click();
+		await expect.poll(() => waiting.length).toBe(1);
+		await page.locator('#menu-trigger').click();
+		await page.locator('#history-trigger').click();
+		await expect(history).toBeVisible();
+		const ended = page.waitForEvent(fail ? 'requestfailed' : 'requestfinished', (request) => request.url().includes('/map/link'));
+		waiting.pop()(fail);
+		await ended;
+		await page.waitForTimeout(300);
+		await expect(history).toBeVisible();
+		assert.equal(page.url(), here);
+		await page.keyboard.press('Escape');
+		await expect(history).toBeHidden();
+		await expect(start).toBeEnabled();
+		await expect(page.getByRole('alert')).toHaveCount(0);
+	}
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveValue('It stops at zero.');
+	await page.getByRole('button', { name: 'Back' }).click();
+	await start.click();
+	await expect.poll(() => waiting.length).toBe(1);
+	waiting.pop()(false);
+	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
+});
+
+test('the result page\'s start key is ready again after another page called it off', async (t) => {
+	const { page, context } = await openApp(t, { grade: () => ({ json: { mark: 'new' } }) });
+	await openTopic(page, /How can a function solve a problem/);
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'I don’t know yet' }).click();
+	const waiting = [];
+	await context.route('**/map/link', async (route) => {
+		await new Promise((resolve) => { waiting.push(resolve); });
+		return route.fallback();
+	});
+	const start = page.getByRole('button', { name: /^Start with Base case/ });
+	await start.click();
+	await expect.poll(() => waiting.length).toBe(1);
+	await page.locator('#menu-trigger').click();
+	await page.locator('#history-trigger').click();
+	await page.keyboard.press('Escape');
+	await expect(start).toHaveAttribute('data-state', 'idle');
+	const late = page.waitForResponse((response) => response.url().endsWith('/map/link'));
+	waiting[0]();
+	await late;
+	await page.waitForTimeout(300);
+	await expect(start).toHaveAttribute('data-state', 'idle');
+	await start.click();
+	await expect.poll(() => waiting.length).toBe(2);
+	waiting[1]();
+	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
+});
+
 test('the keyboard can see it is on "Start here"', async (t) => {
 	const { page } = await openApp(t);
 	await openTopic(page, /How can a function solve a problem/);

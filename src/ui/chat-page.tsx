@@ -379,7 +379,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<RoomCheck.Provider value={roomCheck}>
 					<ConversationLayout {...content}
-						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin}
+						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(layer) && layer !== 'menu'}
 							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							desk={deskMaps.length > 0 ? <HomeDesk registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}

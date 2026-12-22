@@ -43,6 +43,8 @@ type DiscoveryProps = {
 	/** Home opens on Begin (a writing box, with the library as a shelf under it) instead of the cards: a guest
 	 * with no maps yet. Its "See all" opens the cards. */
 	begin?: boolean;
+	/** Another page (History, Your maps, Settings) is open over Home. */
+	away?: boolean;
 };
 
 /** Long enough to watch the room clear and the words land (fog 420ms), short enough not to wait. */
@@ -82,7 +84,7 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 const stepsTo = (screen: Screen, pile: boolean, under = 0) => screen === 'begin' ? 0 : (screen === 'library' ? 0 : screen === 'preview' ? 1 : 2) + (pile ? 1 : 0) + under;
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
-export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: beginHome }: DiscoveryProps) {
+export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: beginHome, away }: DiscoveryProps) {
 	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
 	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
 	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : beginHome ? 'begin' : 'library');
@@ -128,13 +130,24 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	/** Grades for a map the learner left for another are dropped. */
 	const run = useRef(0);
 	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
-	/** Every move to another screen, and leaving Home, calls off a room that is still opening: it must not take the learner
-	 * there later, or clear what they have written since (Astra, PR 641). */
+	/** Every move to another screen or page, and leaving Home, calls off a room or map that is still opening: it must not
+	 * take the learner there later, or clear what they have written since (Astra, PR 641). */
 	const moves = useRef(0);
 	useEffect(() => () => { moves.current += 1; }, []);
-	const openRoom = async (room: Room, said?: string) => {
+	/** Counts the pages opened over Home, so a start key that was called off comes back ready to press. */
+	const [visits, setVisits] = useState(0);
+	useEffect(() => {
+		if (!away) return;
+		moves.current += 1;
+		setVisits((before) => before + 1);
+		setBegin('idle');
+	}, [away]);
+	const stillWanted = () => {
 		const from = moves.current;
-		const wanted = () => moves.current === from;
+		return () => moves.current === from;
+	};
+	const openRoom = async (room: Room, said?: string) => {
+		const wanted = stillWanted();
 		setBegin('starting');
 		const opened = await onBegin(entry, room, said, use.trim() || undefined, wanted);
 		if (opened) clearPlacementDraft(userId);
@@ -535,10 +548,12 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 						<Button variant="ghost" className="discovery-quiet" type="button" disabled={begin === 'map' || begin === 'starting'}
 							onClick={async () => {
 								const home = curatedHomeId(userId, entry.id);
+								const wanted = stillWanted();
 								setBegin('map');
-								try { await saveCuratedMap(home); } catch { setBegin('failed'); return; }
+								try { await saveCuratedMap(home); } catch { if (wanted()) setBegin('failed'); return; }
+								if (!wanted()) return;
 								setBegin('idle');
-								if (target.current === 'preview') onOpenMap(home);
+								onOpenMap(home);
 							}}>
 							{begin === 'map' ? 'Opening…' : 'Open the map'}
 						</Button>
@@ -621,7 +636,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
-					<InkKey pendingLabel="Opening…" successLabel="Opened"
+					<InkKey key={visits} pendingLabel="Opening…" successLabel="Opened"
 						onAction={async () => {
 							if (!await openRoom(room, answers[entry.rooms.indexOf(room)]?.said)) throw new Error('not opened');
 						}}>
