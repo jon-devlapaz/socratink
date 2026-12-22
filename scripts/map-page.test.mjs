@@ -43,7 +43,7 @@ async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, 
 		const request = route.request();
 		const url = new URL(request.url());
 		if (url.origin !== origin) return route.abort();
-		if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind: 'registered' } });
+		if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind: 'registered', library } });
 		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });
 		if (url.pathname === appConfig.mapsPath) {
 			return route.fulfill({ json: { maps: saved.archived ? [] : [{ ...listingOf(view(), Date.now()), id: home, title: view().title,
@@ -931,3 +931,60 @@ test('switching maps drops the offered check even when both maps use the same ro
 	await expect(heading).toHaveCount(0);
 	assert.deepEqual(posts, []);
 });
+
+const roomShown = (page) => page.getByRole('region', { name: /^Room: / });
+/** Holds each room link until the test lets it go, and says when its answer has reached the page. */
+async function holdLinks(page) {
+	const waiting = [];
+	await page.route('**/map/link', async (route) => {
+		await new Promise((resolve) => { waiting.push(resolve); });
+		return route.fallback();
+	});
+	return async (press, leave) => {
+		await press();
+		await expect.poll(() => waiting.length).toBe(1);
+		await leave();
+		const answered = page.waitForResponse((response) => response.url().endsWith('/map/link'));
+		waiting.pop()();
+		await answered;
+		await page.waitForTimeout(300);
+		await expect(roomShown(page), 'the late room does not take the learner there').toHaveCount(0);
+		await expect(page.getByText(/could not open|did not open/)).toHaveCount(0);
+	};
+}
+
+// A slow room pulled the learner back after they had gone elsewhere (Astra, PR 641).
+for (const [key, rooms] of [['Start the room', undefined], ['Start the check', ['base-case']], ['row', ['base-case', 'recursive-step']]]) {
+	test(`Home's desk: another page calls off a room still opening (${key})`, async (t) => {
+		const { page } = await openApp(t, { library: true, due: rooms && await placedRooms(t, rooms) });
+		const start = key === 'row' ? page.locator('.home-desk-row') : page.getByRole('button', { name: new RegExp(`^${key}`) });
+		const history = page.locator('#history-dialog');
+		await (await holdLinks(page))(() => start.click(), async () => {
+			await page.locator('#menu-trigger').click();
+			await page.locator('#history-trigger').click();
+			await expect(history).toBeVisible();
+		});
+		await expect(history).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(start).toBeEnabled();
+		await expect(start).not.toHaveAttribute('aria-busy', 'true');
+		await page.unroute('**/map/link');
+		await start.click();
+		await expect(roomShown(page)).toBeVisible();
+	});
+}
+
+for (const [name, trigger, key, leave] of [
+	['closing the map page', '#map-trigger', '#skill-map-practice', (page) => page.keyboard.press('Escape')],
+	['picking another room', '#map-trigger', '#skill-map-practice', (page) => page.locator('.skill-map-room[data-id="recursive-step"] button').click()],
+	['closing Your words', '#journal-trigger', '.journal-try', (page) => page.locator('#journal-close').click()],
+]) {
+	test(`${name} calls off a room still opening`, async (t) => {
+		const { page } = await openApp(t, { due: await placedRooms(t) });
+		await page.route('**/journal', (route) => route.fulfill({ json: { journal: { title: 'Recursion', other: [],
+			rooms: [{ id: 'base-case', title: 'Base case', entries: [], due: true }] } } }));
+		await page.locator('#menu-trigger').click();
+		await page.locator(trigger).click();
+		await (await holdLinks(page))(() => page.locator(key).click(), () => leave(page));
+	});
+}

@@ -15,6 +15,7 @@ import { useBackSteps } from './client/back-steps.ts';
 import { saveCuratedMap, sendPlacement } from './client/discovery.ts';
 import { clearPlacementDraft, readPlacementDraft, writePlacementDraft } from './client/placement-draft.ts';
 import { flowName, flowTo } from './flow-transition.ts';
+import { useStillWanted } from './still-wanted.ts';
 
 /** Home with the library: pick a question, see its map, find where you
  * stand, then begin. The library lays its questions out as paper flash cards side by side, and a
@@ -130,22 +131,9 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	/** Grades for a map the learner left for another are dropped. */
 	const run = useRef(0);
 	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
-	/** Every move to another screen or page, and leaving Home, calls off a room or map that is still opening: it must not
-	 * take the learner there later, or clear what they have written since (Astra, PR 641). */
-	const moves = useRef(0);
-	useEffect(() => () => { moves.current += 1; }, []);
-	/** Counts the pages opened over Home, so a start key that was called off comes back ready to press. */
-	const [visits, setVisits] = useState(0);
-	useEffect(() => {
-		if (!away) return;
-		moves.current += 1;
-		setVisits((before) => before + 1);
-		setBegin('idle');
-	}, [away]);
-	const stillWanted = () => {
-		const from = moves.current;
-		return () => moves.current === from;
-	};
+	/** Every move to another screen or page, and leaving Home, calls off a room or map that is still opening. */
+	const { stillWanted, callOff } = useStillWanted(away);
+	useEffect(() => { if (away) setBegin('idle'); }, [away]);
 	const openRoom = async (room: Room, said?: string) => {
 		const wanted = stillWanted();
 		setBegin('starting');
@@ -287,7 +275,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	 * (`entry`, the deck's place) changes nothing; only opening another map starts it clean. */
 	const go = (next: Screen, topic = entry, room?: number) => {
 		clearTimeout(hold.current);
-		moves.current += 1;
+		callOff();
 		moved.current = true;
 		if (next !== 'library' && next !== 'begin' && topic.id !== owner.current) {
 			owner.current = topic.id;
@@ -636,7 +624,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
-					<InkKey key={visits} pendingLabel="Opening…" successLabel="Opened"
+					<InkKey key={String(away)} pendingLabel="Opening…" successLabel="Opened"
 						onAction={async () => {
 							if (!await openRoom(room, answers[entry.rooms.indexOf(room)]?.said)) throw new Error('not opened');
 						}}>

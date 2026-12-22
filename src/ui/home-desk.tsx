@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
+import { useStillWanted } from './still-wanted.ts';
 import { MapCover } from './your-maps.tsx';
 import { checkQuestion, checkTimeWords, mapProgress, practiceLine, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
 
@@ -13,22 +14,26 @@ export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
  * takes the top card, with one key into that room. Other maps follow as covers; the lead map is not shown twice.
  * The library stays below as "Start something new" (discovery.tsx). The heading names the next step, not the
  * backlog: the count shows once, on "See all" (UX review, 2026-12-13). */
-export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, onAllMaps }: {
+export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, onAllMaps, away }: {
 	/** The learner's maps in use, archived maps already left out. Never empty. */
 	maps: readonly MapListing[];
 	registered?: boolean;
 	now: number;
-	/** Starts a check from memory on the room in a new conversation. False when it could not start. */
-	onCheck: (room: DeskRoom) => Promise<boolean>;
-	/** Starts work on the map's next room in a new conversation. False when it could not start. */
-	onContinue: (map: MapListing) => Promise<boolean>;
+	/** Starts a check from memory on the room in a new conversation, while it is still `wanted`. False when it did not start. */
+	onCheck: (room: DeskRoom, wanted: () => boolean) => Promise<boolean>;
+	/** Starts work on the map's next room in a new conversation, while it is still `wanted`. False when it did not start. */
+	onContinue: (map: MapListing, wanted: () => boolean) => Promise<boolean>;
 	/** Opens the map page. */
 	onOpen: (mapId: string) => void;
 	/** Opens Your maps, with every room ready to check and every map. */
 	onAllMaps: () => void;
+	/** Another page is open over Home: a check or room still opening is called off, and its key is ready again. */
+	away?: boolean;
 }) {
 	const [opening, setOpening] = useState<string>();
 	const [failed, setFailed] = useState(false);
+	const { stillWanted } = useStillWanted(away);
+	useEffect(() => { if (away) setOpening(undefined); }, [away]);
 	const ready = readyToCheck(maps);
 	const first = ready[0];
 	const waiting = ready.slice(1, 3);
@@ -43,7 +48,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 	const checkRow = async (room: DeskRoom) => {
 		setOpening(`${room.mapId}:${room.id}`);
 		setFailed(false);
-		if (!await onCheck(room).catch(() => false)) { setOpening(undefined); setFailed(true); }
+		const wanted = stillWanted();
+		if (!await onCheck(room, wanted).catch(() => false) && wanted()) { setOpening(undefined); setFailed(true); }
 	};
 	return (
 		<div className="home-desk">
@@ -58,8 +64,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 						</div>
 						{lead && <MapCover shape={lead.shape} className="home-desk-cover" />}
 						<div className="home-desk-action">
-							<InkKey pendingLabel="Opening…" successLabel="Opened"
-								onAction={async () => { if (!await onCheck(first)) throw new Error('not opened'); }}>
+							<InkKey key={String(away)} pendingLabel="Opening…" successLabel="Opened"
+								onAction={async () => { if (!await onCheck(first, stillWanted())) throw new Error('not opened'); }}>
 								Start the check
 							</InkKey>
 							{registered && lead?.library && openLead}
@@ -80,8 +86,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 						<MapCover shape={latest.shape} className="home-desk-cover" />
 						<div className="home-desk-action">
 							{latest.next && (
-								<InkKey pendingLabel="Opening…" successLabel="Opened"
-									onAction={async () => { if (!await onContinue(latest)) throw new Error('not opened'); }}>
+								<InkKey key={String(away)} pendingLabel="Opening…" successLabel="Opened"
+									onAction={async () => { if (!await onContinue(latest, stillWanted())) throw new Error('not opened'); }}>
 									{latest.start ? 'Start the room' : checkAt ? 'Practice now' : 'Continue'}
 								</InkKey>
 							)}
