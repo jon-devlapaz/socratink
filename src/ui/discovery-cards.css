@@ -465,7 +465,18 @@ body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .sta
 	line-clamp: 4;
 }
 
-/* A phone: the card's rooms are read, not pressed, so they sit a little closer, and "Start at the beginning"
+/* On the preview "Start here" is pressed, so it is underlined as the page's other text keys are. */
+button .discovery-here {
+	text-decoration: underline 1px;
+	text-underline-offset: 0.3em;
+}
+
+/* Scrolled into view, it stands clear of the screen's edge. */
+.discovery-error {
+	scroll-margin-block: 1.5rem;
+}
+
+/* A phone: all but the foot room are read, not pressed, so they sit a little closer, and "Start at the beginning"
  * stays on a 390x844 screen with a seven-room map (phone dogfood, 2026-12-17). */
 @media (max-width: 639.98px) {
 	.discovery-preview .discovery-trail {

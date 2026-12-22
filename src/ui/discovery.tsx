@@ -35,13 +35,16 @@ type DiscoveryProps = {
 	/** Opens a conversation on the room. False when it could not open, so the page can say so. */
 	/** `said` is the learner's own placement answer for that room: '' when they said they did not know yet.
 	 * `use` is where they said they will use the map, when they said. */
-	onBegin: (entry: LibraryEntry, room: Room, said?: string, use?: string) => Promise<boolean>;
+	/** Opens the room, unless `wanted` says the learner has gone another way meanwhile. */
+	onBegin: (entry: LibraryEntry, room: Room, said: string | undefined, use: string | undefined, wanted: () => boolean) => Promise<boolean>;
 	/** Home's desk for a learner who has maps (home-desk.tsx): it leads the library screen, and the cards
 	 * below it become "Start something new". */
 	desk?: ReactNode;
 	/** Home opens on Begin (a writing box, with the library as a shelf under it) instead of the cards: a guest
 	 * with no maps yet. Its "See all" opens the cards. */
 	begin?: boolean;
+	/** Another page (History, Your maps, Settings) is open over Home. */
+	away?: boolean;
 };
 
 /** Long enough to watch the room clear and the words land (fog 420ms), short enough not to wait. */
@@ -81,7 +84,7 @@ function place(element: HTMLElement, x: number, opacity: number, ms: number) {
 const stepsTo = (screen: Screen, pile: boolean, under = 0) => screen === 'begin' ? 0 : (screen === 'library' ? 0 : screen === 'preview' ? 1 : 2) + (pile ? 1 : 0) + under;
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
-export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: beginHome }: DiscoveryProps) {
+export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: beginHome, away }: DiscoveryProps) {
 	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
 	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
 	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : beginHome ? 'begin' : 'library');
@@ -127,6 +130,30 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	/** Grades for a map the learner left for another are dropped. */
 	const run = useRef(0);
 	const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+	/** Every move to another screen or page, and leaving Home, calls off a room or map that is still opening: it must not
+	 * take the learner there later, or clear what they have written since (Astra, PR 641). */
+	const moves = useRef(0);
+	useEffect(() => () => { moves.current += 1; }, []);
+	/** Counts the pages opened over Home, so a start key that was called off comes back ready to press. */
+	const [visits, setVisits] = useState(0);
+	useEffect(() => {
+		if (!away) return;
+		moves.current += 1;
+		setVisits((before) => before + 1);
+		setBegin('idle');
+	}, [away]);
+	const stillWanted = () => {
+		const from = moves.current;
+		return () => moves.current === from;
+	};
+	const openRoom = async (room: Room, said?: string) => {
+		const wanted = stillWanted();
+		setBegin('starting');
+		const opened = await onBegin(entry, room, said, use.trim() || undefined, wanted);
+		if (opened) clearPlacementDraft(userId);
+		else if (wanted()) setBegin('failed');
+		return opened;
+	};
 	// A map opened from another page takes focus on its heading, as a move between screens does.
 	const moved = useRef(Boolean(sent));
 	/** The library's question card, moved by hand while a finger drags it (no React state per move). */
@@ -260,6 +287,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	 * (`entry`, the deck's place) changes nothing; only opening another map starts it clean. */
 	const go = (next: Screen, topic = entry, room?: number) => {
 		clearTimeout(hold.current);
+		moves.current += 1;
 		moved.current = true;
 		if (next !== 'library' && next !== 'begin' && topic.id !== owner.current) {
 			owner.current = topic.id;
@@ -349,11 +377,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	 * Placement stays the main way in, before any teaching (placement.ts grades every answer as unaided). */
 	const startHere = async () => {
 		if (begin === 'starting' || begin === 'map') return;
-		const room = entry.rooms[0]!;
-		setBegin('starting');
-		const opened = await onBegin(entry, room, answers[0]?.said, use.trim() || undefined);
-		if (!opened) setBegin('failed');
-		else clearPlacementDraft(userId);
+		await openRoom(entry.rooms[0]!, answers[0]?.said);
 	};
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
@@ -497,8 +521,9 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 				{back}
 				<h1 id="discovery-title" ref={heading} tabIndex={-1} style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
 				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
-				{/* Goal on top, so "Start here" marks the foot room that "Start at the beginning" opens (prod walk, 2026-12-19). */}
-				<Trail entry={entry} answers={answers} start={0} />
+				{/* Goal on top, so "Start here" is on the foot room, and opens it as "Start at the beginning" does: on a phone that key
+				  * is below the screen (phone dogfood, 2026-12-22). */}
+				<Trail entry={entry} answers={answers} start={0} starting={begin === 'starting'} onStart={() => { void startHere(); }} />
 				<p className="discovery-source">Follows {entry.source}</p>
 				<div className="discovery-use">
 					<p className="discovery-use-label">
@@ -523,15 +548,17 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 						<Button variant="ghost" className="discovery-quiet" type="button" disabled={begin === 'map' || begin === 'starting'}
 							onClick={async () => {
 								const home = curatedHomeId(userId, entry.id);
+								const wanted = stillWanted();
 								setBegin('map');
-								try { await saveCuratedMap(home); } catch { setBegin('failed'); return; }
+								try { await saveCuratedMap(home); } catch { if (wanted()) setBegin('failed'); return; }
+								if (!wanted()) return;
 								setBegin('idle');
-								if (target.current === 'preview') onOpenMap(home);
+								onOpenMap(home);
 							}}>
 							{begin === 'map' ? 'Opening…' : 'Open the map'}
 						</Button>
 					)}
-					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
+					{begin === 'failed' && <p className="discovery-error" role="alert" ref={showWhole}>That did not start. Check your connection and try again.</p>}
 				</div>
 			</section>
 		);
@@ -609,12 +636,9 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
-					<InkKey pendingLabel="Opening…" successLabel="Opened"
+					<InkKey key={visits} pendingLabel="Opening…" successLabel="Opened"
 						onAction={async () => {
-							setBegin('starting');
-							const opened = await onBegin(entry, room, answers[entry.rooms.indexOf(room)]?.said, use.trim() || undefined);
-							if (!opened) { setBegin('failed'); throw new Error('not opened'); }
-							clearPlacementDraft(userId);
+							if (!await openRoom(room, answers[entry.rooms.indexOf(room)]?.said)) throw new Error('not opened');
 						}}>
 						{`Start with ${room.title}`}
 					</InkKey>
@@ -625,16 +649,21 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	);
 }
 
+/** What went wrong may be below the screen: the press that caused it was not. */
+const showWhole = (words: HTMLElement | null) => words?.scrollIntoView({ block: 'nearest' });
+
 type TrailProps = {
 	entry: LibraryEntry; answers: readonly Answer[];
 	/** Result: the room the learner will begin in, and how to pick another. */
 	start?: number; onPick?: (index: number) => void;
+	/** Preview: the start room's row opens it. */
+	onStart?: () => void; starting?: boolean;
 };
 
 /** The map's rooms (the preview and the result; placement asks on a card and names no room), goal on top and the first room at the foot, as on the rail and the map page, so a
  * learner climbs the same way on every screen (map consolidation, 2026-12-11). One list for every screen,
  * so the map the learner previewed is the map that clears as they answer and the map they pick a room on. */
-function Trail({ entry, answers, start, onPick }: TrailProps) {
+function Trail({ entry, answers, start, onPick, onStart, starting }: TrailProps) {
 	const trail = (
 		<ol className="discovery-trail" aria-label={`The ${entry.topic} map`}>
 			{entry.rooms.map((room, index) => ({ room, index })).reverse().map(({ room, index }) => {
@@ -646,7 +675,7 @@ function Trail({ entry, answers, start, onPick }: TrailProps) {
 							<span className="discovery-room-line">
 								{room.goal && <span className="sr-only">Goal: </span>}
 								<span className="discovery-room-title">{room.title}</span>
-								{start === index && <span className="discovery-here">Start here</span>}
+								{start === index && <span className="discovery-here">{starting ? 'Opening…' : 'Start here'}</span>}
 							</span>
 							{answer && <span className="discovery-said">“{answer.said || 'I don’t know yet'}”</span>}
 							{answer?.mark === 'unchecked' && <span className="discovery-unchecked" aria-hidden="true">Not checked</span>}
@@ -664,7 +693,9 @@ function Trail({ entry, answers, start, onPick }: TrailProps) {
 									{content}
 								</label>
 							)
-							: <div className="discovery-room" data-quiet={answer ? undefined : ''}>{content}</div>}
+							: onStart && start === index
+								? <button type="button" className="discovery-room discovery-pick" aria-busy={starting || undefined} aria-disabled={starting || undefined} onClick={onStart}>{content}</button>
+								: <div className="discovery-room" data-quiet={answer ? undefined : ''}>{content}</div>}
 					</li>
 				);
 			})}

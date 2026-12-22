@@ -251,14 +251,16 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	};
 	/** "Start with" a room: the learner's copy of the curated map and a new conversation at that room,
 	 * which opens on the room's opening. Nothing is sent in the learner's name. */
-	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number], said?: string, use?: string) => {
+	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number], said: string | undefined, use: string | undefined, wanted: () => boolean) => {
 		if (!session) return false;
 		const home = curatedHomeId(session.user.userId, entry.id);
 		const next = namespacedConversationId(session.user.userId, randomId());
 		try {
 			await saveCuratedMap(home);
+			if (!wanted()) return false;
 			await linkSkillMap(next, home, room.id, use);
 		} catch { return false; }
+		if (!wanted()) return false;
 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
 		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
 		return session.switchConversation(next);
@@ -377,7 +379,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<RoomCheck.Provider value={roomCheck}>
 					<ConversationLayout {...content}
-						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin}
+						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(layer) && layer !== 'menu'}
 							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							desk={deskMaps.length > 0 ? <HomeDesk registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}

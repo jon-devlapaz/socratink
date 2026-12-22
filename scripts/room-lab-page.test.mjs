@@ -331,6 +331,31 @@ test('a new library card opens its map without starting chat or recording placem
 	assert.deepEqual(await maps.mapLinks(home, [userId]), []);
 });
 
+test('a map still opening stays shut when the learner opens another page meanwhile', async (t) => {
+	const { page } = await homePage(t, desktop, { saved: false });
+	const waiting = [];
+	await page.route((url) => url.pathname.endsWith('/placement'), async (route) => {
+		await new Promise((resolve) => { waiting.push(resolve); });
+		return route.fallback();
+	});
+	await page.locator('#discovery-topic-utilitarianism').click();
+	const open = page.getByRole('button', { name: 'Open the map' });
+	await open.click();
+	await expect.poll(() => waiting.length).toBe(1);
+	await page.locator('#menu-trigger').click();
+	await page.locator('#history-trigger').click();
+	const history = page.locator('#history-dialog');
+	await expect(history).toBeVisible();
+	const saved = page.waitForResponse((response) => response.url().endsWith('/placement'));
+	waiting[0]();
+	await saved;
+	await page.waitForTimeout(300);
+	await expect(history).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(open).toBeEnabled();
+	await expect(page.locator('.skill-map-bar')).toHaveCount(0);
+});
+
 test('a guest keeps the existing map and practice key without door status or links', async (t) => {
 	const { page } = await homePage(t, desktop, { kind: 'guest' });
 	await expect(page.locator('.home-desk-card')).toBeVisible();
