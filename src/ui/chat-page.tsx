@@ -523,8 +523,9 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						setJournalRoom(undefined);
 						restoreFocus();
 					}}
-					onPractice={async (roomId) => {
-						const wanted = stillWanted();
+					onPractice={async (roomId, latest) => {
+						const here = stillWanted();
+						const wanted = () => here() && latest();
 						const view = await fetchSkillMap(listedMap?.id ?? session.conversationId).catch(() => undefined);
 						const room = view && view !== 'off' ? view.rooms.find((each) => each.id === roomId) : undefined;
 						return view && view !== 'off' && room && wanted() ? practice(view, room, wanted) : false;

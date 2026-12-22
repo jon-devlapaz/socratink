@@ -1,104 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { Hono } from 'hono';
-import { chromium } from 'playwright';
-import { expect as baseExpect } from 'playwright/test';
-import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedAtHome, curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
-import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
-import { mountPlacementRoute } from '../src/server/placement-route.ts';
-import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { listenOnFreePort } from './vite-test-server.mjs';
+import { curatedAtHome, curatedLibrary } from '../src/learning/curated-maps.ts';
+import { listingOf } from '../src/learning/skill-map-view.ts';
+import { expect, home, openApp, openMap, placedRooms, recursion, userId } from './map-browser.mjs';
 
 // The map page and "Your maps" in a real browser, with the server's routes scripted (map consolidation,
 // 2026-12-11: "The maps and the views of the maps need to be consolidated", founder). Failure cases: a cover
 // on the shelf opens a second, smaller map page instead of the map; the map page cannot rename or archive its
 // map; Escape in the name field closes the page; Archive cannot be taken back; Practice on a map with no
 // answers yet puts words in the composer in the learner's name instead of opening on the room.
-const expect = baseExpect.configure({ timeout: 15_000 });
-const userId = 'map-page-test';
-const home = `${userId}:curated-recursion`;
-const recursion = curatedFor('recursion');
-
-async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, source = recursion, shape = (view) => view, library = false, colorScheme = 'light' } = {}) {
-	const server = await startStaticServer();
-	let browser;
-	t.after(async () => {
-		try { await browser?.close(); } finally { await server.close(); }
-	});
-	await listenOnFreePort(server);
-	browser = await chromium.launch();
-	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-	const context = await browser.newContext({ viewport, colorScheme, reducedMotion: 'reduce', serviceWorkers: 'block' });
-	const saved = { title, archived: false };
-	const patches = [];
-	const posts = [];
-	const linked = new Map();
-	// As the map route sends a library map: its course, and the Home card's field and question.
-	const view = () => shape({ ...mapView(source.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x',
-		field: source.field, hook: source.hook });
-	await context.route('**/*', async (route) => {
-		const request = route.request();
-		const url = new URL(request.url());
-		if (url.origin !== origin) return route.abort();
-		if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind: 'registered', library } });
-		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });
-		if (url.pathname === appConfig.mapsPath) {
-			return route.fulfill({ json: { maps: saved.archived ? [] : [{ ...listingOf(view(), Date.now()), id: home, title: view().title,
-				lastActiveAt: new Date().toISOString(), library: 'recursion' }] } });
-		}
-		if (url.pathname.startsWith(`${appConfig.mapsPath}/`)) {
-			const body = request.postDataJSON();
-			patches.push({ id: decodeURIComponent(url.pathname.slice(appConfig.mapsPath.length + 1)), body });
-			if (body.title !== undefined) saved.title = body.title || undefined;
-			if (body.archived !== undefined) saved.archived = body.archived;
-			return route.fulfill({ json: { saved: true } });
-		}
-		if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) return url.pathname.startsWith('/api/') ? route.abort() : route.continue();
-		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
-		const action = rest.join('/');
-		if (request.method() === 'POST') {
-			const body = request.postDataJSON();
-			posts.push({ id, action, body });
-			if (action === 'map/link') {
-				// The scripted map above always serves the curated home, even for the current conversation.
-				if (due) await due.store.linkMap(id, home, body.roomId);
-				else linked.set(id, body.roomId);
-			}
-			return route.fulfill({ json: { linked: true } });
-		}
-		if (action === 'map') return route.fulfill({ json: { map: view() } });
-		// The server's opening for a begun room (room-start.ts).
-		if (action === 'opening') {
-			if (due) {
-				const response = await due.app.request(`/${encodeURIComponent(id)}/opening`);
-				return route.fulfill({ status: response.status, json: await response.json() });
-			}
-			const room = recursion.map.rooms.find((entry) => entry.id === linked.get(id));
-			if (!room) return route.fulfill({ status: 404, json: {} });
-			return route.fulfill({ json: { opening: { roomTitle: room.title, canDo: room.canDo, move: 'finish',
-				lesson: recursion.lessons.get(room.id), question: recursion.checks.get(room.id)[1].prompt } } });
-		}
-		if (action === 'events') return route.abort();
-		return route.fulfill({ json: { v: 1, conversationId: id, messages: [], settlements: [] } });
-	});
-	const page = await context.newPage();
-	page.setDefaultTimeout(15_000);
-	const errors = [];
-	page.on('pageerror', (error) => errors.push(error.message));
-	t.after(() => assert.deepEqual(errors, []));
-	await page.goto(origin);
-	await expect(page.locator('#message')).toBeEnabled();
-	return { page, patches, posts, view };
-}
-
-async function openMap(page) {
-	await page.locator('#menu-trigger').click();
-	await page.locator('#map-trigger').click();
-	await expect(page.locator('#skill-map-dialog')).toBeVisible();
-}
 
 // Map cards build, 2026-12-14: the map page read its map again on every open and showed "Loading your map…" with no
 // drawing until the read came back, then pushed its foot down the page (layout shift up to 0.08 on a phone with the
@@ -825,30 +736,6 @@ test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab
 	}
 });
 
-async function placedRooms(t, rooms = ['base-case']) {
-	const store = createSqliteSkillMapStore(':memory:');
-	t.after(() => store.close());
-	const app = new Hono();
-	const now = new Date();
-	let clock = now;
-	mountPlacementRoute(app, { store, now: () => clock, modelFor: async () => ({ model: 'test', complete: async () => '' }) });
-	for (const [index, roomId] of rooms.entries()) {
-		clock = new Date(now.getTime() - (48 + 24 * index) * 60 * 60 * 1000);
-		const placement = await app.request(`/${encodeURIComponent(home)}/placement`, {
-			method: 'POST', headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ roomId, dontKnow: true }),
-		});
-		assert.equal(placement.status, 200);
-		// The learner then studied the room that day: a spaced check comes back to a room they studied, never one only placed in.
-		const earlier = `${userId}:earlier-${roomId}`;
-		await store.linkMap(earlier, home, roomId);
-		const placed = (await store.checks(home, [userId])).find((check) => check.roomId === roomId);
-		await store.recordCheck(earlier, { ...placed, kind: 'recall', submissionId: 'answer-1', callId: 'grade-1', turn: 0 });
-	}
-	clock = now;
-	const checks = await store.mapChecks(home, [userId]);
-	return { app, store, checks };
-}
 
 test('on a phone, Check this room opens on the room\'s question with an empty draft', async (t) => {
 	const { page, posts } = await openApp(t, { due: await placedRooms(t) });
@@ -931,60 +818,3 @@ test('switching maps drops the offered check even when both maps use the same ro
 	await expect(heading).toHaveCount(0);
 	assert.deepEqual(posts, []);
 });
-
-const roomShown = (page) => page.getByRole('region', { name: /^Room: / });
-/** Holds each room link until the test lets it go, and says when its answer has reached the page. */
-async function holdLinks(page) {
-	const waiting = [];
-	await page.route('**/map/link', async (route) => {
-		await new Promise((resolve) => { waiting.push(resolve); });
-		return route.fallback();
-	});
-	return async (press, leave) => {
-		await press();
-		await expect.poll(() => waiting.length).toBe(1);
-		await leave();
-		const answered = page.waitForResponse((response) => response.url().endsWith('/map/link'));
-		waiting.pop()();
-		await answered;
-		await page.waitForTimeout(300);
-		await expect(roomShown(page), 'the late room does not take the learner there').toHaveCount(0);
-		await expect(page.getByText(/could not open|did not open/)).toHaveCount(0);
-	};
-}
-
-// A slow room pulled the learner back after they had gone elsewhere (Astra, PR 641).
-for (const [key, rooms] of [['Start the room', undefined], ['Start the check', ['base-case']], ['row', ['base-case', 'recursive-step']]]) {
-	test(`Home's desk: another page calls off a room still opening (${key})`, async (t) => {
-		const { page } = await openApp(t, { library: true, due: rooms && await placedRooms(t, rooms) });
-		const start = key === 'row' ? page.locator('.home-desk-row') : page.getByRole('button', { name: new RegExp(`^${key}`) });
-		const history = page.locator('#history-dialog');
-		await (await holdLinks(page))(() => start.click(), async () => {
-			await page.locator('#menu-trigger').click();
-			await page.locator('#history-trigger').click();
-			await expect(history).toBeVisible();
-		});
-		await expect(history).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(start).toBeEnabled();
-		await expect(start).not.toHaveAttribute('aria-busy', 'true');
-		await page.unroute('**/map/link');
-		await start.click();
-		await expect(roomShown(page)).toBeVisible();
-	});
-}
-
-for (const [name, trigger, key, leave] of [
-	['closing the map page', '#map-trigger', '#skill-map-practice', (page) => page.keyboard.press('Escape')],
-	['picking another room', '#map-trigger', '#skill-map-practice', (page) => page.locator('.skill-map-room[data-id="recursive-step"] button').click()],
-	['closing Your words', '#journal-trigger', '.journal-try', (page) => page.locator('#journal-close').click()],
-]) {
-	test(`${name} calls off a room still opening`, async (t) => {
-		const { page } = await openApp(t, { due: await placedRooms(t) });
-		await page.route('**/journal', (route) => route.fulfill({ json: { journal: { title: 'Recursion', other: [],
-			rooms: [{ id: 'base-case', title: 'Base case', entries: [], due: true }] } } }));
-		await page.locator('#menu-trigger').click();
-		await page.locator(trigger).click();
-		await (await holdLinks(page))(() => page.locator(key).click(), () => leave(page));
-	});
-}

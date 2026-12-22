@@ -33,6 +33,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 	const [opening, setOpening] = useState<string>();
 	const [failed, setFailed] = useState(false);
 	const { stillWanted } = useStillWanted(away);
+	/** Counts the rows pressed: each one calls off the lead card's key, which then comes back ready. */
+	const [rowsPressed, setRowsPressed] = useState(0);
 	useEffect(() => { if (away) setOpening(undefined); }, [away]);
 	const ready = readyToCheck(maps);
 	const first = ready[0];
@@ -45,8 +47,14 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 	const checkAt = !first && !latest.start ? latest.next?.checkAt : undefined;
 	const openLead = lead && <Button variant="secondary" className="home-desk-open" type="button" onClick={() => onOpen(lead.id)}>Open the map</Button>;
 	const others = recent.filter((map) => map !== lead);
+	const openLeadRoom = async (open: (wanted: () => boolean) => Promise<boolean>) => {
+		setOpening(undefined);
+		setFailed(false);
+		if (!await open(stillWanted())) throw new Error('not opened');
+	};
 	const checkRow = async (room: DeskRoom) => {
 		setOpening(`${room.mapId}:${room.id}`);
+		setRowsPressed((before) => before + 1);
 		setFailed(false);
 		const wanted = stillWanted();
 		if (!await onCheck(room, wanted).catch(() => false) && wanted()) { setOpening(undefined); setFailed(true); }
@@ -64,8 +72,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 						</div>
 						{lead && <MapCover shape={lead.shape} className="home-desk-cover" />}
 						<div className="home-desk-action">
-							<InkKey key={String(away)} pendingLabel="Opening…" successLabel="Opened"
-								onAction={async () => { if (!await onCheck(first, stillWanted())) throw new Error('not opened'); }}>
+							<InkKey key={`${away}:${rowsPressed}`} pendingLabel="Opening…" successLabel="Opened"
+								onAction={() => openLeadRoom((wanted) => onCheck(first, wanted))}>
 								Start the check
 							</InkKey>
 							{registered && lead?.library && openLead}
@@ -86,8 +94,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 						<MapCover shape={latest.shape} className="home-desk-cover" />
 						<div className="home-desk-action">
 							{latest.next && (
-								<InkKey key={String(away)} pendingLabel="Opening…" successLabel="Opened"
-									onAction={async () => { if (!await onContinue(latest, stillWanted())) throw new Error('not opened'); }}>
+								<InkKey key={`${away}:${rowsPressed}`} pendingLabel="Opening…" successLabel="Opened"
+									onAction={() => openLeadRoom((wanted) => onContinue(latest, wanted))}>
 									{latest.start ? 'Start the room' : checkAt ? 'Practice now' : 'Continue'}
 								</InkKey>
 							)}

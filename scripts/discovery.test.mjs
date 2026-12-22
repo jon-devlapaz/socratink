@@ -647,6 +647,36 @@ test('the result page\'s start key is ready again after another page called it o
 	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
 });
 
+for (const fails of [false, true]) {
+	test(`picking another room on the result page calls off the one still opening (late ${fails ? 'failure' : 'success'})`, async (t) => {
+		const { page, context } = await openApp(t, { grade: () => ({ json: { mark: 'new' } }) });
+		await openTopic(page, /How can a function solve a problem/);
+		await page.getByRole('button', { name: 'Find where I stand' }).click();
+		for (let n = 0; n < 3; n += 1) await page.getByRole('button', { name: 'I don’t know yet' }).click();
+		let release;
+		await context.route('**/map/link', async (route) => {
+			if (await new Promise((resolve) => { release = resolve; })) return route.abort();
+			return route.fallback();
+		}, { times: 1 });
+		const start = page.locator('.discovery-actions .ink-key');
+		await start.click();
+		await expect.poll(() => Boolean(release)).toBe(true);
+		const other = page.getByRole('radio').first();
+		await other.focus();
+		await page.keyboard.press('Space');
+		await expect(other).toBeChecked();
+		await expect(start).toHaveAttribute('data-state', 'idle');
+		const ended = page.waitForEvent(fails ? 'requestfailed' : 'requestfinished', (request) => request.url().endsWith('/map/link'));
+		release(fails);
+		await ended;
+		await page.waitForTimeout(300);
+		await expect(page.getByRole('region', { name: /^Room: / })).toHaveCount(0);
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		await start.click();
+		await expect(page.getByRole('region', { name: `Room: ${recursion.map.rooms.at(-1).title}` })).toBeVisible();
+	});
+}
+
 test('the keyboard can see it is on "Start here"', async (t) => {
 	const { page } = await openApp(t);
 	await openTopic(page, /How can a function solve a problem/);
