@@ -208,6 +208,53 @@ for (const [what, before, after, sent, back] of [
 	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.name])).toEqual([sent]);
 });
 
+test('a message never leaves without a file still being read, not even from the keyboard', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await signedInAs(page, { userId });
+	await page.locator('#message').fill('Read this');
+	let read;
+	const slow = new Promise((resolve) => { read = resolve; });
+	// The PDF reader itself comes late, and then can't open the file.
+	await page.route('**/assets/*pdf*', async (route) => { await slow; await route.continue(); });
+	await page.locator('.tray input[type=file]').setInputFiles({ name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf') });
+	await page.locator('.tray-chip').getByText('Reading broken.pdf').waitFor();
+	let answer;
+	const known = new Promise((resolve) => { answer = resolve; });
+	await page.route('**/api/session', async (route) => { await known; await route.fallback(); });
+	await page.locator('#message').press('Control+Enter');
+	read();
+	await expect(page.locator('.tray-chip')).toHaveCount(0);
+	answer();
+	await page.waitForTimeout(500);
+	assert.equal(posts.length, 0);
+});
+
+test('words edited while Send again waits to know who is here are not sent as they were', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await signedInAs(page, { userId });
+	let refuse = true;
+	await page.route('**/api/agents/**', (route) => route.request().method() === 'POST' && refuse
+		? route.fulfill({ status: 503, json: { error: { type: 'due_lookup_failed', message: 'Please try again.' } } }) : route.fallback());
+	await page.locator('#message').fill('Why 42?');
+	await send(page).click();
+	await page.getByText('Please try again.').waitFor();
+	refuse = false;
+	let answer;
+	const known = new Promise((resolve) => { answer = resolve; });
+	await page.route('**/api/session', async (route) => { await known; await route.fallback(); });
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await page.getByRole('button', { name: /again/i }).click();
+	await page.locator('#message').fill('Why 43?');
+	answer();
+	await page.waitForTimeout(500);
+	assert.equal(posts.length, 0);
+	await page.getByRole('button', { name: /again/i }).click();
+	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.name])).toEqual([['Why 43?', 'Your words']]);
+});
+
 test('a page refused because another tab began the chat goes back to its field, and Send again sends the words alone', async (t) => {
 	const { page, posts } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();

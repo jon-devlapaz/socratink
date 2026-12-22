@@ -241,12 +241,12 @@ export function mountChatSurface(options: Readonly<{
 				return <AuthGateCard providers={providers} reason={reason} />;
 			}
 		}
-		return <RequestStateTurn state={state} onAction={() => {
+		return <RequestStateTurn state={state} onAction={async () => {
 			if (state.kind === 'recovery') {
-				void reconnect();
+				await reconnect();
 			} else {
 				const text = state.outcome === 'not-admitted' ? input.value.trim() || state.text : state.text;
-				void sendMessage(text, { kind: 'retry', attempt: state });
+				await sendMessage(text, { kind: 'retry', attempt: state });
 			}
 		}} />;
 	}
@@ -451,11 +451,14 @@ export function mountChatSurface(options: Readonly<{
 	async function sendMessage(text: string, source: SendSource) {
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		// All that decides what this press carries, read here and again once every wait below is over.
+		const typed = source.kind === 'composer' || retryOf?.outcome === 'not-admitted';
 		const carries = () => {
 			const withPage = (source.kind === 'composer' || Boolean(retryOf)) && (onHome() || tray.sendingTo(conversation.id));
-			return { withPage, pageId: withPage ? tray.page()?.id : undefined, words: source.kind === 'composer' ? input.value.trim() : text };
+			return { withPage, pageId: withPage ? tray.page()?.id : undefined, words: typed ? input.value.trim() : text };
 		};
 		const pressed = carries();
+		// A file still being read can't go yet, and the message doesn't go without it. Send is off then; the keyboard and Send again end here.
+		if (pressed.withPage && tray.read().reading) return;
 		// Until the tutor has replied once, a message answers the opening question: never send it while that question
 		// is still being read, as after the server refused an answer to a question that had changed.
 		if (!turns.some((turn) => turn.role !== 'You')) {
@@ -482,7 +485,7 @@ export function mountChatSurface(options: Readonly<{
 		quietToolIds.clear();
 		liveTextShown = false;
 		sound.beginReply();
-		const submittedDraft = (source.kind === 'composer' || retryOf?.outcome === 'not-admitted') && input.value.trim() === text
+		const submittedDraft = typed && input.value.trim() === text
 			? input.value : undefined;
 		const previous = turns.at(-1);
 		const replacesAttempt = retryOf && previous?.role === 'You' && previous.text === retryOf.text;

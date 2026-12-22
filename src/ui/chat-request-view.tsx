@@ -46,7 +46,7 @@ const outcomeLabel = {
 	failed: 'Socratink could not reply',
 } satisfies Record<Extract<ActionState, { kind: 'terminal' }>['outcome'], string>;
 
-export function RequestStateTurn({ state, onAction }: { state: ActionState; onAction: () => void }) {
+export function RequestStateTurn({ state, onAction }: { state: ActionState; onAction: () => Promise<void> }) {
 	const [attempt, setAttempt] = useState<ActionState>();
 	const outcome = state.kind === 'terminal' ? state.outcome : 'recovery';
 	return (
@@ -55,7 +55,8 @@ export function RequestStateTurn({ state, onAction }: { state: ActionState; onAc
 			<p>{state.detail}</p>
 			<div className="request-actions">
 				<Button type="button" variant="outline" className="request-action" disabled={attempt === state}
-					onClick={() => { setAttempt(state); onAction(); }}>
+					// A press that came to nothing, as when the words changed while it waited, leaves the key ready for the next.
+					onClick={() => { setAttempt(state); void onAction().finally(() => setAttempt((latest) => latest === state ? undefined : latest)); }}>
 					{state.kind === 'terminal' ? 'Send again' : 'Reconnect'}
 				</Button>
 			</div>
