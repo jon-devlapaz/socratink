@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { pageGoals } from './client/page-goals.ts';
 import { checkTrayOwner } from './client/tray-owner.ts';
@@ -88,10 +88,13 @@ export function Tray() {
 	const [error, setError] = useState('');
 	/** A file is held over the page: the well says it can be let go. */
 	const [over, setOver] = useState(false);
+	/** A file has just been read and the sheet is on its way out: it leaves at the height it had. */
+	const [leaving, setLeaving] = useState(false);
 
 	/** The title takes focus, not Done: Safari draws a ring on a key it focuses itself, even after a tap. */
 	const open = () => {
 		if (dialog.current?.open || !tray.read().ready) return;
+		setLeaving(false);
 		dialog.current?.showModal();
 		title.current?.focus({ preventScroll: true });
 	};
@@ -113,6 +116,7 @@ export function Tray() {
 		const { thing, covered } = tray.read();
 		if (!thing || covered || isPartial(thing) || !dialog.current?.open) return;
 		tapped.current = false;
+		setLeaving(thing.kind === 'file');
 		close();
 		document.getElementById('message')?.focus();
 	}
@@ -169,13 +173,20 @@ export function Tray() {
 		setError('');
 		tray.takeOut();
 		if (thing?.kind === 'words') write();
-		else { setWriting(false); requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>('.tray-actions button')?.focus()); }
+		else { setWriting(false); requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>('.tray-lines button')?.focus()); }
 	};
 
+	const holds = thing || reading || hidden ? 'Your pages' : undefined;
+	const pasting = writing && !thing;
+	/** Nothing to look at yet: the sheet is the lip and two lines, no taller. */
+	const short = !covered && !pasting && !over && (!thing || leaving);
+	useGrow(dialog, `${short} ${pasting} ${Boolean(thing)}`);
 	return (
 		<>
-			<TrayLip holds={thing || reading || hidden ? 'Your pages' : undefined} ready={ready} dialog={dialog} onOpen={open} />
-			<dialog ref={dialog} className="tray" aria-labelledby="tray-title" aria-describedby="tray-note" data-over={over ? '' : undefined}
+			<TrayLip holds={holds} ready={ready} dialog={dialog} onOpen={open} />
+			<div className="tray-shade" aria-hidden="true" />
+			<dialog ref={dialog} className="tray" aria-labelledby="tray-title" aria-describedby="tray-note" data-over={over ? '' : undefined} data-short={short ? '' : undefined}
+				onTransitionEnd={(event) => { if (event.target === event.currentTarget && !event.currentTarget.open) setLeaving(false); }}
 				onPointerDownCapture={() => { tapped.current = true; }} onKeyDownCapture={() => { tapped.current = false; }}
 				onClose={() => {
 					setError('');
@@ -186,7 +197,8 @@ export function Tray() {
 				}}
 				onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
 				<div className="tray-body">
-					<div className="tray-head" {...usePullDown(dialog, close)}>
+					<div className="tray-head" {...usePullDown(dialog, close, short)}>
+						{(!holds || short) && <span className="tray-head-lip" aria-hidden="true">Add pages</span>}
 						<h2 id="tray-title" ref={title} tabIndex={-1}>Your pages</h2>
 						<button type="button" className="tray-key" onClick={close}>Done</button>
 					</div>
@@ -197,7 +209,21 @@ export function Tray() {
 							</div>
 							{covered === 'failed' && <div className="tray-actions"><button type="button" className="tray-key" onClick={() => void checkTrayOwner()}>Try again</button></div>}
 						</>
-					) : writing && !thing ? (
+					) : short ? (
+						<div className="tray-lines">
+							{reading || thing ? (
+								<>
+									<p role="status">{reading ? `Reading ${reading}` : titled(nameOf(thing!))}</p>
+									<button type="button" onClick={takeOut}>Take it out</button>
+								</>
+							) : (
+								<>
+									<button type="button" onClick={() => picker.current?.click()}>Choose a file</button>
+									<button type="button" onClick={write}>Paste words</button>
+								</>
+							)}
+						</div>
+					) : pasting ? (
 						<>
 							<textarea autoFocus className="tray-words" aria-label="The words you’re studying" placeholder="Paste a page or a section here"
 								value={draft} onChange={(event) => tray.write(event.target.value)} />
@@ -212,22 +238,15 @@ export function Tray() {
 					) : (
 						<>
 							<div className="tray-well">
-								{thing ? <Sheet thing={thing} /> : <p role={reading ? 'status' : undefined}>{reading ? `Reading ${reading}` : over ? 'Let go to lay it here.' : 'A chapter, an article, your notes.'}</p>}
+								{thing ? <Sheet thing={thing} /> : <p>Let go to lay it here.</p>}
 							</div>
 							{thing && isPartial(thing) && <Part thing={thing} onStart={(from) => { if (thing.kind === 'file') void put(thing.file, from); }} />}
-							<div className="tray-actions">
-								{thing || reading ? <button type="button" className="tray-key" onClick={takeOut}>Take it out</button> : (
-									<>
-										<button type="button" className="discovery-primary" onClick={() => picker.current?.click()}>Choose a file</button>
-										<button type="button" className="tray-key" onClick={write}>Paste words</button>
-									</>
-								)}
-							</div>
+							{thing && <div className="tray-actions"><button type="button" className="tray-key" onClick={takeOut}>Take it out</button></div>}
 						</>
 					)}
 					<p className="tray-error" role="alert">{error}</p>
 					<p className="tray-note" id="tray-note">
-						When you add a page, its text goes to the tutor’s model to suggest goals. When you send a message, the page joins that chat.
+						A page’s text goes to the tutor’s model to suggest goals. It joins the chat when you send.
 						{thing?.kind === 'file' && ' Opening a library topic takes the file out.'}
 						{unkept && ' This browser couldn’t keep these words. Opening a library topic takes them out.'}
 					</p>
@@ -282,32 +301,93 @@ function TrayLip({ holds, ready, dialog, onOpen }: { holds?: string; ready?: boo
 	);
 }
 
+/** What lies in the open sheet has changed, and its height with it: its top edge slides to the new height, not jumps. */
+function useGrow(dialog: { current: HTMLDialogElement | null }, view: string) {
+	const height = useRef(0);
+	useLayoutEffect(() => {
+		const sheet = dialog.current;
+		if (!sheet) return;
+		const by = sheet.offsetHeight - height.current;
+		if (sheet.open && height.current && by && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			// Added to the sheet's own place, so a press that shuts it meanwhile still slides it from where it is.
+			sheet.animate({ transform: [`translateY(${by}px)`, 'translateY(0)'] }, { id: 'grow', duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', composite: 'add' });
+		}
+	}, [dialog, view]);
+	useLayoutEffect(() => { height.current = dialog.current?.offsetHeight ?? 0; });
+}
+
+/** How far below fully open the tray stands right now, part-way through a slide too, so a finger can catch it there. */
+function catchIt(sheet: HTMLElement) {
+	const below = new DOMMatrixReadOnly(getComputedStyle(sheet).transform).m42;
+	for (const each of sheet.getAnimations()) if (each.id === 'grow') each.cancel();
+	return below;
+}
+
+/** Puts the tray where the finger has it, with a little give past fully open, and dims the desk by as much as it is up. The
+ * lip's words give way to the tray's own over the first of the pull. */
+function carry(sheet: HTMLElement, down: number) {
+	sheet.dataset.dragging = '';
+	sheet.style.transform = `translateY(${down < 0 ? down * 0.12 : down}px)`;
+	shadeOf(sheet)?.style.setProperty('opacity', String(1 - Math.min(Math.max(down / sheet.offsetHeight, 0), 1)));
+	sheet.style.setProperty('--risen', String(Math.min(Math.max((sheet.offsetHeight - 60 - down) / 110, 0), 1)));
+}
+
+/** The finger's hold goes, and the tray slides on from where it left it (tray.css). */
+function letGo(sheet: HTMLElement) {
+	sheet.getBoundingClientRect();
+	delete sheet.dataset.dragging;
+	sheet.style.transform = '';
+	sheet.style.removeProperty('--risen');
+	shadeOf(sheet)?.style.removeProperty('opacity');
+}
+
+/** From the moment a pull takes the lip, Home is behind the tray, as it is once the tray is open: no press, key or scroll
+ * reaches it, so nothing can be sent from under a sheet on its way up. Returns what gives it back. */
+function cover(sheet: HTMLElement) {
+	const shade = shadeOf(sheet);
+	const stop = (event: Event) => { event.preventDefault(); event.stopPropagation(); };
+	const kinds = ['keydown', 'beforeinput', 'wheel', 'touchmove'];
+	shade?.setAttribute('data-held', '');
+	for (const kind of kinds) window.addEventListener(kind, stop, { capture: true, passive: false });
+	return () => {
+		shade?.removeAttribute('data-held');
+		for (const kind of kinds) window.removeEventListener(kind, stop, { capture: true });
+	};
+}
+
+const shadeOf = (sheet: HTMLElement) => sheet.parentElement?.querySelector<HTMLElement>('.tray-shade');
+
 /** The lip is the top of the tray: a finger that pulls it brings the whole tray up with it. On release a pull past a quarter of
  * the tray, or a quick flick up, opens it from where the finger left it, and a short one lets it sink back (tray.css). */
 function usePullUp(dialog: { current: HTMLDialogElement | null }, open: () => void) {
-	const drag = useRef<{ id: number; y: number; lastY: number; lastT: number; speed: number; moved: boolean }>(undefined);
+	const drag = useRef<{ id: number; y: number; lastY: number; lastT: number; speed: number; moved: boolean; from: number }>(undefined);
+	/** Where the tray stands when it is shut. */
+	const shut = useRef(0);
 	/** The click that ends a pull is not a tap. */
 	const pulled = useRef(false);
+	const uncover = useRef<() => void>(undefined);
+	useEffect(() => () => uncover.current?.(), []);
 	const release = (event: PointerEvent, decide: boolean) => {
 		const now = drag.current;
 		const sheet = dialog.current;
 		if (!now || now.id !== event.pointerId || !sheet) return;
 		drag.current = undefined;
 		if (!now.moved) return;
-		pulled.current = true;
+		uncover.current?.();
+		pulled.current = decide;
 		const speed = event.timeStamp - now.lastT > 80 ? 0 : now.speed;
-		if (decide && (now.y - event.clientY > sheet.offsetHeight / 4 || speed < -0.4)) open();
-		// Laid out before the finger's hold goes, so it slides on from there.
-		sheet.getBoundingClientRect();
-		delete sheet.dataset.dragging;
-		sheet.style.transform = '';
+		if (decide && onHome() && (now.y - event.clientY > sheet.offsetHeight / 4 || speed < -0.4)) open();
+		letGo(sheet);
 	};
 	return {
-		onClick() { if (!pulled.current) open(); pulled.current = false; },
+		onClick(event: MouseEvent) { if (!pulled.current || event.detail === 0) open(); pulled.current = false; },
 		onPointerDown(event: PointerEvent<HTMLElement>) {
 			pulled.current = false;
 			if (drag.current || event.button !== 0) return;
-			drag.current = { id: event.pointerId, y: event.clientY, lastY: event.clientY, lastT: event.timeStamp, speed: 0, moved: false };
+			drag.current = { id: event.pointerId, y: event.clientY, lastY: event.clientY, lastT: event.timeStamp, speed: 0, moved: false, from: 0 };
+			// With a page in, only the lower part of the key is paper.
+			const key = event.currentTarget;
+			if (dialog.current) shut.current = dialog.current.offsetHeight - key.offsetHeight + parseFloat(getComputedStyle(key, '::after').top);
 			event.currentTarget.setPointerCapture(event.pointerId);
 		},
 		onPointerMove(event: PointerEvent<HTMLElement>) {
@@ -316,44 +396,50 @@ function usePullUp(dialog: { current: HTMLDialogElement | null }, open: () => vo
 			if (!now || now.id !== event.pointerId || !sheet) return;
 			const up = now.y - event.clientY;
 			if (!now.moved && Math.abs(up) < 6) return;
-			now.moved = true;
+			if (!now.moved) {
+				now.from = catchIt(sheet);
+				now.moved = true;
+				uncover.current = cover(sheet);
+			}
 			const dt = event.timeStamp - now.lastT;
 			if (dt > 0) now.speed = (event.clientY - now.lastY) / dt;
 			now.lastY = event.clientY;
 			now.lastT = event.timeStamp;
 			// Reduce Motion: the pull is measured, and the tray fades in on release.
 			if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-			sheet.dataset.dragging = '';
-			// With a page in, only the lower part of the key is paper.
-			const shut = sheet.offsetHeight - event.currentTarget.offsetHeight + parseFloat(getComputedStyle(event.currentTarget, '::after').top);
-			const left = Math.min(shut - up, shut);
-			sheet.style.transform = `translateY(${left < 0 ? left * 0.12 : left}px)`;
+			carry(sheet, Math.min(now.from - up, shut.current));
 		},
 		onPointerUp(event: PointerEvent<HTMLElement>) { release(event, true); },
 		onPointerCancel(event: PointerEvent<HTMLElement>) { release(event, false); },
+		onLostPointerCapture(event: PointerEvent<HTMLElement>) { release(event, false); },
 	};
 }
 
 /** The head carries the tray: while a finger holds it the tray is the finger, with a little give past fully open. On
- * release a long pull or a quick flick shuts it, from where the finger left it (tray.css finishes the slide). */
-function usePullDown(dialog: { current: HTMLDialogElement | null }, close: () => void) {
-	const drag = useRef<{ id: number; y: number; lastY: number; lastT: number; speed: number; moved: boolean }>(undefined);
+ * release a long pull or a quick flick shuts it, from where the finger left it (tray.css finishes the slide). On the short
+ * sheet the head is the lip, so a tap shuts it as a tap opened it. */
+function usePullDown(dialog: { current: HTMLDialogElement | null }, close: () => void, tapShuts: boolean) {
+	/** The click that ends a pull is not a tap. */
+	const pulled = useRef(false);
+	const drag = useRef<{ id: number; y: number; lastY: number; lastT: number; speed: number; moved: boolean; from: number }>(undefined);
 	const release = (event: PointerEvent, decide: boolean) => {
 		const now = drag.current;
 		const sheet = dialog.current;
 		if (!now || now.id !== event.pointerId || !sheet) return;
 		drag.current = undefined;
-		delete sheet.dataset.dragging;
-		sheet.style.transform = '';
-		if (!decide || !now.moved) return;
+		if (!now.moved) return;
+		pulled.current = true;
 		// A finger that rested before lifting carries no flick.
 		const speed = event.timeStamp - now.lastT > 80 ? 0 : now.speed;
-		if (event.clientY - now.y > sheet.offsetHeight / 3 || speed > 0.4) close();
+		if (decide && (event.clientY - now.y > sheet.offsetHeight / 3 || speed > 0.4)) close();
+		letGo(sheet);
 	};
 	return {
+		onClick() { if (tapShuts && !pulled.current) close(); },
 		onPointerDown(event: PointerEvent<HTMLElement>) {
+			pulled.current = false;
 			if (drag.current || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return;
-			drag.current = { id: event.pointerId, y: event.clientY, lastY: event.clientY, lastT: event.timeStamp, speed: 0, moved: false };
+			drag.current = { id: event.pointerId, y: event.clientY, lastY: event.clientY, lastT: event.timeStamp, speed: 0, moved: false, from: 0 };
 			event.currentTarget.setPointerCapture(event.pointerId);
 		},
 		onPointerMove(event: PointerEvent<HTMLElement>) {
@@ -362,16 +448,19 @@ function usePullDown(dialog: { current: HTMLDialogElement | null }, close: () =>
 			if (!now || now.id !== event.pointerId || !sheet) return;
 			const dy = event.clientY - now.y;
 			if (!now.moved && Math.abs(dy) < 6) return;
-			now.moved = true;
-			sheet.dataset.dragging = '';
+			if (!now.moved) {
+				now.from = catchIt(sheet);
+				now.moved = true;
+			}
 			const dt = event.timeStamp - now.lastT;
 			if (dt > 0) now.speed = (event.clientY - now.lastY) / dt;
 			now.lastY = event.clientY;
 			now.lastT = event.timeStamp;
 			// Reduce Motion: the pull is measured and the tray stays where it is.
-			if (!matchMedia('(prefers-reduced-motion: reduce)').matches) sheet.style.transform = `translateY(${dy < 0 ? dy * 0.12 : dy}px)`;
+			if (!matchMedia('(prefers-reduced-motion: reduce)').matches) carry(sheet, now.from + dy);
 		},
 		onPointerUp(event: PointerEvent<HTMLElement>) { release(event, true); },
 		onPointerCancel(event: PointerEvent<HTMLElement>) { release(event, false); },
+		onLostPointerCapture(event: PointerEvent<HTMLElement>) { release(event, false); },
 	};
 }

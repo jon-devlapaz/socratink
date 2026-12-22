@@ -130,7 +130,10 @@ It holds one thing at a time, and a second never replaces the first. A page that
 turns the writing field into a file folder (Jon, 2026-12-22): the field is its manila front, a deeper manila back stands up behind it (at night the card keeps its manila and the field is dark paper),
 and the page's name is on the back's cut tab. Nothing else on Home names it: the + steps away while a page is
 in, and the bevel keeps only its grab bar. The tab or the bevel opens the tray, where the page can be taken out. The
-bevel is the top of the tray, in the same paper: a pull brings the tray up with the finger. The folder takes the place of the line under the heading, so
+bevel is the top of the tray, in the same paper: a pull brings the tray up with the finger, its words in the same place, and
+the desk dims by as much as the tray is up. A finger can catch it part-way, and nothing behind it answers until it is let go.
+Empty, the tray is only as tall as what it asks: Add pages, two ruled lines to press and where the words go. The words Add
+pages shut it as they opened it. It slides to its new height when more comes in. The folder takes the place of the line under the heading, so
 the field never moves. No label or icon explains it. Until goals come, the field asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
 pages the tutor gets and how many had little or no text, and a long PDF can start at another page. The rest of a long paste stays
 in the tray. A photo, a scan or another kind of file is refused in plain

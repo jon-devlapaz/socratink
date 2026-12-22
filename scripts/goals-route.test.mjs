@@ -85,6 +85,25 @@ test('one learner cannot have page after page read without end', async () => {
 	assert.equal((await post({ page }, goalsConversation('another-learner'))).status, 200);
 });
 
+test('the sixty shared reads are the last hour’s, so none are doubled across the turn of an hour', async (t) => {
+	t.mock.timers.enable({ apis: ['Date'], now: 0 });
+	const { post } = open(async () => '{"none":true}');
+	let guest = 0;
+	const read = async (times) => {
+		let ok = 0;
+		for (let sent = 0; sent < times; sent += 1) ok += (await post({ page }, goalsConversation(`guest-${guest += 1}`))).status === 200 ? 1 : 0;
+		return ok;
+	};
+	const minute = 60_000;
+	assert.equal(await read(1), 1);
+	t.mock.timers.tick(59 * minute);
+	assert.equal(await read(61), 59);
+	t.mock.timers.tick(minute);
+	assert.equal(await read(60), 1);
+	t.mock.timers.tick(59 * minute);
+	assert.equal(await read(61), 59);
+});
+
 test('learners share sixty reads an hour, so new guests cannot keep the model reading', async () => {
 	const { asked, post } = open(async () => '{"none":true}');
 	const statuses = [];

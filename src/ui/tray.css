@@ -19,11 +19,12 @@
 
 .tray-lip button {
 	position: relative;
-	display: block;
+	display: grid;
+	align-content: start;
 	width: 100%;
 	isolation: isolate;
 	height: calc(48px + env(safe-area-inset-bottom, 0px));
-	padding: 0.875rem 1.5rem env(safe-area-inset-bottom, 0px);
+	padding: 1.25rem 1.5rem 0;
 	border: 0;
 	background: none;
 	color: var(--muted);
@@ -66,6 +67,10 @@
 	opacity: 0.7;
 	translate: -50% 0;
 	transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+
+.tray-head::before {
+	top: calc(0.5rem - 1px);
 }
 
 .tray-lip button > span {
@@ -361,9 +366,9 @@
 	z-index: -1;
 	display: block;
 	width: 100%;
-	height: 64px;
-	/* 20px of it lie behind the field. The other 44 are a finger's, and take no room. */
-	margin: -20px 0 -44px;
+	height: 65px;
+	/* 20px of it lie behind the field. The other 45 are a finger's, whatever the rounding, and take no room. */
+	margin: -20px 0 -45px;
 	padding: 0;
 	border: 0;
 	background: none;
@@ -456,10 +461,12 @@
 	/* On Begin the tray sinks only until its top is the lip, so the two are one sheet. */
 	--tray-shut: translateY(100%);
 	transform: var(--tray-shut);
-	transition:
-		transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
-		display 200ms allow-discrete,
-		overlay 200ms allow-discrete;
+	/* Shut, it is hidden and not gone: Safari would drop it before it had slid away. A press on the page goes through it. */
+	z-index: 31;
+	display: block;
+	visibility: hidden;
+	pointer-events: none;
+	transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1), visibility 200ms;
 }
 
 .conversation-empty.discovery-begin .tray {
@@ -472,37 +479,44 @@
 
 .tray[open] {
 	transform: none;
-	transition-duration: 300ms;
-}
-
-@starting-style {
-	.tray[open] {
-		transform: var(--tray-shut);
-	}
+	visibility: visible;
+	pointer-events: auto;
+	transition-duration: 300ms, 0s;
 }
 
 /* While a finger holds the lip or the head, the tray is the finger. */
 .tray[data-dragging] {
-	z-index: 7;
-	display: block;
+	visibility: visible;
 	transition: none;
 }
 
-.tray::backdrop {
+/* The desk dims as the tray comes up, by as much as it is up (tray.tsx, `carry`). */
+.tray-shade {
+	position: fixed;
+	inset: 0;
+	z-index: 30;
 	background: color-mix(in srgb, #100f0f 34%, transparent);
 	opacity: 0;
-	transition: opacity 200ms var(--ease-out), display 200ms allow-discrete, overlay 200ms allow-discrete;
+	pointer-events: none;
+	transition: opacity 200ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.tray[open]::backdrop {
+.tray-shade:has(~ .tray[open]) {
 	opacity: 1;
 	transition-duration: 300ms;
 }
 
-@starting-style {
-	.tray[open]::backdrop {
-		opacity: 0;
-	}
+.tray-shade:has(~ .tray[data-dragging]) {
+	transition: none;
+}
+
+/* The lip has the finger's pointer already, so the pull itself goes on. */
+.tray-shade[data-held] {
+	pointer-events: auto;
+}
+
+.tray::backdrop {
+	background: transparent;
 }
 
 .tray-body {
@@ -524,7 +538,7 @@
 .tray::after {
 	position: absolute;
 	inset: 100% 0 auto;
-	height: 8rem;
+	height: 24rem;
 	background: var(--card-face);
 	content: '';
 }
@@ -553,13 +567,116 @@
 	-webkit-user-select: none;
 }
 
-/* Its words go as it sinks to the lip, which has its own. */
+/* Shut, its head says what the lip says, in the same place; as it rises those words give way to the tray's own. */
 .tray-head > * {
-	transition: opacity 160ms var(--ease-out);
+	opacity: 1;
+	transition: opacity 180ms var(--ease-out);
 }
 
-.tray:not([open], [data-dragging]) .tray-head > * {
+.tray-head > .tray-head-lip,
+.tray:not([open]) .tray-head > :not(.tray-head-lip) {
 	opacity: 0;
+}
+
+.tray:not([open]) .tray-head > .tray-head-lip {
+	opacity: 1;
+}
+
+.tray[data-dragging] .tray-head > :not(.tray-head-lip) {
+	opacity: var(--risen);
+	transition: none;
+}
+
+.tray[data-dragging] .tray-head > .tray-head-lip {
+	opacity: calc(1 - 2 * var(--risen));
+	transition: none;
+}
+
+.tray-head-lip {
+	display: none;
+	position: absolute;
+	/* Under the sheet's own edge line, these stand just where the lip's do. */
+	inset: calc(1.25rem - 1px) 0 auto;
+	letter-spacing: normal;
+	color: var(--muted);
+	font-size: calc(0.875rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
+	text-align: center;
+	pointer-events: none;
+}
+
+.conversation-empty.discovery-begin .tray-head-lip {
+	display: block;
+}
+
+/* With nothing in it the sheet is the lip and two ruled lines (Jon's pick, 2026-12-22): the lip's words stay as its heading,
+   a tap on them shuts it, and Done waits unseen for a keyboard. */
+.tray[data-short] .tray-head {
+	height: 3rem;
+	padding: 0;
+}
+
+.tray[data-short] .tray-head > :not(.tray-head-lip),
+.tray[data-short][data-dragging] .tray-head > :not(.tray-head-lip) {
+	opacity: 0;
+}
+
+.tray[data-short] .tray-head > .tray-head-lip,
+.tray[data-short][data-dragging] .tray-head > .tray-head-lip {
+	display: block;
+	opacity: 1;
+}
+
+.tray[data-short][open] .tray-head > .tray-head-lip {
+	color: var(--ink);
+}
+
+.tray[data-short] .tray-head > button:focus-visible {
+	opacity: 1;
+}
+
+.tray-lines {
+	border-block: 1px solid var(--rule);
+}
+
+.tray-lines > * {
+	display: block;
+	width: 100%;
+	height: 3.5rem;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	color: var(--ink);
+	background: none;
+	font: 400 calc(1.1875rem * var(--type-scale, 1)) / 3.5rem var(--font-serif);
+	text-align: start;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tray-lines > * + * {
+	border-top: 1px solid var(--rule);
+}
+
+.tray-lines > p {
+	color: var(--muted);
+}
+
+.tray-lines > button {
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: color 150ms var(--ease-out);
+}
+
+.tray-lines > button:active {
+	color: var(--muted);
+}
+
+.tray-lines > button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -3px;
 }
 
 /* The well: a step lower than the tray around it, in the light and in the dark. */
@@ -660,9 +777,10 @@
 	color: var(--quiet);
 }
 
+/* As in the writing field on Begin: an ink line, since a tap puts the caret there too. */
 .tray-words:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -1px;
+	border-color: color-mix(in srgb, var(--ink) 62%, transparent);
+	outline: none;
 }
 
 .tray-part {
@@ -772,7 +890,7 @@
 	.tray[open] {
 		transform: none;
 		opacity: 0;
-		transition-property: opacity, display, overlay;
+		transition-property: opacity, visibility;
 	}
 
 	.tray[open] {
@@ -780,11 +898,6 @@
 	}
 
 	@starting-style {
-		.tray[open] {
-			opacity: 0;
-			transform: none;
-		}
-
 		.tray-sheet {
 			opacity: 0;
 			transform: rotate(-1.25deg);
