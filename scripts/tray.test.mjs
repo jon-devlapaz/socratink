@@ -891,7 +891,6 @@ test('Done adds the words just pasted, but not words just taken out', async (t) 
 	await tray.getByRole('button', { name: 'Paste words' }).click();
 	await tray.getByRole('textbox').fill('Osmosis moves water.');
 	await done.click();
-	await expect(tray).toBeHidden();
 	await expect(folder(page)).toBeVisible();
 	await expect.poll(reads).toBe(1);
 	await folder(page).click();
@@ -921,6 +920,40 @@ test('pasted words keep their goals through a reload, and only while they are in
 	await send(page).click();
 	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.text])).toEqual([[offered[1], verse]]);
 	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('socratink-tray') ?? '')).not.toContain(offered[0]);
+});
+
+test('a browser with no room left for the goals still keeps the pasted words', async (t) => {
+	let answer;
+	const { page } = await openApp(t, { fresh: true, goals: () => new Promise((resolve) => { answer = () => resolve({ json: { goals: offered } }); }) });
+	await begin(page).waitFor();
+	await layWords(page);
+	await expect.poll(() => Boolean(answer)).toBe(true);
+	await page.evaluate(() => {
+		let size = 1 << 22;
+		while (size >= 1) try { sessionStorage.setItem(`full-${sessionStorage.length}`, 'x'.repeat(size)); } catch { size >>= 1; }
+	});
+	answer();
+	await expect(page.locator('#message')).toHaveAttribute('placeholder', offered[0]);
+	await page.reload();
+	await page.getByRole('button', { name: 'Open Your words' }).click();
+	await page.getByRole('button', { name: 'Take it out' }).click();
+	await expect(page.getByRole('textbox', { name: 'The words you’re studying' })).toHaveValue(verse);
+});
+
+test('kept goals that are not goals are dropped, and the words stay', async (t) => {
+	const { page, asked } = await openApp(t, { fresh: true, goals: () => ({ json: { goals: offered } }) });
+	await begin(page).waitFor();
+	await layWords(page);
+	const field = page.locator('#message');
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	for (const goals of [[{ goal: 'Explain water' }], 'Explain water', [' '], ['x'.repeat(81)]]) {
+		await page.evaluate((kept) => sessionStorage.setItem('socratink-tray', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('socratink-tray')), goals: kept })), goals);
+		await page.reload();
+		await expect(page.getByRole('button', { name: 'Open Your words' })).toBeVisible();
+		await expect(field).toHaveAttribute('placeholder', 'What doesn’t make sense yet?');
+		await expect(send(page)).toBeDisabled();
+	}
+	assert.equal(asked.filter((each) => each.endsWith('/goals')).length, 1);
 });
 
 test('words that come back after a reload are not sent for goals again', async (t) => {

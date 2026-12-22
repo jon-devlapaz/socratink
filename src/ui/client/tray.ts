@@ -1,5 +1,5 @@
 import { maxPageNameLength } from '../../config/chat-message.ts';
-import type { LearnerPage } from '../../config/chat-wire.ts';
+import { maxGoalLength, maxGoals, type LearnerPage } from '../../config/chat-wire.ts';
 import { appConfig } from '../../config/app.config.ts';
 import { readBrowserStorage } from './browser-storage.ts';
 import { openTrayDraft } from './chat-draft.ts';
@@ -31,13 +31,16 @@ function change(next: TrayState) {
 	for (const listener of listeners) listener();
 }
 
+/** A kept goal can be sent as the learner's message, so one that is not a goal takes them all away; the words stay. */
+const goalsIn = (kept: unknown) => Array.isArray(kept) && kept.length <= maxGoals && kept.every((goal) => typeof goal === 'string' && goal.trim() && goal.length <= maxGoalLength) ? kept as string[] : undefined;
+
 function keptFor(ids: readonly string[], stored: string | undefined): TrayState {
 	try {
 		const { owner, id = randomId(), words, goals, draft, sendingTo } = JSON.parse(stored ?? '') as Kept;
 		if (!ids.includes(owner)) return { draft: '' };
 		// Sent to another conversation, and never known to have arrived: they go back to their field, not beside a new message.
 		if (words && sendingTo && sendingTo !== readBrowserStorage(appConfig.chatConversationStorageKey).value) return { draft: words };
-		return { sendingTo, ...(words ? { thing: { id, kind: 'words', text: words, goals } } : {}), draft };
+		return { sendingTo, ...(words ? { thing: { id, kind: 'words', text: words, goals: goalsIn(goals) } } : {}), draft };
 	} catch {
 	}
 	return { draft: '' };
@@ -55,7 +58,9 @@ export const tray = {
 		keep = ({ thing, draft, sendingTo }) => {
 			const words = thing?.kind === 'words' ? thing.text : undefined;
 			const goals = thing?.kind === 'words' ? thing.goals : undefined;
-			const kept = save(words || draft ? JSON.stringify({ owner, id: thing?.id, words, goals, draft, sendingTo } satisfies Kept) : '');
+			const copy = (goals?: readonly string[]) => save(words || draft ? JSON.stringify({ owner, id: thing?.id, words, goals, draft, sendingTo } satisfies Kept) : '');
+			// Where there is no room for both, the goals go and the learner's words stay.
+			const kept = copy(goals) || (goals !== undefined && copy());
 			// An older copy must not come back in place of the words that did not fit.
 			if (!kept) save('');
 			return kept;
