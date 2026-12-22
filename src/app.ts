@@ -8,6 +8,7 @@ import { resolveDatabaseTarget } from './config/database.ts';
 import { appInference } from './inference/index.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { mountGauntletRoute } from './server/gauntlet-route.ts';
+import { mountGoalsRoute } from './server/goals-route.ts';
 import { mountRoomLabRoute } from './server/room-lab-route.ts';
 import { createRoomLabStore } from './server/room-lab-store.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
@@ -56,6 +57,8 @@ mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor
 // The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).
 mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)),
 	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
+// Goals from a page the learner adds on Home come from the model their tutor uses. No trace: the page is not kept until they send it.
+mountGoalsRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor))) }) });
 // The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
 // socratink_room_lab (room-lab-store.ts). Stand-in days, "start over" and guests are for previews, never production.
 mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, standIn, aliasesOf: (owner) => getAuthDb().findAliases(owner),

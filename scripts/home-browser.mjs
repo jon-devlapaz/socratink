@@ -15,9 +15,10 @@ export const recursion = curatedFor('recursion');
  * `late`: how long the page's script, the session, the library or the map list takes to arrive, as on a slow phone.
  * `fresh`: the browser holds no session yet, so the first read is refused and Home mints a guest.
  * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
+ * `goals`: what the server answers when a page is added; those requests are in `asked`, not in `posts`.
  * `asked` lists the requests in the order they left. */
 export async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
-	late = {}, fresh = false, guest = fresh, mapsFail = false, invite, path = '/', scriptFails = false, grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
+	late = {}, fresh = false, guest = fresh, mapsFail = false, invite, path = '/', scriptFails = false, goals = () => ({ json: { goals: [] } }), grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -58,6 +59,7 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 		const action = rest.join('/');
 		if (request.method() === 'POST') {
 			const body = request.postDataJSON();
+			if (action === 'goals') return route.fulfill(await goals(body, id));
 			posts.push({ id, action, body });
 			if (action === 'placement') return body.roomId ? route.fulfill(await grade(body)) : route.fulfill({ json: { saved: true } });
 			if (action === 'map/link') {

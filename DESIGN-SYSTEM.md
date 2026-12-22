@@ -122,26 +122,27 @@ library's cards show, the foot already holds the writing field's drawer, so the 
 drawers at its foot.
 
 The tutor reads what is in it with the learner's first message (Jon, 2026-12-22), and the chat shows its name over their
-words. Until they press Send it stays in the tab: words as an unsent draft does, and a file until a library topic opens
-([tray](src/ui/tray.tsx)). A message never leaves without the page beside it.
+words. Until they press Send it is read once, for goals, and kept only in the tab: words as an unsent draft is, and a file until a
+library topic opens ([tray](src/ui/tray.tsx)). A message never leaves without the page beside it.
 
 It holds one thing at a time, and a second never replaces the first. A page that can be read shuts the tray by itself and
-shows at the top of the writing field, with a way to take it out. The paper's edge stands up behind the bevel, and its words
-name it. The field then asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
+stands up from the writing field as a folio tab: the field is the sheet, the tab names it (Jon, 2026-12-22), and a cross takes it out. The paper's edge stands up behind the bevel, and its words
+name it. Until goals come, the field asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
 pages the tutor gets and how many had little or no text, and a long PDF can start at another page. The rest of a long paste stays
 in the tray. A photo, a scan or another kind of file is refused in plain
 words, with a way on.
 
-Not built yet: the field suggests questions the page answers, one at a time, in faded ink, as soon as the first is ready
-(Jon, 2026-12-21). Tab or "Another question" moves to the next, and a swipe does on a phone. Tab leaves the field after the
-last one, so nobody is caught in it. Send takes the question showing. Typing clears it, because the learner's own
-question always comes first.
+The field then offers goals the page can help the learner reach, one at a time, in faded ink (Jon, 2026-12-22): goals, not
+questions, because the page asks what they would like to understand. The page is read for them as soon as it is laid in
+([goals](src/ui/client/page-goals.ts)). Under the field, Edit puts the goal in it as the learner's words, and "Another goal",
+Tab or a swipe moves to the next. Tab leaves the field after the last one, so nobody is caught in it. Send takes the goal
+showing. Typing clears it, because the learner's own words always come first.
 
-The tray leads to questions, never to a summary. The learner guesses before they see the line that answers the question.
-A question whose line is not on the page, word for word, is not offered.
+A goal names something the learner will be able to do. It never sums up the page. A goal whose line is not on the page, word
+for word, is not offered.
 
 Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. If a file won't open, say so in
-the tray. Once questions are suggested, if no question can be found, say so under the writing field and keep the page.
+the tray. If no goal can be found, say so under the writing field and keep the page.
 
 ## Accessibility and motion
 

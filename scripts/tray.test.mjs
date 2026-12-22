@@ -38,14 +38,14 @@ async function drag(page, type, name = 'notes.txt', text = 'Osmosis') {
 	return page.evaluate(() => window.lastDragStopped);
 }
 
-test('a file goes in the tray, shows in the writing field, stays through another screen and comes out, and nothing is sent', async (t) => {
+test('a file goes in the tray, shows in the writing field, stays through another screen and comes out, and no message is sent', async (t) => {
 	const { page, posts, asked } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
 	const before = asked.length;
 	await page.locator('.tray-open').click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray).toBeVisible();
-	await expect(tray).toHaveAccessibleDescription('The tutor can use this all through the chat you start with it. Until you send, it’s only in this tab.');
+	await expect(tray).toHaveAccessibleDescription('Socratink reads this now to suggest goals. The tutor gets it when you send, and can use it all through that chat.');
 	const choosing = page.waitForEvent('filechooser');
 	await tray.getByRole('button', { name: 'Choose a file' }).click();
 	await (await choosing).setFiles(chapter);
@@ -65,7 +65,7 @@ test('a file goes in the tray, shows in the writing field, stays through another
 	await page.keyboard.press('Escape');
 	await expect(add(page)).toBeVisible();
 	assert.equal(posts.length, 0);
-	assert.deepEqual(asked.slice(before).filter((each) => !each.startsWith('GET')), []);
+	assert.deepEqual(asked.slice(before).filter((each) => !each.startsWith('GET')), [`POST /api/agents/chat/${encodeURIComponent(`${userId}:goals`)}/goals`]);
 });
 
 test('the page goes with the first message, its name shows in the chat, and the tray is empty after', async (t) => {
@@ -664,4 +664,131 @@ test('a file is described by its ending and size', () => {
 	assert.equal(describeFile({ name: 'notes.docx', size: 41_200 }), 'DOCX, 41 KB');
 	assert.equal(describeFile({ name: 'README', size: 12 }), '1 KB');
 	assert.equal(describeFile({ name: 'Chapter 5.pdf', size: 2_400_000 }), 'PDF, 2.4 MB');
+});
+
+const offered = ['Explain which way water moves', 'Know why a cell swells', 'Decide when salt water harms a cell'];
+const goalsShown = (page) => page.locator('#message').getAttribute('placeholder');
+/** Home with the chapter in the tray, and the goals it offers. */
+async function withGoals(t, options = {}) {
+	const app = await openApp(t, { fresh: true, goals: () => ({ json: { goals: offered } }), ...options });
+	await begin(app.page).waitFor();
+	await app.page.locator('.tray input[type=file]').setInputFiles(chapter);
+	return app;
+}
+
+// The page's goals in the writing field. Failure cases: the learner's own words covered or lost by a goal; a goal sent that
+// was not showing; the keyboard caught in the field; goals of a page taken out or swapped; a goal shown while the tray is covered.
+test('the page’s goals stand in the empty field one at a time, and Send takes the one showing with its page', async (t) => {
+	const read = [];
+	const { page, posts } = await withGoals(t, { goals: (body, id) => { read.push([id, body.page.text]); return { json: { goals: offered } }; } });
+	const field = page.locator('#message');
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	assert.deepEqual(read, [[`${userId}:goals`, 'Osmosis moves water.\n\nIt crosses a membrane.']]);
+	await page.getByRole('button', { name: 'Another goal' }).click();
+	await expect(field).toHaveAttribute('placeholder', offered[1]);
+	await expect(field).toHaveValue('');
+	await expect(page.locator('.tray-goals [role=status]')).toHaveText(`Goal 2 of 3: ${offered[1]}`);
+	await expect(send(page)).toBeEnabled();
+	await send(page).click();
+	await expect(page.locator('.turn.you')).toContainText(offered[1]);
+	assert.deepEqual(posts.map(({ body }) => [body.body, body.page?.name]), [[offered[1], 'Chapter 5.pdf']]);
+	await expect(page.locator('.tray-goals')).toBeHidden();
+});
+
+test('Tab turns the goals and leaves the field after the last one, and Shift Tab always leaves', async (t) => {
+	const { page } = await withGoals(t);
+	const field = page.locator('#message');
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	await field.focus();
+	await page.keyboard.press('Shift+Tab');
+	await expect(field).not.toBeFocused();
+	await field.focus();
+	for (const goal of offered.slice(1)) {
+		await page.keyboard.press('Tab');
+		await expect(field).toHaveAttribute('placeholder', goal);
+		await expect(field).toBeFocused();
+	}
+	await page.keyboard.press('Tab');
+	await expect(field).not.toBeFocused();
+	await field.focus();
+	await field.fill('Why salt?');
+	await page.keyboard.press('Tab');
+	await expect(field).not.toBeFocused();
+});
+
+test('Edit puts the goal in the field as the learner’s words, and their own words always come first', async (t) => {
+	const { page, posts } = await withGoals(t);
+	const field = page.locator('#message');
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(field).toBeFocused();
+	await expect(field).toHaveValue(offered[0]);
+	await page.keyboard.type(' in a plant');
+	await expect(page.getByRole('button', { name: 'Another goal' })).toBeHidden();
+	await field.fill('Why salt?');
+	await send(page).click();
+	await expect(page.locator('.turn.you')).toContainText('Why salt?');
+	assert.deepEqual(posts.map(({ body }) => body.body), ['Why salt?']);
+});
+
+test('goals that come late leave words being written alone', async (t) => {
+	let answer;
+	const { page } = await withGoals(t, { goals: () => new Promise((resolve) => { answer = resolve; }) });
+	const field = page.locator('#message');
+	await expect(page.getByText('Reading it for goals')).toBeVisible();
+	await expect(send(page)).toBeDisabled();
+	await field.fill('Why salt?');
+	answer({ json: { goals: offered } });
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	await expect(field).toHaveValue('Why salt?');
+});
+
+test('with no goals the field says so and works as before', async (t) => {
+	const { page } = await withGoals(t, { goals: () => ({ status: 500, json: {} }) });
+	await expect(page.getByText('No goals to suggest. Say it your own way.')).toBeVisible();
+	await expect(page.locator('#message')).toHaveAttribute('placeholder', 'What doesn’t make sense yet?');
+	await expect(send(page)).toBeDisabled();
+});
+
+test('goals of a page taken out never come back for the next one', async (t) => {
+	const answers = [];
+	const { page } = await withGoals(t, { goals: () => new Promise((resolve) => { answers.push(resolve); }) });
+	await expect(page.getByText('Reading it for goals')).toBeVisible();
+	await page.getByRole('button', { name: 'Take out Chapter 5.pdf' }).click();
+	await expect(page.locator('.tray-goals')).toHaveCount(0);
+	await layWords(page);
+	await expect.poll(() => answers.length).toBe(2);
+	answers[1]({ json: { goals: ['Explain why 42'] } });
+	await expect(page.locator('#message')).toHaveAttribute('placeholder', 'Explain why 42');
+	answers[0]({ json: { goals: offered } });
+	await page.waitForTimeout(100);
+	assert.equal(await goalsShown(page), 'Explain why 42');
+});
+
+test('a covered tray shows no goal of what is in it, and sends none', async (t) => {
+	const { page, posts } = await withGoals(t);
+	await expect(page.locator('#message')).toHaveAttribute('placeholder', offered[0]);
+	await page.route('**/api/session', (route) => route.fulfill({ status: 503, json: {} }));
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await expect(page.locator('#message')).not.toHaveAttribute('placeholder', offered[0]);
+	await expect(page.locator('.tray-goals')).toHaveCount(0);
+	await expect(send(page)).toBeDisabled();
+	assert.equal(posts.length, 0);
+});
+
+test('a swipe on the field turns the goals', async (t) => {
+	const { page } = await withGoals(t);
+	const field = page.locator('#message');
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	const swipe = (from, to) => field.evaluate((input, [from, to]) => {
+		for (const [type, x] of [['touchstart', from], ['touchend', to]]) {
+			const touch = new Touch({ identifier: 1, target: input, clientX: x, clientY: 300 });
+			input.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [touch], changedTouches: [touch], bubbles: true }));
+		}
+	}, [from, to]);
+	await swipe(250, 120);
+	await expect(field).toHaveAttribute('placeholder', offered[1]);
+	await swipe(120, 250);
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	await swipe(200, 180);
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
 });

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { pageGoals, takeGoal } from './client/page-goals.ts';
 import { checkTrayOwner } from './client/tray-owner.ts';
 import { describeFile, isPartial, nameOf, onHome, partOf, tray, type TrayThing } from './client/tray.ts';
 
 /** The tray at the foot of Home (DESIGN-SYSTEM.md, "The tray"): where a learner's own page, file or words come in. It
  * goes to the tutor with their first message (chat-surface.tsx). The + in the writing field opens it, and on Begin so does
- * its lip at the foot of the page. What lies in it shows at the top of the writing field. */
+ * its lip at the foot of the page. What lies in it stands up from the writing field as a tab. */
 
 const openEvent = 'socratink:open-tray';
 /** Another sheet (the menu, Settings) is over Home: a file let go there does nothing. */
@@ -34,7 +35,7 @@ export function TrayKey() {
 	);
 }
 
-/** What will go with the message, at the top of the writing field, with a way to open it and to take it out. */
+/** What will go with the message, as a tab standing up from the writing field, with a way to open it and to take it out. */
 export function TrayChip() {
 	const { thing, reading, covered, hidden } = useTray();
 	if (!thing && !reading && !hidden) return null;
@@ -46,6 +47,27 @@ export function TrayChip() {
 			</button>
 			{(thing || reading) && <button type="button" className="tray-chip-out" aria-label={`Take out ${thing ? name : reading}`}
 				onClick={() => { tray.takeOut(); document.getElementById('message')?.focus(); }}>{crossIcon}</button>}
+		</div>
+	);
+}
+
+/** Under the writing field: the keys for the goal showing in it, which the page offers (page-goals.ts). */
+export function TrayGoals() {
+	const goals = useSyncExternalStore(pageGoals.subscribe, pageGoals.read);
+	const goal = goals?.goals[goals.at];
+	if (!goals) return null;
+	const edit = () => {
+		if (!goal) return;
+		takeGoal(goal);
+		document.getElementById('message')?.focus();
+	};
+	return (
+		<div className="tray-goals">
+			<p role="status" className={goal ? 'sr-only' : undefined}>
+				{goal ? `Goal ${goals.at + 1} of ${goals.goals.length}: ${goal}` : goals.reading ? 'Reading it for goals' : 'No goals to suggest. Say it your own way.'}
+			</p>
+			{goal && <button type="button" className="discovery-quiet" onClick={edit}>Edit</button>}
+			{goals.goals.length > 1 && <button type="button" className="discovery-quiet" onClick={() => pageGoals.turn(1)}>Another goal</button>}
 		</div>
 	);
 }
@@ -201,7 +223,7 @@ export function Tray() {
 					)}
 					<p className="tray-error" role="alert">{error}</p>
 					<p className="tray-note" id="tray-note">
-						The tutor can use this all through the chat you start with it. Until you send, it’s only in this tab.
+						Socratink reads this now to suggest goals. The tutor gets it when you send, and can use it all through that chat.
 						{thing?.kind === 'file' && ' Opening a library topic takes the file out.'}
 						{unkept && ' This browser couldn’t keep these words. Opening a library topic takes them out.'}
 					</p>

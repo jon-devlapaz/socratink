@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type RefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { pageGoals } from './client/page-goals.ts';
 import { tray } from './client/tray.ts';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
@@ -158,19 +159,21 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			clearTimeout(leaving.current);
 			document.body.classList.remove('discovery-on', 'discovery-deep', 'discovery-begin');
 			if (input) {
+				const shown = input.dataset.homePlaceholder;
 				delete input.dataset.homePlaceholder;
-				if ([homePlaceholder, beginPlaceholder, pagePlaceholder].includes(input.placeholder) && before) input.placeholder = before;
+				if (input.placeholder === shown && before) input.placeholder = before;
 			}
 		};
 	}, []);
+	const goal = useSyncExternalStore(pageGoals.subscribe, pageGoals.current);
 	const hasPage = useSyncExternalStore(tray.subscribe, () => Boolean(tray.read().thing));
 	useEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!input) return;
-		const words = hasPage ? pagePlaceholder : screen === 'begin' ? beginPlaceholder : homePlaceholder;
+		const words = goal ?? (hasPage ? pagePlaceholder : screen === 'begin' ? beginPlaceholder : homePlaceholder);
 		input.dataset.homePlaceholder = words;
 		if (document.body.classList.contains('conversation-empty')) input.placeholder = words;
-	}, [screen, hasPage]);
+	}, [screen, hasPage, goal]);
 	// Each screen starts at its top with focus on its heading; placement puts the caret in the answer.
 	useEffect(() => {
 		document.body.classList.toggle('discovery-deep', screen !== 'library' && screen !== 'begin');

@@ -8,7 +8,7 @@ import { Bookmark } from 'lucide-react';
 
 import type { TranscriptContent } from './chat-surface.tsx';
 import { HomeDrawer } from './home-drawer.tsx';
-import { Tray, TrayChip, TrayKey } from './tray.tsx';
+import { Tray, TrayChip, TrayGoals, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
@@ -85,6 +85,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 					<p id="storage-notice" role="status" />
 					<p id="guest-turns-notice" role="status" />
 					<p id="composer-over" role="status" hidden />
+					{discovery && <TrayChip />}
 					<form
 						id="chat"
 						inert={questionActive}
@@ -96,7 +97,6 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 							input.focus();
 						}}
 					>
-						{discovery && <TrayChip />}
 						<Label className="sr-only" htmlFor="message">
 							Message Socratink
 						</Label>
@@ -182,6 +182,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 							Say “Send message” at the end to send it.
 						</p>
 					</form>
+					{discovery && <TrayGoals />}
 					<IntroStarters onSelect={startDraft} />
 					{/* Begin's library shelf stands under the composer (discovery.tsx draws it here). */}
 					{discovery && <div id="home-shelf" />}
