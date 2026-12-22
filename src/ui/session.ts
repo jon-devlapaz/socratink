@@ -14,7 +14,7 @@ export type SessionUser = {
 };
 
 /** The session this browser holds; null when the server says it holds none, undefined when the read failed. */
-async function readSession(): Promise<SessionUser | null | undefined> {
+export async function readSession(): Promise<SessionUser | null | undefined> {
 	try {
 		const response = await fetch(appConfig.sessionPath, { credentials: 'same-origin' });
 		if (response.status === 401) return null;

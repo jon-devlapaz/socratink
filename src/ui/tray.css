@@ -1,0 +1,566 @@
+/* The tray at the foot of Home (tray.tsx): shut, a little bevel; open, a shallow tray of paper over the desk
+ * with a well the learner's page lies in. Motion follows Emil Kowalski's drawer: transitions, so a press part-way
+ * turns it round from where it is, and out is quicker than in. */
+
+.tray-lip,
+.tray-open {
+	display: none;
+}
+
+/* Begin: the lip stands at the page's foot, as the menu's bar stands at the top. */
+.conversation-empty.discovery-begin .tray-lip {
+	position: fixed;
+	inset: auto 0 0;
+	z-index: 6;
+	display: block;
+	width: min(100%, 640px);
+	margin-inline: auto;
+}
+
+.tray-lip button {
+	position: relative;
+	display: block;
+	width: 100%;
+	isolation: isolate;
+	height: calc(48px + env(safe-area-inset-bottom, 0px));
+	padding: 0.875rem 1.5rem env(safe-area-inset-bottom, 0px);
+	border: 0;
+	background: none;
+	color: var(--muted);
+	font: inherit;
+	font-size: calc(0.875rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.4;
+	cursor: pointer;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.tray-lip button::after {
+	position: absolute;
+	inset: 0 0 -6px;
+	border: 1px solid var(--rule);
+	/* free-shape: a sheet that stands on the foot of the page, square where it meets it. */
+	border-radius: var(--radius-card) var(--radius-card) 0 0;
+	background: var(--card-face);
+	box-shadow: inset 0 1px 0 color-mix(in srgb, white 45%, transparent), 0 -8px 20px -14px color-mix(in srgb, black 40%, transparent);
+	z-index: -1;
+	content: '';
+	transition: translate 200ms var(--ease-out);
+}
+
+.tray-lip button::before,
+.tray-head::before {
+	position: absolute;
+	z-index: 1;
+	top: 0.5rem;
+	left: 50%;
+	width: var(--grab-bar-width);
+	height: var(--grab-bar-height);
+	border-radius: var(--radius-pill);
+	background: var(--muted);
+	content: '';
+	opacity: 0.7;
+	translate: -50% 0;
+	transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+
+.tray-lip button > span {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tray-lip button:active::before,
+.tray-lip button:focus-visible:not([data-tapped])::before {
+	background: var(--ink);
+	opacity: 1;
+}
+
+.tray-lip button:focus-visible:not([data-tapped]) {
+	outline: 2px solid var(--accent);
+	outline-offset: -3px;
+}
+
+/* The page's edge standing up behind the lip, once something lies in the tray. */
+.tray-peek {
+	position: absolute;
+	bottom: calc(100% - 4px);
+	left: 50%;
+	width: 8.5rem;
+	height: 1.125rem;
+	border: 1px solid var(--card-line);
+	/* free-shape: the top of a sheet; the rest of it is in the tray. */
+	border-radius: 2px 2px 0 0;
+	background: linear-gradient(var(--quiet) 0 0) 0.75rem 0.5rem / 45% 2px no-repeat, var(--card-face);
+	opacity: 0;
+	transform: translate(-50%, 100%) rotate(0deg);
+	transition: transform 240ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+[data-full] > .tray-peek {
+	opacity: 1;
+	transform: translate(-50%, 0) rotate(-1.5deg);
+}
+
+/* Room for the shelf to rest above the lip and the paper behind it. */
+.conversation-empty.discovery-begin .dock {
+	padding-bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* The lip takes the foot's free space on a laptop, so the heading keeps its own air under the header. */
+.conversation-empty.discovery-begin .stage {
+	padding-top: 1.5rem;
+}
+
+/* The + in the writing field, on every Home. Its mark starts on the words' own edge. */
+.conversation-empty.discovery-on:not(.discovery-deep) .tray-open {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	margin-left: -12px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	color: var(--muted);
+	background: none;
+	cursor: pointer;
+	transition: color 150ms var(--ease-out), translate 160ms var(--ease-out);
+}
+
+.tray-open svg {
+	width: 20px;
+	height: 20px;
+}
+
+.tray-open:active {
+	translate: 0 1px;
+}
+
+.tray-open:focus-visible:not([data-tapped]) {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+
+/* The page that will go with the message, laid at the top of the writing field. */
+.tray-chip {
+	display: none;
+}
+
+.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
+	display: flex;
+	align-items: center;
+	width: fit-content;
+	max-width: calc(100% - 1.5rem);
+	margin: 0.75rem 0.75rem 0;
+	border: 1px solid var(--card-line);
+	border-radius: var(--radius-sm);
+	color: var(--ink);
+	background: var(--card-face);
+	transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out);
+}
+
+@starting-style {
+	.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
+		opacity: 0;
+		translate: 0 6px;
+	}
+}
+
+.tray-chip button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	color: inherit;
+	background: none;
+	font: inherit;
+	cursor: pointer;
+}
+
+.tray-chip .tray-chip-name {
+	min-width: 0;
+	gap: 0.5rem;
+	padding-left: 0.75rem;
+	font-size: calc(0.875rem * var(--type-scale, 1));
+}
+
+.tray-chip-name:only-child {
+	padding-right: 0.75rem;
+}
+
+.tray-chip-name span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tray-chip svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	color: var(--muted);
+}
+
+.tray-chip button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -3px;
+}
+
+/* In the chat: the page's name over the words it went with. */
+.turn-page:is(p) {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	margin-bottom: 0.375rem;
+	color: var(--muted);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+}
+
+.turn-page svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+
+.turn-page span:last-child {
+	overflow-wrap: anywhere;
+}
+
+/* Open. */
+.tray {
+	position: fixed;
+	inset: auto 0 0;
+	width: min(100%, 640px);
+	max-width: none;
+	max-height: calc(100dvh - 1.5rem);
+	margin: 0 auto;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	color: var(--ink);
+	background: transparent;
+	transform: translateY(100%);
+	transition:
+		transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
+		display 200ms allow-discrete,
+		overlay 200ms allow-discrete;
+}
+
+.tray[open] {
+	transform: none;
+	transition-duration: 300ms;
+}
+
+@starting-style {
+	.tray[open] {
+		transform: translateY(100%);
+	}
+}
+
+/* While a finger holds the head, the tray is the finger. */
+.tray[open][data-dragging] {
+	transition: none;
+}
+
+.tray::backdrop {
+	background: color-mix(in srgb, #100f0f 34%, transparent);
+	opacity: 0;
+	transition: opacity 200ms var(--ease-out), display 200ms allow-discrete, overlay 200ms allow-discrete;
+}
+
+.tray[open]::backdrop {
+	opacity: 1;
+	transition-duration: 300ms;
+}
+
+@starting-style {
+	.tray[open]::backdrop {
+		opacity: 0;
+	}
+}
+
+.tray-body {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100dvh - 1.5rem);
+	padding: 0 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border: 1px solid var(--rule);
+	border-bottom: 0;
+	/* free-shape: a sheet that stands on the foot of the page, square where it meets it. */
+	border-radius: var(--radius-card) var(--radius-card) 0 0;
+	background: var(--paper);
+}
+
+/* Pulled up past its top, the tray's own paper shows under it, not the desk. */
+.tray::after {
+	position: absolute;
+	inset: 100% 0 auto;
+	height: 6rem;
+	background: var(--paper);
+	content: '';
+}
+
+.tray-head {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 1.25rem 0 1rem;
+	cursor: grab;
+	touch-action: none;
+}
+
+.tray-head:active {
+	cursor: grabbing;
+}
+
+.tray-head h2 {
+	margin: 0;
+	font: 400 calc(1.4rem * var(--type-scale, 1)) / 1.3 var(--font-serif);
+	letter-spacing: -0.02em;
+	outline: none;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+/* The well: the paper's own tone, a step lower than the tray around it. */
+.tray-well {
+	display: grid;
+	flex: none;
+	place-items: center;
+	min-height: 13rem;
+	padding: 1.25rem;
+	overflow: hidden;
+	border-radius: var(--radius-card);
+	background: var(--paper-2);
+	box-shadow: inset 0 1px 4px color-mix(in srgb, black 12%, transparent), inset 0 0 0 1px var(--rule);
+	transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.tray[data-over] .tray-well {
+	background: color-mix(in srgb, var(--ink) 9%, var(--paper));
+	box-shadow: inset 0 2px 8px color-mix(in srgb, black 20%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+.tray-well > p {
+	max-width: 19rem;
+	margin: 0;
+	color: var(--muted);
+	font: 400 calc(1.125rem * var(--type-scale, 1)) / 1.45 var(--font-serif);
+	text-align: center;
+	text-wrap: balance;
+}
+
+/* The learner's page, set down a little askew. */
+.tray-sheet {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	width: min(100%, 15rem);
+	min-height: 9.5rem;
+	padding: 1.125rem;
+	border-radius: 2px; /* free-shape: a sheet of paper, cut nearly square. */
+	color: var(--ink);
+	/* A shade lighter than the well in the dark, where a shadow alone does not lift it. */
+	background: color-mix(in srgb, white 9%, var(--card-face));
+	box-shadow: 0 0 0 1px var(--rule), 0 10px 20px -12px color-mix(in srgb, black 45%, transparent);
+	transform: rotate(-1.25deg);
+	transition: transform 280ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+
+@starting-style {
+	.tray-sheet {
+		opacity: 0;
+		transform: translateY(-18px) rotate(-4deg);
+	}
+}
+
+.tray-sheet strong {
+	display: -webkit-box;
+	overflow: hidden;
+	font: 400 calc(1.125rem * var(--type-scale, 1)) / 1.3 var(--font-serif);
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+
+.tray-sheet span {
+	color: var(--muted);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+}
+
+.tray-sheet-words {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	font: 400 calc(0.9375rem * var(--type-scale, 1)) / 1.5 var(--font-serif);
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 6;
+	line-clamp: 6;
+}
+
+.tray-words {
+	flex: none;
+	width: 100%;
+	height: 13rem;
+	padding: 1rem 1.125rem;
+	resize: none;
+	border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+	border-radius: var(--radius-card);
+	color: var(--ink);
+	background: var(--card-face);
+	font: inherit;
+	font-size: max(1rem, calc(1rem * var(--type-scale, 1)));
+	line-height: 1.6;
+	overscroll-behavior: contain;
+}
+
+.tray-words::placeholder {
+	color: var(--quiet);
+}
+
+.tray-words:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+}
+
+.tray-part {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	margin: 1rem 0 0;
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+	line-height: 1.5;
+}
+
+.tray-part p {
+	width: 100%;
+	margin: 0;
+}
+
+.tray-part input {
+	width: 5rem;
+	min-height: 44px;
+	padding: 0 0.75rem;
+	border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+	border-radius: var(--radius-sm);
+	color: var(--ink);
+	background: var(--card-face);
+	font: inherit;
+	font-size: 1rem;
+}
+
+.tray-part input:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+}
+
+.tray-part button {
+	min-height: 44px;
+}
+
+.tray-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	margin-top: 1rem;
+}
+
+.tray-actions button,
+.tray-head button {
+	min-height: 44px;
+}
+
+.tray-actions .discovery-quiet {
+	padding-inline: 0.5rem;
+}
+
+.tray-error,
+.tray-note {
+	margin: 0.875rem 0 0;
+	color: var(--muted);
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	line-height: 1.5;
+}
+
+.tray-error {
+	color: var(--key-red);
+	font-size: calc(0.9375rem * var(--type-scale, 1));
+}
+
+.tray-error:empty {
+	display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.tray-lip button:hover {
+		color: var(--ink);
+	}
+
+	.tray-lip button:hover::before {
+		background: var(--ink);
+		opacity: 1;
+	}
+
+	.tray-lip button:hover::after {
+		translate: 0 -3px;
+	}
+
+	.tray-chip button:hover svg,
+	.conversation-empty.discovery-on:not(.discovery-deep) .tray-open:hover {
+		color: var(--ink);
+	}
+}
+
+/* Reduce Motion: things fade where they stand, and a pull shuts the tray without carrying it. */
+@media (prefers-reduced-motion: reduce) {
+	.tray,
+	.tray[open] {
+		transform: none;
+		opacity: 0;
+		transition-property: opacity, display, overlay;
+	}
+
+	.tray[open] {
+		opacity: 1;
+	}
+
+	@starting-style {
+		.tray[open] {
+			opacity: 0;
+			transform: none;
+		}
+
+		.tray-sheet {
+			opacity: 0;
+			transform: rotate(-1.25deg);
+		}
+	}
+
+	.tray-sheet,
+	.tray-peek,
+	.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
+		transition-property: opacity;
+	}
+
+	.tray-lip button::after {
+		transition: none;
+	}
+}

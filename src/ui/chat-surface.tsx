@@ -21,6 +21,8 @@ import {
 	announceChatTurnSettled,
 	watchChatTurnSettled,
 } from './client/conversation.ts';
+import { checkTrayOwner } from './client/tray-owner.ts';
+import { onHome, tray } from './client/tray.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
 import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
@@ -180,6 +182,8 @@ export function mountChatSurface(options: Readonly<{
 	// A card send is wire text the learner never typed, so it never
 	// goes back in the composer (#269). A retry keeps its first send's source.
 	let lastSendTyped = false;
+	/** A send is waiting to know whose tray this is, so a second press adds nothing. */
+	let askingWhose = false;
 
 	// While the server still admits answers to an open card (#185), a refused
 	// refused send leaves the card usable.
@@ -237,12 +241,12 @@ export function mountChatSurface(options: Readonly<{
 				return <AuthGateCard providers={providers} reason={reason} />;
 			}
 		}
-		return <RequestStateTurn state={state} onAction={() => {
+		return <RequestStateTurn state={state} onAction={async () => {
 			if (state.kind === 'recovery') {
-				void reconnect();
+				await reconnect();
 			} else {
 				const text = state.outcome === 'not-admitted' ? input.value.trim() || state.text : state.text;
-				void sendMessage(text, { kind: 'retry', attempt: state });
+				await sendMessage(text, { kind: 'retry', attempt: state });
 			}
 		}} />;
 	}
@@ -431,10 +435,11 @@ export function mountChatSurface(options: Readonly<{
 			over.textContent = tooLong ?? '';
 			over.hidden = !tooLong;
 		}
-		elements.button.disabled = input.disabled || empty;
+		elements.button.disabled = input.disabled || empty || (onHome() && tray.waits());
 		elements.button.toggleAttribute('data-empty', empty && !input.disabled);
 	}
 	input.addEventListener('input', syncSendButton);
+	tray.subscribe(syncSendButton);
 
 	input.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -444,6 +449,16 @@ export function mountChatSurface(options: Readonly<{
 	});
 
 	async function sendMessage(text: string, source: SendSource) {
+		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
+		// All that decides what this press carries, read here and again once every wait below is over.
+		const typed = source.kind === 'composer' || retryOf?.outcome === 'not-admitted';
+		const carries = () => {
+			const withPage = (source.kind === 'composer' || Boolean(retryOf)) && (onHome() || tray.sendingTo(conversation.id));
+			return { withPage, pageId: withPage ? tray.page()?.id : undefined, words: typed ? input.value.trim() : text };
+		};
+		const pressed = carries();
+		// A file still being read can't go yet, and the message doesn't go without it. Send is off then; the keyboard and Send again end here.
+		if (pressed.withPage && tray.read().reading) return;
 		// Until the tutor has replied once, a message answers the opening question: never send it while that question
 		// is still being read, as after the server refused an answer to a question that had changed.
 		if (!turns.some((turn) => turn.role !== 'You')) {
@@ -452,14 +467,25 @@ export function mountChatSurface(options: Readonly<{
 			if (openingRefused && (openingLoad || typeof opening !== 'object')) { await (openingLoad ?? loadOpening()); return; }
 			if (openingLoad) await openingLoad;
 		}
-		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
+		// Never send without the page the learner sees beside their words.
+		if (pressed.withPage && tray.holds()) {
+			if (askingWhose) return;
+			askingWhose = true;
+			await checkTrayOwner().finally(() => { askingWhose = false; });
+			// Someone else is here now: their page is about to load, and nothing leaves this one.
+			if (tray.holds()) return;
+		}
+		// Another page, other words, or Home left behind: that needs a press of its own.
+		const now = carries();
+		if (now.withPage !== pressed.withPage || now.pageId !== pressed.pageId || now.words !== pressed.words) return;
+		const page = pressed.withPage ? tray.page() : undefined;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
 		quietToolIds.clear();
 		liveTextShown = false;
 		sound.beginReply();
-		const submittedDraft = (source.kind === 'composer' || retryOf?.outcome === 'not-admitted') && input.value.trim() === text
+		const submittedDraft = typed && input.value.trim() === text
 			? input.value : undefined;
 		const previous = turns.at(-1);
 		const replacesAttempt = retryOf && previous?.role === 'You' && previous.text === retryOf.text;
@@ -468,10 +494,14 @@ export function mountChatSurface(options: Readonly<{
 			: replacesAttempt && previous.text === text ? previous.cardHelp : undefined;
 		const cardAnswer = source.kind === 'card' ? source.cardAnswer
 			: replacesAttempt && previous.text === text ? previous.cardAnswer : undefined;
-		const learnerTurn = displayedLearnerTurn(text, before.at(-1)?.questionnaire, cardHelp, cardAnswer);
+		// A retry of a message the server took once carries its page there (engine.ts), so its name stays on the turn.
+		const pageName = page?.name ?? (replacesAttempt ? previous.page : undefined);
+		const learnerTurn: DisplayedTurn = { ...displayedLearnerTurn(text, before.at(-1)?.questionnaire, cardHelp, cardAnswer), ...(pageName && { page: pageName }) };
+		if (page) tray.sending(conversation.id);
 		liveReply = createLiveReply(text, cardHelp?.kind);
 		if (submittedDraft !== undefined) draft.sending(submittedDraft, before.filter((turn) => turn.role === 'You').length);
 		const result = requests.start(text, {
+			page,
 			cardHelp,
 			cardAnswer,
 			// The first message answers the question this screen shows: the server refuses it if that question has changed.
@@ -479,6 +509,7 @@ export function mountChatSurface(options: Readonly<{
 				// The reading above it, if any: the server keeps it on the answer even when it would no longer open on it.
 				...('reading' in opening && opening.reading ? { shownReading: opening.reading.title } : {}) } : {}),
 			onAdmitted() {
+				if (page) tray.sent();
 				if (!keepsQuestionDraft(learnerTurn, before.at(-1)?.questionnaire)) cardDraft.discard(questionsWithDrafts(before).current);
 				if (submittedDraft !== undefined) draft.taken();
 				if (submittedDraft === undefined || input.value !== submittedDraft) return;
@@ -546,6 +577,8 @@ export function mountChatSurface(options: Readonly<{
 		requestState = state;
 		// The room's question changed while this page was open: show the one that an answer now goes to.
 		if (state.kind === 'terminal' && state.code === 'opening_changed') { openingRefused = true; void loadOpening(); }
+		// Another tab began this chat first. The page comes out, so Send again carries the words alone.
+		if (state.kind === 'terminal' && state.code === 'page_too_late') tray.takeOut();
 		// A refused send was never taken, so a reload keeps its words in the composer.
 		if (state.kind === 'terminal' && state.outcome === 'not-admitted') draft.taken();
 		if (state.kind === 'completed' || (state.kind === 'terminal' && state.outcome !== 'not-admitted')) {
@@ -626,6 +659,7 @@ export function mountChatSurface(options: Readonly<{
 				}
 			}
 			turns = visible;
+			tray.settle(conversation.id, visible.map((turn) => turn.pageId), visible.some((turn) => turn.role === 'Assistant'));
 			draft.dropIfSent(visible.filter((turn) => turn.role === 'You').map((turn) => turn.text));
 			await paint('restore');
 		} finally {

@@ -4,6 +4,7 @@ import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversa
 import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
+import { pageLead } from './learner-page.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot } from './projection.ts';
 import { conversationModels, modelRef, providerErrorType, providerHttpStatus } from './provider.ts';
@@ -201,7 +202,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		} catch (error) { await owner.stop(); active.delete(id); throw error; }
 	}
 	return {
-		async submit(id, text, selection, help, answer, shown, shownReading) {
+		async submit(id, text, selection, help, answer, shown, shownReading, page) {
 			const owner = await claim(id);
 			if (!owner) throw new DurableBusyError();
 			try {
@@ -220,6 +221,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const repeated = !help && !answer && last?.outcome === 'completed' && last.text === text
 					&& !steeringTexts.has(text) && state.messages.some((message) => message.role === 'assistant'
 						&& message.submissionId === last.id && assistantTurnHasVisibleContent(message));
+				// A stopped turn leaves the tutor's context, page and all, so its page goes again. A failed turn stays there: only
+				// the page's name goes with the next message, which the chat shows in place of the failed one.
+				const sentPage = page ? pageLead(page) : last?.page && last.outcome === 'aborted' ? last.page
+					: last?.page && last.outcome === 'failed' ? { ...last.page, lead: '' } : undefined;
 				const requestId = randomUUID();
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
@@ -229,13 +234,14 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const skillMap = options.skillMap && await bounded(storeForConversation(options.skillMap, id, options.learnerIds));
 				if (options.skillMap && !skillMap && state.submissions.length === 0) throw new DueLookupError();
 				const step = state.submissions.length === 0 && skillMap
-					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
+					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)
 					: (skillMap && options.curatedMaps === true ? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
 						?? nextStep(state, { text, cardHelp, tryOnceMore });
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
-				const input = { type: 'input', content: text, whenBusy: 'reject', requestId,
+				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use ? { use } : {}),
+						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';
@@ -359,12 +365,12 @@ const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
 /** A missing due decision is not a decision that nothing is due. Do not admit a request
  * that could be graded as a lesson answer. Keep the optional study lookup best effort. */
-async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string, shownReading?: string): Promise<Step | undefined> {
+async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string, shownReading?: string, ownPage = false): Promise<Step | undefined> {
 	let checked = false;
 	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
 		checked = true;
-		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }, shownReading) ?? await curatedStartStep(store, id, text) : undefined;
+		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }, shownReading) ?? (ownPage ? undefined : await curatedStartStep(store, id, text)) : undefined;
 	})());
 	if (!checked) throw new DueLookupError();
 	// The screen and this request each read the schedule. When the check was answered elsewhere in between, or came

@@ -1,6 +1,8 @@
 import type { ModelApi, ReasoningEffort } from '../../config/chat-model.ts';
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
+import type { LearnerPage } from '../../config/chat-wire.ts';
+import type { SentPage } from './learner-page.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import type { Judged } from '../skill-map-judge.ts';
 import type { RoomLabStore } from '../room-lab-store.ts';
@@ -16,7 +18,9 @@ export type ModelSelection = { provider: string; modelId: string };
 export type CardHelp = CardHelpAction & { target: string };
 export type InputData = { requestId: string; selection?: ModelSelection; revealConsent?: true; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
 	/** Where the learner said they will use this map (map-use.ts), read for each turn. */
-	use?: string };
+	use?: string;
+	/** A page from Home's tray leads this message (learner-page.ts). */
+	page?: SentPage };
 
 /** Older entries stored only the card to show again. That link cannot identify a button press. */
 export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom'>): string | undefined {
@@ -37,9 +41,11 @@ export type ProductTool = {
 };
 export type ProductMessage = {
 	role: 'user' | 'assistant'; submissionId: string; text: string; reasoning?: string;
-	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer };
+	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
-type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step };
+type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
+	/** The page that went with it, as the tutor was sent it. `text` is the learner's words alone. */
+	page?: { id: string; name: string; lead: string } };
 export type Snapshot = { revision: number; messages: ProductMessage[]; submissions: Submission[] };
 export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;
@@ -75,7 +81,7 @@ export type JudgeRecord = { conversationId: string; submissionId: string; turn: 
 export type Engine = {
 	/** `shown`: the opening question on the learner's screen when they sent a conversation's first message. `shownReading`: the
 	 * title of the assigned reading above it, if the screen showed one. */
-	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string, shownReading?: string) => Promise<string>;
+	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string, shownReading?: string, page?: LearnerPage) => Promise<string>;
 	snapshot: (conversationId: string) => Promise<Snapshot>;
 	/** Repeated snapshots of one conversation that read only new commits. Call
 	 * snapshot() one at a time, and close() when done. */

@@ -111,6 +111,38 @@ Every sheet closes with Done in its header. A form's own Close, beside Send,
 stays. Give every sheet the same header: a Newsreader title that wraps in its own
 column, Done at 44px in the trailing slot, and on a full-page sheet a fine rule under it.
 
+## The tray
+
+Home is a desk, and the tray sits at its foot. It is where a learner's own material comes in: a PDF, a text file or
+pasted words (Jon, 2026-12-21). Nothing else goes in it, and nowhere else takes a document.
+
+Its name on screen is Your pages. Shut, it is a little bevel along the foot of Home, with a grab bar and two words, Add pages
+(Jon, 2026-12-22). A tap, a pull up, a dropped file or the + in the writing field opens it over the desk. Where the
+library's cards show, the foot already holds the writing field's drawer, so the + alone opens it and Home never has two
+drawers at its foot.
+
+The tutor reads what is in it with the learner's first message (Jon, 2026-12-22), and the chat shows its name over their
+words. Until they press Send it stays in the tab: words as an unsent draft does, and a file until a library topic opens
+([tray](src/ui/tray.tsx)). A message never leaves without the page beside it.
+
+It holds one thing at a time, and a second never replaces the first. A page that can be read shuts the tray by itself and
+shows at the top of the writing field, with a way to take it out. The paper's edge stands up behind the bevel, and its words
+name it. The field then asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
+pages the tutor gets and how many had little or no text, and a long PDF can start at another page. The rest of a long paste stays
+in the tray. A photo, a scan or another kind of file is refused in plain
+words, with a way on.
+
+Not built yet: the field suggests questions the page answers, one at a time, in faded ink, as soon as the first is ready
+(Jon, 2026-12-21). Tab or "Another question" moves to the next, and a swipe does on a phone. Tab leaves the field after the
+last one, so nobody is caught in it. Send takes the question showing. Typing clears it, because the learner's own
+question always comes first.
+
+The tray leads to questions, never to a summary. The learner guesses before they see the line that answers the question.
+A question whose line is not on the page, word for word, is not offered.
+
+Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. If a file won't open, say so in
+the tray. Once questions are suggested, if no question can be found, say so under the writing field and keep the page.
+
 ## Accessibility and motion
 
 Give each control a touch target at least 44px high. Make the whole choice label

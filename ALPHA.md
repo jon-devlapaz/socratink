@@ -89,4 +89,5 @@ across a subject. The library is the long-term home for a learner’s subjects;
 the desk is where they resume today. The map connects ideas, the journal shows
 how writing changed and the tutor helps throughout. These are roles, not a
 screen count or a navigation plan. Defer broad navigation changes, a cross-subject graph,
-imports, exports and celebrations until the first journey works.
+imports, exports and celebrations until the first journey works. Jon made one exception
+on 22 December 2026: [the tray on Home](DESIGN-SYSTEM.md#the-tray) takes one page, file or passage into a first conversation.

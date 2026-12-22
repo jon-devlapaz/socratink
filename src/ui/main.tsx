@@ -1,5 +1,7 @@
 import { hydrateRoot } from 'react-dom/client';
 import { ChatPage } from './chat-page.tsx';
+import { tray } from './client/tray.ts';
+import { watchTrayOwner } from './client/tray-owner.ts';
 import { readOrCreateSession } from './session.ts';
 import { askForLibrary, showHomeWithoutLibrary } from './client/discovery.ts';
 import { mountChatSurface, type TranscriptContent } from './chat-surface.tsx';
@@ -21,6 +23,7 @@ import './map-rail.css';
 import './discovery.css';
 import './discovery-cards.css';
 import './begin.css';
+import './tray.css';
 import './home-desk.css';
 import './feedback.css';
 import './transcript.css';
@@ -46,6 +49,8 @@ async function startChat(
 		location.replace('/login.html');
 		return;
 	}
+	tray.openFor(user.userId, user.aliases);
+	watchTrayOwner(user.userId);
 	forgetLegacyHistory();
 	offerTutorPick(user.tutorModels);
 	// Show Home before the composer turns on, so focus never lands on a hidden field.

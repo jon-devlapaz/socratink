@@ -7,7 +7,8 @@ import { userIdFromConversationId } from '../../config/session.ts';
 import { learningToolDefinitions } from '../../learning/tools.ts';
 import { getAuthDb } from '../auth-runtime.ts';
 import { sendAgentFeedback } from '../modem-feedback.ts';
-import { inputKind } from './contract.ts';
+import { splitPage } from './learner-page.ts';
+import { inputKind, type InputData } from './contract.ts';
 import { messageText } from './extension.ts';
 
 const confirm = 'Send feedback';
@@ -98,7 +99,7 @@ async function approved(api: HookApi, context: Context, callId: string, message:
 		for (const entry of page.items) {
 			if (entry.kind === inputKind) {
 				if (confirming || calls.length !== 1 || calls[0] !== callId) return false;
-				const input = entry.model?.map(messageText).join('').trim() ?? '';
+				const input = splitPage(entry.model?.map(messageText).join('') ?? '', (entry.data as InputData).page).words.trim();
 				if (!registered && input.startsWith(direct)) return input.slice(direct.length).trim() === message;
 				if (input.toLowerCase() !== confirm.toLowerCase()) return false;
 				confirming = true;

@@ -16,6 +16,7 @@ import { executeLearningTool as executeTool, learningToolDefinitions as toolDefi
 import { repeatedCardToolResult } from './card-hint.ts';
 import { createCardHelpContext } from './card-help-context.ts';
 import { hintCardSource, inputKind, type InputData, type ProductMessage, type Snapshot } from './contract.ts';
+import { splitPage } from './learner-page.ts';
 import { tryOnceMoreRule } from './reveal-consent.ts';
 
 const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies }), seeItRetryBody];
@@ -210,7 +211,8 @@ function revealed(entries: readonly EntryRecord[]): boolean {
 }
 
 function learnerText(entries: readonly EntryRecord[]): string {
-	return entries.find((entry) => entry.kind === inputKind)?.model?.map(messageText).join('') ?? '';
+	const input = entries.find((entry) => entry.kind === inputKind);
+	return splitPage(input?.model?.map(messageText).join('') ?? '', inputData(input)?.page).words;
 }
 
 async function currentInputEntries(api: HookApi, context: Context, includeConsentInput = false): Promise<EntryRecord[]> {

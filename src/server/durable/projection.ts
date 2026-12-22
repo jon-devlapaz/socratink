@@ -13,6 +13,7 @@ import { revealToolName } from '../../reveal.ts';
 import { seeItRetryBody, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
+import { splitPage } from './learner-page.ts';
 import type { CommittedStorage } from './storage.ts';
 
 export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNotice = true } = {}): Promise<Snapshot> {
@@ -108,16 +109,19 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 	const record = await storage.submissionByRequest(ROOT_CONVERSATION_ID, data.requestId, context);
 	if (!record) throw new Error('Input has no durable submission.');
 	const submissionId = String(record.id);
-	const text = entry.model?.map(messageText).join('') ?? '';
+	const { lead, words: text } = splitPage(entry.model?.map(messageText).join('') ?? '', data.page);
 	snapshot.submissions.push({ id: submissionId, text, ...settlement(record),
 		...(data.cardHelp ? { cardHelp: data.cardHelp } : {}),
 		...(data.cardAnswer ? { cardAnswer: data.cardAnswer } : {}),
 		...(data.hintCardFrom ? { hintCardFrom: data.hintCardFrom } : {}),
 		...(data.step ? { step: data.step } : {}),
+		...(data.page ? { page: { id: data.page.id, name: data.page.name, lead } } : {}),
 		...(data.tryOnceMore ? { tryOnceMore: true } : {}) });
 	snapshot.messages.push({ role: 'user', submissionId, text,
-		...(data.cardHelp && { metadata: { cardHelp: { kind: data.cardHelp.kind, sourceId: data.cardHelp.sourceId } } }),
-		...(data.cardAnswer && { metadata: { cardAnswer: data.cardAnswer } }) });
+		...((data.cardHelp || data.cardAnswer || data.page) && { metadata: {
+			...(data.cardHelp && { cardHelp: { kind: data.cardHelp.kind, sourceId: data.cardHelp.sourceId } }),
+			...(data.cardAnswer && { cardAnswer: data.cardAnswer }),
+			...(data.page && { page: { id: data.page.id, name: data.page.name } }) } }) });
 	const assistant: ProductMessage = { role: 'assistant', submissionId, text: '' };
 	snapshot.messages.push(assistant);
 	return assistant;

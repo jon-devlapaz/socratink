@@ -40,6 +40,10 @@ export type DisplayedTurn = {
 	submissionId?: string;
 	modelRoute?: string;
 	tools?: DisplayedToolCall[];
+	/** The name of the page that went with a learner turn. */
+	page?: string;
+	/** That page's own id (LearnerPage). */
+	pageId?: string;
 };
 
 export function displayedAssistantTurn(input: {
@@ -232,7 +236,8 @@ export function visibleTurnsFromHistory(
 		const text = visibleText(message);
 		if (message.role === 'user') {
 			if (!text) continue;
-			visible.push(displayedLearnerTurn(text, visible.at(-1)?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer));
+			visible.push({ ...displayedLearnerTurn(text, visible.at(-1)?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer),
+				...(message.metadata?.page && { page: message.metadata.page.name, pageId: message.metadata.page.id }) });
 			continue;
 		}
 		const turn = displayedAssistantTurn({

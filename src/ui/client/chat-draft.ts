@@ -46,7 +46,9 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 		try {
 			if (text) sessionStorage.setItem(key, text);
 			else sessionStorage.removeItem(key);
+			return true;
 		} catch {
+			return false;
 		}
 	}
 
@@ -70,6 +72,9 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 	}
 	return { restored, save };
 }
+
+/** Words in Home's tray last as a chat draft does: in this tab, through a reload or a sign-in (tray.ts). */
+export const openTrayDraft = () => openTabDraft('socratink-tray');
 
 /** Puts text in a conversation's composer for when this tab reloads into it. */
 function seedChatDraft(conversationId: string, text: string) {

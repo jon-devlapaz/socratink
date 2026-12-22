@@ -6,6 +6,7 @@ import type { Engine, ModelSelection } from './contract.ts';
 import { DurableBusyError, DueLookupError, OpeningChangedError } from './engine.ts';
 import { conversationEvents } from './browser-sse.ts';
 import { project } from './browser-projection.ts';
+import { isLearnerPage } from '../../config/chat-wire.ts';
 import { isTutor, type Tutor } from '../../config/chat-model.ts';
 import { InferenceUnavailableError } from '../../inference/index.ts';
 
@@ -32,15 +33,21 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		if (message.shownReading !== undefined && (typeof message.shownReading !== 'string' || message.shown === undefined || message.shownReading.length > 500)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown opening reading.' } }, 400);
 		}
+		if (message.page !== undefined && !isLearnerPage(message.page)) {
+			return c.json({ error: { type: 'invalid_message', message: 'Socratink can’t read that page. Take it out, or add a shorter part of it.' } }, 400);
+		}
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
 		const id = c.req.param('id');
 		const before = await engine.snapshot(id);
 		if (before.submissions.some((s) => !s.outcome)) return c.json({ error: { type: 'busy', message: 'This conversation has pending work.' } }, 409);
+		if (message.page && before.submissions.some((s) => s.outcome === 'completed')) {
+			return c.json({ error: { type: 'page_too_late', message: 'This chat has already begun, so your page can’t go with it. You can send your message without it.' } }, 400);
+		}
 		let submissionId: string;
 		try {
 			const selected = await select(message.tutor);
-			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer, message.shown, message.shownReading);
+			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer, message.shown, message.shownReading, message.page);
 		} catch (error) {
 			if (error instanceof InferenceUnavailableError) {
 				return c.json({ error: { type: 'inference_unconfigured', message: 'Socratink can’t reply right now. Try again later.' } }, 503);

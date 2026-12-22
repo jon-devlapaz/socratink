@@ -1,6 +1,7 @@
 import {
 	ChatApiError,
 	ChatTurnError,
+	type LearnerPage,
 	type WireAdmission,
 	type WireEvent,
 	type WireReply,
@@ -109,6 +110,7 @@ type PendingRequest = {
 	cardAnswer?: CardAnswer;
 	shown?: string;
 	shownReading?: string;
+	page?: LearnerPage;
 	controller: AbortController;
 	admission?: SubmissionReference;
 	canceling: boolean;
@@ -231,7 +233,7 @@ export class ChatRequestCoordinator {
 		this.onEvent?.(event);
 	}
 
-	start(text: string, { cardHelp, cardAnswer, shown, shownReading, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; shown?: string; shownReading?: string; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
+	start(text: string, { cardHelp, cardAnswer, shown, shownReading, page, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; shown?: string; shownReading?: string; page?: LearnerPage; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
 		if (this.state.kind === 'terminal') {
 			this.pending = undefined;
 			this.state = { kind: 'idle' };
@@ -248,6 +250,7 @@ export class ChatRequestCoordinator {
 			cardAnswer,
 			shown,
 			shownReading,
+			page,
 			controller: new AbortController(),
 			canceling: false,
 			admissionResult: deferred(),
@@ -356,7 +359,7 @@ export class ChatRequestCoordinator {
 		try {
 			const admission = await this.conversation.send({
 				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }),
-					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...(pending.shown && { shown: pending.shown }), ...(pending.shownReading && { shownReading: pending.shownReading }), ...tutorField() },
+					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...(pending.shown && { shown: pending.shown }), ...(pending.shownReading && { shownReading: pending.shownReading }), ...(pending.page && { page: pending.page }), ...tutorField() },
 			});
 			if (admission.guestTurns !== undefined) this.guestTurnsUsed = admission.guestTurns;
 			pending.admission = admission;
