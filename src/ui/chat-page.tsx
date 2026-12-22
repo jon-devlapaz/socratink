@@ -22,6 +22,7 @@ import { dueRooms, mapKnown, railAfterRead, railAfterSend, type MapListing, type
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
+import { useStillWanted } from './still-wanted.ts';
 import { randomId } from './client/random-id.ts';
 import { fetchMapList, fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
@@ -210,37 +211,41 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (sheet) openDialog(sheet);
 	}, [session]);
 	const closeDialog = () => setLayer(undefined);
+	/** The page over the conversation. The menu alone is not one: the learner has not gone anywhere yet. */
+	const page = layer === 'menu' ? undefined : layer;
+	const { stillWanted } = useStillWanted(page);
 	// Browser Back closes the open sheet or dialog instead of leaving Socratink.
 	useBackSteps(layer ? 1 : 0, closeDialog);
 	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. A map with
 	 * no answers yet opens on the room itself instead, as "Start with" does on Home, so nothing waits in the
 	 * learner's name (the shelf's "Start with" did this before the map page took it over, 2026-12-11). */
-	const practice = async (view: MapView, room: MapView['rooms'][number]) => {
+	const practice = async (view: MapView, room: MapView['rooms'][number], wanted: () => boolean) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
 		const now = Date.now();
 		// A due room is a check from memory: always a new conversation. Any other room goes back to the one left open in it.
 		const started = await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id, undefined, !dueRooms(view, now).includes(room)).catch(() => undefined);
-		if (!started) return false;
+		if (!started || !wanted()) return false;
 		if (started.resume) return session.switchConversation(started.resume);
 		seedRoomPractice(next, view, room, now, started.opening);
 		return session.switchConversation(next);
 	};
 	/** Home desk's key: a check from memory on a room ready to check, in a new conversation, as the map page starts one. */
-	const checkRoom = async (room: DeskRoom) => {
+	const checkRoom = async (room: DeskRoom, wanted: () => boolean) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
 		try { await linkSkillMap(next, room.mapId, room.id); } catch { return false; }
+		if (!wanted()) return false;
 		seedDueCheck(next, room);
 		return session.switchConversation(next);
 	};
 	/** Home desk's Continue: work on the map's next room, as the map page's Practice starts it. The conversation the
 	 * learner left open in that room comes back; with none, a new one starts. */
-	const continueMap = async (listing: MapListing) => {
+	const continueMap = async (listing: MapListing, wanted: () => boolean) => {
 		if (!session || !listing.next) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
 		const started = await linkSkillMap(next, listing.id, listing.next.id, undefined, true).catch(() => undefined);
-		if (!started) return false;
+		if (!started || !wanted()) return false;
 		if (started.resume) return session.switchConversation(started.resume);
 		seedNextRoom(next, listing, listing.next, started.opening);
 		return session.switchConversation(next);
@@ -379,10 +384,10 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<RoomCheck.Provider value={roomCheck}>
 					<ConversationLayout {...content}
-						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(layer) && layer !== 'menu'}
+						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
 							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
-							desk={deskMaps.length > 0 ? <HomeDesk registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
+							desk={deskMaps.length > 0 ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
 					</RoomCheck.Provider>
 				</OpenSkillMap.Provider>
@@ -496,7 +501,10 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					onSwitch={mapsOn ? (id) => setListedMap({ id }) : undefined}
 					// Home fetches the library itself, so the switcher needs only the flag: a room conversation never fetches it.
 					onLibrary={session.user.library ? () => toLibrary() : undefined}
-					onPractice={practice}
+					onPractice={(view, room, wanted) => {
+						const here = stillWanted();
+						return practice(view, room, () => here() && wanted());
+					}}
 					onWords={(roomId) => {
 						setJournalRoom(roomId);
 						setLayer('journal');
@@ -515,10 +523,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						setJournalRoom(undefined);
 						restoreFocus();
 					}}
-					onPractice={async (roomId) => {
+					onPractice={async (roomId, latest) => {
+						const here = stillWanted();
+						const wanted = () => here() && latest();
 						const view = await fetchSkillMap(listedMap?.id ?? session.conversationId).catch(() => undefined);
 						const room = view && view !== 'off' ? view.rooms.find((each) => each.id === roomId) : undefined;
-						return view && view !== 'off' && room ? practice(view, room) : false;
+						return view && view !== 'off' && room && wanted() ? practice(view, room, wanted) : false;
 					}}
 				/>
 			)}

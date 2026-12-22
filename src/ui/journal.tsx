@@ -6,6 +6,7 @@ import { markWords } from '../learning/skill-map-view.ts';
 import { shareDraft, shareLinks } from '../learning/share.ts';
 import { fetchJournal } from './client/skill-map.ts';
 import { HandNote } from './hand-note.tsx';
+import { useStillWanted } from './still-wanted.ts';
 import { usedLabel } from './history.tsx';
 
 type Room = JournalView['rooms'][number];
@@ -17,7 +18,8 @@ type JournalProps = { open: boolean; conversationId: string; onClose: () => void
 	roomId?: string;
 	onAllRooms: () => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
-	onPractice?: (roomId: string) => Promise<boolean> };
+	/** Opens the room while it is still `wanted`. False when it did not open. */
+	onPractice?: (roomId: string, wanted: () => boolean) => Promise<boolean> };
 
 /** The learner's journal (#395 stage 1): their own words, room by room, with a quiet note under each
  * from the stored checks. Their writing is the main text; Socratink's notes stay small. */
@@ -34,6 +36,9 @@ export function JournalDialog({ open, onClose, onCloseFocus, ...page }: JournalP
 function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }: Omit<JournalProps, 'open' | 'onCloseFocus'>) {
 	const [state, setState] = useState<JournalState>({ kind: 'loading' });
 	const [attempt, setAttempt] = useState(0);
+	/** The room last pressed. One at a time: pressing another calls the first off. */
+	const [practice, setPractice] = useState<{ room: string; failed?: boolean }>();
+	const { stillWanted } = useStillWanted();
 	const retry = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
 		let current = true;
@@ -74,7 +79,12 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 					Try again
 				</Button>
 			)}
-			{rooms.map((room) => <JournalRoom key={room.id} room={room} titled={!roomId} onPractice={onPractice} />)}
+			{rooms.map((room) => <JournalRoom key={room.id} room={room} titled={!roomId} practice={practice?.room === room.id ? practice.failed ? 'failed' : 'opening' : 'idle'}
+				onTry={onPractice && (() => {
+					const wanted = stillWanted();
+					setPractice({ room: room.id });
+					void onPractice(room.id, wanted).then((started) => { if (!started && wanted()) setPractice({ room: room.id, failed: true }); });
+				})} />)}
 			{loose && (
 				<section className="journal-room" aria-label="What you wrote">
 					<ol className="journal-entries">{journal!.other.map((entry, index) =>
@@ -95,8 +105,7 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 	);
 }
 
-function JournalRoom({ room, titled, onPractice }: { room: Room; titled: boolean; onPractice?: JournalProps['onPractice'] }) {
-	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
+function JournalRoom({ room, titled, practice, onTry }: { room: Room; titled: boolean; practice: 'idle' | 'opening' | 'failed'; onTry?: () => void }) {
 	return (
 		<section className="journal-room" aria-label={room.title}>
 			{titled && <h3>{room.title}</h3>}
@@ -116,11 +125,8 @@ function JournalRoom({ room, titled, onPractice }: { room: Room; titled: boolean
 			{room.due && (
 				<div className="journal-due">
 					<p className="skill-map-quiet">Try this room from memory first. Your words here show again after.</p>
-					{onPractice && (
-						<Button type="button" className="journal-try" disabled={practice === 'opening'} onClick={() => {
-							setPractice('opening');
-							void onPractice(room.id).then((started) => { if (!started) setPractice('failed'); });
-						}}>
+					{onTry && (
+						<Button type="button" className="journal-try" disabled={practice === 'opening'} onClick={onTry}>
 							{practice === 'opening' ? 'Opening…' : 'Try this room again'}
 						</Button>
 					)}

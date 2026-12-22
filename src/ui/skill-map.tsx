@@ -5,6 +5,7 @@ import { checkTimeWords, clearStepWords, dueRooms, evidenceCounts, evidenceSente
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { placeRooms, routeDoor } from './skill-map-layout.ts';
+import { useStillWanted } from './still-wanted.ts';
 import { usedLabel } from './history.tsx';
 import { MapSwitcher } from './map-switcher.tsx';
 import { allRoomsLabel, doorWords, RoomsFace } from './skill-map-rooms.tsx';
@@ -27,7 +28,7 @@ type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: st
 	/** Takes the learner to Home's question cards, the one way into the library; set only while the library is on. */
 	onLibrary?: () => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
-	onPractice?: (map: MapView, room: Room) => Promise<boolean>;
+	onPractice?: (map: MapView, room: Room, wanted: () => boolean) => Promise<boolean>;
 	/** Opens the learner's own words (the journal, #395): one room's, or every room's with no id. Set only while the journal is on. */
 	onWords?: (roomId?: string) => void };
 
@@ -577,6 +578,7 @@ function practiceable(map: MapView, room: Room, onPractice?: SkillMapProps['onPr
  * the key names its room; on the room's back the card does. Keyed by the room, so a new pick starts idle. */
 export function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; named: boolean; onPractice?: SkillMapProps['onPractice'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
+	const { stillWanted } = useStillWanted();
 	const chat = practiceable(map, room, onPractice);
 	// A pass on another map is not a next step, so viewing it is a pencil under the room's conversation.
 	const door = room.door && room.door !== 'missed' && room.door !== 'through' && map.library && map.id
@@ -603,7 +605,7 @@ export function RoomKey({ map, room, named, onPractice }: { map: MapView; room: 
 				{door?.filled && <a className="maps-primary" href={door.href}>Step up to the door</a>}
 				{chat && <Button id="skill-map-practice" variant={chatFilled ? 'default' : 'ghost'} className={chatFilled ? 'maps-primary' : 'maps-manage'} type="button" disabled={practice === 'opening'} onClick={() => {
 					setPractice('opening');
-					void onPractice?.(map, room).then((started) => { if (!started) setPractice('failed'); });
+					void onPractice?.(map, room, stillWanted()).then((started) => { if (!started) setPractice('failed'); });
 				}}>
 					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : checkAt ? 'Practice now' : 'Study this room'}
 				</Button>}
