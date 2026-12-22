@@ -10,6 +10,7 @@ let latest = 0;
 export async function checkTrayOwner() {
 	if (!learner) return;
 	const mine = ++latest;
+	tray.ask();
 	const slow = setTimeout(() => { if (mine === latest) tray.cover('checking'); }, 150);
 	const now = await readSession();
 	clearTimeout(slow);

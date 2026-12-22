@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { checkTrayOwner } from './client/tray-owner.ts';
-import { describeFile, nameOf, onHome, partOf, tray, type TrayThing } from './client/tray.ts';
+import { describeFile, isPartial, nameOf, onHome, partOf, tray, type TrayThing } from './client/tray.ts';
 
 /** The tray at the foot of Home (DESIGN-SYSTEM.md, "The tray"): where a learner's own page, file or words come in. It
  * goes to the tutor with their first message (chat-surface.tsx). The + in the writing field opens it, and on Begin so does
@@ -91,7 +91,7 @@ export function Tray() {
 	/** The page is in: the tray shuts and the writing field has it. One the tutor can't read whole stays open to say so. */
 	function landed() {
 		const { thing, covered } = tray.read();
-		if (!thing || covered || partOf(thing).cut || !dialog.current?.open) return;
+		if (!thing || covered || isPartial(thing) || !dialog.current?.open) return;
 		tapped.current = false;
 		close();
 		document.getElementById('message')?.focus();
@@ -188,7 +188,7 @@ export function Tray() {
 							<div className="tray-well">
 								{thing ? <Sheet thing={thing} /> : <p role={reading ? 'status' : undefined}>{reading ? `Reading ${reading}` : over ? 'Let go to lay it here.' : 'A chapter, an article, your notes.'}</p>}
 							</div>
-							{thing && partOf(thing).cut && <Part thing={thing} onStart={(from) => { if (thing.kind === 'file') void put(thing.file, from); }} />}
+							{thing && isPartial(thing) && <Part thing={thing} onStart={(from) => { if (thing.kind === 'file') void put(thing.file, from); }} />}
 							<div className="tray-actions">
 								{thing || reading ? <button type="button" className="tray-key" onClick={takeOut}>Take it out</button> : (
 									<>
@@ -201,7 +201,7 @@ export function Tray() {
 					)}
 					<p className="tray-error" role="alert">{error}</p>
 					<p className="tray-note" id="tray-note">
-						The tutor reads this with your first message, and it stays in that chat. Until you send, it’s only in this tab.
+						The tutor can use this all through the chat you start with it. Until you send, it’s only in this tab.
 						{thing?.kind === 'file' && ' Opening a library topic takes the file out.'}
 						{unkept && ' This browser couldn’t keep these words. Opening a library topic takes them out.'}
 					</p>
@@ -214,16 +214,20 @@ export function Tray() {
 	);
 }
 
-/** What the tutor gets of a thing too long to read whole. A PDF can start at another page, as a chapter inside a book does. */
+/** What the tutor gets of a thing it can't read whole. A long PDF can start at another page, as a chapter inside a book does. */
 function Part({ thing, onStart }: { thing: TrayThing; onStart: (from: number) => void }) {
-	const { pages } = partOf(thing);
-	if (!pages) return <p className="tray-part">This is longer than the tutor can read at once. It gets the first part, about 25 pages.</p>;
+	const { pages, cut } = partOf(thing);
+	if (!pages) return <p className="tray-part" role="status">This is longer than the tutor can read at once. It gets the first part, about 25 pages.{thing.kind === 'words' && ' The rest stays here, under Paste words.'}</p>;
+	const read = pages.to - pages.from + 1;
+	const scans = pages.blank > 0 && <p role="status">{pages.blank} of these {read} pages {pages.blank === 1 ? 'has' : 'have'} no words the tutor can read. They may be scans or pictures.</p>;
+	if (!cut) return <div className="tray-part">{scans}</div>;
 	return (
 		<form className="tray-part" onSubmit={(event) => {
 			event.preventDefault();
 			onStart(Number(new FormData(event.currentTarget).get('from')));
 		}}>
 			<p role="status">The tutor gets {pages.from === pages.to ? `page ${pages.from}` : `pages ${pages.from} to ${pages.to}`} of {pages.total}.</p>
+			{scans}
 			<label htmlFor="tray-from">Start at page</label>
 			<input key={pages.from} id="tray-from" name="from" type="number" inputMode="numeric" required min={1} max={pages.total} defaultValue={pages.from} />
 			<button type="submit" className="tray-key">Set</button>

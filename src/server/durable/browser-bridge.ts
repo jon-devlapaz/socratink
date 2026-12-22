@@ -41,6 +41,9 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		const id = c.req.param('id');
 		const before = await engine.snapshot(id);
 		if (before.submissions.some((s) => !s.outcome)) return c.json({ error: { type: 'busy', message: 'This conversation has pending work.' } }, 409);
+		if (message.page && before.submissions.some((s) => s.outcome === 'completed')) {
+			return c.json({ error: { type: 'invalid_message', message: 'Add a page when you start a chat. This one has already begun.' } }, 400);
+		}
 		let submissionId: string;
 		try {
 			const selected = await select(message.tutor);

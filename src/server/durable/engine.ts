@@ -221,8 +221,10 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const repeated = !help && !answer && last?.outcome === 'completed' && last.text === text
 					&& !steeringTexts.has(text) && state.messages.some((message) => message.role === 'assistant'
 						&& message.submissionId === last.id && assistantTurnHasVisibleContent(message));
-				// A page whose reply never came goes again: a stopped turn leaves the tutor's context, page and all.
-				const sentPage = page ? pageLead(page) : last && last.outcome !== 'completed' ? last.page : undefined;
+				// A stopped turn leaves the tutor's context, page and all, so its page goes again. A failed turn stays there: only
+				// the page's name goes with the next message, which the chat shows in place of the failed one.
+				const sentPage = page ? pageLead(page) : last?.page && last.outcome === 'aborted' ? last.page
+					: last?.page && last.outcome === 'failed' ? { name: last.page.name, lead: '' } : undefined;
 				const requestId = randomUUID();
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);

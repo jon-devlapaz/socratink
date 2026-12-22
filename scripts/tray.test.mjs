@@ -35,7 +35,7 @@ test('a file goes in the tray, shows in the writing field, stays through another
 	await page.locator('.tray-open').click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray).toBeVisible();
-	await expect(tray).toHaveAccessibleDescription('The tutor reads this with your first message, and it stays in that chat. Until you send, it’s only in this tab.');
+	await expect(tray).toHaveAccessibleDescription('The tutor can use this all through the chat you start with it. Until you send, it’s only in this tab.');
 	const choosing = page.waitForEvent('filechooser');
 	await tray.getByRole('button', { name: 'Choose a file' }).click();
 	await (await choosing).setFiles(chapter);
@@ -105,6 +105,96 @@ test('a message never leaves without the page beside it: while who is here is un
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await send(page).click();
 	await expect.poll(() => posts.at(-1)?.body.page).toEqual({ name: 'Your words', text: verse });
+});
+
+test('a message sent before the page knows who is here waits for the answer, and goes to nobody else', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await page.locator('#message').fill('Why 42?');
+	let answer;
+	const slow = new Promise((resolve) => { answer = resolve; });
+	await page.route('**/api/session', async (route) => { await slow; await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId: 'someone-else' } }); });
+	// The press lands in the first moment, before a slow check covers the tray.
+	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.querySelector('#chat').requestSubmit(); });
+	await page.waitForTimeout(400);
+	assert.equal(posts.length, 0);
+	await Promise.all([page.waitForEvent('load'), answer()]);
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add pages');
+	assert.equal(posts.length, 0);
+});
+
+test('one press during a quick check still sends, once', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await page.locator('#message').fill('Why 42?');
+	await signedInAs(page, { userId });
+	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); const form = document.querySelector('#chat'); form.requestSubmit(); form.requestSubmit(); });
+	await expect.poll(() => posts.length).toBe(1);
+	await page.waitForTimeout(300);
+	assert.deepEqual(posts.map(({ body }) => body.page?.text), [verse]);
+});
+
+test('words that reached the server before its answer was lost do not wait on Home for another message', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await page.locator('#message').fill('Why 42?');
+	await page.route('**/api/agents/**', (route) => route.request().method() === 'POST' ? route.abort() : route.fallback());
+	await send(page).click();
+	await page.getByRole('button', { name: 'Reconnect' }).waitFor();
+	const id = await page.evaluate(() => Object.values(localStorage).find((value) => value.startsWith('discovery-test:')));
+	await page.route('**/api/agents/chat/**', (route) => decodeURIComponent(route.request().url()).endsWith(id) && route.request().method() === 'GET'
+		? route.fulfill({ json: { v: 1, conversationId: id, settlements: [{ submissionId: '1', outcome: 'completed' }], messages: [
+			{ id: '1:user', role: 'user', display: 'visible', submissionId: '1', metadata: { page: { name: 'Your words' } }, parts: [{ type: 'text', text: 'Why 42?', state: 'done' }] },
+			{ id: '1:assistant', role: 'assistant', display: 'visible', submissionId: '1', parts: [{ type: 'text', text: 'What returns it?', state: 'done' }] }] } }) : route.fallback());
+	await page.reload();
+	await expect(page.locator('#active-turn')).toContainText('What returns it?');
+	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('socratink-tray') ?? '')).not.toContain('return 42');
+	assert.equal(posts.length, 0);
+});
+
+test('words that may have been sent go back to their field, not beside a message in another chat', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await page.locator('#message').fill('Why 42?');
+	await page.route('**/api/agents/**', (route) => route.request().method() === 'POST' ? route.abort() : route.fallback());
+	await send(page).click();
+	await page.getByRole('button', { name: 'Reconnect' }).waitFor();
+	await page.evaluate(() => { const key = Object.keys(localStorage).find((each) => localStorage[each].startsWith('discovery-test:')); localStorage[key] = 'discovery-test:another'; });
+	await page.reload();
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Add pages');
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
+	await tray.getByRole('button', { name: 'Paste words' }).click();
+	await expect(tray.getByRole('textbox')).toHaveValue(verse);
+});
+
+test('pasted words too long for the tutor keep their rest in the tray after the first part is sent', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await add(page).click();
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
+	await tray.getByRole('button', { name: 'Paste words' }).click();
+	await tray.getByRole('textbox').fill(`${'a'.repeat(maxPageLength)} THE END`);
+	await tray.getByRole('button', { name: 'Add text' }).click();
+	await expect(tray.getByText('The rest stays here, under Paste words.')).toBeVisible();
+	await tray.getByRole('button', { name: 'Done' }).click();
+	await page.locator('#message').fill('What is this?');
+	await send(page).click();
+	await expect.poll(() => posts.at(-1)?.body.page?.text.length).toBe(maxPageLength);
+	await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('socratink-tray') ?? '{}').draft)).toBe(' THE END');
+});
+
+test('a PDF whose pages are partly scans says how many had no words, and stays open to say it', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await page.locator('.tray-open').click();
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
+	await tray.locator('input[type=file]').setInputFiles({ ...chapter, buffer: pdfOf(['The cover of a book about water', '12', '']) });
+	await expect(tray.getByText('2 of these 3 pages have no words the tutor can read. They may be scans or pictures.')).toBeVisible();
 });
 
 test('a book longer than the tutor can read says which pages it gets, and can start at another one', async (t) => {

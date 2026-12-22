@@ -1,11 +1,14 @@
 import { maxPageLength } from '../../config/chat-message.ts';
 
-/** `pages`: which of a PDF's pages these words are, when it has more than one. `cut`: the tutor gets less than the whole. */
-export type PageText = { text: string; cut: boolean; pages?: { from: number; to: number; total: number } };
+/** `pages`: which of a PDF's pages these words are, when it has more than one, and how many of them had none (`blank`).
+ * `cut`: the tutor gets less than the whole. */
+export type PageText = { text: string; cut: boolean; pages?: { from: number; to: number; total: number; blank: number } };
 
 /** Why a file can't be read, in words for the learner. */
 export class UnreadableFile extends Error {}
 
+/** Fewer letters than this is a page number or a stray mark on a scan, not a page of words. */
+const fewestLetters = 15;
 const maxFileBytes = 100_000_000;
 
 /** As much as the tutor reads at once (maxPageLength). */
@@ -40,6 +43,7 @@ async function readPdf(file: File, from: number): Promise<PageText> {
 		let text = '';
 		let to = start - 1;
 		let cut = false;
+		let blank = 0;
 		for (let number = start; number <= pdf.numPages; number += 1) {
 			const { items } = await (await pdf.getPage(number)).getTextContent();
 			const page = items.map((item) => 'str' in item ? `${item.str}${item.hasEOL ? '\n' : ''}` : '').join('').trim();
@@ -47,11 +51,12 @@ async function readPdf(file: File, from: number): Promise<PageText> {
 			if (to >= start && text.length + page.length + 2 > maxPageLength) { cut = true; break; }
 			text += `${text ? '\n\n' : ''}${page}`;
 			to = number;
+			if ((page.match(/\p{L}/gu)?.length ?? 0) < fewestLetters) blank += 1;
 		}
 		if (!text.trim()) throw new UnreadableFile(start > 1 ? `There are no words from page ${start} on.`
 			: 'Socratink found no words in this PDF. It may be a scan. Paste the words instead.');
 		const part = firstPart(text);
-		return { text: part.text, cut: cut || part.cut || start > 1, ...(pdf.numPages > 1 ? { pages: { from: start, to, total: pdf.numPages } } : {}) };
+		return { text: part.text, cut: cut || part.cut || start > 1, ...(pdf.numPages > 1 ? { pages: { from: start, to, total: pdf.numPages, blank } } : {}) };
 	} catch (error) {
 		if (error instanceof UnreadableFile) throw error;
 		throw new UnreadableFile('Socratink couldn’t open this PDF. It may be locked. Paste the words instead.');

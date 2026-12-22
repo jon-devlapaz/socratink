@@ -182,8 +182,8 @@ export function mountChatSurface(options: Readonly<{
 	// A card send is wire text the learner never typed, so it never
 	// goes back in the composer (#269). A retry keeps its first send's source.
 	let lastSendTyped = false;
-	/** Home's page went with a send the server has not taken yet, so the next try carries it too. */
-	let pageUnsent = false;
+	/** A send is waiting to know whose tray this is, so a second press adds nothing. */
+	let askingWhose = false;
 
 	// While the server still admits answers to an open card (#185), a refused
 	// refused send leaves the card usable.
@@ -435,7 +435,7 @@ export function mountChatSurface(options: Readonly<{
 			over.textContent = tooLong ?? '';
 			over.hidden = !tooLong;
 		}
-		elements.button.disabled = input.disabled || empty || (onHome() && tray.holds());
+		elements.button.disabled = input.disabled || empty || (onHome() && tray.waits());
 		elements.button.toggleAttribute('data-empty', empty && !input.disabled);
 	}
 	input.addEventListener('input', syncSendButton);
@@ -459,9 +459,15 @@ export function mountChatSurface(options: Readonly<{
 		}
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
-		const withPage = (source.kind === 'composer' || retryOf) && (onHome() || pageUnsent);
+		const withPage = (source.kind === 'composer' || retryOf) && (onHome() || tray.sendingTo(conversation.id));
 		// Never send without the page the learner sees beside their words.
-		if (withPage && tray.holds()) { await checkTrayOwner(); if (tray.holds()) return; }
+		if (withPage && tray.holds()) {
+			if (askingWhose) return;
+			askingWhose = true;
+			await checkTrayOwner().finally(() => { askingWhose = false; });
+			// Someone else is here now: their page is about to load, and nothing leaves this one.
+			if (tray.holds() || !tray.page()) return;
+		}
 		const page = withPage ? tray.page() : undefined;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
@@ -480,7 +486,7 @@ export function mountChatSurface(options: Readonly<{
 		// A retry of a message the server took once carries its page there (engine.ts), so its name stays on the turn.
 		const pageName = page?.name ?? (replacesAttempt ? previous.page : undefined);
 		const learnerTurn: DisplayedTurn = { ...displayedLearnerTurn(text, before.at(-1)?.questionnaire, cardHelp, cardAnswer), ...(pageName && { page: pageName }) };
-		pageUnsent = Boolean(page);
+		if (page) tray.sending(conversation.id);
 		liveReply = createLiveReply(text, cardHelp?.kind);
 		if (submittedDraft !== undefined) draft.sending(submittedDraft, before.filter((turn) => turn.role === 'You').length);
 		const result = requests.start(text, {
@@ -492,7 +498,7 @@ export function mountChatSurface(options: Readonly<{
 				// The reading above it, if any: the server keeps it on the answer even when it would no longer open on it.
 				...('reading' in opening && opening.reading ? { shownReading: opening.reading.title } : {}) } : {}),
 			onAdmitted() {
-				if (pageUnsent) { pageUnsent = false; tray.sent(); }
+				if (page) tray.sent();
 				if (!keepsQuestionDraft(learnerTurn, before.at(-1)?.questionnaire)) cardDraft.discard(questionsWithDrafts(before).current);
 				if (submittedDraft !== undefined) draft.taken();
 				if (submittedDraft === undefined || input.value !== submittedDraft) return;
@@ -641,7 +647,7 @@ export function mountChatSurface(options: Readonly<{
 			}
 			turns = visible;
 			// The send whose answer was lost did arrive, page and all.
-			if (pageUnsent && visible.some((turn) => turn.page)) { pageUnsent = false; tray.sent(); }
+			if (tray.sendingTo(conversation.id) && visible.some((turn) => turn.page)) tray.sent();
 			draft.dropIfSent(visible.filter((turn) => turn.role === 'You').map((turn) => turn.text));
 			await paint('restore');
 		} finally {

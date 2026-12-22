@@ -1,5 +1,7 @@
 import { maxPageNameLength } from '../../config/chat-message.ts';
 import type { LearnerPage } from '../../config/chat-wire.ts';
+import { appConfig } from '../../config/app.config.ts';
+import { readBrowserStorage } from './browser-storage.ts';
 import { openTrayDraft } from './chat-draft.ts';
 import { firstPart, readFileText, UnreadableFile, type PageText } from './read-page.ts';
 
@@ -8,11 +10,12 @@ import { firstPart, readFileText, UnreadableFile, type PageText } from './read-p
 export type TrayThing = { kind: 'file'; file: File } & PageText | { kind: 'words'; text: string };
 
 /** `ready`: the page knows whose tray this is. `covered`: it is asking again (tray-owner.ts), so nothing in it shows. `unkept`: the browser refused to store these words, so a reload would
- * lose them. `reading`: the name of the file being read. */
-type TrayState = { thing?: TrayThing; draft: string; reading?: string; ready?: boolean; covered?: 'checking' | 'failed'; unkept?: boolean };
+ * lose them. `reading`: the name of the file being read. `asking`: a check
+ * of whose tray this is has begun, so nothing in it is sent. `sendingTo`: the conversation it was sent to, until the server is known to have it. */
+type TrayState = { thing?: TrayThing; draft: string; reading?: string; asking?: boolean; sendingTo?: string; ready?: boolean; covered?: 'checking' | 'failed'; unkept?: boolean };
 
 /** One copy for the tab, with its owner's id on it: it is never shown to anyone else, and goes once someone else is here. */
-type Kept = { owner: string; words?: string; draft: string };
+type Kept = { owner: string; words?: string; draft: string; sendingTo?: string };
 
 let state: TrayState = { draft: '' };
 const listeners = new Set<() => void>();
@@ -29,8 +32,11 @@ function change(next: TrayState) {
 
 function keptFor(ids: readonly string[], stored: string | undefined): TrayState {
 	try {
-		const { owner, words, draft } = JSON.parse(stored ?? '') as Kept;
-		if (ids.includes(owner)) return { ...(words ? { thing: { kind: 'words', text: words } } : {}), draft };
+		const { owner, words, draft, sendingTo } = JSON.parse(stored ?? '') as Kept;
+		if (!ids.includes(owner)) return { draft: '' };
+		// Sent to another conversation, and never known to have arrived: they go back to their field, not beside a new message.
+		if (words && sendingTo && sendingTo !== readBrowserStorage(appConfig.chatConversationStorageKey).value) return { draft: words };
+		return { sendingTo, ...(words ? { thing: { kind: 'words', text: words } } : {}), draft };
 	} catch {
 	}
 	return { draft: '' };
@@ -45,9 +51,9 @@ export const tray = {
 	/** The tray opens once the page knows who is here. What they kept as a guest is theirs too. */
 	openFor(owner: string, aliases: readonly string[]) {
 		const { restored, save } = openTrayDraft();
-		keep = ({ thing, draft }) => {
+		keep = ({ thing, draft, sendingTo }) => {
 			const words = thing?.kind === 'words' ? thing.text : undefined;
-			const kept = save(words || draft ? JSON.stringify({ owner, words, draft } satisfies Kept) : '');
+			const kept = save(words || draft ? JSON.stringify({ owner, words, draft, sendingTo } satisfies Kept) : '');
 			// An older copy must not come back in place of the words that did not fit.
 			if (!kept) save('');
 			return kept;
@@ -55,7 +61,8 @@ export const tray = {
 		change({ ...keptFor([owner, ...aliases], restored), ready: true });
 	},
 	cover(covered: TrayState['covered']) {
-		if (state.covered !== covered) change({ ...state, covered });
+		const asking = covered === 'checking';
+		if (state.covered !== covered || state.asking !== asking) change({ ...state, covered, asking });
 	},
 	/** Someone else is here now: nothing stays, on the page or in the tab. */
 	leave() {
@@ -86,23 +93,35 @@ export const tray = {
 	takeOut() {
 		const { thing, draft } = state;
 		reads += 1;
-		change({ ...state, thing: undefined, reading: undefined, draft: thing?.kind === 'words' ? thing.text : draft });
+		change({ ...state, thing: undefined, reading: undefined, sendingTo: undefined, draft: thing?.kind === 'words' ? thing.text : draft });
 	},
 	/** What goes with the first message. */
 	page(): LearnerPage | undefined {
 		const { thing } = state;
 		return thing && { name: nameOf(thing).slice(0, maxPageNameLength), text: partOf(thing).text };
 	},
-	/** A message sent now would leave without the page: a file is still being read, or the page is asking whose tray this is. */
-	holds: () => Boolean(state.reading || (state.thing && state.covered)),
-	/** The server has it, in the learner's conversation. */
-	sent() { if (state.thing) change({ ...state, thing: undefined }); },
+	/** Send waits: a file is still being read, or the tray is covered while the page asks whose it is. */
+	waits: () => Boolean(state.reading || (state.thing && state.covered)),
+	/** What is in it must not be sent yet. A check that has only just begun shows nothing, but it holds the page back. */
+	holds: () => tray.waits() || Boolean(state.thing && state.asking),
+	ask() { change({ ...state, asking: true }); },
+	/** It is on its way with a message. Until the server is known to have it, the next try in that conversation carries it too. */
+	sending(conversationId: string) { change({ ...state, sendingTo: conversationId }); },
+	sendingTo: (conversationId: string) => Boolean(state.thing) && state.sendingTo === conversationId,
+	/** The server has it, in the learner's conversation. Pasted words it had no room for stay in their field. */
+	sent() {
+		const { thing, draft } = state;
+		if (thing) change({ ...state, thing: undefined, sendingTo: undefined, draft: thing.kind === 'words' ? thing.text.slice(partOf(thing).text.length) : draft });
+	},
 };
 
 export const nameOf = (thing: TrayThing) => thing.kind === 'file' ? thing.file.name : 'Your words';
 
 /** The part of it the tutor gets. */
 export const partOf = (thing: TrayThing): PageText => thing.kind === 'file' ? thing : firstPart(thing.text);
+
+/** The tutor gets less of it than the learner may think: the tray says so. */
+export const isPartial = (thing: TrayThing) => partOf(thing).cut || Boolean(partOf(thing).pages?.blank);
 
 /** Home, not a map's own screens (discovery.tsx sets these). Only there does the tray go with a message. */
 export const onHome = () => document.body.matches('.conversation-empty.discovery-on:not(.discovery-deep)');
