@@ -518,7 +518,7 @@ test('"Start at the beginning" opens the first room at once: two presses from th
 	const start = page.getByRole('button', { name: 'Start at the beginning' });
 	await start.click();
 	// While the room opens the press says so.
-	await expect(page.getByRole('button', { name: 'Opening…' })).toHaveAttribute('aria-busy', 'true');
+	await expect(page.getByRole('button', { name: 'Opening…', exact: true })).toHaveAttribute('aria-busy', 'true');
 	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
 	await expect(page.locator('#room-opening-question')).toHaveText(recursion.checks.get('base-case')[1].prompt);
 	assert.equal(await page.getByRole('heading', { level: 1, name: 'Start at the beginning.' }).count(), 0, 'no result screen on the way');
@@ -526,6 +526,22 @@ test('"Start at the beginning" opens the first room at once: two presses from th
 		{ id: home, action: 'placement', body: {} },
 		{ id: posts[1].id, action: 'map/link', body: { from: home, roomId: 'base-case', use: 'A coding interview' } }]);
 	await expect(page.locator('#message')).toHaveValue('');
+});
+
+test('on a phone "Start here" is on the screen and opens the first room, and says so there when it does not', async (t) => {
+	const { page, context } = await openApp(t, { viewport: { width: 390, height: 664 } });
+	await openTopic(page, /How can a function solve a problem/);
+	const start = page.getByRole('button', { name: 'Start here' });
+	await expect(start).toBeInViewport({ ratio: 1 });
+	assert.ok((await start.boundingBox()).height >= 44);
+	let fail = true;
+	await context.route('**/*', (route, request) => fail && request.method() === 'POST' && request.url().includes('/map/link')
+		? route.fulfill({ status: 500, json: {} }) : route.fallback());
+	await start.click();
+	await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
+	fail = false;
+	await start.click();
+	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
 });
 
 test('"Start at the beginning" keeps an answer the learner already gave to the first room', async (t) => {

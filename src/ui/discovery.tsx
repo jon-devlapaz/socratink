@@ -497,8 +497,9 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 				{back}
 				<h1 id="discovery-title" ref={heading} tabIndex={-1} style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
 				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
-				{/* Goal on top, so "Start here" marks the foot room that "Start at the beginning" opens (prod walk, 2026-12-19). */}
-				<Trail entry={entry} answers={answers} start={0} />
+				{/* Goal on top, so "Start here" is on the foot room, and opens it as "Start at the beginning" does: on a phone that key
+				  * is below the screen (phone dogfood, 2026-12-22). */}
+				<Trail entry={entry} answers={answers} start={0} starting={begin === 'starting'} onStart={() => { void startHere(); }} />
 				<p className="discovery-source">Follows {entry.source}</p>
 				<div className="discovery-use">
 					<p className="discovery-use-label">
@@ -531,7 +532,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 							{begin === 'map' ? 'Opening…' : 'Open the map'}
 						</Button>
 					)}
-					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
+					{begin === 'failed' && <p className="discovery-error" role="alert" ref={showWhole}>That did not start. Check your connection and try again.</p>}
 				</div>
 			</section>
 		);
@@ -625,16 +626,21 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	);
 }
 
+/** What went wrong may be below the screen: the press that caused it was not. */
+const showWhole = (words: HTMLElement | null) => words?.scrollIntoView({ block: 'nearest' });
+
 type TrailProps = {
 	entry: LibraryEntry; answers: readonly Answer[];
 	/** Result: the room the learner will begin in, and how to pick another. */
 	start?: number; onPick?: (index: number) => void;
+	/** Preview: the start room's row opens it. */
+	onStart?: () => void; starting?: boolean;
 };
 
 /** The map's rooms (the preview and the result; placement asks on a card and names no room), goal on top and the first room at the foot, as on the rail and the map page, so a
  * learner climbs the same way on every screen (map consolidation, 2026-12-11). One list for every screen,
  * so the map the learner previewed is the map that clears as they answer and the map they pick a room on. */
-function Trail({ entry, answers, start, onPick }: TrailProps) {
+function Trail({ entry, answers, start, onPick, onStart, starting }: TrailProps) {
 	const trail = (
 		<ol className="discovery-trail" aria-label={`The ${entry.topic} map`}>
 			{entry.rooms.map((room, index) => ({ room, index })).reverse().map(({ room, index }) => {
@@ -646,7 +652,7 @@ function Trail({ entry, answers, start, onPick }: TrailProps) {
 							<span className="discovery-room-line">
 								{room.goal && <span className="sr-only">Goal: </span>}
 								<span className="discovery-room-title">{room.title}</span>
-								{start === index && <span className="discovery-here">Start here</span>}
+								{start === index && <span className="discovery-here">{starting ? 'Opening…' : 'Start here'}</span>}
 							</span>
 							{answer && <span className="discovery-said">“{answer.said || 'I don’t know yet'}”</span>}
 							{answer?.mark === 'unchecked' && <span className="discovery-unchecked" aria-hidden="true">Not checked</span>}
@@ -664,7 +670,9 @@ function Trail({ entry, answers, start, onPick }: TrailProps) {
 									{content}
 								</label>
 							)
-							: <div className="discovery-room" data-quiet={answer ? undefined : ''}>{content}</div>}
+							: onStart && start === index
+								? <button type="button" className="discovery-room discovery-pick" aria-busy={starting || undefined} aria-disabled={starting || undefined} onClick={onStart}>{content}</button>
+								: <div className="discovery-room" data-quiet={answer ? undefined : ''}>{content}</div>}
 					</li>
 				);
 			})}
