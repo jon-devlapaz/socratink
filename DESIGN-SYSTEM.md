@@ -128,7 +128,7 @@ words. Until they press Send it stays in the tab: words as an unsent draft does,
 It holds one thing at a time, and a second never replaces the first. A page that can be read shuts the tray by itself and
 shows at the top of the writing field, with a way to take it out. The paper's edge stands up behind the bevel, and its words
 name it. The field then asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
-pages the tutor gets and how many had no words, and a long PDF can start at another page. The rest of a long paste stays
+pages the tutor gets and how many had little or no text, and a long PDF can start at another page. The rest of a long paste stays
 in the tray. A photo, a scan or another kind of file is refused in plain
 words, with a way on.
 

@@ -464,9 +464,11 @@ export function mountChatSurface(options: Readonly<{
 		if (withPage && tray.holds()) {
 			if (askingWhose) return;
 			askingWhose = true;
+			const pressedWith = tray.page()?.id;
 			await checkTrayOwner().finally(() => { askingWhose = false; });
 			// Someone else is here now: their page is about to load, and nothing leaves this one.
-			if (tray.holds() || !tray.page()) return;
+			// And the press was for the page and words that lay here then: anything changed since needs a press of its own.
+			if (tray.holds() || !pressedWith || tray.page()?.id !== pressedWith || (source.kind === 'composer' && input.value.trim() !== text)) return;
 		}
 		const page = withPage ? tray.page() : undefined;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
@@ -566,6 +568,8 @@ export function mountChatSurface(options: Readonly<{
 		requestState = state;
 		// The room's question changed while this page was open: show the one that an answer now goes to.
 		if (state.kind === 'terminal' && state.code === 'opening_changed') { openingRefused = true; void loadOpening(); }
+		// Another tab began this chat first. The page comes out, so Send again carries the words alone.
+		if (state.kind === 'terminal' && state.code === 'page_too_late') tray.takeOut();
 		// A refused send was never taken, so a reload keeps its words in the composer.
 		if (state.kind === 'terminal' && state.outcome === 'not-admitted') draft.taken();
 		if (state.kind === 'completed' || (state.kind === 'terminal' && state.outcome !== 'not-admitted')) {
@@ -646,8 +650,7 @@ export function mountChatSurface(options: Readonly<{
 				}
 			}
 			turns = visible;
-			// The send whose answer was lost did arrive, page and all.
-			if (tray.sendingTo(conversation.id) && visible.some((turn) => turn.page)) tray.sent();
+			tray.settle(conversation.id, visible.map((turn) => turn.pageId), visible.some((turn) => turn.role === 'Assistant'));
 			draft.dropIfSent(visible.filter((turn) => turn.role === 'You').map((turn) => turn.text));
 			await paint('restore');
 		} finally {

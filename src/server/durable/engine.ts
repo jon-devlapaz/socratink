@@ -224,7 +224,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				// A stopped turn leaves the tutor's context, page and all, so its page goes again. A failed turn stays there: only
 				// the page's name goes with the next message, which the chat shows in place of the failed one.
 				const sentPage = page ? pageLead(page) : last?.page && last.outcome === 'aborted' ? last.page
-					: last?.page && last.outcome === 'failed' ? { name: last.page.name, lead: '' } : undefined;
+					: last?.page && last.outcome === 'failed' ? { ...last.page, lead: '' } : undefined;
 				const requestId = randomUUID();
 				const tryOnceMore = choseTryOnceMore(state, text);
 				const cardHelp = help && resolveCardHelp(state, text, help);
@@ -241,7 +241,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use ? { use } : {}),
-						...(sentPage ? { page: { name: sentPage.name, length: sentPage.lead.length } } : {}),
+						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';

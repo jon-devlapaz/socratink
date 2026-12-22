@@ -3,11 +3,12 @@ import type { Tutor } from './chat-model.ts';
 import { maxPageLength, maxPageNameLength } from './chat-message.ts';
 
 /** What a learner brought in Home's tray, as text. It goes with the first message. */
-export type LearnerPage = { name: string; text: string };
+/** `id` names one laying of a page in the tray, so a tab can tell its own page in a chat from another tab's. */
+export type LearnerPage = { id: string; name: string; text: string };
 
 export function isLearnerPage(value: unknown): value is LearnerPage {
-	const { name, text } = (value ?? {}) as Partial<LearnerPage>;
-	return typeof name === 'string' && name.trim() !== '' && name.length <= maxPageNameLength
+	const { id, name, text } = (value ?? {}) as Partial<LearnerPage>;
+	return typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) && typeof name === 'string' && name.trim() !== '' && name.length <= maxPageNameLength
 		&& typeof text === 'string' && text.trim() !== '' && text.length <= maxPageLength;
 }
 
@@ -30,7 +31,7 @@ export type WireMessage = {
 	display: 'visible';
 	submissionId?: string;
 	parts: WirePart[];
-	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { name: string } };
+	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
 
 export type WireSettlement = {

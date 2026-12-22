@@ -42,7 +42,7 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		const before = await engine.snapshot(id);
 		if (before.submissions.some((s) => !s.outcome)) return c.json({ error: { type: 'busy', message: 'This conversation has pending work.' } }, 409);
 		if (message.page && before.submissions.some((s) => s.outcome === 'completed')) {
-			return c.json({ error: { type: 'invalid_message', message: 'Add a page when you start a chat. This one has already begun.' } }, 400);
+			return c.json({ error: { type: 'page_too_late', message: 'This chat has already begun, so your page can’t go with it. You can send your message without it.' } }, 400);
 		}
 		let submissionId: string;
 		try {

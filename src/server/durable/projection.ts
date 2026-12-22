@@ -115,13 +115,13 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 		...(data.cardAnswer ? { cardAnswer: data.cardAnswer } : {}),
 		...(data.hintCardFrom ? { hintCardFrom: data.hintCardFrom } : {}),
 		...(data.step ? { step: data.step } : {}),
-		...(data.page ? { page: { name: data.page.name, lead } } : {}),
+		...(data.page ? { page: { id: data.page.id, name: data.page.name, lead } } : {}),
 		...(data.tryOnceMore ? { tryOnceMore: true } : {}) });
 	snapshot.messages.push({ role: 'user', submissionId, text,
 		...((data.cardHelp || data.cardAnswer || data.page) && { metadata: {
 			...(data.cardHelp && { cardHelp: { kind: data.cardHelp.kind, sourceId: data.cardHelp.sourceId } }),
 			...(data.cardAnswer && { cardAnswer: data.cardAnswer }),
-			...(data.page && { page: { name: data.page.name } }) } }) });
+			...(data.page && { page: { id: data.page.id, name: data.page.name } }) } }) });
 	const assistant: ProductMessage = { role: 'assistant', submissionId, text: '' };
 	snapshot.messages.push(assistant);
 	return assistant;

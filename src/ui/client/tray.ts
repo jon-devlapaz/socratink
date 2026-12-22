@@ -3,11 +3,12 @@ import type { LearnerPage } from '../../config/chat-wire.ts';
 import { appConfig } from '../../config/app.config.ts';
 import { readBrowserStorage } from './browser-storage.ts';
 import { openTrayDraft } from './chat-draft.ts';
+import { randomId } from './random-id.ts';
 import { firstPart, readFileText, UnreadableFile, type PageText } from './read-page.ts';
 
-/** What lies in Home's tray: one thing the learner brought. It goes to the tutor with their first message, and not before.
+/** What lies in Home's tray: one thing the learner brought, with a new `id` each time one is laid in it. It goes to the tutor with their first message, and not before.
  * Until then words stay in this tab, as an unsent draft does. A file lives in this page's memory, so a reload takes it out. */
-export type TrayThing = { kind: 'file'; file: File } & PageText | { kind: 'words'; text: string };
+export type TrayThing = { id: string } & ({ kind: 'file'; file: File } & PageText | { kind: 'words'; text: string });
 
 /** `ready`: the page knows whose tray this is. `covered`: it is asking again (tray-owner.ts), so nothing in it shows. `unkept`: the browser refused to store these words, so a reload would
  * lose them. `reading`: the name of the file being read. `asking`: a check
@@ -15,7 +16,7 @@ export type TrayThing = { kind: 'file'; file: File } & PageText | { kind: 'words
 type TrayState = { thing?: TrayThing; draft: string; reading?: string; asking?: boolean; sendingTo?: string; ready?: boolean; covered?: 'checking' | 'failed'; unkept?: boolean };
 
 /** One copy for the tab, with its owner's id on it: it is never shown to anyone else, and goes once someone else is here. */
-type Kept = { owner: string; words?: string; draft: string; sendingTo?: string };
+type Kept = { owner: string; id?: string; words?: string; draft: string; sendingTo?: string };
 
 let state: TrayState = { draft: '' };
 const listeners = new Set<() => void>();
@@ -32,11 +33,11 @@ function change(next: TrayState) {
 
 function keptFor(ids: readonly string[], stored: string | undefined): TrayState {
 	try {
-		const { owner, words, draft, sendingTo } = JSON.parse(stored ?? '') as Kept;
+		const { owner, id = randomId(), words, draft, sendingTo } = JSON.parse(stored ?? '') as Kept;
 		if (!ids.includes(owner)) return { draft: '' };
 		// Sent to another conversation, and never known to have arrived: they go back to their field, not beside a new message.
 		if (words && sendingTo && sendingTo !== readBrowserStorage(appConfig.chatConversationStorageKey).value) return { draft: words };
-		return { sendingTo, ...(words ? { thing: { kind: 'words', text: words } } : {}), draft };
+		return { sendingTo, ...(words ? { thing: { id, kind: 'words', text: words } } : {}), draft };
 	} catch {
 	}
 	return { draft: '' };
@@ -53,7 +54,7 @@ export const tray = {
 		const { restored, save } = openTrayDraft();
 		keep = ({ thing, draft, sendingTo }) => {
 			const words = thing?.kind === 'words' ? thing.text : undefined;
-			const kept = save(words || draft ? JSON.stringify({ owner, words, draft, sendingTo } satisfies Kept) : '');
+			const kept = save(words || draft ? JSON.stringify({ owner, id: thing?.id, words, draft, sendingTo } satisfies Kept) : '');
 			// An older copy must not come back in place of the words that did not fit.
 			if (!kept) save('');
 			return kept;
@@ -76,7 +77,7 @@ export const tray = {
 		change({ ...state, reading: file.name });
 		try {
 			const read = await readFileText(file, from);
-			if (mine === reads) change({ ...state, reading: undefined, thing: { kind: 'file', file, ...read } });
+			if (mine === reads) change({ ...state, reading: undefined, thing: { id: randomId(), kind: 'file', file, ...read } });
 		} catch (error) {
 			if (mine !== reads) return;
 			change({ ...state, reading: undefined });
@@ -87,7 +88,7 @@ export const tray = {
 	write(draft: string) { change({ ...state, draft }); },
 	putWords() {
 		// Kept exactly as pasted: in code and verse the spaces mean something.
-		if (state.draft.trim()) change({ ...state, thing: { kind: 'words', text: state.draft }, draft: '' });
+		if (state.draft.trim()) change({ ...state, thing: { id: randomId(), kind: 'words', text: state.draft }, draft: '' });
 	},
 	/** Words taken out go back to the field they were written in: the learner's own words are never thrown away. */
 	takeOut() {
@@ -98,7 +99,7 @@ export const tray = {
 	/** What goes with the first message. */
 	page(): LearnerPage | undefined {
 		const { thing } = state;
-		return thing && { name: nameOf(thing).slice(0, maxPageNameLength), text: partOf(thing).text };
+		return thing && { id: thing.id, name: nameOf(thing).slice(0, maxPageNameLength), text: partOf(thing).text };
 	},
 	/** Send waits: a file is still being read, or the tray is covered while the page asks whose it is. */
 	waits: () => Boolean(state.reading || (state.thing && state.covered)),
@@ -108,6 +109,12 @@ export const tray = {
 	/** It is on its way with a message. Until the server is known to have it, the next try in that conversation carries it too. */
 	sending(conversationId: string) { change({ ...state, sendingTo: conversationId }); },
 	sendingTo: (conversationId: string) => Boolean(state.thing) && state.sendingTo === conversationId,
+	/** What a chat's history says of a page sent there: ours is in it, or the chat began without it, so it can't go there now. */
+	settle(conversationId: string, pageIds: readonly (string | undefined)[], begun: boolean) {
+		if (!tray.sendingTo(conversationId)) return;
+		if (pageIds.includes(state.thing?.id)) tray.sent();
+		else if (begun) tray.takeOut();
+	},
 	/** The server has it, in the learner's conversation. Pasted words it had no room for stay in their field. */
 	sent() {
 		const { thing, draft } = state;

@@ -17,6 +17,16 @@ const add = (page) => page.locator('.tray-lip').getByRole('button', { name: 'Add
 const chapter = { name: 'Chapter 5.pdf', mimeType: 'application/pdf', buffer: pdfOf(['Osmosis moves water.', 'It crosses a membrane.']) };
 const send = (page) => page.getByRole('button', { name: 'Send message', exact: true });
 
+const conversationIn = (page) => page.evaluate(() => Object.values(localStorage).find((value) => value.startsWith('discovery-test:')));
+
+/** The server's history of a chat: one message, sent with this page, and its reply. */
+const answered = (page, id, sent) => page.route('**/api/agents/chat/**', (route) => decodeURIComponent(route.request().url()).endsWith(id) && route.request().method() === 'GET'
+	? route.fulfill({ json: { v: 1, conversationId: id, settlements: [{ submissionId: '1', outcome: 'completed' }], messages: [
+		{ id: '1:user', role: 'user', display: 'visible', submissionId: '1', metadata: { page: sent }, parts: [{ type: 'text', text: 'Why 42?', state: 'done' }] },
+		{ id: '1:assistant', role: 'assistant', display: 'visible', submissionId: '1', parts: [{ type: 'text', text: 'What returns it?', state: 'done' }] }] } }) : route.fallback());
+
+const kept = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('socratink-tray') || '{}'));
+
 async function drag(page, type, name = 'notes.txt', text = 'Osmosis') {
 	await page.evaluate(([type, name, text]) => {
 		const data = new DataTransfer();
@@ -69,7 +79,7 @@ test('the page goes with the first message, its name shows in the chat, and the 
 	await expect(page.locator('.turn.you')).toContainText('Chapter 5.pdf');
 	await expect(page.locator('.turn.you')).toContainText('Why does the cell swell?');
 	assert.deepEqual(posts.map(({ body }) => [body.body, body.page]), [['Why does the cell swell?',
-		{ name: 'Chapter 5.pdf', text: 'Osmosis moves water.\n\nIt crosses a membrane.' }]]);
+		{ id: posts[0].body.page.id, name: 'Chapter 5.pdf', text: 'Osmosis moves water.\n\nIt crosses a membrane.' }]]);
 	await expect(page.locator('.tray-open')).toHaveAttribute('aria-label', 'Add pages');
 });
 
@@ -104,7 +114,7 @@ test('a message never leaves without the page beside it: while who is here is un
 	await signedInAs(page, { userId });
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await send(page).click();
-	await expect.poll(() => posts.at(-1)?.body.page).toEqual({ name: 'Your words', text: verse });
+	await expect.poll(() => posts.at(-1)?.body.page).toMatchObject({ name: 'Your words', text: verse });
 });
 
 test('a message sent before the page knows who is here waits for the answer, and goes to nobody else', async (t) => {
@@ -144,15 +154,63 @@ test('words that reached the server before its answer was lost do not wait on Ho
 	await page.route('**/api/agents/**', (route) => route.request().method() === 'POST' ? route.abort() : route.fallback());
 	await send(page).click();
 	await page.getByRole('button', { name: 'Reconnect' }).waitFor();
-	const id = await page.evaluate(() => Object.values(localStorage).find((value) => value.startsWith('discovery-test:')));
-	await page.route('**/api/agents/chat/**', (route) => decodeURIComponent(route.request().url()).endsWith(id) && route.request().method() === 'GET'
-		? route.fulfill({ json: { v: 1, conversationId: id, settlements: [{ submissionId: '1', outcome: 'completed' }], messages: [
-			{ id: '1:user', role: 'user', display: 'visible', submissionId: '1', metadata: { page: { name: 'Your words' } }, parts: [{ type: 'text', text: 'Why 42?', state: 'done' }] },
-			{ id: '1:assistant', role: 'assistant', display: 'visible', submissionId: '1', parts: [{ type: 'text', text: 'What returns it?', state: 'done' }] }] } }) : route.fallback());
+	const id = await conversationIn(page);
+	const pageId = await page.evaluate(() => JSON.parse(sessionStorage.getItem('socratink-tray')).id);
+	await answered(page, id, { id: pageId, name: 'Your words' });
 	await page.reload();
 	await expect(page.locator('#active-turn')).toContainText('What returns it?');
 	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('socratink-tray') ?? '')).not.toContain('return 42');
 	assert.equal(posts.length, 0);
+});
+
+test('a press of Send is for the page that lay there: one swapped while who is here is unknown needs its own press', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await page.locator('#message').fill('Why 42?');
+	let answer;
+	const slow = new Promise((resolve) => { answer = resolve; });
+	await page.route('**/api/session', async (route) => { await slow; await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } }); });
+	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.querySelector('#chat').requestSubmit(); document.querySelector('.tray-chip button[aria-label^="Take"]').click(); });
+	await drag(page, 'drop');
+	answer();
+	await page.getByRole('button', { name: 'Open notes.txt' }).waitFor();
+	await page.waitForTimeout(300);
+	assert.equal(posts.length, 0);
+	await send(page).click();
+	await expect.poll(() => posts.map(({ body }) => body.page?.name)).toEqual(['notes.txt']);
+});
+
+test('a page refused because another tab began the chat goes back to its field, and Send again sends the words alone', async (t) => {
+	const { page, posts } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await page.locator('#message').fill('Why 42?');
+	let refuse = true;
+	await page.route('**/api/agents/**', (route) => route.request().method() === 'POST' && refuse
+		? route.fulfill({ status: 400, json: { error: { type: 'page_too_late', message: 'This chat has already begun.' } } }) : route.fallback());
+	await send(page).click();
+	await page.getByText('This chat has already begun.').waitFor();
+	assert.equal((await kept(page)).draft, verse);
+	refuse = false;
+	await page.getByRole('button', { name: /again/i }).click();
+	await expect.poll(() => posts.length).toBe(1);
+	assert.equal(posts[0].body.page, undefined);
+});
+
+test('another tab’s page in the same chat is not taken for this one, so these words are kept', async (t) => {
+	const { page } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	await layWords(page);
+	await page.locator('#message').fill('Why 42?');
+	await page.route('**/api/agents/**', (route) => route.request().method() === 'POST' ? route.abort() : route.fallback());
+	await send(page).click();
+	await page.getByRole('button', { name: 'Reconnect' }).waitFor();
+	await answered(page, await conversationIn(page), { id: '0b8f4f6e-6f0e-4b7e-9a55-1d6a3f0c2b11', name: 'Your words' });
+	await page.reload();
+	await expect(page.locator('#active-turn')).toContainText('What returns it?');
+	await expect.poll(() => kept(page)).toMatchObject({ draft: verse });
+	assert.equal((await kept(page)).words, undefined, 'and they do not go with the next message there');
 });
 
 test('words that may have been sent go back to their field, not beside a message in another chat', async (t) => {
@@ -194,7 +252,7 @@ test('a PDF whose pages are partly scans says how many had no words, and stays o
 	await page.locator('.tray-open').click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await tray.locator('input[type=file]').setInputFiles({ ...chapter, buffer: pdfOf(['The cover of a book about water', '12', '']) });
-	await expect(tray.getByText('2 of these 3 pages have no words the tutor can read. They may be scans or pictures.')).toBeVisible();
+	await expect(tray.getByText('2 of these 3 pages have little or no text the tutor can read. They may be scans or pictures.')).toBeVisible();
 });
 
 test('a book longer than the tutor can read says which pages it gets, and can start at another one', async (t) => {

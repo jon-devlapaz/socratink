@@ -219,7 +219,7 @@ function Part({ thing, onStart }: { thing: TrayThing; onStart: (from: number) =>
 	const { pages, cut } = partOf(thing);
 	if (!pages) return <p className="tray-part" role="status">This is longer than the tutor can read at once. It gets the first part, about 25 pages.{thing.kind === 'words' && ' The rest stays here, under Paste words.'}</p>;
 	const read = pages.to - pages.from + 1;
-	const scans = pages.blank > 0 && <p role="status">{pages.blank} of these {read} pages {pages.blank === 1 ? 'has' : 'have'} no words the tutor can read. They may be scans or pictures.</p>;
+	const scans = pages.blank > 0 && <p role="status">{pages.blank} of these {read} pages {pages.blank === 1 ? 'has' : 'have'} little or no text the tutor can read. {pages.blank === 1 ? 'It may be a scan or a picture' : 'They may be scans or pictures'}.</p>;
 	if (!cut) return <div className="tray-part">{scans}</div>;
 	return (
 		<form className="tray-part" onSubmit={(event) => {
