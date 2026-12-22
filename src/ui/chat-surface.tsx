@@ -22,10 +22,12 @@ import {
 	watchChatTurnSettled,
 } from './client/conversation.ts';
 import { checkTrayOwner } from './client/tray-owner.ts';
+import { pageGoals, takeGoal } from './client/page-goals.ts';
 import { onHome, tray } from './client/tray.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
 import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
+import { homeScreenEvent } from './discovery.tsx';
 import { RoomOpening } from './room-opening.tsx';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
@@ -348,6 +350,7 @@ export function mountChatSurface(options: Readonly<{
 			const empty = nothingSaidYet && !room;
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
+			syncSendButton();
 			// A blank Home takes back words left in Home's composer when a room was begun from it (chat-draft.ts).
 			if (empty && !input.value) {
 				const kept = takeHomeDraft(options.userId);
@@ -428,8 +431,12 @@ export function mountChatSurface(options: Readonly<{
 	// A draft over the length limit is told so above the writing card while it is written: the learner heard only
 	// after pressing Send (break-ui, 2026-12-17). Send stays live, so the "Not sent" block and its Send again still work.
 	const over = document.getElementById('composer-over');
+	/** The goal standing faintly in an empty writing field on Home. */
+	function goalShown() { return onHome() && !input.value ? pageGoals.current() : undefined; }
 	function syncSendButton() {
-		const empty = !input.value.trim();
+		// Return or a space on a goal writes nothing, so the goal stays: a field of blanks would only hide it.
+		if (input.value && !input.value.trim() && onHome() && pageGoals.current()) input.value = '';
+		const empty = !input.value.trim() && !goalShown();
 		const tooLong = learnerMessageLengthError(input.value);
 		if (over) {
 			over.textContent = tooLong ?? '';
@@ -440,13 +447,31 @@ export function mountChatSurface(options: Readonly<{
 	}
 	input.addEventListener('input', syncSendButton);
 	tray.subscribe(syncSendButton);
+	pageGoals.subscribe(syncSendButton);
+	window.addEventListener(homeScreenEvent, syncSendButton);
 
 	input.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
-			if (input.value.trim()) form.requestSubmit();
+			if (input.value.trim() || goalShown()) form.requestSubmit();
 		}
+		// Tab turns to the next goal, and leaves the field after the last one.
+		if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && goalShown() && pageGoals.next()) event.preventDefault();
+		// The arrow that would step past the goal writes it in, to change before it is sent.
+		const goal = event.key === 'ArrowRight' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey ? goalShown() : undefined;
+		if (goal) { event.preventDefault(); takeGoal(goal); }
 	});
+
+	/** A swipe on the field turns the goals as Tab does. */
+	let swipeFrom: Touch | undefined;
+	input.addEventListener('touchstart', (event) => { swipeFrom = event.touches.length === 1 && goalShown() ? event.touches[0] : undefined; }, { passive: true });
+	input.addEventListener('touchend', (event) => {
+		const to = event.changedTouches[0];
+		if (!swipeFrom || !to) return;
+		const across = to.clientX - swipeFrom.clientX;
+		if (Math.abs(across) > 40 && Math.abs(across) > 2 * Math.abs(to.clientY - swipeFrom.clientY)) pageGoals.turn(across < 0 ? 1 : -1);
+		swipeFrom = undefined;
+	}, { passive: true });
 
 	async function sendMessage(text: string, source: SendSource) {
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
@@ -606,6 +631,9 @@ export function mountChatSurface(options: Readonly<{
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
 		if (dictation.stopForReview()) return;
+		// Send takes the goal showing. It becomes the learner's own words first, so all that keeps typed words keeps it too.
+		const goal = goalShown();
+		if (goal && !elements.button.disabled) takeGoal(goal);
 		const text = input.value.trim();
 		if (!text || composerClosed()) return;
 		// The tutor is told the screen showed the room's question, so nothing is sent before it has.

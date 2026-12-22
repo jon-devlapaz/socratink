@@ -1,6 +1,7 @@
 import { hydrateRoot } from 'react-dom/client';
 import { ChatPage } from './chat-page.tsx';
 import { tray } from './client/tray.ts';
+import { pageGoals } from './client/page-goals.ts';
 import { watchTrayOwner } from './client/tray-owner.ts';
 import { readOrCreateSession } from './session.ts';
 import { askForLibrary, showHomeWithoutLibrary } from './client/discovery.ts';
@@ -51,8 +52,9 @@ async function startChat(
 	}
 	tray.openFor(user.userId, user.aliases);
 	watchTrayOwner(user.userId);
-	forgetLegacyHistory();
 	offerTutorPick(user.tutorModels);
+	pageGoals.watch(user.userId);
+	forgetLegacyHistory();
 	// Show Home before the composer turns on, so focus never lands on a hidden field.
 	if (user.library !== true) showHomeWithoutLibrary();
 	const controls = mountChatSurface({

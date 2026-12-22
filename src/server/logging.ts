@@ -40,6 +40,11 @@ export function logPlacement(conversationId: string, detail: { map: string; room
 	console.log(JSON.stringify({ event: 'socratink_placement', session: sessionHash(conversationId), ...detail }));
 }
 
+/** How a page added on Home was read for goals: counts only, never the page or the goals. */
+export function logGoals(conversationId: string, detail: { outcome: 'read' | 'none' | 'threw' | 'timeout'; goals: number; pageLength: number; latencyMs: number }): void {
+	console.log(JSON.stringify({ event: 'socratink_goals', session: sessionHash(conversationId), ...detail }));
+}
+
 /** One line each time the See it floor sends a reply back (step.ts owesSeeItWords), and one for the reply written in its
  * place: word counts only, so prod shows how often it fires and whether the resent reply still says too little. */
 export function logSeeItFloor(detail: { phase: 'sent_back'; words: number } | { phase: 'resent'; words: number; short: boolean }): void {

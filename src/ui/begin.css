@@ -71,9 +71,10 @@
 	transition: border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
+/* The caret is in it: an ink line, not the keyboard's teal, since a tap puts it there too. */
 .conversation-empty.discovery-begin #chat:focus-within {
-	border-color: var(--accent);
-	box-shadow: 0 0 0 1px var(--accent);
+	border-color: color-mix(in srgb, var(--ink) 62%, transparent);
+	box-shadow: none;
 }
 
 .conversation-empty.discovery-begin #message {
@@ -86,27 +87,6 @@
 
 .conversation-empty.discovery-begin .composer-hint {
 	display: none;
-}
-
-/* Begin says what the microphone is for; once it listens, the key is only Stop and the cue beside it has the words. */
-.dictation-label {
-	display: none;
-}
-
-.conversation-empty.discovery-begin .dictation-toggle:not([hidden], [data-state='listening'], [data-state='stopping']) {
-	gap: 0.375rem;
-	width: auto;
-	padding-inline: 0.625rem;
-	font-size: calc(0.875rem * var(--type-scale, 1));
-	font-weight: 470;
-}
-
-.conversation-empty.discovery-begin .dictation-toggle:not([hidden], [data-state='listening'], [data-state='stopping']) .is-mic {
-	position: static;
-}
-
-.conversation-empty.discovery-begin .dictation-toggle:not([hidden], [data-state='listening'], [data-state='stopping']) .dictation-label {
-	display: block;
 }
 
 /* The shelf: a rule, its name and "See all", then the covers in one row that scrolls sideways. */

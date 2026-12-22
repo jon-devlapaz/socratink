@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type RefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { pageGoals } from './client/page-goals.ts';
 import { tray } from './client/tray.ts';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
@@ -158,19 +159,65 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			clearTimeout(leaving.current);
 			document.body.classList.remove('discovery-on', 'discovery-deep', 'discovery-begin');
 			if (input) {
+				const shown = input.dataset.homePlaceholder;
 				delete input.dataset.homePlaceholder;
-				if ([homePlaceholder, beginPlaceholder, pagePlaceholder].includes(input.placeholder) && before) input.placeholder = before;
+				if (input.placeholder === shown && before) input.placeholder = before;
 			}
 		};
 	}, []);
-	const hasPage = useSyncExternalStore(tray.subscribe, () => Boolean(tray.read().thing));
+	const goal = useSyncExternalStore(pageGoals.subscribe, pageGoals.current);
+	/** Safari does not make the field tall enough for faint words that run over several lines, so a goal is measured as written words are. */
+	useLayoutEffect(() => {
+		const input = document.querySelector<HTMLTextAreaElement>('#message');
+		if (!input || !goal) return;
+		const fit = () => {
+			input.style.minHeight = '';
+			if (input.value) return;
+			const twin = input.cloneNode() as HTMLTextAreaElement;
+			twin.value = goal;
+			// Goals can't be scrolled to, so the field's own limit doesn't hold for them.
+			twin.style.maxHeight = 'none';
+			input.after(twin);
+			const height = twin.getBoundingClientRect().height;
+			twin.remove();
+			if (height > input.getBoundingClientRect().height) input.style.minHeight = `${height}px`;
+		};
+		fit();
+		input.addEventListener('input', fit);
+		window.addEventListener('resize', fit);
+		// The row of controls is inset by the text size, so it changes width when the text grows, even though the window does not.
+		const controls = document.querySelector('.composer-footer');
+		let frame = 0;
+		const larger = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(fit);
+		});
+		if (controls) larger.observe(controls);
+		return () => {
+			larger.disconnect();
+			cancelAnimationFrame(frame);
+			input.style.minHeight = '';
+			input.removeEventListener('input', fit);
+			window.removeEventListener('resize', fit);
+		};
+	}, [goal, screen]);
+	const hasPage = useSyncExternalStore(tray.subscribe, () => Boolean(tray.read().thing || tray.read().reading));
 	useEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!input) return;
-		const words = hasPage ? pagePlaceholder : screen === 'begin' ? beginPlaceholder : homePlaceholder;
+		const words = goal ?? (hasPage ? pagePlaceholder : screen === 'begin' ? beginPlaceholder : homePlaceholder);
 		input.dataset.homePlaceholder = words;
-		if (document.body.classList.contains('conversation-empty')) input.placeholder = words;
-	}, [screen, hasPage]);
+		if (!document.body.classList.contains('conversation-empty')) return;
+		input.placeholder = words;
+		// A goal soaks in like ink, quicker once the learner is turning through them. The field is empty then, so nothing they wrote moves.
+		const goals = pageGoals.read();
+		if (!goal || input.value || goals?.still) return;
+		const ink = input.animate(reducedMotion() ? { opacity: [0, 1] } : { opacity: [0, 1], filter: ['blur(3px)', 'blur(0)'] },
+			{ duration: goals?.turned ? 160 : 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+		const stop = () => ink.cancel();
+		input.addEventListener('input', stop, { once: true });
+		return () => { stop(); input.removeEventListener('input', stop); };
+	}, [screen, hasPage, goal]);
 	// Each screen starts at its top with focus on its heading; placement puts the caret in the answer.
 	useEffect(() => {
 		document.body.classList.toggle('discovery-deep', screen !== 'library' && screen !== 'begin');
