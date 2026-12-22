@@ -122,27 +122,33 @@ library's cards show, the foot already holds the writing field's drawer, so the 
 drawers at its foot.
 
 The tutor reads what is in it with the learner's first message (Jon, 2026-12-22), and the chat shows its name over their
-words. Until they press Send it is read once, for goals, and kept only in the tab: words as an unsent draft is, and a file until a
-library topic opens ([tray](src/ui/tray.tsx)). A message never leaves without the page beside it.
+words. A page's text goes to the tutor's model when it is laid in, for goals, and the tray says so before a file is picked. Socratink
+stores none of it until Send: until then words are kept in the tab as an unsent draft is, and a file until a library topic opens
+([tray](src/ui/tray.tsx)). Words that come back after a reload are not sent for goals again. A message never leaves without the page beside it.
 
 It holds one thing at a time, and a second never replaces the first. A page that can be read shuts the tray by itself and
-stands up from the writing field as a folio tab: the field is the sheet, the tab names it (Jon, 2026-12-22), and a cross takes it out. The paper's edge stands up behind the bevel, and its words
-name it. Until goals come, the field asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
+turns the writing field into a file folder (Jon, 2026-12-22): the field is its manila front, a deeper manila back stands up behind it,
+and the page's name is on the back's cut tab. Nothing else on Home names it: the + steps away while a page is
+in, and the bevel keeps only its grab bar. The tab or the bevel opens the tray, where the page can be taken out. The folder takes the place of the line under the heading, so
+the field never moves. No label or icon explains it. Until goals come, the field asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
 pages the tutor gets and how many had little or no text, and a long PDF can start at another page. The rest of a long paste stays
 in the tray. A photo, a scan or another kind of file is refused in plain
 words, with a way on.
 
 The field then offers goals the page can help the learner reach, one at a time, in faded ink (Jon, 2026-12-22): goals, not
 questions, because the page asks what they would like to understand. The page is read for them as soon as it is laid in
-([goals](src/ui/client/page-goals.ts)). Under the field, Edit puts the goal in it as the learner's words, and "Another goal",
-Tab or a swipe moves to the next. Tab leaves the field after the last one, so nobody is caught in it. Send takes the goal
+([goals](src/ui/client/page-goals.ts)). The other goals are pages under the field, two edges at most, and
+pressing them brings up the next goal; Tab or a swipe does the same. They go round, so none is lost. No page curls
+(Jon's paper guide, 2026-12-17). A goal soaks in like ink, and changes at once when a key turned it. The right arrow writes it in as the
+learner's words, to change before sending. Tab leaves the field after the last one, so nobody is caught in it. Send takes the goal
 showing. Typing clears it, because the learner's own words always come first.
 
-A goal names something the learner will be able to do. It never sums up the page. A goal whose line is not on the page, word
-for word, is not offered.
+A goal names something the learner will be able to do. It never sums up the page. Each comes with a line from the page, and
+one whose line is not there, word for word, is not offered. That shows the line is real, not that the goal follows from it.
 
 Escape, Done, a pull down or a tap on the desk shuts the tray and keeps what is in it. If a file won't open, say so in
-the tray. If no goal can be found, say so under the writing field and keep the page.
+the tray. If no goal can be found, or the page couldn't be read for them, the page stays and the field keeps its own question; a screen
+reader is told which it was.
 
 ## Accessibility and motion
 

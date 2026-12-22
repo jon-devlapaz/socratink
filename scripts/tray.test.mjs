@@ -14,6 +14,14 @@ const begin = (page) => page.getByRole('heading', { name: 'What would you like t
 /** The lip at the foot of Begin; the + in the writing field has the same name and opens the same tray. */
 const lip = (page) => page.locator('.tray-lip').getByRole('button');
 const add = (page) => page.locator('.tray-lip').getByRole('button', { name: 'Add pages' });
+/** The tab of the folder that a page in the tray makes of the writing field. */
+const folder = (page) => page.locator('.tray-tab');
+/** Takes the page out through its folder, and shuts the tray. */
+async function takeOut(page) {
+	await folder(page).click();
+	await page.getByRole('button', { name: 'Take it out' }).click();
+	await page.getByRole('button', { name: 'Done' }).click();
+}
 const chapter = { name: 'Chapter 5.pdf', mimeType: 'application/pdf', buffer: pdfOf(['Osmosis moves water.', 'It crosses a membrane.']) };
 const send = (page) => page.getByRole('button', { name: 'Send message', exact: true });
 
@@ -45,14 +53,17 @@ test('a file goes in the tray, shows in the writing field, stays through another
 	await page.locator('.tray-open').click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray).toBeVisible();
-	await expect(tray).toHaveAccessibleDescription('Socratink reads this now to suggest goals. The tutor gets it when you send, and can use it all through that chat.');
+	await expect(tray).toHaveAccessibleDescription('When you add a page, its text goes to the tutor’s model to suggest goals. When you send a message, the page joins that chat.');
 	const choosing = page.waitForEvent('filechooser');
 	await tray.getByRole('button', { name: 'Choose a file' }).click();
 	await (await choosing).setFiles(chapter);
 	await expect(tray).toBeHidden();
 	await expect(page.locator('#message')).toBeFocused();
 	await expect(page.locator('#message')).toHaveAttribute('placeholder', 'What doesn’t make sense yet?');
-	await expect(lip(page)).toHaveText('Your pages: Chapter 5.pdf');
+	await expect(folder(page)).toHaveText('Chapter 5');
+	// The lip stays, without its words: the folder has the name.
+	await expect(lip(page)).toHaveAccessibleName('Your pages');
+	await expect(lip(page).locator('span')).toHaveCSS('opacity', '0');
 	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
 	await expect(lip(page)).toBeHidden();
 	await page.goBack();
@@ -171,7 +182,7 @@ test('a press of Send is for the page that lay there: one swapped while who is h
 	let answer;
 	const slow = new Promise((resolve) => { answer = resolve; });
 	await page.route('**/api/session', async (route) => { await slow; await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } }); });
-	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.querySelector('#chat').requestSubmit(); document.querySelector('.tray-chip button[aria-label^="Take"]').click(); });
+	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.querySelector('#chat').requestSubmit(); document.querySelector('.tray-actions .tray-key').click(); });
 	await drag(page, 'drop');
 	answer();
 	await page.getByRole('button', { name: 'Open notes.txt' }).waitFor();
@@ -182,8 +193,8 @@ test('a press of Send is for the page that lay there: one swapped while who is h
 });
 
 for (const [what, before, after, sent, back] of [
-	['a page swapped', layWords, async (page) => { await page.getByRole('button', { name: 'Take out Your words' }).click(); await drag(page, 'drop'); }, ['Why 42?', 'notes.txt']],
-	['a page taken out', layWords, (page) => page.getByRole('button', { name: 'Take out Your words' }).click(), ['Why 42?', undefined]],
+	['a page swapped', layWords, async (page) => { await takeOut(page); await drag(page, 'drop'); }, ['Why 42?', 'notes.txt']],
+	['a page taken out', layWords, takeOut, ['Why 42?', undefined]],
 	['a page added', async () => {}, layWords, ['Why 42?', 'Your words']],
 	['Home left', layWords, (page) => page.getByRole('button', { name: 'Recursion', exact: true }).click(), ['Why 42?', 'Your words'], (page) => page.goBack()],
 	['words changed', async () => {}, (page) => page.locator('#message').fill('Why 43?'), ['Why 43?', undefined]],
@@ -218,13 +229,13 @@ test('a message never leaves without a file still being read, not even from the 
 	// The PDF reader itself comes late, and then can't open the file.
 	await page.route('**/assets/*pdf*', async (route) => { await slow; await route.continue(); });
 	await page.locator('.tray input[type=file]').setInputFiles({ name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf') });
-	await page.locator('.tray-chip').getByText('Reading broken.pdf').waitFor();
+	await page.getByRole('button', { name: 'Reading broken.pdf' }).waitFor();
 	let answer;
 	const known = new Promise((resolve) => { answer = resolve; });
 	await page.route('**/api/session', async (route) => { await known; await route.fallback(); });
 	await page.locator('#message').press('Control+Enter');
 	read();
-	await expect(page.locator('.tray-chip')).toHaveCount(0);
+	await expect(folder(page)).toBeHidden();
 	answer();
 	await page.waitForTimeout(500);
 	assert.equal(posts.length, 0);
@@ -380,7 +391,7 @@ test('words being pasted are kept when the tray shuts, and go back to their fiel
 	await expect(field).toHaveValue('Osmosis is the movement of water.');
 	await tray.getByRole('button', { name: 'Add text' }).click();
 	await expect(tray).toBeHidden();
-	await lip(page).click();
+	await folder(page).click();
 	await expect(tray.locator('.tray-sheet')).toHaveText('Osmosis is the movement of water.');
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await expect(field).toHaveValue('Osmosis is the movement of water.');
@@ -403,7 +414,7 @@ test('words in the tray outlast a reload exactly as pasted, and once taken out a
 	await layWords(page);
 	// Every way from a conversation back to Home is a reload (switchChatConversation).
 	await page.reload();
-	await page.locator('.tray-lip').getByRole('button', { name: 'Your pages: Your words' }).click();
+	await page.getByRole('button', { name: 'Open Your words' }).click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await expect(tray.getByRole('textbox')).toHaveValue(verse);
@@ -471,7 +482,7 @@ test('while a slow page finds out who is here, the tray covers what is in it and
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await layWords(page);
 	let answer = await slowSession();
-	await add(page).click();
+	await folder(page).click();
 	await expect(tray.getByText('One moment.')).toBeVisible();
 	assert.ok(!(await page.locator('body').innerHTML()).includes('return 42'));
 	await expect(tray.getByRole('button', { name: 'Take it out' })).toHaveCount(0);
@@ -485,7 +496,7 @@ test('while a slow page finds out who is here, the tray covers what is in it and
 	await expect(tray.getByText('Chapter 5.pdf')).toHaveCount(0);
 	answer();
 	// The tray stays open or shuts, by whether the file was read before the answer came: either way it is in.
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Your pages: Chapter 5.pdf');
+	await expect(folder(page)).toHaveAttribute('aria-label', 'Open Chapter 5.pdf');
 });
 
 test('a slow check that a newer one has overtaken neither covers the tray nor empties it', async (t) => {
@@ -502,7 +513,7 @@ test('a slow check that a newer one has overtaken neither covers the tray nor em
 	});
 	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
 	await page.waitForTimeout(400);
-	const full = page.locator('.tray-lip').getByRole('button', { name: 'Your pages: Your words' });
+	const full = page.getByRole('button', { name: 'Open Your words' });
 	await expect(full).toBeVisible();
 	answer();
 	await page.waitForTimeout(200);
@@ -518,7 +529,7 @@ test('a check that fails keeps the tray covered until Try again finds the same l
 	await page.route('**/api/session', (route) => fails ? route.fulfill({ status: 503, json: {} })
 		: route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } }));
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-	await add(page).click();
+	await folder(page).click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray.getByText('Socratink couldn’t check who’s here. Your pages are safe.')).toBeVisible();
 	assert.ok(!(await page.locator('body').innerHTML()).includes('return 42'));
@@ -537,7 +548,7 @@ test('words this browser cannot keep say so, and leaving asks first', async (t) 
 	} });
 	await begin(page).waitFor();
 	await layWords(page);
-	const full = page.locator('.tray-lip').getByRole('button', { name: 'Your pages: Your words' });
+	const full = page.getByRole('button', { name: 'Open Your words' });
 	await full.click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray.getByText('This browser couldn’t keep these words. Opening a library topic takes them out.')).toBeVisible();
@@ -557,9 +568,9 @@ test('a guest who signs in keeps the words in their tray', async (t) => {
 	await signedInAs(page, { userId: 'signed-in', aliases: [userId] });
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await page.reload();
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Your pages: Your words');
+	await expect(folder(page)).toHaveAttribute('aria-label', 'Open Your words');
 	// Taken out as the account, they do not come back from a copy the guest left.
-	await holds(page).evaluate((key) => key.click());
+	await folder(page).evaluate((key) => key.click());
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await tray.getByRole('textbox').fill('');
@@ -687,12 +698,13 @@ test('the page’s goals stand in the empty field one at a time, and Send takes 
 	await page.getByRole('button', { name: 'Another goal' }).click();
 	await expect(field).toHaveAttribute('placeholder', offered[1]);
 	await expect(field).toHaveValue('');
-	await expect(page.locator('.tray-goals [role=status]')).toHaveText(`Goal 2 of 3: ${offered[1]}`);
+	await expect(page.locator('.tray-goal')).toHaveText(`Goal 2 of 3: ${offered[1]}`);
 	await expect(send(page)).toBeEnabled();
 	await send(page).click();
 	await expect(page.locator('.turn.you')).toContainText(offered[1]);
 	assert.deepEqual(posts.map(({ body }) => [body.body, body.page?.name]), [[offered[1], 'Chapter 5.pdf']]);
-	await expect(page.locator('.tray-goals')).toBeHidden();
+	await expect(page.locator('.tray-more')).toBeHidden();
+	await expect(folder(page)).toBeHidden();
 });
 
 test('Tab turns the goals and leaves the field after the last one, and Shift Tab always leaves', async (t) => {
@@ -716,10 +728,12 @@ test('Tab turns the goals and leaves the field after the last one, and Shift Tab
 	await expect(field).not.toBeFocused();
 });
 
-test('Edit puts the goal in the field as the learner’s words, and their own words always come first', async (t) => {
+test('The right arrow puts the goal in the field as the learner’s words, and their own words always come first', async (t) => {
 	const { page, posts } = await withGoals(t);
 	const field = page.locator('#message');
-	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await expect(field).toHaveAttribute('placeholder', offered[0]);
+	await field.focus();
+	await page.keyboard.press('ArrowRight');
 	await expect(field).toBeFocused();
 	await expect(field).toHaveValue(offered[0]);
 	await page.keyboard.type(' in a plant');
@@ -728,6 +742,22 @@ test('Edit puts the goal in the field as the learner’s words, and their own wo
 	await send(page).click();
 	await expect(page.locator('.turn.you')).toContainText('Why salt?');
 	assert.deepEqual(posts.map(({ body }) => body.body), ['Why salt?']);
+});
+
+test('the folder comes and goes without moving the field or the shelf', async (t) => {
+	const { page } = await openApp(t, { fresh: true, goals: () => ({ json: { goals: offered } }) });
+	await begin(page).waitFor();
+	const places = () => page.evaluate(() => ['#chat', '#home-shelf'].map((part) => document.querySelector(part).getBoundingClientRect().top));
+	const before = await places();
+	await page.locator('.tray input[type=file]').setInputFiles(chapter);
+	await expect(page.locator('#message')).toHaveAttribute('placeholder', offered[0]);
+	await expect(folder(page)).toBeVisible();
+	await expect(page.locator('.begin-line')).toBeHidden();
+	assert.deepEqual(await places(), before);
+	await takeOut(page);
+	await expect(folder(page)).toBeHidden();
+	await expect(page.locator('.begin-line')).toBeVisible();
+	assert.deepEqual(await places(), before);
 });
 
 test('goals that come late leave words being written alone', async (t) => {
@@ -742,9 +772,10 @@ test('goals that come late leave words being written alone', async (t) => {
 	await expect(field).toHaveValue('Why salt?');
 });
 
-test('with no goals the field says so and works as before', async (t) => {
-	const { page } = await withGoals(t, { goals: () => ({ status: 500, json: {} }) });
-	await expect(page.getByText('No goals to suggest. Say it your own way.')).toBeVisible();
+for (const [what, goals, said] of [['a page with no goals in it', { json: { goals: [] } }, 'No goals to suggest. Say it your own way.'],
+	['a page that could not be read for them', { status: 503, json: {} }, 'It couldn’t be read for goals. Say it your own way.']]) test(`${what} says so, and the field works as before`, async (t) => {
+	const { page } = await withGoals(t, { goals: () => goals });
+	await expect(page.getByText(said)).toBeVisible();
 	await expect(page.locator('#message')).toHaveAttribute('placeholder', 'What doesn’t make sense yet?');
 	await expect(send(page)).toBeDisabled();
 });
@@ -753,8 +784,10 @@ test('goals of a page taken out never come back for the next one', async (t) => 
 	const answers = [];
 	const { page } = await withGoals(t, { goals: () => new Promise((resolve) => { answers.push(resolve); }) });
 	await expect(page.getByText('Reading it for goals')).toBeVisible();
-	await page.getByRole('button', { name: 'Take out Chapter 5.pdf' }).click();
-	await expect(page.locator('.tray-goals')).toHaveCount(0);
+	await takeOut(page);
+	await expect(page.locator('.tray-goal')).toBeEmpty();
+	// The folder that opened the tray is gone, so the + has the focus.
+	await expect(page.locator('.tray-open')).toBeFocused();
 	await layWords(page);
 	await expect.poll(() => answers.length).toBe(2);
 	answers[1]({ json: { goals: ['Explain why 42'] } });
@@ -770,7 +803,8 @@ test('a covered tray shows no goal of what is in it, and sends none', async (t) 
 	await page.route('**/api/session', (route) => route.fulfill({ status: 503, json: {} }));
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await expect(page.locator('#message')).not.toHaveAttribute('placeholder', offered[0]);
-	await expect(page.locator('.tray-goals')).toHaveCount(0);
+	await expect(page.locator('.tray-goal')).toBeEmpty();
+	await expect(page.locator('.tray-more')).toHaveCount(0);
 	await expect(send(page)).toBeDisabled();
 	assert.equal(posts.length, 0);
 });
@@ -791,4 +825,47 @@ test('a swipe on the field turns the goals', async (t) => {
 	await expect(field).toHaveAttribute('placeholder', offered[0]);
 	await swipe(200, 180);
 	await expect(field).toHaveAttribute('placeholder', offered[0]);
+});
+
+test('words that come back after a reload are not sent for goals again', async (t) => {
+	const { page, asked } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	const reads = () => asked.filter((each) => each.endsWith('/goals')).length;
+	await layWords(page);
+	await expect.poll(reads).toBe(1);
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Open Your words' })).toBeVisible();
+	await expect(page.locator('#message')).toBeEnabled();
+	await page.waitForTimeout(200);
+	assert.equal(reads(), 1);
+});
+
+test('a page laid in while who is here is being checked is not read for goals until the check is done', async (t) => {
+	const { page, asked } = await openApp(t, { fresh: true });
+	await begin(page).waitFor();
+	const reads = () => asked.filter((each) => each.endsWith('/goals')).length;
+	let answer;
+	await page.route('**/api/session', (route) => new Promise((resolve) => { answer = (reply) => resolve(route.fulfill(reply)); }));
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await page.locator('.tray input[type=file]').setInputFiles(chapter);
+	await page.waitForTimeout(400);
+	assert.equal(reads(), 0);
+	answer({ json: { userId, aliases: [], kind: 'guest', library: true } });
+	await expect.poll(reads).toBe(1);
+});
+
+test('goals that land while a library topic is open can be sent back on Home', async (t) => {
+	let answer;
+	const { page, posts } = await withGoals(t, { goals: () => new Promise((resolve) => { answer = resolve; }) });
+	await expect(page.getByText('Reading it for goals')).toBeVisible();
+	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
+	await expect(lip(page)).toBeHidden();
+	answer({ json: { goals: offered } });
+	await page.waitForTimeout(200);
+	await page.goBack();
+	await expect(page.locator('#message')).toHaveAttribute('placeholder', offered[0]);
+	await expect(send(page)).toBeEnabled();
+	await send(page).click();
+	await expect.poll(() => posts.length).toBe(1);
+	assert.equal(posts[0].body.body, offered[0]);
 });

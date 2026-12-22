@@ -36,12 +36,37 @@ test('only goals that rest on a line of the page are offered, whatever its line 
 	assert.ok(prompts[0].includes(text));
 });
 
-test('a page with no ideas in it, and a failed, garbled or slow reply, offer no goals', async () => {
-	for (const complete of [async () => '{"none":true}', async () => { throw new Error('down'); }, async () => 'no json\nnull', () => new Promise(() => {})]) {
-		const response = await open(complete, { readWithinMs: 30 }).post({ page });
-		assert.equal(response.status, 200);
-		assert.deepEqual(await response.json(), { goals: [] });
+test('a page with no ideas in it offers no goals, and a failed or garbled reply says it was not read', async () => {
+	const none = await open(async () => '{"none":true}').post({ page });
+	assert.deepEqual([none.status, await none.json()], [200, { goals: [] }]);
+	for (const complete of [async () => { throw new Error('down'); }, async () => 'no json\nnull']) {
+		assert.equal((await open(complete).post({ page })).status, 503);
 	}
+});
+
+test('a slow read stops the model call itself', async (t) => {
+	// The route's own deadline does not hold Node open.
+	const open = setTimeout(() => {}, 5_000);
+	t.after(() => clearTimeout(open));
+	let signal;
+	const app = new Hono();
+	mountGoalsRoute(app, { readWithinMs: 30, modelFor: async (_id, _tutor, stop) => { signal = stop; return { complete: () => new Promise(() => {}) }; } });
+	const response = await app.request(`/${encodeURIComponent(id)}/goals`, { method: 'POST', body: JSON.stringify({ page }) });
+	assert.deepEqual([response.status, signal.aborted], [503, true]);
+});
+
+test('learners share four reads at once, so new guests cannot start any number of them', async () => {
+	const waiting = [];
+	const { post } = open(() => new Promise((resolve) => { waiting.push(resolve); }));
+	const first = [1, 2, 3, 4].map((each) => post({ page }, goalsConversation(`guest-${each}`)));
+	while (waiting.length < 4) await new Promise(setImmediate);
+	assert.equal((await post({ page }, goalsConversation('guest-5'))).status, 429);
+	for (const answer of waiting) answer('{"none":true}');
+	await Promise.all(first);
+	const next = post({ page }, goalsConversation('guest-5'));
+	while (waiting.length < 5) await new Promise(setImmediate);
+	waiting[4]('{"none":true}');
+	assert.equal((await next).status, 200);
 });
 
 test('only a real page under the learner\'s own goals id is read', async () => {

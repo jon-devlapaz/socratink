@@ -4,10 +4,11 @@ import { tutorField } from '../tutor-pick.ts';
 import { tray } from './tray.ts';
 
 /** The goals the page in the tray offers, one showing at a time in the empty writing field (DESIGN-SYSTEM.md, "The tray").
- * Each page is read once, when it is laid in. */
-type Goals = { pageId: string; reading: boolean; goals: readonly string[]; at: number };
+ * Each page is read once, when it is laid in. Words that come back after a reload are not read again. */
+type Goals = { pageId: string; state: 'reading' | 'read' | 'failed'; goals: readonly string[]; at: number; turned?: boolean; still?: boolean };
 
 let state: Goals | undefined;
+let reading: AbortController | undefined;
 const listeners = new Set<() => void>();
 
 function change(next: Goals | undefined) {
@@ -21,12 +22,14 @@ const read = () => !tray.read().covered && state?.pageId === tray.read().thing?.
 async function ask(userId: string) {
 	const page = tray.page();
 	if (!page) return;
-	change({ pageId: page.id, reading: true, goals: [], at: 0 });
+	change({ pageId: page.id, state: 'reading', goals: [], at: 0 });
+	reading?.abort();
+	const mine = reading = new AbortController();
 	// The server refuses a page sent under someone else's session, so a sign-in from another tab is caught there.
 	const goals = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(goalsConversation(userId))}/goals`, {
-		method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page, ...tutorField() }),
-	}).then(async (response) => response.ok ? (await response.json() as PageGoals).goals : []).catch(() => []);
-	if (state?.pageId === page.id) change({ pageId: page.id, reading: false, goals, at: 0 });
+		method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page, ...tutorField() }), signal: mine.signal,
+	}).then(async (response) => response.ok ? (await response.json() as PageGoals).goals : undefined).catch(() => undefined);
+	if (state?.pageId === page.id) change({ pageId: page.id, state: goals ? 'read' : 'failed', goals: goals ?? [], at: 0 });
 }
 
 export const pageGoals = {
@@ -36,28 +39,28 @@ export const pageGoals = {
 		listeners.add(listener);
 		return () => { listeners.delete(listener); };
 	},
-	/** The next goal, or the one before; past either end it starts again. */
-	turn(by: 1 | -1) {
+	/** The next goal, or the one before; past either end it starts again. `still`: by a key, so it changes at once. */
+	turn(by: 1 | -1, still = false) {
 		const now = read();
-		if (now && now.goals.length > 1) change({ ...now, at: (now.at + by + now.goals.length) % now.goals.length });
+		if (now && now.goals.length > 1) change({ ...now, at: (now.at + by + now.goals.length) % now.goals.length, turned: true, still });
 	},
 	/** The next goal, and false after the last one. */
 	next() {
 		const now = read();
 		if (!now || now.at + 1 >= now.goals.length) return false;
-		pageGoals.turn(1);
+		pageGoals.turn(1, true);
 		return true;
 	},
-	/** A page already on its way with a message needs no goal. */
+	/** Reads each page laid in from now on, once the page knows it is still the same learner's. */
 	watch(userId: string) {
+		const restored = tray.read().thing?.id;
 		const look = () => {
-			const { thing, sendingTo, covered } = tray.read();
-			if (!thing) { if (state) change(undefined); }
-			else if (state?.pageId !== thing.id && !sendingTo && !covered) void ask(userId);
+			const { thing, covered, asking } = tray.read();
+			if (!thing) { if (state) { reading?.abort(); change(undefined); } }
+			else if (state?.pageId !== thing.id && thing.id !== restored && !covered && !asking) void ask(userId);
 			else for (const listener of listeners) listener();
 		};
 		tray.subscribe(look);
-		look();
 	},
 };
 

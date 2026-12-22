@@ -166,13 +166,18 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		};
 	}, []);
 	const goal = useSyncExternalStore(pageGoals.subscribe, pageGoals.current);
-	const hasPage = useSyncExternalStore(tray.subscribe, () => Boolean(tray.read().thing));
+	const hasPage = useSyncExternalStore(tray.subscribe, () => Boolean(tray.read().thing || tray.read().reading));
 	useEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!input) return;
 		const words = goal ?? (hasPage ? pagePlaceholder : screen === 'begin' ? beginPlaceholder : homePlaceholder);
 		input.dataset.homePlaceholder = words;
-		if (document.body.classList.contains('conversation-empty')) input.placeholder = words;
+		if (!document.body.classList.contains('conversation-empty')) return;
+		input.placeholder = words;
+		// A goal soaks in like ink, quicker once the learner is turning through them. The field is empty then, so nothing they wrote moves.
+		const goals = pageGoals.read();
+		if (goal && !input.value && !goals?.still) input.animate(reducedMotion() ? { opacity: [0, 1] } : { opacity: [0, 1], filter: ['blur(3px)', 'blur(0)'] },
+			{ duration: goals?.turned ? 160 : 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
 	}, [screen, hasPage, goal]);
 	// Each screen starts at its top with focus on its heading; placement puts the caret in the answer.
 	useEffect(() => {

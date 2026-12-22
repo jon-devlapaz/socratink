@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { pageGoals, takeGoal } from './client/page-goals.ts';
+import { pageGoals } from './client/page-goals.ts';
 import { checkTrayOwner } from './client/tray-owner.ts';
-import { describeFile, isPartial, nameOf, onHome, partOf, tray, type TrayThing } from './client/tray.ts';
+import { describeFile, isPartial, nameOf, onHome, partOf, titled, tray, type TrayThing } from './client/tray.ts';
 
 /** The tray at the foot of Home (DESIGN-SYSTEM.md, "The tray"): where a learner's own page, file or words come in. It
  * goes to the tutor with their first message (chat-surface.tsx). The + in the writing field opens it, and on Begin so does
- * its lip at the foot of the page. What lies in it stands up from the writing field as a tab. */
+ * its lip at the foot of the page. What lies in it makes that field a folder, with its name on the tab. */
 
 const openEvent = 'socratink:open-tray';
 /** Another sheet (the menu, Settings) is over Home: a file let go there does nothing. */
@@ -14,7 +14,6 @@ const underSheet = () => Boolean(document.querySelector('[role="dialog"][data-st
 
 export const sheetIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.5 3.5h7.8l3.7 3.7v13.3H6.5zM14 3.5v4h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const plusIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
-const crossIcon = <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>;
 const openTray = () => window.dispatchEvent(new Event(openEvent));
 
 /** The tray as it may be shown: covered, it says nothing about what is in it. */
@@ -25,50 +24,49 @@ function useTray() {
 
 /** The way into the tray from inside the writing field (tray.css shows it on Home only). */
 export function TrayKey() {
-	const { thing, ready } = useTray();
+	const { thing, ready, reading, hidden } = useTray();
+	if (thing || reading || hidden) return null;
 	return (
-		<Button size="icon" variant="ghost" className="tray-open" type="button" disabled={!ready} aria-haspopup="dialog"
-			aria-label={thing ? `Your pages: ${nameOf(thing)}` : 'Add pages'}
+		<Button size="icon" variant="ghost" className="tray-open" type="button" disabled={!ready} aria-haspopup="dialog" aria-label="Add pages"
 			onClick={openTray}>
 			{plusIcon}
 		</Button>
 	);
 }
 
-/** What will go with the message, as a tab standing up from the writing field, with a way to open it and to take it out. */
+/** What will go with the message: a folder's back standing up behind the writing field, which is its front, with the page's
+ * name on the tab. Pressing it opens the tray, where it can be taken out. It slides away with the name it had. */
 export function TrayChip() {
 	const { thing, reading, covered, hidden } = useTray();
-	if (!thing && !reading && !hidden) return null;
-	const name = reading ? `Reading ${reading}` : thing ? nameOf(thing) : covered === 'failed' ? 'Couldn’t check who’s here' : 'One moment';
+	const up = Boolean(thing || reading || hidden);
+	const last = useRef('');
+	if (up) last.current = reading ? titled(reading) : thing ? titled(nameOf(thing)) : covered === 'failed' ? 'Couldn’t check who’s here' : 'One moment';
 	return (
-		<div className="tray-chip">
-			<button type="button" className="tray-chip-name" aria-haspopup="dialog" aria-label={thing ? `Open ${name}` : undefined} onClick={openTray}>
-				{sheetIcon}<span>{name}</span>
-			</button>
-			{(thing || reading) && <button type="button" className="tray-chip-out" aria-label={`Take out ${thing ? name : reading}`}
-				onClick={() => { tray.takeOut(); document.getElementById('message')?.focus(); }}>{crossIcon}</button>}
+		<div className="tray-chip" data-up={up ? '' : undefined}>
+			<div className="tray-folder">
+				<button type="button" className="tray-tab" aria-haspopup="dialog" aria-label={reading ? `Reading ${reading}` : thing ? `Open ${nameOf(thing)}` : undefined} data-reading={reading ? '' : undefined} onClick={openTray}>
+					<span>{last.current}</span>
+				</button>
+			</div>
 		</div>
 	);
 }
 
-/** Under the writing field: the keys for the goal showing in it, which the page offers (page-goals.ts). */
-export function TrayGoals() {
+/** Under the writing field's page, the edges of the other goals the document offers (page-goals.ts). They go round, so none is lost. */
+export function TrayMore() {
 	const goals = useSyncExternalStore(pageGoals.subscribe, pageGoals.read);
 	const goal = goals?.goals[goals.at];
-	if (!goals) return null;
-	const edit = () => {
-		if (!goal) return;
-		takeGoal(goal);
-		document.getElementById('message')?.focus();
-	};
 	return (
-		<div className="tray-goals">
-			<p role="status" className={goal ? 'sr-only' : undefined}>
-				{goal ? `Goal ${goals.at + 1} of ${goals.goals.length}: ${goal}` : goals.reading ? 'Reading it for goals' : 'No goals to suggest. Say it your own way.'}
+		<>
+			<p role="status" className="sr-only tray-goal">
+				{!goals ? '' : goal ? `Goal ${goals.at + 1} of ${goals.goals.length}: ${goal}` : goals.state === 'reading' ? 'Reading it for goals' : goals.state === 'failed' ? 'It couldn’t be read for goals. Say it your own way.' : 'No goals to suggest. Say it your own way.'}
 			</p>
-			{goal && <button type="button" className="discovery-quiet" onClick={edit}>Edit</button>}
-			{goals.goals.length > 1 && <button type="button" className="discovery-quiet" onClick={() => pageGoals.turn(1)}>Another goal</button>}
-		</div>
+			{goals && goals.goals.length > 1 && (
+				<button type="button" className="tray-more" aria-label="Another goal" onClick={() => pageGoals.turn(1)}>
+					{goals.goals.length > 2 && <span />}<span />
+				</button>
+			)}
+		</>
 	);
 }
 
@@ -81,7 +79,7 @@ function quietFocus() {
 }
 
 export function Tray() {
-	const { thing, draft, ready, covered, unkept, reading } = useTray();
+	const { thing, draft, ready, covered, unkept, reading, hidden } = useTray();
 	const dialog = useRef<HTMLDialogElement>(null);
 	const tapped = useRef(false);
 	const title = useRef<HTMLHeadingElement>(null);
@@ -176,10 +174,16 @@ export function Tray() {
 
 	return (
 		<>
-			<TrayLip thing={thing} ready={ready} onOpen={open} />
+			<TrayLip holds={thing || reading || hidden ? 'Your pages' : undefined} ready={ready} onOpen={open} />
 			<dialog ref={dialog} className="tray" aria-labelledby="tray-title" aria-describedby="tray-note" data-over={over ? '' : undefined}
 				onPointerDownCapture={() => { tapped.current = true; }} onKeyDownCapture={() => { tapped.current = false; }}
-				onClose={() => { setError(''); if (tapped.current) quietFocus(); }}
+				onClose={() => {
+					setError('');
+					// The key that opened the tray may be gone by now: a page in it takes the + away, and one taken out takes its folder.
+					const at = document.activeElement;
+					if (at === document.body || dialog.current?.contains(at) || at?.matches('.tray-chip:not([data-up]) .tray-tab')) document.querySelector<HTMLElement>('.tray-open, .tray-chip[data-up] .tray-tab')?.focus();
+					if (tapped.current) quietFocus();
+				}}
 				onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
 				<div className="tray-body">
 					<div className="tray-head" {...usePullDown(dialog, close)}>
@@ -223,7 +227,7 @@ export function Tray() {
 					)}
 					<p className="tray-error" role="alert">{error}</p>
 					<p className="tray-note" id="tray-note">
-						Socratink reads this now to suggest goals. The tutor gets it when you send, and can use it all through that chat.
+						When you add a page, its text goes to the tutor’s model to suggest goals. When you send a message, the page joins that chat.
 						{thing?.kind === 'file' && ' Opening a library topic takes the file out.'}
 						{unkept && ' This browser couldn’t keep these words. Opening a library topic takes them out.'}
 					</p>
@@ -267,17 +271,16 @@ function Sheet({ thing }: { thing: TrayThing }) {
 	);
 }
 
-/** The tray's lip at the foot of Begin: a little bevel with two words on it. With something in it, the paper's edge stands up behind the lip. */
-function TrayLip({ thing, ready, onOpen }: { thing?: TrayThing; ready?: boolean; onOpen: () => void }) {
+/** The tray's lip at the foot of Begin: a little bevel with two words on it. With something in it the words go: the folder says it. */
+function TrayLip({ holds, ready, onOpen }: { holds?: string; ready?: boolean; onOpen: () => void }) {
 	const from = useRef<number>(undefined);
 	return (
-		<div className="tray-lip" data-full={thing ? '' : undefined}>
-			<span className="tray-peek" aria-hidden="true" />
-			<button type="button" disabled={!ready} aria-haspopup="dialog" onClick={onOpen}
+		<div className="tray-lip" data-full={holds === undefined ? undefined : ''}>
+			<button type="button" disabled={!ready} aria-haspopup="dialog" aria-label={holds} onClick={onOpen}
 				onPointerDown={(event) => { from.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
 				onPointerMove={(event) => { if (from.current !== undefined && from.current - event.clientY > 12) { from.current = undefined; onOpen(); } }}
 				onPointerUp={() => { from.current = undefined; }} onPointerCancel={() => { from.current = undefined; }}>
-				<span>{thing ? `Your pages: ${nameOf(thing)}` : 'Add pages'}</span>
+				<span>Add pages</span>
 			</button>
 		</div>
 	);

@@ -386,11 +386,11 @@ function questionOf(message: ProductMessage): string {
 
 /** One plain completion on the conversation's model, for the map and grade calls. With a trace scope,
  * each call's prompt and raw reply are written to the trace store, failures included. */
-export function completeWith(config: ModelConfig, trace?: CallScope): Complete {
+export function completeWith(config: ModelConfig, trace?: CallScope, signal?: AbortSignal): Complete {
 	return async (prompt) => {
 		const context = normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] });
 		const end = trace ? await startCall(trace, config, context) : undefined;
-		const reply = await operatorComplete(config, context, { signal: AbortSignal.timeout(60_000) });
+		const reply = await operatorComplete(config, context, { signal: signal ?? AbortSignal.timeout(60_000) });
 		await end?.(reply);
 		// The provider's reason, never the prompt: the app logs only that a judge call failed.
 		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {

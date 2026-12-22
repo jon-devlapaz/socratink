@@ -58,7 +58,7 @@ mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor
 mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)),
 	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
 // Goals from a page the learner adds on Home come from the model their tutor uses. No trace: the page is not kept until they send it.
-mountGoalsRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor))) }) });
+mountGoalsRoute(chat, { modelFor: async (id, tutor, signal) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)), undefined, signal) }) });
 // The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
 // socratink_room_lab (room-lab-store.ts). Stand-in days, "start over" and guests are for previews, never production.
 mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, standIn, aliasesOf: (owner) => getAuthDb().findAliases(owner),

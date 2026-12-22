@@ -85,30 +85,33 @@
 	outline-offset: -3px;
 }
 
-/* The page's edge standing up behind the lip, once something lies in the tray. */
-.tray-peek {
-	position: absolute;
-	bottom: calc(100% - 4px);
-	left: 50%;
-	width: 8.5rem;
-	height: 1.125rem;
-	border: 1px solid var(--card-line);
-	/* free-shape: the top of a sheet; the rest of it is in the tray. */
-	border-radius: 2px 2px 0 0;
-	background: linear-gradient(var(--quiet) 0 0) 0.75rem 0.5rem / 45% 2px no-repeat, var(--card-face);
+/* With a page in, the folder names it: the lip keeps its bar and lets its words go. */
+.tray-lip span {
+	transition: opacity 160ms var(--ease-out);
+}
+
+.tray-lip[data-full] button::after,
+.tray-lip[data-full] button::before {
+	translate: 0 14px;
+}
+
+.tray-lip[data-full] span {
 	opacity: 0;
-	transform: translate(-50%, 100%) rotate(0deg);
-	transition: transform 240ms var(--ease-out), opacity 160ms var(--ease-out);
 }
 
-[data-full] > .tray-peek {
-	opacity: 1;
-	transform: translate(-50%, 0) rotate(-1.5deg);
-}
-
-/* Room for the shelf to rest above the lip and the paper behind it. */
+/* Room for the shelf to rest above the lip. */
 .conversation-empty.discovery-begin .dock {
 	padding-bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* The folder stands clear of the heading. */
+.conversation-empty.discovery-begin .discovery-begin {
+	padding-bottom: 0.625rem;
+}
+
+/* Room under the field for the edges of the pages beneath it. */
+.conversation-empty.discovery-begin #home-shelf {
+	margin-top: 2.75rem;
 }
 
 /* The lip takes the foot's free space on a laptop, so the heading keeps its own air under the header. */
@@ -147,113 +150,254 @@
 	outline-offset: -2px;
 }
 
-/* The page that will go with the message: a folio tab standing up from the writing field, which is its sheet. The tab
-   covers the sheet's top edge, so the two are one piece of paper. */
-.tray-chip {
+/* The page that will go with the message, as a file folder (Jon's pick, 2026-12-22): the writing field is its manila front,
+   and the back stands up behind it a shade deeper, with the page's name on its cut tab. Green stays for cleared rooms. */
+:root {
+	--folder-front: #f9efd2;
+	--folder-line: #dcc48e;
+	--folder-back: #dcc188;
+	--folder-label: #2a2416;
+	--folder-page: #f5e6bf;
+	--folder-page-2: #efdcab;
+}
+
+:root[data-theme="dark"] {
+	--folder-front: #2a251a;
+	--folder-line: #4d432c;
+	--folder-back: #5a4c2e;
+	--folder-label: #fffcf0;
+	--folder-page: #352e20;
+	--folder-page-2: #403826;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--folder-front: #2a251a;
+		--folder-line: #4d432c;
+		--folder-back: #5a4c2e;
+		--folder-label: #fffcf0;
+		--folder-page: #352e20;
+		--folder-page-2: #403826;
+	}
+}
+
+.tray-chip,
+.tray-more {
 	display: none;
+}
+
+.conversation-empty.discovery-on:not(.discovery-deep) .composer-shell {
+	position: relative;
+	isolation: isolate;
 }
 
 .conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
-	display: flex;
-	align-items: center;
+	display: block;
 	position: relative;
-	z-index: 2;
-	width: fit-content;
-	max-width: calc(100% - 1.75rem);
-	margin: 0 0.875rem -1px;
-	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-	border-bottom: 0;
-	border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-	color: var(--ink);
-	background: var(--paper);
-	transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out);
+	z-index: -1;
+	height: 0;
+	color: var(--folder-label);
+	transition: height 240ms var(--ease-out);
 }
 
-/* On Begin the field's focus line runs round the tab too: they are one sheet. */
-.conversation-empty.discovery-begin .tray-chip:has(+ #chat:focus-within) {
-	border-color: var(--accent);
-	box-shadow: -1px -1px 0 0 var(--accent), 1px -1px 0 0 var(--accent);
+/* The cards' drawer opens a place for the folder. */
+.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip[data-up] {
+	height: 35px;
 }
 
-@starting-style {
-	.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
-		opacity: 0;
-		translate: 0 6px;
-	}
+/* Begin keeps the place free: the line under the heading gives it up, so the field never moves. */
+.conversation-empty.discovery-begin .tray-chip,
+.conversation-empty.discovery-begin .tray-chip[data-up] {
+	position: absolute;
+	inset: auto 0 100%;
+	height: 35px;
 }
 
-.tray-chip button {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	min-width: 44px;
-	min-height: 44px;
-	padding: 0;
+.begin-line {
+	transition: opacity 200ms var(--ease-out), visibility 200ms;
+}
+
+.discovery-begin:has(.tray-chip[data-up]) .begin-line {
+	visibility: hidden;
+	opacity: 0;
+}
+
+/* The back slides up from behind the front, and down behind it again a little quicker. */
+.tray-folder {
+	position: absolute;
+	inset: 0;
+	visibility: hidden;
+	translate: 0 calc(100% + 4px);
+	transition: translate 180ms var(--ease-out), opacity 180ms var(--ease-out), visibility 180ms;
+}
+
+.tray-chip[data-up] > .tray-folder {
+	visibility: visible;
+	translate: none;
+	transition-duration: 280ms, 280ms, 0s;
+}
+
+/* The back's long top edge, as wide as the field: 6px show, the rest runs down behind the front's round corners. */
+.tray-folder::before {
+	content: "";
+	position: absolute;
+	inset: calc(100% - 7px) 0 -1.5rem;
+	border-radius: 0 var(--radius-sm) 0 0;
+	background: var(--folder-back);
+}
+
+.tray-tab {
+	position: relative;
+	display: block;
+	min-width: 5rem;
+	max-width: 78%;
+	height: 29px;
+	min-height: 0;
+	padding: 0 0.375rem 0 0.875rem;
 	border: 0;
+	border-radius: var(--radius-sm) 0 0;
+	background: var(--folder-back);
 	color: inherit;
-	background: none;
 	font: inherit;
+	font-size: calc(0.8125rem * var(--type-scale, 1));
+	font-weight: 500;
+	line-height: 1.3;
+	text-align: start;
 	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: translate 160ms var(--ease-out);
 }
 
-.tray-chip .tray-chip-name {
-	min-width: 0;
-	gap: 0.5rem;
-	padding-left: 0.75rem;
-	font-size: calc(0.875rem * var(--type-scale, 1));
+/* The tab's cut shoulder: it curves down into the back's edge, one piece of card. */
+.tray-tab::after {
+	content: "";
+	position: absolute;
+	inset: 0 -17px 0 calc(100% - 4px);
+	background: var(--folder-back);
+	clip-path: polygon(0 0, 4px 0, 45% 10%, 70% 90%, 100% 100%, 0 100%);
+	clip-path: shape(from 0 0, line to 4px 0, curve to 60% 50% with 50% 0 / 50% 25%, curve to 100% 100% with 70% 75% / 72% 100%, line to 0 100%, close);
 }
 
-.tray-chip-name:only-child {
-	padding-right: 0.75rem;
+/* The tab is slim; a finger has 44px of it, up into the space under the heading. */
+.tray-tab::before {
+	content: "";
+	position: absolute;
+	inset: -12px -17px -3px 0;
 }
 
-.tray-chip-name span {
+.tray-tab span {
+	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.tray-chip svg {
-	flex: none;
-	width: 18px;
-	height: 18px;
-	color: var(--muted);
-}
-
-.tray-chip button:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -3px;
-}
-
-/* Under the writing field: the keys for the goal standing faintly in it. The row keeps its height while the learner writes,
-   so the shelf below stays put. */
-.tray-goals {
-	display: none;
-}
-
-.conversation-empty.discovery-on:not(.discovery-deep) .tray-goals {
-	display: flex;
-	align-items: center;
-	gap: 0.25rem;
-	min-height: 44px;
-	padding-inline: calc(var(--composer-text-inset) - 0.75rem);
 	transition: opacity 200ms var(--ease-out);
 }
 
-@starting-style {
-	.conversation-empty.discovery-on:not(.discovery-deep) .tray-goals {
-		opacity: 0;
+/* The name comes up to full ink once the page has been read. */
+.tray-tab[data-reading] span {
+	opacity: 0.7;
+}
+
+.tray-tab:active {
+	translate: 0 2px;
+}
+
+.tray-tab:focus-visible {
+	outline: 2px solid var(--folder-label);
+	outline-offset: -4px;
+}
+
+.conversation-empty.discovery-on:not(.discovery-deep) #chat {
+	position: relative;
+	background-color: var(--paper);
+	transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+}
+
+.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip[data-up] + #chat {
+	border-color: var(--folder-line);
+	background-color: var(--folder-front);
+	box-shadow: 0 -1px 3px rgb(60 40 0 / 0.16), 0 14px 24px -18px rgb(60 40 0 / 0.4);
+}
+
+.conversation-empty.discovery-begin .tray-chip[data-up] + #chat:focus-within {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Room for a whole goal where the field is short, as the cards' drawer has it: Safari does not grow a field for its placeholder. */
+.conversation-empty.discovery-on:not(.discovery-begin) .tray-chip[data-up] + #chat #message {
+	min-height: 7.5rem;
+}
+
+@media (max-width: 359.98px) {
+	/* A goal takes three lines here: the room is there from the start, so the shelf stays put. */
+	.conversation-empty.discovery-begin #message {
+		min-height: calc(3 * 1.7rem + 1.1rem + 4.5rem);
+	}
+
+	.conversation-empty.discovery-on:not(.discovery-begin) .tray-chip[data-up] + #chat #message {
+		min-height: 9rem;
 	}
 }
 
-.composer-shell:has(#message:not(:placeholder-shown)) .tray-goals {
-	visibility: hidden;
+/* The other goals are pages under the front one: two edges at most, and pressing them brings the next goal up. */
+.conversation-empty.discovery-on:not(.discovery-deep) .tray-more {
+	position: relative;
+	z-index: -1;
+	display: block;
+	width: 100%;
+	height: 44px;
+	/* 20px of it lie behind the field, and the rest takes no room. */
+	margin: -20px 0 -24px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: opacity 160ms var(--ease-out), visibility 160ms;
 }
 
-.tray-goals p:not(.sr-only) {
-	padding-left: 0.75rem;
-	color: var(--muted);
-	font-size: calc(0.875rem * var(--type-scale, 1));
+.tray-more span {
+	position: absolute;
+	inset: 0 6px auto;
+	height: 26px;
+	border: 1px solid var(--folder-line);
+	border-radius: var(--radius-card);
+	background: var(--folder-page);
+	transition: translate 200ms var(--ease-out);
+}
+
+.tray-more span:nth-last-child(2) {
+	inset: 0 13px auto;
+	height: 31px;
+	background: var(--folder-page-2);
+}
+
+/* They slide out from under the page once its goals are known, and tuck back in as the next one is taken. */
+@starting-style {
+	.tray-more span {
+		translate: 0 -12px;
+	}
+}
+
+.tray-more:active span {
+	translate: 0 -4px;
+	transition-duration: 100ms;
+}
+
+.tray-more:focus-visible {
+	outline: none;
+}
+
+.tray-more:focus-visible span {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Only the page being written on, once the learner writes. */
+#chat:has(#message:not(:placeholder-shown)) ~ .tray-more {
+	visibility: hidden;
+	opacity: 0;
 }
 
 /* In the chat: the page's name over the words it went with. */
@@ -564,7 +708,18 @@
 		translate: 0 -3px;
 	}
 
-	.tray-chip button:hover svg,
+	.tray-tab:hover {
+		translate: 0 -2px;
+	}
+
+	.tray-tab:active {
+		translate: 0 2px;
+	}
+
+	.tray-more:hover:not(:active) span {
+		translate: 0 2px;
+	}
+
 	.conversation-empty.discovery-on:not(.discovery-deep) .tray-open:hover {
 		color: var(--ink);
 	}
@@ -595,13 +750,27 @@
 		}
 	}
 
-	.tray-sheet,
-	.tray-peek,
-	.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
+	.tray-sheet {
 		transition-property: opacity;
 	}
 
-	.tray-lip button::after {
+	.tray-folder {
+		transition-property: opacity, visibility;
+	}
+
+	.tray-folder {
+		translate: none;
+		opacity: 0;
+	}
+
+	.tray-chip[data-up] > .tray-folder {
+		opacity: 1;
+	}
+
+	.tray-lip button::after,
+	.tray-tab,
+	.tray-more span,
+	.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
 		transition: none;
 	}
 }

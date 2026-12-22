@@ -27,6 +27,7 @@ import { onHome, tray } from './client/tray.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
 import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
+import { homeScreenEvent } from './discovery.tsx';
 import { RoomOpening } from './room-opening.tsx';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
@@ -349,6 +350,7 @@ export function mountChatSurface(options: Readonly<{
 			const empty = nothingSaidYet && !room;
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
+			syncSendButton();
 			// A blank Home takes back words left in Home's composer when a room was begun from it (chat-draft.ts).
 			if (empty && !input.value) {
 				const kept = takeHomeDraft(options.userId);
@@ -444,6 +446,7 @@ export function mountChatSurface(options: Readonly<{
 	input.addEventListener('input', syncSendButton);
 	tray.subscribe(syncSendButton);
 	pageGoals.subscribe(syncSendButton);
+	window.addEventListener(homeScreenEvent, syncSendButton);
 
 	input.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -452,6 +455,9 @@ export function mountChatSurface(options: Readonly<{
 		}
 		// Tab turns to the next goal, and leaves the field after the last one.
 		if (event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && goalShown() && pageGoals.next()) event.preventDefault();
+		// The arrow that would step past the goal writes it in, to change before it is sent.
+		const goal = event.key === 'ArrowRight' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey ? goalShown() : undefined;
+		if (goal) { event.preventDefault(); takeGoal(goal); }
 	});
 
 	/** A swipe on the field turns the goals as Tab does. */

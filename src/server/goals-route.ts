@@ -14,14 +14,17 @@ import { createRateLimiter } from './rate-limit.ts';
 const readWithinMs = 30_000;
 /** Each call reads up to a whole page (chat-message.ts), and no guest turn is spent on it. */
 const perLearner = { windowMs: 10 * 60_000, max: 15 };
+/** Learners share these places, since a guest is free to come back as someone new. Both limits hold for one server process. */
+const atOnce = 4;
 
 type GoalsOptions = {
-	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete }>;
+	modelFor: (conversationId: string, tutor: Tutor | undefined, signal: AbortSignal) => Promise<{ complete: Complete }>;
 	readWithinMs?: number;
 };
 
 export function mountGoalsRoute(app: Hono, options: GoalsOptions) {
 	const limiter = createRateLimiter(perLearner);
+	let running = 0;
 	app.post('/:id/goals', async (c) => {
 		c.header('Cache-Control', 'no-store');
 		const id = c.req.param('id');
@@ -31,17 +34,20 @@ export function mountGoalsRoute(app: Hono, options: GoalsOptions) {
 		if (!owner || id !== goalsConversation(owner) || !isLearnerPage(page) || (body?.tutor !== undefined && !isTutor(body.tutor))) {
 			return c.json({ error: { type: 'invalid', message: 'Add a page first.' } }, 400);
 		}
-		if (!limiter.consume(owner).ok) return c.json({ error: { type: 'rate_limited', message: 'Too many pages at once.' } }, 429);
+		if (running >= atOnce || !limiter.consume(owner).ok) return c.json({ error: { type: 'rate_limited', message: 'Too many pages at once.' } }, 429);
 		const started = Date.now();
 		let outcome: 'read' | 'none' | 'threw' | 'timeout' = 'timeout';
+		// Past its time, or once the learner has gone, the model call itself stops, so nobody pays for goals no one will see.
+		const stop = AbortSignal.any([AbortSignal.timeout(options.readWithinMs ?? readWithinMs), c.req.raw.signal]);
+		const stopped = new Promise<undefined>((resolve) => { stop.addEventListener('abort', () => resolve(undefined), { once: true }); });
+		running += 1;
 		const reading = (async () => {
-			const { complete } = await options.modelFor(id, body?.tutor as Tutor | undefined);
+			const { complete } = await options.modelFor(id, body?.tutor as Tutor | undefined, stop);
 			return goalsFrom(complete, page.text);
-		})().then((goals) => { outcome = goals.length > 0 ? 'read' : 'none'; return goals; }, () => { outcome = 'threw'; return undefined; });
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, options.readWithinMs ?? readWithinMs, undefined); });
-		const goals = await Promise.race([reading, late]).finally(() => clearTimeout(timer));
+		})().then((goals) => { outcome = goals.length > 0 ? 'read' : 'none'; return goals; },
+			() => { if (!stop.aborted) outcome = 'threw'; return undefined; }).finally(() => { running -= 1; });
+		const goals = await Promise.race([reading, stopped]);
 		logGoals(id, { outcome, goals: goals?.length ?? 0, pageLength: page.text.length, latencyMs: Date.now() - started });
-		return c.json({ goals: goals ?? [] } satisfies PageGoals);
+		return goals ? c.json({ goals } satisfies PageGoals) : c.json({ error: { type: 'unread', message: 'The page could not be read for goals.' } }, 503);
 	});
 }
