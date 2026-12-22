@@ -181,10 +181,11 @@ test('a press of Send is for the page that lay there: one swapped while who is h
 	await expect.poll(() => posts.map(({ body }) => body.page?.name)).toEqual(['notes.txt']);
 });
 
-for (const [what, before, after, sent] of [
+for (const [what, before, after, sent, back] of [
 	['a page swapped', layWords, async (page) => { await page.getByRole('button', { name: 'Take out Your words' }).click(); await drag(page, 'drop'); }, ['Why 42?', 'notes.txt']],
 	['a page taken out', layWords, (page) => page.getByRole('button', { name: 'Take out Your words' }).click(), ['Why 42?', undefined]],
 	['a page added', async () => {}, layWords, ['Why 42?', 'Your words']],
+	['Home left', layWords, (page) => page.getByRole('button', { name: 'Recursion', exact: true }).click(), ['Why 42?', 'Your words'], (page) => page.goBack()],
 	['words changed', async () => {}, (page) => page.locator('#message').fill('Why 43?'), ['Why 43?', undefined]],
 ]) test(`${what} while Send waits for the opening needs its own press`, async (t) => {
 	const { page, posts } = await openApp(t, { fresh: true, init: () => {
@@ -202,6 +203,7 @@ for (const [what, before, after, sent] of [
 	await page.evaluate(() => window.openingAnswers());
 	await page.waitForTimeout(500);
 	assert.equal(posts.length, 0);
+	await back?.(page);
 	await send(page).click();
 	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.name])).toEqual([sent]);
 });

@@ -449,7 +449,13 @@ export function mountChatSurface(options: Readonly<{
 	});
 
 	async function sendMessage(text: string, source: SendSource) {
-		const pressedWith = tray.page()?.id;
+		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
+		// All that decides what this press carries, read here and again once every wait below is over.
+		const carries = () => {
+			const withPage = (source.kind === 'composer' || Boolean(retryOf)) && (onHome() || tray.sendingTo(conversation.id));
+			return { withPage, pageId: withPage ? tray.page()?.id : undefined, words: source.kind === 'composer' ? input.value.trim() : text };
+		};
+		const pressed = carries();
 		// Until the tutor has replied once, a message answers the opening question: never send it while that question
 		// is still being read, as after the server refused an answer to a question that had changed.
 		if (!turns.some((turn) => turn.role !== 'You')) {
@@ -458,20 +464,19 @@ export function mountChatSurface(options: Readonly<{
 			if (openingRefused && (openingLoad || typeof opening !== 'object')) { await (openingLoad ?? loadOpening()); return; }
 			if (openingLoad) await openingLoad;
 		}
-		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		if (!retryOf && (source.kind === 'card' ? cardLocked(requests.state) : composerClosed())) return;
-		const withPage = (source.kind === 'composer' || retryOf) && (onHome() || tray.sendingTo(conversation.id));
 		// Never send without the page the learner sees beside their words.
-		if (withPage && tray.holds()) {
+		if (pressed.withPage && tray.holds()) {
 			if (askingWhose) return;
 			askingWhose = true;
 			await checkTrayOwner().finally(() => { askingWhose = false; });
 			// Someone else is here now: their page is about to load, and nothing leaves this one.
 			if (tray.holds()) return;
 		}
-		// The press was for the page and words that lay here then: anything changed during a wait above needs a press of its own.
-		if ((withPage && tray.page()?.id !== pressedWith) || (source.kind === 'composer' && input.value.trim() !== text)) return;
-		const page = withPage ? tray.page() : undefined;
+		// Another page, other words, or Home left behind: that needs a press of its own.
+		const now = carries();
+		if (now.withPage !== pressed.withPage || now.pageId !== pressed.pageId || now.words !== pressed.words) return;
+		const page = pressed.withPage ? tray.page() : undefined;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
 		quietToolIds.clear();
