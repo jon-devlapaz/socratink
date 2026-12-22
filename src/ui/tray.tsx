@@ -27,7 +27,7 @@ export function TrayKey() {
 	const { thing, ready } = useTray();
 	return (
 		<Button size="icon" variant="ghost" className="tray-open" type="button" disabled={!ready} aria-haspopup="dialog" data-full={thing ? '' : undefined}
-			aria-label={thing ? `Your tray: ${nameOf(thing)}` : 'Add a file, photo or text'}
+			aria-label={thing ? `Your pages: ${nameOf(thing)}` : 'Add a file, photo or text'}
 			onClick={() => window.dispatchEvent(new Event(openEvent))}>
 			{sheetIcon}
 		</Button>
@@ -63,7 +63,7 @@ export function Tray() {
 
 	function put(file: File) {
 		if (!tray.read().ready) return;
-		if (tray.read().thing) { setError('Take this out first. The tray holds one thing at a time.'); return; }
+		if (tray.read().thing) { setError('Take this out first. It holds one thing at a time.'); return; }
 		if (!file.size) { setError('That file is empty. Try another one.'); return; }
 		setError('');
 		setWriting(false);
@@ -134,7 +134,7 @@ export function Tray() {
 				onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
 				<div className="tray-body">
 					<div className="tray-head" {...usePullDown(dialog, close)}>
-						<h2 id="tray-title" ref={title} tabIndex={-1}>Your tray</h2>
+						<h2 id="tray-title" ref={title} tabIndex={-1}>Your pages</h2>
 						<button type="button" className="tray-key" onClick={close}>Done</button>
 					</div>
 					{covered ? (
@@ -151,7 +151,7 @@ export function Tray() {
 							<div className="tray-actions">
 								<button type="button" className="discovery-primary" disabled={!draft.trim()}
 									onClick={() => { tray.putWords(); setWriting(false); requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>('.tray-actions button')?.focus()); }}>
-									Lay it in the tray
+									Add it
 								</button>
 								<button type="button" className="discovery-quiet" onClick={() => setWriting(false)}>Back</button>
 							</div>
@@ -179,7 +179,7 @@ export function Tray() {
 				</div>
 				<input ref={picker} type="file" hidden aria-label="A file you’re studying"
 					onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) put(file); }} />
-				<p className="sr-only" role="status">{thing ? `In your tray: ${nameOf(thing)}` : ''}</p>
+				<p className="sr-only" role="status">{thing ? `In your pages: ${nameOf(thing)}` : ''}</p>
 			</dialog>
 		</>
 	);
@@ -199,7 +199,7 @@ function Sheet({ thing }: { thing: TrayThing }) {
 	);
 }
 
-/** The tray's lip at the foot of Begin. With something in it, the paper's edge stands up behind the lip. */
+/** The tray's lip at the foot of Begin: a bare bevel, named only for a screen reader. With something in it, the paper's edge stands up behind the lip. */
 function TrayLip({ thing, ready, onOpen }: { thing?: TrayThing; ready?: boolean; onOpen: () => void }) {
 	const from = useRef<number>(undefined);
 	return (
@@ -209,7 +209,7 @@ function TrayLip({ thing, ready, onOpen }: { thing?: TrayThing; ready?: boolean;
 				onPointerDown={(event) => { from.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
 				onPointerMove={(event) => { if (from.current !== undefined && from.current - event.clientY > 12) { from.current = undefined; onOpen(); } }}
 				onPointerUp={() => { from.current = undefined; }} onPointerCancel={() => { from.current = undefined; }}>
-				<span>{thing ? `In your tray: ${nameOf(thing)}` : 'Add a file, photo or text'}</span>
+				<span className="sr-only">{thing ? `Your pages: ${nameOf(thing)}` : 'Add a file, photo or text'}</span>
 			</button>
 		</div>
 	);

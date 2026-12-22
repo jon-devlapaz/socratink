@@ -1,4 +1,4 @@
-/* The tray at the foot of Home (tray.tsx): shut, its lip and one line; open, a shallow tray of paper over the desk
+/* The tray at the foot of Home (tray.tsx): shut, a little bevel; open, a shallow tray of paper over the desk
  * with a well the learner's page lies in. Motion follows Emil Kowalski's drawer: transitions, so a press part-way
  * turns it round from where it is, and out is quicker than in. */
 
@@ -17,23 +17,15 @@
 	margin-inline: auto;
 }
 
+/* The key is a full touch target; what shows of it is the bevel along the foot. */
 .tray-lip button {
 	position: relative;
 	display: block;
 	width: 100%;
-	min-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
-	padding: 1.25rem 1.5rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
-	border: 1px solid var(--rule);
-	border-bottom: 0;
-	/* free-shape: a sheet that stands on the foot of the page, square where it meets it. */
-	border-radius: var(--radius-card) var(--radius-card) 0 0;
-	color: var(--ink);
-	background: var(--card-face);
-	box-shadow: 0 -10px 28px -20px color-mix(in srgb, black 40%, transparent);
-	font: inherit;
-	font-size: calc(0.9375rem * var(--type-scale, 1));
-	font-weight: 500;
-	line-height: 1.4;
+	height: calc(44px + env(safe-area-inset-bottom, 0px));
+	padding: 0;
+	border: 0;
+	background: none;
 	cursor: pointer;
 	touch-action: none;
 	user-select: none;
@@ -41,16 +33,23 @@
 	-webkit-tap-highlight-color: transparent;
 }
 
-.tray-lip button > span {
-	display: block;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+.tray-lip button::after {
+	position: absolute;
+	inset: auto 0 -6px;
+	height: calc(28px + env(safe-area-inset-bottom, 0px));
+	border: 1px solid var(--rule);
+	/* free-shape: a sheet that stands on the foot of the page, square where it meets it. */
+	border-radius: var(--radius-card) var(--radius-card) 0 0;
+	background: var(--card-face);
+	box-shadow: inset 0 1px 0 color-mix(in srgb, white 45%, transparent), 0 -8px 20px -14px color-mix(in srgb, black 40%, transparent);
+	content: '';
+	transition: translate 200ms var(--ease-out);
 }
 
 .tray-lip button::before,
 .tray-head::before {
 	position: absolute;
+	z-index: 1;
 	top: 0.5rem;
 	left: 50%;
 	width: var(--grab-bar-width);
@@ -61,6 +60,11 @@
 	opacity: 0.7;
 	translate: -50% 0;
 	transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+
+/* On the bevel, 9px under its edge: 44px less the 22px that shows. */
+.tray-lip button::before {
+	top: 31px;
 }
 
 .tray-lip button:active::before,
@@ -77,7 +81,7 @@
 /* The page's edge standing up behind the lip, once something lies in the tray. */
 .tray-peek {
 	position: absolute;
-	bottom: calc(100% - 4px);
+	bottom: calc(18px + env(safe-area-inset-bottom, 0px));
 	left: 50%;
 	width: 8.5rem;
 	height: 1.125rem;
@@ -97,7 +101,7 @@
 
 /* Room for the shelf to rest above the lip and the paper behind it. */
 .conversation-empty.discovery-begin .dock {
-	padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+	padding-bottom: calc(2.25rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* The lip takes the foot's free space on a laptop, so the heading keeps its own air under the header. */
@@ -395,6 +399,10 @@
 		opacity: 1;
 	}
 
+	.tray-lip button:hover::after {
+		translate: 0 -3px;
+	}
+
 	.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .tray-open:hover {
 		color: var(--ink);
 	}
@@ -428,5 +436,9 @@
 	.tray-sheet,
 	.tray-peek {
 		transition-property: opacity;
+	}
+
+	.tray-lip button::after {
+		transition: none;
 	}
 }

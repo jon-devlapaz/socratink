@@ -28,7 +28,7 @@ test('a file goes in the tray, stays through another screen and comes out, and n
 	await begin(page).waitFor();
 	const before = asked.length;
 	await add(page).click();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray).toBeVisible();
 	await expect(tray).toHaveAccessibleDescription('Only in this tab. Nothing is uploaded, and the tutor can’t use it yet.');
 	const choosing = page.waitForEvent('filechooser');
@@ -38,7 +38,7 @@ test('a file goes in the tray, stays through another screen and comes out, and n
 	await expect(tray.getByText('Starting a topic takes the file out.')).toBeVisible();
 	await tray.getByRole('button', { name: 'Done' }).click();
 	await expect(tray).toBeHidden();
-	const full = page.getByRole('button', { name: 'In your tray: Chapter 5.pdf' });
+	const full = page.getByRole('button', { name: 'Your pages: Chapter 5.pdf' });
 	await expect(full).toBeFocused();
 	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
 	await expect(full).toBeHidden();
@@ -56,16 +56,16 @@ test('words being pasted are kept when the tray shuts, and go back to their fiel
 	const { page } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
 	await add(page).click();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await tray.getByRole('button', { name: 'Paste words' }).click();
 	const field = tray.getByRole('textbox');
 	await expect(field).toBeFocused();
-	await expect(tray.getByRole('button', { name: 'Lay it in the tray' })).toBeDisabled();
+	await expect(tray.getByRole('button', { name: 'Add it' })).toBeDisabled();
 	await field.fill('Osmosis is the movement of water.');
 	await page.keyboard.press('Escape');
 	await add(page).click();
 	await expect(field).toHaveValue('Osmosis is the movement of water.');
-	await tray.getByRole('button', { name: 'Lay it in the tray' }).click();
+	await tray.getByRole('button', { name: 'Add it' }).click();
 	await expect(tray.locator('.tray-sheet')).toHaveText('Osmosis is the movement of water.');
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await expect(field).toHaveValue('Osmosis is the movement of water.');
@@ -75,10 +75,10 @@ const verse = '\n    return 42\n';
 
 async function layWords(page) {
 	await add(page).click();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await tray.getByRole('button', { name: 'Paste words' }).click();
 	await tray.getByRole('textbox').fill(verse);
-	await tray.getByRole('button', { name: 'Lay it in the tray' }).click();
+	await tray.getByRole('button', { name: 'Add it' }).click();
 	await tray.getByRole('button', { name: 'Done' }).click();
 }
 
@@ -88,8 +88,8 @@ test('words in the tray outlast a reload exactly as pasted, and once taken out a
 	await layWords(page);
 	// Every way from a conversation back to Home is a reload (switchChatConversation).
 	await page.reload();
-	await page.getByRole('button', { name: 'In your tray: Your words' }).click();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	await page.getByRole('button', { name: 'Your pages: Your words' }).click();
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await expect(tray.getByRole('textbox')).toHaveValue(verse);
 	await tray.getByRole('textbox').fill('');
@@ -153,7 +153,7 @@ test('while a slow page finds out who is here, the tray covers what is in it and
 		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 		return answer;
 	};
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await layWords(page);
 	let answer = await slowSession();
 	await add(page).click();
@@ -186,7 +186,7 @@ test('a slow check that a newer one has overtaken neither covers the tray nor em
 	});
 	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
 	await page.waitForTimeout(400);
-	const full = page.getByRole('button', { name: 'In your tray: Your words' });
+	const full = page.getByRole('button', { name: 'Your pages: Your words' });
 	await expect(full).toBeVisible();
 	answer();
 	await page.waitForTimeout(200);
@@ -203,7 +203,7 @@ test('a check that fails keeps the tray covered until Try again finds the same l
 		: route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } }));
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await add(page).click();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray.getByText('Socratink couldn’t check who’s here. What’s in your tray is safe.')).toBeVisible();
 	assert.ok(!(await page.locator('body').innerHTML()).includes('return 42'));
 	fails = false;
@@ -221,9 +221,9 @@ test('words this browser cannot keep say so, and leaving asks first', async (t) 
 	} });
 	await begin(page).waitFor();
 	await layWords(page);
-	const full = page.getByRole('button', { name: 'In your tray: Your words' });
+	const full = page.getByRole('button', { name: 'Your pages: Your words' });
 	await full.click();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray.getByText('This browser couldn’t keep these words. Starting a topic takes them out.')).toBeVisible();
 	const asked = page.waitForEvent('dialog');
 	const leaving = page.evaluate(() => location.reload()).catch(() => {});
@@ -241,10 +241,10 @@ test('a guest who signs in keeps the words in their tray', async (t) => {
 	await signedInAs(page, { userId: 'signed-in', aliases: [userId] });
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await page.reload();
-	await expect(holds(page)).toHaveAttribute('aria-label', 'Your tray: Your words');
+	await expect(holds(page)).toHaveAttribute('aria-label', 'Your pages: Your words');
 	// Taken out as the account, they do not come back from a copy the guest left.
 	await holds(page).evaluate((key) => key.click());
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await tray.getByRole('textbox').fill('');
 	await page.reload();
@@ -255,7 +255,7 @@ test('with Reduce Motion a pull shuts the tray without carrying it', async (t) =
 	const { page } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
 	await add(page).click();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	const rest = (await tray.boundingBox()).y;
 	await page.mouse.move(60, rest + 40);
 	await page.mouse.down();
@@ -268,7 +268,7 @@ test('with Reduce Motion a pull shuts the tray without carrying it', async (t) =
 test('a dropped file lands in the tray instead of opening over the page, and a second one never replaces it', async (t) => {
 	const { page } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	assert.equal(await drag(page, 'dragover'), true);
 	await expect(tray.getByText('Let go to lay it here.')).toBeVisible();
 	await drag(page, 'dragleave');
@@ -291,14 +291,14 @@ test('a file dropped while the menu is open leaves the tray shut and does not op
 	await page.getByRole('dialog', { name: 'Menu' }).waitFor();
 	assert.equal(await drag(page, 'dragover'), true);
 	assert.equal(await drag(page, 'drop'), true);
-	await expect(page.getByRole('dialog', { name: 'Your tray' })).toBeHidden();
+	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeHidden();
 });
 
 test('a pull on the head shuts the tray, a short one lets it settle back', async (t) => {
 	const { page } = await openApp(t, { fresh: true, motion: true });
 	await begin(page).waitFor();
 	await add(page).click();
-	const tray = page.getByRole('dialog', { name: 'Your tray' });
+	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	const top = async () => (await tray.boundingBox()).y;
 	await expect.poll(async () => Math.round((await top()) * 10) === Math.round((await top()) * 10) && await tray.evaluate((each) => each.getAnimations().length)).toBe(0);
 	const rest = await top();
@@ -325,7 +325,7 @@ test('Home with the cards has one drawer at its foot, and the key in it opens th
 	await expect(page.locator('.tray-lip')).toBeHidden();
 	await page.getByRole('button', { name: 'Or name your own' }).click();
 	await add(page).click();
-	await expect(page.getByRole('dialog', { name: 'Your tray' })).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeVisible();
 	await page.getByRole('button', { name: 'Done' }).click();
 	await expect(add(page)).toBeInViewport();
 });
@@ -338,7 +338,7 @@ test('the tray leaves with Home when a conversation begins', async (t) => {
 	await expect(begin(page)).toBeHidden();
 	await expect(add(page)).toHaveCount(0);
 	assert.equal(await drag(page, 'dragover'), false);
-	await expect(page.getByRole('dialog', { name: 'Your tray' })).toBeHidden();
+	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeHidden();
 });
 
 test('a file is described by its ending and size', () => {
