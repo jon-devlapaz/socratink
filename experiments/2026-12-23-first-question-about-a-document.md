@@ -1,6 +1,6 @@
 # Is the first question about an added document a good one?
 
-Date: 2026-12-23 | Owner: thread "Research how founders harden first encounters" | Status: planned
+Date: 2026-12-23 | Owner: thread "Research how founders harden first encounters" | Status: baseline recorded
 
 ## Question
 When a learner adds a document on Home and takes one of the goals Socratink wrote, does the tutor's first question make them think about the document's main idea?
@@ -41,4 +41,13 @@ One run of each case cannot show how steady the tutor is on the same document. A
 - Hard stop at: one dispatch. A run that fails for an infrastructure reason may be retried once.
 
 ## Result
-Fill after the run.
+- Workflow run ids: 51241430397 (claude-sonnet-5-5, 1 run of each case, branch at fba287a).
+- Prompt hash: not read from the results file. The branch does not touch the tutor's prompt.
+- Automatic checks: 20 of 20 cases clean (turn completed, one question, ends on a question, no internal notes).
+- Change from the plan: Jon asked for Fable to mark in his place (2026-12-23), so these are a model's marks, not a person's. Fable was given the rule and the documents, and was not told the cut-offs or anyone else's view. It saw the questions before the documents, and read one document almost whole and the relevant parts of the other nine.
+- Marks: 17 yes, 3 no. All 3 no marks and 3 of the yes marks are low confidence.
+- The no marks: `ai-tutoring-trial-2` (a side finding of the trial), `fisher-matrix-2` (what a 68% interval means) and `right-hand-rule-history-2` (which way electrons drift).
+- Goals: 0 of 20 promise more than the document teaches. Fable flagged `ai-judges-chapter-1`, but the chapter says "An entirely autonomous AI judge would violate core safeguards of Article 6(1)", so that goal holds.
+- Transcripts read: all 20, by the thread and by Fable.
+- Decision and one-line reason: NO CHANGE. 17 falls in the 14 to 17 band. The no marks share a cause, but it is not a fault in how the first question is written: all three are on goal 2, a narrower goal, and the tutor opened on groundwork for the goal the student picked. The rule asks about the document, so it marks that down.
+- Seen on the way, not acted on: three openings lean on having read the document (`hopfield-chapter-2`, `radio-universe-lecture-2`, `what-is-work-for-2`), which a student who has just added it may not have done. The marking rule does not count this, and three single runs do not show how often it happens.
