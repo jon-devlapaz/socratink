@@ -2,7 +2,7 @@ import type { Context } from '@earendil-works/chord/context';
 import type { ContextEdit, Conversation, Cursor } from '@earendil-works/pi-durable';
 import { formatQuestionnaireAnswers, parseQuestionnaireDefinition, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../../reveal.ts';
-import { asksForAnswer, revealCue } from '../../learning/mark-reveal.ts';
+import { revealCue } from '../../learning/mark-reveal.ts';
 import type { Step } from '../../learning/step.ts';
 import { inputKind, type ProductMessage, type Snapshot } from './contract.ts';
 
@@ -74,8 +74,9 @@ export async function rejectedTryOnceMoreEdits(root: Conversation, previous: Sna
 }
 
 function protectedReveal(message: ProductMessage, permission: boolean): RevealDefinition | undefined {
-	// The learner chose See it or asked for the answer in words, so no card stands between
-	// them and the next reveal, even when the tutor renames its target.
+	// The learner chose See it, so no card stands between them and the next reveal, even when the tutor renames its
+	// target. Whether they asked for the answer in words is the tutor's reading (`requested`): a phrase match took
+	// "do not tell me the answer" for a request. A request the tutor forgets to mark costs one press of See it.
 	if (permission) return undefined;
 	const reveals = [
 		...(message.data?.reveal ?? []),
@@ -103,8 +104,7 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 	const messages = snapshot.messages.flatMap((message): ProductMessage[] => {
 		if (message.role === 'user') {
 			const card = pending ? consentCard(pending) : undefined;
-			permission = (card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]))
-				|| asksForAnswer(message.text);
+			permission = card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]);
 			pending = undefined;
 			return [message];
 		}

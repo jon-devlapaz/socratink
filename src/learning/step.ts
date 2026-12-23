@@ -404,6 +404,7 @@ export function stepNote(step: Step): string {
 			+ 'The learner did not try it: they said that they do not know, or asked for the answer. Do not make them guess. '
 			+ answerKey(step.open.keyIdeas)
 			+ 'Explain the idea in a few sentences, as an explanation that you mark. '
+			+ 'But if their message asks you not to give the answer, do not explain or state it: give one short nudge instead. '
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	if (step.kind === 'room-next') {

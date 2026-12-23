@@ -835,11 +835,11 @@ for (const retainedSource of [false, true]) {
 	}));
 }
 
-test('a reveal after the learner asks for the answer is recorded as requested, even when the tutor omits it (#133)', async () => fixture(async ({ responses, options }) => {
+test('"do not tell me the answer" is no request: a full answer waits behind the See it card', async () => fixture(async ({ responses, options }) => {
 	const background = [];
 	const engine = await openEngine({ ...options, keepAlive: (work) => background.push(work) });
 	try {
-		await engine.submit('learner:asked', 'Why do the seasons change? Just tell me the answer.');
+		await engine.submit('learner:asked', 'Why do the seasons change? Do not tell me the answer.');
 		await until(async () => responses.length, (count) => count === 1);
 		chunk(responses[0], { tool_calls: [{ index: 0, id: 'reveal_1', type: 'function',
 			function: { name: 'mark_reveal', arguments: JSON.stringify({ kind: 'full_answer' }) } }] });
@@ -849,7 +849,8 @@ test('a reveal after the learner asks for the answer is recorded as requested, e
 		finish(responses[1], 'Seasons come from the tilt of the axis. If Earth had no tilt, what would change?');
 		const settled = await until(() => engine.snapshot('learner:asked'), (value) => value.submissions[0]?.outcome === 'completed');
 		const reply = settled.messages.find((message) => message.role === 'assistant');
-		assert.deepEqual(reply.data?.reveal, [{ kind: 'full_answer', requested: true }]);
+		assert.equal(reply.data?.questionnaire?.[0]?.kind, 'reveal-consent');
+		assert.equal(reply.text, '');
 	} finally { await engine.close(); }
 }));
 
