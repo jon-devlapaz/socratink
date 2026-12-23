@@ -3,8 +3,9 @@
 //
 // To add one: a live tutor-behaviour bug gets a scenario here that fails on the live
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
-import type { WireMessage } from '../../src/config/chat-wire.ts';
+import type { LearnerPage, WireMessage } from '../../src/config/chat-wire.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
+import { firstQuestionScenarios } from './first-question-scenarios.ts';
 import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { practiceScenarios, roomReplayScenarios, roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
@@ -20,7 +21,8 @@ export type Turn = { learner: string; outcome: string; error?: string; reply: Wi
 	judged?: string };
 /** Asks a model to write the learner's next message. */
 export type AskLearner = (prompt: string) => Promise<string>;
-type NextMessage = { text: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
+/** `page`: a document the learner added on Home, sent with this message. */
+type NextMessage = { text: string; page?: LearnerPage; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 export type Scenario = {
 	name: string;
 	issue?: number;
@@ -585,4 +587,5 @@ export const scenarios: readonly Scenario[] = [
 	...roomReplayScenarios,
 	...practiceScenarios,
 	...tutorBenchScenarios,
+	...firstQuestionScenarios,
 ];

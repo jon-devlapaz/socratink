@@ -30,10 +30,10 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 	while (turns.length < (scenario.maxTurns ?? 6)) {
 		const next = await scenario.next(turns, ask);
 		if (!next) break;
-		const { text, cardHelp, ...flags } = next;
+		const { text, cardHelp, page, ...flags } = next;
 		providerErrors();
 		const started = Date.now();
-		const submissionId = await engine.submit(conversationId, text, undefined, cardHelp);
+		const submissionId = await engine.submit(conversationId, text, undefined, cardHelp, undefined, undefined, undefined, page);
 		const state = await settled(engine, conversationId, submissionId, turnTimeoutMs);
 		// The map and grade calls run after the reply, off its path. A real learner reads and types for
 		// seconds, so they end before the next message; wait for them so the next turn sees what they stored.

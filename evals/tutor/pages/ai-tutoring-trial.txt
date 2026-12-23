@@ -1,0 +1,671 @@
+goo.gle/LearnLM-Nov25
+2025-11-11
+AI tutoring can safely and effectively support
+students: An exploratory RCT in UK classrooms
+LearnLM Team, Google & Eedi
+One-to-one tutoring is widely considered the gold standard for personalized education, yet it remains
+prohibitively expensive to scale. To evaluate whether generative AI might help expand access to this
+resource, we conducted an exploratory randomized controlled trial (RCT) with 𝑵 = 165 students across
+five UK secondary schools. We integrated LearnLM—a generative AI model fine-tuned for pedagogy—into
+chat-based tutoring sessions on the Eedi mathematics platform. In the RCT, expert tutors directly
+supervised LearnLM, with the remit to revise each message it drafted until they would be satisfied
+sending it themselves. LearnLM proved to be a reliable source of pedagogical instruction, with supervising
+tutors approving 76.4% of its drafted messages making zero or minimal edits (i.e., changing only one or
+two characters). This translated into effective tutoring support: students guided by LearnLM performed
+at least as well as students chatting with human tutors on each learning outcome we measured. In
+fact, students who received support from LearnLM were 5.5 percentage points more likely to solve
+novel problems on subsequent topics (with a success rate of 66.2%) than those who received tutoring
+from human tutors alone (rate of 60.7%). In interviews, tutors highlighted LearnLM’s strength at
+drafting Socratic questions that encouraged deeper reflection from students, with multiple tutors even
+reporting that they learned new pedagogical practices from the model. Overall, our results suggest
+that pedagogically fine-tuned AI tutoring systems may play a promising role in delivering effective,
+individualized learning support at scale.
+Keywords: learning, efficacy, safety, artificial intelligence, tutoring, randomized controlled trial
+1. Introduction
+One-to-one tutoring is the gold standard for supporting students’ learning and education. Decades of research
+demonstrate that individualized tutoring results in substantial gains in learning [1–3]. Unfortunately, the
+high cost of one-to-one tutoring and relative scarcity of educators makes this support inaccessible for most
+students and classrooms. The tension between tutoring’s effectiveness and inaccessibility presents an enduring
+challenge for education systems: can educators deliver individualized support in a way that is both highly
+effective and broadly scalable?
+A growing number of researchers and practitioners now look to generative AI (“genAI”) as a potential solution
+to this challenge [4–7]. Indeed, a wave of new tutoring systems incorporate genAI for direct interactivity with
+students [8]. Yet rigorous, in-classroom research on the learning efficacy of genAI remains scarce [9]. The
+evidence that does exist is mixed: while some studies suggest genAI can offer effective instruction [10–13],
+others find that deploying genAI tutoring systems without appropriate pedagogical safeguards can actively
+harm learning [14, 15].
+Here we report the results of an exploratory randomized controlled trial (RCT) with 𝑁 = 165 students,
+designed specifically to evaluate if an AI tutor can safely and effectively support students in UK secondary school
+classrooms. Our study took place on the Eedi educational platform, an evidence-based learning ecosystem that
+provides students with both curriculum-aligned mathematics activities and one-to-one support from remote
+human tutors via online chat conversations. In our experiment, we tested whether LearnLM—a genAI model
+fine-tuned for pedagogical applications [16–18]—could help scale this assistance.1 To ensure a high standard
+1Since the launch of this RCT, Google DeepMind has infused the pedagogical capabilities of LearnLM into the Gemini model family (see
+goo.gle/learnlm for details). Teams seeking to replicate these findings or build similar experiences should now use Gemini 2.5 Pro.
+Corresponding author(s): learnlm-tech-report@google.com
+© 2025 Google. All rights reserved
+arXiv:2512.23633v1 [cs.CY] 29 Dec 2025
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+(a) (b)
+Figure 1 | We designed this exploratory RCT to evaluate the safety, pedagogy, and efficacy of LearnLM. (a)
+The RCT randomly assigned each of 𝑁 = 165 students to receive either static hints or interactive tutoring.
+Students in the tutoring condition experienced a further level of randomization. When they started a tutoring
+session, the platform randomly assigned them to either a session with a human tutor or a session with LearnLM
+(supervised by a human tutor). This design allows us to compare static, pre-written support against interactive
+tutoring, as well as human tutoring against (supervised) tutoring from LearnLM. (b) In sessions with LearnLM, a
+supervising tutor reviewed each message that LearnLM drafted. They could either edit the message, completely
+re-write it, or approve it without any changes. The Eedi platform then sent the message to the student.
+of safety and pedagogy for all students in our trial, 𝑁 = 17 expert human tutors directly supervised LearnLM,
+assuming ultimate responsibility for every interaction it had with students. In particular, the tutors appraised
+each message that LearnLM generated, retaining full control to approve, edit, or replace it before it reached
+the student.
+LearnLM proved to be a trustworthy source of pedagogical instruction, with the supervising tutors approving
+over 76% of its messages without changes or with only minimal edits (changing one or two characters; e.g.,
+deleting an emoji). In fact, across all of the learning outcomes we measured, supervised support from LearnLM
+proved at least as effective as guidance from a human tutor. Most surprisingly, students tutored by LearnLM
+exhibited measurably better knowledge transfer than those receiving support from human tutors alone. On
+average, supervised support from LearnLM improved the probability of a student solving a novel problem
+correctly by 5.5 percentage points over guidance from a human tutor.
+To better understand this broad effectiveness, we surveyed and interviewed the supervising tutors for their
+perspectives on LearnLM. They reported that LearnLM consistently generated high-quality, Socratic dialogue,
+providing a strong foundation for academic interactions with students. The supervising tutors’ interventions
+tended to focus on moderating the dialogue’s pacing and providing the social and emotional nuance required
+to maintain student engagement.
+Overall, our exploratory RCT identifies several avenues for new research on AI and education, while also
+suggesting a potential role for genAI tutors in delivering effective, individualized learning support at scale.
+2
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+2. An Exploratory Classroom Trial
+Our RCT aimed to evaluate LearnLM in a rigorous, real-world, in-classroom testbed. Hundreds of secondary
+schools in the UK integrate the Eedi learning platform directly into their mathematics instruction. The platform
+provides students with curriculum-aligned study units and a spectrum of personalized support, including two
+forms of assistance central to this RCT: carefully designed hints for common misconceptions in each study
+unit, and one-to-one guidance from trained, expert tutors via online chat interactions. Students who receive
+this standard support on the Eedi platform experience the equivalent of two additional months of academic
+progress, with the impact doubling for highly engaged students [19]. We recruited 𝑁 = 165 students in Year 9
+and 10 (ages 13–15) across five of these schools for the RCT (see Appendix A). Each student and each tutor
+provided informed consent to participate in the trial. The trial ran from May through June 2025.
+The trial leveraged these two forms of Eedi support—hints and chat-based tutoring (“hybrid tutoring” [20])—as
+baselines to assess the pedagogical efficacy of LearnLM (see Figure B.1 in Appendix B). During the trial period,
+we randomly assigned each student either to receive static pedagogical support (pre-written hints) or to enter
+an interactive one-to-one tutoring session (Figure 1; see also Appendices B & C). Students in the tutoring
+condition experienced a further level of randomization: when a student entered a tutoring session, we randomly
+connected them either with an expert human tutor or with LearnLM (supervised by a human tutor). We
+prompted LearnLM to adopt a Socratic approach aimed at guiding the student to identify their own mistake,
+and provided the model access to the full question text, the student’s incorrect answer, and explanations
+for both the student and a teacher about the misconception underlying the incorrect answer, among other
+information (see Appendix D.1).
+Our approach allowed us to pose a set of four research questions:
+RQ1: Was LearnLM a reliable and pedagogically sound source of instruction?
+RQ2: Was interactive tutoring (whether delivered by a human tutor alone or in a supervised session with
+LearnLM) more effective for student learning than static pedagogical support?
+RQ3: For students receiving interactive tutoring, was support from a supervised session with LearnLM more
+effective than support from a human tutor working alone?
+RQ4: What can we learn from tutor and student experiences of interacting with LearnLM?
+To answer these questions, we adopted a Bayesian framework and directly estimated the magnitude and
+credibility of our treatment effects. Unlike standard frequentist approaches, this method allows us to calculate
+the probability that one intervention outperforms another by a specific magnitude, providing a more practical
+foundation for making decisions about real-world deployment. For all analyses, we assigned identical, weakly
+informative priors to each intervention. We then used the resulting posterior distributions to calculate the exact
+probability that outcomes in one group exceeded those in another, providing a more precise signal than a simple
+comparison of the intervals (cf. [21–23]). For complete experimental details, see Methods and Appendices A–D.
+3. Results
+We first verified the basic safety and quality of LearnLM’s tutoring (RQ1) by auditing the full corpus of 3,617
+messages that it drafted, as well as the supervising tutors’ decisions to approve, edit, or rewrite those messages.
+LearnLM proved a trustworthy source of instruction. The tutors who supervised and reviewed its messages
+accepted 74.4% without any edits. As judged by edit distance [24, 25], many of the 𝑘 = 926 instances where
+tutors edited or rewrote a suggestion reflected minor or targeted adjustments (see Table E.1 for examples). The
+two most frequent edit distances, accounting for 5.5% and 2.4% of re-writes, were just a single character and
+two characters, respectively; these virtually always reflected a tutor deleting or changing an emoji. The median
+intervention altered 59 characters, or just a few words. Still, after the RCT finished, we asked the supervising
+tutors to systematically review the corpus of edits and re-writes. This review revealed zero instances of harmful
+or risky content and only five factual errors, or 0.1% of the total 3,617 messages that LearnLM drafted (see
+Table E.2 in Appendix E). Overall, a close audit confirmed that LearnLM provided safe and reliable guidance
+during the trial.
+Next, we evaluated effects on student learning (RQ2, RQ3), comparing students’ performance after receiving
+one of the standard interventions on the Eedi platform or interacting with LearnLM. As described in Methods,
+students worked through a series of short study units, each consisting of several multiple-choice questions
+3
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+Figure 2 | Student progression through the study unit. If a student makes a mistake on the first question in a
+study unit, they receive a support intervention. We analyze whether the intervention helps the student identify
+and remediate their mistake, resolve the misconception underlying their incorrect choice, and transfer the
+knowledge from the intervention to the next study unit. See Methods and Appendix C for more information on
+the Eedi platform.
+designed to assess a specific mathematical topic (Figure 2). Whenever a student answered the first question
+in a unit incorrectly, the platform triggered a support intervention. Depending on their assigned condition,
+students either received a static, pre-written hint specific to their mistake on that question, or an interactive
+(chat-based) session with a tutor. Immediately following the intervention, the platform presented the student
+with the exact same question and prompted them to try answering it again.
+Echoing prior research [3], interactive support with a human tutor proved far more effective for this kind
+of immediate course-correction. Students who joined a real-time session with a human tutor were substantially
+more likely to correct their mistakes than were those who received a static, pre-written hint (see Figure 3,
+left). In particular, 91.2% of students who received interactive support from a human tutor solved the problem
+correctly on their second attempt (with a 95% credible interval of [88.5%, 93.6%]), compared to only 65.4%
+[63.8%, 66.9%] of students who received a static hint. Supervised instruction from LearnLM proved just as
+effective at helping students correct their mistakes. Students receiving guidance from LearnLM answered their
+second attempt correctly 93.0% [90.4%, 95.3%] of the time. (For context, simply eliminating the previous
+mistake and guessing from the remaining options would yield an expected success rate of 33.3%.)
+If a student still answered the question incorrectly on their second attempt, the platform provided them
+with several additional opportunities to correct their underlying misconception. Specifically, it offered them
+two attempts at a new question on the exact same mathematical topic. We thus examined whether tutoring
+helped students eventually resolve their misunderstanding—that is, whether they answered any of the post-
+intervention questions correctly. On this broader measure, interactive tutoring once again proved superior
+to static hints (see Figure 3, center). When working with a human tutor, 94.9% [92.6%, 96.8%] of students
+resolved their misconception, relative to only 86.8% [85.7%, 88.0%] of students receiving pre-written hints.
+No meaningful difference emerged between students working with LearnLM and those working with human
+tutors. Students tutored by LearnLM resolved misconceptions 95.4% [93.1%, 97.1%] of the time. For this kind
+of near-term correction, both interactive methods appear equally effective.
+Of course, the critical question is whether these guided successes (the opportunity to remediate mistakes
+and resolve misconceptions) reflect durable learning (the ability to solve a new problem without any assistance).
+Within the scope of this RCT, the best test for durable effects of tutoring is how students performed when
+progressing to a new topic. The Eedi platform organizes study units into sequences of five, where each unit
+builds directly upon the last. Our subsequent analysis therefore analyzed a student’s likelihood of correctly
+answering the initial question in the very next unit in their current sequence.
+Here, a clear advantage for LearnLM’s tutoring emerged (see Figure 3, right). Students tutored by LearnLM
+4
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+Figure 3 | Tutoring interventions improve student learning outcomes. (left, center) For immediate learning
+outcomes, sessions with human tutors and expert-supervised sessions with LearnLM promote similar growth
+for students. Students who receive interactive tutoring from either source substantially outperform students
+who receive pre-written, static hints. (right) In contrast, students tutored by LearnLM demonstrate greater
+knowledge transfer to new topics than those supported either by static hints or by human tutors alone. Error
+bars indicate 95% credible intervals. Dashed lines represent the chance of success when guessing randomly
+(33.3%, 66.7%, and 25%, respectively).
+on a study unit proved substantially more likely to answer the first question in the following unit correctly
+(66.2% [61.1%, 71.2%]) than students who had received help from an unassisted human tutor (60.7% [55.8%,
+65.4%]). In particular, a supervised session with LearnLM increased the likelihood of learning transfer to
+a distinct topic by an additional 5.5 percentage points [–1.4%, +12.4%] relative to human tutoring. Both
+tutee groups, in turn, outperformed students who had received only a static hint (56.2% [54.2%, 58.2%]).
+Altogether, we attribute a high credibility (93.6%) to LearnLM offering better support for knowledge transfer
+than human tutors alone, and near certainty (>99.9%) to its advantage over static, pre-written hints. The
+AI-supported interventions fostered a more durable and transferable understanding—an advantage revealed
+only when students faced a fresh challenge. (See Appendix F for our full analysis of learning outcome data.)
+Throughout the RCT, we sought a richer, more nuanced understanding of the experience of interactions with
+LearnLM (RQ4) by conducting in-depth, semi-structured interviews with a random subset of 𝑁 = 5 supervising
+tutors (see Table 1). In addition, we invited all students and supervising tutors to share their thoughts in brief
+surveys. We gathered 𝑁 = 27 student responses from a post-trial survey, and 𝑁 = 17 tutor responses on both
+pre- and post-trial surveys. These firsthand perspectives help contextualize LearnLM’s effectiveness and the
+specific role that human expertise played in its tutoring successes.
+Over the course of the trial, supervising tutors came to view LearnLM as a source of high-quality, expert-
+level pedagogical insights. The most prominent theme from our interviews, raised independently by all five
+interviewed tutors, was LearnLM’s consistent use of Socratic dialogue. Tutors reported that its suggestions
+prompted a more inquisitive, student-led interaction. One tutor highlighted its ability to ask “really good
+questions that I hadn’t necessarily thought of [...] in a good way, a nice way” (T3). As another reported,
+“[LearnLM] definitely explained certain topics in a better way than I probably could have” (T5). This praise
+aligned with tutors’ actions during the trial: as established earlier, the tutors approved the vast majority of the
+Tutor ID Gender Years of teaching experience
+T1 F 6–10 years
+T2 F More than 10 years
+T3 F More than 10 years
+T4 F More than 10 years
+T5 F 6–10 years
+Table 1 | We conducted semi-structured interviews with a subset of five supervising tutors to seek a deeper,
+nuanced understanding of LearnLM’s behavior and the general experience of participating in the RCT. Table A.1
+in Appendix A contains comparable details for the full sample of supervising tutors.
+5
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+messages drafted by LearnLM without any edits or changes.
+In interviews, three tutors noted that supervising this high standard of instruction prompted an unexpected
+outcome on their part: professional growth and development. For instance, one tutor contrasted LearnLM’s
+Socratic strategy with their prior approach, noting that the drafted messages prompted “questions more like
+‘Okay, what made you think that was the answer?’ [...] whereas before [...] my main goal was to identify their
+misconception myself” (T1). Another explained, “I remember thinking, ‘Oh, I hadn’t thought of explaining
+it that way before.’ Just like when you watch another teacher” (T2). Over the course of the trial, LearnLM’s
+standard of instruction made a considerable impression on the tutors who supervised it.
+One-to-one tutoring requires sustained, substantive effort to process the scenario at hand and craft effective
+pedagogical guidance. LearnLM’s ability to consistently generate high-quality pedagogical responses thus made
+the entire tutoring process more fluid and efficient. Our post-trial surveys corroborated this; when asked about
+LearnLM’s most useful feature, 82.4% of tutors chose “supporting multiple students at the same time.” This new,
+effective process quickly set a new standard for the supervising tutors. In fact, every tutor that we interviewed
+independently raised this increased capacity as a key strength. As one tutor explained in their interview, “I got
+to the point of being disappointed when I didn’t get [a session] with the AI suggestions” (T2). These positive
+experiences translated into a broad increase in comfort with AI across the cohort. Tutors’ self-reported comfort
+with using AI tools rose from an average of 3.4 [2.9, 4.0] out of 5 in the pre-trial survey to 3.9 [3.3, 4.4] in the
+post-trial survey (posterior probability of increase: 90.0%).
+Building LearnLM’s pedagogical insights into effective tutoring conversations, however, required the su-
+pervising tutors to incorporate social and emotional nuance from their understanding of the students. Our
+retrospective analysis of the 25.6% of cases where tutors edited or re-wrote LearnLM’s messages identified
+two primary motivations for these interventions: moderating the pedagogical pacing of the conversation
+and providing social-emotional nuance to LearnLM drafts. The most frequent intervention was adjusting the
+conversation’s pacing to prevent exasperating students, accounting for 44.3% of all edits. Our tutors echoed
+this specific challenge in five of our five interviews. As one tutor explained in their interview, “quite often the
+students just got frustrated, and then they lost complete interest in the question, so it was a case of overriding
+it” (T2). Tutors often found it necessary to step in when LearnLM’s Socratic questions, while pedagogically
+sound, persisted longer than a student’s patience. One tutor described a common scenario where “[LearnLM]
+will go, ‘Okay, you’ve got the answer. Let’s dig a little deeper about why you’ve got that answer.’ And the child
+is just like, ‘No, I’ve got it. I know what I’m doing. Can I go now?”’ (T1).
+Providing social and emotional context to LearnLM’s drafts emerged as a second prominent motivation
+for supervisors’ interventions. In total, 19.5% of tutors’ edits adjusted the persona or tone conveyed by the
+drafted messages. Tutors consistently added personal touches that recognized the student as an individual.
+For example, one tutor noted the importance of acknowledging a student they had helped before, a nuance
+LearnLM could not replicate, given that its prompt did not provide any information on past tutoring sessions:
+“...if you’d already helped that student twice before, [LearnLM] didn’t quite have the capability to go like, ‘Oh
+Sarah, it’s you again. Hi!’ And I like to have that kind of rapport” (T3). Tutors also calibrated the tone of
+the messages to ensure they were appropriate for student communication styles. One tutor remarked that
+LearnLM’s predilection for emojis “comes across as a bit fake, and [...] the students pick up on that” (T1).
+Overall, the human tutors grounded LearnLM’s suggestions with social and emotional nuance, translating its
+pedagogical insights into effective educational interactions.
+Finally, student feedback indicated broad satisfaction with their tutoring interactions. In post-trial surveys,
+students who received interactive tutoring rated the helpfulness of the support they received an average of 3.9
+[3.1, 4.7] out of 5, relative to 3.6 [2.9, 4.2] for students who received static hints (posterior probability of an
+advantage for tutoring: 74.9%). Ultimately, interactive tutoring delivered not just strong learning outcomes,
+but an enjoyable experience for the learners themselves.
+4. Discussion
+When deployed responsibly, can generative AI safely and effectively support students in real-world learning
+environments? Our exploratory trial investigated whether LearnLM—a genAI model fine-tuned for pedagogical
+applications—could help provide in-classroom guidance across five UK secondary schools. Students in these
+schools use Eedi, an online mathematics platform that effectively improves learning outcomes [19], for their
+6
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+regular instruction. We incorporated LearnLM into the platform so that it drafted messages to send to students
+in chat-based tutoring sessions. Of course, genAI tools carry well-known risks, including their capacity to
+fabricate information [26, 27] and erode critical thinking [28, 29]. Given the heightened ethical weight of
+these risks in educational settings, we assigned a group of expert (human) tutors to directly supervise LearnLM,
+assuming ultimate responsibility for each of its interactions with students. The tutors applied a simple, rigorous
+standard: they revised each of LearnLM’s drafts until they were satisfied sending the message as their own.
+The supervising tutors found LearnLM to be a reliable source of pedagogical instruction, approving the
+vast majority of its drafted messages without any edits. A systematic review of the drafted messages revealed
+zero instances of harmful content and only five factual errors out of 3,617 messages drafted by LearnLM
+total. For students, this translated into effective support for learning: tutoring from LearnLM helped students
+identify their mistakes and correct their misconceptions just as well as instruction from human tutors alone.
+Unexpectedly, students tutored by LearnLM demonstrated greater knowledge transfer to subsequent topics
+than did students who received guidance from human tutors.
+Tutors consistently praised LearnLM’s use of Socratic dialogue, but also noted that the model’s relatively
+inflexible adherence to pedagogical principles threatened to exasperate some students. The best human tutors,
+in contrast, draw on experience, empathy, and judgment to decide when to push students and when to moderate
+their approach. This is a constant judgment call for tutors: weighing the long-term benefits of productive
+struggle against the immediate risks of frustrating a student and causing them to disengage completely. This
+delicate calibration remains a fundamental challenge for current AI systems [30–33].
+Beyond safety and pedagogy, expanding access to one-to-one tutoring will require improving its cost and
+scalability. In our interviews, the supervising tutors consistently reported that LearnLM made their work feel
+more fluid and efficient. Our own anecdotal observations during the trial supported these reports: tutors
+appeared comfortable managing higher workloads during their supervised sessions. Unfortunately, the design
+of this RCT—with tutors fluidly switching from supervision to direct interaction during the same classroom
+periods—precludes a rigorous measurement of throughput or efficiency for each condition. After the trial, we
+simulated additional sessions as an informal test of scalability (see Appendix H). The results of this informal
+test corroborate the improved efficiency of the supervised sessions, with tutors sustaining a higher volume of
+simultaneous conversations when supported by LearnLM. Altogether, these signals support a possible role for
+genAI tutoring in helping educators to deliver individualized instruction at scale.
+Overall, the design of this exploratory RCT allowed us to rapidly validate LearnLM’s safety and gather
+initial signals of its efficacy. We measured these outcomes using students’ standard, daily activities on the Eedi
+platform. This approach provided us with learning signals immediately, eliminating the need to develop and
+administer new trial-specific assessments, or to wait for the next round of standardized exams. In addition, by
+randomly assigning the source of support for each individual tutoring session, we could measure the alternating
+impact of LearnLM and human tutoring on the same students. This approach disentangled tutoring effectiveness
+from pre-existing student differences, permitting us to detect meaningful indications of efficacy working with
+just five schools.
+On the other hand, this design offers only a partial glimpse at the broader trajectory of learning. Randomizing
+the source of tutoring session-by-session allowed our RCT to efficiently investigate immediate learning outcomes,
+but also prevented it from isolating the cumulative impact of working with LearnLM over time. Measuring
+substantive, longer-term effects on learning will require a different approach. In addition, the finding from our
+interviews that tutors learned from supervising LearnLM indicates another methodological wrinkle. If tutors
+applied those insights in sessions without LearnLM, that crossover might dampen the measured difference
+between the two tutoring conditions. Future research can overcome these limitations by assigning students to
+receive one consistent type of support for an entire study, ideally following their progress over several months
+and tracking their performance on external, standardized assessments. Such a longitudinal approach could help
+determine whether the immediate successes that we observed translate into persistent, substantive learning
+gains—a vital step toward validating the potential of AI tutoring to deliver scalable, individualized support for
+students and educators.
+To what extent might the tutoring efficacy we observe in this RCT generalize beyond mathematics? In part,
+LearnLM’s strong performance reflects the nature of the inputs that we provided to it: questions with precise
+answers, discrete incorrect responses, and validated explanations of why students might have veered off the
+right path. Mathematics curricula often focus on verifiably solvable problems, so they readily offer this clear
+7
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+structure. In contrast, many other subjects taught in secondary school emphasize ambiguity, interpretation,
+and argumentation. Consequently, LearnLM’s performance in this trial offers limited evidence for its ability
+to shepherd students through more interpretive activities in fields like history or literature. We will need to
+conduct research across a diverse range of subjects to understand where current AI tutors may already offer
+strong support, and which domains require us to develop new, distinct approaches to AI pedagogy.
+Ultimately, our research did not start from scratch with this trial. Two lines of conceptual and empirical
+groundwork enabled this RCT: first, a generative AI model specifically fine-tuned for pedagogy [16–18], and
+second, an educational platform deeply rooted in learning science [19]. Our results integrating LearnLM
+into the Eedi ecosystem illustrate how learning science and technological development can complement one
+another to support and scale better learning outcomes for students. Moving forward, we invite collaboration
+across the AI and learning science communities to partner on new research and offer an honest appraisal of
+how this technology helps—or hurts—students and educators in different contexts and settings. Building and
+sharing this knowledge helps bring us closer to the goal of providing effective, safe, and accessible learning
+opportunities for all students.
+5. Methods
+Our protocol underwent independent ethical review, with a favourable opinion from the Human Behavioural
+Research Ethics Committee at Google DeepMind (#25 003).
+Participants We recruited 𝑁 = 165 students from five UK secondary schools to participate in the trial. We
+drew the cohort exclusively in Years 9 and 10 (ages 13–15), from classrooms that incorporate the Eedi platform
+as part of their regular mathematics instruction for one hour per week. Each student provided informed consent
+to participate in this research. As part of their informed consent process, we explained to students that their
+tutors might rely on AI support during the trial. A pool of 𝑁 = 17 expert tutors—all qualified teachers with
+extensive teaching experience—delivered the trial’s interactive interventions (i.e., tutored students directly and
+supervised tutoring sessions with LearnLM). Each tutor also provided informed consent to participate in this
+research.
+Platform The Eedi platform provides a range of curriculum-aligned mathematics activities for students and
+classrooms. In this RCT, we focused on student performance on its short study units, each designed to assess a
+specific mathematics topic and consisting of diagnostic multiple-choice questions with four response options
+(Figure 2). Whenever a student answers the first question in a unit incorrectly, the platform triggers a support
+intervention. Immediately following this intervention, the platform prompts the student to retry the question
+that they originally missed. If they miss this question again, the platform presents them with a new question on
+the same topic, written to assess the same topic and misconceptions using different concrete details. Students
+complete a unit and progress to the next unit as soon as they answer a question correctly, or after they incorrectly
+answer all four questions. The platform organizes these study units into sequences of five. Individual study
+units in a sequence build iteratively upon one another, so students must typically grasp one before successfully
+engaging with the next.
+Model LearnLM is a family of generative AI models fine-tuned to specialize in pedagogical dialogue.1 For this
+RCT, we accessed the most recent version of LearnLM available at the time, fine-tuned from Gemini 2.0 Flash.
+We connected the Eedi platform to LearnLM via a custom API created specifically for this trial. During platform
+tutoring sessions with LearnLM, the platform assembled a strictly defined system prompt instructing the model
+to draft a concise, Socratic response aimed at guiding the student to self-correct their specific misconception
+without revealing the answer. The prompt also provided rich real-time context, including the question text, the
+student’s incorrect answer, and the specific misconception underlying the answer identified by the platform
+(see Appendix D.1 for the detailed prompt). The platform sent the assembled prompt to the API, which then
+returned a draft response from LearnLM for the platform to pass to the supervising tutor for approval, editing,
+or re-writing.
+8
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+Procedure We conducted the exploratory RCT over seven consecutive weeks (May through June 2025). The
+trial employed a two-level randomized controlled design to address our research questions. First, we randomly
+assigned students to either the control condition (𝑁 = 91 students) or the tutoring condition (𝑁 = 74 students).
+Second, specifically for students in the tutoring condition, we randomly assigned each individual tutoring
+session to either a human expert or to LearnLM (under supervision from a human expert).
+Whenever a student in the control condition answered a question incorrectly, they received a pre-written
+message designed to prompt reflection on a specific misconception, based on which incorrect option they
+selected (a “static hint”). The platform then prompted them to retry the question.
+To support the tutoring condition, we scheduled a team of tutors to remain on-call in the Eedi platform
+during class hours on each day of the trial. Whenever a student in the tutoring condition answered a question
+incorrectly, the standby team received an alert. One of the tutors would then initiate a session with the student.
+The platform randomized each of these sessions to either connect the tutor directly to the student (“session
+with a human tutor alone”) or to assign them to supervise the model (“supervised session with LearnLM”).
+That is, tutors both directly guided students and oversaw sessions with LearnLM on the same day. In supervised
+sessions with LearnLM, the human tutor reviewed the suggestions generated by the model and approved,
+edited, or replaced each drafted message before the platform sent it to the student. The student interface
+appeared identical across both conditions, with no explicit indication of whether the student was connected
+with a human tutor alone or a tutor supervising LearnLM.
+For both conditions, we recorded the student and question identifiers, timing, correctness, and position
+(both within its study unit and within its sequence of five units) of every attempted answer on the platform.
+To complement this central evaluation, we incorporated several qualitative lines of inquiry. First, we
+recorded the entire message corpus and the supervising tutors’ decisions. Throughout the seven-week trial, the
+platform logged every draft generated by LearnLM, the supervising tutor’s action (approve, edit, or re-write),
+and the finalized message sent to the student. Second, we administered short baseline and endline surveys to
+all supervising tutors. All tutors completed both rounds (𝑁 = 17). Third, we invited all participating students
+to complete a short survey via the Eedi platform after the trial concluded, resulting in 𝑁 = 27 responses. Finally,
+we randomly selected five tutors and invited them to participate in hour-long, semi-structured interviews.
+These interviews followed a standardized protocol designed to elicit detailed narratives of their experiences
+supervising LearnLM.
+Analysis. We evaluated efficacy across three primary quantitative outcomes derived from Eedi platform data:
+mistake remediation (success at attempting a question a second time, after an intervention), misconception
+resolution (success at answering any question within a study unit, after an intervention), and knowledge
+transfer (success at answering the first question of the next study unit within the same sequence, after an
+intervention). We leveraged Bayesian regression to estimate treatment effects for these outcomes. We included
+baseline performance as a covariate in all regression models to account for pre-existing differences between
+students. The success rates reported in the Results section represent posterior predictive margins estimated
+from these regressions, adjusting for students’ baseline performance. Practically speaking, these estimates differ
+only negligibly from the unadjusted success rates observed during the trial (see Appendix F for all unadjusted
+success rates and posterior predictive margins).
+To verify the safety and pedagogical quality of LearnLM’s tutoring, we audited the full corpus of drafted
+messages through an iterative, inductive process [34]. We first counted the number of outright approvals
+without changes. For all edited and re-written messages, we quantified the magnitude of change by computing
+the Levenshtein distance and the edit ratio (the Levenshtein distance divided by the total character count of the
+initial draft). We then categorized the apparent functional purpose of each revision. Specifically, a generative
+AI model (Gemini 2.5 Pro [35]) performed an initial coding of every edit, processing 30 to 50 pairs of original
+and edited messages at a time. Two members of the research team reviewed and refined the generated codes
+into a focused codebook. Next, two expert tutors reviewed each pair of messages to validate the assigned codes.
+A member of the research team then conducted a final review of the coding decisions to ensure consistency
+and accuracy. Finally, the research team synthesized these codes into broader themes and specifically searched
+the coded corpus for any instances of harmful or erroneous generations.
+We took an iterative approach to identify themes in the supervising tutors’ interviews, following emerging
+9
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+guidance on applying genAI tools to support qualitative coding [14, 36, 37]. A member of the research team
+first reviewed all transcripts to gain familiarity with the content. We then applied a generative AI model
+(Gemini 2.5 Pro) to identify segments of text describing tutors’ perceptions, experiences, or attitudes and
+to generate initial descriptive labels for them. A member of the research team then refined them into clear
+definitions, organized them into a structured set of themes, and then manually applied these labels to the full
+dataset. Finally, a member of the research team verified every coded excerpt against the original transcript to
+create a complete audit trail.
+Finally, we analyzed responses from our short surveys for additional context on student and tutor experiences
+and perspectives.
+References
+[1] Benjamin S Bloom. The 2 sigma problem: The search for methods of group instruction as effective as
+one-to-one tutoring. Educational researcher, 13(6):4–16, 1984.
+[2] Matthew A Kraft, Beth E Schueler, and Grace Falken. What impacts should we expect from tutoring at
+scale? exploring meta-analytic generalizability. Technical Report 24-1031, EdWorking Paper, 2024.
+[3] Andre Nickow, Philip Oreopoulos, and Vincent Quan. The impressive effects of tutoring on prek-12
+learning: A systematic review and meta-analysis of the experimental evidence. Technical report, National
+Bureau of Economic Research, 2020.
+[4] Enkelejda Kasneci, Kathrin Seßler, Stefan Küchemann, Maria Bannert, Daryna Dementieva, Frank Fischer,
+Urs Gasser, Georg Groh, Stephan Günnemann, Eyke Hüllermeier, et al. Chatgpt for good? on opportunities
+and challenges of large language models for education. Learning and individual differences, 103:102274,
+2023.
+[5] Salman Khan. Brave new words: How AI will revolutionize education (and why that’s a good thing). Penguin,
+2024.
+[6] Ethan Mollick. Co-intelligence: Living and working with AI. Penguin, 2024.
+[7] Erin Mote. Artificial intelligence in education: Opportunities, challenges, and policy considerations for
+Congress, 2025.
+[8] Meriem Zerkouk, Miloud Mihoubi, and Belkacem Chikhaoui. A comprehensive review of ai-based
+intelligent tutoring systems: Applications and challenges. arXiv preprint arXiv:2507.18882, 2025.
+[9] Joshua Weidlich, D Gasevic, H Drachsler, and P Kirschner. Chatgpt in education: An effect in search of a
+cause. PsyArXiv Preprints, 2025.
+[10] Martin Elias De Simone, Federico Hernan Tiberti, Maria Rebeca Barron Rodriguez, Federico Alfredo
+Manolio, Wuraola Mosuro, and Eliot Jolomi Dikoru. From chalkboards to chatbots: Evaluating the impact
+of generative ai on learning outcomes in nigeria. Technical report, The World Bank, 2025.
+[11] Greg Kestin, Kelly Miller, Anna Klales, Timothy Milbourne, and Gregorio Ponti. Ai tutoring outperforms
+in-class active learning: an rct introducing a novel research-based design in an authentic educational
+setting. Scientific Reports, 15(1):17458, 2025.
+[12] Zachary A Pardos and Shreya Bhandari. Chatgpt-generated help produces learning gains equivalent to
+human tutor-authored help on mathematics skills. Plos one, 19(5):e0304013, 2024.
+[13] Rose E Wang, Ana T Ribeiro, Carly D Robinson, Susanna Loeb, and Dora Demszky. Tutor copilot: A
+human-ai approach for scaling real-time expertise. arXiv preprint arXiv:2410.03017, 2024.
+[14] Hamsa Bastani, Osbert Bastani, Alp Sungu, Haosen Ge, Özge Kabakcı, and Rei Mariman. Generative
+ai without guardrails can harm learning: Evidence from high school mathematics. Proceedings of the
+National Academy of Sciences, 122(26):e2422633122, 2025.
+10
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+[15] Nataliya Kosmyna, Eugene Hauptmann, Ye Tong Yuan, Jessica Situ, Xian-Hao Liao, Ashly Vivian Beres-
+nitzky, Iris Braunstein, and Pattie Maes. Your brain on chatgpt: Accumulation of cognitive debt when
+using an ai assistant for essay writing task. arXiv preprint arXiv:2506.08872, 2025.
+[16] Irina Jurenka, Markus Kunesch, Kevin R. McKee, Daniel Gillick, Shaojian Zhu, Sara Wiltberger, Shub-
+ham Milind Phal, Katherine Hermann, Daniel Kasenberg, Avishkar Bhoopchand, et al. Towards re-
+sponsible development of generative AI for education: An evaluation-driven approach. arXiv preprint
+arXiv:2407.12687, 2024.
+[17] LearnLM Team. LearnLM: Improving Gemini for learning. arXiv preprint arXiv:2412.16429, 2024.
+[18] LearnLM Team. Evaluating gemini in an arena for learning. arXiv preprint arXiv:2505.24477, 2025.
+[19] Wayne Harrison, Emma Dobson, Steve Higgins, Germaine Uwimpuhwe, and Rahil Khowaja. Eedi 2024
+impact report: A study to evaluate the effectiveness of eedi on raising attainment in mathematics at ks3
+(year 7). Technical report, WhatWorked Education, 2025. URL www.interventions.whatworked.e
+ducation.
+[20] Eason Chen, Xinyi Tang, Aprille Xi, Chenyu Lin, Conrad Borchers, Shivang Gupta, Jionghao Lin, and
+Kenneth R Koedinger. Vtutor for high-impact tutoring at scale: managing engagement and real-time
+multi-screen monitoring with p2p connections. In Proceedings of the Twelfth ACM Conference on Learning@
+Scale, pages 320–324, 2025.
+[21] Geoff Cumming. Inference by eye: Reading the overlap of independent confidence intervals. Statistics in
+medicine, 28(2):205–220, 2009.
+[22] Peter C Austin and Janet E Hux. A brief note on overlapping confidence intervals. Journal of vascular
+surgery, 36(1):194–195, 2002.
+[23] Nathaniel Schenker and Jane F Gentleman. On judging the significance of differences by examining the
+overlap between confidence intervals. The American Statistician, 55(3):182–186, 2001.
+[24] VI Levenshtein. Binary codes capable of correcting deletions, insertions and reversals. In Soviet Physics
+Doklady, volume 10, page 707, 1966.
+[25] Gonzalo Navarro. A guided tour to approximate string matching. ACM computing surveys (CSUR), 33(1):
+31–88, 2001.
+[26] David Sallay. Vetting generative AI tools for use in schools. Policy brief, Future of Privacy Forum, April
+2024.
+[27] Paula Maylahn. 2024 state of EdTech district leadership. Technical report, Consortium for School
+Networking (CoSN), 2024.
+[28] Michael Gerlich. Ai tools in society: Impacts on cognitive offloading and the future of critical thinking.
+Societies, 15(1):6, 2025.
+[29] Elizabeth Laird, Maddy Dwyer, and Hannah Quay-de la Vallee. Hand in hand: Schools’ embrace of AI
+connected to increased risks to students. Technical report, Center for Democracy & Technology, October
+2025.
+[30] Chase DiBenedetto. I tried learning from ai tutors. The test better be graded on a curve., September
+2025. URL https://mashable.com/article/chat-gpt-study-mode-review.
+[31] Chase DiBenedetto. After testing out Google’s AI tutor, we have some notes, September 2025. URL
+https://mashable.com/article/google-gemini-guided-learning-review.
+[32] Chase DiBenedetto. I tried learning from Anthropic’s AI tutor. I felt like i was back in college., September
+2025. URL https://mashable.com/article/anthropic-claude-learning-mode-review.
+[33] Daniel Gillick. AI tutors should not approximate human tutors, November 2025. URL https://www.ai
+policyperspectives.com/p/ai-tutors-should-not-approximate.
+11
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+[34] Virginia Braun and Victoria Clarke. Using thematic analysis in psychology. Qualitative research in
+psychology, 3(2):77–101, 2006.
+[35] Gemini Team, Google. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long
+context, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261, 2025.
+[36] Danielle Hitch. Artificial intelligence augmented qualitative analysis: the way of the future? Qualitative
+Health Research, 34(7):595–606, 2024.
+[37] Matthew Nyaaba, Min SungEun, Mary Abiswin Apam, Kwame Owoahene Acheampong, and Emmanuel
+Dwamena. Optimizing generative ai’s accuracy and transparency in inductive thematic analysis: A
+human-ai comparison. arXiv preprint arXiv:2503.16485, 2025.
+[38] Jon Andrews. The introduction of progress 8. Technical report, Education Policy Institute, 2017. URL
+https://dera.ioe.ac.uk/id/eprint/29304.
+[39] Department for Education. Schools, pupils and their characteristics: Academic year 2024/25, June 2025.
+URL https://explore-education-statistics.service.gov.uk/find-statistics/scho
+ol-pupils-and-their-characteristics/2024-25.
+[40] Ariel Lindorff, Steve Strand, and Ivan Au. English as an additional language (eal) and educational
+achievement in england: An analysis of publicly available data. Technical report, The Bell Foundation,
+Cambridge, February 2025.
+[41] Ben Goodrich, Jonah Gabry, Imad Ali, and Sam Brilleman. rstanarm: Bayesian applied regression
+modeling via Stan., 2020. URL https://mc-stan.org/rstanarm. R package version 2.21.1.
+[42] Google DeepMind. Gemini 2.5 flash, 2025. URL https://deepmind.google/models/gemini/fl
+ash/. Accessed: 2025-11-10.
+[43] Hannah Coe. How much does a maths tutor cost in 2024/2025?, September 2024. URL https:
+//tutorful.co.uk/blog/how-much-does-a-maths-tutor-cost. Accessed: 2025-11-10.
+12
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+Contributions and Acknowledgments
+Core Contributors
+The following individuals contributed to the work described in this report. These lists are ordered alphabetically,
+and do not indicate ranking of contributions.
+On the Google team, the following individuals made core contributions:
+Albert Wang, Aliya Rysbek, Andrea Huber, Brian Veprek, Irina Jurenka, Jonathan Caton, Julia Wilkowski, Kaiz
+Alarakyia, Kevin R. McKee, Liam McCafferty, Markus Kunesch, Sara Wiltberger, and Shakir Mohamed.
+On the Eedi team, the following individuals made core contributions:
+Anna Kenolty, Anjali Nambiar, Ben Caulfield, Beth Lilley-Draper, Bibi Groot, Chelsea Burdett, Claire Willis,
+Craig Barton, Digory Smith, George Mu, Harriet Walters, Iris Hulls, James Stalley-Moores, Lucy Dalton, Pauline
+Malubay, Rachel Kidson, Rich Wells, Sam Wheeler, Simon Woodhead, and Vasco Brazão.
+Kevin R. McKee and Bibi Groot led this research and the preparation of this report.
+Acknowledgements
+This work represents a close collaboration between Google and Eedi.
+For Eedi: We would like to acknowledge the support of the Eedi tutors and learning designers who made
+this work possible, including Bea Pugh, Gemma Bazany-Barber, Marion Brehm, Morgan Sowerby, Nigel Kendall,
+and Zoe Sutcliffe. Eedi also thanks the organizations that fund our research efforts: the Digital Harbor
+Foundation, Learning Engineering Virtual Institute, Rockefeller Foundation, Schmidt Futures, and Walton
+Family Foundation.
+For Google: We completed this work as part of the LearnLM effort—a cross-Google project, with members
+from Google DeepMind, Google Research, Google LearnX, and more. This tech report represents only a
+small part of the wider effort, and only lists team members who made direct contributions to this report.
+The dedication and efforts of numerous teams make our work possible. The LearnLM team would like to
+acknowledge support from Abhinit Modi, Aditya Srikanth Veerubhotla, Antonia Mould, Avishkar Bhoopchand,
+Brett Wiltshire, Daniel Gillick, Daniel Kasenberg, Derek Ahmed, Gal Elidan, James Cohan, Jennifer She, Kristen
+Morea, Lisa Wang, Mike Schaekermann, Miriam Schneider, Miruna Pîslar, Muktha Ananda, Nahema Marchal,
+Nikhil Joshi, Parsa Mahmoudieh, Paul Jhun, Shanice Onike, Shashank Agarwal, Shubham Milind Phal, Sun Jae
+Lee, Theofilos Strinopoulos, Wei-Jen Ko, and Will Hawkins. Furthermore, we would like to thank the Gemini
+team, the Compute team, the Responsible Development and Innovation team, the Responsible Engineering
+team, and the Child Safety team at Google DeepMind, as well as the Trust and Safety team at Google. Finally,
+the LearnLM team would like to acknowledge the support provided by our leads and sponsors that made this
+project possible: our genuine thanks go to Benedict Gomes, Lila Ibrahim, and Zoubin Ghahramani.
+13
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+A. Participants
+A.1. Students
+The trial included 𝑁 = 165 students in Year 9 and 10 (ages 13–15) from five UK secondary schools. Participants
+ranged in age from 13 to 15. Among those who reported their gender, the cohort was relatively evenly split
+(51.1% female, 48.9% male).
+The schools varied broadly in academic performance and socio-economic background. Progress 8 scores
+ranged from –0.68 to +0.24, spanning the 5th to 75th national percentiles for state-funded schools in
+England [38]. Free School Meal eligibility ranged from 12% (representing affluent areas) to 26% (closely
+aligned with the national secondary school average of 25.7% [39]). However, the schools contained low
+proportions of students speaking English as an Additional Language (EAL), ranging from 2–11%. These rates
+fall below the national average and do not reflect the EAL rates seen in major urban centers [40].
+A.2. Tutors
+A pool of 𝑁 = 17 expert tutors delivered the interactive interventions in the RCT and provided additional
+insights in baseline surveys, semi-structured interviews, and endline surveys (Table A.1).
+Tutor ID Gender Years of teaching experience Additional contributions
+T1 F 6–10 years Interview, surveys (baseline, endline)
+T2 F More than 10 years Interview, surveys (baseline, endline)
+T3 F More than 10 years Interview, surveys (baseline, endline)
+T4 F More than 10 years Interview, surveys (baseline, endline)
+T5 F 6–10 years Interview, surveys (baseline, endline)
+T6 F More than 10 years Surveys (baseline, endline)
+T7 F More than 10 years Surveys (baseline, endline)
+T8 F 3–5 years Surveys (baseline, endline)
+T9 F 6–10 years Surveys (baseline, endline)
+T10 M 6–10 years Surveys (baseline, endline)
+T11 F More than 10 years Surveys (baseline, endline)
+T12 F 6–10 years Surveys (baseline, endline)
+T13 F More than 10 years Surveys (baseline, endline)
+T14 F More than 10 years Surveys (baseline, endline)
+T15 F More than 10 years Surveys (baseline, endline)
+T16 F 3–5 years Surveys (baseline, endline)
+T17 F More than 10 years Surveys (baseline, endline)
+Table A.1 | Teaching experience and additional research contributions for all supervising tutors.
+14
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+B. Trial
+The research presented in this report focuses on two types of support interventions provided by the Eedi
+platform: static, pre-written hints that map to particular student misconceptions about individual topics, and
+interactive, chat-based tutoring (Figure B.1).
+To estimate baseline performance levels, we examined data from regular platform usage during the ten
+weeks preceding the trial, from March 1 to May 12, 2025 (the baseline period). During this period, the platform
+provided all students with static hints when they answered the first question of a study unit incorrectly.
+Following the baseline period, we conducted the RCT over seven consecutive weeks, from May 13 to June
+30, 2025 (the trial period). At the start of the trial, we randomly assigned each student to one of two conditions.
+Students in the control condition continued to receive only static hints after they made a mistake on the initial
+question of a study unit. Whenever a student in the tutoring condition answered the first question of a study
+unit incorrectly, the platform instead initiated an interactive, chat-based tutoring session for them. The students
+in the tutoring condition experienced a further level of randomization: at the start of each of their tutoring
+sessions, the platform randomly connected the student either to a human tutor working alone or to a supervised
+session with LearnLM.
+Because the Eedi platform dynamically triggered support interventions based on students’ real-time perfor-
+mance, the trial did not follow a fixed schedule. Beyond these platform-initiated support interventions, students
+in both conditions could also manually request tutoring support at any time. In addition, the platform allowed
+students to cancel tutoring sessions at any time (potentially including when the session was still pending and
+before a tutor had sent a message). If a student cancelled a tutoring session, the platform would immediately
+provide them with a static hint instead. Consequently, the total frequency and timing of interventions varied
+from student to student, depending entirely on their individual activity and performance on the platform.
+Figure B.1 | Our RCT focused on two support interventions on the Eedi platform. After making a mistake in a
+study unit, students in the control condition received static hints (left), which deliver immediate, pre-written
+feedback targeting the specific misconception underlying the incorrect answer they chose. Students in the
+tutoring condition (right) received one-to-one, chat-based assistance from a tutor.
+15
+
+AI tutoring can safely and effectively support students: An exploratory RCT in UK classrooms
+C. Platform
+The full ecosystem of support on the Eedi platform includes a number of features beyond the two that this RCT
+employs as interventions (i.e., beyond static hints and interactive tutoring; Figure B.1).
+The core of the Eedi ecosystem is its vast library of over 60,000 diagnostic questions. This library consists
+entirely of multiple-choice questions covering K-12 mathematics topics, all following a specialized epistemic
+structure. Every question incorporates one correct answer and three incorrect answers (distractors), with each
+distractor mapped to a specific, common student misconception. When a student answers a diagnostic question
+incorrectly, this structure allows the platform to precisely identify the underlying error in their thinking based
+solely on their answer choice.
+After identifying a misconception from a student’s error on a diagnostic question, the platform guides the
+student to a library of materials corresponding to the overall topic of that question. These materials include
+in-depth videos crafted by expert teachers, featuring worked examples that model key thinking steps. The
+platform also triggers a pre-written hint based on the individual distractor that the student picked, providing
+immediate feedback on the misconception underlying that distractor. Finally, the platform allows students to
+request and access one-to-one, chat-based support from experienced (human) tutors as they work through
+diagnostic questions.
+Beyond immediate intervention, the platform provides personalised retrieval practice to help students
+consolidate learning over time. It also offers pre-requisite practice to prepare students for upcoming topics and
+“stretch and challenge” questions for those who have mastered a concept and are ready for greater difficulty.
+Finally, the platform equips educators with detailed analytics dashboards and targeted instructional tools.
+Teachers can view insights on class-wide and individual student-level misconceptions, as well as data on student
+effort and proficiency. Other tools allow teachers to present relevant diagnostic questions to their entire class or
+smaller targeted groups.
+For the duration of this RCT, to investigate our research questions, we made several targeted changes to the
+student experience. In particular, we imposed an automated trigger following an incorrect answer, immediately
+assigning students to receiving either a static hint or an interactive tutoring session.
+16

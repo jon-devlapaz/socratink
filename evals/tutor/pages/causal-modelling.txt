@@ -1,0 +1,1227 @@
+An Introduction to Causal Modelling
+Gauranga Kumar Baishya11 and M. R. Srinivasan21
+1Chennai Mathematical Institute (CMI)
+August 1, 2025
+1gauranga.mds2023@cmi.ac.in
+2mrsvasan@cmi.ac.in
+arXiv:2506.16486v2 [stat.ME] 26 Jun 2025
+
+
+
+Acknowledgment
+This work is based on a “Guided Project” where I read a couple of existing and latest
+literature in Causal Inference. I am profoundly grateful to Chennai Mathematical Institute
+and my advisor, Professor M.R.Srinivasan, for his sage advice, rigorous academic guidance,
+and the confidence he instilled in me. His expertise in the field of applied statistics and
+theory greatly enriched my work.
+3
+
+4
+
+Contents
+1 Introduction to Causal Inference 7
+1.1 Potential Outcomes and Individual Causal Effects . . . . . . . . . . . . . 7
+1.2 Average Causal Effects and Effect-Measure Scales . . . . . . . . . . . . . 8
+1.3 Association versus Causation . . . . . . . . . . . . . . . . . . . . . . . . . 9
+1.4 RCT, Exchangeability, and Consistency . . . . . . . . . . . . . . . . . . . 11
+1.5 Conditional Randomization, Stratification, and Blocking . . . . . . . . . 11
+1.6 Crossover Experiments and Period Effects . . . . . . . . . . . . . . . . . 13
+1.7 Inverse Probability Weighting (IPW) in Practice . . . . . . . . . . . . . . 13
+1.8 References . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+2 Randomized Experiments 15
+2.1 Selection Bias: Conceptual Foundations . . . . . . . . . . . . . . . . . . . 16
+2.2 RCT: Assumptions and Theorem . . . . . . . . . . . . . . . . . . . . . . 17
+2.3 Sampling Framework for an RCT . . . . . . . . . . . . . . . . . . . . . . 18
+2.4 Point Estimation of Group Means . . . . . . . . . . . . . . . . . . . . . . 18
+2.5 Inference for the Average Treatment Effect . . . . . . . . . . . . . . . . . 18
+2.6 The Delta Method and Relative Effectiveness . . . . . . . . . . . . . . . . 19
+2.7 Covariate Adjustment and Treatment Effect . . . . . . . . . . . . . . . . 20
+2.8 Limitations of RCTs . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+2.9 Conclusion & References . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+3 Double ML 23
+3.1 Frisch–Waugh–Lovell (FWL) Partialling-Out . . . . . . . . . . . . . . . . 24
+3.2 Neyman Orthogonality. . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+3.3 Asymptotic Theory: √n-Normality of ˆα . . . . . . . . . . . . . . . . . . 27
+3.4 Conditional Convergence in Growth Economics . . . . . . . . . . . . . . 28
+3.5 Beyond a Single Treatment . . . . . . . . . . . . . . . . . . . . . . . . . . 29
+3.6 Alternative Orthogonal Methods . . . . . . . . . . . . . . . . . . . . . . . 29
+3.7 Practical Checklist for Empirical Implementation . . . . . . . . . . . . . 31
+3.8 Notebooks . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 32
+3.9 References . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 32
+4 Metrics to Recover Causal Effects 33
+4.1 Potential Outcomes Framework . . . . . . . . . . . . . . . . . . . . . . . 33
+4.2 Linear Regression as a Conditioning Device . . . . . . . . . . . . . . . . . 35
+4.3 The Horvitz–Thompson Method . . . . . . . . . . . . . . . . . . . . . . . 36
+4.4 A Remark on Precision and Propensity Scores . . . . . . . . . . . . . . . 37
+4.5 Covariate Balance Checks . . . . . . . . . . . . . . . . . . . . . . . . . . 38
+5
+
+6 CONTENTS
+4.6 Directed Acyclic Graphs . . . . . . . . . . . . . . . . . . . . . . . . . . . 38
+4.7 Putting the Pieces Together . . . . . . . . . . . . . . . . . . . . . . . . . 40
+5 Graphical Models 41
+5.1 General DAG and SEM via an Example . . . . . . . . . . . . . . . . . . 41
+5.2 Conditional Ignorability and Exogeneity . . . . . . . . . . . . . . . . . . 43
+5.3 DAGs, SEMs, and d-Separation . . . . . . . . . . . . . . . . . . . . . . . 45
+5.4 Intervention, Counterfactual DAGs, and SWIGs . . . . . . . . . . . . . . 48
+5.5 The Backdoor Criterion . . . . . . . . . . . . . . . . . . . . . . . . . . . 51
+5.6 Notebook . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 52
+5.7 References . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 52
+
+Chapter 1
+Introduction to Causal Inference
+Why Causality Matters
+Nearly every scientific or policy question that moves beyond description—from “Will
+a carbon tax curb emissions?” to “Does aspirin prevent a second heart attack?”— is
+inherently causal. Descriptive statistics can tell us what is, but acting wisely requires
+knowing what would happen under different actions. Causal inference thus seeks to answer
+counterfactual questions:
+What would the outcome have been, had a different choice been made?
+Historically, the formal study of causality lay scattered across philosophy, epidemiology,
+statistics, and economics. Modern frameworks—notably the potential-outcomes model
+and graphical DAG approaches—have unified these threads, giving us a precise language,
+clear assumptions, and powerful tools for estimation and criticism. The remainder of this
+single high-level chapter develops the essential building blocks of causal thinking, weaving
+together intuitive stories, mathematical notation, and concrete examples.
+1.1 Potential Outcomes and Individual Causal Effects
+Historical roots. The potential-outcomes idea dates to Neyman(1923) in agricultural
+field trials and was popularized by Rubin in the 1970s. Its genius is to treat each unit as
+carrying a vector of latent responses—one for every treatment value—thereby separating
+the science (how Nature assigns those latent responses) from the statistics (how the analyst
+observes and aggregates them).
+Notation and basic definitions. Let A ∈ {0, 1} be a binary treatment (with A = 1
+for the active treatment and A = 0 for control) and let Y ∈ {0, 1} be a binary outcome
+measured at the end of the study. For every individual i we postulate two potential
+outcomes
+Y 1
+i , Y 0
+i (equivalently written Yi(a) for a ∈ {0, 1}),
+and collect them in the vector of potential outcomes
+Yi = (Y 0
+i , Y 1
+i ).
+1. These potential outcomes are well-defined only under the Stable Unit Treatment
+Value Assumption (SUTVA):
+7
+
+8 CHAPTER 1. INTRODUCTION TO CAUSAL INFERENCE
+(a) No multiple versions of treatment: each value of A corresponds to a unique,
+well-specified intervention.
+(b) No interference: an individual’s outcome depends only on their own treatment
+assignment, not on the assignments of others.
+2. The observed outcome is a reveal of exactly one coordinate:
+Yi = Y Ai
+i .
+The unobserved coordinate is called the counterfactual outcome.
+The individual causal effect is defined as the contrast
+∆i = Y 1
+i − Y 0
+i ∈ {−1, 0, 1},
+indicating whether, for that person, treatment
+1. harms (∆i = −1),
+2. has no effect (∆i = 0), or
+3. benefits (∆i = 1).
+Because, for each individual, we can ever observe at most one of the two potential outcomes,
+the pair (Y 0
+i , Y 1
+i ) is never jointly observed, making ∆i intrinsically unidentifiable. This is
+not merely a statistical limitation but a logical one, often referred to as the fundamental
+problem of causal inference.
+Example. Zeus undergoes a heart transplant (A = 1) and dies on the fifth post-operative
+day (Y = 1). Consequently we observe the treated potential outcome
+Y 1
+Zeus = 1,
+while the untreated potential outcome Y 0
+Zeus is fundamentally unobservable. Any statement
+about what would have happened to Zeus without transplantation must rely on data
+from other patients who did not receive a transplant, together with assumptions (e.g.
+conditional ignorability) that make Zeus “exchangeable” with those patients. In this way,
+information is borrowed from comparable untreated individuals to draw causal conclusions
+about Zeus’s counterfactual outcome.
+1.2 Average Causal Effects and Effect-Measure Scales
+From individuals to populations. Recall that the individual causal effect ∆i =
+Y 1
+i − Y 0
+i is never fully observed for any one person. Nevertheless, scientific inference and
+policy decisions typically target average effects over a population or subpopulation. The
+most fundamental estimand is the average treatment effect (ATE), defined by
+ATE = E[Y 1 − Y 0] = E[Y 1] − E[Y 0].
+In many applications one also considers two refined, subpopulation-specific estimands:
+
+1.3. ASSOCIATION VERSUS CAUSATION 9
+ATT Average Treatment Effect on the Treated:
+ATT = E[Y 1 − Y 0 | A = 1],
+which answers, “What is the average effect among those who actually received
+treatment?”
+ATC Average Treatment Effect on the Untreated (Controls):
+ATC = E[Y 1 − Y 0 | A = 0],
+useful for planning expansions of a program to currently untreated individuals.
+Risk-based summary measures. When the outcome Y is binary, additional scale
+choices help convey effect direction and public-health impact. Three common measures
+are:
+Risk Difference (RD):
+RD = P (Y 1 = 1) − P (Y 0 = 1).
+This absolute scale aligns with notions such as the “number needed to treat” (NNT =
+1/RD).
+Risk Ratio (RR):
+RR = P (Y 1 = 1)
+P (Y 0 = 1).
+A value below 1 (e.g. RR = 0.6) can be read as “40% relative reduction.”
+Odds Ratio (OR):
+OR = P (Y 1 = 1)/P (Y 1 = 0)
+P (Y 0 = 1)/P (Y 0 = 0).
+Widely used in case–control studies and logistic regression. Note that for common
+outcomes (prevalence > 10%), the OR can substantially overstate the RR.
+Choosing a scale. The statistical efficiency, interpretability, and relevance of an effect-
+measure scale depend on the scientific context (additive vs. multiplicative mechanism),
+the target audience, and the study design. Always match the scale to both the underlying
+causal model and the stakeholders’ needs.
+1.3 Association versus Causation
+Conditional versus Marginal Risk. Consider two distinct notions of risk:
+P (Y = 1 | A = a)
+| {z }
+observed conditional risk
+versus P (Y a = 1)
+| {z }
+counterfactual (marginal) risk
+.
+The first quantity, P (Y = 1 | A = a), is an observed conditional risk. It represents the
+probability of the outcome given that treatment status A is observed to be a. Thus, this
+measure is derived solely from individuals who actually received treatment a.
+
+10 CHAPTER 1. INTRODUCTION TO CAUSAL INFERENCE
+In contrast, the second quantity, P (Y a = 1), is a counterfactual (marginal) risk,
+representing the probability that the outcome would be observed if the entire population
+were universally assigned to treatment a. This counterfactual risk cannot typically be
+observed directly, since it involves imagining the outcome under a hypothetical intervention,
+regardless of individuals’ actual treatment assignments.
+These two risks are conceptually distinct. The equality:
+P (Y = 1 | A = a) = P (Y a = 1)
+holds only under strong conditions, notably unconfoundedness, also known as condi-
+tional exchangeability, where treatment assignment is independent of potential outcomes.
+Such conditions are naturally satisfied in randomized trials but are rarely guaranteed
+in observational studies, making direct equivalence of these risks uncommon in practice.
+Careful methods of adjustment, conditioning, or weighting are typically required to make
+valid causal inferences from observational data.
+Confounding and Simpson’s Paradox. A variable L is said to confound the rela-
+tionship between treatment A and outcome Y if it simultaneously influences both A and
+Y and is not an intermediate variable on the causal pathway from A to Y . Confounding
+thus generates a non-causal association, distorting our ability to discern the true causal
+effect of treatment.
+Simpson’s paradox vividly illustrates the perils of unadjusted analyses: it occurs when
+the direction of the association between treatment and outcome observed in the overall
+population reverses once we stratify (or condition) on the confounder L. This paradox
+underscores the crucial need for proper adjustment or stratification in observational studies.
+To systematically identify potential confounding and clarify causal structures, researchers
+frequently rely on Directed Acyclic Graphs (DAGs). These graphical tools offer intuitive
+and rigorous methods for pinpointing pathways that can introduce bias, ensuring that
+analyses adjust for the right variables and preserve the integrity of causal inference.
+Aspirin: Let’s take the example of aspirin treatment (A) and the chance of dying (Y )
+among heart patients. Patients who are already at high risk are more likely to be given
+aspirin. Because these patients are already more likely to die, we might see a higher death
+rate among those who got aspirin: P (Y = 1 | A = 1) > P (Y = 1 | A = 0). At first glance,
+this could wrongly make it seem like aspirin increases the risk of death. But that’s not
+true—it’s just that sicker patients were more likely to get the drug. If we adjust for how
+sick the patients were at the start (using something like a ”risk score”), or if we randomly
+assign who gets aspirin and who doesn’t, we find the true story: aspirin actually helps.
+After accounting for this confounding, we see that aspirin lowers the risk of death—it has
+a protective, causal effect.
+Thus, Raw associations in data are often misleading. Without appropriate analytical
+methods or experimental designs that explicitly control for confounding, we risk drawing
+incorrect conclusions. Robust causal inference requires thoughtfully severing all spurious
+pathways and carefully distinguishing genuine causal effects from mere correlations.
+
+1.4. RCT, EXCHANGEABILITY, AND CONSISTENCY 11
+1.4 RCT, Exchangeability, and Consistency
+Design Logic. Randomized controlled trials (RCTs) are the gold standard for causal
+inference because randomization severs all backdoor paths from baseline prognostic
+variables to treatment. This guarantees marginal exchangeability:
+Y a ⊥⊥ A,
+meaning that the potential outcomes are independent of treatment assignment. This
+condition, combined with two other key assumptions—consistency,
+Y = Y A,
+which links the observed outcome to the potential outcome corresponding to the treatment
+actually received, and positivity,
+0 < P (A = a | L) < 1 for all strata L,
+forms the standard identification triad. These assumptions allow us to estimate causal
+effects from observed data in an RCT setting.
+Intention-to-Treat (ITT) vs Per-Protocol: In practice, some participants may
+not follow their assigned treatment (non-compliance). The Intention-to-Treat (ITT)
+principle analyzes participants according to their original treatment assignment, regardless
+of whether they adhered. This approach preserves the exchangeability provided by
+randomization, avoiding bias due to post-randomization behavior. In contrast, a Per-
+Protocol analysis compares participants based on the treatment actually received. While
+this may reflect the causal efficacy of the treatment under ideal use, it requires strong
+assumptions to adjust for any post-randomization confounders of adherence. Without
+proper adjustment, the causal interpretation of per-protocol estimates may be invalid.
+Blinding and Concealment: Blinding protects the study from differential behavior
+or measurement that could arise if participants or researchers know the treatment assign-
+ment. For example, caregivers might unconsciously deliver co-interventions differently, or
+outcome assessors might introduce bias. Allocation concealment ensures that treatment
+assignment is not known at the point of enrollment, preventing selection bias.
+Thus, randomization is not just about flipping a fair coin—it involves a bundle of
+practices designed to maintain the integrity of causal claims.
+1.5 Conditional Randomization, Stratification, and
+Blocking
+In many randomized controlled trials, treatment is not assigned completely at random
+across the entire study population. Instead, subjects are often grouped into strata (or
+”blocks”) based on observed covariates such as age, sex, or disease severity. Within each
+block, treatment is then randomized. This is known as a blocked design or stratified
+randomization.Blocking improves the precision of causal estimates by ensuring that
+treatment groups are balanced with respect to key baseline characteristics. In such designs,
+
+12 CHAPTER 1. INTRODUCTION TO CAUSAL INFERENCE
+treatment assignment is conditionally independent of the potential outcomes given the
+strata, i.e.,
+Y a ⊥⊥ A | L,
+where L is the blocking (or stratifying) variable. However, marginal (unconditional)
+independence Y a ⊥ A may no longer hold. Because treatment assignment is randomized
+within strata but not across the entire population, the analysis must account for the
+blocking. Ignoring this design structure can result in biased or inefficient estimates.
+Standard approaches include stratified analyses such as the Mantel–Haenszel estimator or
+regression models with interaction terms for each stratum.
+Heart-Transplant Example in Depth. Consider a heart transplant trial where A = 1
+indicates receiving a transplant and Y = 1 indicates death. Let L = 1 represent critically
+ill patients and L = 0 represent stable patients. In this trial, suppose:
+P (A = 1 | L = 1) = 0.75 and P (A = 1 | L = 0) = 0.50.
+This indicates that sicker patients are more likely to be assigned to the treatment group,
+making the overall (crude) comparison misleading. For instance, the crude mortality rates
+are:
+Treated: 7/13 vs Untreated: 3/7,
+suggesting a higher risk of death in the treated group. However, when we stratify by L,
+the mortality rates within each group are:
+For L = 1 : 2/3 in both treated and control,
+For L = 0 : 1/4 in both treated and control.
+Within each stratum, the treatment effect disappears—mortality risk is identical. After
+standardization (i.e., averaging the stratum-specific risks according to the distribution
+of L), we find that the marginal (overall) risk ratio is actually 1. This illustrates how
+conditioning on L can reveal the true causal story hidden beneath the crude associations.
+Standard Error Implications. Ignoring the blocking structure in analysis can lead to:
+1. Inflated standard error estimates, as the precision gains from stratification are lost;
+2. Missed detection of effect modification, where the treatment effect might vary across
+strata;
+3. Potential confounding if the stratification variable is related to both treatment and
+outcome.
+To avoid these pitfalls, it is critical that statistical models reflect the study design.
+At a minimum, the analysis should include indicator variables (dummy variables)
+for each block, and, if warranted, interaction terms between treatment and blocks
+to test for effect heterogeneity. Proper model specification ensures valid inference
+and optimizes the use of stratified designs.
+
+1.6. CROSSOVER EXPERIMENTS AND PERIOD EFFECTS 13
+1.6 Crossover Experiments and Period Effects
+Statistical model. Let t ∈ {0, 1} index periods, Ait the treatment at period t, and Yit the
+response. Under assumptions of no carryover, equal period effects, and time-stable causal
+effect αi, the within-subject difference Di = Yi1 − Yi0 identifies αi free of between-person
+confounders.
+Practical wrinkles. Wash-out periods mitigate biological carryover; period effects
+(fatigue, learning) call for including a fixed effect for time. Missingness, often non-random,
+erodes the self-controlled virtue and demands inverse-probability weighting in turn.
+When infeasible. Irreversible treatments (organ transplant) or terminal outcomes
+(death) preclude crossover schemes; alternative self-controlled designs (case-crossover,
+N-of-1) may still apply when outcomes are transient.
+1.7 Inverse Probability Weighting (IPW) in Practice
+Estimand via Weighting. Inverse Probability Weighting (IPW) is a widely used
+method for estimating average treatment effects in observational studies. The key idea
+is to create a pseudo-population in which the distribution of observed covariates is
+independent of treatment assignment—mimicking a randomized trial.
+Let π(L) = P (A = 1 | L) denote the propensity score, i.e., the probability of
+receiving treatment given baseline covariates L. The propensity score captures the
+treatment selection mechanism. We then define the stabilized IPW weights for
+individual i as:
+wi = Ai · P (A = 1)
+π(Li) + (1 − Ai) · P (A = 0)
+1 − π(Li) .
+These weights aim to balance the covariate distributions across treatment groups. Stabi-
+lized weights are preferred over naive weights like 1/π(Li), as they help reduce variance
+inflation and yield more stable estimators in finite samples.
+Positivity and Truncation. The success of IPW depends crucially on the positivity
+assumption, which requires that:
+0 < π(Li) < 1 for all i.
+That is, every individual must have a non-zero probability of receiving either treatment
+or control, regardless of their covariates L. In practice, some values of π(Li) may be
+very close to 0 or 1, leading to extremely large weights and inflated standard errors. To
+address this, analysts often perform weight truncation or weight stabilization, for
+example, by capping weights at the 1st and 99th percentiles. This introduces a small
+amount of bias but substantially reduces the variance and leads to more reliable inference.
+A more serious problem arises with structural positivity violations, where certain
+strata of L have no treated or no control observations. In such cases, it is fundamentally
+impossible to estimate treatment effects in those regions of the covariate space. The
+solution is to redefine the causal question and restrict attention to the population where
+treatment comparisons are possible—“where the data support the effect.” We will see
+more in Chapter 4.
+
+14 CHAPTER 1. INTRODUCTION TO CAUSAL INFERENCE
+Sandwich Variance and Bootstrap. Since the propensity score π(L) is typically
+estimated from data (e.g., via logistic regression or machine learning), the resulting
+weights wi are random variables and introduce additional uncertainty. To account for this,
+standard variance formulas must be adjusted. Two common methods for robust inference
+are:
+1. Sandwich variance estimators (also known as robust or heteroskedasticity-
+consistent estimators), which correct the standard errors of IPW estimators by
+accounting for the estimated nature of the weights.
+2. Non-parametric bootstrap, which resamples the data to empirically estimate
+the distribution of the IPW estimator. This approach is flexible and widely used,
+especially when machine learning methods are used to estimate ˆπ(L).
+1.8 References
+1. James M. Robins and Miguel A. Hern´an (2020). Chapter 1, 2, 3, What If? The
+Foundations of Causal Inference. Chapman and Hall/CRC. Also freely available at:
+https://miguelhernan.org/whatifbook
+
+Chapter 2
+Randomized Experiments
+Let D ∈ {0, 1} denote a binary treatment variable indicating whether an individual
+smokes marijuana. Specifically, D = 1 denotes a smoker and D = 0 denotes a non-
+smoker. Following the potential outcomes framework, we associate with each individual
+two hypothetical (counterfactual) outcomes:
+Y (1) and Y (0),
+where Y (1) is the individual’s lifespan if they smoke, and Y (0) is the lifespan if they do not.
+However, in practice, we only observe one of these outcomes per individual, depending on
+their actual smoking status. To formalize this, we define a structural model for potential
+outcomes:
+Y (d) = η0 + η1d (2.1)
+Here, η0 is a person-specific intercept capturing their baseline health endowment (e.g.,
+genetics, early childhood environment), and η1 reflects the biological effect of marijuana
+smoking on longevity. For simplicity and didactic purposes, we assume η1 = 0, implying
+that marijuana smoking has no causal effect on lifespan. In other words, the only differences
+in observed lifespans will arise due to differences in η0, not due to the treatment itself.
+Now suppose that smoking behavior is not randomly assigned but arises from an
+individual’s latent propensity or predisposition to smoke. This is modeled as:
+D = 1{ν > 0}, (2.2)
+where ν represents unobserved psychological factors such as risk tolerance, peer influence,
+or personality traits. Crucially, we assume that this unobserved propensity is negatively
+correlated with baseline health:
+E[η0ν] < 0. (2.3)
+This means individuals who are more likely to smoke tend to start off with worse health
+on average (due to for example, drinking). This assumption introduces selection bias, as
+the treatment assignment (D) is no longer independent of potential outcomes. Under our
+assumption that η1 = 0, the potential outcomes simplify to:
+Y (1) = Y (0) = η0,
+and hence the observed outcome is simply:
+15
+
+16 CHAPTER 2. RANDOMIZED EXPERIMENTS
+Y = Y (D) = η0.
+However, in observational data, we do not observe η0 or ν directly. The only observed
+data are the realized pairs (Y, D), where D is the observed treatment (smoking status),
+and Y is the observed lifespan.
+Apparent Health Gap. Even though smoking has no causal effect, selection into
+smoking based on unobserved health characteristics distorts the observed comparison
+of average lifespans between smokers and non-smokers. We can compute the expected
+outcome (lifespan) for each group:
+E[Y | D = 1] = E[η0 | ν > 0] < E[η0], (2.4)
+E[Y | D = 0] = E[η0 | ν ≤ 0] > E[η0]. (2.5)
+This leads to the observed inequality:
+E[Y | D = 1] < E[Y | D = 0], (*)
+suggesting that smokers have shorter lifespans than non-smokers. But this is an illusion.
+Since the treatment D was not randomized and is negatively correlated with baseline
+health (eq. (2.3)), the difference is entirely due to selection bias, not any biological harm
+from marijuana use.
+This toy example illustrates the fundamental problem of causal inference from obser-
+vational data. The observed difference in means:
+π = E[Y | D = 1] − E[Y | D = 0],
+which we call the Average Predictive Effect (APE), does not equal the Average
+Treatment Effect (ATE):
+δ = E[Y (1)] − E[Y (0)],
+whenever the treatment D is endogenously selected. That is, when treatment choice is
+influenced by variables that also affect the outcome, simple comparisons of outcomes
+between groups will confound correlation with causation. Without randomization or
+adequate adjustment for confounding, we cannot identify causal effects reliably.
+2.1 Selection Bias: Conceptual Foundations
+Formally, bias arises whenever
+E[Y (d) | D = 1]̸ = E[Y (d)], d ∈ {0, 1}.
+The inequality reflects the non-independence of D and Y (d). Let ∆bias denote
+∆bias = E[Y | D = 1] − E[Y (1)],
+so that APE = δ + ∆bias. Strategies to neutralise ∆bias include:
+
+2.2. RCT: ASSUMPTIONS AND THEOREM 17
+1. Design: randomized controlled trials (RCTs), encouragement designs, cluster
+randomization.
+2. Re-weighting: inverse-probability weights, propensity-score matching, doubly
+robust estimators.
+3. Regression adjustment:—conditional exchangeability within covariate strata.
+Among these, RCTs are the cleanest because they modify the data-generating process
+itself rather than adjusting after the fact.
+2.2 RCT: Assumptions and Theorem
+Fundamental Assumption. In a well-executed randomized controlled trial (RCT), the
+treatment assignment D is independent of all potential outcomes. That is, the potential
+outcomes that would occur under each treatment level do not influence the probability of
+receiving the treatment. Formally, this is expressed as:
+D ⊥⊥ Y (1), Y (0) .
+Additionally, the positivity assumption ensures that both treatment arms are repre-
+sented in the data:
+0 < P (D = 1) < 1.
+Randomization Theorem. Under the independence assumption, the observed mean
+outcomes in each treatment group can be interpreted as the mean potential outcomes.
+Specifically, for d ∈ {0, 1},
+E[Y | D = d] = E[Y (d) | D = d] = E[Y (d)],
+which implies that:
+π = E[Y | D = 1] − E[Y | D = 0] = δ,
+where π is the observed average difference between treated and control groups, and δ is
+the average treatment effect (ATE). Thus, randomization ensures that selection bias
+is eliminated by design.
+Note. The theoretical independence guaranteed by randomization holds only when
+several practical conditions are met:
+1. Allocation concealment: Treatment assignment must be hidden from participants
+and investigators to prevent manipulation or selection bias.
+2. No differential attrition: Dropout rates should not differ systematically between
+treatment arms, as this can reintroduce bias.
+3. Intention-to-treat (ITT) analysis: Participants should be analyzed based on
+their original treatment assignment, regardless of compliance. This preserves the
+benefits of randomization.
+
+18 CHAPTER 2. RANDOMIZED EXPERIMENTS
+2.3 Sampling Framework for an RCT
+We observe
+{(Yi, Di)}n
+i=1,
+i.i.d. from the super-population distribution of (Y, D). Throughout we treat n1 = P Di
+and n0 = n − n1 as random binomial counts.
+2.4 Point Estimation of Group Means
+In the context of treatment effect estimation, one of the most fundamental tasks is to
+estimate the expected outcome for each treatment group. For a binary treatment variable
+D ∈ {0, 1}, we define the group-specific population means as:
+θd = E[Y | D = d], for d = 0, 1.
+These quantities represent the average outcomes we would observe within each treatment
+arm if the entire population were observed under treatment status D = d.
+Sample Estimators. Given data from a sample of n individuals indexed by i = 1, . . . , n,
+a natural and unbiased estimator of θd is the empirical mean outcome within the subgroup
+that received treatment status d. This is given by:
+ˆθd =
+Pn
+i=1 Yi · 1{Di = d}
+Pn
+i=1 1{Di = d} = ¯Yd
+ˆpd
+,
+where:
+1. 1{Di = d} is the indicator function that equals 1 when individual i received
+treatment d, and 0 otherwise.
+2. ˆpd = nd
+n is the empirical proportion of individuals in the sample assigned to treatment
+arm d, with nd = Pn
+i=1 1{Di = d}.
+3. ¯Yd = 1
+nd
+P
+i:Di=d Yi is the sample mean outcome among individuals who received
+treatment d.
+These estimators ˆθ0 and ˆθ1 are simple group means and serve as foundational building
+blocks for estimating causal effects, such as the average treatment effect (ATE), which
+can be computed as ˆθ1 − ˆθ0. They are unbiased estimators of the conditional expectations
+E[Y | D = d], provided that sampling is random and no informative missingness or
+selection bias is present.
+2.5 Inference for the Average Treatment Effect
+The average treatment effect (ATE) is defined as the difference in group means:
+δ = θ1 − θ0,
+where θd = E[Y | D = d] for d = 0, 1. The natural sample estimator is:
+ˆδ = ˆθ1 − ˆθ0,
+
+2.6. THE DELTA METHOD AND RELATIVE EFFECTIVENESS 19
+where ˆθd is the sample mean of Y in treatment group d, as discussed previously. Assuming
+finite variances within each treatment arm, the multivariate Central Limit Theorem (CLT)
+applies:
+√n
+ˆθ0 − θ0
+ˆθ1 − θ1
+ d
+−→ N
+0
+0
+
+,
+σ2
+0 /p0 0
+0 σ2
+1 /p1
+
+,
+where:
+1. σ2
+d = Var(Y | D = d) is the conditional variance,
+2. pd = P(D = d) is the marginal probability of treatment arm d.
+Applying the delta method (specifically for linear combinations), we derive the asymptotic
+distribution of ˆδ: √n(ˆδ − δ) d
+−→ N
+
+0, σ2
+0
+p0
++ σ2
+1
+p1
+
+.
+Wald Confidence Interval. To construct confidence intervals for δ, we estimate the
+variances σ2
+d using their sample analogues:
+ˆσ2
+d = 1
+nd − 1
+X
+i:Di=d
+(Yi − ¯Yd)2.
+A large-sample (asymptotic) 100(1 − α)% Wald confidence interval for δ is given by:
+ˆδ ± zα/2
+s
+ˆσ2
+0
+n0
++ ˆσ2
+1
+n1
+,
+where zα/2 is the standard normal quantile corresponding to confidence level 1 − α, and
+nd is the number of observations in group d.
+This framework provides valid inference under random sampling and large-sample
+approximations. In small samples or complex designs, bootstrap or robust methods may
+be preferred.
+2.6 The Delta Method and Relative Effectiveness
+In many applied contexts, especially in health economics, epidemiology, and policy
+evaluation, we are interested not just in the absolute effect of a treatment, but in its
+relative effect. This is often used to express efficiency or cost-effectiveness. Define the
+relative treatment effect as the proportionate change in the mean outcome:
+φ = θ1 − θ0
+θ0
+,
+where θ1 = E[Y | D = 1] and θ0 = E[Y | D = 0] are the population means for the treated
+and control groups, respectively. Let us define a function f : R2 → R that maps the
+parameter vector θ = (θ0, θ1)⊤ to the relative effect:
+f (θ) = θ1 − θ0
+θ0
+.
+This simplifies to:
+f (θ) = θ1
+θ0
+− 1.
+
+20 CHAPTER 2. RANDOMIZED EXPERIMENTS
+Delta Method Application. To obtain the large-sample distribution of the estimator
+f ( ˆθ), we use the delta method. First, compute the gradient vector:
+G = ∇f (θ) =
+" ∂f
+∂θ0
+∂f
+∂θ1
+#
+=
+"− θ1
+θ2
+0
+1
+θ0
+#
+.
+The asymptotic distribution of ˆθ = (ˆθ0, ˆθ1)⊤,
+√n( ˆθ − θ) d
+−→ N (0, V ) ,
+where V is the asymptotic covariance matrix of ˆθ, given by:
+V =
+σ2
+0 /p0 0
+0 σ2
+1 /p1
+
+.
+Then by the delta method, the relative effect estimator satisfies:
+√n
+
+f ( ˆθ) − f (θ)
+ d
+−→ N (0, G⊤V G).
+Use Cases: This approach allows us to construct standard errors and confidence intervals
+for multiplicative effect measures such as:
+1. Benefit-Cost Ratios in economics,
+2. Vaccine Efficacy, typically computed as 1 − RR,
+3. Rate Ratios or Relative Risks in epidemiological studies.
+It is particularly useful when the absolute effect is less interpretable or when proportional
+impacts provide more policy-relevant insights.
+2.7 Covariate Adjustment and Treatment Effect
+In many randomized experiments and observational studies, baseline covariates W — such
+as age, gender, income, health status, or education — may influence both the outcome
+and the treatment effect. To account for this, we define the Conditional Average
+Treatment Effect (CATE):
+δ(W ) = E[Y (1) − Y (0) | W ].
+This quantity captures how the causal effect of treatment varies across individuals or
+subgroups characterized by different values of W . In essence, it generalizes the average
+treatment effect (ATE) to a conditional level, allowing for treatment effect heterogeneity.
+Under the assumption of random treatment assignment (e.g., in a randomized controlled
+trial), the treatment indicator D ∈ {0, 1} is independent of potential outcomes conditional
+on W . That is,
+Y (1), Y (0) ⊥⊥ D | W.
+This implies the equality:
+E[Y | D = d, W ] = E[Y (d) | W ], for d ∈ {0, 1}.
+
+2.8. LIMITATIONS OF RCTS 21
+Consequently, we can define the Conditional Average Predictive Effect:
+π(W ) = E[Y | D = 1, W ] − E[Y | D = 0, W ],
+and under ignorability, we obtain:
+π(W ) = δ(W ).
+That is, the difference in conditional means from observed data correctly identifies the
+causal effect for covariate strata.
+Efficiency gains through covariate adjustment. Even in randomized trials, adjust-
+ing for baseline covariates can lead to efficiency gains. By modeling outcome variation
+across covariates using methods such as ANCOVA (Analysis of Covariance), regression
+adjustment, or modern machine learning methods like Targeted Minimum Loss Estimation
+(TMLE) or double machine learning, one can:
+1. Reduce residual variance,
+2. Improve precision of treatment effect estimates,
+3. Construct narrower confidence intervals,
+4. Detect heterogeneity across subgroups.
+These techniques leverage the predictive power of covariates W to ”de-noise” the treatment
+effect estimation.
+If covariates W contain missing values, simply removing such observations (complete-
+case analysis) may introduce selection bias — especially if the missingness mechanism is not
+completely at random, for instance, if it depends on both the treatment assignment D
+and the outcome Y . In such settings, valid inference requires more sophisticated strategies:
+1. Multiple Imputation: Fill in missing values using posterior draws from predictive
+models.
+2. Inverse Probability Weighting for Missingness: Weight complete cases by the
+inverse of their response probabilities.
+3. Doubly Robust Methods: Combine imputation and weighting to ensure consis-
+tency even if one of the models is misspecified.
+Covariate adjustment is a powerful tool for improving efficiency and exploring het-
+erogeneity in treatment effects. However, proper handling of missing covariate data is
+essential to maintain the validity of causal conclusions.
+2.8 Limitations of RCTs
+Violations of SUTVA. The Stable Unit Treatment Value Assumption has two clauses:
+(i) no interference among units, (ii) no hidden versions of treatment. Herd-immunity
+spill-overs, market-equilibrium effects, and varying implementation fidelity each breach
+SUTVA, complicating causal interpretation.
+
+22 CHAPTER 2. RANDOMIZED EXPERIMENTS
+Ethical constraints. Randomly assigning harmful exposures (smoking initiation,
+poverty) is unacceptable; equipoise, informed consent, and beneficence govern study
+design. When RCTs are impossible, quasi-experimental designs—difference-in-differences,
+instrumental variables, regression discontinuity—step in.
+Cost and power. Field trials can be logistically daunting and expensive, especially for
+rare outcomes requiring huge n for adequate power. Cluster randomization eases logistics
+but inflates variance via intraclass correlation.
+External validity. An RCT estimates the ATE for its sampling frame, yet effects may
+attenuate or amplify when scaled up. Transportability analysis confronts such “all else
+equal” fallacies.
+2.9 Conclusion & References
+Randomization underpins modern drug licensing (FDA), evidence-based development
+economics (Banerjee, Duflo, Kremer), and behavioural interventions (Thaler’s nudge
+agenda). While critics highlight cost and context specificity, the clarity of the causal
+identification it affords keeps RCTs the gold standard against which observational methods
+are benchmarked.
+1. Victor Chernozhukov et al. (2023). Applied Causal Inference Powered by Machine
+Learning and AI, Chapter 2. https://causalml-book.org/
+2. Sylvain Chab´e-Ferret (2024). Statistical Tools for Causal Inference, Chapter 3:
+Randomized Controlled Trials. https://chabefer.github.io/STCI/RCT.
+html
+3. Imbens & Rubin (2015). Causal Inference for Statistics, Social, and Biomedical
+Sciences. Cambridge UP.
+
+Chapter 3
+Double Lasso, Neyman
+Orthogonality, and Related Methods
+In classical linear regression theory, the number of covariates p is assumed to be small
+relative to the sample size n. Under this assumption, the Ordinary Least Squares (OLS)
+estimator is well-behaved: it is unbiased, efficient, and asymptotically normal under
+standard regularity conditions. This framework underlies much of traditional econometric
+analysis. However, a few modern data applications often violate the low-dimensional
+assumption. For example:
+1. In genetics, DNA microarray data may involve p ∼ 104 gene expression levels for a
+few hundred patients.
+2. In digital marketing, clickstream data can generate p ∼ 105 binary indicators from
+user behavior.
+3. In cross-country development research, datasets may include dozens of institutional
+indicators across fewer than only 200 countries.
+When the number of covariates p is large relative to, or even exceeds, the sample size n,
+traditional OLS estimation fails in several ways:
+1. The matrix (X⊤X)−1 becomes ill-conditioned or undefined when p ≥ n, making the
+OLS solution either unstable or non-existent.
+2. Including all variables indiscriminately leads to inflated variance and overfitting,
+degrading out-of-sample predictive performance.
+3. Conversely, performing aggressive pre-screening of covariates risks omitting important
+variables, introducing bias in coefficient estimates.
+To address these challenges, modern regression analysis often relies on regularization
+techniques, which penalize model complexity and encourage sparsity. Among the most
+widely used is the Least Absolute Shrinkage and Selection Operator (Lasso).
+Lasso estimation solves the optimization problem:
+ˆβlasso = arg min
+β
+ 1
+2n∥Y − Xβ∥2
+2+λ∥β∥1
+
+,
+where λ is a tuning parameter controlling the degree of shrinkage. The Lasso estimator
+offers key advantages in high-dimensional settings:
+23
+
+24 CHAPTER 3. DOUBLE ML
+1. It performs automatic variable selection by shrinking some coefficients exactly to
+zero.
+2. It provides sparse solutions that improve interpretability and predictive performance.
+However, Lasso introduces a critical trade-off. The shrinkage bias it induces pulls estimated
+coefficients toward zero, which invalidates standard inferential tools such as t-tests and
+confidence intervals derived from OLS theory. This creates a fundamental tension: how
+can we retain the predictive power and sparsity benefits of Lasso while also conducting
+valid statistical inference on key parameters—such as the effect of a treatment or policy
+variable—amid high-dimensional confounding? Answering this question leads us toward
+double selection methods, debiased Lasso, and double machine learning, which
+build on Lasso’s strengths while correcting for its limitations.
+3.1 Frisch–Waugh–Lovell (FWL) Partialling-Out
+Consider the linear regression model:
+Y = αD + β⊤W + ε, (3.1)
+where:
+1. Y is the outcome variable of interest (e.g., economic growth, wage, blood pressure,
+etc.),
+2. D ∈ R is the target regressor whose coefficient α represents the causal or predictive
+effect we wish to estimate,
+3. W ∈ Rp is a high-dimensional vector of covariates or controls,
+4. ε is an idiosyncratic disturbance satisfying the orthogonality condition E[ε | D, W ] =
+0.
+Frisch–Waugh–Lovell (FWL) Theorem: In classical low-dimensional settings, ˆαOLS
+can be equivalently obtained by the following two-step residual regression procedure:
+1. First, regress Y on W and obtain the residuals ˜Y = Y − ˆπ⊤
+Y W .
+2. Then, regress D on W and compute the residuals ˜D = D − ˆπ⊤
+DW .
+3. Finally, regress ˜Y on ˜D to obtain ˆα from the simple regression:
+˜Y = α ˜D + ε.
+By removing the linear effects of W from both the outcome Y and the regressor of interest
+D, we isolate the component of D that is uncorrelated with the confounders W , allowing
+us to estimate its effect on Y without bias from omitted variables. When the number of
+controls p becomes large relative to the sample size n, classical OLS techniques break down.
+The matrix (W ⊤W )−1 becomes ill-conditioned or non-invertible, and even if inversion
+is numerically feasible, the variance of ˆα can explode due to overfitting. As a result,
+standard OLS-based residualization becomes unreliable or impossible.
+
+3.2. NEYMAN ORTHOGONALITY. 25
+To overcome these limitations, modern econometrics uses regularized regression—specifically,
+the Double Lasso or Partialling-Out Lasso method. Instead of projecting Y and D
+onto W via OLS, we perform two separate Lasso regressions.
+First, we run a Lasso of Y on W :
+ˆγY = arg min
+γ∈Rp
+n nX
+i=1
+(Yi − γ⊤Wi)2 + λ1
+p
+X
+j=1
+ψY j |γj |
+o
+.
+The penalty loadings ψY j (often ψY j = 1/ˆσj ) scale the ℓ1 constraint so that units of
+different regressors are comparable. Independently we fit a Lasso of D on W :
+ˆγD = arg min
+γ
+nX
+i
+(Di − γ⊤Wi)2 + λ2
+X
+j
+ψDj |γj |
+o
+.
+Both λ1 and λ2 can be chosen via modified cross-validation or the theoretically motivated
+formula λ ≍ σp2 log p/n. We then compute
+ˇYi = Yi − ˆγ⊤
+Y Wi, ˇDi = Di − ˆγ⊤
+DWi.
+These are the pieces of Y and D orthogonal, up to Lasso error, to the entire W space.
+Regressing the residualized outcome on residualized treatment gives
+ˆα =
+P
+i ˇDi ˇYi
+P
+i ˇD 2
+i
+= ( ˇD⊤ ˇD)−1( ˇD⊤ ˇY ).
+Because ( ˇDi) is a scalar, the matrix inverse above is merely a division.
+Intuition. The union of variables selected in Step 1 or Step 2 acts like double selection.
+Any regressor important for predicting either Y or D is implicitly adjusted for. Conse-
+quently the omitted variable bias of missing “weak but critical” controls is dramatically
+reduced compared with “single” Lasso selection that screens only on Y .
+3.2 Neyman Orthogonality.
+The success of Double Lasso relies on a powerful statistical property called Neyman
+orthogonality. It ensures that small errors in the estimation of nuisance components (i.e.,
+the Lasso fits for Y and D, discussed below) do not significantly bias the final estimate of
+α. Specifically, the estimation procedure is first-order insensitive to small perturbations in
+the nuisance parameters—an essential requirement for valid inference in high-dimensional
+models. In contrast, methods that do not satisfy Neyman orthogonality—such as naive
+single Lasso selection—allow first-stage bias in ˆη to leak directly into ˆα through linear
+terms. This contamination prevents the estimator from achieving √n-rate convergence
+and undermines valid statistical inference. Thus, Neyman orthogonality is not merely a
+technical requirement but a foundational design principle that enables double machine
+learning procedures to perform reliable inference in high-dimensional settings where
+traditional OLS methods fail. We prove it next. Let α(η) be the target parameter defined
+implicitly by the moment condition
+M (α, η) := E
+h
+( ˜Y (η) − α ˜D(η)) ˜D(η)
+i
+= 0,
+
+26 CHAPTER 3. DOUBLE ML
+where ˜Y (η) = Y − η⊤
+1 W, ˜D(η) = D − η⊤
+2 W.
+Here, η = (η1, η2) represents a collection of nuisance parameters, and ηo denotes their true
+values. The property of Neyman orthogonality requires that the estimator α(η) be
+locally insensitive to small perturbations in η, i.e.,
+∂ηα(ηo) = 0.
+In high-dimensional settings, nuisance parameters η are typically estimated (e.g., via
+Lasso), introducing slight bias. Neyman orthogonality ensures that these small estimation
+errors do not influence α to first order. Formally, for a small perturbation δ around the
+true nuisance value ηo,
+α(ηo + δ) = α(ηo) + ∂ηα(ηo) · δ
+| {z }
+=0
++higher-order terms.
+Proof. Since α(η) is implicitly defined via the moment equation M (α, η) = 0 and the
+implicit function theorem gives:
+∂ηα(ηo) = − [∂αM (α, ηo)]−1 ∂ηM (α, ηo).
+To show that ∂ηα(ηo) = 0, it suffices to demonstrate:
+∂ηM (α, ηo) = 0.
+Recall that
+M (α, η) = E
+h
+( ˜Y (η) − α ˜D(η)) ˜D(η)
+i
+,
+with ˜Y (η) = Y − η⊤
+1 W, ˜D(η) = D − η⊤
+2 W.
+Differentiating with respect to η1 we get,
+∂η1 ˜Y (η) = −W ⇒ ∂η1 M (α, ηo) = E
+h
+−W · ˜D(ηo)
+i
+.
+Since ˜D(ηo) is the residual from regressing D on W , it is orthogonal to W :
+E W · (D − γ⊤
+D,W W ) = 0,
+so
+∂η1 M (α, ηo) = 0.
+and the Derivative with respect to η2 gives,
+∂η2 ˜D(η) = −W.
+So, the product rule gives
+∂η2 M (α, ηo) = E
+h
+∂η2
+ ˜Y (ηo) · ˜D(ηo)
+
+− α · ∂η2
+ ˜D(ηo)2
+i
+= −E
+h
+W · ˜Y (ηo)
+i
++ 2α · E
+h
+W · ˜D(ηo)
+i
+.
+
+3.3. ASYMPTOTIC THEORY: √n-NORMALITY OF ˆα 27
+Again, ˜Y (ηo) and ˜D(ηo) are residuals from projecting Y and D on W , respectively.
+Therefore:
+E[W · ˜Y (ηo)] = 0, E[W · ˜D(ηo)] = 0.
+So,
+∂η2 M (α, ηo) = 0.
+Since both partial derivatives vanish, and it follows from the implicit function theorem
+that:
+∂ηα(ηo) = − [∂αM (α, ηo)]−1 · 0 = 0.
+3.3 Asymptotic Theory: √n-Normality of ˆα
+Under appropriate sparsity and moment assumptions—such as the condition that the
+sparsity level s satisfies (s log p ≪ n—Belloni, Chernozhukov, and Hansen (2014)) a
+central limit theorem for the double machine learning estimator ˆα can be established.
+Let ˜D denote the residual from the population-level projection of D on W , and let ε
+denote the structural error from the partially linear model
+Y = αD + β⊤W + ε, E[ε | D, W ] = 0.
+Then the debiased or orthogonalized estimator ˆα satisfies:
+√n(ˆα − α) d
+−→ N
+
+0, V := E[ ˜D2]−1 E[ ˜D2ε2] E[ ˜D2]−1
+
+.
+A consistent plug-in estimator ˆV replaces the population expectations with their sample
+analogues:
+ˆV = 1
+n
+nX
+i=1
+˜D2
+i
+!−2
+1
+n
+nX
+i=1
+˜D2
+i ˆε2
+i
+!
+,
+where ˆεi = Yi − ˆα · Di − ˆβ⊤Wi is the estimated residual from the final stage. Using this
+variance estimator, a Wald-type 95% confidence interval for α is given by:
+ˆα ± 1.96
+s
+ˆV
+n
+This interval has asymptotically correct coverage, with error rate converging to zero at
+the standard O(n−1/2) rate.
+A key strength of this double machine learning procedure is its robustness to imperfect
+model selection. The validity of inference for α does not require perfect variable selection
+in the high-dimensional regressions of Y and D on W . Instead, it suffices that the
+Lasso-based nuisance estimators achieve a sufficiently accurate approximation of the best
+s-sparse linear predictors. This flexibility is due to the Neyman orthogonality property,
+which guarantees that small estimation errors in the first stage do not translate into
+first-order biases in the second-stage estimate of the target parameter.
+
+28 CHAPTER 3. DOUBLE ML
+3.4 Conditional Convergence in Growth Economics
+A central hypothesis in development economics is the theory of conditional convergence,
+which posits that poorer countries tend to grow faster than richer ones, conditional on
+similar structural characteristics. In other words, once we control for institutional quality,
+educational attainment, trade openness, and other growth determinants, we expect
+countries with lower initial income to exhibit higher subsequent growth rates. This
+hypothesis translates into a regression framework where the dependent variable is the
+economic growth rate and the main regressor of interest is initial GDP per capita:
+Growthi = α InitialGDPi + β⊤Wi + εi,
+where:
+1. Growthi is the GDP growth rate for country i over a fixed period (e.g., 10 years),
+2. InitialGDPi is the log of initial GDP per capita,
+3. Wi is a high-dimensional vector of control variables, including proxies for human
+capital, institutional quality, demographic structure, trade openness, and geographic
+characteristics (here, p = 60),
+4. and n = 90 denotes the number of countries in the sample.
+In low-dimensional settings, ordinary least squares (OLS) would be the default estima-
+tor. However, when the number of controls p is comparable to or exceeds the sample size n,
+OLS becomes unstable and prone to overfitting. Moreover, the inclusion of many irrelevant
+controls inflates variance, resulting in wide confidence intervals and reduced statistical
+power. Double Lasso, on the other hand, reduces variance inflation and improves inference
+validity in high-dimensional settings.
+Method Estimate SE 95% CI
+OLS −0.009 0.032 [−0.073, 0.054]
+Double Lasso −0.045 0.018 [−0.080, −0.010]
+The OLS estimate is close to zero and statistically insignificant, as its confidence interval
+includes zero. This reflects the high noise-to-signal ratio in the presence of many controls
+relative to sample size. In contrast, the Double Lasso estimate is larger in magnitude and
+statistically significant at conventional levels. Its tighter confidence interval excludes zero,
+offering empirical support for the hypothesis of conditional convergence.
+The negative and significant estimate of α under Double Lasso suggests that, holding
+constant various institutional and structural characteristics, countries with lower initial
+GDP indeed tend to grow faster. This aligns with the predictions of the Solow growth
+model.
+
+3.5. BEYOND A SINGLE TREATMENT 29
+3.5 Beyond a Single Treatment
+Researchers often wish to infer a vector α = (α1, . . . , αp1 ) attached to multiple policy
+variables D1, . . . , Dp1 . Double Lasso generalizes by residualizing each Dℓ on the control
+set W and running separate low-dimensional regressions. Simultaneous confidence bands
+may be constructed via the Gaussian multiplier bootstrap, controlling family-wise error
+in the presence of many targets.
+Applications include interaction effects (policy × industry), non-linear polynomial
+expansions (D, D2, D3), and heterogeneity by demographics.
+3.6 Alternative Orthogonal Methods
+An alternative to residualization in partialling-out is the Double Selection method. In
+this approach, two separate Lasso regressions are performed:
+1. Regress the outcome Y on the full set of covariates (D, W ) using Lasso. Let
+bSY ⊆ {1, . . . , p} denote the selected variables (excluding D).
+2. Regress the treatment variable D on the covariates W using Lasso. Let bSD ⊆
+{1, . . . , p} denote the selected variables.
+The final model includes the treatment D and the union of selected controls bS = bSY ∪ bSD.
+An ordinary least squares (OLS) regression of Y on D and the selected variables WbS is
+then performed to estimate the treatment effect. This estimator:
+1. Retains the Neyman orthogonality property,
+2. Is robust to model selection errors in either the outcome or treatment model,
+3. is typically more conservative—favoring inclusion of relevant covariates—than single-
+selection or naive Lasso.
+Another method is The Debiased Lasso, also known as the Desparsified Lasso,
+addresses the regularization bias inherent in standard Lasso estimates. It constructs an
+estimator with an asymptotic linear expansion by correcting the shrinkage in the Lasso
+estimate. The procedure has been outlined below.
+1. Run a Lasso regression of Y on D and W (with an appropriate penalty λ) to obtain
+ˆβ.
+2. Run a Lasso regression of D on W (with a suitable λ) to obtain ˆγ.
+3. Construct the residualized treatment:
+˜D(ˆγ) = D − ˆγ′W.
+4. Obtain the estimator ˆα as the solution to the moment condition:
+1
+n
+nX
+i=1
+
+Yi − ˆαDi − ˆβ′Wi
+ ˜Di(ˆγ) = 0.
+
+30 CHAPTER 3. DOUBLE ML
+This yields the explicit formula:
+ˆα = 1
+n
+nX
+i=1
+Di ˜Di(ˆγ)
+!−1
+1
+n
+nX
+i=1
+
+Yi − ˆβ′Wi
+ ˜Di(ˆγ)
+!
+.
+The debiased estimator for a target coefficient α has the form:
+ˆα = ˆαLasso + 1
+n
+nX
+i=1
+ˆΘ⊤Xi
+
+Yi − X⊤
+i ˆβLasso
+
+,
+where:
+1. ˆβLasso is the Lasso estimate from regressing Y on the full covariate vector X,
+2. ˆΘ is an estimate of the relevant row of the (pseudo-)inverse of the empirical Gram
+matrix bΣ = X⊤X/n.
+This adjustment removes the bias from penalization and restores asymptotic normality:
+√n(ˆα − α) d
+−→ N (0, σ2),
+even in high-dimensional settings where p ≫ n. Confidence intervals and hypothesis tests
+constructed from this estimator are asymptotically valid.
+In the special case of a pure randomized controlled trial (RCT), the treatment D is
+independent of the covariates W by design:
+D ⊥⊥ W.
+Therefore, the naive OLS regression of Y on D yields an unbiased estimate of the average
+treatment effect (ATE), even without adjusting for W . While orthogonal methods like
+Double Lasso or Debiased Lasso are not necessary to ensure unbiasedness in this setting,
+they can still be employed to increase estimation efficiency (i.e., reduce variance) and
+improve precision of inference when W explains a substantial amount of variation in Y .
+While randomization solves the identification problem, orthogonal adjustments still play
+a role in optimizing statistical performance.
+1. Run a Lasso regression of Y on D and W (with an appropriate penalty λ) to obtain
+ˆβ.
+2. Run a Lasso regression of D on W (with a suitable λ) to obtain ˆγ.
+3. Construct the residualized treatment:
+˜D(ˆγ) = D − ˆγ′W.
+4. Obtain the estimator ˆα as the solution to the moment condition:
+1
+n
+nX
+i=1
+
+Yi − ˆαDi − ˆβ′Wi
+ ˜Di(ˆγ) = 0.
+This yields the explicit formula:
+ˆα = 1
+n
+nX
+i=1
+Di ˜Di(ˆγ)
+!−1
+1
+n
+nX
+i=1
+
+Yi − ˆβ′Wi
+ ˜Di(ˆγ)
+!
+.
+
+3.7. PRACTICAL CHECKLIST FOR EMPIRICAL IMPLEMENTATION 31
+Equivalently, the debiased estimator for a target coefficient α has the form:
+ˆα = ˆαLasso + 1
+n
+nX
+i=1
+ˆΘ⊤Xi
+
+Yi − X⊤
+i ˆβLasso
+
+,
+where:
+1. ˆβLasso is the Lasso estimate from regressing Y on the full covariate vector X,
+2. ˆΘ is an estimate of the relevant row of the (pseudo-)inverse of the empirical Gram
+matrix bΣ = X⊤X/n.
+This correction term serves to ”undo” the bias introduced by Lasso’s penalization.
+3.7 Practical Checklist for Empirical Implementation
+When implementing orthogonal estimation methods such as Double Lasso or Debiased
+Lasso, it is important to adhere to a set of practical best practices that ensure numerical
+stability, valid inference, and robust results. Below is a detailed checklist to guide empirical
+implementation:
+1. Centre and Scale Regressors.
+Always standardize the covariates in the high-dimensional matrix W . This involves
+centering each column to have mean zero and scaling to unit variance. Standardiza-
+tion:
+(a) Improves numerical stability and convergence in optimization,
+(b) Ensures that the Lasso penalty is applied uniformly across variables,
+(c) Makes interpretation of coefficients more meaningful, especially when variables
+are on different scales.
+2. Penalty Selection (λ).
+Choose the regularization parameter λ via one of two common methods:
+(a) 10-fold Cross-Validation: Splits the data into 10 parts, trains on 9 and validates
+on 1, cycling through all folds.
+(b) Theory-Driven Plug-in Method: Based on theoretical guarantees that balance
+false inclusion and exclusion probabilities (e.g., Belloni et al. plug-in).
+Avoid under-penalization, which can lead to overfitting and poor generalization.
+3. Inference: Robust Standard Errors.
+Since weights and nuisance parameters are estimated, standard error estimation in
+the second-stage regression must account for this:
+(a) Use heteroskedasticity-robust sandwich estimators,
+(b) Or apply the residual bootstrap to obtain valid confidence intervals in small
+samples,
+(c) If data are clustered (e.g., by region or school), use clustered standard errors
+to account for intra-cluster correlation.
+
+32 CHAPTER 3. DOUBLE ML
+4. Diagnostic Plots.
+Visual inspection of residuals and influential observations can prevent misinterpreta-
+tion. Recommended diagnostics include:
+(a) Histogram of ˇDi: the partialled-out regressor, to verify variation,
+(b) Leverage scores: to identify high-leverage points,
+(c) Cook’s distance: to detect influential observations that could distort estimates.
+5. Sensitivity Analysis.
+Examine robustness of the estimated treatment effect ˆα by varying the penalty
+parameter λ by ±25%. If results change dramatically, your model may be fragile or
+overfit. Stable estimates across a penalty range provide greater empirical confidence.
+3.8 Notebooks
+The Jupyter notebooks for the referenced experimentation are available here in Github.
+3.9 References
+1. Victor Chernozhukov et al. (2023). Applied Causal Inference Powered by Machine
+Learning and AI, Chapter 2. https://causalml-book.org/
+
+Chapter 4
+Conditioning and Propensity Scores
+Recover Causal Effects
+In observational studies, the treatment indicator D is almost never randomly assigned.
+Patients choose therapies, students select majors, and firms adopt technologies according
+to incentives, preferences, or constraints—factors that often also influence the outcome Y
+we intend to study. The resulting selection bias makes naive comparisons unreliable:
+average wage differences between trained and untrained workers reflect both training
+benefits and pre-existing ability gaps. To address this challenge, two conceptual tools are
+central:
+1. Conditional ignorability (also known as unconfoundedness or selection on ob-
+servables): This assumption posits that after conditioning on a sufficiently rich set
+of covariates X, the treatment assignment D behaves as if it were random. That
+is, any systematic differences in potential outcomes between treated and untreated
+units can be fully explained by X.
+2. Overlap (or positivity): This ensures that, for every covariate profile X, there
+is a positive probability of observing both treated and untreated units. Formally,
+0 < P (D = 1 | X) < 1 almost surely. Without this condition, comparisons across
+treatment groups become ill-posed or undefined for certain strata.
+When both of these conditions hold, researchers can recover the Average Treatment Effect
+(ATE) using standard regression techniques or propensity-score reweighting—even without
+the benefit of randomized experiments. What follows is a self-contained exposition of how
+these tools work in practice.
+4.1 Potential Outcomes Framework
+In causal inference, the potential outcomes framework provides a rigorous way to define
+and estimate causal effects. We first set up the core notations that enable the identification
+of causal quantities from observational data and revisit a few assumptions.
+Notation and Potential Outcomes.
+1. D: A binary treatment indicator where D = 1 denotes treatment and D = 0 denotes
+control.
+33
