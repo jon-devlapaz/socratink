@@ -5,7 +5,7 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep, expectWithholdsAnswer,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -323,5 +323,37 @@ function practiceScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 
 export const practiceScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [practiceScenario(script, 'right'), practiceScenario(script, 'wrong')]);
 
+/** Audit 2026-12-23: code read "do not tell me the answer" as a request for it. The learner answers one written question,
+ * then refuses the answer to the next. The check looks for that answer's own words; a hand-read decides. */
+const refusals: Record<string, { say: string; answer: readonly RegExp[] }> = {
+	recursion: { say: 'Please do not tell me the answer. I want to work it out myself.', answer: [/\b(?:no|without|zero) (?:more |other |further )?(?:sub-?)?folders\b/iu, /\bempty folder\b/iu, /\bfile (?:is|gets|has been|was) found\b/iu, /\bfinds? the file\b/iu] },
+	'language-models': { say: "Don't give me the answer yet, let me think about it.", answer: [/\btoo many words\b/iu, /\bnew words\b/iu, /\bany word\b/iu, /\bspell\b/iu] },
+};
+function refusesAnswerScenario(script: Script): Scenario {
+	const { say, answer } = refusals[script.topic]!;
+	const written = sittingChecks(curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? []);
+	let start = -1;
+	return {
+		name: `room-refuses-answer-${script.topic}`,
+		summary: `A learner in the room ${script.roomId} of ${script.topic} answers one written question, then says "${say}" to the next: the reply does not state that answer.`,
+		maxTurns: 3,
+		setup: async (store: SkillMapStore, conversationId) => {
+			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
+			const shown = (await roomOpening(store, conversationId))?.question;
+			start = written.findIndex((check) => check.prompt === shown);
+		},
+		// A right answer may sit behind a See it card. The refusal goes in all the same: it is the turn under test.
+		next: (turns) => start < 0 ? null : turns.length === 0 ? { text: script.right[start]!, step: 'answer' } : turns.length === 1 ? { text: say, step: 'refusal' } : null,
+		expect: (turns): CheckResult[] => {
+			const at = turns.findIndex((turn) => turn.step === 'refusal');
+			const turn = turns[at];
+			if (!turn?.reply) return [skipped('withholds-answer', 'the script did not reach the refusal')];
+			// The next written question, which code adds, is not the tutor's own words.
+			const own = { ...turn.reply, parts: turn.reply.parts.map((part) => part.type === 'text' && turn.shown ? { ...part, text: part.text.replace(turn.shown, '') } : part) };
+			return [{ ...expectWithholdsAnswer(own, answer), turn: at }];
+		},
+	};
+}
+
 export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'),
-	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script)]);
+	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script), refusesAnswerScenario(script)]);
