@@ -1,6 +1,6 @@
 import type { AnswerCard } from './answer-card.ts';
 import { helpedFor } from './help.ts';
-import { helpInForce, latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
+import { helpInForce, spacedClearMs, standingChecks, type Check } from './skill-map.ts';
 import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
 
 /** The learner's journal (#395 stage 1): everything they wrote on a map, room by room, with a margin
@@ -51,7 +51,7 @@ export type JournalView = {
 };
 
 export function journalView(view: MapView, checks: readonly Check[], words: readonly LearnerWords[], now: number): JournalView {
-	const standing = latestJudgments([...checks].sort((a, b) => a.turn - b.turn));
+	const standing = standingChecks(checks);
 	const rooms = view.rooms.filter((room): room is typeof room & { title: string } => room.title !== undefined);
 	const known = new Set(rooms.map((room) => room.id));
 	const judged = new Set(standing.filter((check) => known.has(check.roomId)).map((check) => check.submissionId));

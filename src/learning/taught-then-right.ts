@@ -1,5 +1,5 @@
 import { helpedFor } from './help.ts';
-import { latestJudgments, spacedClearMs, type Check } from './skill-map.ts';
+import { latestJudgments, ownWords, spacedClearMs, type Check } from './skill-map.ts';
 
 /** The north star as a count over one map's stored checks: of the rooms where the learner
  * got help, how many did they later get right with no help. Outcomes only, never learner text. */
@@ -25,7 +25,7 @@ const helpedIn = (view: HelpView) => (check: Check): boolean => view === 'seen'
 
 /** An answer that can count as the learner's own: no help, not a diagnostic, and not a bare card pick. */
 function unhelped(check: Check, helped: (check: Check) => boolean): boolean {
-	return !helped(check) && check.kind !== 'placement' && (check.response === 'free' || check.reasoned === true);
+	return !helped(check) && ownWords(check);
 }
 
 /** `checks` are every stored check of one map, its practice conversations included. A later
