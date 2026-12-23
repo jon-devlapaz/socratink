@@ -1,0 +1,722 @@
+What is Work For?
+Labor, Politics, and Meaning in the Age of AI∗
+Julian Jacobs
+University of Oxford and Google DeepMind
+November 10, 2026
+Abstract
+This paper investigates the role of work in providing meaning, purpose, community, and
+other non-monetary benefits. Using an original cross-national survey of 8,234 working-age
+adults across the UK, US, Denmark, and India, I study the factors that motivate people in
+their work, with an eye toward the future AI economic transformation. I find that 81% of
+respondents report being satisfied with their job, and a majority across all four countries are
+strongly motivated by the non-monetary components of their employment. Using an original
+“Work Values” Index, I show that one third of working respondents are motivated intrinsically
+by their job—valuing their role for its own sake. Nearly one quarter are driven by social
+and community-related aspects of their employment, 17% by social status, and just over one
+quarter by the transactional financial benefits of their job. Although a majority of people
+would leave their role if offered their current salary as a guaranteed income, one fifth of
+workers would stay even if offered up to 120% of their salary. Intrinsically motivated workers
+were disproportionately likely to refuse a basic income at any substitution level. Groups
+attached to their job for non-monetary reasons were also more likely to pursue volunteering
+or work-like activities if they received guaranteed income substitution but could no longer
+perform their role. Crucially, these non-monetary work motivations are evenly distributed
+across the income distribution and between white- and blue-collar workers. I argue that
+these findings have implications for managing the AI transition, understanding attitudes to
+AI, and making sense of policy preferences. Guaranteeing a basic income may indeed be
+necessary for managing any future AI labor shock, yet it could ultimately fail to compensate
+workers for any loss of the non-monetary benefits they derive from work.
+Keywords: Technological change, artificial intelligence, meaning of work, social status,
+reservation wage, political backlash, populist attitudes.
+∗I thank Ben Ansell, Joshua Martin, David Rueda, Alex Imas, Alexander Kuo, Ranjit Lall, Maria del Rio-
+Chanona, Tris Papakonstantinou, Stephanie Chan, Nina Ong, Claire Conneely, Jess Hill, and Charlie Buckley for
+their helpful feedback and support with this paper. Original survey data (N = 8, 234 across the United Kingdom,
+United States, Denmark, and India) was collected in partnership with More in Common and supported by Google
+DeepMind. The views expressed in this paper do not necessarily reflect those of the University of Oxford or
+Google DeepMind.arXiv:2610.39375v2 [econ.GN] 8 Nov 2026
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 1
+1 Introduction
+How much do people value the work that they do every day? In standard neoclassical economic
+theory, labor and leisure are trade-offs, with employment treated purely as a source of disutility—
+something people would prefer to do less of if given an option (see Adam Smith’s “toil and
+trouble,” Smith, 1998; Lazear, 2018). Yet a diversity of literature in economic sociology and
+behavioral philosophy suggests that labor provides non-monetary benefits, which include a
+source of personal identity, structure, communal belonging, and social status (Durkheim, 1984;
+Marshall, 1920; Spencer, 2015; Valentino, 2021; Korinek and Juelfs, 2022). Indeed, subjective
+perceptions of social belonging are often entangled with self-perceptions of value, prestige, and
+importance within the workplace (Blau and Duncan, 1967; Ridgeway and Walker, 1995; Lamont,
+2000; Valentino, 2021).
+This paper explores the value that people place on their employment, with a particular focus
+on the AI economic transition. It is well established that technological automation can impose
+short- and medium-run challenges for some workers, who may experience hardship due to under-
+employment, stagnating or lower real wages, and redundant skill-sets (Autor, 2015; Acemoglu
+and Restrepo, 2017, 2020). Yet when a technology dispenses with some forms of work, it also
+may create a loss of the non-monetary value that a person’s employment offered—for instance,
+social opportunities or a feeling of purpose. Recent digital automation played a role in rendering
+some middle-wage occupations obsolete, potentially shifting some displaced workers into roles
+that were more precarious and less linked to their prior skill-sets (Autor et al., 2008; Acemoglu
+and Autor, 2011; Oesch, 2013; Kalleberg, 2009). Social scientists have recently theorized that
+this labor dislocation can—in addition to imposing economic hardship—erode workers’ sense
+of intrinsic purpose and usher in feelings of status anxiety or “ontological insecurity,” whereby
+a person feels aggrieved at the loss of meaning and social standing their job afforded them
+(Giddens, 1991; Cassar and Meier, 2018; Kurer, 2020; Metten and Bayerlein, 2023). Political
+scientists, in particular, have used versions of this theory to explain digitalization’s role in
+kindling populist spirit across developed economies (Gingrich, 2019; Kurer and Gallego, 2019;
+Kurer, 2020; Jacobs, 2024).
+The role of the non-pecuniary1 value of work in shaping the AI economic transition has, to
+date, been an under-explored topic of empirical research. Indeed, if a person attaches significant
+weight to their work, outside of financial considerations, income transfers alone (e.g. through
+basic incomes) may ultimately fail to replace what a person loses if AI automates their job.
+Reckoning with this question is particularly important today, as advanced AI systems diffuse
+throughout economic activities, creating the potential for entirely new areas of labor substitution
+(Jacobs and Imas, 2026).
+To better understand the non-monetary value that people attach to their work and what it
+1Throughout this paper, I use the terms “non-monetary” and “non-pecuniary” interchangeably to refer to the
+rewards of employment beyond wages and material benefits.
+
+2 Julian Jacobs
+tells us about how societies may navigate the AI economic transition, I developed an original cross-
+national representative survey (N = 8, 234), run by More in Common, across four economies: the
+United Kingdom, the United States, Denmark, and India. This work captures several measures
+of how much people care about their work for non-pecuniary reasons, workers’ perceived exposure
+to automation, and general sentiments about AI’s likely effects on society. In particular, this
+research makes five core contributions to existing literature.
+First, across all occupations, 81% of respondents reported being satisfied with their jobs, and
+I show that a majority of workers are attached to their employment for non-monetary reasons.
+Specifically, I have developed a four-category Work Values Profile classification, which shows
+whether a worker is primarily motivated by transactional, intrinsic, community, or status-related
+considerations. Just over one-quarter (26%) of respondents have a Transactional relationship
+with their employment, valuing it for pay and benefits. By contrast, the data shows that one-third
+of workers in our sample carry an Intrinsic motivation, whereby they report obtaining a sense
+of purpose, learning, or a feeling of societal contribution from their work. Meanwhile, nearly
+one-quarter (23%) of respondents have a Community orientation, reporting that they value their
+employment because it brings them a sense of social belonging or an opportunity for socializing.
+Furthermore, 17% of respondents are Status-Driven, saying they value their employment because
+it offers them recognition and prestige. An especially important observation—with implications
+for how policy responses to technological change ought to be designed—is that these Work
+Values Profiles cut very evenly across occupation categories and income levels. In other words, a
+person’s likelihood of valuing their work for non-monetary reasons is not obviously moderated
+by how much a person makes or what they do.
+Second, I show that most people would choose to voluntarily leave their job if they were
+offered a full guaranteed income replacement. Yet a sizable fraction—20% of workers—would
+choose to stay in their job even if offered up to 120% as guaranteed income. This share stays
+roughly consistent across the income distribution, at 21% for low-income, 18% for middle-income,
+and 22% for high-income workers. The share is slightly higher for “white-collar” workers (21%)
+than for “blue-collar” workers (17%). Work Values Profiles, meanwhile, are indeed associated
+with a person’s likelihood of demanding higher levels of wage replacement to voluntarily leave
+work. Specifically, in a model that compares profiles while controlling for income, occupation,
+demographic observables, and country fixed effects, we see that Intrinsically motivated workers
+demand a 10-percentage-point higher raw median guaranteed income (80% versus 70% on the
+discrete 10-percentage-point steps of the survey auction) to leave work when compared with
+Transactional workers. In continuous regression terms, this amounts to a statistically significant
+covariate-adjusted mean premium of around two percentage points higher guaranteed wage
+replacement for Intrinsic workers relative to Transactional ones (p < 0.01)—rising to five to
+six percentage points (p < 0.01) when accounting for the nearly one-in-four Intrinsic workers
+who refuse to quit even at the 120% ceiling. Community-oriented workers demand a smaller
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 3
+premium than Intrinsic workers, though still a statistically significant one, over Transactional
+workers among job-secure workers and in the > 120% refusal cohort (p < 0.05), possibly owing
+to the more readily available presence of non-work social opportunities. Curiously, workers with
+Status-oriented profiles require the lowest level of wage replacement to quit working, with a raw
+median of 60% (10 percentage points below Transactional workers in the auction exercise) and a
+statistically significant two percentage points lower covariate-adjusted mean than transactional
+workers in our regression model (p < 0.01).
+Third, I show that how people weigh the non-monetary value of work, as measured by Work
+Values Profiles, is associated with divergences in how they would choose to spend their time if
+they were no longer employed but received income substitution. In particular, a majority (55%)
+of Status-motivated workers say they would continue to pursue formal work activities, such as
+starting a business or seeking another job. This can partly explain why people who are status-
+motivated gave up work at lower levels of wage substitution: doing so allows them to pursue other
+status-seeking opportunities, perhaps more unencumbered by their current role. On the other
+hand, most (57%) workers motivated by the intrinsic value of their work would fill their time
+with volunteering or caregiving, potentially reflecting continued mission-attachment. Similarly,
+51% of Community-oriented workers would turn to caregiving or volunteering, alongside 46%
+who would continue to pursue work-like activities. By complete contrast, 79% of Transactional
+workers would choose to functionally retire and spend their time with leisure or travel. Each of
+these divergences is highly statistically significant (p < 0.01) in multivariate regression models
+controlling for income, occupation, demographic observables, and country fixed effects.
+Fourth, I show that perceptions of AI’s economic impacts may play a role in moderating
+people’s work attachment, including the wage that they would require to stop working. Specifi-
+cally, if someone believes that AI is more likely to automate their job, their demanded wage
+replacement shrinks across all Work Values Profiles, at a statistically significant two to four
+percentage points per standard deviation of perceived threat (p < 0.01). These results are
+robust to a battery of controls on observables; however, I note that the model cannot infer the
+directionality of this relationship (i.e. more pessimistic people might demand lower wages, while
+also believing AI will automate their job). Nonetheless, this research finds a relationship between
+perceptions of AI’s threat and demanded replacement wages. I note, in particular, that across
+Work Values Profiles, the slope of the downward shift is significantly steeper among Intrinsic
+and Community oriented workers than among Transactional workers. Future research, with a
+causal identification approach, can help elucidate this relationship further.
+Finally, I directly engage with contemporary political economy literature, exploring a theo-
+retical puzzle about why technological automation has historically been associated with rising
+support for anti-establishment right-wing parties even when welfare transfers are available.
+Across all four countries, and with particular depth in a supplementary United Kingdom module
+capturing institutional alienation and redistributive ideology, I find evidence that political
+
+4 Julian Jacobs
+reactions to AI may operate through both material and non-monetary channels. In baseline
+evaluations, Transactional workers view AI’s broader political impact most negatively, sit fur-
+thest to the economic left in support of redistribution, and express the strongest preference for
+dismantling existing political institutions. At the same time, when workers anticipate that AI
+will genuinely harm job quality and employment in their industry, non-monetary workers—those
+motivated by intrinsic purpose, workplace community, and social status—exhibit more intense
+reactions and the steepest increases in political pessimism and perceptions that the political
+system is “rigged.”
+This paper is organized across eight sections. Section 2 reviews the literature on technological
+change, the non-monetary value of work, and political backlash to economic shocks, while
+Section 3 formalizes a theoretical framework for understanding the non-pecuniary value of labor,
+including with an eye toward understanding socio-political behavior. Section 4 describes the
+survey design used for this research project, the Work Values Profiles, variable definitions, and
+initial descriptive findings. Section 5 discusses empirical findings about how workers value the
+non-pecuniary aspects of their employment. Section 6 analyzes the interaction between AI
+threats, work values profiles, age cohorts, and occupational tiers in shaping political behavior.
+Section 7 discusses these findings in relation to my core hypotheses as well as several limitations of
+this paper’s analysis, and Section 8 concludes with a brief discussion of this paper’s implications
+for researchers, policymakers, and workers.
+Altogether, this paper argues that work continues to provide a significant source of value
+to people’s lives outside of pure economic considerations. The presence of this non-monetary
+dimension can be seen across income groups and occupational categories, suggesting far more
+complex sets of social, psychological, and individual reasons for valuing work. If AI does indeed
+usher in a significant shock to the labor market that displaces many workers, this research paper
+suggests that supplementing incomes (e.g. through basic income programs) may be a necessary
+but insufficient mechanism to support workers. An effective societal response may need to
+reckon with the simultaneous shocks to both income and the deeply-embedded social, cultural,
+political, and normative value that work provides.
+2 Literature
+Technological change is instrumental in helping social scientists understand economic history,
+and modern capitalism. The evidence is clear that productivity-boosting innovation has been
+vital to sustained economic growth, as well as in shaping global and domestic distributions of
+power (Autor, 2015). Over the past 40 years, major technology shocks have amalgamated with
+financialization (Epstein, 2005; Krippner, 2005; Ahlquist and Ansell, 2017; Wiedemann, 2021),
+trade exposure (Autor et al., 2013; Pierce and Schott, 2016), and institutional liberalization
+(Blyth, 2013; Western and Rosenfeld, 2011) to shift the global balance of economic power.
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 5
+Given the magnitude of technology’s economic effects, it is perhaps unsurprising that it has
+also consistently ushered in anxieties over the potential impacts of new innovations on labor
+automation (Mokyr et al., 2015). During the early Industrial Revolution, Charlotte Brontë
+(1849, p. 50) observed how newly introduced textile machinery in northern England “threw
+thousands out of work, and left them without legitimate means of sustaining life.” David Ricardo
+likewise argued “the substitution of machinery for human labour is often very injurious to the
+interests of the class of labourers” (Kurz, 1984), while Karl Marx and Friedrich Engels warned
+that rapid mechanization risked deepening working-class alienation and immiseration (Engels,
+2009). By 1927, U.S. Secretary of Labor James Davis asked whether extraordinary industrial
+mechanization merely “dispenses with [workers]” (The New York Times, 1927). Jobs have, of
+course, persisted. And so mainstream social science often dismissed fears about automation as
+the “Luddite fallacy,” arguing that productivity-boosting innovation ultimately creates more
+better-paying employment than it destroys over the long run.
+Yet an extensive body of modern literature shows that technological change—including
+modern digitalization and digital automation—has produced sharp divisions between labor
+market winners and losers (Alvaredo et al., 2018; Atkinson, 2015; Milanovic, 2016; Piketty, 2014).
+These effects appear to have emerged through at least two mechanisms. First, macroeconomic
+evidence suggests that prior moments of technological progress have compressed labor’s aggregate
+share of national income, while capital’s share of income has grown (Allen, 2009; Elsby et al.,
+2013; Acemoglu and Restrepo, 2017). Meanwhile, technology has previously shifted demand for
+skills in the labor market. Skill-biased technological change (SBTC) defines the phenomenon
+where new innovations shift which skillsets are rewarded by markets. Previously, workers whose
+cognitive skills were complemented by digital technologies saw rising real wages, while workers
+in routine middle-skill occupations often faced wage stagnation and declining employment shares
+(Autor et al., 2008; Acemoglu and Autor, 2011; Goos et al., 2014).2
+The corresponding political implications of these labor market effects have been a central
+focus of comparative political economy. Scholars have previously argued that the rise of
+right-wing populism and anti-establishment voting across developed democracies represents
+an “economic backlash” driven by the experience of falling behind for many workers (Evans
+and Tilley, 2017; Im et al., 2019; Gingrich, 2019; Kurer and Gallego, 2019; Bicchi et al., 2024).
+Yet the exact mechanics of this backlash present a theoretical puzzle. Standard theoretical
+frameworks assume that voters respond primarily to material economic incentives. If technological
+displacement inflicts material damage on workers’ livelihoods, affected individuals will likely
+demand greater government spending and support left-wing pro-redistribution parties, according
+to these theoretical assumptions (Margalit, 2012; Swank and Betz, 2003). Why, then, does
+2Traditionally, the routine nature of work was a significant factor in predicting how SBTC would impact
+demand for work, with more routine work experiencing generally higher automation risk. Yet there is preliminary
+evidence that this measure may be less helpful in understanding AI labor impacts, since AI automation exposure
+is present across both routine and non-routine cognitive labor (Iscenko et al., 2026).
+
+6 Julian Jacobs
+automation exposure seem to kindle authoritarian nostalgia, out-group hostility, and voting for
+right-wing populist parties that often do not support wider welfare transfers (Gidron and Hall,
+2017; Kurer, 2020; Jacobs, 2024)? Perhaps even more importantly, when states provide welfare
+benefits and income transfers to compensate workers who fall behind, why does this fail to ward
+against populist drift among technology-displaced workers (Gingrich, 2019; Kurer, 2020)?
+This puzzle is central to this paper’s theoretical contribution. Specifically, I look into the
+role of the non-pecuniary value of work in explaining the mismatch between pro-redistribution
+material incentives on the one hand and real-world right-wing populist electoral behavior on
+the other. Prior literature shows that work is unsurprisingly a multi-dimensional social concept,
+offering much more to workers than a simple exchange of leisure hours for wages. Within sociology
+and psychology, for instance, employment is often regarded as a source of personal identity,
+temporal structure, purpose, and social status (Durkheim, 1984; Marshall, 1920; Spencer, 2015;
+Korinek and Juelfs, 2022). Yet a recurring question within this literature concerns how each of
+these dimensions operates. In practice, social status or purpose, for instance, might be features
+of a comparatively small portion of the labor market, or else they might be present across broad
+swathes of workers.
+Moreover, there is a question about what these non-monetary components mean in practice,
+given their inherently subjective and relativistic nature (Singh-Manoux et al., 2005; Miyakawa
+et al., 2012; Ridgeway and Walker, 1995; Blau and Duncan, 1967). One articulation of this
+concept is that modern labor markets comprise a heterarchy of prestige, whereby multiple
+competing and subjective hierarchies of status, prestige, and morality define individuals’ self-
+perception of occupational worth (Valentino, 2021). For instance, industrial craft workers,
+skilled tradespeople, and administrative personnel often possess deep occupational pride in their
+“blue-collar” work or “producerist ethic,” which prizes tangible skills, self-reliance, and hard work
+(Bonikowski and DiMaggio, 2016; Lamont, 2000). These hierarchies are often “sticky” across
+generations (Hodge et al., 1964; Bourdieu, 1984).
+With this framework in mind, we can better understand why rapid technological change—
+such as that which might soon be ushered in by AI—can be disruptive, beyond pure economic
+considerations. Indeed, productivity-boosting technological change that alters demand for skills
+can shift established heterarchies. When automation dispenses with occupations, many displaced
+workers lose both their income and the non-pecuniary value of their prior job (Oesch, 2013;
+Goos et al., 2014). In the political economy literature, one prominent explanation concerns
+status anxiety: a form of ontological insecurity whereby an individual might perceive an erosion
+of their place in the social order (Giddens, 1991; Kinnvall, 2004; Metten and Bayerlein, 2023;
+Kurer, 2020). What is also fundamental, however, is the loss of intrinsic meaning and craft or
+professional purpose derived from the act of working itself. This is a reward that work offers
+that, unlike external status or material consumption, cannot be carried into a different role or
+replaced by passive cash transfers (Ryan and Deci, 2000; Cassar and Meier, 2018).
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 7
+According to this theory, material income and social status can shift inversely and decouple
+(Gidron and Hall, 2017; Kurer, 2020; Vlandas, 2020). A worker whose job is changed by AI
+might maintain their employment and receive compensatory government welfare transfers while
+simultaneously experiencing significant feelings of eroded status, and the loss of the non-pecuniary
+value of their work. Social psychological literature suggests that the resulting threats to social
+standing can manifest in higher rates of authoritarianism, nostalgia for a perceived golden age,
+and heightened out-group hostility (Lipset, 1959; Tajfel and Turner, 1979; Riek et al., 2006;
+Küpper et al., 2010). And so, when technological shocks threaten work, status anxiety can exert
+a rightward pressure, toward parties with anti-establishment and nostalgic rhetoric. This force
+appears to compete with—and can triumph over—the simultaneous leftward pull ushered in by
+material economic insecurity.
+3 Theory
+I now formalize this theory, distinguishing between the broader concept of the non-monetary (non-
+pecuniary) value of work (NW ) and three conceptually distinct non-monetary sub-dimensions
+of employment. These include intrinsic meaning (IW ), communal workplace belonging (CW ),
+and social status (SW ). Building on prior literature, intrinsic utility (IW ) captures rewards
+derived from the act of working itself—including personal purpose and fulfillment and societal
+contribution (Durkheim, 1984; Ryan and Deci, 2000; Cassar and Meier, 2018). When work
+provides intrinsic value, it does so for its own sake because the worker finds their role inherently
+meaningful. Communal workplace utility (CW ), meanwhile, captures the value of work in the
+form of social integration, relational belonging, and daily camaraderie with coworkers and
+clients (Durkheim, 1984; Lorenzini and Giugni, 2012). Finally, a measure of status utility
+(SW ) captures a person’s perception that their occupation provides them with “social status,”
+prestige, and public recognition from groups in society (Weber, 1978; Tajfel and Turner, 1979;
+Gidron and Hall, 2017; Valentino, 2021). Shayo (2009) suggests that individuals weight both
+material consumption and the relative status of the groups with which they identify when
+making employment decisions. For instance, a worker may shift toward alternative identities or
+entrepreneurial pursuits when their immediate economic role fails to satisfy subjective perceptions
+of high social standing. Across all three non-monetary dimensions, commitment to a current
+job depends on the value a worker gets from their occupation (IW , CW , SW ) compared to what
+they would experience if they were not working in that role (IN W , CN W , SN W ). Since intrinsic
+utility (IW ) is generated directly through active participation in one’s occupation, an intrinsically
+attached worker cannot simply replicate it via passive cash transfers (IW > IN W ). Workplace
+community (CW ) is similarly evaluated relative to the community a worker would have outside
+of employment (CN W )—while leaving a job sacrifices daily camaraderie with coworkers, free
+time and guaranteed income allow a worker to invest more in family, friendships, and local
+
+8 Julian Jacobs
+community life, partially substituting for workplace ties (CW ≥ CN W ). Similarly, for a status-
+driven worker who prizes external recognition (βS ≫ 0), commitment to a current job depends
+on whether that role delivers a superior subjective perception of prestige relative to outside
+alternatives (SN W ) or whether guaranteed income can instead serve as a financial floor to pursue
+higher-status work or entrepreneurship (SN W ≥ SW ). We can therefore model an individual’s
+labor market participation and welfare preferences by capturing the utility of employment
+(UW ), decomposed by material earnings (M ) and the umbrella non-monetary value of labor
+(NW ≡ βI IW + βC CW + βS SW ) across intrinsic (IW ), communal (CW ), and subjective social
+status (SW ) benefits:
+UW = αM + NW = αM + βI IW + βC CW + βS SW (1)
+where α > 0 represents the marginal utility of material income, βI ≥ 0 represents the marginal
+utility of intrinsic purpose, βC ≥ 0 represents the marginal utility of communal workplace
+belonging, and βS ≥ 0 represents the marginal utility of one’s subjective perception of their
+employment social standing.
+Now consider what happens when a person is outside the workforce (UN W ), whether due to
+automation displacement or voluntary exit onto a state-provided income replacement program
+(e.g. unemployment insurance). When out of work, a person might receive a monetary government
+transfer T ≥ 0 and experiences non-work non-monetary utility NN W ≡ βI IN W + βC CN W +
+βS SN W across non-work intrinsic engagement IN W , non-work community CN W , and non-work
+societal standing SN W :
+UN W = αT + NN W = αT + βI IN W + βC CN W + βS SN W (2)
+Here, a person will be indifferent between continuing to work and not working when UW = UN W :
+αM + βI IW + βC CW + βS SW = αT ∗ + βI IN W + βC CN W + βS SN W (3)
+Solving for the reservation transfer T ∗ necessary to compensate a worker sufficiently to get them
+to voluntarily stop working yields:3
+T ∗ = M + NW − NN W
+α︸ ︷︷ ︸
+Non-Monetary Premium
+= M + βI
+α (IW − IN W )
+︸ ︷︷ ︸
+Intrinsic Premium
++ βC
+α (CW − CN W )
+︸ ︷︷ ︸
+Community Premium
++ βS
+α (SW − SN W )
+︸ ︷︷ ︸
+Status Premium
+(4)
+For a worker who views their occupation as a disutility or a transactional exchange with their
+employer for money (βI /α → 0, βC /α → 0, and βS /α → 0), the required transfer can simply be
+3Workers also can receive non-monetary benefits or costs from employment beyond IW , CW , and SW . This
+includes daily temporal structure, habit, or workplace amenities. This is absorbed by the individual disturbance
+term εi. Section 5 shows that the profile premiums hold when controlling directly for overall job satisfaction.
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 9
+written as T ∗ ≈ M . In this transactional case, losing a job would not entail a social, psychological,
+or status-related cost. And so, if the state simply provides an income replacement T equal
+to forgone wages M (both current and future-expected), the individual is fully compensated,
+within the model. Things become more complicated when we imagine a person who attaches a
+significant amount of non-monetary value to their occupation (NW > NN W ), where each of the
+three non-transactional dimensions—intrinsic, community, and status—can individually generate
+a premium relative to their non-work alternative. This leaves us with a broader non-monetary
+premium, NW −NN W
+α .
+For instance, to voluntarily leave their occupation, an intrinsically motivated worker (βI ≫ 0)
+might demand a transfer T ∗ that exceeds their current salary M by an intrinsic premium,
+βI
+α (IW − IN W ). A community-oriented worker (βC ≫ 0) could similarly demand a community
+premium, βC
+α (CW − CN W ), to the extent that workplace belonging exceeds the community they
+would have outside of work (CN W ). By contrast, for a status-driven worker (βS ≫ 0), the
+status premium, βS
+α (SW − SN W ), is positive only if their work confers a heightened subjective
+self-perception of social status or prestige, relative to non-work alternatives. Theoretically,
+when work provides irreplaceable meaning, the total value of this non-monetary premium could
+be virtually infinite; however, later in this paper we will attempt to measure each component
+precisely across those samples in this paper’s survey.
+And so, let’s suppose a labor shock eliminates a worker’s job and that a government responds
+by offering a standard safety net transfer, where T ≤ M . The worker then experiences an
+uncompensated deficit:
+∆Udeficit = UW − UN W = α(M − T ) + βI (IW − IN W ) + βC (CW − CN W ) + βS (SW − SN W )
+︸ ︷︷ ︸
+NW −NN W
+(5)
+More importantly, even if full wage insurance (T = M ) reduces the material deficit α(M − T ), a
+worker with high non-pecuniary attachment experiences an uncompensated non-monetary deficit
+NW − NN W = βI (IW − IN W ) + βC (CW − CN W ) + βS (SW − SN W ). And so even full income
+substitution is insufficient to compensate for lost employment.
+This theory directly engages with existing political economy literature, which seeks to explain
+how technological shocks have affected political attitudes, preferences for redistribution, and
+support for populist parties. As discussed in Section 2, prior literature indicates that workers
+react negatively to automating technology shocks, in part through support for anti-establishment
+populist parties (Im et al., 2019; Kurer and Gallego, 2019; Kurer, 2020; Bicchi et al., 2024;
+Jacobs, 2024). What is less clear, based on this prior literature, is why this support does not
+appear to be effectively moderated by welfare transfers (Gingrich, 2019; Kurer, 2020). As we
+can see in Figure 1, the non-monetary value of work provides one possible explanation for this,
+building off prior literature on status and occupational worth (Gidron and Hall, 2017; Kurer and
+Gallego, 2019; Kurer, 2020; Valentino, 2021). Specifically, for workers who attach a meaningful
+
+10 Julian Jacobs
+1. Technological Shock 2. Work Values Profiles 3. Worker Preferences
+Perceived AI
+Replacement Threat
+Perceived risk that AI
+will replace one’s job
+threatens material
+income (M ) and the
+non-monetary value of
+work (NW )
+Transactional Work Values
+(Pay & Benefits)
+Work is valued primarily as an
+exchange for pay (UW ≈ αM ).
+Welfare transfers can replace lost
+earnings.
+Non-Monetary Work Values
+(Intrinsic IW , Community CW ,
+Status SW )
+Work provides purpose,
+belonging, or social status beyond
+pay (NW > NN W ). Transfers
+cannot replace lost employment.
+Transactional Outcomes
+• Reservation Wage: Lower wage
+replacement demanded to quit; shift to
+leisure under basic income.
+• Political Attitudes: Less of a neg-
+ative effect of AI job threat, relative to
+workers who also stand to lose signifi-
+cant non-pecuniary value.
+Non-Monetary Outcomes
+• Reservation Wage: Higher wage
+premium to quit (T ∗ > M ), due to the
+non-pecuniary value of work for this
+group.
+• Political Attitudes: Lost stand-
+ing and feeling left behind → percep-
+tions of a rigged system and demand
+for greater redistribution.
+Transfers
+compensate
+Transfers
+insufficient
+Figure 1. Theorized Relationship Between Non-Pecuniary Work Values and Attitudes
+Toward Work and AI. For transactional workers who value employment mainly for pay (T ∗ ≈ M ),
+welfare transfers can compensate for lost earnings. For workers who attach non-monetary value to their
+occupation (IW , CW , SW ), passive transfers cannot replace the lost meaning, community, or standing of
+employment (NW > NN W ).
+non-monetary value to the work they do, transfers would be insufficient to fully compensate
+them for lost employment. And so the well-understood mechanisms by which economic malaise
+can usher in political backlash—feelings of being left behind, lost standing, worsened quality of
+life—can take root.
+It is with this theory that I seek to test three primary empirical hypotheses across our
+four-country survey dataset. First, I hypothesize (Hypothesis 1 ) that in direct comparisons
+with transactionally motivated people, workers who place a significant importance on the non-
+monetary value of labor (including intrinsic, community, or status-related components) will
+require higher wages to voluntarily exit employment. Second (Hypothesis 2 ), workers who value
+their employment particularly due to status, intrinsic, or communal motivations will pursue
+work-like or prosocial activities (such as seeking new employment, entrepreneurship, volunteering,
+or caregiving, rather than pure leisure) in scenarios where they receive income transfers but are
+no longer able to work in their current role. And third (Hypothesis 3 ), workers who place a
+significant value on the non-monetary component of work are most likely to express concern
+about AI-related impacts on their employment, and among those who perceive a high threat of
+displacement, they will react more strongly in their labor market and political attitudes than
+transactional workers.
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 11
+4 Data, Design, and the Non-Monetary Value of Work
+I now proceed by discussing how this paper will test its hypotheses about the role of the
+non-pecuniary value of work in shaping labor market attachment and socio-political attitudes.
+To study these questions, I conducted an original cross-national survey of 8,234 working-age
+adults across four high- and emerging-income democracies. These countries are Denmark
+(N = 2, 032), India (N = 2, 072), the United Kingdom (N = 2, 052), and the United States
+(N = 2, 078), respectively. This survey was fielded in June and July of 2026, in partnership with
+More in Common (a polling organization), which used national quota sampling on age, gender,
+educational attainment, region, and other observables to generate a representative sample of
+each country’s adult working population.4
+The four countries were selected because they represent divergent economic contexts and
+market structures. We might accordingly expect divergences in the ways in which people value
+their work—and respond to AI—to be partially conditioned by these national contexts. The
+United Kingdom, for starters, is a mature hybrid post-industrial service economy, in which the
+public is generally familiar with AI systems—two thirds of British adults, for example, say they
+have used AI chatbots. Yet it is also a country marked by high levels of economic pessimism,
+which is apparent in the British public’s general sentiments about AI’s impacts. Public attitudes
+toward AI’s impact on jobs sit at −36, while just 14% of Britons expect AI’s economic impacts
+to benefit ordinary citizens.
+The United States, meanwhile, is a highly dynamic liberal economy, with flexible labor
+markets and high average wages, but significant levels of inequality and a long-standing socio-
+cultural skepticism of state interference with free enterprise. As we will see later, Americans are
+disproportionately likely to have a transactional relationship with their employment, relative to
+other countries. And they are also more likely to emphasize individual self-reliance over public
+insurance or safety nets. Denmark is a coordinated social democracy, and home to its famous
+“flexicurity” system, which amalgamates an ease of hiring and firing with generous support for
+active labor market policies and safety nets, which are meant to provide a cushion for workers who
+experience job loss. Danish workers reported the highest job satisfaction rate among countries in
+this study, with 82% indicating they are satisfied or very satisfied. They also hold the lowest fear
+of personal AI job replacement (+24 net positive expectations regarding AI’s macroeconomic
+impact). Finally, India is a developing economy with expanding digital services and strong
+global demand for its software, IT, and digital outsourcing services. An important note is
+that, due to internet coverage and literacy constraints, online survey sampling in India captures
+a disproportionately educated, urban, and “white-collar” segment of the country’s working
+population. Several findings from the surveyed Indian sample should therefore be approached
+with caution, including, for instance, that the country exhibited the highest attachment to work,
+4All subsequent regression models estimate unweighted OLS or logit specifications that include these demo-
+graphic variables and country fixed effects in the conditioning set.
+
+12 Julian Jacobs
+with net +90 calling it important to their personal identity versus +62 in the United States and
++52 in the United Kingdom and Denmark. This optimism was, however, mirrored by a higher
+level of concern about AI-enabled automation, with 27% of Indian respondents naming it as the
+single greatest threat to their careers over the next decade. Such marked results may indeed be
+a feature of India’s outsource-heavy digital economy; yet, it also is almost certainly a symptom
+of over-representation of certain populations inherent in the online sample.5
+Table 1 shows the core demographic summary statistics across all four survey samples,
+including age, gender, higher educational attainment, part-time employment status, occupational
+category, household income terciles, and settlement urbanness. Across the three Western samples,
+demographic characteristics are closely aligned in average age (40 to 44 years), university
+attainment (43% to 48%), and white-collar employment shares (65% to 71%), whereas the
+online Indian sample is notably younger (mean age 34.3 years) and predominantly comprises
+university-educated (77%) and white-collar (84%) workers.
+Table 1. Demographics of Surveyed Population
+Demographic Variable Denmark India UK US
+Age (years) [Mean (SD)] 39.88 (13.16) 34.26 (11.93) 42.54 (14.06) 43.84 (14.93)
+Female [%] 45.0% 37.0% 49.0% 46.0%
+Higher Education (Bachelor’s+) [%] 43.0% 77.0%* 44.0% 48.0%
+Part-Time Employment [%] 16.0% 17.0% 23.0% 20.0%
+White-Collar Occupational Tier [%] 65.0% 84.0%* 70.0% 71.0%
+High Household Income Tercile [%] 30.0% 30.0% 30.0% 29.0%
+Middle Household Income Tercile [%] 42.0% 34.0% 39.0% 37.0%
+Low Household Income Tercile [%] 28.0% 36.0% 31.0% 34.0%
+Urbanness (1–8 Scale) [Mean (SD)] 6.13 (2.12) 5.69 (2.33) 7.17 (1.48) 6.01 (2.18)
+Total Surveyed Sample (N ) 2,032 2,072 2,052 2,078
+Notes: Continuous variables report the mean with standard deviation in parentheses. The binary indicators
+report the sample percentage. I note again that India’s online survey sample captures disproportionately
+the urban, educated, and white-collar subset of the country’s workforce (for example, 77% are university
+graduates and 84% are white-collar workers). Urbanness is measured on a 1–8 scale (1 = Water/Uninhabited,
+2 = Very Low Density Rural, . . . , 8 = Urban Centre) derived from the European Commission GHS-SMOD Degree
+of Urbanisation (DEGURBA) and matched to postal codes.
+A central part of this paper is understanding why some workers value their employment
+beyond financial considerations, and how this valuation shapes their attitudes toward the AI
+transition. To better understand this—and empirically operationalize the concepts laid out in
+Section 3 of this paper—the survey asked respondents to complete a nine-item attitudinal set of
+questions, capturing their work priorities. For each dimension we looked at, respondents rated
+5Throughout this paper’s analysis, all models include country fixed effects alongside education, income, and
+occupation controls. Country-by-country breakdowns (Table 2, Figure 3, Figure 4, and Figure A5) as well
+as Western-only sensitivity models show that all core behavioral and attitudinal patterns hold independently
+within the three Western democracies (Denmark, the United Kingdom, and the United States; N = 6, 162 total,
+N = 4, 782 classified).
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 13
+its importance to their working life on a four-point Likert scale, ranging from “very important”
+to “not important at all.”6
+I then consolidated the eight core work commitment items into four indices that directly
+align with the theoretical concepts laid out in prior literature and earlier in this paper.7 The
+resulting work-values indices form a core method through which we attempt to test this paper’s
+underlying theory. The Transactional Index (M ) measures the average importance assigned to
+(1) “salary / financial compensation” and (2) “benefits (e.g., healthcare, pension, paid leave).”
+The Intrinsic Index (IW ) captures the average importance assigned to work that is fulfilling for
+its own sake. That is, work that generates (1) “a sense of purpose or personal fulfillment,” (2)
+“opportunities to learn and develop new skills,” and (3) “contributing to society or making a
+difference.” The Community Index (CW ) captures the average importance assigned to horizontal
+workplace sociability: (1) “a sense of belonging or community at work” and (2) “opportunities
+to meet people and socialize.” Finally, the Status-Driven Index (SW ) captures the importance
+assigned to subjective self-perceptions of (1) “social status or recognition from others.”
+With these four domain indices in mind, I then assigned each active worker to one of four
+mutually exclusive Work Values Profiles. This was done using a two-step classification rule.
+To do this and capture each worker’s priorities (while resolving ties without Gaussian ceiling
+distortion), I took two analytical steps.8 In Step 1, each respondent is evaluated on their 1–4
+Likert domain averages. Respondents whose highest-priority domain score did not exceed the
+importance threshold (≤ 2.0 on the reverse-coded 1–4 Likert scale, i.e., ≥ 3.0 on the original
+scale, N = 111) or who rated all four domains the same with zero differentiation (4-way straight-
+liners, N = 771) are assigned alongside non-working adults (N = 1, 128) to the unclassified
+“Other” category (N = 2, 010, or 24% of the total sample). This group is excluded from profile
+analyses. Meanwhile, if any single domain achieves the highest importance score (N = 4, 224),
+the respondent is assigned directly to that profile. In Step 2, when two or three domains tie at
+any respondent’s maximum score m (N = 2, 000), the tie is broken in favor of the index for which
+achieving a score of at least m is rarest in the active workforce (arg mind Pr( ¯Xd ≥ m)).9 As a
+consequence, all comparative analysis is conducted among the remaining N = 6, 224 respondents.
+6Incomplete or non-substantive responses (“Don’t know”) were coded as missing, and items were reverse-coded
+onto a 1–4 scale so that 4 = Very important and 1 = Not important at all.
+7This consolidates eight of the nine items, excluding “having time and space to be myself,” which captures
+work–life boundaries and time away from work rather than attachment to work itself.
+8Standardizing multi-item and single-item Likert indices via Gaussian z-scores distorts comparisons. This is
+because the single-item Status measure has greater bottom-tail variance (SD = 0.97), which inflates its ceiling
+z-score and would force all respondents who rate Status as “Very important” into the Status-Driven profile.
+9This tie-breaking rule can be justified on several grounds. Cases where all three items in the Intrinsic battery
+are rated at the ceiling (4.0 = Very important) occur for 21.4% of workers, compared to 22.3% for the two-item
+Community battery, 27.6% for single-item Status, and 27.9% for two-item Transactional. Since we resolve ties in
+favor of the empirically rarer characteristic, we capture the dimension on which a respondent stands out most
+relative to other respondents. Since tied respondents also rated pay and benefits at their maximum, assigning
+ceiling ties to the non-monetary profile makes our regression contrasts against Transactional profiles conservative.
+Robustness checks using models without tie-breaking produce consistent results.
+
+14 Julian Jacobs
+Table 2 shows the distribution of the resultant Work Values Profiles across the surveyed
+population. Among the N = 6, 224 classified working-age adults across all four countries,
+one third hold an Intrinsic orientation (N = 2, 067, or 33 percent), 26% hold a Transactional
+orientation (N = 1, 636), 23% hold a Community orientation (N = 1, 439), and 17% hold
+a Status-Driven orientation (N = 1, 082). As alluded to briefly earlier, there are interesting
+cross-national divergences that appear in line with intuition and comparative politics frameworks.
+Once again, the United States—home to a liberal market economy and weaker public safety
+net—has the largest pool of transactionally motivated workers in this survey (38% of classified
+workers, vs. 34% Intrinsic, 18% Community, and 11% Status-Driven). In the United Kingdom,
+Transactional and Intrinsic profiles are nearly even at the top of the distribution (about one
+third each). Meanwhile, 24% of Britons are motivated by their workplace community and social
+life, while just 10% are status-driven. By contrast, in Denmark—where social security and
+institutions are most generous—the share of transactionally oriented workers drops to 19 percent,
+with intrinsically motivated workers at 30 percent, community-motivated workers at 28 percent,
+and status-driven workers at 22 percent. The Indian sample was, meanwhile, similarly driven by
+intrinsically motivated (35 percent), status-driven (27 percent), and community-motivated (22
+percent) orientations, with transactional profiles sitting at just 15 percent.
+Table 2. Distribution of Work Values Profiles by Country
+Country Transactional Intrinsic Community Status-Driven All Classified (N )
+Denmark 311 (19.20%) 489 (30.19%) 457 (28.21%) 363 (22.41%) 1,620 (100.0%)
+India 222 (15.40%) 511 (35.44%) 321 (22.26%) 388 (26.91%) 1,442 (100.0%)
+UK 517 (32.09%) 547 (33.95%) 379 (23.53%) 168 (10.43%) 1,611 (100.0%)
+US 586 (37.78%) 520 (33.53%) 282 (18.18%) 163 (10.51%) 1,551 (100.0%)
+Pooled Classified 1,636 (26.29%) 2,067 (33.21%) 1,439 (23.12%) 1,082 (17.38%) 6,224 (100.0%)
+Notes: Mutually exclusive profiles constructed from the 1–4 Likert job importance battery among qualified
+respondents (N = 6, 224). (1) Transactional Profile (M ) is defined as placing the highest priority on pay and
+benefits. (2) Intrinsic Profile (IW ) places highest priority on task-inherent purpose, skill learning, and societal
+contribution. (3) Community Profile (CW ) places the highest priority on workplace belonging and socializing.
+(4) Status-Driven Profile (SW ) most emphasizes social status and recognition. Non-working respondents not
+administered the battery (N = 1, 128) and working respondents with four-way straight-lined scores, all-“Don’t
+know” responses, or no index meeting the > 2.0 (< 3.0 raw) importance threshold (N = 882) are excluded.
+A question for this methodology is whether these Work Values profiles capture distinct
+orientations toward work rather than simply proxying for economic class or political beliefs. To
+test this, I use a multivariate linear probability model that predicts profile membership across
+demographic and political covariates among classified respondents (N = 6, 082 and N = 5, 391;
+reported in Appendix Table A4 ). Controlling for country-level fixed effects, high household
+income does not significantly predict the likelihood of any work values profile. In line with prior
+literature, a person’s occupation and partisan voting preferences, similarly, have virtually no
+association with these profiles.
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 15
+Figure 2. Distribution of Work Values Profiles Across ISCO-08 Major Occupation Groups
+and Household Income Terciles
+Notes: Left panels display the within-group percentage breakdown across the four Work Values Profiles (Intrinsic,
+Community, Status-Driven, and Transactional), over ISCO-08 major occupation groups (Panel A, aggregating
+White-Collar ISCO 1–4 [N = 4, 595] vs. Manual & Service ISCO 5–9 [N = 1, 622] tiers; total N = 6, 217) and
+household income terciles (Panel B; N = 6, 085). Right panels plot the total non-pecuniary share across Work
+Values Profiles (with 95% confidence intervals); the vertical dashed line denotes the pooled classified workforce
+non-monetary share (73.7%, N = 6, 224).
+Moreover, as we can see in Figure 2, when we look at the breakdown of Work Values Profiles
+across ISCO-08 major groups, non-pecuniary work attachment is pervasive across occupations,
+regardless of whether they are “blue-collar” or “white-collar.” Indeed, intrinsic attachment
+is present in 38% of Professionals and 34% of Managers as well as in 31% of Services and
+Sales workers and 33% of Craft and Related Trades workers. The prevalence of non-monetary
+attachment to work is also nearly invariant across income levels, with intrinsic shares at 32% for
+low-income people, 33% for those that are middle-income, and 34% for those that are high-income.
+These numbers are 25%, 23%, and 21%, respectively, for community-oriented workers, and 19%,
+15%, and 19% for status-driven workers.10
+Given this paper’s focus on studying how workers may respond to the AI economic transition,
+it is also important to understand whether these work values profiles correspond with a heightened
+10An interesting note, however, is that higher education appears to be positively associated with the likelihood
+of a person having an Intrinsic orientation (β = +0.060, p < 0.01), while part-time employment positively
+predicts Community orientation (β = +0.041, p < 0.01) and negatively predicts Transactional orientation
+(β = −0.056, p < 0.01).
+
+16 Julian Jacobs
+perceived belief that AI will replace a person’s job over the next ten years. For descriptive
+purposes, responses are grouped into a binary indicator distinguishing between High Threat
+(Certain, Very likely, or Somewhat Likely) and Low Threat (Unlikely or Very Unlikely). For
+regression specifications, the item is reverse-coded onto a continuous 1–7 scale (1 = Lowest threat,
+7 = Highest threat) and standardized into a z-score (μ = 0, σ = 1). Table 3 shows the subjective
+perception of AI’s displacement threat by occupational category. In direct contrast with prior
+waves of technological change, which tended to concentrate risk among routine manual workers,
+people in white-collar occupations are most likely to report concern about AI-related job
+replacement (40%) relative to manual and service workers (29%). This finding is striking due
+to its complete alignment with recent observational evidence on AI usage and potential task
+automation throughout economic activities (Eloundou et al., 2024; Iscenko et al., 2026). In other
+words, the same occupations where preliminary evidence suggests automation might occur are
+exactly the places where people most perceive the risk of automation.
+Table 3. Subjective AI Job Replacement Threat by Occupational Category
+Occupational Category High Threat Low Threat Missing Total (N )
+White-Collar Occupational Tier 2,082 (40.4%) 2,934 (57.0%) 135 (2.6%) 5,151
+Manual & Service Occupational Tier 564 (28.8%) 1,343 (68.7%) 48 (2.5%) 1,955
+Not in Workforce 0 (0.0%) 0 (0.0%) 1,128 (100%) 1,128
+Active Workforce (N = 7, 106) 2,646 (37.2%) 4,277 (60.2%) 183 (2.6%) 7,106
+Total Sample (N = 8, 234) 2,646 (32.1%) 4,277 (51.9%) 1,311 (15.9%) 8,234
+Notes: High Threat means respondents report that AI/automation is certain, very likely, or somewhat likely to
+replace their job within 10 years. Occupational tiers come from the survey’s 10-category employment classification
+(employment1): the “White-Collar” tier is composed of professional/technical, managerial/administrative, clerical,
+sales, and farm-proprietor roles (N = 5, 151), while the “Manual & Service” tier is composed of service, skilled,
+semi-skilled, unskilled manual, and farm-worker roles (N = 1, 955).
+In Figure 3, I look at attitudes toward AI across the four Work Values Profiles (N = 6, 224),
+including assessing people’s perceptions about their job’s risk of automation (a four-item Personal
+Threat Sub-Index averaging the 10-year likelihood that AI will replace or significantly change
+one’s job and AI’s expected impact on job quality and job numbers in one’s industry) as well
+as the broader societal impacts of AI (a five-item Societal Threat Sub-Index averaging AI’s
+expected impact on national job quality, national job numbers, the national economy, the country
+generally, and national politics). I find that transactionally motivated workers report the highest
+level of anxiety on the overall index and regarding AI’s societal impacts, whereas community-
+and status-driven workers report greater concern about AI’s risk to their own job. Status-driven
+workers express high levels of concern about their job’s susceptibility to automation while also
+demonstrating less concern about broader societal impacts. As we will discuss later, however,
+these groups react very differently to the threat of automation, through both their political
+
+What is Work For? Labor, Politics, and Meaning in the Age of AI 17
+Figure 3. Subjective AI Threat by Work Values Profile Across Surveyed Countries
+Notes: Group means and 95% confidence intervals (1.96 × SE whiskers) for unstandardized AI threat indices
+rescaled to a common [0, 4] metric where 0 represents minimum perceived threat, 2 represents the scale midpoint,
+and 4 is the maximum perceived threat. Within each panel, the leftmost group (‘All Profiles’) shows the average
+across all classified respondents (N = 6, 224), followed by the four Work Values Profiles. The Total Index averages
+all 9 evaluative items. The Personal Threat Sub-Index averages the four workplace and industry items. The
+Societal Threat Sub-Index averages the five macro-level societal items. Top hero panel displays the pooled
+four-country classified sample (N = 6, 224); lower panels display individual country samples.
+behavior and demand for work. Across the UK and US samples, workers view AI as worse for
+society than for themselves. We find the opposite in Denmark and, especially, India, where
+active workplace AI use is associated with a +0.28 SD perception of their own job’s automation
+but a −0.17 SD perception of societal threats.
+To capture how much workers value their employment beyond the compensation they directly
+receive (T ∗ in Equation 4), active workers completed an iterative auction-style sequence asking
+what percentage of their current salary (from 60% to 120% in 10-percentage-point increments,
+with benefits preserved) they would require as a guaranteed basic income to voluntarily quit their

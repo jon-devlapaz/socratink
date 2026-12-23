@@ -1,0 +1,1169 @@
+Review of the mechanisms of SARS-CoV-2 evolution and
+transmission
+Jiahui Chen1, Rui Wang1∗
+, and Guo-Wei Wei1,2,3†
+1 Department of Mathematics,
+Michigan State University, MI 48824, USA.
+2 Department of Electrical and Computer Engineering,
+Michigan State University, MI 48824, USA.
+3 Department of Biochemistry and Molecular Biology,
+Michigan State University, MI 48824, USA.
+September 20, 2021
+Abstract
+The mechanism of severe acute respiratory syndrome coronavirus 2 (SARS-CoV-2) evolution and
+transmission is elusive and its understanding, a prerequisite to forecast emerging variants, is of paramount
+importance. SARS-CoV-2 evolution is driven by the mechanisms at molecular and organism scales and
+regulated by the transmission pathways at the population scale. In this review, we show that infectivity-
+based natural selection was discovered as the mechanism for SARS-CoV-2 evolution and transmission in
+July 2020. In April 2021, we proved beyond all doubt that such a natural selection via infectivity-based
+transmission pathway remained the sole mechanism for SARS-CoV-2 evolution. However, we reveal
+that antibody-disruptive co-mutations [Y449S, N501Y] on the spike protein receptor-binding domain
+(RBD) debuted as a new vaccine-resistant transmission pathway of viral evolution in highly vaccinated
+populations a few months ago. Over one year ago, we foresaw that mutations on RBD residues, 452
+and 501, would “both have high chances to mutate into significantly more infectious COVID-19 strains”.
+Mutations on these residues underpin prevailing SARS-CoV-2 variants Alpha, Beta, Gamma, Delta,
+Epsilon, Theta, Kappa, Lambda, and Mu at present and are expected to be vital to emerging variants in
+the future. We anticipate that viral evolution will combine RBD co-mutations at these two sites, creating
+future variants that are about ten times more infectious than the original SARS-CoV-2. Additionally,
+two complementary transmission pathways of viral evolution, i.e., infectivity and vaccine resistance will
+prolong our battle with COVID-19 for years. We predict that RBD co-mutation sets [A411S, L452R,
+T478K], [L452R, T478K, N501Y], [L452R, T478K, E484K, N501Y], [K417N, L452R, T478K], and [P384L,
+K417N, E484K, N501Y] will have a high chance to grow into dominating variants due to their high
+infectivity and/or strong ability to break through current vaccines, calling for the development of new
+vaccines and antibody therapies.
+Key words: mechanism of evolution, transmission pathway, mutation, infectivity, vaccine-resistant, bind-
+ing affinity change, deep learning, persistent homology.
+∗The first two authors contribute equally.
+†Corresponding author. E-mail: weig@msu.edu
+1
+arXiv:2109.08148v1 [q-bio.PE] 15 Sep 2021
+
+1 Introduction
+The coronavirus disease 2019 (COVID-19) pandemic caused by severe acute respiratory syndrome coronavirus
+2 (SARS-CoV-2) has led to over 225 million confirmed cases and over 4.6 million fatalities. Researchers
+have been racing against the devastation of COVID-19 in the past 22 months. Although there were two
+earlier outbreaks of deadly pneumonia caused by β-coronaviruses: SARS-CoV (2002) and Middle East
+respiratory syndrome coronavirus (MERS-CoV) (2012) in the 21st century, SARS-CoV-2 astonished the
+unprepared scientific community. Currently, Google Scholar has accumulated 188,000 items under “COVID-
+19” and 139,000 items under “SARS-CoV-2” since 2020. Nonetheless, the scientific community still does
+not know enough about SARS-CoV-2 and COVID-19 22 months after the outbreak of the pandemic. One
+of the greatest challenges of our time is the understanding of the mechanisms of SARS-CoV-2 evolution
+and transmission [4, 10, 15]. The importance of such an understanding cannot be overemphasized. It is a
+prerequisite to forecast the emerging SARS-CoV-2 variants, which, in turn, is an imperative for the design
+of the next generation of mutation-proof vaccines and monoclonal antibodies (mAbs).
+SARS-CoV-2 encodes 29 genes and its genome has about 29,900 nucleotides. As illustrated in our
+Mutation Tracker (see Figure 1), nearly 29,900 mutations are essentially evenly distributed on the whole
+viral genome, showing a confounding pattern. Additionally, the mutagenesis of SARS-CoV-2 genomes is
+driven by a large number of competing processes, including molecular-scale random shifts, replication errors,
+transcription errors, translation errors, proofreading, and recombination, organism scale host editing induced
+by the immune response and host-viral recombination, and population-scale natural selection. Moreover,
+discrepancies among reported experimental binding free energies can be over 100 fold for viral spike (protein)
+receptor-binding domain (RBD) complexes with angiotensin-converting enzyme 2 (ACE2) or antibodies (see
+Table 1 of a Ref. [6]), creating a baffling situation. These perplexing factors make the understanding of viral
+transmission and evolution one of the most challenging tasks.
+The recent global surge in COVID-19 infections has been fueled by new SARS-CoV-2 variants, namely
+Alpha, Beta, Gamma, Delta, Theta, Epsilon, Kappa, Lambda, Mu, etc. A common feature for these variants
+is that they all involve one of two spike (S) protein receptor-binding domain (RBD) residues 452 and 501.
+The importance of these sites were predicted by us more than one year ago. We foresaw that residues, 452
+and 501, out of 194 RBD residues, “have a high chance to mutate into significantly more infectious COVID-19
+strains”, by “combining sequence alignment, probability analysis, and binding free energy calculation” (see
+the last sentence in the Abstract of Ref. [9]). Additionally, on page 5218 of the aforementioned paper [9], we
+also predicted three lists of RBD mutations: 1149 most likely, 1912 likely, and 625 unlikely for a total of 3,686
+possible RBD mutations. Currently, essentially all 724 observed RBD mutations belong to the list of most
+likely ones. Finally, in the same work, we discovered the mechanism of evolution that governs the emergence
+of SARS-CoV-2 variants [9]. Specifically, we revealed that RBD mutations are governed by natural selection,
+when there were only 89 RBD mutations and their highest observed frequency was only about 50 globally
+(see Figure 3 of Ref. [9]) in June 2020 [9]. Stated differently, mutations that can increase virus infectivity
+will prevail. Based on 506,768 sequences isolated from patients, we demonstrated in April 2021 that the 100
+most observed RBD mutations out of 651 known RBD mutations all have their predicted mutation-induced
+binding free energy (BFE) changes above the average BFE change of -0.28kcal/mol [34]. The odds for all
+these 100 most observed mutations to accidentally have the above-average BFE changes is smaller than one
+chance in 1.27 nonillions, i.e., 1.27×1030.
+The objective of this review is to offer a general introduction of the mechanisms of SARS-CoV-2 evolution
+and to forecast emerging vaccine-breakthrough SARS-CoV-2 variants. We first discuss how mutations impact
+SARS-CoV-2 infectivity. The molecular mechanism of viral infectivity and some of our work on mutation-
+induced infectivity changes are reviewed. Additionally, we discuss how the interplay of mechanisms at three
+scales, i.e., molecular, organism, and population scales, impact SARS-CoV-2 evolution. We demonstrate the
+co-existence of two complementary transmission pathways of viral evolution, i.e., infectivity and vaccine-
+2
+
+Figure 1: Illustration of SARS-CoV-2 mutations given by Mutation Tracker. Interactive version is available at web site:
+https://users.math.msu.edu/users/weig/SARS-CoV-2 Mutation Tracker.html.
+resistant. Finally, we review our studies on mutational impacts to SARS-CoV-2 antibodies and vaccines.
+2 Mutational impacts on SARS-CoV-2 infectivity
+SARS-CoV-2 infectivity is a key factor in COVID-19 prevention and control, and economic reopening. Viral
+infectivity can be referred to as the viral infection rate of a population, which depends on disease preven-
+tion measures, such as social distancing, use of masks, quarantine, contact tracing, etc. However, viral
+intrinsic infectivity is a more fundamental concept and can be determined by experiments, i.e., counting
+the number of viruses in a specific volume over a unit of time by using either traditional or modern meth-
+ods [17]. The former includes plaque assay, focus forming assay, endpoint dilution assay, protein assay,
+hemagglutination assay, bicinchoninic acid assay, single radial immunodiffusion assay, and transmission elec-L452R/Q
+S494P
+K417N/T
+F490S
+E484K/Q
+T478K
+S477N
+N439K
+N501Y
+TMPRSS2 ACE2
+S
+E
+M
+N
+a b
+Figure 2: Illustration of SARS-CoV-2 and its interaction with host cell. a SARS-Cov-2 spike protein and ACE2 interaction.
+Here, viral spike (S), envelop (E), membrane (M), and nucleocapsid (N) proteins and host cell TMPRSS2 and ACE2 are labeled.
+b SARS-CoV-2 S protein RBD-ACE2 complex (PDB 6M0J) and important RBD mutations.
+3
+
+tron microscopy. The latter has tunable resistive pulse sensing, flow cytometry, quantitative polymerase
+chain reaction, and enzyme-linked immunosorbent assay (ELISA) [13,17]. Traditional methods are generally
+slow and labor-intensive, while modern methods can significantly reduce viral quantification time. Among
+these methods, ELISA is based on protein-protein interactions (PPIs), such as antibody-antigen binding
+events, being counted by chromogenic or fluorescence reporters. In the studies of SARS-CoV, epidemi-
+ological and biochemical studies show that the infectivity of different SARS-CoV strains in host cells is
+proportional to the BFE between the S protein RBD and the ACE2 expressed by the host cell (see Figure
+2) [17,21,26,29,31]. ACE2 is a single-pass transmembrane protein with its active domain exposed on the cell
+surface and is expressed in the lungs and many other tissues. It is the main cell entry point for SARS-CoV
+and SARS-CoV-2, and some other coronaviruses. As shown in Figure 2, SARS-CoV-2 cell entry is primed
+by TMPRSS2 (transmembrane serine protease 2) [17].
+Both traditional and modern methods for viral infectivity measurement are expensive and time-consuming.
+For the rapidly spreading COVID-19 caused by the constantly mutating SARS-CoV-2, it is extremely chal-
+lenging to experimentally determine the virus infectivity associated with all SARS-CoV-2 variants found
+around the world. Consequently, no such comprehensive experimental quantification program has been
+established for all RBD mutations so far.
+We established a computational platform to quantitatively predict RBD-ACE2 BFE changes induced by
+RBD mutations [9]. Our platform consists of the genotyping of SARS-CoV-2 genetic sequences isolated for
+patients [36], sequence alignment [9], the algebraic topology representation of PPIs [2, 24], the deep learning
+modeling of mutation-induced RBD-ACE2 BFE changes [39], and the training using existing mutational
+datasets. Based on genotyping, we have developed a real-time interactive Mutation Tracker (see Figure 1) to
+trace all SARS-CoV-2 mutations from complete genome sequences deposited at the GISIAD database (https:
+//www.gisaid.org/). We unveiled that numerous mutations on commonly used SARS-CoV-2 diagnostic
+targets have caused false-negative test results [37], which was confirmed experimentally [1]. We decoded
+the ramification of mutations on SARS-CoV-2 vaccines, antibody therapies, and drugs [36]. We found that
+the top 8 mutations in the United States (US) belong to two groups. One group consisting of 5 concurrent
+mutations is prevailing, while the other group with three concurrent mutations is gradually fading [33].
+3 Mechanisms of SARS-CoV-2 evolution
+Our approach to SARS-CoV-2 infectivity modeling is, by no means, inclusive. Many potential factors, such
+as the insertion of multi-basic residues at the S1/S2 subunit cleavage site [16], the high-frequency mutation
+D614G [19], temperature and pH conditions [5], and numerous other hypotheses, have been extensively
+studied in the literature since the outbreak of the pandemic. However, none of these studies leads to the
+fundamental understanding of SARS-CoV-2 global transmission trajectory, infection pattern, and evolution
+mechanism.
+SARS-CoV-2 evolution is an intricate process determined by the interplay among molecular-scale mech-
+anisms, organism scale mechanisms, and population-scale mechanisms. Mutagenesis is a basic biological
+process at the molecular scale that changes the genetic information of organisms and thus, is a primary
+source for viral evolution. SARS-CoV-2 is a positive-strand RNA virus and belongs to the beta coronavirus
+genus with a genome size of 29.99 kb. Figure 1 shows that SARS-CoV-2 has over 28,685 unique mutations.
+Therefore, on average, each SARS-CoV-2 nucleotide has one known mutation. At the molecular scale, muta-
+tions are the consequence of random genetic drifts during the replication, transcription errors due to limited
+polymerase fidelity, ribosome fidelity associated translation errors, and various other errors caused by ad-
+versarial cellular environments generated by the host immune responses [27]. Additionally, at the organism
+scale, host gene editing is a dominating mechanism for SARS-CoV-2 mutations [38]. However, unlike other
+single-stranded RNA viruses, such as flu virus and HIV, SARS-CoV-2 has a genetic proofreading mechanism
+4
+
+Dec 25
+Jan 06
+Jan 18
+Jan 30
+Feb 11
+Feb 23
+Mar 06
+Mar 18
+Mar 30
+Apr 11
+Apr 23
+May 05
+May 17
+May 29
+Jun 10
+Jun 22
+0
+10
+20
+30
+40
+50
+Frequency
+N439K
+V483V
+S477N
+V367FFigure 3: Reproduction of Figure 3 of Reference [9]. The time evolution of 89 SARS-CoV-2 S protein RBD mutations. The
+green lines represent the mutations that strengthen the infectivity of SARS-CoV-2, and the red lines represent the mutations
+that weaken the infectivity of SARS-CoV-2. Many mutations overlap their trajectories. Here, the collection date of each genome
+sequence deposited in GISAID was applied according to the information recorded in June 2020 [9].
+achieved by an enzyme called non-structure protein 14 (NSP14) in synergy with NSP12, i.e., RNA-dependent
+RNA polymerase [14]. Therefore, at the same condition, SARS-CoV-2 may not mutate as fast as flu viruses.
+Nonetheless, at the population scale, the evolution of SARS-CoV-2 is regulated by the mechanism of trans-
+mission. Viral infectivity and virulence are vital factors that determine viral transmission. On the other
+hand, the rapid, wide, and global transmission of SARS-CoV-2 fuels its widespread mutations.
+In July 2020, the COVID-19 infection cases were about 12 million globally. We carried out the single
+nucleotide polymorphism (SNP) calling of over 15,000 SARS-CoV-2 genomes isolated from patients to identify
+725 nondegenerated mutations on the SARS-CoV-2 S protein, including 89 mutations that occurred on the
+RBD, which are important to the binding of SARS-CoV-2 S protein and ACE2 (Our arXiv version was dated
+May 27, 2020). We found that most of these mutations have strengthened the RBD binding with ACE2
+using our mathematical model based on a SARS-CoV-2 S protein RBD-human ACE2 complex structure from
+the Protein Data Bank (PDB ID 6M0J), leading to more infectious SARS-CoV-2 strains. We stated that
+“we hypothesize that natural selection favors those mutations that enhance the viral transmission and if our
+predictions are correct, the predicted infectivity strengthening mutations will outpace predicted infectivity
+weakening mutations over time.” To our best knowledge, this work was the first of its kind that associates
+RBD mutations with COVID-19 population-level observations and natural selection mechanisms. Figure
+3 recaps Figure 3 in our original paper [9]. Since there were only 89 RBD mutations and their highest
+frequency was only about 50, statistics were not very convincing when we discovered natural selection as the
+SARS-CoV-2 mechanism of evolution. However, if our hypothesis is correct, our mechanism of SARS-CoV-2
+evolution is viable, and our predictions of BFE changes induced by RBD mutations were sufficiently accurate,
+one would see the dramatic increase in frequencies of infectivity-strengthening RBD mutations globally as
+the pandemic unfolded in the following months.
+By April 2021, the COVID-19 infection cases had increased to over 140 million. Most of the infections
+at that time were due to variants now known as Alpha, Beta, and Gamma. Their RBD (co-)mutations
+are [N501Y], [K417N, E484K, N501Y], and [K417T, E484K, N501Y], respectively. The mutation at residue
+501 has significantly strengthened the viral infectivity as predicted by us in May 2020 [9]. In the next few
+months, the Delta variant, involving RBD mutation L452R and T478K, had rapidly fueled a new wave of
+COVID-19 infections around the world. The mutation at residue 452, as predicted by us in May 2020 [9],
+increases the RBD-ACE2 BFE by 0.55 kcal/mol, making the virus more infectious [34]. Additionally, our
+prediction indicates that T478K increases the RBD-ACE2 BFE by 1.00 kcal/mol [34]. The combined effect
+of L452R and T478K makes the Delta variant the most infectious variant among all variants formally named
+by the World Health Organization (WHO).
+5
+
+L335F
+F338L
+G339D
+A344S
+R346K
+R346S
+A348S
+A352S
+N354D
+N354K
+K356R
+R357K
+V362F
+V367L
+V367F
+V367A
+N370H
+N370S
+A372V
+S373P
+S373L
+T376I
+K378N
+V382L
+P384S
+P384L
+T385N
+T385I
+R403K
+E406Q
+R408K
+R408I
+I410V
+A411S
+Q414K
+Q414R
+K417T
+K417N
+D427N
+D427Y
+T430I
+I434V
+N439K
+N440K
+K444R
+K444N
+V445A
+G446V
+N450K
+L452M
+L452R
+Y453F
+L455F
+K458N
+S459Y
+S459F
+P463S
+I468V
+T470N
+T470I
+E471Q
+A475S
+A475V
+G476S
+S477G
+S477N
+S477I
+S477R
+T478K
+T478R
+T478I
+P479S
+P479L
+N481K
+V483F
+V483A
+E484K
+E484Q
+F486L
+F490L
+F490S
+Q493R
+Q493L
+Q493H
+S494P
+G496S
+N501Y
+N501T
+V503I
+Y508H
+S514F
+E516Q
+L517F
+H519Q
+A520S
+A520V
+P521S
+A522P
+A522S
+A522V
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+BFE changes (kcal/mol)
+102
+103
+104
+105
+FrequencyFigure 4: Reproduction of Figure 2 of Reference [34]. Illustration of SARS-CoV-2 mutation-induced BFE changes for the
+complexes of S protein and ACE2. Here, 100 most observed mutations out of 651 mutations on S protein RBD and their
+frequencies are illustrated as recorded in April 2021 [34]. The highest frequency was 168,801, while the lowest frequency was
+28. Therefore, the frequencies of the rest of 551 mutations were lower than 28.
+Since early 2021, there has been a dramatic increase in the effort to sequence SARS-CoV-2 genomes. By
+April 2021, our Mutation Tracker (https://users.math.msu.edu/users/weig/SARS-CoV-2 Mutation Tracker.
+html) had recorded 651 RBD mutations and their highest frequency was 168,801 based on 506,768 SARS-
+CoV-2 genome sequences isolated from patients [34]. Additionally, some deep mutational data on RBD
+and ACE2 became available in the literature around early 2021 [22, 30], which significantly improved the
+predictive accuracy of our deep learning model [7]. Therefore, we were in a much better position in April
+2021 to revisit the evolution mechanism discovered in July 2020. Figure 4 recaps the Figure 2 in our paper
+published in May 2021 [34]. The 100 most observed RBD mutations were shown to have BFE above the
+average values of −0.28kcal/mol. The odd for this to happen as an accident is one chance in 2100. Therefore,
+our hypothesis that natural selection is a principle mechanism for SARS-CoV-2 evolution was proven beyond
+all doubts in April 2021.
+4 Mutational impacts on SARS-CoV-2 antibodies and vaccines
+One of the most important issues concerning SARS-CoV-2 variants is how mutations will escape existing
+vaccines and disrupt known mAbs. A more intriguing question is whether vaccination will alter the mech-
+anisms of SARS-CoV-2 transmission and induce vaccine-resistant variants. It is imperative to understand
+how the emerging variants impact vaccines. The host immune response to a common vaccine depends on
+race, gender, age, health condition, personal genetic background, etc. Therefore, antibodies induced by
+vaccination differ from person to person. For a given vaccine, it is impossible to estimate how many different
+antibodies will be generated in a population. However, the statistics of various antibodies can be used to
+study the efficacy of vaccination in a population. We collected seven antibody-RBD complex structures
+extracted from COVID-19 patients in March 2020 [6] and extended the number of antibody-RBD complex
+structures to 56 in March 2021 [7]. Currently, we have a library of collections of 130 antibody-RBD complex
+structures [35] and use these complexes as a statistical ensemble to understand how RBD mutations will
+impact antibodies and vaccines.
+Most recently, we have studied how RBD mutations and various variants will impact mAbs that have
+obtained the emergency use authorization (EUA) from the FDA, i.e., those from Regeneron and Eli Lilly
+and mAbs in clinical trials, including those from Celltrion and Rockefeller University [8]. Figure 5 shows the
+binding complex of RBD and Eli Lilly mAbs. The impacts of the 100 most observed RBD mutations to the
+binding complex of RBD and antibody LY-CoV555 are demonstrated in Figure 6. We noted that L452R,
+V483F/A, E484K/Q, F486L, F490L/S, Q493K/R, and S494P could disrupt Eli Lilly mAbs. Indeed, Eli Lilly
+mAbs were taken off the market in March due to Beta [K417N, E484K, N501Y] and Gamma [K417T, E484K,
+N501Y] variants. However, Eli Lilly mAbs were allowed to return to the market in September because they are
+6
+
+LY-CoV016
+LY-CoV555
+RBDFigure 5: Reproduction of the right chart of Figure 11 of Reference [8]. The S protein RBD is in a binding complex with Eli
+Lilly antibodies LY-CoV555 (PDB 7KMG) and LY-CoV016 (PDB 7C01).PDB: 7KMG, antibody: LY-CoV555
+L335F
+F338L
+G339D
+A344S
+R346K
+R346S
+A348S
+A352S
+N354D
+N354K
+K356R
+R357K
+S359N
+S359T
+V362F
+V367L
+V367F
+V367A
+N370S
+N370K
+A372V
+S373P
+S373L
+T376I
+K378N
+V382L
+P384S
+P384L
+T385N
+T385I
+R403K
+E406Q
+R408K
+R408I
+I410V
+A411S
+Q414K
+Q414R
+K417T
+K417N
+A419S
+D427N
+T430I
+I434V
+N439K
+N440S
+N440K
+K444R
+K444N
+G446V
+Y449H
+N450K
+L452M
+L452R
+Y453F
+L455F
+K458N
+S459Y
+P463S
+I468V
+T470N
+T470I
+E471Q
+A475S
+A475V
+G476S
+S477G
+S477N
+S477I
+S477R
+T478K
+T478R
+T478I
+P479S
+P479L
+N481K
+V483F
+V483A
+E484K
+E484Q
+F486L
+F490L
+F490S
+Q493K
+Q493R
+S494P
+G496S
+N501Y
+N501T
+V503I
+Y508H
+S514F
+E516Q
+L517F
+A520S
+A520V
+P521S
+A522P
+A522S
+A522V
+4
+3
+2
+1
+0
+1
+BFE changes (kcal/mol)
+102
+103
+104
+105 Frequency
+Figure 6: Reproduction of Figure 12 of Reference [8]. The BFE changes of S protein and antibody LY-CoV555 (PDB 7KMG)
+induced by the 100 most observed RBD mutations are shown. Here, mutations L452R, V483F/A, E484K/Q, F486L, F490L/S,
+Q493K/R, and S494P were shown to potentially disrupt the binding of antibodies and S protein RBD.Mutation Worldwide observed BFE change (kcal/mol)* Antibody disruption
+Counts Rank Value Rank Counts♦ Ratio(%)♠ Rank
+N501Y
+L452R
+T478K
+E484K
+K417T
+S477N
+N439K
+K417N
+F490S
+S494P
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+778190
+492276
+467835
+97264
+47315
+33170
+16505
+9415
+5971
+5263
+0.5499
+0.5752
+0.9994
+0.0946
+0.0116
+0.0180
+0.1792
+0.4406
+0.0902
+0.1661
+32
+30
+2
+285
+453
+442
+185
+55
+296
+168
+24
+39
+2
+38
+37
+0
+11
+53
+51
+62
+18.46
+30.0
+1.54
+29.23
+28.46
+0.0
+8.46
+40.77
+39.23
+47.69
+179
+112
+597
+118
+122
+677
+292
+74
+81
+57
+▼ ^
+^ ^
+^ ^
+^ ^
+^ ^
+^ ^
+^
+Analysis of observed S protein RBD mutations
+Relevant link: Mutation Tracker for genome-wide analysis
+Previous 1 2 3 4 5 73... NextShowing 1 to 10 of 724 entries
+Show entries10 ^ Search
+Figure 7: Illustration of the analysis of SARS-CoV-2 mutations given by Mutation Analyzer. Interactive version is available at
+web site: https://weilab.math.msu.edu/MutationAnalyzer/.
+7
+
+quite effective on the Delta variant [452R, T478K]. Our predictions in Figure 6 provide a good explanation.
+An extensive comparison of experimental data and our predictions of mutational impacts to mAbs was
+given in Ref. [8]. A comprehensive analysis of the 75 most observed RBD mutational disruptions of 130
+existing antibodies was presented in our recent work [35]. Our analysis of all RBD mutations is available at
+an interactive website, Mutation Analyzer (https://weilab.math.msu.edu/MutationAnalyzer/) as shown in
+Figure 7.
+5 Vaccination impacts on SARS-CoV-2 evolution
+Table 1: RBD mutation analysis of WHO-named SARS-CoV-2 variants and emerging variants (EV). Antibody disruption
+(AD) count and BFE change (kcal/mol) are given.
+Variants RBD (co-)mutation(s) AD count BFE change
+Alpha [N501Y] 24 0.55
+Beta [K417N, E484K, N501Y] 90 0.81
+Gamma [K417T, E484K, N501Y] 81 0.66
+Delta [L452R, T478K] 40 1.58
+Epsilon [L452R] 39 0.58
+Zeta [E484K] 38 0.10
+Eta [E484K] 38 0.10
+Theta [E484K, N501Y] 60 0.65
+Iota [E484K] 38 0.10
+Kappa [L452R, E484Q] 52 0.58
+Lambda [L452Q, F490S] 59 1.42
+Mu [R346K, E484K, N501Y] 64 0.77
+EV [F490S, N501Y] 72 0.99
+EV [S494P, N501Y] 73 0.64
+EV [K417N, L452R, T478K] 82 1.74
+EV [L452R, T478K, N501Y] 59 2.13
+EV [A411S, L452R, T478K] 49 2.08
+EV [L452R, T478K, E484K, N501Y] 75 2.22
+EV [P384L, K417N, E484K, N501Y] 101 1.08
+Currently, the WHO has named variants from Alpha to Mu. All of these variants strengthen the binding
+between RBD and ACE2 as shown in Table 1. Judged by RBD (co-)mutations, the Delta variant is the
+most infectious one. The Lambda variant is as infectious as the Delta variant, followed by the Beta variant.
+Zeta, Eta, and Iota are the least infectious in the list. In terms of their ability to disrupt antibodies, Beta
+and Gamma variants are among the top, followed by new variant Mu. The Alpha variant has the lowest
+ability to escape vaccines. Therefore, Beta and Gamma variants are more likely to break through current
+vaccines. Note that the variant Lambda is not only as infectious as the Delta, but also capable of disrupting
+many antibodies, and thus, is potentially more dangerous than all other WHO-named variants. A list of
+vaccine-escape (vaccine-breakthrough) mutations was tabulated in our early work [34], including S494P,
+Q493L, K417N, F490S, F486L, R403K, E484K, L452R, K417T, F490L, E484Q, and A475S.
+An important trend is that many variants involve two or three RBD co-mutations. Indeed, the Delta
+variant consists of two infectivity strengthening mutations. Table 1 also lists a few RBD co-mutations that
+do not have corresponding WHO-named variants at present. Many of these co-mutations are about multiples
+of ten times more infectious than the original SARS-CoV-2. Figure 8 provides a summary of the 50 most
+observed RBD co-mutation sets presented in Figure 2 of our recent work [35]. We noticed that only five out of
+50 sets of RBD co-mutations do not involve any of residues 452 and 501. Future variants that combine RBD
+8
+
+2
+13
+24
+24 24
+25
+25
+26
+26 26
+27
+27
+29
+30
+30
+31
+35
+38
+38
+40 40
+41
+41 41
+42
+42
+42
+43
+46
+47
+49
+51 52
+53
+54
+56
+58
+58
+59
+59
+60
+64
+72
+73
+78
+81
+82
+82
+90
+94
+[S477N, A522S]
+[Q414K, N450K]
+[V367F, N501Y]
+[V367L, N501Y]
+[S477R, N501Y]
+[D427N, N501Y]
+[N440S, N501Y]
+[E471Q, N501Y]
+[T478I, N501Y]
+[N501Y, A522S]
+[A348S, N501Y]
+[N501Y, A520S]
+[V483F, N501Y]
+[A475V, N501Y]
+[T385N, N501Y]
+[L452M, N501Y]
+[L455F, N501Y]
+[S477N, E484K]
+[N440K, E484K]
+[V367L, L452R, T478K]
+[L452R, T478K]
+[G496S, N501Y]
+[L452R, T478K, A522V]
+[L452R, S477I, T478K]
+[L452R, T478K, V483F]
+[Q414H, L452R, T478K]
+[P384L, N501Y]
+[L452R, T478K, P479S]
+[G446V, L452R, T478K]
+[P384S, N501Y]
+[A411S, L452R, T478K]
+[R346S, L452R]
+[L452R, E484Q]
+[L452R, T478K, E484Q]
+[E484Q, N501Y]
+[F490L, N501Y]
+[K417N, N501Y]
+[L452R, N501Y]
+[L452R, T478K, N501Y]
+[L452Q, F490S]
+[E484K, N501Y]
+[R346K, E484K, N501Y]
+[F490S, N501Y]
+[S494P, N501Y]
+[E484K, S494P]
+[K417T, E484K, N501Y]
+[K417T, D427N, E484K, N501Y]
+[K417N, L452R, T478K]
+[K417N, E484K, N501Y]
+[Y449S, N501Y]
+Natural log of frequency
+Total BFE change
+6
+7
+8
+9
+10
+11
+12
+Beta
+Lambda
+Delta
+Delta plus
+0
+0.5
+1
+1.5
+2
+Gamma
+Mu
+ThetaFigure 8: Analysis of RBD co-mutations. Here, the x-axis lists RBD co-mutations and the y-axis represents the predicted total
+BFE change of each set of RBD co-mutations. The color of each bar represents the natural log of frequency for each set of
+RBD co-mutations. The number on the top of each bar is the AI-predicted number of antibody and RBD complexes that may
+be significantly disrupted by the set of RBD co-mutations with BFE change smaller than −0.3 kcal/mol. [34].
+co-mutations at 452 and 501 will be extremely contagious. Delta variant has the highest global frequency,
+following by Gamma, Beta, etc. All the most observed RBD co-mutations, except one on the right, have
+positive BFE changes and strengthen the viral infectivity. Therefore, these co-mutation sets also support
+our hypothesis that the evolution of SARS-CoV-2 is governed by infectivity-based natural selection.
+Worth noting that the co-mutation set [Y449S, N501Y] has a negative BFE change of −0.26 kcal/mol,
+highlighting its infectivity weakening characteristic. We postulated that an alternative transmission pathway
+had led to the occurrence of co-mutation set [Y449S, N501Y] [35]. Indeed, this co-mutation set has the highest
+antibody disruption count of 94 among the 50 most observed RBD co-mutation sets, showing its exceptionally
+strong ability to break through current vaccines. Our further analysis indicated that this co-mutation set
+has kicked off around May 2021 in countries having a high level of vaccination, including Denmark, the
+United Kingdom, etc. Therefore, we conclude that vaccine-breakthrough is a new transmission pathway for
+SARS-CoV-2 evolution and it will become a dominating pathway for emerging SARS-CoV-2 variants when
+populations fully carry SARS-CoV-2 antibodies either through vaccination or via infection.
+Figure 8 reveals a general trend that co-mutation sets on the right side, with relatively high antibody
+disruption counts have relatively high frequencies. Many of these co-mutation sets involve vaccine-escape
+mutations predicted in our early work: S494P, Q493L, K417N, F490S, F486L, R403K, E484K, L452R, K417T,
+F490L, E484Q, and A475S [34]. It becomes clear that emerging SARS-CoV-2 variants will tend to combine
+high infectivity with strong vaccine-breakthrough capability. Based on this observation, we anticipate that
+co-mutation sets [A411S, L452R, T478K], [L452R, T478K, N501Y] and [K417N, L452R, T478K] are on the
+path to becoming emerging SARS-CoV-2 variants. Additionally, although their frequencies are relatively
+low at present, co-mutation sets [L452R, T478K, E484K, N501Y] and [P384L, K417N, E484K, N501Y] have
+very high BFE changes (i.e., 2.22 and 1.07 kcal/mol, respectively) and very high antibody disruption counts
+(i.e., 75 and 101, respectively) [35]. We foresaw that these co-mutation sets would also pose a severe threat.
+9
+
+724 RBD
+ACE2
+mutations
+130 antibodies
+1,770,415 patients Viruses Sequencing
+Convolution
+Pooling & Dropout
+Flattening
+BFE
+changes
+GISAID
+Genotyping
+28,685
+mutations
+single
+Other inputs
+Topological barcodes
++
+ConvolutionFigure 9: Illustration of genome sequence data pre-processing and BFE change predictions [35].
+6 Methods and validations
+Figure 9 provides a bird’s eye view of the data collection and computational platform introduced in our
+predictions and comparison with some experimental data. First, viral genomes isolated COVID-19 patient
+samples are sequenced and deposited in the GISIAD database. We download 1,770,415 complete SARS-
+CoV-2 genome sequences with high coverage and exact collection date from the GISAID database [28]. For
+each sequence, we carried out SNP calling to obtained mutation information for the whole genome based on
+a reference SARS-CoV-2 genome [40]. The Cluster Omega (https://www.ebi.ac.uk/Tools/msa/clustalo/) is
+used for multiple sequence alignment. We share our genotyping results with the research community using
+our interactive Mutation Tracker.
+We employ the structure of the RBD-ACE2 complex (6M0J) to predict RBD mutation-induced BFE
+changes [7, 9], which provides mutation-induced infectivity change estimations. In our recent work, we
+have collected a library of 130 antibody-RBD complexes, which are used to predict mutational impacts to
+existing antibodies [6–8,34,35]. These antibodies were extracted from COVOD-19 patients and their detailed
+information is available elsewhere [35].
+In our deep learning models, persistent homology [3, 12, 23] is used to represent RBD-ACE2 and RBD-
+antibody interactions. Element-specific persistent homology offers a controllable simplification of biomolec-
+ular complexity and retains crucial physical and biological information of PPIs [2, 24]. Additional features
+were also generated to complement topological ones [9, 32]. In our early work, a deep learning algorithm
+called NetTree, which combines convolutional neural networks (CNNs) and gradient boosting trees (GBTs),
+was constructed to tackle the challenge of scarce data in our early predictions [9, 32]. Our early model was
+trained with a large dataset of 8,338 PPI entries from the SKEMPI 2.0 dataset [18, 32]. In our recent work,
+our deep learning models were trained with additional deep mutational datasets associated with SARS-CoV-
+2 RBD [22, 30], and ACE2 [25]. Additionally, we made use of deep mutational data on both proteins for the
+binding complex of RBD and protein CTC-445.2 [22]. Our results are available at our interactive website
+Mutation Analyzer [8].
+10
+
+5
+4
+3
+2
+1
+0
+1
+2
+log2 enrichment ratio
+V401
+I402
+R403
+G404
+D405
+E406
+R408
+Q409
+I410
+G416
+K417
+I418
+A419
+D420
+Y421
+N422
+N437
+N439
+N440
+D442
+S443
+K444
+V445
+G446
+G447
+N448
+Y449
+N450
+Y451
+L452
+Y453
+R454
+L455
+F456
+R457
+K458
+S459
+T470
+E471
+I472
+Y473
+Q474
+A475
+G476
+S477
+T478
+P479
+C480
+G482
+V483
+E484
+G485
+F486
+N487
+C488
+Y489
+F490
+P491
+L492
+Q493
+S494
+Y495
+G496
+F497
+Q498
+P499
+T500
+N501
+G502
+V503
+G504
+Y505
+Q506
+P507
+Y508
+A
+C
+D
+E
+F
+G
+H
+I
+K
+L
+M
+N
+P
+Q
+R
+S
+T
+V
+W
+Y
+A A
+C C
+D D D
+E E E
+F F F F
+G G GG G G G G G G
+I I I I
+K K K
+L L L
+N N N N N N N N
+P P P P
+Q Q Q Q Q
+R R R R
+S S S S
+T T T
+V V V V
+Y Y Y Y Y Y Y Y Y
+A
+C
+D
+E
+F
+G
+H
+I
+K
+L
+M
+N
+P
+Q
+R
+S
+T
+V
+W
+Y
+A A
+C C
+D D D
+E E E
+F F F F
+G G GG G G G G G G
+I I I I
+K K K
+L L L
+N N N N N N N N
+P P P P
+Q Q Q Q Q
+R R R R
+S S S S
+T T T
+V V V V
+Y Y Y Y Y Y Y Y Y
+SARS-CoV-2 RBD binding
+to CTC-445.2
+3
+2
+1
+0
+1
+BFE changes (kcal/mol)Figure 10: Reproduction of Figure 2 of reference [7] for a comparison between experimental deep mutation enrichment data and
+TopNetTree predictions for the SARS-CoV-2 S protein RBD and CTC-445.2 complex (7KL9 [22]). Top left: deep mutational
+scanning heatmap showing the average effect on the enrichment for single-site mutants of the RBD when assayed by yeast
+display for binding to CTC-445.2.89. Top right: the RBD colored by average enrichment at each residue position bound to
+CTC-445.2. Bottom: machine learning predicted BFE changes for the CTC-445.2 and S protein complex induced by single-site
+mutations on the RBD.
+The extensive validations of our deep learning predictions were presented in our recent papers [7, 8, 35].
+Figure 10 shows our prediction of RBD mutation-induced BFE chances for a complex of protein CTC-445.2
+and spike protein RBD. Our predictions were systematically compared with experimental deep mutational
+enrichment data [7, 22]. Additionally, a similar comparison between experimental RBD deep mutation
+enrichment data and predicted BFE changes for SARS-CoV-2 RBD binding to ACE2 (6M0J) was also
+shown a high-level correlation in our other work [8, 22]. Moreover, extensive validations were carried out
+with experimental data of the impacts of emerging variants on antibodies in clinical trials [8]. Further, our
+predicted BFE changes induced by RBD mutations L452R and N501Y for ACE2 and RBD complex have
+a highly similar trend with experimental data in relative luciferase units [8, 11]. Finally, a comparison of
+experimental CT-P59 IC50 fold change (reduction) [20] and predicted BFE changes induced by mutations
+L452R and T478K showed a high correlation [35].
+7 Conclusion
+Understanding the mechanisms of evolution and transmission of severe acute respiratory syndrome coron-
+avirus 2 (SARS-CoV-2) is a challenging task and a prerequisite to predict future variants. In this review, we
+demonstrate that the SARS-CoV-2 mechanism of evolution and transmission was discovered one year ago.
+In July 2020, we unveiled that mutations on the SARS-CoV-2 spike (S) protein receptor-binding domain
+(RBD) strengthened viral infectivity, which serves a unique viral transmission pathway [9]. We revealed
+that infectivity-based natural selection governs SARS-CoV-2 evolution. In April 2021, we had proven be-
+yond all doubt that infectivity-based natural selection was the sole mechanism for SARS-CoV-2 evolution
+and transmission. However, we show that the mechanism of SARS-CoV-2 evolution also depends on an
+alternative transmission pathway. We identify that an infectivity-weakening RBD co-mutation set [Y449S,
+N501Y] stands out among heavily vaccinated populations because it has an exceptionally strong ability to
+break through existing vaccines, signaling a new mechanism of SARS-CoV-2 evolution and transmission.
+Our studies integrate genotyping of over 1.77 million SARS-CoV-2 genomes isolated from patients, a library
+collection of 130 antibodies, tens of thousands of SARS-CoV-2 related deep mutational experimental data,
+11
+
+algebraic topology, and deep learning.
+In the same paper published one year ago [9], we also predicted mutations at RBD residues 452 and 501
+would “have high chances to mutate into significantly more infectious COVID-19 strains.” It is now known
+that RBD mutations at these sites are essential for prevailing variants Alpha, Beta, Gamma, Delta, Epsilon,
+Theta, Kappa, Lambda, and Mu. We anticipate that RBD mutations at 452 and 501 will be persistently
+vital to the next generation of new variants. The combination of RBD co-mutations at 452 and 501 will lead
+to new variants that are about multiples of ten times more infectious than the original SARS-CoV-2 and
+have a much higher ability to escape current vaccines.
+Currently, SARS-CoV-2 is evolving mainly through the infectivity-based transmission pathway in un-
+vaccinated and less infected populations. In future, when most of world’s populations carry SARS-CoV-2
+antibodies either through vaccination or infection, the antibody-disruption-based transmission pathway of
+viral evolution will become more important. These two complementary transmission pathways of viral
+evolution will govern the emergency of emerging SARS-CoV-2 variants, which will extend our battle with
+COVID-19 for a long time. We forecast that a few co-mutation sets, including [A411S, L452R, T478K],
+[L452R, T478K, N501Y], [K417N, L452R, T478K], [L452R, T478K, E484K, N501Y], and [P384L, K417N,
+E484K, N501Y], have a great potential to grow into unprecedentedly dangerous new SARS-CoV-2 variants.
+We call for the development of the next generation of vaccines to prevent these new mutations.
+Data and codes availability
+Mutational data for complete SARS-CoV-2 genomes are available for download at our interactive web page
+Mutation Tracker (https://users.math.msu.edu/users/weig/SARS-CoV-2 Mutation Tracker.html), which is
+updated regularly.
+Observed frequencies (counts) of all spike protein receptor-binding domain (RBD) mutations, RBD
+mutation-induced binding free energy (BFE) changes of the angiotensin-converting enzyme 2 (ACE2) and
+RBD complex, and counts of RBD mutation-induced disruptions of RBD and antibody complexes are given
+by our interactive web page Mutation Analyzer (https://weilab.math.msu.edu/MutationAnalyzer/), which
+is updated regularly.
+As a review, this work does not contain new codes. However, related codes are available in cited references.
+Acknowledgments
+This work was supported in part by NIH grant GM126189, NSF grants DMS-2052983, DMS-1761320, and IIS-
+1900473, NASA grant 80NSSC21M0023, Michigan Economic Development Corporation, MSU Foundation,
+Bristol-Myers Squibb 65109, and Pfizer.
+References
+[1] M. Artesi, S. Bontems, P. G¨obbels, M. Franckh, P. Maes, R. Boreux, C. Meex, P. Melin, M.-P. Hayette,
+V. Bours, et al. A recurrent mutation at position 26340 of sars-cov-2 is associated with failure of the e
+gene quantitative reverse transcription-pcr utilized in a commercial dual-target diagnostic assay. Journal
+of clinical microbiology, 58(10):e01598–20, 2020.
+[2] Z. Cang and G.-W. Wei. Topologynet: Topology based deep convolutional and multi-task neural net-
+works for biomolecular property predictions. PLoS computational biology, 13(7):e1005690, 2017.
+[3] G. Carlsson. Topology and data. Bulletin of the American Mathematical Society, 46(2):255–308, 2009.
+12
+
+[4] L. Casalino, A. C. Dommer, Z. Gaieb, E. P. Barros, T. Sztain, S.-H. Ahn, A. Trifan, A. Brace, A. T. Bo-
+getti, A. Clyde, et al. Ai-driven multiscale simulations illuminate mechanisms of sars-cov-2 spike dynam-
+ics. The International Journal of High Performance Computing Applications, page 10943420211006452,
+2021.
+[5] K.-H. Chan, S. Sridhar, R. R. Zhang, H. Chu, A.-F. Fung, G. Chan, J.-W. Chan, K.-W. To, I.-N. Hung,
+V.-C. Cheng, et al. Factors affecting stability and infectivity of sars-cov-2. Journal of Hospital Infection,
+106(2):226–231, 2020.
+[6] J. Chen, K. Gao, R. Wang, D. D. Nguyen, and G.-W. Wei. Review of covid-19 antibody therapies.
+Annual review of biophysics, 50:1–30, 2021.
+[7] J. Chen, K. Gao, R. Wang, and G.-W. Wei. Prediction and mitigation of mutation threats to COVID-19
+vaccines and antibody therapies. Chemical Science, 12(20):6929–6948, 2021.
+[8] J. Chen, K. Gao, R. Wang, and G.-W. Wei. Revealing the threat of emerging SARS-CoV-2 mutations
+to antibody therapies. Journal of Molecular Biology, 433(7744), 2021.
+[9] J. Chen, R. Wang, M. Wang, and G.-W. Wei. Mutations strengthened SARS-CoV-2 infectivity. Journal
+of molecular biology, 432(19):5212–5226, 2020.
+[10] S. A. Clark, L. E. Clark, J. Pan, A. Coscia, L. G. McKay, S. Shankar, R. I. Johnson, V. Brusic,
+M. C. Choudhary, J. Regan, et al. Sars-cov-2 evolution in an immunocompromised host reveals shared
+neutralization escape mechanisms. Cell, 184(10):2605–2617, 2021.
+[11] X. Deng, M. A. Garcia-Knight, M. M. Khalid, V. Servellita, C. Wang, M. K. Morris, A. Sotomayor-
+Gonz´alez, D. R. Glasner, K. R. Reyes, A. S. Gliwa, et al. Transmission, infectivity, and antibody
+neutralization of an emerging SARS-CoV-2 variant in California carrying a L452R spike protein muta-
+tion. MedRxiv, 2021.
+[12] H. Edelsbrunner, J. Harer, et al. Persistent homology-a survey. Contemporary mathematics, 453:257–
+282, 2008.
+[13] I. Glowacka, S. Bertram, M. A. M¨uller, P. Allen, E. Soilleux, S. Pfefferle, I. Steffen, T. S. Tsegaye, Y. He,
+K. Gnirss, et al. Evidence that TMPRSS2 activates the severe acute respiratory syndrome coronavirus
+spike protein for membrane fusion and reduces viral control by the humoral immune response. Journal
+of virology, 85(9):4122–4134, 2011.
+[14] J. Gribble, L. J. Stevens, M. L. Agostini, J. Anderson-Daniels, J. D. Chappell, X. Lu, A. J. Pruijssers,
+A. L. Routh, and M. R. Denison. The coronavirus proofreading exoribonuclease mediates extensive
+viral recombination. PLoS pathogens, 17(1):e1009226, 2021.
+[15] J. He, H. Tao, Y. Yan, S.-Y. Huang, and Y. Xiao. Molecular mechanism of evolution and human
+infection with SARS-CoV-2. Viruses, 12(4):428, 2020.
+[16] M. Hoffmann, H. Kleine-Weber, and S. P¨ohlmann. A multibasic cleavage site in the spike protein of
+sars-cov-2 is essential for infection of human lung cells. Molecular cell, 78(4):779–784, 2020.
+[17] M. Hoffmann, H. Kleine-Weber, S. Schroeder, N. Kr¨uger, T. Herrler, S. Erichsen, T. S. Schiergens,
+G. Herrler, N.-H. Wu, A. Nitsche, et al. SARS-CoV-2 cell entry depends on ACE2 and TMPRSS2 and
+is blocked by a clinically proven protease inhibitor. Cell, 181(2):271–280, 2020.
+[18] J. Jankauskait˙e, B. Jim´enez-Garc´ıa, J. Dapk¯unas, J. Fern´andez-Recio, and I. H. Moal. SKEMPI 2.0: an
+updated benchmark of changes in protein–protein binding energy, kinetics and thermodynamics upon
+mutation. Bioinformatics, 35(3):462–469, 2019.
+13
+
+[19] B. Korber, W. Fischer, S. Gnanakaran, H. Yoon, J. Theiler, W. Abfalterer, N. Hengartner, E. Giorgi,
+T. Bhattacharya, B. Foley, et al. Tracking changes in SARS-CoV-2 Spike: evidence that D614G increases
+infectivity of the COVID-19 virus. Cell, 2020.
+[20] S.-Y. Lee, D.-K. Ryu, H. Noh, J. Kim, J.-M. Seo, C. Kim, C. van Baalen, A. S. Tijsma, H.-Y. Chung,
+M.-H. Lee, et al. Therapeutic efficacy of CT-p59 against P. 1 variant of SARS-CoV-2. bioRxiv, 2021.
+[21] W. Li, Z. Shi, M. Yu, W. Ren, C. Smith, J. H. Epstein, H. Wang, G. Crameri, Z. Hu, H. Zhang, et al.
+Bats are natural reservoirs of SARS-like coronaviruses. Science, 310(5748):676–679, 2005.
+[22] T. W. Linsky, R. Vergara, N. Codina, J. W. Nelson, M. J. Walker, W. Su, C. O. Barnes, T.-Y. Hsiang,
+K. Esser-Nobis, K. Yu, et al. De novo design of potent and resilient hACE2 decoys to neutralize
+SARS-CoV-2. Science, 370(6521):1208–1214, 2020.
+[23] Z. Meng, D. V. Anand, Y. Lu, J. Wu, and K. Xia. Weighted persistent homology for biomolecular data
+analysis. Scientific reports, 10(1):1–15, 2020.
+[24] D. D. Nguyen, Z. Cang, and G.-W. Wei. A review of mathematical representations of biomolecular
+data. Physical Chemistry Chemical Physics, 22(8):4343–4367, 2020.
+[25] E. Procko. The sequence of human ace2 is suboptimal for binding the s spike protein of sars coronavirus
+2. BioRxiv, 2020.
+[26] X.-X. Qu, P. Hao, X.-J. Song, S.-M. Jiang, Y.-X. Liu, P.-G. Wang, X. Rao, H.-D. Song, S.-Y. Wang,
+Y. Zuo, et al. Identification of two critical amino acid residues of the severe acute respiratory syndrome
+coronavirus spike protein for its variation in zoonotic tropism transition via a double substitution strat-
+egy. Journal of Biological Chemistry, 280(33):29588–29595, 2005.
+[27] R. Sanju´an and P. Domingo-Calap. Mechanisms of viral mutation. Cellular and Molecular Life Sciences,
+73(23):4433–4448, 2016.
+[28] Y. Shu and J. McCauley. GISAID: Global initiative on sharing all influenza data–from vision to reality.
+Eurosurveillance, 22(13):30494, 2017.
+[29] H.-D. Song, C.-C. Tu, G.-W. Zhang, S.-Y. Wang, K. Zheng, L.-C. Lei, Q.-X. Chen, Y.-W. Gao, H.-Q.
+Zhou, H. Xiang, et al. Cross-host evolution of severe acute respiratory syndrome coronavirus in palm
+civet and human. Proceedings of the National Academy of Sciences, 102(7):2430–2435, 2005.
+[30] T. N. Starr, A. J. Greaney, S. K. Hilton, D. Ellis, K. H. Crawford, A. S. Dingens, M. J. Navarro, J. E.
+Bowen, M. A. Tortorici, A. C. Walls, et al. Deep mutational scanning of SARS-CoV-2 receptor binding
+domain reveals constraints on folding and ACE2 binding. Cell, 182(5):1295–1310, 2020.
+[31] A. C. Walls, Y.-J. Park, M. A. Tortorici, A. Wall, A. T. McGuire, and D. Veesler. Structure, function,
+and antigenicity of the SARS-CoV-2 spike glycoprotein. Cell, 2020.
+[32] M. Wang, Z. Cang, and G.-W. Wei. A topology-based network tree for the prediction of protein–protein
+binding affinity changes following mutation. Nature Machine Intelligence, 2(2):116–123, 2020.
+[33] R. Wang, J. Chen, K. Gao, Y. Hozumi, C. Yin, and G.-W. Wei. Analysis of SARS-CoV-2 mutations
+in the united states suggests presence of four substrains and novel variants. Communications biology,
+4(1):1–14, 2021.
+[34] R. Wang, J. Chen, K. Gao, and G.-W. Wei. Vaccine-escape and fast-growing mutations in the United
+Kingdom, the United States, Singapore, Spain, India, and other COVID-19-devastated countries. Ge-
+nomics, 113(4):2158–2170, 2021.
+[35] R. Wang, J. Chen, and G.-W. Wei. Emerging vaccine-breakthrough sars-cov-2 variants.
+arXiv:2109.04509, 2021.
+14
+
+[36] R. Wang, Y. Hozumi, C. Yin, and G.-W. Wei. Decoding SARS-CoV-2 Transmission and Evolution and
+Ramifications for COVID-19 Diagnosis, Vaccine, and Medicine. Journal of Chemical Information and
+Modeling, 2020. PMID: 32530284.
+[37] R. Wang, Y. Hozumi, C. Yin, and G.-W. Wei. Mutations on COVID-19 diagnostic targets. Genomics,
+112(6):5204–5213, 2020.
+[38] R. Wang, Y. Hozumi, Y.-H. Zheng, C. Yin, and G.-W. Wei. Host immune response driving SARS-CoV-2
+evolution. Viruses, 12(10):1095, 2020.
+[39] R. Wang, D. D. Nguyen, and G.-W. Wei. Persistent spectral graph. International journal for numerical
+methods in biomedical engineering, 36(9):e3376, 2020.
+[40] F. Wu, S. Zhao, B. Yu, Y.-M. Chen, W. Wang, Z.-G. Song, Y. Hu, Z.-W. Tao, J.-H. Tian, Y.-Y. Pei,
+et al. A new coronavirus associated with human respiratory disease in China. Nature, 579(7798):265–269,
+2020.
+15

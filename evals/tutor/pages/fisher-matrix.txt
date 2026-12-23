@@ -1,0 +1,592 @@
+Fisher Matrix for Beginners
+David Wittman
+Department of Physics and Astronomy, University of California, Davis
+ABSTRACT
+The Fisher information matrix is used widely in astronomy (and presumably
+other fields) to forecast the precision of future experiments while they are still
+in the design phase. Although many sources describe the mathematics of the
+formalism, few sources offer simple examples to help the beginner. This peda-
+gogical document works through a few simple examples to develop conceptual
+understanding of the applications.
+1. Hot Dogs and Buns
+Consider a universe with two kinds of particles: hot dogs and buns. Our model of physics
+is that hot dogs and buns are generally produced in pairs, but that hot dogs occasionally
+are produced alone in a different process. We want to know the pair production rate and
+the hot-dog-only production rate. The only measurements we can do are counting hot dogs
+and buns in a given volume of space.
+In this example, there are two observables: number of hot dogs nh and number of buns
+nb. Each observable has some measurement uncertainty, σh and σb respectively. There are
+two model parameters: pair production rate (call it α) and hot-dog-only rate (β). We can
+write down the model as:
+nh = α + β
+nb = α
+assuming that we survey a unit volume of space and a unit time.
+The whole point of the Fisher matrix formalism is to predict how well the experiment
+will be able to constrain the model parameters, before doing the experiment and in fact
+without even simulating the experiment in any detail. We can then forecast the results of
+different experiments1 and look at tradeoffs such as precision versus cost. In other words,
+we can engage in experimental design.
+1In this simplified example, different experiments could only mean larger or smaller surveys, which would
+change the size of the measurement errors. But we will soon come to a more interesting example.
+arXiv:2510.09683v1 [astro-ph.IM] 9 Oct 2025
+
+– 2 –
+This example is so simple that we can use our intuition to predict what the Fisher matrix
+will predict. When we get the data, we will probably infer the pair-production rate from
+the number of observed buns, and infer the hot-dog-only rate by subtracting the number of
+observed buns from the number of observed hot dogs. If our experiment happens to count
+too many2 buns, it would not only boost our estimate of the pair production rate, but would
+also depress our estimate of the hot-dog-only rate. So there is a covariance between our
+estimates of the two parameters. We can also see that the variance in our estimate of the
+pair-production rate will be equal to (apart from some scaling factors like the total volume
+surveyed) the variance in bun counts, but the variance in our estimate of the hot-dog-only
+rate will be equal to (again neglecting the same scaling factors) the sum of the variances of
+the bun and hot dog counts (because of simple propagation of errors).
+The beauty of the Fisher matrix approach is that there is a simple prescription for setting
+up the Fisher matrix knowing only your model and your measurement uncertainties; and that
+under certain standard assumptions, the Fisher matrix is the inverse of the covariance matrix.
+So all you have to do is set up the Fisher matrix and then invert it to obtain the covariance
+matrix (that is, the uncertainties on your model parameters). You do not even have to decide
+how you would analyze the data! Technically, the Fisher information is an upper limit on
+how precise an unbiased estimator can be (i.e. its inverse is a lower limit on the variance of
+the estimator); this is known as the Cram´er-Rao bound.
+The fact that this approach involves no data analysis is a double-edged sword. It makes
+forecasting easy, so you can swiftly compare a variety of experimental designs. But there
+is no guarantee that you will ever create a data analysis method that reaches this bound.
+Once you have settled on an experimental design, you are advised to generate and analyze
+mock data to confirm that you can come close to that bound, before committing resources
+to actually running the experiment.
+Here’s the prescription for the elements of the Fisher matrix F. For N model parameters
+p1, p2, ...pN , F is an N × N symmetric matrix. Each element involves a sum over the
+observables. Let there be B observables f1, f2...fB , each one related to the model parameters
+by some equation fb = fb(p1, p2...pN ). Then the elements of the Fisher matrix are
+Fij = X
+b
+1
+σ2
+b
+∂fb
+∂pi
+∂fb
+∂pj
+assuming Gaussian errors on each observable, characterized by σb. In this case, identifying
+2By this I mean that the volume surveyed randomly happens to contain more buns than the universal
+average.
+
+– 3 –
+α as p1, β as p2, nh as f1 and nb as f2, we find that3
+F =
+" 1
+σ2
+h
++ 1
+σ2
+b
+1
+σ2
+h
+1
+σ2
+h
+1
+σ2
+h
+#
+Inverting the 2x2 matrix yields the covariance matrix
+ σ2
+b −σ2
+b
+−σ2
+b σ2
+b + σ2
+h
+
+much like we expected.4 This example is underwhelming because it was so simple, but even
+in this case we have accomplished something. The simple approach to data analysis that
+we sketched above would yield the same covariances; and we know the Fisher matrix result
+is the best that can be achieved, so we can now be confident that our data analysis plan is
+actually the best that can be done.
+The full power is really evident when you consider cases with just a few more observables
+and just a few more parameters. It would be extremely tedious to manually write out, say,
+a 4x4 matrix (for four model parameters), each element of which is the sum of say 5 terms
+(for 5 observables), and invert it. But doing it numerically is extremely easy; basically, a
+few lines of code for taking the derivatives, wrapped inside three nested loops (over Fisher
+matrix columns and rows and over observables), plus a call to a matrix library to do the
+inversion. For that small amount of work, you can forecast the (maximum possible) efficacy
+of an extremely complicated experiment!
+2. Fitting a Line to Data
+As a second example, consider fitting a straight line to some data: f = ax + b. Imagine
+that you can afford to take only two data points; at what values of x would you choose to
+measure? Intuitively, we would say as far apart as possible, to obtain the best constraint on
+the slope. With the Fisher matrix, we can make this more quantitative. (Again, note that
+the Fisher information matrix approach does not tell you how to fit a line, or in general how
+to analyze your data.)
+3The student is strongly encouraged to work through this example in detail.
+4Specifically, the following properties meet my expectations: the constraint on the pair production rate
+depends only on the bun measurement; the constraint on the hot-dog-only rate depends on both measure-
+ments; and the off-diagonal term is negative because a fluctuation in the hot dog rate induces an opposite-sign
+fluctuation in the pair-production rate.
+
+– 4 –
+In this case, our two observables are not qualitatively different, like hot dogs and buns.
+They are simply measuring the same kind of thing at two different values of x. But they can
+nonetheless be considered two different observables united by a common model: f1 = ax1 + b
+and f2 = ax2 + b. The Fisher matrix is then5
+F =
+" x2
+1
+σ2
+1
++ x2
+2
+σ2
+2
+x1
+σ2
+1
++ x2
+σ2
+2
+x1
+σ2
+1
++ x2
+σ2
+2
+1
+σ2
+1
++ 1
+σ2
+2
+#
+Inverting this and simplifying with some slightly tedious algebra, we obtain the covari-
+ance matrix 1
+(x1 − x2)2
+ σ2
+1 + σ2
+2 −x1σ2
+2 − x2σ2
+1
+−x1σ2
+2 − x2σ2
+1 x2
+1σ2
+2 + x2
+2σ2
+1
+
+In other words, the variance on the slope is σ2
+1 +σ2
+2
+(x1−x2)2 , which makes perfect sense because
+it’s the variance in y2−y1
+x2−x1 . The other elements are somewhat more complicated, such that you
+would not have guessed them without grinding through the least-squares fitting formulae.
+In fact, we can gain new (at least to me) insight by looking at the covariance between slope
+and intercept: because the numerator contains odd powers of x, we can make it vanish!
+Specifically, if we choose x1
+x2 = −σ2
+1
+σ2
+2
+, we completely erase the covariance between slope and
+intercept.6 If this were an important consideration for your experiment, you’d be glad for
+the insight.
+More commonly, though, we’d have more than two data points. If we can afford a third,
+should we put it in the middle or make it as extreme as possible as well? Answering this
+question analytically would be extremely tedious, so now is the time to code it up.
+Exercise: Write a code to generate and invert the Fisher matrix for fitting a line y(x)
+to n data points. The input should be a vector of x values (where the y’s are measured)
+and a vector of measurement uncertainties, σ, for the y’s. Note that the y’s themselves are
+not needed, and in this basic line-fitting example there is no uncertainty associated with the
+x’s. Your code must allow for σ to be a different value for each data point (‘heteroscedastic
+data’) even if we don’t use that feature right now.
+Running this code with x = (−1, 1) and σ = (0.1, 0.1), I get:
+5Again, the student is strongly encouraged to work this through!
+6The covariance matrix can also be diagonalized without changing x1 or x2, by rewriting f as a function
+of x − x0 and carefully choosing x0; in other words, by generalizing the concept of the “intercept” of the
+function. Thanks to Zhilei Xu and Duncan Watts for pointing this out.
+
+– 5 –
+[[ 0.005 0. ]
+[ 0. 0.005]]
+which confirms the results (or confirms the script, depending on how you look at it). To
+further test the script, add a third point (with the same σ) at x = 0; this should not improve
+the slope constraint, but should help the intercept. The result is:
+[[ 0.005 0. ]
+[ 0. 0.00333333]]
+This confirms that we are correctly interpreting the order of the matrix elements that numpy
+spits out. Finally, move the third point to x = 1 (imagine that this is at the extreme end of
+where you can measure). The result is:
+[[ 0.00375 -0.00125]
+[-0.00125 0.00375]]
+This helped constrain the slope and the intercept, at the cost of some covariance.
+Exercise: (a) Use your code to generate the Fisher matrix for fitting a line to one data
+point and attempt to invert it to obtain the covariance matrix. What happens and why?
+Explain why infinite covariance does not necessarily imply zero information. (b) If we now
+take a second data point at the same value of x, compare what happens to the information
+and the covariance.
+3. Plotting your forecast
+Presenting a covariance matrix as a table is not very useful in real life. You presumably
+want to compare different experiments, and your audience is not going to see the impact of
+all those numbers in table form. Let’s draw our covariance matrix as an ellipse in parameter
+space; it will then be easy to draw multiple ellipses on the same plot. I’ll use Python and
+matplotlib for my implementation. Even if your model has more than two parameters, we
+will only ever plot the covariance for two parameters at a time.
+Any covariance matrix has the form
+C ≡
+ σ2
+x σ2
+xy
+σ2
+xy σ2
+y
+
+(1)
+
+– 6 –
+which is symmetric because σ2
+xy = σ2
+yx always. Furthermore, because (σ2
+xy)2 ≤ σ2
+xσ2
+y (the co-
+variance can’t be larger than the variance), the determinant of this matrix is always positive;
+both eigenvalues are real and positive; and the two eigenvectors are perpendicular. These
+properties map onto an ellipse: the eigenvalues represent (the squares of) the semimajor
+and semiminor axis lengths of the ellipse, and the eigenvectors represent the directions of
+the principal axes.7 I’m not going to prove that, but you should check that it makes some
+sense: an ellipse has three free parameters (major and minor axes and rotation angle) as
+does a symmetric 2 × 2 matrix; and axis lengths could only be represented by positive real
+eigenvalues. A general 2 × 2 matrix has four free parameters and may not have real eigen-
+values so could not possibly represent an ellipse; and a diagonal 2 × 2 matrix has only two
+free parameters, so at best (if it happens to have positive numbers in the diagonal entries)
+it could represent an ellipse with zero rotation.
+For a 2x2 symmetric matrix, there’s a (reasonably) simple closed-form expression for
+the eigenvalues:
+λ1,2 = 1
+2(σ2
+x + σ2
+y ±
+q
+(σ2
+x − σ2
+y )2 + 4σ4
+xy ) (2)
+The square roots of these eigenvalues are the semiaxis lengths of your 68% confidence ellipse—
+apart from a scaling factor I will now explain. Let’s look at a covariance matrix where we
+can read the eigenvalues right off: 2 0
+0 1
+
+(3)
+Clearly, the eigenvalues are 2 and 1. The variances in the parameter estimates will be 2 and
+1, respectively, so the uncertainties will be √2 and √1. The zero off-diagonal elements tell
+us there is no correlation between the parameters, so you would think the confidence ellipse
+would be plotted with a horizontal semimajor axis of √2 and a vertical semimajor axis of
+√1. But there is an important subtlety when going from confidence intervals (CI) on one
+parameter at a time to the joint confidence interval on two parameters, as follows.
+To most clearly see the 1-D vs 2-D distinction, let’s rescale the units of our “x” parameter
+so our covariance matrix is simply 1 0
+0 1
+
+(4)
+You already know this implies a 68% CI of ±1 on each of parameter individually. But the
+joint CI cannot be a circle of radius 1. Figure 1 illustrates why, with a cloud of points
+illustrating the likelihood distribution corresponding to this covariance matrix. The unit
+7In the limit where (σ2
+xy )2 = σ2
+xσ2
+y the ratio of eigenvalues is infinite and the determinant vanishes, but
+you can still think of this as an “ellipse” with a minor axis length of zero.
+
+– 7 –
+circle encloses less than 68% of the points. This is because of dimensionality: we were given
+that the vertical gray stripe includes 68% of the points (because the 68% CI is ±1 on this
+parameter), so the unit circle, which has the same width but covers much less area, must
+contain a substantially smaller fraction of the points. If you do the 2-D Gaussian integral to
+find the fraction of the points (ie the fraction of the likelihood) within a given radius, you
+will find that 68% lie within a radius of 1.5158. Therefore, you must draw your joint (68%)
+CI as an ellipse with principal semiaxes 1.5158 times the (square roots of the) eigenvalues
+of your covariance matrix.8 The dimensionality argument and the factor of 1.5158 apply to
+any ellipse describing a 2-D joint CI, no matter its axis ratio or rotation.9
+Rotation: I mentioned above that the covariance matrix eigenvectors determine the di-
+rections of the ellipse principal axes, but there is an efficient shortcut. For plotting purposes,
+you simply want to know the position angle (PA) of the major axis. It takes a page or two
+of algebra to work this out from the eigenvectors,10 but the result simplifies down to
+tan 2θ = 2σ2
+xy
+σ2
+x − σ2
+y
+(5)
+where θ is measured counterclockwise from the x axis. Note that an ellipse is a ‘headless
+vector’: the direction it points can only be determined modulo 180◦. So a PA of, say, 35◦
+would be the same as a PA of 215◦. The procedure described here will give you a PA in the
+range ±90◦.
+A few other quick conceptual points:
+• apply this knowledge to plots that you see, not just plots that you make. If you see a
+forecast that plots a perfect ellipse, you can be pretty sure that it was made with the
+Fisher matrix. In contrast, a more detailed forecast would involve simulating data for
+the proposed experiment, then analyzing that mock data—and such an analysis would
+rarely come up with a perfect ellipse for its confidence intervals. The ellipse is a sign
+that the forecast does not account for the nitty gritty details of the experiment, and
+that it’s the best that could possibly be done if the experiment is run.
+• where in parameter space do you center your forecast ellipse? The Fisher machinery
+is agnostic: if you didn’t use the value of a particular model parameter at any point in
+8If you want a joint 2σ (95.4% CI), use 2.2977 times the eigenvalues, and for 3σ (99.7% CI), use a factor
+of 3.5292. These values all come from the same 2-D Gaussian integral, just with different limits.
+9To see this, imagine that you can always reparametrize to obtain uncorrelated parameters—thus making
+an ellipse aligned with the principal axes of your parameter space—and then rescale the units of your
+parameters to obtain unit variance.
+10See, for example, http://scipp.ucsc.edu/~haber/ph116A/diag2x2_11.pdf.
+
+– 8 –3 2 1 0 1 2 3
+3
+2
+1
+0
+1
+2
+3
+Fig. 1.— A distribution that is standard normal in both x and y. The shaded rectangles
+highlight how 68% of the points have x in [-1,1] and 68% have y in [-1,1]. But the circle
+demonstrates that far fewer are within 1 unit of the origin. Therefore, the joint 68% CI
+should be larger—by a factor of 1.52 according to a 2-D Gaussian integral.
+your forecast, you can center the ellipse on any value of that parameter. Most people
+would center it on the currently accepted best value, to better compare the forecast
+with current constraints.
+4. Fiducial models
+In the previous paragraph I wrote “if you didn’t use the value of a particular model
+parameter at any point in your forecast...”. In the hot dog/bun and line-fitting examples, we
+did not use them. The forecast is the same regardless of what the actual slope and intercept
+turned out to be. This is remarkable. It happened because the observables were linear in
+the parameters. Because of that linearity, the derivatives you put into F did not depend at
+all on the model parameters.
+You will find many situations in which those derivatives do depend on the model pa-
+
+– 9 –
+rameters. For example, consider y = exp(−x/x0):
+∂y
+∂x0
+= x
+x2
+0
+exp(−x/x0).
+Conceptually, it makes sense that x0 would figure into the precision of your experimental
+constraints; after all, the larger the exponential scale length, the less able you are to detect
+any decline if you are sampling a fixed range of x.
+Therefore, you must assume a value of the model parameter in order to obtain a forecast.
+Is this circular reasoning? No, you are merely forecasting the precision of the experiment,
+not its outcome. If the precision depends on the parameter values, you must make your
+guess for what they are—you must declare your fiducial model —and forecast based on that.
+To do a thorough job, you should repeat the forecast for some other parameter values and
+then assess how much the precision really depends on those model parameters.
+This is a good reminder that the whole Fisher matrix formalism is based on how the data
+respond to an infinitesimal perturbation of the model parameters. Remember the derivatives
+∂fb
+∂pi ? Those are infinitesimal perturbations. It’s a bit of an extrapolation to assume that the
+same response is true for large perturbations. (Exception: for some parameters, such as slope
+and intercept in the line-fitting case, we can prove mathematcically that the extrapolation
+is exact.) This statement cuts both ways: the forecast may be overly optimistic due to
+this property, but it may also be overly pessimistic. Here’s a striking example: imagine
+your model is a parabola y = a(x − b)2, so the derivative with respect to b is 2a(x − b).
+Therefore, any data taken at x ≈ b contributes (in this formalism) zero information about b.
+Graphically speaking, the nature of a parabola is that an infinitesimal horizontal shift has,
+to first order, no effect near the vertex. But finite shifts will have an effect; they are simply
+not captured by the Fisher formalism. So the Fisher forecast dramatically underestimates
+how points near the vertex can help constrain b.
+5. Priors
+A prior represents your knowledge of the model parameters prior to the experiment.
+In the context of forecasting constraints using the Fisher matrix, it represents how precise
+your prior knowledge is. This is easy to visualize in terms of the covariance matrix. In the
+line-fitting example, imagine that by some revealed knowledge (from a previously published
+experiment, perhaps, or because of some theoretical consideration), you already know the
+slope to within σslope,prior and the intercept to within σintercept,prior. You could then represent
+your prior knowledge with the covariance matrix
+
+– 10 –
+ σ2
+slope,prior 0
+0 σ2
+intercept,prior
+
+(again, we are assuming Gaussian uncertainties). You can invert this into a Fisher matrix
+"
+σ−2
+slope,prior 0
+0 σ−2
+intercept,prior
+#
+and add it to your experiment’s Fisher matrix. This represents the total information available
+(the full name of the Fisher matrix is the Fisher information matrix, after all; it is the inverse
+of the variance). Now invert that total matrix into a new covariance matrix to yield a forecast
+of the covariances you will have after doing your experiment.
+That’s a conceptual view. In practice, you may have a prior on only one of the parame-
+ters, and you cannot represent this with an invertible matrix. So in practice people just add
+σ−2
+prior to the appropriate diagonal element of F.
+It’s fun to add a prior and watch your confidence intervals shrink. On the flip side,
+you may find that your experiment yields so little information on some parameter that the
+Fisher matrix is not even invertible. Then you need to add a prior to go further. This alone
+provides a valuable insight into your proposed experiment.
+Note that priors added through this formalism are necessarily Gaussian. You may want
+to apply, say, a “tophat” prior (uniform from 0–1 and vanishing outside that range), and
+you can do that easily at the data analysis stage, but this formalism does not allow you to
+forecast that easily. You will have to approximate it with a Gaussian prior.
+If you know a parameter very, very well, you will get an extremely large number in
+that Fisher matrix element. In the limit where you want to fix a parameter completely,
+you may want to just remove it (i.e., remove the corresponding column and row) from the
+Fisher matrix rather than put a ginormous number there, to protect yourself from numerical
+instabilities.11
+11Numerical instabilities in inverting matrices are more common than beginners may think. If you find
+that your Fisher matrix has a large condition number (ratio of largest to smallest eigenvalue), you may try
+rescaling some parameters to bring the condition number down and insure numerical stability when inverting
+it.
+
+– 11 –
+6. Nuisance Parameters and Marginalizing
+In the line-fitting example, what if you recorded a bunch of data and derived a fit, but
+are interested only in the slope and not at all in the intercept? Then the intercept can be
+considered a nuisance parameter, and you would like to integrate or marginalize over possible
+values of this parameter when placing confidence limits on the slope.
+At least, that’s the way of viewing it when you’re actually analyzing your data. In terms
+of forecasting, the Fisher matrix makes this trivial: the values in F−1 are the marginalized
+variances. This is repeating the point made by Figure 1: the joint CI takes some work to
+derive from the individual CI. The latter can simply be read off the covariance matrix.
+More commonly, nuisance parameters are those which describe the experiment and
+not the scientific model. For example, you may have a calibration in your measurement
+machinery which is uncertain by 10%. You should explicitly write a variable calibration
+factor into the model and add expand the Fisher matrix to include this variable, taking all
+the necessary derivatives. Then, represent the 10% prior on the calibration parameter by
+adding to the appropriate diagonal element of the Fisher matrix before inverting.
+In some cases, you may find that the Fisher matrix forecasts a tight constraint on your
+calibration parameter even without specifying a prior on it. If so, you have stumbled into
+a self-calibration regime. The parameter space and the experiment might work together so
+that you can use the data to simultaneously solve for model and calibration parameters,
+without incurring much extra uncertainty on the model parameters.
+Exercise: Return to the exercise in which we forecast constraints provided by fitting
+a line to one data point (or multiple data points over a very limited range of the indepen-
+dent variable). Imagine you have prior information about the intercept from some other
+experiment or from theory. Add this information to the Fisher matrix and show that the
+covariance matrix no longer blows up. Interpret this result.
+Exercise: (a) A typical galaxy model says that the intensity as a function of radius
+is I(r) = I0 exp(− r
+r0 ). At each value of r there is some uncertainty in your measurement
+of I; let us call this σI . Find the covariance matrix if you measure I at three values of
+r: 0, r0, and 2r0 (you may want to write a script to do this). (b) In real images there is
+always background light so you fit a model I(r) = I0 exp(− r
+r0 ) + b where b is a uniform
+background. Find the covariance matrix for estimating all three parameters from the data.
+(c) For physical reasons, the amount of background light cannot be arbitrarily large, nor can
+it be less than zero. Put some prior on b and see how that affects your constraint on I0 and
+r0. Note that assigning this prior is a bit of an art and is quite distinct from assigning σI ,
+which should be known rigorously based on the properties of your camera.
+
+– 12 –
+7. Multiple Experiments
+What if we have multiple experiments that constrain a model? The Fisher matrix
+makes it easy to forecast the precision of a joint analysis: just add the Fisher matrices of
+the experiments, and invert the summed matrix. To see this, just consider the different
+experiments as different observables; we were already summing over the B observables of
+a given experiment to produce each element of F, so now we simply sum over the B1
+observables of the first experiment, the B2 observables of the second experiment, and so on.
+Note that the different experiments’ observables do not at all have to depend on the model
+in the same way! The ∂fb
+∂pi terms represent each particular observable’s relationship to the
+model.
+If you are combining multiple experiments and each experiment has multiple nuisance
+parameters, F can get very large (in terms of number of elements N 2
+param, not the size of the
+elements). If you need to reduce the size of F to invert it, there may be a workaround. If the
+nuisance parameters of each experiment are uncorrelated, you can find the covariance matrix
+for the first experiment, then remove the rows and columns corresponding to the nuisance
+parameters, and invert to find the “marginalized Fisher matrix” for that experiment. You
+then sum the marginalized Fisher matrices for all the experiments and invert to get the final
+covariance matrix. Obviously you can’t take this shortcut for nuisance parameters which are
+correlated from experiment to experiment. We tend to assume that these correlations don’t
+exist and that therefore we can take the shortcut of marginalizing first, but think carefully
+when you do this. Don’t just do it by default.
+8. Some asterisks
+In some experiments the uncertainties on the data points will not be Gaussian. The
+more general expression for the Fisher matrix elements is:
+Fij = ∂ ln L
+∂pi
+∂ ln L
+∂pj
+where L is the likelihood and the partials, as noted above, are evaluated at the fiducial model
+values.
+In many sources, you will see the Fisher matrix defined with second partials rather
+than with products of first partials. According to Wikipedia, the product of first partials is
+baked into the definition, while the expression in terms of second partials follows if “certain
+regularity conditions” are met. This is related to another confusing issue you will discover
+as you read more: there is a conceptual distinction between the “theoretical” information
+
+– 13 –
+matrix which we have discussed here, and the “observed” information matrix which is related
+to the curvature (second partials) of the likelihood surface which you calculate from your
+actual observed data. The fact that these two will equal each other under certain assumptions
+is what allows you to make the forecast.
+9. Further reading
+These resources are biased toward the astrophysics literature because that is what I am
+familiar with. Additional suggestions would be appreciated.
+The Dark Energy Task Force report (http://arxiv.org/ftp/astro-ph/papers/0609/
+0609591.pdf) has a nice summary of the math behind Fisher matrix analysis starting on
+p. 94. The Findings of the Joint Dark Energy Mission Figure of Merit Science Working
+Group (http://arxiv.org/PS_cache/arxiv/pdf/0901/0901.0721v1.pdf, starting on p.
+4) repeats much of this but also adds some cautionary notes on numerical instabilities to
+watch for when doing the matrix operations.
+Two papers are often credited with introducing Fisher forecasts to astrophysics: Tegmark
+1997, PRL 79, 3806 and Tegmark, Taylor & Heavens 1997, ApJ 480, 22.
+Dan Coe’s Fisher Matrices and Confidence Ellipses: A Quick-Start Guide and Soft-
+ware (http://arxiv.org/PS_cache/arxiv/pdf/0906/0906.4123v1.pdf) helps you con-
+vert Fisher matrices to confidence contours and includes links to relevant software packages.
+Alan Heavens et al have developed generalized Fisher matrices, which allow forecasts
+in more complicated cases (such as errors in both “x” and “y” directions, and also includ-
+ing other thorny situations.) See https://ui.adsabs.harvard.edu/abs/2014MNRAS.445.
+1687H/abstract.
+Acknowledgements
+Helpful feedback and typo-catching for the original version of this document was pro-
+vided by Will Dawson and Andrew Bradshaw at UC Davis, Zhilei Xu and Duncan Watts
+at Johns Hopkins, William Peria at the Fred Hutchinson Cancer Research Center, Michael
+Saginaw somewhere out there on the Web, and Ioana Zelko at Harvard University. I thank
+Jackson Taylor (at West Virginia University) and Denise Schmitz (then at Caltech) for en-
+couraging me to submit this guide to arXiv, and Jackson Taylor also for proofreading the
+expanded version submitted to arXiv.
+
+– 14 –
+Appendix: ellipse plotting in Python
+In Python, you can draw the forecast ellipse with this code:
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib.patches import Ellipse
+C = np.array([[ 0.00375,-0.00125], [-0.00125, 0.00375]])
+eigenvals, eigenvecs = np.linalg.eig(np.mat(C))
+major_axis = 2*1.52*np.sqrt(eigenvals[0])
+minor_axis = 2*1.52*np.sqrt(eigenvals[1])
+angle = np.degrees(0.5*np.arctan2(2*C[0,1],C[0,0]-C[1,1]))
+myellipse = Ellipse(xy=[0,0],width=major_axis,height=minor_axis,angle=angle)
+ax = plt.subplot(111)
+ax.add_artist(myellipse)
+# plot decorations/details
+plt.xlabel(’slope’)
+plt.ylabel(’intercept’)
+plotsize = 0.2 # these three lines are needed
+plt.xlim(-plotsize,plotsize) # because matplotlib is not
+plt.ylim(-plotsize,plotsize) # auto-detecting the best plot size
+ax.set_aspect(’equal’)
+plt.show()
+The result is:
+
+– 15 –
+Important notes:
+• as explained in the main text, there is a factor of 1.52 in the axis lengths because we
+are plotting the joint CI; and here there is an additional factor of 2 because matplotlib
+ellipses are specified in terms of their principal axes, rather than semi-axes.
+• this ellipse is centered at (0,0) but you will want to center it at your fiducial model.
+• when a matplotlib plot has no data, only drawings, you may need to tell matplotlib
+the limits on the plot, as is done here.
+• matplotlib plots by default do not have equal aspect ratio. This can deceive the reader:
+the covariance matrix dictates that the ellipse should be at −45 degrees, but it won’t
+appear to be at that angle if your plot is not square. Pay attention to the plot aspect
+ratio to communicate clearly with your audience.

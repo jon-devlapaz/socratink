@@ -1,0 +1,876 @@
+AI Judges in Courts of the Future and
+the Right to a Fair Trial in the ECHR
+Vytautas Mizaras, Paulius Jurcys, Mark Fenwick, Brian D. Earp, Souichirou
+Kozuka, Sebastian Porsdam Mann, & Yogesh K. Dwivedi1
+Published in The Cambridge Handbook of AI and Technologies in Courts, (Monika
+Zalnieriute & Agnė Limantė eds., Cambridge University Press 2026), pp 419-436
+Abstract
+This chapter examines concerns that AI might replace human judges, potentially
+compromising the right to a fair trial and other fundamental rule of law values. Rather than
+dismissing these concerns, we present a balanced analysis of the opportunities and challenges
+posed by AI-enhanced judicial decision-making. We explore this issue through the lens of
+Article 6 ECHR, examining potential applications including case management, evidence
+collection, and legal interpretation. We emphasise the critical need for transparency and
+robust safeguards to protect due process rights. Equally significant are questions surrounding
+perceptions of justice and the maintenance of public trust and legitimacy in judicial
+proceedings. Even sophisticated AI systems require continuous oversight and human
+interpretive expertise to ensure that litigants and the broader public perceive the technology
+and judicial role as efficient, fair, and reliable. The chapter concludes by developing a
+typology of AI in judiciary—from judicial clerks to bureaucratic judges to R. Dworkin’s
+idealised “Judge Hercules”—examining how AI can enhance traditional judicial capabilities
+and improve overall judicial performance.
+Keywords
+Access to justice; AI judge; human judge-in-the-loop; algorithmic justice.
+1 Prof. S. Kozuka’s work was supported by JST Moonshot R&D Grant Number JPMJMS2215. Sebastian
+Porsdam Mann’s work was supported by a Novo Nordisk Foundation Grant for a scientifically independent
+International Collaborative Bioscience Innovation & Law Programme (Inter-CeBIL programme - Grant Number
+NNF23SA0087056).
+1
+
+Outline
+Outline..................................................................................................................2
+1. Introduction.....................................................................................................3
+2. Article 6 of the ECHR and the Risks of AI “Replacing” Human Judges..5
+2.1. The Right to a Fair Trial........................................................................... 5
+2.2. The Uses of AI that Are Likely to be Compatible with Article 6
+Guarantees..................................................................................................... 12
+2.4. Specific Guarantees in Criminal Matters................................................16
+3. A Taxonomy of AI Judges: Assistant, Decision-Maker, Provocateur...... 16
+3.1. The AI-Judicial Clerk............................................................................. 17
+3.2. An AI Bureaucratic Judge...................................................................... 18
+3.3. The AI “Judge Hercules”........................................................................20
+5. Conclusion..................................................................................................... 23
+2
+
+1. Introduction
+As early as 1963, Reed C. Lawlor, an American attorney, anticipated the transformative
+potential of new technologies in the legal field. “The computer,” he observed, “is not a
+substitute for lawyers and judges. It is a tool that will lighten their burdens and aid them in
+achieving clear thinking more readily and with less fatigue.”2 Lawlor’s perspective captures a
+timeless question: the capacity of technological progress to augment and enhance human
+capabilities while preserving the uniquely human qualities deemed central to the
+administration of justice and the rule of law.
+Modern developments have dramatically exceeded these early expectations. Today’s large
+language models (LLMs), representing our primary focus in this chapter, have demonstrated
+previously unseen generative and reasoning capabilities. Unlike earlier judicial AI systems
+that performed narrow tasks, such as the COMPAS risk assessment tool,3 LLMs can engage
+in complex legal analysis,4 follow extended chains of logic, and generate detailed
+justifications for their conclusions. This is particularly significant given that reasonable
+argumentation lies at the core of judicial decision-making. Where earlier systems offered only
+opaque outputs, LLMs now provide explicit, contestable reasoning chains that human judges
+can scrutinise, debate, and accept/ reject.5
+Even before these advancements, the rapid pace of the technology had led some to foresee
+their imminent impact on the judiciary. In 2016, Dutch computer scientist J. van den Herik
+offered a provocative prediction. By 2030 or 2040, AI systems could deliver most judicial
+decisions autonomously.6 His vision suggested a profound transformation of legal systems,
+one in which humans could relinquish control and accept judgments rendered by machines.
+6 Jaap van den Herik, ‘In 2030 zullen computers rechtspreken’ (Mr Online, 31 October 2016)
+<https://www.mr-online.nl/in-2030-zullen-computers-rechtspreken/> accessed 7 May 2025.
+5 Sebastian Porsdam Mann, Brian D Earp, Peng Liu, and Julian Savulescu, ‘Reasons in the Loop: The Role of
+Large Language Models in Medical Co-Reasoning’ (2024) 24(9) Am J Bioeth 105-107.
+4 Daniel M Katz, Michael J Bommarito, Shang Gao and Pablo Arredondo, ‘GPT-4 Passes the Bar Exam’ (2024)
+382(2270) Philos. Trans. R. Soc. A 20230254.
+3 Anthony Potts, ‘Implementation of Risk Assessment Tools in the Criminal Justice System: What Is a Fair
+Approach?’ (Roosevelt Institute, 30 October 2020)
+<https://rooseveltinstitute.org/wp-content/uploads/2020/10/RN_EmergingFellows_AnthonyPotts_IssueBrief_20
+2010.pdf> accessed 7 May 2025.
+2 Reed C Lawlor, R C Lawlor, ‘What Computers Can Do: Analysis and Prediction of Judicial Decisions’ (1963)
+49(4) ABA J 337.
+3
+
+This vision of post-human machinic justice raises questions about legitimacy, accountability,
+and the role of human discretion in the administration of justice. What happens to the
+essential values of fairness and understanding when the gavel is in the hands of a
+software-powered algorithm?
+AI systems can assume various roles within the judiciary, each of which would require its
+own norms and rules.7 On the one hand, they might serve as AI assistants, supporting judges
+by conducting research tasks, predicting outcomes, drafting decisions, and streamlining the
+decision-making process. In this capacity, AI enhances human judgment without supplanting
+it, acting as a tool for efficiency and precision. On the other hand, AI systems might take on a
+more transformative role as “e-judges” or “robot judges,” replacing human judges entirely
+and deciding cases autonomously in fully automated judicial proceedings.8 These extremes
+represent distinct paths forward, each raising ethical, legal, and institutional questions about
+justice’s future and human agency’s place within it.
+In this context, ensuring compliance with fundamental rights and principles enshrined in
+human rights instruments is a critical prerequisite for using AI in the judiciary and one of its
+most formidable challenges. From a European perspective, the potential for AI to shift from
+assistant to decision-maker, potentially replacing human judges, raises significant concerns
+reflected in recent legal and ethical frameworks. As the European Commission for the
+Efficiency of Justice (CEPEJ) observes, when AI tools are employed to resolve disputes or
+assist judicial decision-making, they must not compromise the essential guarantees of access
+to a—presumably human—judge.9
+Most significantly, aligning AI in the judiciary requires meeting the standards with the
+individual rights codified in the European Convention on Human Rights (ECHR). This
+includes upholding the guarantees of a fair trial—particularly the right to a legally established
+judge, the right to an independent and impartial tribunal, and the principle of equality of arms
+in judicial proceedings.10 These requirements demand a high degree of technical
+sophistication and a deep commitment to preserving the core values that define justice itself.
+10 Ibid 15.
+9 CEPEJ, European Ethical Charter on the Use of Artificial Intelligence in Judicial Systems and Their
+Environment (Adopted at the 31st plenary meeting of the CEPEJ, Strasbourg, 3-4 December 2018), 8.
+8 For clarity: robots are not the same as AI—they are physically embodied. An AI system could act as an
+e-judge without being a robot judge, whereas a robot judge would necessarily be an AI judge.
+7 Brian D Earp and others, ‘Relational Norms for Human-AI Cooperation’ (arXiv, 17 February 2025)
+<https://arxiv.org/abs/2502.12102 accessed 7 May 2025.
+4
+
+Given the European legal landscape, which emphasises human rights and oversight, we
+explore the implications of AI judges from the perspective of Article 6 of the ECHR. The
+chapter proceeds as follows. Section 2 critically assesses the compatibility of AI systems with
+the procedural and substantive guarantees of Article 6 of the ECHR, identifying areas of
+tension, such as adversarial principles, judicial reasoning, and public hearings, alongside
+domains where AI may enhance justice, including legal certainty, independence, and
+efficiency. Section 3 introduces a typology of use cases based on distinct judicial roles—from
+clerks and bureaucratic adjudicators to the quasi-mythical “Judge Hercules.” The goal of the
+typology is to emphasise the plurality of functions that AI might perform in a judicial context,
+and the need to reconcile each of these functions with Article 6, and other, human rights
+guarantees.
+2. Article 6 of the ECHR and the Risks of AI “Replacing” Human
+Judges
+2.1. The Right to a Fair Trial
+Background & Core Principles
+The fundamental task of a court is to uphold and serve the rule of law, a cornerstone of every
+democratic society.11 A key aspect of the rule of law is ensuring both procedural and
+substantive legal protection of individuals.12 While people expect speed and efficiency for
+routine matters, they seek processes that make them feel seen and heard when decisions
+involve complex fact assessments and conflict resolution. Yet, not all judicial tasks are
+complex; routine matters like default judgments are well-suited for automation. AI might
+help distinguish these from cases needing deeper analysis, enhancing efficiency and allowing
+judges to focus on more complex matters. This division of labour streamlines processes, and
+facilitates focusing on more challenging cases.
+If we were to design a system where an AI-powered judge replaces human judges, the AI
+judge would need to fully assume all the tasks of a human judge during legal proceedings,
+12 Ibid.
+11 Tom Bingham, The Rule of Law (Allen Lane 2010).
+5
+
+including those requiring the elusive “human touch.” While judges act as information
+processors and problem solvers—roles AI could replicate—judging also requires empathy,
+moral reasoning, and navigating human complexities, which AI struggles to match.13 A
+judge’s role goes beyond information processing, involving fact analysis, legal interpretation,
+and applying discretion to resolve ambiguities, develop principles, and manage cases.
+In criminal cases, AI can propose sentences, but human judges weigh evidence, sometimes
+opting for community service, therapy, or restorative measures. Judges recognise each
+defendant’s uniqueness, may extend mercy, and offer second chances—discretion grounded
+in an empathy that algorithms entirely lack.14 Moreover, judicial decisions never occur in
+isolation. Broader societal impacts, community values, and parties’ circumstances shape
+outcomes. Finally, judicial reasoning intertwines rational analysis with intuition and moral
+judgment. During periods of social transition or crises of various kinds, this heightened
+human role becomes even more critical.
+The right to a fair trial is at the core of human rights protection. Ensuring a fair trial is one of
+the most fundamental principles of any democratic society under the rule of law.15 Since its
+establishment in 1959, the European Court of Human Rights (ECtHR) has interpreted Article
+6 of the ECHR in its case law for more than sixty years. As a result, its jurisprudence has
+made the ECHR amongst the most significant documents for developing the right to a fair
+trial.
+Judges have a duty to uphold fairness throughout all stages of legal proceedings, as any
+breach may violate the right to a fair trial. Article 6 of the ECHR applies to AI use in the
+justice system, dividing its guarantees into those that can be maintained and those at risk.
+Guarantees like independence, impartiality, timely proceedings, and legal certainty, in our
+opinion, may be advanced via AI support. However, principles such as adversarial
+proceedings, equality of arms, reasoned decisions, and public hearings may be compromised
+15 Pretto and Others v. Italy (1983), para 21.
+14 This does not eliminate the risk of human bias, as studies show less attractive defendants often face harsher
+judgments. We must ask: is the judge’s ‘unique character’ a meaningful moral judgment beyond AI’s reach, or
+simply a gateway to human prejudice? Richard A Kulka and Joan B Kessler, ‘Is Justice Really Blind? The
+Influence of Litigant Physical Attractiveness on Juridical Judgment’ (1978) 8(4) J Appl Soc Psychol 366–81;
+Dennis J Devine and David E Caughlin, ‘Do They Matter? A Meta-Analytic Investigation of Individual
+Characteristics and Guilt Judgments’ (2014) 20(2) Psychol Pub Pol’y & L 109.
+13 Psychology research contests the idea that empathy is essential for justice, as we tend to empathise more with
+those who resemble us or seem attractive, making rational compassion a more appropriate guide. See Paul
+Bloom, ‘Empathy and Its Discontents’ (2017) 21(1) TiCS 24–31.
+6
+
+by AI use. As such, the starting point of any discussion needs to be a recognition of the
+contingency of the effects of AI upon the operation of this right.
+The ECtHR has consistently held that the right to adversarial proceedings and the principle of
+equality of arms are fundamental components of a fair trial. These rights ensure that all
+parties have the opportunity to know and respond to the evidence or observations presented,
+influencing the court’s decision. These principles take on renewed significance when
+integrating AI-based tools into the decision-making process. For the right to adversarial
+proceedings to be preserved, it is crucial to make both quantitative and qualitative
+information about the AI system publicly accessible—especially to the parties involved in the
+trial.
+Such transparency allows parties to understand the construction of the system’s scales, assess
+their limitations, and challenge them effectively before a judge.16 Transparency must extend
+to the workings of the AI algorithm itself, which must be communicated in clear,
+understandable human language. While earlier AI systems were “black boxes,” modern
+open-source LLMs enable detailed examination of their reasoning processes. However, if
+these systems remain closed and proprietary, parties are deprived of the opportunity to
+scrutinise and challenge their reasoning correctly. This is particularly crucial as these systems
+can generate sophisticated arguments requiring proper adversarial examination.
+In addition, the principle of equality of arms demands a “fair balance” between the parties in
+judicial proceedings. Fairness in this context is not merely procedural; it is substantive,
+ensuring that neither side is placed at a significant disadvantage. However, the increasing use
+of AI in courtrooms poses a potential challenge to this equilibrium.
+AI-based tools may enhance efficiency and accessibility for certain parties—such as the state,
+well-resourced companies, or individuals with high levels of technological literacy. Yet, they
+can simultaneously create barriers for others, particularly those less familiar with technology
+or without access to adequate resources.17 As AI systems become more complex, courts may
+rely on computer experts, creating a risk that wealthier parties could gain an advantage
+through better access to such expertise. This could undermine the fairness ensured by the
+17 CEPEJ (n 9), 47–48.
+16 CEPEJ (n 9), 47.
+7
+
+principle of equality of arms. To safeguard fairness and public trust, courts must ensure equal
+access to necessary tools and expertise for all parties, regardless of resources.
+To uphold the principle of equality of arms, it is therefore essential that when a judge intends
+to rely on AI-based technology in decision-making, the affected party is granted open access
+to the AI algorithm, which forms the basis of that decision, whatever form such reliance
+takes. This access should enable the party to challenge the algorithm’s scientific validity,
+scrutinise the weight assigned to various elements, and identify any potential errors in its
+conclusions.18
+However, the opacity of many AI systems makes it extremely difficult for litigants to
+challenge their use, as they cannot know if suspect factors influenced those decisions.19 Such
+opacity clearly undermines fairness and accountability in judicial proceedings.
+The Reasons for Judicial Decisions
+As a fundamental assurance to the parties that their case has truly been heard, courts are
+obligated to provide sufficient reasons for their decisions.20 This requirement is not merely
+procedural—it is essential to fostering respect for judicial decisions among both the parties
+and society at large. A human judge reaches a reasoned decision by analysing the facts,
+applying the relevant law, and constructing coherent legal argumentation.
+A proper “justification” is more than a statement of the outcome. It is a transparent and
+articulated explanation of the reasoning behind the judgment, demonstrating why the decision
+is valid, reliable, just, and reasonable. Equally important, the reasons provided must enable
+the parties to make effective use of any available right of appeal.21 Without clear and
+comprehensive reasoning, the ability to challenge a decision meaningfully is compromised,
+eroding trust in the judicial process and the rule of law itself.
+Earlier machine-learning and first-generation generative AI systems suffered from the
+“black-box” problem: they could not explain how they reached their conclusions.22 A new
+22 Cynthia Rudin, ‘Stop Explaining Black Box Machine Learning Models for High-Stakes Decisions and Use
+Interpretable Models Instead’ (2019) 1 Nat Mach Intell 206–15.
+21 Hirvisaari v Finland App no 49684/99 (2001) para 30.
+20 H v Belgium App no 8950/80 (1987) para 53.
+19 See eg, Brian Christian, The Alignment Problem: Machine Learning and Human Values (W W Norton &
+Company 2020).
+18 CEPEJ (n 9), 55.
+8
+
+wave of “reasoning models”—OpenAI’s o-series (GPT-o1, o3, o4-mini), Google’s Gemini
+2.5 Pro, DeepSeek-R1 and extended-thinking modes like Claude—has begun to overcome
+that limitation.23 Through chain-of-thought prompting,24 retrieval-augmented generation25 and
+tool integration, these models produce step-by-step textual explanations that emulate human
+reasoning, construct arguments, identify inferences and, where configured, cite supporting
+sources. This marks a shift from earlier AI that relied mainly on statistical correlations and
+offered little or no narrative justification for their outputs to users and researchers.
+However, the critical question for the judiciary is not merely whether AI can generate text
+that appears reasoned, but whether this AI-generated reasoning meets the rigorous standards
+required for judicial decisions under Article 6. Significant challenges remain regarding
+AI-generated reasoning, particularly the uncertainty over whether the provided
+“chain-of-thought” truly reflects the algorithm’s decision-making process or is merely a
+plausible post-hoc explanation.26 If the reasoning is opaque or disconnected from the actual
+process, it undermines the principle of reasoned decisions central to ECHR Article 6. Even
+with more interpretable models, understanding specific outputs often remains elusive,
+especially with proprietary systems. This echoes longstanding “black box” concerns and
+raises transparency issues that could impact public trust and the perceived legitimacy of
+AI-assisted judicial decisions.
+Post-hoc rationalisation is not unique to AI; legal realism and cognitive science27 show
+human judges likewise construct after-the-fact justifications.28 While this bias is checked
+28 Oliver W Holmes, ‘Codes, and the Arrangement of the Law’ (1870) 5 Am L Rev (stating that “[i]t is the merit
+of the common law that it decides the case first and determines the principle afterwards”); Dan Simon, ‘A Third
+View of the Black Box: Cognitive Coherence in Legal Decision Making’ (2004) 71 U Chi L Rev 511; Wei Lu
+27 Richard E Nisbett & Timothy D Wilson, ‘Telling More Than We Can Know: Verbal Reports on Mental
+Processes’ (1977) 84(3) Psychol Rev 231; Chris Fields, James F Glazebrook & Michael Levin, ‘Principled
+Limitations on Self-Representation for Generic Physical Systems’ (2024) 26 Entropy 194.
+26 Tamera Lanham and others, ‘Measuring Faithfulness in Chain-of-Thought Reasoning’ (arXiv, 17 July 2023)
+<https://arxiv.org/abs/2307.13702> accessed 7 May 2025; Miles Turpin, Julian Michael, Ethan Perez & Samuel
+Bowman, ‘Language Models Don’t Always Say What They Think: Unfaithful Explanations in
+Chain‑of‑Thought Prompting’ (2023) 36 Adv Neural Inf Process Syst 74952–65.
+25 Patrick Lewis and others, ‘Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks’ (2020) 33
+Adv Neural Inf Process Syst 9459–74.
+24 Jason Wei and others, ‘Chain-of-Thought Prompting Elicits Reasoning in Large Language Models’ (2022) 35
+Adv Neural Inf Process Syst 24824–37.
+23 OpenAI, ‘Learning to Reason with LLMs’ (OpenAI, 12 September 2024)
+<https://openai.com/index/learning-to-reason-with-llms/> accessed 7 May 2025; Daya Guo and others,
+‘Deepseek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning’ (arXiv, 29 January
+2025) <https://arxiv.org/abs/2501.12948> accessed 7 May 2025.
+9
+
+through imperfect review and ethical rules, AI’s code could in theory permit verification of
+its reasoning at depths impossible or intrusive for human minds. Nevertheless, despite any
+future gains in transparency, the decisive difference today remains legal accountability, which
+rests squarely on human judges and courts.
+AI systems cannot bear legal responsibility for their outputs; this remains with the human
+judge who adopts and endorses the reasoning. The complexity of AI systems, particularly
+proprietary systems, challenges the adversarial process and equality of arms, limiting parties’
+ability to scrutinise AI-influenced reasoning and undermining fair trial guarantees. While AI
+can assist in drafting and exploring reasoning, judges must critically evaluate, amend if
+necessary, and assume full authorship of decisions. Human judicial reasoning is essential,
+serving as a substantive guarantee of fairness, accountability, and legitimacy—not merely a
+procedural step.
+Legitimacy is central to the judiciary, and public trust depends on judgments being
+delivered—and owned—by human judges. Although LLMs can draft persuasive legal text,
+people may not accept rulings resting solely on algorithms. Thus, any AI-assisted decision
+must include a transparent, reasoned justification authored and endorsed by the judge
+personally.
+A Public Hearing
+As a cornerstone requirement of a fair trial, the public hearing requirement mandates
+transparency and accountability by preventing justice from being administered in secrecy. By
+ensuring proceedings and decisions remain open to scrutiny, it protects litigants, strengthens
+confidence in courts, and reinforces trust in the judiciary and the wider legal system.
+The right to a public hearing, in principle, also encompasses the right to an oral hearing in
+proceedings before a court of first and only instance. This right is fundamental to ensuring
+that parties have the opportunity to present their case fully and be heard directly by the court.
+Exceptions to this requirement are permissible only in exceptional circumstances, where
+and Daniel L Chen, ‘Motivated Reasoning in the Field: Polarization of Prose, Precedent, and Policy in U.S.
+Circuit Courts, 1891–2013’ (2025) 20(3) PLoS ONE e0318790.
+10
+
+dispensing with an oral hearing is justified and does not undermine the fairness of the
+proceedings.29
+ECHR Article 6(1) also stipulates that judgments must be pronounced publicly. At first
+glance, this wording might suggest that reading the judgment aloud in open court is
+mandatory. However, the ECtHR has interpreted this requirement with some flexibility. The
+Court has held that “other means of rendering a judgment public” may also satisfy the
+provision if the principle of sufficient publicity is maintained. What matters most is that the
+judgment is accessible, and its public nature serves to uphold transparency and accountability
+in the administration of justice.
+The requirement of a public hearing poses significant challenges to the concept of an
+AI-equipped judge. As discussed previously, while AI systems have historically been
+described as opaque “black boxes,” modern open-source LLMs and other AI tools can
+provide transparent reasoning processes. The challenge is not technical opacity but ensuring
+proper public access to and scrutiny of these reasoning processes, particularly when they
+influence judicial decisions.
+Entrusting adjudication to an AI judge risks justice being delivered in secrecy, especially
+when proprietary algorithms kept as trade secrets block oversight and accountability. The
+danger increases if the system has no obligation to disclose its reasoning. Supposedly
+“simple” cases assigned to AI are often heard by courts of first and only instance, where
+parties are entitled to an oral hearing. An AI, lacking human presence, cannot meet that
+requirement, illustrating the conflict between technological efficiency and the transparency,
+accountability, and legitimacy essential to a fair trial.
+An entirely autonomous AI judge would violate core safeguards of Article 6(1) of the ECHR.
+Lacking a public courtroom and a human authority to pronounce rulings, it cannot deliver the
+public and oral hearing or the public pronouncement of judgments that underpin transparency
+and accountability.30 Justice would risk becoming invisible, eroding legitimacy. By contrast,
+deploying AI merely as an assistive tool while a human judge remains visibly in charge
+30 An AI judge could accept spoken arguments and respond via text-to-speech, expanding access for litigants
+uncomfortable with written filings. Live-streamed hearings would boost transparency, engagement, expedite
+justice, and reinforce legitimacy.
+29 See, eg, Allan Jacobsson v Sweden (No 2) App no 16970/90 (1998) para 46; Fredin v. Sweden (No 2) App no
+18928/91 paras 21–22; Mirovni Inštitut v. Slovenia App no 32303/13 (2018) paras 36–37; Göç v Turkey App no
+36590/97 (2002) para 47, with further references.
+11
+
+preserves these guarantees. Human oversight keeps proceedings open, decisions explainable,
+and the administration of justice accessible to litigants and society at large.
+2.2. The Uses of AI that Are Likely to be Compatible with Article 6 Guarantees
+The independence and impartiality of courts and judges are paramount to safeguarding the
+rule of law and ensuring the effective functioning of the judicial system as a whole. When
+determining whether a tribunal can be considered independent, the ECtHR evaluates statutory
+criteria such as the manner in which tribunal members are appointed, the duration of their
+terms of office, and the existence of adequate safeguards against external pressures.31
+In this context, the perception of independence is also significant. Public confidence in the
+judiciary depends not only on actual independence but also on its appearance.32 Judicial
+independence requires that judges be free from undue influence, whether from external
+sources or within the judiciary itself. Internal judicial independence is particularly vital,
+ensuring that individual judges are not subject to directives or pressures from colleagues or
+court officials, including those in administrative roles such as the court president. These
+safeguards are essential to maintaining the integrity and impartiality of judicial
+decision-making.
+While AI systems are, in theory, insulated from external influence, human judges may be
+vulnerable to such pressures, including public opinion and media scrutiny. However, a
+different risk arises with the integration of AI in the judiciary: judges could face indirect
+pressure to rely on AI systems in the courtroom, even when they might have reservations
+about their appropriateness or accuracy.33
+The risk of judges being pressured to rely on AI-based technologies is evident in the United
+States, particularly with the use of the COMPAS risk assessment software during sentencing.
+Advocates in academia and the judiciary have promoted the adoption of these tools, and some
+states now mandate their use in sentencing proceedings. This creates real pressure for judges
+to incorporate COMPAS assessments into their decisions. Another complication arises from
+cognitive biases, such as anchoring. When COMPAS indicates a high risk of recidivism,
+33 CEPEJ (n 9), 48.
+32 Sramek v Austria, App no 8790/79 (1984), para 42.
+31 Ramos Nunes de Carvolho e Sá v Portugal, App nos 55391/13, 57728/13, 74041/13 (2018), paras
+153–156.
+12
+
+judges may be inclined to rely heavily on this assessment, potentially leading to harsher
+sentences.34 This reliance reflects the broader phenomenon in which individuals place
+significant trust in computer-generated outcomes, often elevating a machine’s suggestion to
+the level of a final decision.
+However, judges must remain vigilant and critically assess AI-generated recommendations,
+ensuring they do not abdicate their independent judgment. Judicial independence demands
+that judges prioritise values beyond what algorithms can capture and resist blindly deferring
+to AI outputs. AI use in decision-making must align with the rule of law and uphold judicial
+independence.35 The key challenge is whether judges can confidently challenge AI results
+when justice requires it, as overreliance on AI risks undermining their discretion and
+reasoning.
+Impartiality, at its core, demands the absence of prejudice or bias.36 Under the subjective test,
+a judge is presumed to be personally impartial unless evidence proves otherwise. Yet,
+numerous studies reveal that judicial decisions can be influenced by extraneous factors of
+which human judges may be unaware. For example, research has shown that parole decisions
+were significantly less favourable when judges were hungry, with the likelihood of granting
+parole increasing after a lunch break.37 AI systems offer a unique opportunity to address such
+biases. By detecting in real-time when extraneous factors may be influencing
+decision-making, AI tools can assist judges in recognising their own unintentional biases.
+Behavioural nudges and judicial education could help mitigate biases that could be
+pre-programmed in AI tools, ensuring more consistent and equitable treatment for all parties.
+Ultimately, AI literacy programmes and intelligent integration of AI tools in this way have
+37 But this has been subject to criticism, based on numerous empirical evidence challenging the ‘hungry judges’
+allegation. See Andreas Glöckner, ‘The Irrational Hungry Judge Effect Revisited: Simulations Reveal That the
+Magnitude of the Effect Is Overestimated’ (2016) 11(6) JDM 601–610; Konstantin Chatziathanasiou, ‘Beware
+the Lure of Narratives: “Hungry Judges” Should Not Motivate the Use of “Artificial Intelligence” in Law’
+(SSRN) <https://ssrn.com/abstract=4011603> accessed 8 May 2025; Daniel Lakens, ‘Impossibly hungry judges’
+(The 20 % Statistician, 3 July 2017)
+<https://daniellakens.blogspot.com/2017/07/impossibly-hungry-judges.html> accessed 8 May 2025.
+36 Under ECtHR case law, impartiality is assessed via two tests: subjective—examining a judge’s personal
+bias—and objective—evaluating whether the tribunal’s composition offers guarantees eliminating
+legitimate doubts about neutrality and ensuring fairness. See Micallef v Malta App no 17056/06 (2009)
+para 93.
+35 CEPEJ (n 9), 8.
+34 ‘State v Loomis: Wisconsin Supreme Court Requires Warning Before Use of Algorithmic Risk
+Assessment in Sentencing’ (2017) 130(5) Harv L Rev 1530–1537.
+13
+
+the potential to enhance the fairness of the legal system, not by replacing human judgment,
+but by supporting it in meeting the high standard of impartiality essential to justice.
+The principle of legal certainty, a foundational element of the rule of law, is implicit
+throughout the ECHR. The law demands predictability and consistency, but irrelevant factors
+can still cause divergent outcomes in similar cases. AI can help address this by analysing
+decisions to identify relevant similarities and differences between different cases and fact
+patterns. As a result, if used wisely, AI systems could have wide-ranging systemic effects of
+enhanced consistency in judicial reasoning. In the same vein, by reducing the influence of
+irrelevant factors, AI tools could help ensure that similar cases are treated alike and different
+cases appropriately. This supports legal certainty and strengthens public trust in the judiciary.
+Legal uncertainty can also be reduced when AI algorithms quantify the likelihood of a legal
+claim being validated or rejected.38 By offering greater predictability, AI tools potentially
+enable individuals to better assess their legal position and argumentation, leading to improved
+decision-making and greater legal certainty and legitimacy. As Reed C. Lawlor observed, “it
+is not certainty we seek in the law; it is “less uncertainty.” Scientific methods and computers
+can help us reduce uncertainty.”39 In this sense, AI becomes a valuable tool for narrowing the
+margins of unpredictability in legal processes, strengthening public confidence in the rule of
+law while preserving the flexibility required for justice.
+The reasonableness of the length of proceedings must be assessed in the light of the
+circumstances of the case and with reference to other criteria, in particular the complexity of
+the case, the conduct of the applicant and of the relevant authorities, and what is at stake for
+the applicant in the dispute. Pursuant to Article 6(1) ECHR, everyone is entitled to have their
+case heard within a reasonable time. The ECtHR has consistently emphasised “the
+importance of administering justice without delays that could undermine its effectiveness and
+credibility.”40 The reasonableness of the length of proceedings is evaluated in light of the
+specific circumstances of each case, with reference to several key factors.41 These include the
+41 Frydlender v France App no 30979/96 (2000) para 43; Comingersoll SA v Portugal App no 35382/97
+(2000) para 19.
+40 Katte Klitsche de la Grange v Italy App no 12539/86 (1994) para 61; Bottazzi v Italy App no 34884/97
+(1999) para 22; Scordino v Italy (No 1) App no 36813/97 (2006) para 224.
+39 Lawlor (n 1), 339.
+38 CEPEJ (n 9), 41.
+14
+
+complexity of the case, the conduct of both the applicant and the relevant authorities, and the
+stakes involved for the applicant in the dispute.
+Article 6(1) ECHR requires Contracting States of the Council of Europe to organise their
+legal systems in a manner that ensures courts can deliver final decisions within a reasonable
+time.42 Despite this obligation, violations of the right to a fair trial remain the most frequently
+identified by the ECtHR, accounting for nearly 40% of its findings.43 Alarmingly, more than
+half of these violations arise from the excessive length of proceedings.44 This is one aspect of
+a persistent challenge for legal systems: balancing thorough adjudication with the need for
+timely justice to uphold public confidence and the rule of law.
+Given that excessive delays in proceedings constitute the most frequently identified violation
+by the ECtHR, integrating AI systems into judicial processes could offer a promising
+solution. By enhancing efficiency and accelerating case management, AI systems could help
+states organise their legal systems to better comply with the requirement under Article to hear
+cases within a reasonable time. The potential to reduce procedural delays and streamline
+judicial workflows is one of the most significant benefits of incorporating AI tools into the
+administration of justice.
+AI systems have the potential to provide judges with valuable insights into case management
+by revealing when, where, and why delays occur. This level of analysis could enable judges
+to address inefficiencies and ensure smoother case progress. Additionally, AI systems may be
+equipped with legal information retrieval capabilities and can significantly streamline the
+drafting process by presenting judges with the most relevant excerpts from previous and
+similar cases.45
+45 Nirmalie Wiratunga and others, ‘CBR-RAG: Case-Based Reasoning for Retrieval Augmented Generation in
+LLMs for Legal Question Answering’ in ICCBR (Springer Nature Switzerland, Cham, June 2024) 445–460.
+44 Ibid.
+43 Alice Donald, Jane Gordon and Philip Leach, ‘The UK and the European Court of Human Rights’ (Equality
+and Human Rights Commission Research Report 83)
+<https://www.equalityhumanrights.com/sites/default/files/83._european_court_of_human_rights.pdf> accessed
+8 May 2025.
+42 Comingersoll SA v Portugal App no 35382/97 (2000) para 24; Lupeni Greek Catholic Parish and Others
+v Romania App no 76943/11 (2016) para 142.
+15
+
+2.4. Specific Guarantees in Criminal Matters
+Article 6(2) ECHR enshrines the principle of the presumption of innocence, a fundamental
+safeguard that must always be upheld by the judge. However, the use of risk assessment tools
+to determine a defendant’s risk score introduces a potential threat to this principle. These
+scores, by their nature, are likely to influence judicial decision-making, potentially
+undermining the presumption of innocence.
+As noted, algorithms can perpetuate or even amplify existing biases and stereotypes, leading
+to outcomes that may be discriminatory. Moreover, judges, in an effort to mitigate personal
+and societal risks of recidivism, often impose harsher sentences on defendants with high-risk
+scores. This tendency reflects the significant weight such scores can carry in judicial
+reasoning, sometimes at the expense of individualised assessments. On the other hand, once
+guilt is established, AI-based tools could offer certain advantages in helping to determine
+prison sentences. Their use may promote greater consistency across comparable cases,
+helping to address disparities in sentencing.46 The challenge lies in ensuring that these tools
+support fairness and justice, rather than inadvertently compromising foundational principles
+like the presumption of innocence.
+In criminal cases, the use of AI demands the utmost caution, particularly given the tangible
+risk of discrimination. Special care must be taken when sensitive data is involved, as
+mishandling such information can exacerbate biases and undermine fairness. Above all, the
+presumption of innocence must remain paramount, guiding every aspect of the judicial
+process and ensuring that the use of AI does not compromise this fundamental principle.
+3. A Taxonomy of AI Judges: Assistant, Decision-Maker,
+Provocateur
+The AI-equipped judge is no longer a futuristic abstraction; it is a rapidly approaching reality.
+The challenge ahead is not simply technical or legal but profoundly institutional and ethical:
+to ensure that AI systems support the human values at the heart of justice rather than
+46 CEPEJ (n 10), 10.
+16
+
+undermining them. This requires transparency in design, equity in access, and a reaffirmation
+of the judge’s central role—not merely as a decision-maker but as an essential public
+reasoning agent in the service of democratic legitimacy and the rule of law.
+When envisioning the role AI tools could play in courtrooms, it is crucial first to recognise
+the inherent tension and complexity within the judicial function itself. Judges are not
+monolithic; their roles range significantly depending on cultural and legal traditions of
+countries in which they operate. Judicial roles and functions thus vary enormously. The
+implications of deploying AI vary enormously depending on the context in which the
+technology is deployed, i.e., upon the specific use case and expectations surrounding that use
+case.
+Here, by way of a preliminary typology of the diverse use cases, we distinguish the following
+three types of judicial functions and decision-makers (see Table 1 below). First, there are
+judicial clerks who perform mostly administrative and assistive functions in a court. Second,
+judges could be seen as administrative bureaucrats handling simple cases such as default
+judgments, routine traffic violations or payment orders. The third category of a judge refers to
+the mythical “Judge Hercules” envisioned by Ronald Dworkin, who navigates complex webs
+of principle and policy to discern justice in “hard cases” of profound ambiguity.
+3.1. The AI-Judicial Clerk
+Consider, at the outset, the gentlest application of AI within courts—the AI-equipped judicial
+clerk. In this case, AI tools could be used to assist with primarily administrative
+responsibilities, thereby providing essential but unobtrusive support to a human judge.
+Such tasks might include managing documents, scheduling hearings, transcribing testimonies,
+and even preliminary legal research. Here, the opportunities for enhancement are
+immediately apparent. Judges burdened with overflowing caseloads can harness the speed
+and accuracy of AI, significantly reducing procedural delays and backlogs. The implications
+for access to justice are compelling. Quicker resolutions mean lower barriers, reduced costs,
+and, ideally, a more responsive judiciary. The promise of increased precision in managing
+case information further enhances judicial legitimacy as courts become demonstrably more
+organised, systematic, and effective.
+17
+
+Yet, even at this gentle level, the challenges become quickly apparent. AI tools, while
+proficient in data management, have limited competence in determining outcomes considered
+genuinely “just.” As humans, we tend to assimilate the concept of justice as deeply tied to
+human ethical sensibilities. Could a machine or an AI legal tool be trusted to render a
+decision that we, humans, could consider just? Might any sort of involvement in disposing of
+cases risk distorting outcomes?
+This question echoes concerns discussed earlier in relation to Article 6 of the
+ECHR—particularly the right to a reasoned decision, the principle of equality of arms, and
+the need for genuine transparency in both the articulated outputs and underlying processes of
+legal reasoning. Even when AI systems provide articulated reasoning for their outputs, if
+these explanations, or the complex algorithmic bases from which they derive, cannot be
+meaningfully scrutinised or effectively challenged—due, for instance, to inherent model
+complexities, proprietary designs, or persistent doubts about the fidelity of the articulated
+reasoning to the actual inferential pathway—the adversarial process itself may be
+compromised.
+3.2. An AI Bureaucratic Judge
+Moving further along the spectrum of integration of AI into the judicial function, we
+encounter what we might call the “bureaucratic judge.” Here, AI’s role expands from mere
+support to active decision-making, albeit in cases devoid of complex fact patterns or
+interpretive ambiguity.
+One good example is cases concerning parking violations, contractual payment orders, or
+straightforward administrative sanctions decided primarily on written submissions, as is
+common in many jurisdictions. In such domains, the effects of AI integration would not be
+merely administrative but have some substantive implications. The deployment of AI tools
+could enhance judicial efficiency, eliminating time spent on repetitive tasks and enabling
+swift, standardised justice. Access and speed, again, are clear beneficiaries, reinforcing
+legitimacy and perceived fairness through consistency and predictability.
+18
+
+Nevertheless, even this ostensibly benign scenario warrants caution. Though “easy cases”
+related to parking violations and delayed payments might appear straightforward, AI-driven
+determinations can obscure the nuanced distinctions that human judges instinctively
+perceive.47 What may initially seem like routine matters often involve subtle factual or legal
+ambiguities that require context-sensitive interpretation—an interpretive discretion that lies at
+the heart of human adjudication.
+Replacing a human judge entirely in these circumstances risks over-standardisation,
+potentially diminishing a judge’s ability to recognise exceptions that justice necessarily
+demands in often difficult-to-define circumstances. As previously discussed in relation to
+Article 6 of the ECHR, particularly the right to a reasoned decision and the right to be heard,
+the absence of human discretion in even low-stakes matters could impair a party’s ability to
+challenge, understand, or appeal an outcome rendered by an AI system. Even where the facts
+appear uncontested, litigants may expect a process that allows for the recognition of their
+individual circumstances—a key dimension of procedural fairness.
+In such cases, we believe that human oversight—or “human judge-in-the-loop”—is,
+therefore, essential to ensuring that the legal system continues to serve human interests.
+Indeed, compatibility with Article 6 and basic rule of law principles would require such
+human involvement. For example, the ECtHR has emphasised that even in streamlined or
+documentary proceedings, parties must retain the right to an oral hearing unless exceptional
+circumstances justify its omission. Fully automated adjudication of so-called “easy” cases
+risks bypassing this requirement altogether, thereby violating the principle of a public and
+oral hearing and eroding public confidence in the transparency and legitimacy of justice.
+Moreover, transparent and auditable AI algorithms should be subject to continuous and
+rigorous scrutiny by standard-setting bodies and court administrative authorities. As
+previously highlighted, the adversarial principle and the right to equality of arms demand that
+all parties—not only the technologically sophisticated—must be able to understand, evaluate,
+and challenge the reasoning behind judicial outcomes. This is only possible if the systems
+used in decision-making are transparent and contestable. The use of closed, proprietary
+algorithms—particularly when administered by private actors—undermines this possibility
+and raises serious concerns about fairness, accountability, and due process.
+47 At the same time, there is no reason to believe that AI judges cannot be subtle and nuanced.
+19
+
+The question of full automation versus AI augmentation is thus not merely a technical or
+operational issue—it is a constitutional one, implicating fundamental rights and institutional
+integrity. Experimentation and processes of continual learning may provide the best pathway
+forward, but they must be grounded in legal safeguards and empirical evidence.
+One obvious problem that such an argument raises concerns the question of the scope of such
+machinic authority—namely, which “easy” cases can safely be decided by AI, and at what
+point—or threshold—might human decision-making become mandatory? This threshold
+question is not one that can be resolved abstractly or left to developers or administrators
+alone. Ultimately, we need transparent criteria and practical case studies to determine
+precisely where the line is drawn, and we must ensure that AI complements rather than
+undermines judicial legitimacy, procedural fairness, and the public’s trust in the rule of law.
+3.3. The AI “Judge Hercules”
+In the third instance, and at the extreme end of the judicial function, we encounter the
+appellate court judge, making complex decisions under conditions of factual and normative
+complexity. The implications of AI tools may differ significantly for the more sophisticated
+Judge Hercules, who possesses advanced legal reasoning and law-finding powers. For this
+class of cases are defined by their difficulty—questions not solvable through straightforward
+rule application but requiring complex legal interpretation, moral reasoning, and, indeed,
+wisdom.
+Here, the promise of AI tools lies less in their function as assistants or decision-makers and
+more in their function as intellectual provocateurs. AI tools might serve as robust idea
+generators or inspiration, providing a human judge, Judge Hercules, with novel arguments,
+out-of-the-box insights based on existing jurisprudence, and predictive evaluations of
+potential consequences arising from particular factual circumstances.
+An AI-powered synthetic provocateur (or “Socratic partner”) might stimulate deeper judicial
+reflection by challenging traditional interpretive frameworks and empowering the judge with
+a creative collaborator to render more compelling decisions.48 In such instances, AI tools
+48 Francisco Lara and Jan Deckers, ‘Artificial Intelligence as a Socratic Assistant for Moral Enhancement’
+(2020) 13(3) Neuroethics 275–287.
+20
+
+could never replace a human judge—for only Judge Hercules is capable of reaching fair,
+equitable, and just resolutions to complex cases. Despite the AI, Judge Hercules’ territory
+remains intrinsically human rooted not merely in logic or probability, but in empathy,
+morality, and societal values.
+More generally, the specter of AI usurping the judge’s role presents profound ethical risks. In
+practice, however, it depends on the relative merits of the human judge and AI judge. The
+worst-case scenario, a dystopian tableau of a human merely reciting the machine’s judgment,
+is one that the society must resolutely avoid.
+The gravest danger of employing AI in these deeply interpretive contexts is the gradual
+erosion of human accountability, responsibility, moral deskilling, and the public’s trust in the
+judiciary.49 Given these considerations, institutional safeguards in how such technologies are
+deployed in “hard” cases become indispensable.
+Standard-setting authorities—independent, transparent, and accountable—must approve AI
+applications. Judges and policymakers alike must insist on clear ethical standards, transparent
+AI processes, and continuous judicial education about AI’s capacities and limitations.
+Finally, the cultural context of judicial roles also matters immensely. Consider the contrast
+between a bureaucratic judge, merely a functionary dispensing routine decisions, and the
+quasi-divine adjudicator of complex rights disputes. AI tools deployed with a bureaucratic
+judge seem to align comfortably, enhancing decision-making efficiency without substantial
+ethical conflict.
+Yet, in the realm of Judge Hercules, AI’s role seems to have only limited implications,
+preserving and accentuating human judgment rather than supplanting it. The integration of AI
+tools into courts requires careful judgment—an irony not lost upon observers. Policymakers
+must discern carefully which judicial functions are suitable for AI augmentation, which
+require cautious human-machine partnership, and which must remain sacrosanct human
+realms. By analysing these different aspects of AI integration, we intended to highlight that
+the process of transformation into an AI-equipped format of judicial decision-making is not a
+simplistic binary of human versus machine but rather a nuanced and dynamic interplay
+designed to reinforce the legitimacy, responsiveness, and fairness of the judiciary itself. It is
+49 Pak-Hang Wong, ‘Rituals and Machines: A Confucian Response to Technology-Driven Moral Deskilling’
+(2019) 4(4) Philosophies 59.
+21
+
+this careful calibration, reflective and purposeful, that will define the AI-equipped justice of
+the future.
+3.4 Benchmarking Capabilities and Boundaries for Judicial AI
+Integrating AI into the judiciary requires moving beyond simplistic ‘human versus machine’
+debates toward developing rigorous benchmarks to assess AI’s performance, reliability, and
+fairness across varied judicial functions. These benchmarks must clarify what LLMs can and
+cannot do in specific legal contexts while informing critical normative debates about
+appropriate uses of AI in justice delivery. Ensuring alignment with core ECHR principles,
+particularly Article 6, such frameworks are essential for guiding the responsible deployment
+of AI as a tool that enhances, rather than undermines, due process and the rule of law.
+Table 1. A Taxonomy of Judicial Functions & Possible Use Cases of AI
+Taxonomy of
+Judicial
+Function
+Type of
+Legal Work
+Type of
+Procedure
+Potential Benefits Remaining
+Challenges
+Judicial
+Clerk
+(AI as
+Assistant)
+Administrative
+support,
+pre-trial
+preparation,
+research,
+document
+management,
+transcription.
+Pre-trial,
+procedural,
+routine,
+non-dispositive
+tasks.
+- Efficiency gains for
+human judges.
+- Reduced backlogs
+and delays.
+- Better organisation
+and resource
+allocation.
+- Risk of unjust errors
+if AI outputs are relied
+upon uncritically.
+- Black box opacity
+undermining
+transparency and
+accountability.
+- Developer dominance
+without legal training
+raises procedural
+fairness concerns.
+- Article 6
+Risks: Reasoning,
+equality of arms, and
+22
+
+public trust.
+Bureaucrati
+c Judge
+(AI as
+Decision-
+Maker in
+Routine
+Cases)
+Simple, routine
+adjudication:
+e.g., parking
+violations,
+default
+judgments,
+payment
+orders.
+Documentary
+proceedings
+where facts are
+uncontested
+and law is
+mechanical.
+- Accelerated
+adjudication in
+high-volume,
+low-stakes cases.
+- Standardisation and
+predictability.
+- Expanded access to
+justice through
+procedural efficiency.
+- Over-standardisation
+erodes discretion.
+- Risk of excluding
+litigants’ individual
+circumstances and
+failing to see
+exceptional factors.
+- Threshold ambiguity:
+when is a case “too
+complex” for AI?
+- Absence of
+oral/public hearings.
+Article 6 Risks: Right
+to a hearing, reasoned
+judgment, adversarial
+fairness.
+Judge
+Hercules
+(AI as
+Provocateur
+in “Hard”
+Cases)
+High-level
+legal
+interpretation,
+gap-filling,
+policy
+reasoning,
+precedent
+shaping.
+Dealing with
+cases litigated
+in appellate
+courts.
+Appellate or
+constitutional cases
+involving normative
+and factual
+complexity.
+- Stimulates deeper
+judicial reflection.
+- AI can propose novel
+arguments or detect
+jurisprudential patterns.
+- Supports—but does
+not replace—human
+interpretation.
+5. Conclusion
+The integration of AI in judicial systems offers benefits like improved efficiency, bias
+detection, and error reduction, but also raises concerns about upholding justice principles.
+Fully autonomous robot judges remain both technically premature and ethically fraught, as
+current AI lacks the ability to provide legally sufficient reasoning, ensure human
+23
+
+accountability, or exercise moral discretion. These limitations risk undermining core Article 6
+ECHR guarantees, including the right to a fair trial and judicial independence, posing
+significant challenges for AI-equipped adjudication.
+Nevertheless, the ECtHR’s conception of the Convention as a “living instrument” suggests
+that the possibility of AI judges cannot be entirely ruled out in the long term. Any future
+deployment of such systems must, however, satisfy stringent legal and ethical
+requirements—ensuring transparency, accountability, and fairness—while preserving the
+irreplaceable human qualities of empathy, moral reasoning, and contextual understanding that
+underpin legitimate judicial decision-making.
+The real challenge, then, lies not in AI itself but in the limitations it brings and the
+frameworks and settings within which it is deployed. Technology must adapt to serve the rule
+of law, not the reverse. As underscored by emerging regulatory efforts, particularly those
+mandating high standards for AI used in legal analysis or decision-making, it is imperative
+that legal professionals remain central to the development and oversight of these tools. Only
+through such careful stewardship can we ensure that AI enhances, rather than undermines, the
+principles of fairness, justice, and human dignity upon which any credible legal system
+ultimately depends.
+24
+
+Author Profiles
+Dr. Vytautas Mizaras is a Judge of the Constitutional Court of Lithuania and professor of law at
+Vilnius University Faculty of Law Prof. V. Mizaras is widely recognised as the country’s leading
+authority on intellectual property, media law and human rights. His scholarship includes the landmark
+monograph Copyright Law (2008, 2009) and numerous peer-reviewed articles that have shaped
+Lithuanian civil law in general and intellectual-property in particular doctrine. Before joining the
+bench, In May 2021, Prof. Mizaras became a Judge of the Constitutional Court of the Republic of
+Lithuania.
+Dr. Paulius Jurčys is a technology lawyer and an attorney-at-law licensed in California with 15+
+years of experience in the areas of IP, copyright, and data privacy. He is a Co-Founder and Chief
+Privacy & AI Officer at Prifina, a personal data technology company based in San Francisco. Paul is
+an affiliate fellow at CopyrightX, a course offered by Harvard Berkman Klein Center for Internet &
+Society and a senior lecturer at Vilnius University Law Faculty) where he teaches courses on data
+privacy and copyright law. Paul Jurcys holds a Ph.D. Degree (Kyushu University) and LL.M. Degree
+(Harvard Law School).
+Dr. Mark Fenwick is Professor of International Business Law at Kyushu University. His primary
+research interests are in the fields of business regulation in a networked age, and law and social
+theory. He is an author or editor of over 20 books and over 50 law review articles. He has also done
+research for the EU, the OECD, and the World Bank. He has a master’s and Ph.D. from the Faculty of
+Law, University of Cambridge (Queens’ College), and has been a visiting professor at Duke
+University, the University of Hong Kong, and the National University of Singapore.
+Dr. Brian D. Earp is Associate Professor of Biomedical Ethics at the Yong Loo Lin School of
+Medicine, National University of Singapore, where he directs the Oxford-NUS Centre for Neuroethics
+and Society. He serves as Associate Director of the Yale-Hastings Program in Ethics and Health
+Policy and is a Research Fellow at the University of Oxford’s Uehiro Centre for Practical Ethics.
+Trained in philosophy, psychology, and cognitive science, Earp investigates moral psychology, bodily
+autonomy, and the ethics of emerging technologies, including AI. He is co-author, with Julian
+Savulescu, of Love Drugs: The Chemical Future of Relationships (Stanford University Press, 2020).
+Dr. Souichirou Kozuka is Professor of Law at Gakushuin University in Tokyo and a leading
+authority on Japanese commercial and corporate law. He earned his Ph.D. in Law from the University
+of Tokyo and pursues a comparative perspective on corporate governance, contract reform, and
+emerging technology regulation. His scholarly range extends to maritime, air, and space law; he
+co-chaired the International Bar Association’s Space Law Committee (2016–17) and serves as a
+25
