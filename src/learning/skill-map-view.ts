@@ -1,6 +1,6 @@
 import { helpedFor } from './help.ts';
 import { nextCheckAt } from './check-schedule.ts';
-import { deriveMap, helpInForce, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
+import { deriveMap, helpInForce, ownWords, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
  * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
@@ -12,7 +12,7 @@ import { deriveMap, helpInForce, spacedClearMs, standingChecks, type Check, type
 /** Placement answers set where a room starts and never count toward clearing (skill-map.ts). */
 export const placementMarks: ReadonlySet<Mark> = new Set(['placed', 'placedPartly', 'placedNew']);
 
-export type Mark = 'own' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'partlyHelped' | 'helped' | 'notYet' | 'notYetHelped';
+export type Mark = 'own' | 'picked' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'partlyHelped' | 'helped' | 'notYet' | 'notYetHelped';
 
 type RoomView = {
 	/** The door verdict. Only individual answers can move the steps to clear. */
@@ -149,15 +149,16 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
  * says the miss first and keeps the help, so it never reads as right with help (prod walk, 2026-12-19, Jon's pick). */
 export function markOf(check: Check, helped: boolean): Mark {
 	if (helpedFor('mark', check)) return check.result === 'correct' ? 'helped' : check.result === 'partial' ? 'partlyHelped' : 'notYetHelped';
+	// A right card pick with no sound reason earns no credit either (`ownWords`), so it reads as a pick (dogfood, 2026-12-22).
 	// A right placement answer only sets where the room starts; it never counts toward clearing (skill-map.ts), so it
 	// does not read "on your own" beside "Right on your own, not yet" (prod dogfood, 2026-12-18).
-	if (check.result === 'correct') return helped ? 'helped' : check.kind === 'placement' ? 'placed' : 'own';
+	if (check.result === 'correct') return helped ? 'helped' : check.kind === 'placement' ? 'placed' : ownWords(check) ? 'own' : 'picked';
 	// A missed placement answer says where it was given too, so it is not read as an answer in the room (Fable audit, 2026-12-19).
 	if (check.kind === 'placement') return check.result === 'partial' ? 'placedPartly' : 'placedNew';
 	return check.result === 'partial' ? 'partly' : 'notYet';
 }
 
-export const markWords: Record<Mark, string> = { own: 'on your own', placed: 'right at the start', placedPartly: 'partly there at the start',
+export const markWords: Record<Mark, string> = { own: 'on your own', picked: 'picked right', placed: 'right at the start', placedPartly: 'partly there at the start',
 	placedNew: 'new at the start', partly: 'partly there', partlyHelped: 'partly there, with help', helped: 'with help',
 	notYet: 'not there yet', notYetHelped: 'not there yet, with help' };
 
@@ -192,7 +193,7 @@ export function evidenceSentence(marks: readonly Mark[] | undefined, helpWasRead
 
 /** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
 export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean): string {
-	const counts = (['own', 'partly', 'partlyHelped', 'helped', 'notYet', 'notYetHelped', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
+	const counts = (['own', 'picked', 'partly', 'partlyHelped', 'helped', 'notYet', 'notYetHelped', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
 		return count ? [`${count} ${markWord(mark, helpWasReading)}`] : [];
 	});

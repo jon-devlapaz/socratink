@@ -62,6 +62,11 @@ test('each judged answer sits in its room with the map\'s own words, and unjudge
 	assert.equal(room(view, 'call-stack'), undefined, 'a room with nothing written in it stays out');
 });
 
+test('a right card pick with no sound reason is noted as a pick, as the map counts it', () => {
+	const checks = checksFor([{ result: 'correct', response: 'card', unprompted: false }]);
+	assert.deepEqual(room(journal(checks, said(1)), 'base-case').entries.map((entry) => entry.note), [{ mark: 'picked' }]);
+});
+
 test('a correction changes the note, as it changes the map', () => {
 	const checks = checksFor([{ result: 'wrong', misconception: 'Stops too late' }, { submission: 's0', call: 'fix', result: 'correct' }]);
 	assert.deepEqual(room(journal(checks, said(1)), 'base-case').entries.map((entry) => entry.note), [{ mark: 'own' }]);

@@ -48,6 +48,20 @@ test('placement answers say where they were given, and that placement does not c
 	assert.equal(details(plain, plain.rooms.find((room) => room.id === 'base-case')).getElementById('skill-map-placement'), null, 'no placement, no line');
 });
 
+test('a right pick that earns no credit says so, and says what would count', () => {
+	const pick = (extra = {}) => {
+		const made = recordCheck({ roomId: 'base-case', kind: 'recall', unprompted: false, aided: false, result: 'correct', response: 'card', ...extra },
+			{ map: drawn.value, checks: [], reveals: [], submissionId: 's', callId: 'c', turn: 1, at: new Date(Date.UTC(2026, 10, 30)).toISOString() });
+		assert.equal(made.ok, true, JSON.stringify(made.problems));
+		const view = mapView(drawn.value, [made.value]);
+		return details(view, view.rooms.find((room) => room.id === 'base-case'));
+	};
+	assert.equal(pick().getElementById('skill-map-answers').textContent, '1 picked right');
+	assert.equal(pick().getElementById('skill-map-picked').textContent, 'A right pick counts only with a sound reason.');
+	assert.equal(pick({ reasoned: true }).getElementById('skill-map-answers').textContent, '1 on your own');
+	assert.equal(pick({ reasoned: true }).getElementById('skill-map-picked'), null);
+});
+
 // UX dogfood item 8: the room the tutor had moved the learner into read "you are here, suggested later",
 // and its details said to come back after rooms the learner had not cleared.
 test('the room you are in is never also suggested for later', () => {
