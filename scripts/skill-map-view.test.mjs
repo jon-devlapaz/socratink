@@ -508,6 +508,19 @@ test('a room shows one mark per standing answer, in plain words', () => {
 	assert.equal(evidenceSentence([]), 'No answers here yet.');
 });
 
+test('a right card pick with no sound reason earns no credit, so it never reads "on your own"', () => {
+	const view = mapView(map, checksFor([
+		{ roomId: 'base-case', response: 'card', unprompted: false },
+		{ roomId: 'base-case', response: 'card', reasoned: false, unprompted: false },
+	]));
+	assert.equal(room(view, 'base-case').toClear.steps.find((each) => each.step === 'own').done, false);
+	assert.deepEqual(room(view, 'base-case').marks, ['picked', 'picked']);
+	assert.equal(evidenceSentence(room(view, 'base-case').marks), '2 answers: 2 picked right.');
+	const reasoned = mapView(map, checksFor([{ roomId: 'base-case', response: 'card', reasoned: true, unprompted: false }]));
+	assert.equal(room(reasoned, 'base-case').toClear.steps.find((each) => each.step === 'own').done, true);
+	assert.deepEqual(room(reasoned, 'base-case').marks, ['own']);
+});
+
 test('map news names a fresh answer mark, or a cleared room, on its room', () => {
 	const answers = [
 		{ roomId: 'base-case' },
