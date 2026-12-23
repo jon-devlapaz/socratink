@@ -416,6 +416,8 @@ test('a hint leaves the written question open and names it for the tutor; "I don
 			const note = stepNote(gaveUp);
 			assert.match(note, /did not try it/);
 			assert.match(note, /Explain the idea/);
+			for (const said of [note, stepNote({ ...gaveUp, next: undefined }), stepNote({ ...gaveUp, next: undefined, noAttempt: undefined })])
+				assert.equal(said.split('asks you not to give the answer').length, 2, 'code reads "do not tell me the answer" as giving up, so the tutor is told to check, once');
 			assert.doesNotMatch(note, /is their answer to it/);
 			assert.equal(writtenEnding(gaveUp), third.question, 'a different question follows the explanation (PEDAGOGY rule 3)');
 		}

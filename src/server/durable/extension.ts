@@ -8,7 +8,7 @@ import type { Message } from '@earendil-works/pi-ai';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
-import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
+import { cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
 import { owesSeeItWords, seeItRetryBody, wordCount } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
@@ -52,13 +52,6 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						isError: true, output: [{ type: 'text', text: ruleFor(entries).correction }],
 						control: { terminate: triedCorrection(earlier, ruleFor(entries).correction) },
 					};
-					// The learner's own words asked for the answer, so the reveal they got was requested,
-					// whether or not the tutor set the flag (#133).
-					if (call.name === revealToolName && !result.isError && asksForAnswer(learnerText(entries))) {
-						const details = result.details as { reveal?: object[] } | undefined;
-						result = { ...result, details: { ...details,
-							reveal: (details?.reveal ?? []).map((reveal) => ({ ...reveal, requested: true })) } };
-					}
 					const input = inputData(entries[0]);
 					const hintSourceId = input && hintCardSource(input);
 					if (call.name === 'present_question' && !result.isError && (hintSourceId || learnerText(entries) === steeringMessages['try-unaided'])) {
