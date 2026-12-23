@@ -67,6 +67,19 @@ test('a right card pick with no sound reason is noted as a pick, as the map coun
 	assert.deepEqual(room(journal(checks, said(1)), 'base-case').entries.map((entry) => entry.note), [{ mark: 'picked' }]);
 });
 
+test('a pick with no sound reason is never shown as the learner\'s own words, their growth or their fix', () => {
+	const pick = { response: 'card', reasoned: false, unprompted: false };
+	const cleared = checksFor([{ hours: 0 }, { hours: 1 }, { hours: 2 }, { hours: 22 }, { hours: 23, ...pick }]);
+	const base = room(journal(cleared, said(5)), 'base-case');
+	assert.equal(base.share, 'answer 3', 'the option it picked is not theirs to share');
+	assert.equal(base.growth.latest.words, 'answer 3');
+	assert.equal(base.entries.at(-1).words, 'answer 4', 'the pick stays in the history');
+	const sure = { result: 'wrong', confidence: 'sure' };
+	const fixedAt = (later) => room(journal(checksFor([sure, { hours: 13, ...later }]), said(2)), 'base-case').entries[0].note.fixedAt;
+	assert.equal(fixedAt(pick), undefined, 'a pick alone does not fix a sure mistake');
+	assert.ok(fixedAt({ ...pick, reasoned: true }), 'a pick with a sound reason does');
+});
+
 test('a correction changes the note, as it changes the map', () => {
 	const checks = checksFor([{ result: 'wrong', misconception: 'Stops too late' }, { submission: 's0', call: 'fix', result: 'correct' }]);
 	assert.deepEqual(room(journal(checks, said(1)), 'base-case').entries.map((entry) => entry.note), [{ mark: 'own' }]);

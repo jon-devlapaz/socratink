@@ -1,6 +1,6 @@
 import type { AnswerCard } from './answer-card.ts';
 import { helpedFor } from './help.ts';
-import { helpInForce, spacedClearMs, standingChecks, type Check } from './skill-map.ts';
+import { helpInForce, ownWords, spacedClearMs, standingChecks, type Check } from './skill-map.ts';
 import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
 
 /** The learner's journal (#395 stage 1): everything they wrote on a map, room by room, with a margin
@@ -98,9 +98,9 @@ function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[], ow
 	return { ...words, ...at, note };
 }
 
-/** An answer with no help of its own that the grader or code saw; `journalView` adds help on the room that still holds. Placements are the drafter's guess from an opener, not an answer. */
+/** An answer with no help of its own that the grader or code saw; `journalView` adds help on the room that still holds. A placement or a card pick with no sound reason is not the learner's own words (`ownWords`). */
 function unhelped(check: Check): boolean {
-	return !helpedFor('journalEvidence', check) && !check.dontKnow && check.kind !== 'placement';
+	return !helpedFor('journalEvidence', check) && !check.dontKnow && ownWords(check);
 }
 
 function shareOf(checks: readonly Check[], spoken: ReadonlyMap<string, LearnerWords>, isOwn: Verdict): string | undefined {
