@@ -10,6 +10,7 @@ import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId, writeSessionCookie } from '../src/server/session.ts';
 import { mountMapListRoute, mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { pageMap } from './page-room-fixture.mjs';
 import { freeX, layoutMap, legendKeys, placeRooms, routeDoor } from '../src/ui/skill-map-layout.ts';
 
 // base-case and call-stack -> recursive-step -> write-recursion (goal); trace-tree hangs off recursive-step too.
@@ -767,4 +768,29 @@ test('practice copy promises only what practice does, and warns when the check i
 	assert.equal(practiceLine(new Date(now + 26 * 3_600_000).toISOString(), now), 'Practice won\'t move your check or change your progress.');
 	assert.equal(practiceLine(new Date(now + 5 * 3_600_000).toISOString(), now),
 		'Practice won\'t move your check or change your progress. Practicing now can make that check count as with help.');
+});
+
+// One room, 2026-12-24: the day-one chat of a room from the learner's own page has no room mark, so its ending never said
+// when the check opens. A map of one room can only be a page room's map, and it belongs to the chat that drew it.
+test('endingCheck marks the chat\'s own one-room map', async () => {
+	const { endingCheck, loneRoom } = await import('../src/learning/skill-map-view.ts');
+	const page = pageMap();
+	const answer = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result: 'correct', response: 'free' },
+		{ map: page, checks: [], reveals: [], submissionId: 's1', callId: 'c1', turn: 4, at: '2026-12-24T12:00:00.000Z' });
+	assert.equal(answer.ok, true, JSON.stringify(answer.problems));
+	const view = { ...mapView(page, [answer.value]), id: 'learner:chat' };
+	const only = view.rooms[0];
+	assert.ok(only.nextCheckAt);
+	const check = { title: only.title, at: only.nextCheckAt, lastTried: '2026-12-24T12:00:00.000Z' };
+	assert.deepEqual(endingCheck(view, 'learner:chat'), { ...check, own: true });
+	assert.deepEqual(endingCheck(view, 'learner:other'), check, 'another chat on this map is not its own');
+	assert.equal(endingCheck({ ...mapView(page, []), id: 'learner:chat' }, 'learner:chat'), undefined, 'no stored check, no time');
+	assert.equal(endingCheck(undefined, 'learner:chat'), undefined);
+
+	const larger = { ...mapView(map, checksFor([{ roomId: 'base-case' }])), id: 'learner:chat' };
+	assert.equal(endingCheck(larger, 'learner:chat').title, 'Base case');
+	assert.equal('own' in endingCheck(larger, 'learner:chat'), false, 'a map of more rooms stays as it is');
+	assert.equal(loneRoom(view), only);
+	assert.equal(loneRoom(larger), undefined);
+	assert.equal(drawMap({ goal: map.goal, rooms: map.rooms.slice(2), doors: [] }).ok, false, 'a drafted map never has fewer than four rooms');
 });
