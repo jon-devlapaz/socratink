@@ -10,7 +10,8 @@ import * as pageRoom from '../src/learning/page-room.ts';
 import { footLine } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
 import { mountBrowserBridge } from '../src/server/durable/browser-bridge.ts';
-import { openEngine } from '../src/server/durable/engine.ts';
+import { openEngine, OpeningChangedError } from '../src/server/durable/engine.ts';
+import { conversationOpening } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { engineFixture, explainStep, pageGoal, pageLine, pageMap, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
@@ -40,7 +41,7 @@ function sitting({ script = [], judge: judges = judge, ...more }, run) {
 	return engineFixture({ script, judge: judges }, async ({ options, prompts, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, ...more });
-		const submit = (text, { page, line, chat = id } = {}) => engine.submit(chat, text, undefined, undefined, undefined, undefined, undefined, page, line);
+		const submit = (text, { page, line, shown, chat = id } = {}) => engine.submit(chat, text, undefined, undefined, undefined, shown, undefined, page, line);
 		const send = async (text, sent) => { const submission = await submit(text, sent); await settle(); return submission; };
 		/** Sends the words and stops the reply once it shows some. The script must hold that reply. */
 		const stopped = async (text, sent) => {
@@ -283,6 +284,41 @@ describe('the sitting that follows', () => {
 			assert.equal(pageRoom.goalMessage({ submissions: [{ id: '1', outcome: 'completed', text: goal, goalLine: pageLine }] }).goal, goal);
 		}
 	});
+});
+
+describe('a visit opened from Home before the explain answer and left open until the later check', () => {
+	const day = 24 * 3_600_000;
+	const chat = `${owner}:left-open`;
+	/** The visit opens on a screen with no question, the explain answer is stored in the first chat, and two days pass. */
+	const leftOpen = (run) => sitting({}, async (tools) => {
+		const { engine, store } = tools;
+		const start = new Date(Date.now() - 2 * day);
+		await store.saveMap(id, pageMap(), start);
+		assert.deepEqual(await openVisit(store, chat, id, 'page-1', start), { linked: true, mode: 'study' });
+		const opening = () => conversationOpening(store, chat, { snapshot: engine.snapshot });
+		assert.equal(await opening(), undefined, 'the screen shows no question');
+		await store.recordCheck(id, { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, seenHelp: true, result: 'correct', response: 'free',
+			submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: start.toISOString() });
+		await run({ ...tools, opening });
+	});
+
+	for (const [name, text] of [['an answer', explained], ['a request for a hint', 'can I have a hint?']]) {
+		it(`${name} sent before the question was on the screen is not taken`, () => leftOpen(async ({ engine, send, checks, prompts }) => {
+			await assert.rejects(send(text, { chat }), OpeningChangedError);
+			assert.deepEqual((await engine.snapshot(chat)).submissions, []);
+			assert.deepEqual(prompts, [], 'nothing is graded');
+			assert.equal((await checks()).length, 1, 'the later check is still to come');
+		}));
+	}
+
+	it('the page then shows the question, and the answer to it is the later check', () => leftOpen(async ({ engine, send, checks, opening }) => {
+		await assert.rejects(send(explained, { chat }), OpeningChangedError);
+		const now = await opening();
+		assert.deepEqual([now.move, now.question], ['due', question]);
+		const answer = await send(explained, { chat, shown: now.question });
+		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step.kind), ['due-check']);
+		assert.deepEqual((await checks()).slice(1).map((check) => [check.submissionId, check.later, check.result]), [[answer, 0, 'correct']]);
+	}));
 });
 
 describe('the bridge', () => {
