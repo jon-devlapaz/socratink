@@ -60,6 +60,8 @@ type TalkOptions = Pick<JudgeOptions, 'store' | 'roomLab' | 'conversationId' | '
 type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
 	/** Every id this learner has now (learner-ids.ts). Help is noted under the chat's own id and read under all of them. */
 	learnerIds?: readonly string[]; complete: Complete; conversationId: string;
+	/** Reads another of the learner's chats, to see whether a practice visit got a reply when there is no room help store (practicedSince). */
+	snapshotOf?: (conversationId: string) => Promise<Snapshot>;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
 	catchUp?: boolean;
@@ -377,12 +379,21 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 }
 
 /** Whether the tutor replied in a practice visit to this room of the learner's own page, or to the room of another of their
- * maps on the same page line, between the room's last stored check and this answer. Practice there asks the later check's own sentence, so that check is with help however many hours
- * passed. The note this answer's own reply left says when it was sent, so practice between it and a late grade does not count. */
+ * maps on the same page line, between the room's last stored check and this answer. Practice there asks the later check's
+ * own sentence, so that check is with help however many hours passed. The note this answer's own reply left says when it was sent, so practice between it and a late grade does not count.
+ * With no room help store there are no notes: a practice visit of this map, opened in that time, whose chat holds a reply counts.
+ * A chat that cannot be read counts too: unsure is helped. */
 async function practicedSince(options: JudgeOptions, owner: string, map: SkillMap, home: string, roomId: string, checks: readonly Check[], at: string): Promise<boolean> {
-	if (!options.roomLab || !pageRoomOf(map, roomId)) return false;
-	const notes = (await helpRecords(options, owner, talkMaps(map, home, roomId), roomId)).flatMap((record) => record.talk ?? []);
+	if (!pageRoomOf(map, roomId)) return false;
 	const since = Math.max(0, ...checks.filter((check) => check.kind !== 'placement' && (check.covers ?? check.roomId) === roomId).map((check) => Date.parse(check.at)));
+	if (!options.roomLab) {
+		const visits = (await options.store.mapLinks(home, mapOwners(owner, home))).filter((link) => link.roomId === roomId && link.mode === 'practice'
+			&& Date.parse(link.at) > since && Date.parse(link.at) <= Date.parse(at));
+		const replied = await Promise.all(visits.map((visit) => options.snapshotOf?.(visit.conversationId)
+			.then(({ messages }) => messages.some((message) => message.role === 'assistant' && helpIn(message).visible), () => true) ?? true));
+		return replied.includes(true);
+	}
+	const notes = (await helpRecords(options, owner, talkMaps(map, home, roomId), roomId)).flatMap((record) => record.talk ?? []);
 	const own = notes.filter((note) => note.by === `${options.conversationId}/${options.submissionId}`);
 	const until = Math.min(Date.parse(at), ...own.map((note) => Date.parse(note.at)));
 	const chats = notes.filter((note) => Date.parse(note.at) > since && Date.parse(note.at) <= until).map((note) => note.by.slice(0, note.by.lastIndexOf('/')));
