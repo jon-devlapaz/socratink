@@ -25,6 +25,8 @@ const sitting = [
 ];
 const explained = { text: answer, step: explainStep, reply: 'Yes, that is it.' };
 const over = { text: 'Why is that?', step: { kind: 'room-over', roomTitle: pageGoal }, reply: 'The salt draws the water across.' };
+/** Sixty words and more of plain statement: a reply that teaches, by the count in seen-help.ts. */
+const lesson = Array(5).fill('Water crosses the membrane toward the side that holds more salt, and that side is inside the cell.').join(' ');
 const chatted = pageSnapshot({ text: 'Can we go over it?', reply: 'The salt draws the water across.' });
 
 /** The stores of a learner who answered the explain question at hour 0, unless `day` is false. */
@@ -58,6 +60,36 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		const kept = await stores();
 		assert.deepEqual(await judge(kept, home, pageSnapshot(...sitting, explained, over), '5', 30), { grade: 'skipped' });
 		assertHelped(await laterCheck(kept, 34));
+	});
+
+	it('a map request after the room ended marks the check when the reply taught, and not when it only pointed to the map', async () => {
+		const drawn = `Your map is in the menu.\n\n\`\`\`\n${lesson}\n\`\`\``;
+		for (const [reply, mark, data] of [[lesson, 'helped'], ['Salt pulls it.', 'helped', { reveal: [{ kind: 'partial', target: 'why water moves' }] }],
+			['Your map is in the menu.', 'own'], [drawn, 'own']]) {
+			const kept = await stores();
+			const asks = { ...over, text: 'show my map', reply, ...(data ? { data } : {}) };
+			assert.deepEqual(await judge(kept, home, pageSnapshot(...sitting, explained, asks), '5', 30), { grade: 'skipped' });
+			assert.equal(markOf(await laterCheck(kept, 31), false), mark, `reply: "${reply.slice(0, 40)}"`);
+		}
+	});
+
+	it('talk after the room ended marks the check when the message was stored with no step', async () => {
+		const { step: _step, ...stepless } = over;
+		const recheck = { ...stepless, step: { kind: 'recheck', teachSubmissionId: '2', turnsAgo: 4 } };
+		for (const [name, last] of [['no step', [stepless]], ['no step twice', [{ ...stepless, reply: '' }, stepless]], ['a re-check in its place', [{ ...stepless, reply: '' }, recheck]]]) {
+			const kept = await stores();
+			const turns = [...sitting, explained, ...last];
+			assert.deepEqual(await judge(kept, home, pageSnapshot(...turns), String(turns.length), 30), { grade: 'skipped' }, name);
+			assert.equal(markOf(await laterCheck(kept, 31), false), 'helped', name);
+		}
+	});
+
+	it('a message with no step before the room ended is not talk after it', async () => {
+		const kept = await stores({ day: false });
+		await judge(kept, home, pageSnapshot(...sitting.slice(0, 2)), '2', 1);
+		const failed = { ...explained, outcome: 'failed', reply: '' };
+		await judge(kept, home, pageSnapshot(...sitting, failed, { text: 'Are you there?', reply: 'Yes.' }), '5', 1);
+		assert.equal(await taughtAt(kept), undefined);
 	});
 
 	it('a practice visit before the check marks it', async () => {
