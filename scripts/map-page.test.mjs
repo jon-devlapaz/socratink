@@ -869,7 +869,7 @@ test('a map of four rooms keeps its goal in the middle of the row, named on its 
 	const kept = ['base-case', 'recursive-step', 'call-stack'];
 	const { page } = await openApp(t, { shape: (view) => {
 		const rooms = view.rooms.filter((room) => room.goal || kept.includes(room.id))
-			.map((room) => ({ ...room, title: room.title ?? 'Goal room', canDo: room.title ? room.canDo : 'Goal room' }));
+			.map((room) => ({ ...room, ...(room.goal && { title: 'Goal room', canDo: 'Goal room' }) }));
 		const path = [...kept, rooms.find((room) => room.goal).id];
 		return { ...view, rooms, doors: path.slice(1).map((to, index) => ({ from: path[index], to })) };
 	} });
