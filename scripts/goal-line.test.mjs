@@ -51,3 +51,18 @@ test('a line over the cap leaves its goal offered with no line', async () => {
 	assert.deepEqual(await read(`${over}\n${atCap}`, [['Explain the long line', over]]), { goals: ['Explain the long line'], lines: [''] });
 	assert.deepEqual(await read(`${over}\n${atCap}`, [['Explain the capped line', atCap]]), { goals: ['Explain the capped line'], lines: [atCap] });
 });
+
+test('a repeated goal whose first line is not on the page keeps the one that is, in the form the check read', async () => {
+	const text = 'Water crosses the membrane\ntoward the saltier side. Salt cannot cross it at all.';
+	assert.deepEqual(await read(text, [
+		['Explain osmosis', 'This sentence is nowhere on the page at all.'],
+		['Explain osmosis', 'Water crosses the membrane\n  toward the saltier side.'],
+	]), { goals: ['Explain osmosis'], lines: ['Water crosses the membrane toward the saltier side.'] });
+});
+
+test('a line one over the cap is dropped, and the lines after it stay with their goals', async () => {
+	const over = 'c'.repeat(601);
+	const kept = 'Salt cannot cross the membrane at all.';
+	assert.deepEqual(await read(`${over}\n${kept}`, [['Explain the long line', over], ['Explain the salt', kept]]),
+		{ goals: ['Explain the long line', 'Explain the salt'], lines: ['', kept] });
+});
