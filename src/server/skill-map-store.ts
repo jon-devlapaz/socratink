@@ -23,7 +23,7 @@ export interface SkillMapStore {
 	latestMap(conversationId: string, ownerIds: readonly string[]): Promise<SkillMap | undefined>;
 	/** False when this tool call's judgment of this room is stored: a replayed call writes nothing. False too when the map
 	 * already holds this later check of the room, or one after it, from any of its conversations: each later check has one result. `ownerIds` are the ids those are read under, by default
-	 * the conversation's owner and the map's. */
+	 * the conversation's owner and the map's; with none, a later check stores nothing. */
 	recordCheck(conversationId: string, check: Check, ownerIds?: readonly string[]): Promise<boolean>;
 	/** By turn, then in the order stored; read for the learner and their guest aliases. */
 	checks(conversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
@@ -216,6 +216,7 @@ function createPostgresSkillMapStore(client: AuthPgClient, inTransaction: InTran
 			await ensure();
 			const row = checkRow(conversationId, owner, check);
 			if (check.later === undefined) return (await client.query(POSTGRES.recordCheck, row)).rows.length === 1;
+			if (ownerIds?.length === 0) return false;
 			const home = await this.mapHome(conversationId, ownerIds ?? [owner]);
 			const readers = ownerIds ?? mapOwners(owner, home);
 			// Two inserts at once do not see each other, so they take turns. The lock is its own statement: the insert after
@@ -333,6 +334,7 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 			if (check.later === undefined) return database.prepare(`INSERT INTO socratink_checks
 				(conversation_id, submission_id, room_id, call_id, owner_user_id, turn, at, check_json)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).run(...row).changes === 1;
+			if (ownerIds?.length === 0) return false;
 			const home = await this.mapHome(conversationId, ownerIds ?? [owner]);
 			const readers = ownerIds ?? mapOwners(owner, home);
 			return database.prepare(`INSERT INTO socratink_checks
