@@ -59,12 +59,13 @@ export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, ow
 const talkKept = 8;
 
 /** Whether the room had recent help before the reply to this message, in its records under each of the learner's ids. A
- * reply noted for the message says what came before it in its own record; in another record, any help up to that reply
- * counts and later help does not. With no such note, each record's help time is read as it stands. */
+ * reply noted for the message says what came before it in each record that holds the note; in another record, any help up
+ * to that reply counts and later help does not. With no such note, each record's help time is read as it stands. */
 export function taughtBeforeTalk(records: LabRecord[], by: string, at: string): boolean {
-	const own = records.flatMap((record) => record.talk ?? []).find((entry) => entry.by === by);
+	const noteIn = (record: LabRecord) => record.talk?.find((entry) => entry.by === by);
+	const own = records.map(noteIn).find((entry) => entry !== undefined);
 	if (!own) return records.some((record) => taughtRecently(record, at));
-	return records.some((record) => (record.talk?.includes(own) ? [own.before]
+	return records.some((record) => (noteIn(record) ? [noteIn(record)!.before]
 		: [record.taughtAt, ...(record.talk ?? []).flatMap((entry) => [entry.at, entry.before])])
 		.some((taughtAt) => taughtRecently({ ...record, taughtAt }, own.at)));
 }
