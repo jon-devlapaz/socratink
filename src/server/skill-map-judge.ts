@@ -14,7 +14,7 @@ import { startCall, type CallScope } from './trace-calls.ts';
 import { noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
-import { typedRoom, writtenDue } from '../learning/step.ts';
+import { roomOver, typedRoom, writtenDue } from '../learning/step.ts';
 import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -79,8 +79,8 @@ function talkMap(map: SkillMap | undefined, home: string, roomId: string): strin
 
 /** Every reply the learner could read in a room of a library map or of their own page that answered no written question
  * is help for that room's next checks, in a fresh chat too: a hint or another move that left the question open
- * (room-help), talk after the room ended (room-over), any reply in a practice visit or in another visit to a page room
- * that stores no check, any reply in a chat that opened on a later check. A reply
+ * (room-help), talk after the room ended (room-over, or no step when the send could not read the
+ * map), any reply in a practice visit or in another visit to a page room that stores no check, any reply in a chat that opened on a later check. A reply
  * that Cancel stopped or that failed after it showed words counts the same. The engine calls this before it waits on any
  * grade (Astra's audit of PR 622, 2026-12-19: a hint in a typed topic's chat, then the same question in a fresh visit,
  * stored as the learner's own work). Each note names the message it answers, so it is written once, and a later answer
@@ -89,20 +89,25 @@ function talkMap(map: SkillMap | undefined, home: string, roomId: string): strin
 export async function noteRoomHelp(options: TalkOptions): Promise<void> {
 	if (!options.roomLab || options.catchUp) return;
 	const talk = await laterCheckTalk(options) ?? await roomTalk(options);
-	if (talk?.visible) await noteRoomTalk(options.roomLab, talk.owner, talk.mapId, talk.roomId, talk.asked, options.now ?? new Date(), `${options.conversationId}/${options.submissionId}`);
+	if (talk?.reply.visible) await noteRoomTalk(options.roomLab, talk.owner, talk.mapId, talk.roomId, talk.asked, talk.reply, options.now ?? new Date(), `${options.conversationId}/${options.submissionId}`);
 }
 
 /** The room help a reply outside a later check gave, if its message answered no written question. */
 async function roomTalk(options: TalkOptions) {
 	const { snapshot, conversationId, store } = options;
 	const owner = userIdFromConversationId(conversationId);
-	const submission = snapshot.submissions.find((entry) => entry.id === options.submissionId);
+	const index = snapshot.submissions.findIndex((entry) => entry.id === options.submissionId);
+	const submission = snapshot.submissions[index];
 	if (!owner || !submission?.outcome) return undefined;
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
 	const practice = linked && await store.linkMode(conversationId, [owner]) === 'practice';
 	const kind = submission.step?.kind;
-	const talk = practice || kind === 'room-help' || kind === 'room-over';
+	// A learner lookup that failed on the send leaves the message with no room step (or a re-check), so the messages before
+	// it say whether the room had ended.
+	const ended = kind === 'room-over' || ((kind === undefined || kind === 'recheck')
+		&& roomOver({ ...snapshot, submissions: snapshot.submissions.slice(0, index) }) !== undefined);
+	const talk = practice || kind === 'room-help' || ended;
 	if (!talk && !linked) return undefined;
 	const roomId = linked ? await store.linkedRoom(conversationId, [owner]) : typedRoom(snapshot);
 	if (!roomId) return undefined;
@@ -111,7 +116,13 @@ async function roomTalk(options: TalkOptions) {
 	// A visit to a page room that is not its later check is never graded, so every reply in it is talk.
 	if (!mapId || (!talk && !pageRoomOf(map, roomId))) return undefined;
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-	return { owner, mapId, roomId, asked: submission.text, visible: Boolean(reply?.text.trim()) || revealed(reply) };
+	return { owner, mapId, roomId, asked: submission.text, reply: helpIn(reply) };
+}
+
+/** What a reply's help is read from, and whether the learner could read any of it. */
+function helpIn(reply: ProductMessage | undefined) {
+	const text = reply?.text ?? '';
+	return { text, revealed: revealed(reply), visible: Boolean(text.trim()) || revealed(reply) };
 }
 
 /** In a conversation that opened on a room's later check, every reply the learner could read is help for that room's
@@ -131,7 +142,7 @@ async function laterCheckTalk(options: TalkOptions) {
 	const mapId = talkMap(map, home, due.roomId);
 	if (!mapId) return undefined;
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-	return { owner, mapId, roomId: due.roomId, asked: submission.text, visible: Boolean(reply?.text.trim()) || revealed(reply) };
+	return { owner, mapId, roomId: due.roomId, asked: submission.text, reply: helpIn(reply) };
 }
 
 async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
