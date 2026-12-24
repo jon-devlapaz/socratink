@@ -794,3 +794,12 @@ test('endingCheck marks the chat\'s own one-room map', async () => {
 	assert.equal(loneRoom(larger), undefined);
 	assert.equal(drawMap({ goal: map.goal, rooms: map.rooms.slice(2), doors: [] }).ok, false, 'a drafted map never has fewer than four rooms');
 });
+
+test('a one-room map is titled by its room', () => {
+	const goal = `Explain why ${'a cell swells in fresh water and '.repeat(6)}`.slice(0, 199).trim();
+	const view = mapView(pageMap({ goal }), []);
+	assert.ok(goal.length > 150 && view.rooms[0].title.length <= 60);
+	assert.equal(mapTitle(view), view.rooms[0].title);
+	assert.equal(mapTitle({ ...view, title: 'Cells' }), 'Cells', 'the learner\'s own name wins');
+	assert.equal(mapTitle(mapView(map, [])), 'Write a recursion', 'a map of more rooms keeps its goal room\'s name');
+});

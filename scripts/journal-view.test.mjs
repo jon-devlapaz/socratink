@@ -9,6 +9,7 @@ import { learnerWordsFromHistory } from '../src/ui/chat-turns.ts';
 import { mountJournalRoute } from '../src/server/journal-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { formatSteeringMessage } from '../src/ui/steering.ts';
+import { pageMap } from './page-room-fixture.mjs';
 
 const drawn = drawMap({
 	goal: 'Write recursive functions',
@@ -708,4 +709,11 @@ test('a revision belongs to the learner who wrote it: after a guest id moves to 
 		await store.close();
 		await revisions.close();
 	}
+});
+
+test('the journal of a room from the learner\'s own page is titled by the room, not the whole goal', () => {
+	const goal = 'Explain why a cell swells in fresh water, and why the same cell shrinks when the water around it holds more salt';
+	const view = mapView(pageMap({ goal }), []);
+	assert.equal(journalView(view, [], [], start).title, view.rooms[0].title);
+	assert.notEqual(view.rooms[0].title, goal);
 });
