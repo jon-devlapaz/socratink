@@ -51,12 +51,19 @@ export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, ow
 		// One note for each message: a second pass for the same reply moves nothing.
 		if (by !== undefined && noted) return true;
 		if (!later && noted) return true;
-		const talk = noted ? record.talk : [...(record.talk ?? []).slice(1 - talkKept), { by: by!, at: at.toISOString(), ...(record.taughtAt ? { before: record.taughtAt } : {}) }];
+		const talk = noted ? record.talk : [...keptTalk(record.talk ?? [], at), { by: by!, at: at.toISOString(), ...(record.taughtAt ? { before: record.taughtAt } : {}) }];
 		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return true;
 	}
 	return true;
 }
-const talkKept = 8;
+
+/** The earlier notes a room keeps beside a new one: each from the hours that help counts, since a dropped one hides which
+ * help came first, and always the last few, for a grade that comes later than that. At most `talkMost` in all (about 35 KB),
+ * a message every four minutes for those 12 hours. */
+const keptTalk = (talk: NonNullable<LabRecord['talk']>, at: Date) => talk
+	.filter((entry, index) => index > talk.length - talkFew || at.getTime() - Date.parse(entry.at) < spacedClearMs).slice(1 - talkMost);
+const talkFew = 8;
+const talkMost = 200;
 
 /** Whether the room had recent help before the reply to this message, in its records under each of the learner's ids. A
  * reply noted for the message says what came before it in each record that holds the note; in another record, any help up
