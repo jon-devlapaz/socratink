@@ -254,6 +254,79 @@ describe('help under one id of a learner who signed in, in a room from the learn
 	});
 });
 
+// Failure case: a learner takes the same goal from the same page in two chats. The tutor explains it in one chat, and an
+// hour later the other chat's check reads "on your own".
+describe('the same page line in two chats', () => {
+	const second = `${owner}:two`;
+	/** The learner of `stores`, whose second chat holds a map of its own. */
+	async function twoMaps(map = pageMap(), id = second) {
+		const kept = await stores();
+		await kept.store.saveMap(id, map, at(0));
+		await kept.store.recordCheck(id, { roomId: 'page-1', kind: 'explain', unprompted: false, aided: false, seenHelp: true, result: 'correct', response: 'free',
+			submissionId: '4', callId: 'grade-4', turn: 3, at: at(0).toISOString() });
+		return kept;
+	}
+	/** Judges every message of a sitting in the second chat, the way the engine does, one minute apart from `hour`. */
+	async function sit(kept, turns, hour, id = second) {
+		for (let sent = 1; sent <= turns.length; sent += 1) await judge(kept, id, pageSnapshot(...turns.slice(0, sent)), String(sent), hour + sent / 60);
+	}
+
+	it('talk after the room ended in one chat marks the later check of the other', async () => {
+		for (const map of [pageMap(), pageMap({ goal: 'Say why water enters a cell' })]) {
+			const kept = await twoMaps(map);
+			await judge(kept, second, pageSnapshot(...sitting, explained, over), '5', 30);
+			assertHelped(await laterCheck(kept, 31));
+		}
+	});
+
+	it('the reply in the later-check chat of one map marks the later check of the other', async () => {
+		const kept = await twoMaps();
+		assert.equal(markOf(await laterCheck(kept, 30), false), 'own', 'its own reply is not help before it');
+		const id = `${owner}:later-two`;
+		await openVisit(kept.store, id, second, 'page-1', at(31));
+		await judge(kept, id, pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(31)), reply: 'Yes.' }), '1', 31);
+		assertHelped((await kept.store.checks(id, [owner]))[0]);
+	});
+
+	it('a second sitting marks the later check of the first map', async () => {
+		const kept = await stores();
+		await sit(kept, sitting.slice(0, 2), 25);
+		await kept.store.saveMap(second, pageMap(), at(25.04));
+		await sit(kept, [...sitting, explained], 25.05);
+		const [explain] = await kept.store.checks(second, [owner]);
+		assert.deepEqual([explain.seenHelp, explain.aided], [true, false], 'its own replies are read from its own chat');
+		assertHelped(await laterCheck(kept, 26));
+	});
+
+	it('the first reply of a second sitting marks it, while it runs and after Cancel stopped it', async () => {
+		for (const outcome of [undefined, 'aborted', 'completed']) {
+			const kept = await stores();
+			const snapshot = pageSnapshot({ ...sitting[0], reply: 'The salt draws the water across.', outcome: outcome ?? 'aborted' });
+			if (!outcome) delete snapshot.submissions[0].outcome;
+			await noteRoomHelp({ ...kept, conversationId: second, snapshot, submissionId: '1', now: at(25) });
+			assert.equal(markOf(await laterCheck(kept, 26), false), 'helped', String(outcome));
+		}
+	});
+
+	it('a map request in a second sitting marks it only when the reply says more than where the map is', async () => {
+		for (const [reply, mark] of [['The room name at the top of the screen opens it.', 'own'], ['The salt pulls water in.', 'helped']]) {
+			const kept = await stores();
+			await judge(kept, second, pageSnapshot(sitting[0], { text: 'show my map', reply }), '2', 25);
+			assert.equal(markOf(await laterCheck(kept, 26), false), mark, `reply: "${reply}"`);
+		}
+	});
+
+	it('a second sitting more than 12 hours before, on another line or by another learner leaves the check the learner\'s own', async () => {
+		const goalLine = 'A cell in fresh water gains water until its wall pushes back.';
+		for (const [name, turns, hour, id] of [['earlier', sitting, 10, second], ['another line', [{ ...sitting[0], goalLine }, sitting[1]], 25, second],
+			['another learner', sitting, 25, 'learner-other:one']]) {
+			const kept = await stores();
+			await sit(kept, turns, hour, id);
+			assert.equal(markOf(await laterCheck(kept, 26), false), 'own', name);
+		}
+	});
+});
+
 describe('a visit to a room of a drafted map', () => {
 	it('notes no help, as before', async () => {
 		const map = drawMap({
