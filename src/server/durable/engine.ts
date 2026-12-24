@@ -13,7 +13,7 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { keptGoalLine } from '../../learning/page-room.ts';
 import { keepsRevealBack, nextStep, type Step } from '../../learning/step.ts';
-import { hidesToolCallJson } from '../../learning/learner-text.ts';
+import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
@@ -111,7 +111,22 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			})().finally(() => { cancellation = undefined; });
 			void cancellation.catch(() => {});
 		};
-		const poll = setInterval(checkCancellation, 100);
+		// A reply is help from its first words, not from its end: the learner can read it here and answer in another chat
+		// while it still runs. One look at a time, until it shows words. The note at its end tries again and writes only if this one did not.
+		let shown: Promise<void> | undefined;
+		let looking = false;
+		const noteFirstWords = () => {
+			const { skillMap: store, roomLab } = options;
+			if (!store || !roomLab || shown || looking || owner.interrupted) return;
+			looking = true;
+			void readSnapshot(owner.storage).then((turn) => {
+				const reply = turn.messages.findLast((message) => message.role === 'assistant' && message.submissionId === String(submissionId));
+				if (!reply || !learnerVisibleText(reply.text).trim()) return;
+				const noted = shown = noteRoomHelp({ store, roomLab, conversationId: id, snapshot: turn, submissionId: String(submissionId) }).catch(() => {});
+				bestEffort(() => options.keepAlive?.(noted));
+			}).catch(() => {}).finally(() => { looking = false; });
+		};
+		const poll = setInterval(() => { checkCancellation(); noteFirstWords(); }, 100);
 		const timer = setTimeout(() => { owner.interrupted = true; void owner.stop().catch(() => {}); }, options.executionMs ?? 240_000);
 		const done = owner.done = (async () => {
 			try {

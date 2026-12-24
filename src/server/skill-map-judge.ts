@@ -82,15 +82,16 @@ function talkMap(map: SkillMap | undefined, home: string, roomId: string): strin
  * is help for that room's next checks, in a fresh chat too: a hint or another move that left the question open
  * (room-help), talk after the room ended (room-over, or no step when the send could not read the
  * map), any reply in a practice visit or in another visit to a page room that stores no check, any reply in a chat that opened on a later check. A reply
- * that Cancel stopped or that failed after it showed words counts the same. The engine calls this before it waits on any
- * grade (Astra's audit of PR 622, 2026-12-19: a hint in a typed topic's chat, then the same question in a fresh visit,
+ * that Cancel stopped or that failed after it showed words counts the same. The engine calls this when a reply first
+ * shows words, and again when it ends, before it waits on any grade (Astra's audit of PR 622, 2026-12-19: a hint in a typed topic's chat, then the same question in a fresh visit,
  * stored as the learner's own work). Each note names the message it answers, so it is written once, and a later answer
  * in the same chat, whose own transcript already shows that help, does not read it again (taughtElsewhere).
  * A catch-up pass comes later than the reply and writes nothing. */
 export async function noteRoomHelp(options: TalkOptions): Promise<void> {
 	if (!options.roomLab || options.catchUp) return;
 	const talk = await laterCheckTalk(options) ?? await roomTalk(options);
-	if (talk?.reply.visible) await noteRoomTalk(options.roomLab, talk.owner, talk.mapId, talk.roomId, talk.asked, talk.reply, options.now ?? new Date(), `${options.conversationId}/${options.submissionId}`);
+	const live = !options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.outcome;
+	if (talk?.reply.visible) await noteRoomTalk(options.roomLab, talk.owner, talk.mapId, talk.roomId, talk.asked, { ...talk.reply, live }, options.now ?? new Date(), `${options.conversationId}/${options.submissionId}`);
 }
 
 /** The room help a reply outside a later check gave, if its message answered no written question. */
@@ -99,7 +100,7 @@ async function roomTalk(options: TalkOptions) {
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === options.submissionId);
 	const submission = snapshot.submissions[index];
-	if (!owner || !submission?.outcome) return undefined;
+	if (!owner || !submission) return undefined;
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
 	const practice = linked && await store.linkMode(conversationId, [owner]) === 'practice';
