@@ -127,8 +127,12 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		const visited = await stores({ day: false });
 		await visited.store.linkMap(visit, home, 'page-1', at(1), 'study');
 		await judge(visited, visit, chatted, '1', 1);
+		assert.equal(await taughtAt(visited), at(1).toISOString(), 'the visit was noted');
 		assert.deepEqual(await judge(visited, home, pageSnapshot(...sitting, explained), '4', 2), { grade: 'recorded' });
-		assertHelped((await visited.store.checks(home, [owner]))[0]);
+		const [stored] = await visited.store.checks(home, [owner]);
+		assertHelped(stored);
+		// The sitting alone marks code-seen help; the note from the visit is what also marks the answer aided.
+		assert.equal(stored.aided, true);
 	});
 });
 
