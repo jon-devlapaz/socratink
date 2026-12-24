@@ -143,3 +143,29 @@ test('393x659: a room taller than the view keeps its title in view, and Latest b
 	const latest = await place();
 	assert.ok(latest.question <= 0, `after Latest the question ends ${latest.question}px past the view`);
 });
+
+// Practice on a room from the learner's own page: its question already holds the whole goal, so the goal line above it
+// would say the goal twice. The server's `page` mark hides it, on the first visit and after a reload. A library room keeps it.
+test('a practice visit to a room from the learner\'s page shows its question and no goal line, after a reload too', async (t) => {
+	const goal = 'Explain why a cell swells in fresh water';
+	const asks = `Write it from memory, in your own words: ${goal}.`;
+	for (const [room, goalLines] of [[{ roomTitle: goal, canDo: goal, move: 'ask', question: asks, page: true, mode: 'practice' }, 0],
+		[{ roomTitle, canDo: opening.canDo, move: 'ask', question, mode: 'practice' }, 1]]) {
+		const { page, origin } = await openRoom(t, { viewport: { width: 390, height: 844 }, room });
+		await page.goto(origin);
+		await page.locator('#message').waitFor();
+		// Start the room as Practice now does: the browser's mark for this conversation, with the room's goal.
+		await page.evaluate(({ key, title, canDo }) => {
+			localStorage.setItem(`socratink-room-start:${localStorage.getItem(key)}`, JSON.stringify({ roomTitle: title, canDo }));
+		}, { key: appConfig.chatConversationStorageKey, title: room.roomTitle, canDo: room.canDo });
+		await page.reload();
+		const seen = async () => {
+			await page.locator('#room-opening-question').waitFor();
+			return { question: await page.locator('#room-opening-question').textContent(), goals: await page.locator('.room-opening-goal').count(), typed: await page.locator('#message').inputValue() };
+		};
+		const first = await seen();
+		assert.deepEqual(first, { question: room.question, goals: goalLines, typed: '' });
+		await page.reload();
+		assert.deepEqual(await seen(), first);
+	}
+});

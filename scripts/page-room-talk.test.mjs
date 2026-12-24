@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, it } from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { roomDoneLine } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { labRoom } from '../src/learning/room-lab.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
@@ -10,7 +11,7 @@ import { noteRoomTalk } from '../src/server/door-checks.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
-import { conversationOpening, dueAnswerOrHelp, roomNextStep } from '../src/server/room-start.ts';
+import { conversationOpening, dueAnswerOrHelp, roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { judgeSubmission, noteRoomHelp } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
@@ -144,6 +145,21 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		await kept.store.linkMap(visit, home, 'page-1', at(20), 'practice');
 		assert.deepEqual(await judge(kept, visit, chatted, '1', 20), { grade: 'practice' });
 		assertHelped(await laterCheck(kept, 25));
+	});
+
+	it('the words code puts under a practice reply are not help, and the tutor\'s own are', async () => {
+		const pointer = 'The room name at the top of the screen opens it.';
+		// The two steps a first message gets: an answer, whose reply ends the room, and a hint request, whose reply shows the question again.
+		for (const [text, ending] of [[answer, roomDoneLine], ['can I have a hint?', explainStep.open.question]]) {
+			for (const [reply, noted] of [[pointer, undefined], [`${pointer} The salt pulls water in.`, at(20).toISOString()]]) {
+				const kept = await stores();
+				assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(20)), { linked: true, mode: 'practice' });
+				const snapshot = pageSnapshot({ text: 'show my map', step: await roomOpeningStep(kept.store, visit, { text }), reply });
+				assert.ok(snapshot.messages.at(-1).text.endsWith(ending), `the reply ends on: ${ending}`);
+				assert.deepEqual(await judge(kept, visit, snapshot, '1', 20), { grade: 'practice' });
+				assert.equal(await taughtAt(kept), noted, `${ending}: "${reply}"`);
+			}
+		}
 	});
 
 	it('an ungraded visit to the room marks it too', async () => {

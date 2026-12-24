@@ -38,7 +38,7 @@ const judge = (prompt) => prompt.startsWith('You plan') ? drafted : right;
 
 /** An engine as the app opens it, with page rooms on. `send` waits for the reply and its grade, and gives the message's id. */
 function sitting({ script = [], judge: judges = judge, ...more }, run) {
-	return engineFixture({ script, judge: judges }, async ({ options, prompts, settle }) => {
+	return engineFixture({ script, judge: judges }, async ({ options, prompts, requests, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, ...more });
 		const submit = (text, { page, line, shown, chat = id } = {}) => engine.submit(chat, text, undefined, undefined, undefined, shown, undefined, page, line);
@@ -53,7 +53,7 @@ function sitting({ script = [], judge: judges = judge, ...more }, run) {
 		const reply = async (submission) => (await engine.snapshot(id)).messages.find((message) => message.role === 'assistant' && message.submissionId === submission);
 		const submissions = async () => (await engine.snapshot(id)).submissions;
 		const map = () => store.latestMap(id, [owner]);
-		try { await run({ engine, store, prompts, settle, send, stopped, reply, submissions, map, checks: () => store.mapChecks(id, [owner]) }); }
+		try { await run({ engine, store, prompts, requests, settle, send, stopped, reply, submissions, map, checks: () => store.mapChecks(id, [owner]) }); }
 		finally { await engine.close(); await store.close(); }
 	});
 }
@@ -343,6 +343,47 @@ describe('a visit opened from Home before the explain answer and left open until
 		const answer = await send(explained, { chat, shown: now.question });
 		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step.kind), ['due-check']);
 		assert.deepEqual((await checks()).slice(1).map((check) => [check.submissionId, check.later, check.result]), [[`${chat}/${answer}`, 0, 'correct']]);
+	}));
+});
+
+describe('Practice now before the later check', () => {
+	const chat = `${owner}:practice`;
+	/** The explain question was answered an hour ago, and the learner opens the room to practise. */
+	const practising = (script, run) => sitting({ script }, async (tools) => {
+		const { engine, store } = tools;
+		const before = new Date(Date.now() - 3_600_000);
+		await store.saveMap(id, pageMap(), before);
+		await store.recordCheck(id, { roomId: 'page-1', kind: 'explain', unprompted: false, aided: false, seenHelp: true, result: 'correct', response: 'free',
+			submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: before.toISOString() });
+		assert.deepEqual(await openVisit(store, chat, id, 'page-1'), { linked: true, mode: 'practice' });
+		const opening = () => conversationOpening(store, chat, { snapshot: engine.snapshot });
+		const last = async () => (await engine.snapshot(chat)).messages.findLast((message) => message.role === 'assistant').text;
+		await run({ ...tools, opening, last });
+	});
+
+	it('the first message answers the stored question against the page line, and stores no check', () => practising(['Yes, that holds.', 'Salt pulls water.'], async ({ engine, send, checks, prompts, requests, opening, last }) => {
+		const shown = await opening();
+		assert.equal(shown?.question, question);
+		assert.equal(JSON.stringify(shown).includes(sentinel), false);
+		await assert.rejects(send(explained, { chat, shown: explainQuestion(otherGoal) }), OpeningChangedError);
+		assert.deepEqual((await engine.snapshot(chat)).submissions, []);
+		await send(explained, { chat, shown: shown.question });
+		assert.equal(await last(), `Yes, that holds.\n\n${roomDoneLine}`);
+		await send('Why does salt do that?', { chat });
+		assert.deepEqual(requests.map((body) => body.includes(sentinel)), [true, false], 'the tutor holds the key for the answer alone');
+		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step?.kind), ['room-start', 'room-over']);
+		assert.deepEqual(prompts, [], 'nothing is graded');
+		assert.equal((await checks()).length, 1);
+		assert.deepEqual(await opening(), shown, 'a reload shows the same opening');
+	}));
+
+	it('a hint first shows the same question again, and the next message answers it', () => practising(['Think about the salt.', 'Yes, that holds.'], async ({ engine, send, checks, last }) => {
+		await send('can I have a hint?', { chat, shown: question });
+		assert.equal(await last(), `Think about the salt.\n\n${question}`);
+		await send(explained, { chat });
+		assert.equal(await last(), `Yes, that holds.\n\n${roomDoneLine}`);
+		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step?.kind), ['room-help', 'room-next']);
+		assert.equal((await checks()).length, 1);
 	}));
 });
 

@@ -17,7 +17,11 @@ import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { learnerIdsFrom, storeForConversation } from '../src/server/learner-ids.ts';
 import { mapOwners } from '../src/server/skill-map-store.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { mountPlacementRoute } from '../src/server/placement-route.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
+import { explainQuestion } from '../src/learning/learner-text.ts';
+import { drawMap } from '../src/learning/skill-map.ts';
+import { pageGoal, pageLine, pageMap, sentinel } from './page-room-fixture.mjs';
 
 // Failure case (Jon's prod dogfood, 2026-12-18): "Practice now" before a room's check reopened the room, and the answer
 // there moved the check (3:11 PM to 3:13 PM). A helped practice answer reset a week of spacing to one day, and a clean
@@ -221,6 +225,51 @@ test('Practice now never goes back into a visit whose answers count', async (t) 
 	assert.equal(await store.linkMode(practice, [owner]), 'practice');
 	histories.set(practice, { revision: 1, messages: [], submissions: [{ id: 'p1', text: said, outcome: 'completed', step: asked(q2, q3) }] });
 	assert.deepEqual(await link(`${owner}:again`), { resume: practice, opening: true }, 'an open practice visit is the one to go back to');
+});
+
+/** A learner's own map with one answer an hour ago, so the room's check is still ahead, behind the two routes a visit uses. */
+async function answeredHome(t, map, id) {
+	const from = `${owner}:one`;
+	const store = createSqliteSkillMapStore(':memory:');
+	t.after(() => store.close());
+	const before = new Date(Date.now() - 3_600_000);
+	await store.saveMap(from, map, before);
+	await store.recordCheck(from, { roomId: id, kind: 'explain', unprompted: false, aided: false, seenHelp: true, result: 'correct', response: 'free',
+		submissionId: '4', callId: 'grade-4', turn: 3, at: before.toISOString() });
+	const app = new Hono();
+	const snapshot = async () => ({ revision: 0, messages: [], submissions: [] });
+	mountSkillMapRoute(app, store, undefined, undefined, { snapshot });
+	mountPlacementRoute(app, { store, modelFor: async () => { throw new Error('no model call'); }, snapshot });
+	const visit = `${owner}:practice`;
+	const link = await (await app.request(`/${encodeURIComponent(visit)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ from, roomId: id, resume: true }) })).json();
+	const { opening } = await (await app.request(`/${encodeURIComponent(visit)}/opening`)).json();
+	return { store, visit, from, link, opening };
+}
+
+test('Practice now on a room from the learner\'s page opens on its stored question, and never sends the key', async (t) => {
+	const { store, visit, from, link, opening } = await answeredHome(t, pageMap(), 'page-1');
+	assert.deepEqual(link, { linked: true, opening: true });
+	assert.deepEqual(opening, { roomTitle: pageGoal, canDo: pageGoal, move: 'ask', question: explainQuestion(pageGoal), page: true, mode: 'practice' });
+	for (const sent of [link, opening]) assert.equal(JSON.stringify(sent).includes(sentinel), false);
+	// A guard: practice on it still stores no check, live or caught up.
+	const start = { kind: 'room-start', roomTitle: pageGoal, canDo: pageGoal, move: 'ask', practice: true, question: explainQuestion(pageGoal), keyIdeas: [pageLine], placed: [] };
+	const answered = { ...snapshot, submissions: [{ ...snapshot.submissions[0], step: start }] };
+	for (const catchUp of [false, true]) {
+		assert.deepEqual(await judgeSubmission({ store, complete: grader({ roomId: 'page-1' }), conversationId: visit, snapshot: answered, submissionId: 'first', catchUp }), { grade: 'practice' });
+	}
+	assert.equal((await store.mapChecks(from, [owner])).length, 1);
+});
+
+test('Practice now on a room of a drafted map still has no opening', async (t) => {
+	const map = drawMap({ goal: 'Explain osmosis',
+		rooms: [{ id: 'membranes', title: 'Membranes', canDo: 'Say what a membrane lets through' }, { id: 'salt', title: 'Salt', canDo: 'Say which side is saltier' },
+			{ id: 'direction', title: 'Direction', canDo: 'Say which way water moves' }, { id: 'swelling', title: 'Swelling', canDo: 'Explain why a cell swells', goal: true }],
+		doors: [{ from: 'membranes', to: 'direction' }, { from: 'salt', to: 'direction' }, { from: 'direction', to: 'swelling' }] }).value;
+	const { store, visit, link, opening } = await answeredHome(t, map, 'membranes');
+	assert.equal(await store.linkMode(visit, [owner]), 'practice');
+	assert.deepEqual(link, { linked: true, opening: false });
+	assert.equal(opening, null);
 });
 
 test('a later check already answered after sign-in is not stored again from a guest-era chat of the same learner', async () => {

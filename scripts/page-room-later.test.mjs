@@ -5,7 +5,7 @@ import { drawMap } from '../src/learning/skill-map.ts';
 import { checkQuestion, mapView, markOf } from '../src/learning/skill-map-view.ts';
 import { writtenEnding } from '../src/learning/step.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
-import { conversationOpening, dueAnswerOrHelp, roomNextStep, shownQuestion } from '../src/server/room-start.ts';
+import { conversationOpening, dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
@@ -68,6 +68,22 @@ describe('the later check of a room from the learner\'s page', () => {
 		assert.equal(holdsKey(step), true);
 		assert.equal(holdsKey(rows), false);
 		assert.equal(holdsKey(opening), false);
+	});
+
+	it('practice before the check rehearses the question the check asks, and keeps it after a reload', async () => {
+		const store = await answered();
+		const practice = `${owner}:practice`;
+		assert.deepEqual(await openVisit(store, practice, home, 'page-1', at(5)), { linked: true, mode: 'practice' });
+		const opening = await conversationOpening(store, practice, { now: () => at(5) });
+		assert.deepEqual(opening, { roomTitle: pageGoal, canDo: pageGoal, move: 'ask', question, page: true, mode: 'practice' });
+		assert.equal(opening.question, (await visitStep(store, `${owner}:later`)).question);
+		// Once a message is sent the stored step says what opened the visit, after the check time too.
+		for (const text of [answer, 'can I have a hint?']) {
+			const step = await roomOpeningStep(store, practice, { text });
+			const reloaded = await conversationOpening(store, practice, { now: () => nextDay, snapshot: async () => pageSnapshot({ text, step, reply: 'Yes.' }) });
+			assert.deepEqual(reloaded, opening, text);
+			assert.equal(holdsKey(reloaded), false);
+		}
 	});
 
 	it('the later answer is graded against the line and ends the check', async () => {
