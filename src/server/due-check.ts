@@ -1,6 +1,7 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, laterQuestion } from '../learning/curated-maps.ts';
 import { decide } from '../learning/decide.ts';
+import { pageRoomOf, type Check } from '../learning/skill-map.ts';
 import { checkQuestion, mapView } from '../learning/skill-map-view.ts';
 import type { Step } from '../learning/step.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -25,9 +26,17 @@ export async function dueCheckStep(store: SkillMapStore, conversationId: string,
 		due: room.nextCheckAt ? [{ room: roomId, at: room.nextCheckAt }] : [] });
 	if (move.kind !== 'recheck') return undefined;
 	// The room asks the same question Home showed, so the check keeps Home's promise (PR 507 review, 2026-12-13).
-	// A curated room asks a written question held back for this day, graded on its own key. Any other room
-	// asks its goal as a question, with the goal as the key.
-	const written = laterQuestion(curatedAtHome(home) ?? curatedForMap(map), roomId, checks);
+	// A curated room asks a written question held back for this day, graded on its own key. The room of a goal from the
+	// learner's own page has one written question, so each later check asks it again, graded on the page line. Any other
+	// room asks its goal as a question, with the goal as the key.
+	const page = pageRoomOf(map, roomId);
+	const written = laterQuestion(curatedAtHome(home) ?? curatedForMap(map), roomId, checks)
+		?? (page && { prompt: page.question, keyIdeas: [page.line], later: laterCheckOf(roomId, checks) });
 	return { kind: 'due-check', roomId, title: room.title, ...(room.canDo ? { canDo: room.canDo } : {}),
 		...(written ? { question: written.prompt, keyIdeas: written.keyIdeas, later: written.later } : room.canDo ? { question: checkQuestion(room.canDo) } : {}) };
+}
+
+/** Which later check of the room comes next, counted from the stored ones as laterQuestion counts them. */
+function laterCheckOf(roomId: string, checks: readonly Check[]): number {
+	return Math.max(-1, ...checks.map((check) => check.roomId === roomId && check.later !== undefined ? check.later : -1)) + 1;
 }

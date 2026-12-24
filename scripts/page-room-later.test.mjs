@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
+import { drawMap } from '../src/learning/skill-map.ts';
+import { checkQuestion, mapView, markOf } from '../src/learning/skill-map-view.ts';
+import { writtenEnding } from '../src/learning/step.ts';
+import { dueCheckStep } from '../src/server/due-check.ts';
+import { conversationOpening, dueAnswerOrHelp, roomNextStep, shownQuestion } from '../src/server/room-start.ts';
+import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { openVisit } from '../src/server/visit-mode.ts';
+import { fakeModel, pageGoal, pageLine, pageMap, pageSnapshot, sentinel } from './page-room-fixture.mjs';
+
+// Failure case: a day after the learner explained a goal from their own page, Home and the room ask other words than the
+// ones they answered, the answer is graded against the goal words and not the page line, or the check counts twice.
+const owner = 'learner-page';
+const home = `${owner}:one`;
+const question = explainQuestion(pageGoal);
+const answer = 'Water crosses toward the saltier side, which is inside the cell, so it swells.';
+const at = (hours) => new Date(Date.UTC(2026, 11, 1, 9) + hours * 3_600_000);
+/** An hour past the day after the explain answer. */
+const nextDay = at(25);
+const dueStep = (later) => ({ kind: 'due-check', roomId: 'page-1', title: pageGoal, canDo: pageGoal, question, keyIdeas: [pageLine], later });
+
+/** The map at `mapHome`, with one right answer on `roomId` at hour 0. */
+async function answered({ mapHome = home, map = pageMap(), roomId = 'page-1' } = {}) {
+	const store = createSqliteSkillMapStore(':memory:');
+	await store.saveMap(mapHome, map, at(0));
+	await store.recordCheck(mapHome, { roomId, kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free',
+		submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: at(0).toISOString() });
+	return store;
+}
+/** Opens a visit to the room as the app does and gives its step. */
+async function visitStep(store, id, now = nextDay, { mapHome = home, roomId = 'page-1' } = {}) {
+	assert.deepEqual(await openVisit(store, id, mapHome, roomId, now), { linked: true, mode: 'due' });
+	return dueCheckStep(store, id, now);
+}
+const judge = (store, model, conversationId, snapshot, submissionId, now = nextDay) =>
+	judgeSubmission({ store, complete: model.complete, conversationId, snapshot, submissionId, now });
+const answerTurn = (step, text = answer) => ({ text, step, reply: 'Yes, that is it.' });
+const holdsKey = (value) => JSON.stringify(value).includes(sentinel);
+function assertKeyed(model) {
+	assert.equal(model.prompts.length, 1);
+	assert.equal(model.prompts[0].split('\n').filter((line) => line === `- ${pageLine}`).length, 1, 'the page line is the key');
+}
+
+describe('the later check of a room from the learner\'s page', () => {
+	it('a due page room asks its stored question and holds the line as key', async () => {
+		const store = await answered();
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit);
+		assert.deepEqual(step, dueStep(0));
+		assert.deepEqual(await judge(store, fakeModel(), visit, pageSnapshot(answerTurn(step)), '1'), { grade: 'recorded' });
+		assert.deepEqual(await visitStep(store, `${owner}:later-2`, at(24 * 60)), dueStep(1));
+	});
+
+	it('Home and the room show the same words, and never the key', async () => {
+		const store = await answered();
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit);
+		const rows = await store.listMaps([owner], nextDay.getTime());
+		assert.equal(rows.length, 1);
+		assert.deepEqual(rows[0].due.map((room) => [room.id, room.question]), [['page-1', question]]);
+		const opening = await conversationOpening(store, visit, { now: () => nextDay });
+		assert.deepEqual(opening, { move: 'due', roomTitle: pageGoal, question, mode: 'due' });
+		// The engine refuses a first message when these words differ from the ones on the screen (openingStep).
+		assert.equal(shownQuestion(step), opening.question);
+		assert.equal(holdsKey(step), true);
+		assert.equal(holdsKey(rows), false);
+		assert.equal(holdsKey(opening), false);
+	});
+
+	it('the later answer is graded against the line and ends the check', async () => {
+		const store = await answered();
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit);
+		const model = fakeModel();
+		assert.deepEqual(await judge(store, model, visit, pageSnapshot(answerTurn(step)), '1'), { grade: 'recorded' });
+		assertKeyed(model);
+		assert.ok(model.prompts[0].includes(question));
+		const [check, ...more] = await store.checks(visit, [owner]);
+		assert.deepEqual([check.roomId, check.later, check.result, markOf(check, false), more.length], ['page-1', 0, 'correct', 'own', 0]);
+		assert.equal(writtenEnding(step), roomDoneLine);
+	});
+
+	it('I don\'t know on the later check is a miss, and ends it', async () => {
+		const store = await answered();
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit);
+		assert.deepEqual(await judge(store, fakeModel(), visit, pageSnapshot(answerTurn(step, 'I don\'t know')), '1'), { grade: 'recorded' });
+		const [check] = await store.checks(visit, [owner]);
+		assert.deepEqual([check.roomId, check.later, check.result, check.dontKnow], ['page-1', 0, 'wrong', true]);
+		assert.equal(writtenEnding(step), roomDoneLine);
+	});
+
+	it('one result for each later check', async () => {
+		const store = await answered();
+		const visits = [`${owner}:tab-1`, `${owner}:tab-2`];
+		const steps = [await visitStep(store, visits[0]), await visitStep(store, visits[1])];
+		assert.deepEqual(await judge(store, fakeModel(), visits[0], pageSnapshot(answerTurn(steps[0])), '1'), { grade: 'recorded' });
+		assert.deepEqual(await judge(store, fakeModel(), visits[1], pageSnapshot(answerTurn(steps[1])), '1'), { grade: 'skipped' });
+		assert.deepEqual(await store.checks(visits[1], [owner]), []);
+	});
+
+	it('help before the later answer marks it helped', async () => {
+		const store = await answered();
+		const visit = `${owner}:later`;
+		const asksHint = { text: 'can I have a hint?' };
+		const hint = dueAnswerOrHelp(await visitStep(store, visit), asksHint);
+		assert.deepEqual(hint, { kind: 'room-help', roomTitle: pageGoal, open: { question, keyIdeas: [pageLine] }, due: dueStep(0) });
+		const hinted = { ...asksHint, step: hint, reply: 'Think about the salt.' };
+		const step = await roomNextStep(store, visit, pageSnapshot(hinted), { text: answer });
+		assert.deepEqual(step, dueStep(0));
+		const model = fakeModel();
+		const state = pageSnapshot(hinted, answerTurn(step));
+		assert.deepEqual(await judge(store, model, visit, state, '1'), { grade: 'skipped' });
+		assert.deepEqual(await judge(store, model, visit, state, '2'), { grade: 'recorded' });
+		assertKeyed(model);
+		const [check, ...more] = await store.checks(visit, [owner]);
+		assert.deepEqual([check.submissionId, check.later, check.aided, check.seenHelp, markOf(check, false), more.length], ['2', 0, true, true, 'helped', 0]);
+	});
+
+	it('a guest\'s room is checked under the signed-in ids', async () => {
+		const guest = 'guest-page';
+		const mapHome = `${guest}:one`;
+		const store = await answered({ mapHome });
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit, nextDay, { mapHome });
+		const [row] = await store.listMaps([owner, guest], nextDay.getTime());
+		assert.deepEqual([row.id, row.due.map((room) => room.question)], [mapHome, [question]]);
+		assert.deepEqual(step, dueStep(0));
+		const model = fakeModel();
+		assert.deepEqual(await judge(store, model, visit, pageSnapshot(answerTurn(step)), '1'), { grade: 'recorded' });
+		assertKeyed(model);
+		assert.deepEqual((await store.mapChecks(mapHome, [owner, guest])).map((check) => [check.roomId, check.later]), [['page-1', undefined], ['page-1', 0]]);
+	});
+});
+
+describe('a room of a drafted map', () => {
+	it('a drafted room\'s due step is today\'s', async () => {
+		const canDo = 'Say what a membrane lets through';
+		const map = drawMap({
+			goal: 'Explain osmosis',
+			rooms: [{ id: 'membranes', title: 'Membranes', canDo }, { id: 'salt', title: 'Salt', canDo: 'Say which side is saltier' },
+				{ id: 'direction', title: 'Direction', canDo: 'Say which way water moves' }, { id: 'swelling', title: 'Swelling', canDo: 'Explain why a cell swells', goal: true }],
+			doors: [{ from: 'membranes', to: 'direction' }, { from: 'salt', to: 'direction' }, { from: 'direction', to: 'swelling' }],
+		}).value;
+		const store = await answered({ map, roomId: 'membranes' });
+		assert.deepEqual(await visitStep(store, `${owner}:later`, nextDay, { roomId: 'membranes' }),
+			{ kind: 'due-check', roomId: 'membranes', title: 'Membranes', canDo, question: checkQuestion(canDo) });
+		const [row] = await store.listMaps([owner], nextDay.getTime());
+		assert.deepEqual(row.due.map((room) => [room.id, room.question]), [['membranes', undefined]]);
+		assert.ok(mapView(map, await store.mapChecks(home, [owner])).rooms.find((room) => room.id === 'membranes').nextCheckAt);
+	});
+});

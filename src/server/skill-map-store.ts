@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
-import type { Check, SkillMap } from '../learning/skill-map.ts';
+import { pageRoomOf, type Check, type SkillMap } from '../learning/skill-map.ts';
 import { curatedAtHome, curatedForMap, laterQuestion, placementRooms, type Curated } from '../learning/curated-maps.ts';
 import { curatedHomeTopic, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { listingOf, mapTitle, mapView, startedRoom, type MapListing, type RoomStart } from '../learning/skill-map-view.ts';
@@ -434,7 +434,7 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 		// Home asks the written question the room's check will open on (due-check.ts): the words only, never the key.
 		const source = curatedAtHome(id) ?? curatedForMap(map);
 		const due = listed.due.map((room) => {
-			const question = laterQuestion(source, room.id, checks)?.prompt;
+			const question = laterQuestion(source, room.id, checks)?.prompt ?? pageRoomOf(map, room.id)?.question;
 			return question ? { ...room, question } : room;
 		});
 		return { id, title: name?.title ?? curatedAtHome(id)?.topic ?? mapTitle(view), ...listed, due,
