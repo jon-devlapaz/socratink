@@ -9,7 +9,7 @@ import { dueCheckStep } from '../src/server/due-check.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { dueAnswerOrHelp, roomNextStep } from '../src/server/room-start.ts';
-import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { judgeSubmission, noteRoomHelp } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { engineFixture, explainStep, fakeModel, pageGoal, pageLine, pageMap, pageSnapshot, roomAsk } from './page-room-fixture.mjs';
@@ -51,7 +51,7 @@ async function laterCheck(kept, hour, id = `${owner}:later-${hour}`) {
 	assert.deepEqual(await openVisit(kept.store, id, home, 'page-1', at(hour)), { linked: true, mode: 'due' });
 	const step = await dueCheckStep(kept.store, id, at(hour));
 	assert.deepEqual(await judge(kept, id, pageSnapshot({ text: answer, step, reply: 'Yes.' }), '1', hour), { grade: 'recorded' });
-	const [check, ...more] = await kept.store.checks(id, [owner]);
+	const [check, ...more] = await kept.store.checks(id, [id.split(':')[0]]);
 	assert.deepEqual([check.result, more.length], ['correct', 0]);
 	return check;
 }
@@ -196,6 +196,64 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 	});
 });
 
+// Failure case: a learner makes the map as a guest and signs in. Talk in the old chat was kept under the guest id, their
+// later checks open under the signed-in id, and each check read "on your own" an hour after tutor help.
+describe('help under one id of a learner who signed in, in a room from the learner\'s page', () => {
+	const user = 'user-page';
+	const both = [user, owner];
+	const talk = (kept, hour) => judge(kept, home, pageSnapshot(...sitting, explained, over), '5', hour);
+
+	it('three later checks, each an hour after talk in the chat from guest days, all read with help', async () => {
+		const kept = { ...await stores(), learnerIds: both };
+		const marks = [];
+		for (const [round, hour] of [30, 80, 300].entries()) {
+			const next = { ...over, text: `Remind me why, round ${round}?` };
+			const turns = [...sitting, explained, ...Array(round).fill(over), next];
+			assert.deepEqual(await judge(kept, home, pageSnapshot(...turns), String(turns.length), hour - 1), { grade: 'skipped' });
+			marks.push(markOf(await laterCheck(kept, hour, `${user}:later-${round}`), false));
+		}
+		assert.deepEqual(marks, ['helped', 'helped', 'helped']);
+	});
+
+	it('help in a signed-in visit marks a check answered in a chat from guest days', async () => {
+		const kept = { ...await stores(), learnerIds: both };
+		await kept.store.linkMap(`${user}:visit`, home, 'page-1', at(29), 'practice');
+		assert.deepEqual(await judge(kept, `${user}:visit`, chatted, '1', 29), { grade: 'practice' });
+		assertHelped(await laterCheck(kept, 30));
+	});
+
+	it('help in a signed-in visit marks the explain answer in the chat from guest days', async () => {
+		const kept = { ...await stores({ day: false }), learnerIds: both };
+		await kept.store.linkMap(`${user}:visit`, home, 'page-1', at(1), 'study');
+		await judge(kept, `${user}:visit`, chatted, '1', 1);
+		assert.deepEqual(await judge(kept, home, pageSnapshot(...sitting, explained), '4', 2), { grade: 'recorded' });
+		const [stored] = await kept.store.checks(home, [owner]);
+		assert.equal(stored.aided, true);
+	});
+
+	it('help under an id that is not this learner\'s is not read', async () => {
+		const kept = { ...await stores(), learnerIds: [user] };
+		await talk(kept, 29);
+		assert.equal(markOf(await laterCheck(kept, 30, `${user}:later`), false), 'own');
+	});
+
+	it('talk under the other id after the answer was sent does not mark it when its grade comes late, and talk before it does', async () => {
+		for (const [talks, mark] of [[[30.1], 'own'], [[29, 30.1], 'helped']]) {
+			const kept = { ...await stores(), learnerIds: both };
+			const id = `${user}:later`;
+			await openVisit(kept.store, id, home, 'page-1', at(30));
+			const sent = pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
+			const turns = [...sitting, explained];
+			const round = async (hour) => { turns.push(over); await judge(kept, home, pageSnapshot(...turns), String(turns.length), hour); };
+			for (const hour of talks.filter((each) => each < 30)) await round(hour);
+			await noteRoomHelp({ ...kept, conversationId: id, snapshot: sent, submissionId: '1', now: at(30) });
+			for (const hour of talks.filter((each) => each > 30)) await round(hour);
+			await judge(kept, id, sent, '1', 30.2);
+			assert.equal(markOf((await kept.store.checks(id, [user]))[0], false), mark, `talk at ${talks}`);
+		}
+	});
+});
+
 describe('a visit to a room of a drafted map', () => {
 	it('notes no help, as before', async () => {
 		const map = drawMap({
@@ -223,7 +281,7 @@ describe('a reply still running in one chat', () => {
 
 	/** A whole engine, a day after the room's first right answer, with a visit open in one chat. `ask` sends the visit a
 	 * message whose reply the script holds; `noted` gives the room's record once it holds help, or after two seconds. */
-	const running = ({ from, map, mapId, roomId, mode }, script, run) =>
+	const running = ({ from, map, mapId, roomId, mode, signedIn = owner }, script, run) =>
 		engineFixture({ script, judge: () => JSON.stringify({ roomId, kind: 'explain', unprompted: true, aided: false, result: 'correct' }) }, async ({ options, settle }) => {
 			const store = createSqliteSkillMapStore(':memory:');
 			const roomLab = createSqliteRoomLabStore(':memory:');
@@ -232,7 +290,8 @@ describe('a reply still running in one chat', () => {
 			await store.recordCheck(from, { roomId, kind: 'explain', unprompted: true, aided: false, result: 'correct', response: 'free',
 				submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: before.toISOString() });
 			await store.linkMap(visit, from, roomId, new Date(), mode);
-			const engine = await openEngine({ ...options, skillMap: store, roomLab, curatedMaps: true, pageRooms: true });
+			const engine = await openEngine({ ...options, skillMap: store, roomLab, curatedMaps: true, pageRooms: true,
+				learnerIds: async () => [...new Set([signedIn, owner])] });
 			const record = async () => (await roomLab.read(owner, mapId, roomId)).record;
 			const noted = async () => {
 				for (let tries = 0; tries < 100 && !(await record()).taughtAt; tries += 1) await delay(20);
@@ -244,17 +303,24 @@ describe('a reply still running in one chat', () => {
 			const ask = async (text) => { const id = await engine.submit(visit, text); await shown(id); return id; };
 			const stop = async (id) => { await engine.abort(visit, id); await settle(); };
 			const later = async () => {
-				const id = `${owner}:later`;
+				const id = `${signedIn}:later`;
 				assert.deepEqual(await openVisit(store, id, from, roomId), { linked: true, mode: 'due' });
 				await engine.submit(id, answer);
-				for (let tries = 0; tries < 250 && !(await store.checks(id, [owner])).length; tries += 1) await delay(20);
-				return (await store.checks(id, [owner]))[0];
+				for (let tries = 0; tries < 250 && !(await store.checks(id, [signedIn])).length; tries += 1) await delay(20);
+				return (await store.checks(id, [signedIn]))[0];
 			};
 			try { await run({ ask, stop, record, noted, later }); }
 			finally { await engine.close(); await store.close(); await roomLab.close(); }
 		});
 
 	for (const room of rooms) it(`marks a later check answered in another chat once it shows words, in ${room.name}`, () => running(room, [{ holds: words }, 'Yes.'], async ({ ask, noted, later, stop }) => {
+		const id = await ask('Can we go over it?');
+		await noted();
+		assertHelped(await later());
+		await stop(id);
+	}));
+
+	for (const room of rooms) it(`marks a later check answered after sign-in when the chat is from guest days, in ${room.name}`, () => running({ ...room, signedIn: 'user-page' }, [{ holds: words }, 'Yes.'], async ({ ask, noted, later, stop }) => {
 		const id = await ask('Can we go over it?');
 		await noted();
 		assertHelped(await later());
