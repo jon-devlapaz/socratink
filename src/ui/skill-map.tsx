@@ -614,7 +614,7 @@ export function RoomKey({ map, room, named, onPractice }: { map: MapView; room: 
 				{door && !door.filled && <a className="maps-manage" href={door.href}>{room.door === 'elsewhere' ? 'View pass' : 'Step up to the door'}</a>}
 			</div>
 			{chat && checkAt && <p className="skill-map-quiet" id="skill-map-check-time">
-				Check from memory {checkTimeWords(checkAt, Date.now())}. {practiceLine(checkAt, Date.now())}</p>}
+				Check from memory {checkTimeWords(checkAt, Date.now())}. {practiceLine(checkAt, Date.now(), map.rooms.length)}</p>}
 			{practice === 'failed' && <p className="skill-map-quiet" role="status">The room could not open. Check your connection and try again.</p>}
 		</div>
 	);

@@ -99,7 +99,7 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 									{latest.start ? 'Start the room' : checkAt ? 'Practice now' : 'Continue'}
 								</InkKey>
 							)}
-							{checkAt && <p className="home-desk-hint">{practiceLine(checkAt, now)}</p>}
+							{checkAt && <p className="home-desk-hint">{practiceLine(checkAt, now, latest.rooms)}</p>}
 							{/* Before a check, the map holds the rooms whose answers still count; a guest on a phone has no menu to it (Fable audit, 2026-12-19). */}
 							{(!latest.next || checkAt || (registered && latest.library)) && openLead}
 						</div>

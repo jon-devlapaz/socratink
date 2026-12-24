@@ -218,7 +218,7 @@ export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 
 /** The room of a one-room map. Only `drawPageRoom` writes one (`drawMap` needs four rooms), so this is how the browser
  * knows a room from the learner's own page: `pageRooms` holds the grading key and is never sent. When such a map can
- * hold a second room, this has to be replaced. */
+ * hold a second room, this and the count in `practiceLine` have to be replaced. */
 export function loneRoom(view: MapView): MapView['rooms'][number] | undefined {
 	return view.rooms.length === 1 ? view.rooms[0] : undefined;
 }
@@ -425,9 +425,11 @@ export function myMapsParts<Entry extends { id: string }>(maps: readonly MapList
 }
 
 /** What practice before a room's check does (PR 587): it stores no check, so the check and progress stay. The tutor's
- * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18). */
+ * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18).
+ * On a map of one room (`loneRoom`'s rule, by its room count, which Home's listing has too) practice asks the check's
+ * own sentence, so any practice makes that check with help (skill-map-judge.ts) and the line always says so. */
 export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < spacedClearMs;
 export const practiceWarning = 'Practicing now can make that check count as with help.';
-export function practiceLine(at: string, now: number): string {
-	return `Practice won't move your check or change your progress.${practiceSoon(at, now) ? ` ${practiceWarning}` : ''}`;
+export function practiceLine(at: string, now: number, rooms: number): string {
+	return `Practice won't move your check or change your progress.${rooms === 1 || practiceSoon(at, now) ? ` ${practiceWarning}` : ''}`;
 }
