@@ -1,8 +1,8 @@
 import type { Hono } from 'hono';
 import { isTutor, type Tutor } from '../config/chat-model.ts';
-import { goalsConversation, isLearnerPage, type PageGoals } from '../config/chat-wire.ts';
+import { goalsConversation, isLearnerPage, maxGoalLineLength, type PageGoals } from '../config/chat-wire.ts';
 import { userIdFromConversationId } from '../config/session.ts';
-import { goalsFrom } from '../learning/page-goals.ts';
+import { goalLinesFrom } from '../learning/page-goals.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
 import { logGoals } from './logging.ts';
 import { createRateLimiter } from './rate-limit.ts';
@@ -49,11 +49,14 @@ export function mountGoalsRoute(app: Hono, options: GoalsOptions) {
 		running += 1;
 		const reading = (async () => {
 			const { complete } = await options.modelFor(id, body?.tutor as Tutor | undefined, stop);
-			return goalsFrom(complete, page.text);
-		})().then((goals) => { outcome = goals.length > 0 ? 'read' : 'none'; return goals; },
+			return goalLinesFrom(complete, page.text);
+		})().then((found) => { outcome = found.length > 0 ? 'read' : 'none'; return found; },
 			() => { if (!stop.aborted) outcome = 'threw'; return undefined; }).finally(() => { running -= 1; });
-		const goals = await Promise.race([reading, stopped]);
-		logGoals(id, { outcome, goals: goals?.length ?? 0, pageLength: page.text.length, latencyMs: Date.now() - started });
-		return goals ? c.json({ goals } satisfies PageGoals) : c.json({ error: { type: 'unread', message: 'The page could not be read for goals.' } }, 503);
+		const found = await Promise.race([reading, stopped]);
+		logGoals(id, { outcome, goals: found?.length ?? 0, pageLength: page.text.length, latencyMs: Date.now() - started });
+		if (!found) return c.json({ error: { type: 'unread', message: 'The page could not be read for goals.' } }, 503);
+		const goals = found.map((each) => each.goal);
+		const lines = found.map((each) => each.line.length <= maxGoalLineLength ? each.line : '');
+		return c.json({ goals, lines } satisfies PageGoals);
 	});
 }

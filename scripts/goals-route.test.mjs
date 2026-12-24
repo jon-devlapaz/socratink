@@ -31,14 +31,15 @@ test('only goals that rest on a line of the page are offered, whatever its line 
 		line('Understand '.repeat(9), 'Osmosis moves water across a membrane')].join('\n'); });
 	const response = await post({ page, tutor: 'b' });
 	assert.equal(response.status, 200);
-	assert.deepEqual(await response.json(), { goals: ['Explain which way water moves', 'Explain why a cell swells'] });
+	assert.deepEqual(await response.json(), { goals: ['Explain which way water moves', 'Explain why a cell swells'],
+		lines: ['Osmosis moves water across a membrane', 'Cells swell in fresh water because it\'s less salty'] });
 	assert.deepEqual(asked, [{ conversation: id, tutor: 'b' }]);
 	assert.ok(prompts[0].includes(text));
 });
 
 test('a page with no ideas in it offers no goals, and a failed or garbled reply says it was not read', async () => {
 	const none = await open(async () => '{"none":true}').post({ page });
-	assert.deepEqual([none.status, await none.json()], [200, { goals: [] }]);
+	assert.deepEqual([none.status, await none.json()], [200, { goals: [], lines: [] }]);
 	for (const complete of [async () => { throw new Error('down'); }, async () => 'no json\nnull']) {
 		assert.equal((await open(complete).post({ page })).status, 503);
 	}
