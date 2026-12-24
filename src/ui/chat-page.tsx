@@ -18,7 +18,7 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { dueRooms, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, endingCheck, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -184,8 +184,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		setLayer(page);
 	};
 	// The room the learner is in and when its own check opens, for the line under a room's ending (onboarding, 2026-12-18).
-	const hereRoom = railMap?.view.rooms.find((room) => room.here && room.title && room.nextCheckAt);
-	const roomCheck = hereRoom && session ? { title: hereRoom.title!, at: hereRoom.nextCheckAt!, guest: session.user.kind !== 'registered', lastTried: hereRoom.lastTried } : undefined;
+	const ending = session && endingCheck(railMap?.view, session.conversationId);
+	const roomCheck = ending && { ...ending, guest: session.user.kind !== 'registered' };
 	const openMap = () => {
 		setListedMap(undefined);
 		setMapSeen(true);

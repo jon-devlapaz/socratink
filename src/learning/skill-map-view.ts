@@ -215,6 +215,21 @@ export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 	return view.rooms.filter((room) => room.title && room.nextCheckAt && Date.parse(room.nextCheckAt) <= now);
 }
 
+/** The room of a one-room map. Only `drawPageRoom` writes one (`drawMap` needs four rooms), so this is how the browser
+ * knows a room from the learner's own page: `pageRooms` holds the grading key and is never sent. When such a map can
+ * hold a second room, this has to be replaced. */
+export function loneRoom(view: MapView): MapView['rooms'][number] | undefined {
+	return view.rooms.length === 1 ? view.rooms[0] : undefined;
+}
+
+/** The room the learner is in and when its own check opens, for the line under a room's ending. `own`: the map is this
+ * conversation's one-room map, so the line needs no room mark on the conversation. */
+export function endingCheck(view: MapView | undefined, conversationId: string): { title: string; at: string; lastTried?: string; own?: true } | undefined {
+	const room = view?.rooms.find((each) => each.here && each.title && each.nextCheckAt);
+	return view && room && { title: room.title!, at: room.nextCheckAt!, ...(room.lastTried && { lastTried: room.lastTried }),
+		...(view.id === conversationId && loneRoom(view) && { own: true as const }) };
+}
+
 /** A group on the map card's back face, in the order the back shows them. */
 export type RoomGroupKey = 'here' | 'due' | 'open' | 'later' | 'fogged' | 'cleared';
 
