@@ -117,6 +117,19 @@ for (const [name, open] of backends) {
 		await store.close();
 	});
 
+	test(`${name}: a later check under no learner ids stores nothing, as every read under none finds nothing`, { skip }, async () => {
+		const store = open();
+		const home = `no-ids-${name}:home`;
+		const visit = `no-ids-${name}:visit`;
+		await store.saveMap(home, drawMap(input).value);
+		await store.linkMap(visit, home, 'base-case');
+		const later = (submissionId, ...ids) => store.recordCheck(visit, { ...judgedCheck(), later: 0, submissionId }, ...ids);
+		assert.equal(await later('p1'), true);
+		assert.equal(await later('p2', []), false);
+		assert.equal((await store.checks(visit, [`no-ids-${name}`])).length, 1);
+		await store.close();
+	});
+
 	test(`${name}: one later check of a room is stored once on its map, however many chats answer it together`, { skip }, async () => {
 		const store = open();
 		const owner = `later-${name}`;
