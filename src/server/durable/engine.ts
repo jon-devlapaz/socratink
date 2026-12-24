@@ -12,11 +12,12 @@ import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { keptGoalLine } from '../../learning/page-room.ts';
-import { keepsRevealBack, nextStep, type Step } from '../../learning/step.ts';
+import { keepsRevealBack, nextStep, writtenDue, type Step } from '../../learning/step.ts';
 import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
+import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
@@ -388,12 +389,17 @@ const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
  * that could be graded as a lesson answer. Keep the optional study lookup best effort. */
 async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string, shownReading?: string, ownPage = false): Promise<Step | undefined> {
 	let checked = false;
+	let unseen = false;
 	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
+		// A visit that opened as study, before the room had a check to come, may have shown no question (a room from the
+		// learner's page). Left open until the check came due, its first message answers nothing the screen asked.
+		unseen = shown === undefined && writtenDue(due) !== undefined && await store.linkMode(id, [userIdFromConversationId(id)!]) === 'study';
 		checked = true;
 		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }, shownReading) ?? (ownPage ? undefined : await curatedStartStep(store, id, text)) : undefined;
 	})());
 	if (!checked) throw new DueLookupError();
+	if (unseen) throw new OpeningChangedError();
 	// The screen and this request each read the schedule. When the check was answered elsewhere in between, or came
 	// due, the learner wrote to another question than the one that would be graded: admit nothing (PRODUCT.md, one question).
 	const asks = shownQuestion(step);
