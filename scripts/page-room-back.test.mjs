@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { appConfig } from '../src/config/app.config.ts';
+import { curatedFor } from '../src/learning/curated-maps.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { pageMap } from './page-room-fixture.mjs';
 import { startStaticServer } from './static-test-server.mjs';
@@ -11,8 +12,8 @@ import { startStaticServer } from './static-test-server.mjs';
 const userId = 'page-room-back-test';
 const question = 'What pushes the water in?';
 
-/** The app on a chat with a one-room map, whose link route answers with the conversation `resumed(current)` names. */
-async function openMap(t, resumed) {
+/** The app on a chat with this map, one room unless said, whose link route answers with the conversation `resumed(current)` names. */
+async function openMap(t, resumed, map = pageMap()) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -28,7 +29,7 @@ async function openMap(t, resumed) {
 		if (url.pathname === appConfig.mapsPath) return route.fulfill({ json: { maps: [] } });
 		if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) return url.pathname.startsWith('/api/') ? route.abort() : route.continue();
 		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
-		if (rest.join('/') === 'map') return route.fulfill({ json: { map: { ...mapView(pageMap(), []), id } } });
+		if (rest.join('/') === 'map') return route.fulfill({ json: { map: { ...mapView(map, []), id } } });
 		if (rest.join('/') === 'map/link') return route.fulfill({ json: { resume: resumed(route.request().postDataJSON().from), opening: true } });
 		if (rest.length) return route.fulfill({ status: 404, json: {} });
 		return route.fulfill({ json: { v: 1, conversationId: id, settlements: [{ submissionId: 's1', outcome: 'completed' }], messages: [
@@ -67,4 +68,13 @@ test('going back to another chat still switches to it', async (t) => {
 	await page.waitForFunction(() => !window.sameLoad);
 	await page.getByText(question).waitFor();
 	assert.deepEqual(await stored(), [other, other]);
+});
+
+test('a map of more rooms opens its room again as it always has', async (t) => {
+	const { page, stored } = await openMap(t, (current) => current, curatedFor('recursion').map);
+	const [before] = await stored();
+	await page.locator('#skill-map-practice').click();
+	await page.waitForFunction(() => !window.sameLoad);
+	await page.getByText(question).waitFor();
+	assert.deepEqual(await stored(), [before, before]);
 });
