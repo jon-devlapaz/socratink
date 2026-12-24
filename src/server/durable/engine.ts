@@ -11,6 +11,7 @@ import { conversationModels, modelRef, providerErrorType, providerHttpStatus } f
 import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
+import { keptGoalLine } from '../../learning/page-room.ts';
 import { keepsRevealBack, nextStep, type Step } from '../../learning/step.ts';
 import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
@@ -202,7 +203,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		} catch (error) { await owner.stop(); active.delete(id); throw error; }
 	}
 	return {
-		async submit(id, text, selection, help, answer, shown, shownReading, page) {
+		async submit(id, text, selection, help, answer, shown, shownReading, page, goalLine) {
 			const owner = await claim(id);
 			if (!owner) throw new DurableBusyError();
 			try {
@@ -237,11 +238,13 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)
 					: (skillMap && options.curatedMaps === true ? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
 						?? nextStep(state, { text, cardHelp, tryOnceMore });
+				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
+					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use ? { use } : {}),
-						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}),
+						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(line ? { goalLine: line } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';

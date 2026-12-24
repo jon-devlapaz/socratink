@@ -1,0 +1,290 @@
+import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
+import { describe, it } from 'node:test';
+import { Hono } from 'hono';
+import { maxGoalLineLength } from '../src/config/chat-wire.ts';
+import { helpedFor } from '../src/learning/help.ts';
+import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
+import { lineOnPage } from '../src/learning/page-goals.ts';
+import * as pageRoom from '../src/learning/page-room.ts';
+import { footLine } from '../src/learning/skill-map-view.ts';
+import { mountBrowserBridge } from '../src/server/durable/browser-bridge.ts';
+import { openEngine } from '../src/server/durable/engine.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { openVisit } from '../src/server/visit-mode.ts';
+import { engineFixture, explainStep, pageGoal, pageLine, pageMap, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
+
+// Failure case: a goal read from the learner's page is sent, and the room that follows is another goal's, is graded
+// against words that are not on the page, reads "on your own" on day one, or shows its key to the browser.
+const owner = 'learner-page';
+const id = `${owner}:one`;
+const page = { id: '0b8f4f6e-6f0e-4b7e-9a55-1d6a3f0c2b11', name: 'Osmosis.txt', text: pageText };
+const question = explainQuestion(pageGoal);
+const [first, second, explained] = ['The water goes in, I think.', 'Because the salt pulls it.', 'Water crosses toward the saltier side, which is inside the cell, so it swells.'];
+const otherGoal = 'Say why a cell wall pushes back';
+const otherLine = 'A cell in fresh water gains water until its wall pushes back.';
+const textMap = '```text\nTopic: osmosis\nmembranes    [####......]  2/5\nsalt         [##........]  1/5\n```';
+const drafted = JSON.stringify({
+	goal: 'Explain osmosis',
+	rooms: [{ id: 'membranes', title: 'Membranes', canDo: 'Say what a membrane lets through' }, { id: 'salt', title: 'Salt', canDo: 'Say which side is saltier' },
+		{ id: 'direction', title: 'Direction', canDo: 'Say which way water moves' }, { id: 'swelling', title: 'Swelling', canDo: 'Explain why a cell swells', goal: true }],
+	doors: [{ from: 'membranes', to: 'direction' }, { from: 'salt', to: 'direction' }, { from: 'direction', to: 'swelling' }],
+	placements: [{ turn: 3, roomId: 'membranes', result: 'partial' }],
+});
+const right = JSON.stringify({ roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result: 'correct' });
+const judge = (prompt) => prompt.startsWith('You plan') ? drafted : right;
+
+/** An engine as the app opens it, with page rooms on. `send` waits for the reply and its grade, and gives the message's id. */
+function sitting({ script = [], judge: judges = judge, ...more }, run) {
+	return engineFixture({ script, judge: judges }, async ({ options, prompts, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, ...more });
+		const submit = (text, { page, line, chat = id } = {}) => engine.submit(chat, text, undefined, undefined, undefined, undefined, undefined, page, line);
+		const send = async (text, sent) => { const submission = await submit(text, sent); await settle(); return submission; };
+		/** Sends the words and stops the reply once it shows some. The script must hold that reply. */
+		const stopped = async (text, sent) => {
+			const submission = await submit(text, sent);
+			while (!(await engine.snapshot(id)).messages.some((message) => message.role === 'assistant' && message.submissionId === submission && message.text)) await delay(20);
+			await engine.abort(id, submission);
+			await settle();
+		};
+		const reply = async (submission) => (await engine.snapshot(id)).messages.find((message) => message.role === 'assistant' && message.submissionId === submission);
+		const submissions = async () => (await engine.snapshot(id)).submissions;
+		const map = () => store.latestMap(id, [owner]);
+		try { await run({ engine, store, prompts, settle, send, stopped, reply, submissions, map, checks: () => store.mapChecks(id, [owner]) }); }
+		finally { await engine.close(); await store.close(); }
+	});
+}
+const planned = (prompts) => prompts.filter((prompt) => prompt.startsWith('You plan')).length;
+
+describe('the line a sent goal keeps', () => {
+	it('a read goal sent with its page keeps its line with the message, and draws nothing yet', () => sitting({}, async ({ send, submissions, map }) => {
+		await send(pageGoal, { page, line: pageLine });
+		const [sent] = await submissions();
+		assert.equal(sent.goalLine, lineOnPage(page.text, pageLine));
+		assert.equal(sent.goalLine, pageLine);
+		assert.equal(sent.step, undefined);
+		assert.equal(await map(), undefined);
+	}));
+
+	it('with the option off nothing is kept', () => sitting({ pageRooms: undefined, script: ['What do you think?', textMap] }, async ({ send, submissions, map, reply }) => {
+		await send(pageGoal, { page, line: pageLine });
+		for (const text of [first, second]) await send(text);
+		const last = await send(explained);
+		for (const sent of await submissions()) assert.deepEqual([sent.goalLine, sent.step], [undefined, undefined]);
+		assert.equal((await map()).rooms.length, 4);
+		assert.equal((await reply(last)).text, 'What do you think happens next?');
+	}));
+
+	it('what is not verified is not kept', async () => {
+		const kept = (fields) => pageRoom.keptGoalLine({ pageText, goalLine: pageLine, text: pageGoal, last: undefined, begun: false, ...fields });
+		const lost = { outcome: 'aborted', text: pageGoal, goalLine: pageLine };
+		const bare = { pageText: undefined, goalLine: undefined };
+		assert.equal(kept(), pageLine);
+		assert.equal(kept({ goalLine: `  ${pageLine.replaceAll(' ', '\n')} ` }), pageLine, 'the line as the page check reads it');
+		assert.equal(kept({ text: 'x'.repeat(200) }), pageLine);
+		assert.equal(kept({ text: ` ${'x'.repeat(201)}` }), undefined);
+		assert.equal(kept({ begun: true }), undefined);
+		assert.equal(kept({ goalLine: 'Salt moves across the membrane toward the fresh side.' }), undefined);
+		assert.equal(kept({ goalLine: undefined }), undefined);
+		assert.equal(kept({ pageText: undefined }), undefined);
+		for (const outcome of ['aborted', 'failed']) assert.equal(kept({ ...bare, last: { ...lost, outcome } }), pageLine, outcome);
+		assert.equal(kept({ ...bare, text: `  ${pageGoal.replaceAll(' ', '  ')}\n`, last: lost }), pageLine);
+		assert.equal(kept({ ...bare, text: otherGoal, last: lost }), undefined);
+		assert.equal(kept({ ...bare, last: { ...lost, goalLine: undefined } }), undefined);
+		assert.equal(kept({ ...bare, last: { ...lost, outcome: 'completed' } }), undefined);
+		assert.equal(kept({ ...bare, last: lost, begun: true }), undefined);
+		assert.equal(kept({ pageText: 'Another page, about leaves.', goalLine: undefined, last: lost }), undefined, 'a new page never takes the old page\'s line');
+
+		const long = `Explain ${'why '.repeat(50)}`.trim().padEnd(201, 'x');
+		for (const [name, text, sent] of [['off the page', pageGoal, { page, line: 'Salt moves across the membrane toward the fresh side.' }],
+			['no page', pageGoal, { line: pageLine }], ['201 characters', long, { page, line: pageLine }]]) {
+			await sitting({}, async ({ send, submissions }) => {
+				await send(text, sent);
+				assert.equal((await submissions())[0].goalLine, undefined, name);
+			});
+		}
+		await sitting({}, async ({ engine, store, send }) => {
+			const day = 24 * 3_600_000;
+			await store.saveMap(id, pageMap(), new Date(Date.now() - 3 * day));
+			await store.recordCheck(id, { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free',
+				submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: new Date(Date.now() - 3 * day).toISOString() });
+			const chat = `${owner}:due`;
+			assert.deepEqual(await openVisit(store, chat, id, 'page-1', new Date()), { linked: true, mode: 'due' });
+			await send(pageGoal, { page, line: pageLine, chat });
+			const [sent] = (await engine.snapshot(chat)).submissions;
+			assert.deepEqual([sent.step.kind, sent.goalLine], ['due-check', undefined]);
+		});
+	});
+});
+
+describe('the sitting that follows', () => {
+	for (const [name, asks] of [['', 'Close.'], [', which also copies the question', `Close.\n\n**${question}**`]]) {
+		it(`the whole sitting, with a tutor that still shows its own map${name}`, () => sitting({ script: ['What do you think happens first?', textMap, asks, 'Yes, that is it.', 'Salt pulls water.'] },
+			async ({ send, submissions, reply, map, checks, prompts }) => {
+				await send(pageGoal, { page, line: pageLine });
+				await send(first);
+				assert.equal(await map(), undefined);
+				const ask = await send(second);
+				assert.equal((await reply(ask)).text, `Close.\n\n${question}`);
+				assert.deepEqual(await map(), pageMap());
+				assert.equal((await map()).goal, pageGoal);
+				assert.deepEqual(prompts, [], 'nothing is graded or drawn before the explain answer');
+				const answer = await send(explained);
+				const over = await send('Why does salt do that?');
+				const steps = (await submissions()).map(({ step }) => step);
+				assert.deepEqual(steps, [undefined, undefined, roomAsk, explainStep, { kind: 'room-over', roomTitle: pageGoal }]);
+				assert.deepEqual(steps[3].open.keyIdeas, [pageLine]);
+				assert.ok((await reply(answer)).text.endsWith(roomDoneLine));
+				assert.equal((await reply(over)).text.includes(question), false);
+				assert.equal(planned(prompts), 0);
+				assert.equal(prompts.length, 1);
+				const stored = await checks();
+				assert.deepEqual(stored.map((check) => [check.roomId, check.submissionId, check.result, helpedFor('mark', check)]), [['page-1', answer, 'correct', true]]);
+				assert.match(footLine(await map(), stored, answer, Date.now()), /^Last answer: with help\. /u);
+				assert.deepEqual(await map(), pageMap());
+			}));
+	}
+
+	it('a stopped first send, then another goal', async () => {
+		await sitting({ script: [{ holds: 'What do you' }] }, async ({ stopped, send, submissions, reply, map, prompts }) => {
+			await stopped(pageGoal, { page, line: pageLine });
+			await send(otherGoal, { page, line: otherLine });
+			await send(first);
+			const ask = await send(second);
+			await send(explained);
+			const sent = await submissions();
+			assert.deepEqual(sent.map(({ outcome, goalLine }) => [outcome, goalLine]),
+				[['aborted', pageLine], ['completed', otherLine], ['completed', undefined], ['completed', undefined], ['completed', undefined]]);
+			assert.ok((await reply(ask)).text.endsWith(explainQuestion(otherGoal)));
+			assert.deepEqual(await map(), pageMap({ goal: otherGoal, line: otherLine }));
+			assert.deepEqual(sent[4].step.open, { question: explainQuestion(otherGoal), keyIdeas: [otherLine] });
+			const [prompt, ...more] = prompts;
+			assert.equal(more.length, 0);
+			assert.ok(prompt.includes(`- ${otherLine}\n`));
+			for (const held of [await map(), sent.map(({ step }) => step), prompt]) {
+				for (const words of [pageGoal, sentinel]) assert.equal(JSON.stringify(held).includes(words), false, words);
+			}
+		});
+		await sitting({ script: [{ holds: 'What do you' }, 'What do you know?', textMap] }, async ({ stopped, send, submissions, reply, map, checks }) => {
+			await stopped(pageGoal, { page, line: pageLine });
+			for (const text of [otherGoal, first, second, explained, 'It pushes back.']) assert.equal((await reply(await send(text))).text.includes('Write it from memory'), false, text);
+			assert.deepEqual((await submissions()).map(({ goalLine }) => goalLine), [pageLine, undefined, undefined, undefined, undefined, undefined]);
+			const { rooms, pageRooms } = await map();
+			assert.deepEqual([rooms.length, pageRooms], [4, undefined]);
+			assert.deepEqual((await checks()).filter((check) => check.kind === 'placement').map((check) => check.roomId), ['membranes']);
+		});
+	});
+
+	it('a failed first reply, then the same words again', async () => {
+		await sitting({ script: [{ fails: true }] }, async ({ send, submissions, reply, map }) => {
+			await send(pageGoal, { page, line: pageLine });
+			await send(pageGoal);
+			const early = await send(first);
+			assert.equal((await reply(early)).text.includes(question), false, 'the failed message is not counted');
+			assert.equal(await map(), undefined);
+			const ask = await send(second);
+			assert.deepEqual((await submissions()).map(({ outcome, goalLine, step }) => [outcome, goalLine, step?.kind]),
+				[['failed', pageLine, undefined], ['completed', pageLine, undefined], ['completed', undefined, undefined], ['completed', undefined, 'room-ask']]);
+			assert.ok((await reply(ask)).text.endsWith(question));
+			assert.deepEqual(await map(), pageMap());
+		});
+		await sitting({ script: [{ fails: true }] }, async ({ send, submissions }) => {
+			await send(pageGoal, { page, line: pageLine });
+			await send(otherGoal);
+			assert.deepEqual((await submissions()).map(({ goalLine }) => goalLine), [pageLine, undefined]);
+		});
+	});
+
+	it('a reveal on the ask reply shows, with the question under it', () => sitting({ script: ['What do you think happens first?', 'What makes you say that?',
+		{ calls: 'mark_reveal', input: { kind: 'full_answer', target: 'Why the cell swells' } }, 'Water moves toward the salt inside the cell.'] },
+	async ({ send, reply }) => {
+		await send(pageGoal, { page, line: pageLine });
+		await send(first);
+		const shown = await reply(await send(second));
+		assert.equal(shown.data.questionnaire, undefined, 'no See it card');
+		assert.equal(shown.data.reveal[0].kind, 'full_answer');
+		assert.equal(shown.text, `Water moves toward the salt inside the cell.\n\n${question}`);
+	}));
+
+	it('the tutor asks its own question above the written one', () => sitting({ script: ['What do you think happens first?', 'What makes you say that?', 'Close. Which side is saltier?', 'Yes, the inside.'],
+		judge: () => '{"skip": true}' }, async ({ send, reply, store, checks, prompts }) => {
+		// A known hazard: the learner answers the tutor's question, the grader skips, and the room ends with no check to come.
+		await send(pageGoal, { page, line: pageLine });
+		await send(first);
+		assert.equal((await reply(await send(second))).text, `Close. Which side is saltier?\n\n${question}`);
+		const answer = await send('The inside.');
+		assert.equal(prompts.length, 1);
+		assert.deepEqual(await checks(), []);
+		assert.ok((await reply(answer)).text.endsWith(roomDoneLine));
+		const [row, ...more] = await store.listMaps([owner]);
+		assert.deepEqual([row.id, row.rooms, row.due, row.nextCheckAt, more.length], [id, 1, [], undefined, 0]);
+	}));
+
+	it('a lost grade is caught up once', () => {
+		let calls = 0;
+		return sitting({ judge: () => { calls += 1; return calls <= 2 ? undefined : right; } }, async ({ send, checks }) => {
+			await send(pageGoal, { page, line: pageLine });
+			for (const text of [first, second]) await send(text);
+			const answer = await send(explained);
+			assert.equal(calls, 2);
+			assert.deepEqual(await checks(), []);
+			for (const text of ['Why does salt do that?', 'And in salt water?']) await send(text);
+			assert.deepEqual((await checks()).map((check) => [check.submissionId, check.roomId, helpedFor('mark', check)]), [[answer, 'page-1', true]]);
+			assert.equal(calls, 3);
+		});
+	});
+
+	it('Home after the ask, before any answer', () => sitting({}, async ({ send, store }) => {
+		await send(pageGoal, { page, line: pageLine });
+		await send(first);
+		assert.deepEqual(await store.listMaps([owner]), []);
+		await send(second);
+		const [row, ...more] = await store.listMaps([owner]);
+		assert.deepEqual([row.title, row.rooms, row.start?.id, row.due, more.length], [pageGoal, 1, 'page-1', [], 0]);
+	}));
+
+	it('a goal that names a library topic, sent with its page and line', () => sitting({}, async ({ send, submissions, map }) => {
+		const goal = 'I want to understand recursion';
+		await send(goal, { page, line: pageLine });
+		for (const text of [first, second]) await send(text);
+		assert.deepEqual((await submissions()).map(({ step }) => step?.kind), [undefined, undefined, 'room-ask']);
+		assert.deepEqual(await map(), pageMap({ goal }));
+	}));
+});
+
+describe('the bridge', () => {
+	const post = (app, body, chat = id) => app.request(`/${encodeURIComponent(chat)}`, { method: 'POST', headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ kind: 'user', body: pageGoal, ...body }) });
+	const select = async () => ({ provider: 'jon-local', modelId: 'fake' });
+
+	it('the bridge end to end', () => sitting({}, async ({ engine, settle }) => {
+		const app = new Hono();
+		mountBrowserBridge(app, engine, select);
+		for (const goalLine of [7, null, '', 'x'.repeat(maxGoalLineLength + 1)]) {
+			const refused = await post(app, { page, goalLine });
+			assert.deepEqual([refused.status, (await refused.json()).error.type], [400, 'invalid_message'], String(goalLine).slice(0, 10));
+		}
+		assert.deepEqual((await engine.snapshot(id)).submissions, []);
+		assert.equal((await post(app, { page, goalLine: pageLine })).status, 202);
+		await settle();
+		assert.equal((await engine.snapshot(id)).submissions[0].goalLine, pageLine);
+		const shown = await (await app.request(`/${encodeURIComponent(id)}`)).text();
+		assert.ok(shown.includes(pageGoal));
+		assert.equal(shown.includes(sentinel), false, 'the key never goes back to the browser');
+		const bare = `${owner}:bare`;
+		assert.equal((await post(app, { goalLine: pageLine }, bare)).status, 202);
+		await settle();
+		assert.equal((await engine.snapshot(bare)).submissions[0].goalLine, undefined);
+	}));
+
+	it('the line goes to the engine only when it came', async () => {
+		const taken = [];
+		const app = new Hono();
+		mountBrowserBridge(app, { snapshot: async () => ({ revision: 0, messages: [], submissions: [] }), submit: async (...sent) => { taken.push(sent); return '1'; } }, select);
+		await post(app, { page });
+		await post(app, { page, goalLine: 'x'.repeat(maxGoalLineLength) });
+		assert.deepEqual(taken.map((sent) => sent.length), [8, 9]);
+		assert.deepEqual([taken[0][7], taken[1][7], taken[1][8]], [page, page, 'x'.repeat(maxGoalLineLength)]);
+	});
+});

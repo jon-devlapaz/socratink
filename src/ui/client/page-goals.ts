@@ -1,11 +1,11 @@
 import { appConfig } from '../../config/app.config.ts';
-import { goalsConversation, type PageGoals } from '../../config/chat-wire.ts';
+import { goalsConversation, maxGoalLineLength, type PageGoals } from '../../config/chat-wire.ts';
 import { tutorField } from '../tutor-pick.ts';
 import { tray } from './tray.ts';
 
 /** The goals the page in the tray offers, one showing at a time in the empty writing field (DESIGN-SYSTEM.md, "The tray").
  * Each page is read once, when it is laid in. Words that come back after a reload bring their goals with them, and are not read again. */
-type Goals = { pageId: string; state: 'reading' | 'read' | 'failed'; goals: readonly string[]; at: number; turned?: boolean; still?: boolean };
+type Goals = { pageId: string; state: 'reading' | 'read' | 'failed'; goals: readonly string[]; lines?: readonly string[]; at: number; turned?: boolean; still?: boolean };
 
 let state: Goals | undefined;
 let reading: AbortController | undefined;
@@ -26,17 +26,25 @@ async function ask(userId: string) {
 	reading?.abort();
 	const mine = reading = new AbortController();
 	// The server refuses a page sent under someone else's session, so a sign-in from another tab is caught there.
-	const goals = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(goalsConversation(userId))}/goals`, {
+	const found = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(goalsConversation(userId))}/goals`, {
 		method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page, ...tutorField() }), signal: mine.signal,
-	}).then(async (response) => response.ok ? (await response.json() as PageGoals).goals : undefined).catch(() => undefined);
+	}).then(async (response) => response.ok ? await response.json() as PageGoals : undefined).catch(() => undefined);
 	if (state?.pageId !== page.id) return;
-	change({ pageId: page.id, state: goals ? 'read' : 'failed', goals: goals ?? [], at: 0 });
+	const goals = found?.goals;
+	const lines = Array.isArray(found?.lines) && found.lines.length === goals?.length ? found.lines : undefined;
+	change({ pageId: page.id, state: goals ? 'read' : 'failed', goals: goals ?? [], lines, at: 0 });
 	if (goals?.length) tray.keepGoals(page.id, goals);
 }
 
 export const pageGoals = {
 	read,
 	current: () => read()?.goals[read()!.at],
+	/** The page line this exact goal rests on, for the message that sends it with that page. Kept for this page load only. */
+	lineFor(pageId: string, goal: string) {
+		const line: unknown = state?.pageId === pageId ? state.lines?.[state.goals.indexOf(goal)] : undefined;
+		// A line the server would refuse must never cost the learner their Send.
+		return typeof line === 'string' && line && line.length <= maxGoalLineLength ? line : undefined;
+	},
 	subscribe(listener: () => void) {
 		listeners.add(listener);
 		return () => { listeners.delete(listener); };

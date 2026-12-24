@@ -505,6 +505,7 @@ export function mountChatSurface(options: Readonly<{
 		const now = carries();
 		if (now.withPage !== pressed.withPage || now.pageId !== pressed.pageId || now.words !== pressed.words) return;
 		const page = pressed.withPage ? tray.page() : undefined;
+		const goalLine = page ? pageGoals.lineFor(page.id, text) : undefined;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
 		liveTools.length = 0;
 		quietToolIds.clear();
@@ -527,6 +528,7 @@ export function mountChatSurface(options: Readonly<{
 		if (submittedDraft !== undefined) draft.sending(submittedDraft, before.filter((turn) => turn.role === 'You').length);
 		const result = requests.start(text, {
 			page,
+			goalLine,
 			cardHelp,
 			cardAnswer,
 			// The first message answers the question this screen shows: the server refuses it if that question has changed.
