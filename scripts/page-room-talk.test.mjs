@@ -477,7 +477,12 @@ describe('a reply still running in one chat', () => {
 				return record();
 			};
 			const shown = async (id) => {
-				while (!(await engine.snapshot(visit)).messages.some((message) => message.role === 'assistant' && message.submissionId === id && (message.text || message.reasoning))) await delay(20);
+				const visible = async () => (await engine.snapshot(visit)).messages.some((message) => message.role === 'assistant' && message.submissionId === id && (message.text || message.reasoning));
+				for (let tries = 0; tries < 250; tries += 1) {
+					if (await visible()) return;
+					await delay(20);
+				}
+				assert.fail('the reply never showed');
 			};
 			// The first message carries the question on the visit's screen, as the app sends it.
 			const ask = async (text) => {
