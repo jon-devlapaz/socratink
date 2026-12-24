@@ -56,7 +56,9 @@ export type JudgeFacts = Record<`socratink.${string}`, unknown>;
 /** What noting a reply's room help needs: no model call. */
 type TalkOptions = Pick<JudgeOptions, 'store' | 'roomLab' | 'conversationId' | 'snapshot' | 'submissionId' | 'now' | 'catchUp'>;
 
-type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>; complete: Complete; conversationId: string;
+type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
+	/** Every id this learner has now (learner-ids.ts). Help is noted under the chat's own id and read under all of them. */
+	learnerIds?: readonly string[]; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
 	catchUp?: boolean;
@@ -68,8 +70,15 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	const talk = options.roomLab ? await laterCheckTalk(options) : undefined;
 	if (!talk) return gradeSubmission(options);
 	const now = options.now ?? new Date();
-	const { record } = await options.roomLab!.read(talk.owner, talk.mapId, talk.roomId);
-	return gradeSubmission(options, taughtBeforeTalk(record, `${options.conversationId}/${options.submissionId}`, now.toISOString()));
+	const records = await helpRecords(options, talk.owner, talk.mapId, talk.roomId);
+	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, now.toISOString()));
+}
+
+/** The room's record under each id of the learner: a chat from guest days keeps its guest id after they sign in, so
+ * help there and a check in a later chat are kept under different ids. */
+async function helpRecords(options: JudgeOptions, owner: string, mapId: string, roomId: string) {
+	const ids = [...new Set([owner, ...options.learnerIds ?? []])];
+	return (await Promise.all(ids.map((id) => options.roomLab!.read(id, mapId, roomId)))).map(({ record }) => record);
 }
 
 /** The map id a room's help is noted and read under: the library map's own, or the home conversation of a room from the
@@ -344,7 +353,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const check = item < 0 ? graded.check : { ...graded.check, item };
 	const helpedRoom = check.covers ?? check.roomId;
 	const mapId = talkMap(previousMap, home, helpedRoom);
-	const taught = taughtBefore ?? (mapId && options.roomLab && taughtElsewhere((await options.roomLab.read(owner, mapId, helpedRoom)).record, conversationId, check.at));
+	const taught = taughtBefore ?? (mapId && options.roomLab && (await helpRecords(options, owner, mapId, helpedRoom)).some((record) => taughtElsewhere(record, conversationId, check.at)));
 	await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
 	return { grade: 'recorded' };

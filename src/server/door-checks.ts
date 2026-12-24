@@ -58,12 +58,15 @@ export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, ow
 }
 const talkKept = 8;
 
-/** Whether the room had recent help before the reply to this message. A reply noted for the message says what came
- * before it; with no such note, the room's help time is read as it stands. */
-export function taughtBeforeTalk(record: LabRecord, by: string, at: string): boolean {
-	const own = record.talk?.find((entry) => entry.by === by);
-	if (!own) return taughtRecently(record, at);
-	return own.before !== undefined && taughtRecently({ ...record, taughtAt: own.before }, own.at);
+/** Whether the room had recent help before the reply to this message, in its records under each of the learner's ids. A
+ * reply noted for the message says what came before it in its own record; in another record, any help up to that reply
+ * counts and later help does not. With no such note, each record's help time is read as it stands. */
+export function taughtBeforeTalk(records: LabRecord[], by: string, at: string): boolean {
+	const own = records.flatMap((record) => record.talk ?? []).find((entry) => entry.by === by);
+	if (!own) return records.some((record) => taughtRecently(record, at));
+	return records.some((record) => (record.talk?.includes(own) ? [own.before]
+		: [record.taughtAt, ...(record.talk ?? []).flatMap((entry) => [entry.at, entry.before])])
+		.some((taughtAt) => taughtRecently({ ...record, taughtAt }, own.at)));
 }
 
 /** Whether the room had recent help from outside this conversation. Help noted from this conversation's own replies
