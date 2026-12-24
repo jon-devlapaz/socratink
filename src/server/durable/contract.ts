@@ -20,7 +20,9 @@ export type InputData = { requestId: string; selection?: ModelSelection; revealC
 	/** Where the learner said they will use this map (map-use.ts), read for each turn. */
 	use?: string;
 	/** A page from Home's tray leads this message (learner-page.ts). */
-	page?: SentPage };
+	page?: SentPage;
+	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage). It is the answer key, so it never goes to the browser. */
+	goalLine?: string };
 
 /** Older entries stored only the card to show again. That link cannot identify a button press. */
 export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom'>): string | undefined {
@@ -45,7 +47,9 @@ export type ProductMessage = {
 };
 type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
 	/** The page that went with it, as the tutor was sent it. `text` is the learner's words alone. */
-	page?: { id: string; name: string; lead: string } };
+	page?: { id: string; name: string; lead: string };
+	/** The page line this message's goal rests on (InputData). */
+	goalLine?: string };
 export type Snapshot = { revision: number; messages: ProductMessage[]; submissions: Submission[] };
 export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;
