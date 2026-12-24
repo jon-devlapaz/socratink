@@ -747,22 +747,22 @@ test('a map request in a finished room is help when the reply explains at length
 	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
 });
 
-test('a message stored with no step is help only after the library room ended: an answer while it goes on leaves the next check the learner’s own', async (t) => {
-	const open = { question: held.prompt, keyIdeas: held.keyIdeas };
-	const first = { kind: 'room-start', roomTitle: room.title, move: 'ask', ...open };
-	const last = { kind: 'room-next', roomTitle: room.title, open };
-	// A room's first step with no written question after it goes on with the tutor's own questions.
-	for (const [name, step, outcome, helped] of [['ended', last, 'completed', true], ['ending reply failed', last, 'failed', false],
-		['another question open', { ...last, next: open }, 'completed', false], ['goes on with the tutor', first, 'completed', false]]) {
-		const { maps, post, checks } = await liveDoor(t);
-		const visit = `${owner}:visit`;
-		await maps.linkMap(visit, home, room.roomId);
-		await judgeSubmission({ store: maps, roomLab: post.store, conversationId: visit, now: new Date(start), complete: async () => JSON.stringify({ skip: true }), submissionId: 'b',
-			snapshot: { submissions: [{ id: 'a', outcome, text: 'An answer.', step }, { id: 'b', outcome: 'completed', text: 'Only what happens next matters.' }],
-				messages: [{ role: 'assistant', submissionId: 'a', text: 'What matters here?' }, { role: 'assistant', submissionId: 'b', text: 'Only what happens next counts.' }] } });
-		await freshAnswer(maps, post.store, 'soon', start + 60_000);
-		assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[helped, !helped]], name);
-	}
+// A library room's first step with no written question after it goes on with the tutor's own questions, so it has not ended.
+for (const [name, step, outcome, helped] of [
+	['is help after the library room ended', { kind: 'room-next' }, 'completed', true],
+	['is no help when the reply that would end the room failed', { kind: 'room-next' }, 'failed', false],
+	['is no help while another written question is open', { kind: 'room-next', next: { question: held.prompt, keyIdeas: held.keyIdeas } }, 'completed', false],
+	['is no help while the room goes on with the tutor', { kind: 'room-start', move: 'ask', question: held.prompt, keyIdeas: held.keyIdeas }, 'completed', false],
+]) test(`the reply to a message stored with no step ${name}`, async (t) => {
+	const { maps, post, checks } = await liveDoor(t);
+	const visit = `${owner}:visit`;
+	await maps.linkMap(visit, home, room.roomId);
+	const before = { ...step, roomTitle: room.title, ...(step.kind === 'room-next' ? { open: { question: held.prompt, keyIdeas: held.keyIdeas } } : {}) };
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: visit, now: new Date(start), complete: async () => JSON.stringify({ skip: true }), submissionId: 'b',
+		snapshot: { submissions: [{ id: 'a', outcome, text: 'An answer.', step: before }, { id: 'b', outcome: 'completed', text: 'Only what happens next matters.' }],
+			messages: [{ role: 'assistant', submissionId: 'a', text: 'What matters here?' }, { role: 'assistant', submissionId: 'b', text: 'Only what happens next counts.' }] } });
+	await freshAnswer(maps, post.store, 'soon', start + 60_000);
+	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[helped, !helped]]);
 });
 
 test('help in a finished room keeps a door try in progress as it is', async (t) => {
