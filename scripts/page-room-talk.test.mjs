@@ -6,6 +6,7 @@ import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { labRoom } from '../src/learning/room-lab.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { markOf } from '../src/learning/skill-map-view.ts';
+import { noteRoomTalk } from '../src/server/door-checks.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
@@ -262,6 +263,22 @@ describe('help under one id of a learner who signed in, in a room from the learn
 			assert.equal(markOf((await kept.store.checks(id, [user]))[0], false), mark, `talk at ${talks}`);
 		}
 	});
+
+	it('help before the answer still marks it when many replies under the other id come before its late grade', async () => {
+		for (const [before, mark] of [[true, 'helped'], [false, 'own']]) {
+			const kept = { ...await stores(), learnerIds: both };
+			const id = `${user}:later`;
+			await openVisit(kept.store, id, home, 'page-1', at(30));
+			const sent = pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
+			const turns = [...sitting, explained];
+			const round = async (hour) => { turns.push(over); await judge(kept, home, pageSnapshot(...turns), String(turns.length), hour); };
+			if (before) await round(29);
+			await noteRoomHelp({ ...kept, conversationId: id, snapshot: sent, submissionId: '1', now: at(30) });
+			for (let late = 1; late <= 10; late += 1) await round(30 + late / 60);
+			await judge(kept, id, sent, '1', 30.5);
+			assert.equal(markOf((await kept.store.checks(id, [user]))[0], false), mark, `help before: ${before}`);
+		}
+	});
 });
 
 // Failure case: a learner takes the same goal from the same page in two chats. The tutor explains it in one chat, and an
@@ -308,6 +325,20 @@ describe('the same page line in two chats', () => {
 		assertHelped(await laterCheck(kept, 26));
 	});
 
+	it('a long sitting does not turn its own first replies into help from outside, and a visit before it still is', async () => {
+		const chat = Array.from({ length: 12 }, (_, turn) => ({ text: `The water goes in, I think (${turn}).`, reply: 'What makes you say that?' }));
+		for (const [visited, aided] of [[false, false], [true, true]]) {
+			const kept = await stores({ day: false });
+			if (visited) {
+				await kept.store.linkMap(visit, home, 'page-1', at(24), 'study');
+				await judge(kept, visit, chatted, '1', 24);
+			}
+			await sit(kept, [sitting[0], ...chat, sitting[2], explained], 25, home);
+			const [explain] = await kept.store.checks(home, [owner]);
+			assert.deepEqual([explain.seenHelp, explain.aided], [true, aided], `a visit before it: ${visited}`);
+		}
+	});
+
 	it('the first reply of a second sitting marks it, while it runs and after Cancel stopped it', async () => {
 		for (const outcome of [undefined, 'aborted', 'completed']) {
 			const kept = await stores();
@@ -334,6 +365,18 @@ describe('the same page line in two chats', () => {
 			await sit(kept, turns, hour, id);
 			assert.equal(markOf(await laterCheck(kept, 26), false), 'own', name);
 		}
+	});
+});
+
+describe('the notes a room keeps', () => {
+	it('stay for the 12 hours that help counts, up to 200, and then fall back to the last 8', async () => {
+		const kept = await stores({ day: false });
+		const note = (index, hour) => noteRoomTalk(kept.roomLab, owner, home, 'page-1', 'Why?', { text: 'Salt pulls it.', revealed: false }, at(hour), `${home}/${index}`);
+		const talk = async () => (await kept.roomLab.read(owner, home, 'page-1')).record.talk.map((entry) => Number(entry.by.split('/')[1]));
+		for (let index = 1; index <= 230; index += 1) await note(index, index / 60);
+		assert.deepEqual(await talk(), Array.from({ length: 200 }, (_, index) => index + 31));
+		await note(231, 40);
+		assert.deepEqual(await talk(), [224, 225, 226, 227, 228, 229, 230, 231]);
 	});
 });
 
