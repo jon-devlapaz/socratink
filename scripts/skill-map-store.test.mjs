@@ -117,6 +117,29 @@ for (const [name, open] of backends) {
 		await store.close();
 	});
 
+	test(`${name}: one later check of a room is stored once on its map, however many chats answer it together`, { skip }, async () => {
+		const store = open();
+		const owner = `later-${name}`;
+		const guest = `later-guest-${name}`;
+		const home = `${guest}:home`;
+		const chats = Array.from({ length: 6 }, (_, index) => `${owner}:tab-${index}`);
+		await store.saveMap(home, drawMap(input).value);
+		await store.saveMap(`${owner}:other`, drawMap(input).value);
+		for (const chat of chats) await store.linkMap(chat, home, 'base-case');
+		const together = async (fields) => (await Promise.all(chats.map((chat) => store.recordCheck(chat, { ...judgedCheck(), ...fields }))))
+			.filter(Boolean).length;
+		assert.equal(await together({}), chats.length, 'checks with no later count store as before');
+		assert.equal(await together({ later: 1, submissionId: 'p2' }), 1, 'the first one to land is stored');
+		assert.equal(await together({ later: 0, submissionId: 'p3' }), 0, 'an earlier later check is over');
+		assert.equal(await together({ later: 1, submissionId: 'p4', roomId: 'call-stack' }), 1, 'another room has its own later checks');
+		assert.equal(await together({ later: 2, submissionId: 'p5' }), 1, 'the next later check stores');
+		assert.equal(await store.recordCheck(`${owner}:other`, { ...judgedCheck(), later: 0 }), true, 'another map has its own later checks');
+		assert.equal(await store.recordCheck(home, { ...judgedCheck(), later: 2, submissionId: 'p6' }), false, 'the map\'s own chat counts too');
+		assert.deepEqual((await store.mapChecks(home, [owner, guest])).filter((check) => check.later !== undefined).map((check) => [check.roomId, check.later]).sort(),
+			[['base-case', 1], ['base-case', 2], ['call-stack', 1]]);
+		await store.close();
+	});
+
 	test(`${name}: lists each map the learner and their guest aliases own once, latest activity first`, { skip }, async () => {
 		const store = open();
 		const owner = `lister-${name}`;
