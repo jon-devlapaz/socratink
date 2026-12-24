@@ -91,6 +91,14 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		}
 	});
 
+	it('a reply to a map request that names Your maps, the page with every map, does not mark the check', async () => {
+		for (const [reply, mark] of [['You can open it any time from Your maps.', 'own'], ['Your maps show that salt pulls water in.', 'helped']]) {
+			const kept = await stores();
+			await judge(kept, home, pageSnapshot(...sitting, explained, { ...over, text: 'show my map', reply }), '5', 30);
+			assert.equal(markOf(await laterCheck(kept, 31), false), mark, `reply: "${reply}"`);
+		}
+	});
+
 	it('the written question that code shows under a reply to a map request is not help', async () => {
 		for (const [reply, noted] of [['The room name at the top of the screen opens it.', undefined], ['The salt pulls water in.', at(25).toISOString()]]) {
 			const kept = await stores();
