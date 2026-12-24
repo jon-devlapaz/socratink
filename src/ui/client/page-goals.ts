@@ -1,5 +1,5 @@
 import { appConfig } from '../../config/app.config.ts';
-import { goalsConversation, type PageGoals } from '../../config/chat-wire.ts';
+import { goalsConversation, maxGoalLineLength, type PageGoals } from '../../config/chat-wire.ts';
 import { tutorField } from '../tutor-pick.ts';
 import { tray } from './tray.ts';
 
@@ -41,7 +41,9 @@ export const pageGoals = {
 	current: () => read()?.goals[read()!.at],
 	/** The page line this exact goal rests on, for the message that sends it with that page. Kept for this page load only. */
 	lineFor(pageId: string, goal: string) {
-		return state?.pageId === pageId ? state.lines?.[state.goals.indexOf(goal)] || undefined : undefined;
+		const line: unknown = state?.pageId === pageId ? state.lines?.[state.goals.indexOf(goal)] : undefined;
+		// A line the server would refuse must never cost the learner their Send.
+		return typeof line === 'string' && line && line.length <= maxGoalLineLength ? line : undefined;
 	},
 	subscribe(listener: () => void) {
 		listeners.add(listener);
