@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { describe, it } from 'node:test';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { labRoom } from '../src/learning/room-lab.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { markOf } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
+import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { dueAnswerOrHelp, roomNextStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
-import { explainStep, fakeModel, pageGoal, pageLine, pageMap, pageSnapshot, roomAsk } from './page-room-fixture.mjs';
+import { engineFixture, explainStep, fakeModel, pageGoal, pageLine, pageMap, pageSnapshot, roomAsk } from './page-room-fixture.mjs';
 
 // Failure case: a learner reads the tutor's words about a room from their own page in one chat, answers that room's
 // later check in another chat a few hours after, and the check reads "on your own".
@@ -207,4 +211,75 @@ describe('a visit to a room of a drafted map', () => {
 			assert.equal(await taughtAt(kept, home, 'membranes'), undefined, mode);
 		}
 	});
+});
+
+describe('a reply still running in one chat', () => {
+	const library = labRoom('utilitarianism', 'consequences');
+	const rooms = [
+		{ name: 'a room from the learner\'s page', from: home, map: pageMap(), mapId: home, roomId: 'page-1', mode: 'study' },
+		{ name: 'a library room', from: curatedHomeId(owner, library.mapId), map: library.curated.map, mapId: library.mapId, roomId: library.roomId, mode: 'practice' },
+	];
+	const words = 'Think about which side holds more salt.';
+
+	/** A whole engine, a day after the room's first right answer, with a visit open in one chat. `ask` sends the visit a
+	 * message whose reply the script holds; `noted` gives the room's record once it holds help, or after two seconds. */
+	const running = ({ from, map, mapId, roomId, mode }, script, run) =>
+		engineFixture({ script, judge: () => JSON.stringify({ roomId, kind: 'explain', unprompted: true, aided: false, result: 'correct' }) }, async ({ options, settle }) => {
+			const store = createSqliteSkillMapStore(':memory:');
+			const roomLab = createSqliteRoomLabStore(':memory:');
+			const before = new Date(Date.now() - 25 * 3_600_000);
+			await store.saveMap(from, map, before);
+			await store.recordCheck(from, { roomId, kind: 'explain', unprompted: true, aided: false, result: 'correct', response: 'free',
+				submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: before.toISOString() });
+			await store.linkMap(visit, from, roomId, new Date(), mode);
+			const engine = await openEngine({ ...options, skillMap: store, roomLab, curatedMaps: true, pageRooms: true });
+			const record = async () => (await roomLab.read(owner, mapId, roomId)).record;
+			const noted = async () => {
+				for (let tries = 0; tries < 100 && !(await record()).taughtAt; tries += 1) await delay(20);
+				return record();
+			};
+			const shown = async (id) => {
+				while (!(await engine.snapshot(visit)).messages.some((message) => message.role === 'assistant' && message.submissionId === id && (message.text || message.reasoning))) await delay(20);
+			};
+			const ask = async (text) => { const id = await engine.submit(visit, text); await shown(id); return id; };
+			const stop = async (id) => { await engine.abort(visit, id); await settle(); };
+			const later = async () => {
+				const id = `${owner}:later`;
+				assert.deepEqual(await openVisit(store, id, from, roomId), { linked: true, mode: 'due' });
+				await engine.submit(id, answer);
+				for (let tries = 0; tries < 250 && !(await store.checks(id, [owner])).length; tries += 1) await delay(20);
+				return (await store.checks(id, [owner]))[0];
+			};
+			try { await run({ ask, stop, record, noted, later }); }
+			finally { await engine.close(); await store.close(); await roomLab.close(); }
+		});
+
+	for (const room of rooms) it(`marks a later check answered in another chat once it shows words, in ${room.name}`, () => running(room, [{ holds: words }, 'Yes.'], async ({ ask, noted, later, stop }) => {
+		const id = await ask('Can we go over it?');
+		await noted();
+		assertHelped(await later());
+		await stop(id);
+	}));
+
+	it('is noted once, at its first words, and its end moves nothing', () => running(rooms[0], [{ holds: words }], async ({ ask, noted, record, stop }) => {
+		const id = await ask('Can we go over it?');
+		const first = await noted();
+		assert.deepEqual(first.talk?.map((entry) => entry.by), [`${visit}/${id}`]);
+		await stop(id);
+		assert.deepEqual(await record(), first);
+	}));
+
+	it('is not help while it shows no words, and not after it was stopped with none', () => running(rooms[0], [{ holds: '<think>The learner asks about salt.' }], async ({ ask, record, stop }) => {
+		const id = await ask('Can we go over it?');
+		await delay(400);
+		assert.equal((await record()).taughtAt, undefined);
+		await stop(id);
+		assert.equal((await record()).taughtAt, undefined);
+	}));
+
+	it('to a map request is not judged while it runs, so half of a line that points to the map is not help', () => running(rooms[0], [{ holds: 'The room name at the top of the scr' }], async ({ ask, record }) => {
+		await ask('show my map');
+		await delay(400);
+		assert.equal((await record()).taughtAt, undefined);
+	}));
 });
