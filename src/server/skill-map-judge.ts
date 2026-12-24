@@ -6,7 +6,7 @@ import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-map
 import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { laterHelpLine } from '../learning/learner-text.ts';
 import { goalMessage } from '../learning/page-room.ts';
-import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
+import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
@@ -367,12 +367,28 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const check = item < 0 ? graded.check : { ...graded.check, item };
 	const helpedRoom = check.covers ?? check.roomId;
 	const taught = taughtBefore ?? (options.roomLab && (await helpRecords(options, owner, talkMaps(previousMap, home, helpedRoom), helpedRoom)).some((record) => taughtElsewhere(record, conversationId, check.at)));
-	const kept = await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
+	const practiced = !taught && due !== undefined && await practicedSince(options, owner, previousMap, home, helpedRoom, checks, check.at);
+	const kept = await store.recordCheck(conversationId, taught || dueHelped || practiced ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
 	// One result for each later check: when the same check was answered in another conversation of this map while
 	// this one was open or its grade was on its way, this answer is practice and the store keeps nothing.
 	if (!kept && check.later !== undefined) return { grade: 'skipped' };
 	return { grade: 'recorded' };
+}
+
+/** Whether the tutor replied in a practice visit to this room of the learner's own page between the room's last stored check
+ * and this answer. Practice there asks the later check's own sentence, so that check is with help however many hours
+ * passed. The note this answer's own reply left says when it was sent, so practice between it and a late grade does not count. */
+async function practicedSince(options: JudgeOptions, owner: string, map: SkillMap, home: string, roomId: string, checks: readonly Check[], at: string): Promise<boolean> {
+	if (!options.roomLab || !pageRoomOf(map, roomId)) return false;
+	const visits = (await options.store.mapLinks(home, mapOwners(owner, home))).filter((link) => link.roomId === roomId && link.mode === 'practice');
+	if (visits.length === 0) return false;
+	const notes = (await helpRecords(options, owner, talkMaps(map, home, roomId), roomId)).flatMap((record) => record.talk ?? []);
+	const since = Math.max(0, ...checks.filter((check) => check.kind !== 'placement' && (check.covers ?? check.roomId) === roomId).map((check) => Date.parse(check.at)));
+	const own = notes.filter((note) => note.by === `${options.conversationId}/${options.submissionId}`);
+	const until = Math.min(Date.parse(at), ...own.map((note) => Date.parse(note.at)));
+	return notes.some((note) => Date.parse(note.at) > since && Date.parse(note.at) <= until
+		&& visits.some((visit) => note.by.startsWith(`${visit.conversationId}/`)));
 }
 
 /** How long an answer's grade waits for the grade of the answer before it, when that grade decides its help. */
