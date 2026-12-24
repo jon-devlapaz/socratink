@@ -380,6 +380,34 @@ describe('the notes a room keeps', () => {
 	});
 });
 
+describe('a help note that lost its write to another tab', () => {
+	const lost = (roomLab, times) => ({ read: roomLab.read, write: async (...to) => to[1] === home && (times -= 1) >= 0 ? false : roomLab.write(...to) });
+
+	it('is asked for again while the reply runs', async () => {
+		const { roomLab } = await stores({ day: false });
+		const lab = lost(roomLab, 2);
+		const note = () => noteRoomTalk(lab, owner, home, 'page-1', 'Why?', { text: 'Salt pulls it.', revealed: false, live: true }, at(1), `${home}/1`);
+		assert.deepEqual([await note(), await taughtAt({ roomLab })], [false, undefined]);
+		assert.deepEqual([await note(), await taughtAt({ roomLab })], [true, at(1).toISOString()]);
+	});
+
+	it('and was written later does not make help in between count, nor hide help from before the answer', async () => {
+		for (const [before, mark] of [[false, 'own'], [true, 'helped']]) {
+			const kept = await stores();
+			const id = `${owner}:later`;
+			const other = (hour) => noteRoomTalk(kept.roomLab, owner, home, 'page-1', 'Why?', { text: 'Salt pulls it.', revealed: false }, at(hour), `${visit}/${hour}`);
+			if (before) await other(29);
+			await openVisit(kept.store, id, home, 'page-1', at(30));
+			const sent = pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
+			await noteRoomHelp({ ...kept, roomLab: lost(kept.roomLab, 2), conversationId: id, snapshot: sent, submissionId: '1', now: at(30) });
+			assert.equal(await taughtAt(kept), before ? at(29).toISOString() : undefined, 'its note in the room lost');
+			await other(30.05);
+			await judge(kept, id, sent, '1', 30.1);
+			assert.equal(markOf((await kept.store.checks(id, [owner]))[0], false), mark, `help before: ${before}`);
+		}
+	});
+});
+
 describe('a visit to a room of a drafted map', () => {
 	it('notes no help, as before', async () => {
 		const map = drawMap({
