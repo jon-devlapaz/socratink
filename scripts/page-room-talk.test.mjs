@@ -407,6 +407,29 @@ describe('the same page line in two chats', () => {
 		}
 	});
 
+	/** One answer in a practice visit to the second map's room at hour 20, by the learner's id `by`. */
+	async function practiseSecond(kept, by = owner) {
+		const id = `${by}:visit-two`;
+		assert.deepEqual(await openVisit(kept.store, id, second, 'page-1', at(20)), { linked: true, mode: 'practice' });
+		const turn = { text: answer, step: await roomOpeningStep(kept.store, id, { text: answer }), reply: 'The salt draws the water across.' };
+		assert.deepEqual(await judge(kept, id, pageSnapshot(turn), '1', 20), { grade: 'practice' });
+	}
+
+	it('practice on one map marks the next later check of the other however many hours passed, and only that one', async () => {
+		for (const by of [owner, 'user-page']) {
+			const kept = { ...await twoMaps(), learnerIds: ['user-page', owner] };
+			await practiseSecond(kept, by);
+			assertHelped(await laterCheck(kept, 33));
+			assert.equal(markOf(await laterCheck(kept, 70), false), 'own', 'a check was stored since the practice');
+		}
+	});
+
+	it('practice on a map of another line leaves the check the learner\'s own', async () => {
+		const kept = await twoMaps(pageMap({ line: 'A cell in fresh water gains water until its wall pushes back.' }));
+		await practiseSecond(kept);
+		assert.equal(markOf(await laterCheck(kept, 33), false), 'own');
+	});
+
 	it('the reply in the later-check chat of one map marks the later check of the other', async () => {
 		const kept = await twoMaps();
 		assert.equal(markOf(await laterCheck(kept, 30), false), 'own', 'its own reply is not help before it');
