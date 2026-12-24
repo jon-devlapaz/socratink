@@ -134,7 +134,8 @@ for (const [name, open] of backends) {
 		assert.equal(await together({ later: 1, submissionId: 'p4', roomId: 'call-stack' }), 1, 'another room has its own later checks');
 		assert.equal(await together({ later: 2, submissionId: 'p5' }), 1, 'the next later check stores');
 		assert.equal(await store.recordCheck(`${owner}:other`, { ...judgedCheck(), later: 0 }), true, 'another map has its own later checks');
-		assert.equal(await store.recordCheck(home, { ...judgedCheck(), later: 2, submissionId: 'p6' }), false, 'the map\'s own chat counts too');
+		assert.equal(await store.recordCheck(home, { ...judgedCheck(), later: 2, submissionId: 'p6' }, [owner, guest]), false,
+			'a chat from guest days finds the signed-in result under the learner\'s ids');
 		assert.deepEqual((await store.mapChecks(home, [owner, guest])).filter((check) => check.later !== undefined).map((check) => [check.roomId, check.later]).sort(),
 			[['base-case', 1], ['base-case', 2], ['call-stack', 1]]);
 		await store.close();

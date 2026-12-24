@@ -31,7 +31,8 @@ export async function learnerOfConversation(store: SkillMapStore, conversationId
 	const owner = userIdFromConversationId(conversationId);
 	if (!idsOf || !owner) return { store };
 	const ids = await idsOf(owner);
-	const scoped: SkillMapStore = { ...store };
+	// A later check is stored once for the learner, so the store looks for it under the same ids.
+	const scoped: SkillMapStore = { ...store, recordCheck: (id, check) => store.recordCheck(id, check, ids) };
 	for (const name of reads) {
 		const read = store[name] as (first: unknown, ownerIds: readonly string[]) => Promise<unknown>;
 		(scoped as unknown as Record<string, unknown>)[name] = (first: unknown, ownerIds: readonly string[]) => read.call(store, first, ownerIds.length === 0 ? [] : ids);

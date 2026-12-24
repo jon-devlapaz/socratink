@@ -21,8 +21,10 @@ export interface SkillMapStore {
 	saveMap(conversationId: string, map: SkillMap, at?: Date): Promise<boolean>;
 	/** The latest version, read for the learner and their guest aliases. */
 	latestMap(conversationId: string, ownerIds: readonly string[]): Promise<SkillMap | undefined>;
-	/** False when this tool call's judgment of this room is stored: a replayed call writes nothing. */
-	recordCheck(conversationId: string, check: Check): Promise<boolean>;
+	/** False when this tool call's judgment of this room is stored: a replayed call writes nothing. False too when the map
+	 * already holds this later check of the room, or one after it, from any of its conversations: each later check has one result. `ownerIds` are the ids those are read under, by default
+	 * the conversation's owner and the map's. */
+	recordCheck(conversationId: string, check: Check, ownerIds?: readonly string[]): Promise<boolean>;
 	/** By turn, then in the order stored; read for the learner and their guest aliases. */
 	checks(conversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
 	/** Starts `conversationId` on the map `mapConversationId` belongs to, at `roomId` (saved maps,
@@ -133,6 +135,15 @@ VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`,
 ORDER BY version DESC LIMIT 1`,
 	recordCheck: `INSERT INTO socratink_checks (conversation_id, submission_id, room_id, call_id, owner_user_id, turn, at, check_json)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING 1`,
+	lockLater: 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+	// The count is read from the stored text: a cast to JSON fails on a NUL in a learner's words. Inside a JSON string
+	// the quotes are escaped, so only the check's own field matches.
+	recordLater: `INSERT INTO socratink_checks (conversation_id, submission_id, room_id, call_id, owner_user_id, turn, at, check_json)
+SELECT $1, $2, $3, $4, $5, $6::integer, $7, $8 WHERE NOT EXISTS (SELECT 1 FROM socratink_checks
+	WHERE room_id = $3 AND owner_user_id = ANY($9::text[]) AND substring(check_json from '"later":([0-9]+)')::int >= $11
+	AND (conversation_id = $10 OR conversation_id IN (SELECT conversation_id FROM socratink_map_links
+		WHERE map_conversation_id = $10 AND owner_user_id = ANY($9::text[]))))
+ON CONFLICT DO NOTHING RETURNING 1`,
 	checks: `SELECT check_json FROM socratink_checks WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY turn, seq`,
 	linkMap: `INSERT INTO socratink_map_links (conversation_id, map_conversation_id, owner_user_id, room_id, created_at, mode)
@@ -158,7 +169,16 @@ export function createSkillMapStore(target: DatabaseTarget): SkillMapStore {
 	switch (target.kind) {
 		case 'postgres': {
 			const pool = sharedPostgresPool(target.connectionString);
-			return createPostgresSkillMapStore({ query: (text, values) => pool.query(text, values), end: async () => {} });
+			return createPostgresSkillMapStore({ query: (text, values) => pool.query(text, values), end: async () => {} }, async (work) => {
+				const client = await pool.connect();
+				try {
+					await client.query('BEGIN');
+					const value = await work(client);
+					await client.query('COMMIT');
+					return value;
+				} catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error; }
+				finally { client.release(); }
+			});
 		}
 		case 'sqlite':
 			return createSqliteSkillMapStore(target.filename);
@@ -169,7 +189,10 @@ export function createSkillMapStore(target: DatabaseTarget): SkillMapStore {
 	}
 }
 
-function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
+/** Runs its queries in one transaction on one connection. */
+type InTransaction = <T>(work: (client: Pick<AuthPgClient, 'query'>) => Promise<T>) => Promise<T>;
+
+function createPostgresSkillMapStore(client: AuthPgClient, inTransaction: InTransaction): SkillMapStore {
 	// A links table made before visits had a mode gets the column. Its old rows keep no mode.
 	const ensure = setupOnce(async () => {
 		await client.query(createSql('BIGSERIAL PRIMARY KEY'));
@@ -188,11 +211,19 @@ function createPostgresSkillMapStore(client: AuthPgClient): SkillMapStore {
 			const row = (await client.query(POSTGRES.latestMap, [conversationId, ownerIds])).rows[0] as { map: string } | undefined;
 			return row ? JSON.parse(row.map) as SkillMap : undefined;
 		},
-		async recordCheck(conversationId, check) {
+		async recordCheck(conversationId, check, ownerIds) {
 			const owner = ownerOf(conversationId);
 			await ensure();
-			const result = await client.query(POSTGRES.recordCheck, checkRow(conversationId, owner, check));
-			return result.rows.length === 1;
+			const row = checkRow(conversationId, owner, check);
+			if (check.later === undefined) return (await client.query(POSTGRES.recordCheck, row)).rows.length === 1;
+			const home = await this.mapHome(conversationId, ownerIds ?? [owner]);
+			const readers = ownerIds ?? mapOwners(owner, home);
+			// Two inserts at once do not see each other, so they take turns. The lock is its own statement: the insert after
+			// it then reads what the one before stored.
+			return inTransaction(async (turn) => {
+				await turn.query(POSTGRES.lockLater, [`socratink_checks:later:${home}:${check.roomId}`]);
+				return (await turn.query(POSTGRES.recordLater, [...row, readers, home, check.later])).rows.length === 1;
+			});
 		},
 		async checks(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return [];
@@ -296,12 +327,22 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				.get(conversationId, ...ownerIds) as { map: string } | undefined;
 			return row ? JSON.parse(row.map) as SkillMap : undefined;
 		},
-		async recordCheck(conversationId, check) {
-			const result = database.prepare(`INSERT INTO socratink_checks
+		async recordCheck(conversationId, check, ownerIds) {
+			const owner = ownerOf(conversationId);
+			const row = checkRow(conversationId, owner, check);
+			if (check.later === undefined) return database.prepare(`INSERT INTO socratink_checks
 				(conversation_id, submission_id, room_id, call_id, owner_user_id, turn, at, check_json)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
-				.run(...checkRow(conversationId, ownerOf(conversationId), check));
-			return result.changes === 1;
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).run(...row).changes === 1;
+			const home = await this.mapHome(conversationId, ownerIds ?? [owner]);
+			const readers = ownerIds ?? mapOwners(owner, home);
+			return database.prepare(`INSERT INTO socratink_checks
+				(conversation_id, submission_id, room_id, call_id, owner_user_id, turn, at, check_json)
+				SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM socratink_checks
+					WHERE room_id = ? AND owner_user_id IN (${owners(readers)}) AND json_extract(check_json, '$.later') >= ?
+					AND (conversation_id = ? OR conversation_id IN (SELECT conversation_id FROM socratink_map_links
+						WHERE map_conversation_id = ? AND owner_user_id IN (${owners(readers)}))))
+				ON CONFLICT DO NOTHING`)
+				.run(...row, check.roomId, ...readers, check.later, home, home, ...readers).changes === 1;
 		},
 		async checks(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return [];

@@ -358,13 +358,6 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		return { grade: 'failed', problems: graded.problems };
 	}
 	if ('skipped' in graded) return { grade: 'skipped' };
-	// One result for each later check: when the same check was answered in another conversation of this map while
-	// this one was open or its grade was on its way, this answer is practice and stores nothing.
-	if (due && dueAsked?.later !== undefined) {
-		const asked = dueAsked.later;
-		const stored = await store.mapChecks(home, mapOwners(owner, home));
-		if (stored.some((check) => check.roomId === due.target.roomId && check.later !== undefined && check.later >= asked)) return { grade: 'skipped' };
-	}
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	// A written question of a curated room: the stored answer says which one it was, so practice can ask a missed one again.
 	// A typed topic's chat opened on its map's first written question (curated-start.ts): the next message answers it.
@@ -374,8 +367,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const check = item < 0 ? graded.check : { ...graded.check, item };
 	const helpedRoom = check.covers ?? check.roomId;
 	const taught = taughtBefore ?? (options.roomLab && (await helpRecords(options, owner, talkMaps(previousMap, home, helpedRoom), helpedRoom)).some((record) => taughtElsewhere(record, conversationId, check.at)));
-	await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
+	const kept = await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
+	// One result for each later check: when the same check was answered in another conversation of this map while
+	// this one was open or its grade was on its way, this answer is practice and the store keeps nothing.
+	if (!kept && check.later !== undefined) return { grade: 'skipped' };
 	return { grade: 'recorded' };
 }
 
