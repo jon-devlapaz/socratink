@@ -231,6 +231,83 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 	});
 });
 
+// Failure case: practice asks the later check's own sentence and the tutor answers it, the learner takes that check 13 hours
+// later, and it reads "on your own".
+describe('a later check after practice, in a room from the learner\'s page', () => {
+	/** One answer in a practice visit at `hour`, with the tutor's reply. */
+	async function practise(kept, hour, id = visit) {
+		assert.deepEqual(await openVisit(kept.store, id, home, 'page-1', at(hour)), { linked: true, mode: 'practice' });
+		const turn = { text: answer, step: await roomOpeningStep(kept.store, id, { text: answer }), reply: 'The salt draws the water across.' };
+		assert.deepEqual(await judge(kept, id, pageSnapshot(turn), '1', hour), { grade: 'practice' });
+	}
+
+	it('is with help however many hours passed', async () => {
+		for (const hour of [33, 90]) {
+			const kept = await stores();
+			await practise(kept, 20);
+			assertHelped(await laterCheck(kept, hour));
+		}
+	});
+
+	it('is with help when the practice was in a chat from guest days', async () => {
+		const kept = { ...await stores(), learnerIds: ['user-page', owner] };
+		await practise(kept, 20);
+		assertHelped(await laterCheck(kept, 33, 'user-page:later'));
+	});
+
+	it('is the learner\'s own when they opened practice and sent nothing', async () => {
+		const kept = await stores();
+		assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(20)), { linked: true, mode: 'practice' });
+		assert.equal(markOf(await laterCheck(kept, 33), false), 'own');
+	});
+
+	it('is the learner\'s own when a check was stored since the practice', async () => {
+		const kept = await stores();
+		await practise(kept, 20);
+		await laterCheck(kept, 33);
+		assert.equal(markOf(await laterCheck(kept, 70), false), 'own');
+	});
+
+	it('is not marked by practice after its answer was sent, when its grade comes late', async () => {
+		for (const [before, mark] of [[false, 'own'], [true, 'helped']]) {
+			const kept = await stores();
+			if (before) await practise(kept, 18, `${owner}:visit-0`);
+			// Opened before the check time, so it is still practice after it.
+			assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(19)), { linked: true, mode: 'practice' });
+			const id = `${owner}:later`;
+			await openVisit(kept.store, id, home, 'page-1', at(33));
+			const sent = pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(33)), reply: 'Yes.' });
+			await noteRoomHelp({ ...kept, conversationId: id, snapshot: sent, submissionId: '1', now: at(33) });
+			await judge(kept, visit, chatted, '1', 33.1);
+			await judge(kept, id, sent, '1', 33.2);
+			assert.equal(markOf((await kept.store.checks(id, [owner]))[0], false), mark, `practice before: ${before}`);
+		}
+	});
+
+	it('keeps the 12 hour rule after an ungraded visit that was not practice, and in a library room', async () => {
+		const kept = await stores();
+		await kept.store.linkMap(visit, home, 'page-1', at(20), 'study');
+		await judge(kept, visit, chatted, '1', 20);
+		assert.equal(markOf(await laterCheck(kept, 33), false), 'own', 'a study visit');
+
+		const library = labRoom('utilitarianism', 'consequences');
+		const from = curatedHomeId(owner, library.mapId);
+		const copy = await stores({ day: false });
+		await copy.store.saveMap(from, library.curated.map, at(0));
+		await copy.store.recordCheck(from, { roomId: library.roomId, kind: 'explain', unprompted: true, aided: false, result: 'correct', response: 'free',
+			submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: at(0).toISOString() });
+		await copy.store.linkMap(visit, from, library.roomId, at(20), 'practice');
+		assert.deepEqual(await judge(copy, visit, chatted, '1', 20), { grade: 'practice' });
+		assert.equal(await taughtAt(copy, library.mapId, library.roomId), at(20).toISOString(), 'the practice was noted');
+		const id = `${owner}:later`;
+		assert.deepEqual(await openVisit(copy.store, id, from, library.roomId, at(33)), { linked: true, mode: 'due' });
+		const turn = { text: answer, step: await dueCheckStep(copy.store, id, at(33)), reply: 'Yes.' };
+		const { complete } = fakeModel({ grade: { roomId: library.roomId } });
+		assert.deepEqual(await judgeSubmission({ ...copy, complete, conversationId: id, snapshot: pageSnapshot(turn), submissionId: '1', now: at(33) }), { grade: 'recorded' });
+		assert.equal(markOf((await copy.store.checks(id, [owner]))[0], false), 'own', 'a library room');
+	});
+});
+
 // Failure case: a learner makes the map as a guest and signs in. Talk in the old chat was kept under the guest id, their
 // later checks open under the signed-in id, and each check read "on your own" an hour after tutor help.
 describe('help under one id of a learner who signed in, in a room from the learner\'s page', () => {
