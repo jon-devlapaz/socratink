@@ -96,3 +96,13 @@ test('a room whose check is still to come: the card says when it opens, and the 
 	assert.equal(unchecked.querySelector('.home-desk-open'), null, 'with no check, a guest\'s one key is the room');
 	assert.match(unchecked.querySelector('.home-desk-action').textContent, /Continue/, 'unfinished work still continues');
 });
+
+test('the not-due card shows the room\'s written question when the listing has one', () => {
+	const checkAt = new Date(2026, 11, 14, 20).toISOString();
+	const question = 'Write it from memory, in your own words: Explain why a cell swells in fresh water.';
+	const next = { id: 'page-1', title: 'Explain why a cell swells', canDo: 'Explain why a cell swells in fresh water', here: true, checkAt, question };
+	const document = render([map('Osmosis', { next, nextCheckAt: checkAt })]);
+	assert.deepEqual(texts(document, '.home-desk-question'), [question]);
+	assert.equal(document.querySelector('h1').textContent, 'Practice before your check');
+	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
+});

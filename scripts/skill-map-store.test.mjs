@@ -199,6 +199,8 @@ for (const [name, open] of backends) {
 		assert.deepEqual(later.shape.rooms.find((room) => room.id === 'base-case'), { id: 'base-case', state: 'open', goal: false, due: true },
 			'the cover marks the room ready to check');
 		assert.equal(later.shape.doors.length, input.doors.length);
+		const { next } = await row(day + 60 * 60 * 1000);
+		assert.deepEqual([next.id, 'question' in next], ['base-case', false], 'a library map\'s next room carries no written question');
 		assert.equal((await row(day)).library, 'recursion', 'a library copy names its library map');
 		assert.equal((await row(day)).archived, undefined);
 		assert.equal(await store.mapName(home, [owner]), undefined);

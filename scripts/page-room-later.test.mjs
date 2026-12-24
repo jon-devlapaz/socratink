@@ -70,6 +70,34 @@ describe('the later check of a room from the learner\'s page', () => {
 		assert.equal(holdsKey(opening), false);
 	});
 
+	it('Home\'s card asks the stored question before the check opens, and again after it, never the key', async () => {
+		const store = await answered();
+		const row = async (now) => {
+			const rows = await store.listMaps([owner], now.getTime());
+			assert.equal(holdsKey(rows), false);
+			assert.deepEqual([rows.length, rows[0].due, rows[0].start], [1, [], undefined]);
+			return rows[0];
+		};
+		const early = await row(at(5));
+		assert.deepEqual(early.next, { id: 'page-1', title: pageGoal, canDo: pageGoal, here: true, checkAt: at(24).toISOString(), question });
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit);
+		assert.deepEqual(await judge(store, fakeModel(), visit, pageSnapshot(answerTurn(step)), '1'), { grade: 'recorded' });
+		const again = await row(at(26));
+		assert.equal(again.next.question, question);
+		assert.ok(Date.parse(again.next.checkAt) > at(26).getTime(), 'another check is to come');
+	});
+
+	it('a page room with no stored check lists no question, for its owner or for a guest who signed in', async () => {
+		for (const id of [home, 'guest-page:one']) {
+			const store = createSqliteSkillMapStore(':memory:');
+			await store.saveMap(id, pageMap(), at(0));
+			const [row] = await store.listMaps([owner, 'guest-page'], at(5).getTime());
+			assert.deepEqual([row.start, row.next], Array(2).fill({ id: 'page-1', title: pageGoal, canDo: pageGoal }));
+			assert.equal(holdsKey(row), false);
+		}
+	});
+
 	it('practice before the check rehearses the question the check asks, and keeps it after a reload', async () => {
 		const store = await answered();
 		const practice = `${owner}:practice`;
@@ -189,6 +217,8 @@ describe('a room of a drafted map', () => {
 			{ kind: 'due-check', roomId: 'membranes', title: 'Membranes', canDo, question: checkQuestion(canDo) });
 		const [row] = await store.listMaps([owner], nextDay.getTime());
 		assert.deepEqual(row.due.map((room) => [room.id, room.question]), [['membranes', undefined]]);
+		const [early] = await store.listMaps([owner], at(5).getTime());
+		assert.deepEqual([early.next.id, early.next.checkAt, 'question' in early.next], ['membranes', at(24).toISOString(), false]);
 		assert.ok(mapView(map, await store.mapChecks(home, [owner])).rooms.find((room) => room.id === 'membranes').nextCheckAt);
 	});
 });
