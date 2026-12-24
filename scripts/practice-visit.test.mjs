@@ -21,7 +21,7 @@ import { mountPlacementRoute } from '../src/server/placement-route.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { explainQuestion } from '../src/learning/learner-text.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
-import { pageGoal, pageLine, pageMap, sentinel } from './page-room-fixture.mjs';
+import { explainStep, pageGoal, pageLine, pageMap, pageSnapshot, roomAsk, sentinel } from './page-room-fixture.mjs';
 
 // Failure case (Jon's prod dogfood, 2026-12-18): "Practice now" before a room's check reopened the room, and the answer
 // there moved the check (3:11 PM to 3:13 PM). A helped practice answer reset a week of spacing to one day, and a clean
@@ -270,6 +270,80 @@ test('Practice now on a room of a drafted map still has no opening', async (t) =
 	assert.equal(await store.linkMode(visit, [owner]), 'practice');
 	assert.deepEqual(link, { linked: true, opening: false });
 	assert.equal(opening, null);
+});
+
+// Failure case: the learner left their page's chat on its written question. "Start the room" then opened a second, empty
+// room that asked nothing and graded nothing, while the question still waited in the first chat.
+const pageHome = `${owner}:one`;
+const pageAsked = [{ text: pageGoal, goalLine: pageLine }, { text: 'The water goes in.' }, { text: 'Because of the salt.', step: roomAsk }];
+
+/** The link route over a page chat of these turns: `link` asks for the page's room from a new conversation. */
+async function pageChat(t, turns, { from = pageHome, aliases = [] } = {}) {
+	const store = createSqliteSkillMapStore(':memory:');
+	t.after(() => store.close());
+	await store.saveMap(from, pageMap());
+	const app = new Hono();
+	const snapshot = async (id) => (id === from ? pageSnapshot(...turns) : { revision: 0, messages: [], submissions: [] });
+	mountSkillMapRoute(app, store, async () => aliases, undefined, { snapshot });
+	const link = async (id, resume = true) => {
+		const response = await app.request(`/${encodeURIComponent(id)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ from, roomId: 'page-1', ...(resume && { resume }) }) });
+		assert.equal(response.status, 200);
+		return response.json();
+	};
+	return { store, link };
+}
+
+test('a page room whose question is still open goes back to its own chat', async (t) => {
+	for (const [name, more] of [['just asked', []], ['a hint first', [{ text: 'Give me a hint', step: { kind: 'room-help', roomTitle: pageGoal, open: roomAsk.ask } }]],
+		['the reply to the answer failed', [{ text: said, step: explainStep, outcome: 'failed' }]]]) {
+		const { store, link } = await pageChat(t, [...pageAsked, ...more]);
+		const visit = `${owner}:again`;
+		const sent = await link(visit);
+		assert.deepEqual(sent, { resume: pageHome, opening: true }, name);
+		assert.equal(JSON.stringify(sent).includes(sentinel), false);
+		assert.deepEqual(await store.mapLinks(pageHome, [owner]), [], `${name}: no second room is made`);
+	}
+});
+
+test('a page chat from before sign-in is gone back to by the learner who signed in, and by no one else', async (t) => {
+	const guest = 'guest_55555555-5555-4555-8555-555555555555';
+	const from = `${guest}:one`;
+	const { store, link } = await pageChat(t, pageAsked, { from, aliases: [guest] });
+	assert.deepEqual(await link(`${owner}:again`), { resume: from, opening: true });
+	assert.deepEqual(await store.mapLinks(from, [owner, guest]), []);
+	const stranger = await pageChat(t, pageAsked, { from });
+	await assert.rejects(stranger.link(`${owner}:again`), /400/);
+});
+
+test('an empty study visit made earlier does not win over the page chat whose question is open', async (t) => {
+	const { store, link } = await pageChat(t, pageAsked);
+	assert.equal(await visitMode(store, `${owner}:empty`, pageHome, 'page-1'), 'study');
+	assert.deepEqual(await link(`${owner}:again`), { resume: pageHome, opening: true });
+});
+
+test('a page chat whose question no longer waits is not gone back to', async (t) => {
+	const spent = [...pageAsked, { text: said, step: explainStep }];
+	for (const [name, turns, resume] of [
+		['a page room whose question was given up is not resumed', [...pageAsked, { text: 'Just tell me', step: { ...explainStep, noAttempt: true } }]],
+		['an answered page chat with no stored check is not resumed', spent],
+		['a question whose reply was stopped was never asked', [...pageAsked.slice(0, 2), { ...pageAsked[2], outcome: 'aborted' }]],
+		['a visit that does not ask to resume', pageAsked, false],
+	]) {
+		const { link } = await pageChat(t, turns);
+		assert.deepEqual(await link(`${owner}:again`, resume), { linked: true, opening: false }, name);
+	}
+});
+
+test('once a page room has a check its visits are practice or due, never the first chat again', async (t) => {
+	// The chat is left as asked, so only the stored check can keep the learner out of it.
+	for (const [hoursAgo, mode] of [[1, 'practice'], [48, 'due']]) {
+		const { store, link } = await pageChat(t, pageAsked);
+		await store.recordCheck(pageHome, { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result: 'correct', response: 'free',
+			submissionId: '4', callId: 'grade-4', turn: 4, at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
+		assert.equal((await link(`${owner}:again`)).resume, undefined, mode);
+		assert.equal(await store.linkMode(`${owner}:again`, [owner]), mode);
+	}
 });
 
 test('a later check already answered after sign-in is not stored again from a guest-era chat of the same learner', async () => {
