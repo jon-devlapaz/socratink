@@ -299,3 +299,22 @@ test('before a room\'s check opens, its key is practice and says when the check 
 	assert.equal(fresh.querySelector('#skill-map-practice').textContent, 'Study this room', 'no check yet: the visit counts, so it is study');
 	assert.equal(fresh.querySelector('#skill-map-check-time'), null);
 });
+
+// One room, 2026-12-24: any practice on a room from the learner's own page makes its next check with help
+// (skill-map-judge.ts), so the map page may not say only that practice leaves the check alone.
+test('the key of a one-room map warns that practice can make the check count as with help, at any distance', async () => {
+	const { RoomKey } = await import('../src/ui/skill-map.tsx');
+	const line = (hours, more = []) => {
+		const room = { ...plain.rooms.find((each) => each.id === 'base-case'), here: true, nextCheckAt: new Date(Date.now() + hours * 3_600_000).toISOString() };
+		const map = { ...plain, rooms: [room, ...more], doors: [] };
+		const html = renderToStaticMarkup(createElement(RoomKey, { map, room, named: false, onPractice: async () => true }));
+		return new JSDOM(`<body>${html}</body>`).window.document.querySelector('#skill-map-check-time').textContent;
+	};
+	const warned = /\. Practice won't move your check or change your progress\. Practicing now can make that check count as with help\.$/u;
+	assert.match(line(26), warned);
+	assert.match(line(72), warned);
+	assert.match(line(5), warned);
+	const others = plain.rooms.filter((each) => each.id !== 'base-case');
+	assert.match(line(26, others), /\. Practice won't move your check or change your progress\.$/u, 'a map of more rooms says what it said');
+	assert.match(line(5, others), warned);
+});

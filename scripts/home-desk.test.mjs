@@ -106,3 +106,20 @@ test('the not-due card shows the room\'s written question when the listing has o
 	assert.equal(document.querySelector('h1').textContent, 'Practice before your check');
 	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
 });
+
+// One room, 2026-12-24: practice on a room from the learner's own page asks the check's own sentence, so the next check
+// is with help however far ahead it is (skill-map-judge.ts). Home said only that practice would not move it.
+test('a one-room map warns under Practice now however far the check is; a map of more rooms warns only when it is close', () => {
+	const line = 'Practice won\'t move your check or change your progress.';
+	const warned = `${line} Practicing now can make that check count as with help.`;
+	const hint = (rooms, hours) => {
+		const checkAt = new Date(now + hours * 3_600_000).toISOString();
+		const next = { id: 'a', title: 'Why a cell swells', canDo: 'Explain why a cell swells', here: true, checkAt };
+		return texts(render([map('Osmosis', { rooms, next, nextCheckAt: checkAt })]), '.home-desk-hint');
+	};
+	assert.deepEqual(hint(1, 26), [warned]);
+	assert.deepEqual(hint(1, 72), [warned]);
+	assert.deepEqual(hint(1, 5), [warned], 'said once inside 12 hours');
+	assert.deepEqual(hint(4, 26), [line]);
+	assert.deepEqual(hint(4, 5), [warned]);
+});
