@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedAtHome, curatedLibrary } from '../src/learning/curated-maps.ts';
 import { listingOf } from '../src/learning/skill-map-view.ts';
+import { drawPageRoom } from '../src/learning/skill-map.ts';
 import { expect, home, openApp, openMap, placedRooms, recursion, userId } from './map-browser.mjs';
 
 // The map page and "Your maps" in a real browser, with the server's routes scripted (map consolidation,
@@ -817,4 +818,72 @@ test('switching maps drops the offered check even when both maps use the same ro
 	await expect(page.locator('.skill-map-bar-name')).toHaveText('Base case');
 	await expect(heading).toHaveCount(0);
 	assert.deepEqual(posts, []);
+});
+
+// One room from the learner's own page (2026-12-24): its name stood in half the card's width, cut at two lines, and
+// again on the pinned key; its back printed the goal as the name and once more under it.
+const pageGoal = (length) => 'explain why the kidney keeps sodium when blood pressure falls, and which hormone tells it to do so first'.slice(0, length).trim();
+/** The learner's page room as the server draws it, with its check a day ahead. */
+function pageRoomApp(t, goal) {
+	const drawn = drawPageRoom({ goal, question: `Write it from memory, in your own words: ${goal}.`, line: 'Renin starts it, and aldosterone keeps the sodium in.' });
+	assert.ok(drawn.ok);
+	return openApp(t, { source: { map: drawn.value }, shape: (view) => ({ ...view, title: undefined, course: undefined,
+		rooms: view.rooms.map((room) => ({ ...room, nextCheckAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() })) }) });
+}
+for (const length of [39, 60]) {
+	test(`a one-room map shows its room's whole name, once on each face: ${length} characters`, async (t) => {
+		const goal = pageGoal(length);
+		assert.equal(goal.length, length);
+		const { page } = await pageRoomApp(t, goal);
+		await openMap(page);
+		const dialog = page.locator('#skill-map-dialog');
+		await page.evaluate(() => document.fonts.ready);
+		const name = dialog.locator('.skill-map-name');
+		await expect(name).toHaveText(goal);
+		const seen = await name.evaluate((node) => {
+			const room = node.closest('.skill-map-room');
+			return { cut: node.scrollHeight > node.clientHeight, clamp: getComputedStyle(node).webkitLineClamp,
+				left: room.getBoundingClientRect().left - room.closest('.skill-map-graph').getBoundingClientRect().left };
+		});
+		assert.deepEqual(seen, { cut: false, clamp: '3', left: 0 });
+		// The pinned key keeps its key and the check's time, and leaves the name to the drawing.
+		await expect(dialog.locator('#skill-map-practice')).toHaveText('Practice now');
+		await expect(dialog.locator('#skill-map-check-time')).toContainText('Check from memory');
+		await expect(dialog.locator('.skill-map-bar-room')).toHaveCount(0);
+		await dialog.locator('.skill-map-node-button').click();
+		await expect(dialog.locator('.skill-map-sheet h3')).toHaveText(goal);
+		await expect(dialog.locator('.skill-map-sheet').getByText(goal, { exact: true })).toHaveCount(1);
+	});
+}
+
+test('a one-room map whose name is cut keeps the longer goal on its room\'s back', async (t) => {
+	const goal = pageGoal(200);
+	const { page } = await pageRoomApp(t, goal);
+	await openMap(page);
+	await page.locator('.skill-map-node-button').click();
+	await expect(page.locator('.skill-map-sheet h3')).toHaveText(`${goal.slice(0, 59).trim()}…`);
+	await expect(page.locator('.skill-map-sheet .skill-map-can')).toHaveText(goal);
+});
+
+test('a map of four rooms keeps its goal in the middle of the row, named on its key and explained on its back', async (t) => {
+	const kept = ['base-case', 'recursive-step', 'call-stack'];
+	const { page } = await openApp(t, { shape: (view) => {
+		const rooms = view.rooms.filter((room) => room.goal || kept.includes(room.id))
+			.map((room) => ({ ...room, title: room.title ?? 'Goal room', canDo: room.title ? room.canDo : 'Goal room' }));
+		const path = [...kept, rooms.find((room) => room.goal).id];
+		return { ...view, rooms, doors: path.slice(1).map((to, index) => ({ from: path[index], to })) };
+	} });
+	await openMap(page);
+	const dialog = page.locator('#skill-map-dialog');
+	await expect(dialog.locator('.skill-map-room')).toHaveCount(4);
+	const goal = await dialog.locator('.skill-map-room[data-goal]').evaluate((room) => {
+		const style = getComputedStyle(room);
+		return { place: room.dataset.place, across: room.closest('.skill-map-graph').getBoundingClientRect().width,
+			margin: style.marginInlineStart, width: style.maxWidth, clamp: getComputedStyle(room.querySelector('.skill-map-name')).webkitLineClamp };
+	});
+	assert.deepEqual(goal, { place: 'right', across: 332, margin: '144px', width: '188px', clamp: '2' });
+	await expect(dialog.locator('.skill-map-bar-room')).toHaveCount(1);
+	// Its goal's words equal its name here, and still show: only a one-room map leaves them out.
+	await dialog.locator('.skill-map-room[data-goal] button').click();
+	await expect(dialog.locator('.skill-map-sheet .skill-map-can')).toHaveText('Goal room');
 });
