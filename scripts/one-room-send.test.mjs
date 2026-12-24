@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { Hono } from 'hono';
 import { maxGoalLineLength } from '../src/config/chat-wire.ts';
 import { helpedFor } from '../src/learning/help.ts';
 import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
 import { lineOnPage } from '../src/learning/page-goals.ts';
 import * as pageRoom from '../src/learning/page-room.ts';
-import { footLine } from '../src/learning/skill-map-view.ts';
+import { footLine, markOf } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
 import { mountBrowserBridge } from '../src/server/durable/browser-bridge.ts';
 import { openEngine, OpeningChangedError } from '../src/server/durable/engine.ts';
+import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { conversationOpening } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
@@ -349,7 +350,7 @@ describe('a visit opened from Home before the explain answer and left open until
 describe('Practice now before the later check', () => {
 	const chat = `${owner}:practice`;
 	/** The explain question was answered an hour ago, and the learner opens the room to practise. */
-	const practising = (script, run) => sitting({ script }, async (tools) => {
+	const practising = (script, run, more = {}) => sitting({ script, ...more }, async (tools) => {
 		const { engine, store } = tools;
 		const before = new Date(Date.now() - 3_600_000);
 		await store.saveMap(id, pageMap(), before);
@@ -377,11 +378,34 @@ describe('Practice now before the later check', () => {
 		assert.deepEqual(await opening(), shown, 'a reload shows the same opening');
 	}));
 
-	it('a hint first shows the same question again, and the next message answers it', () => practising([{ calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.', 'Yes, that holds.'], async ({ engine, send, checks, last }) => {
+	// Failure case: a learner practises, takes the later check a day after, and an engine with no room help store marks it "on your own".
+	for (const [name, lab] of [['with the room help store', true], ['without it', false]]) {
+		it(`the later check a day after practice is with help, and after a visit where nothing was sent it is their own, ${name}`, async () => {
+			for (const [practised, mark] of [[true, 'helped'], [false, 'own']]) {
+				const roomLab = lab ? createSqliteRoomLabStore(':memory:') : undefined;
+				mock.timers.enable({ apis: ['Date'], now: Date.now() });
+				try {
+					await practising(['Yes, that holds.', 'Yes.'], async ({ store, send, checks }) => {
+						if (practised) await send(explained, { chat, shown: question });
+						mock.timers.setTime(Date.now() + 26 * 3_600_000);
+						const later = `${owner}:later`;
+						assert.deepEqual(await openVisit(store, later, id, 'page-1'), { linked: true, mode: 'due' });
+						await send(explained, { chat: later, shown: question });
+						const stored = (await checks()).slice(1);
+						assert.deepEqual(stored.map((check) => [check.later, check.result, markOf(check, false)]), [[0, 'correct', mark]]);
+					}, { roomLab });
+				} finally { mock.timers.reset(); await roomLab?.close(); }
+			}
+		});
+	}
+
+	it('a hint first shows the same question again, and the next message answers it', () => practising([{ calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.', 'Yes, that holds.'], async ({ engine, send, checks, requests, last }) => {
 		await send('can I have a hint?', { chat, shown: question });
 		assert.equal(await last(), `Think about the salt.\n\n${question}`);
 		await send(explained, { chat });
 		assert.equal(await last(), `Yes, that holds.\n\n${roomDoneLine}`);
+		assert.deepEqual(requests.map((body) => body.includes(sentinel)), [true, true, true], 'the tutor alone holds the key, for the hint, its card and the answer');
+		assert.equal(JSON.stringify((await engine.snapshot(chat)).messages).includes(sentinel), false);
 		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step?.kind), ['room-help', 'room-next']);
 		assert.equal((await checks()).length, 1);
 	}));
