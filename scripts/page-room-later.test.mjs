@@ -93,6 +93,19 @@ describe('the later check of a room from the learner\'s page', () => {
 		assert.equal(writtenEnding(step), roomDoneLine);
 	});
 
+	it('a grade that calls the later answer a placement stores nothing, and the check stays due', async () => {
+		for (const text of [answer, 'I don\'t know']) {
+			const store = await answered();
+			const visit = `${owner}:later`;
+			const step = await visitStep(store, visit);
+			const model = fakeModel({ grade: { kind: 'placement' } });
+			const { grade } = await judge(store, model, visit, pageSnapshot(answerTurn(step, text)), '1');
+			assert.deepEqual([grade, model.prompts.length], ['failed', 2], text);
+			assert.deepEqual(await store.checks(visit, [owner]), []);
+			assert.deepEqual(await visitStep(store, `${owner}:later-2`), dueStep(0));
+		}
+	});
+
 	it('one result for each later check', async () => {
 		const store = await answered();
 		const visits = [`${owner}:tab-1`, `${owner}:tab-2`];

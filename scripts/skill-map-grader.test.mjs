@@ -148,6 +148,15 @@ describe('skill map grader', () => {
 		assert.equal(grade.attempts, 2);
 	});
 
+	it('asks once more when a later check is graded as a placement, and keeps the corrected grade', async () => {
+		const prompts = [];
+		const replies = [JSON.stringify({ ...valid, kind: 'placement' }), JSON.stringify(valid)];
+		const grade = await gradeAnswer(async (prompt) => { prompts.push(prompt); return replies.shift(); }, { ...context(), later: 0 });
+		assert.ok(grade.ok);
+		assert.deepEqual([grade.check.kind, grade.check.later, grade.attempts], ['recall', 0, 2]);
+		assert.match(prompts[1], /rejected: .*placement/u);
+	});
+
 	it('asks for reasoning only on a card answer', () => {
 		assert.doesNotMatch(graderPrompt(map, 'Q', 'free answer'), /reasoned/);
 		assert.match(graderPrompt(map, 'Q', `${questionnaireAnswerPrefix} b`), /reasoned/);
