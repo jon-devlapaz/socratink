@@ -14,7 +14,9 @@ export function isLearnerPage(value: unknown): value is LearnerPage {
 
 /** Where a page the learner just added is read for goals (goals-route.ts). */
 export const goalsConversation = (userId: string) => `${userId}:goals`;
-export type PageGoals = { goals: string[] };
+/** `lines[i]` is the page line `goals[i]` rests on; empty when it is longer than `maxGoalLineLength`. */
+export type PageGoals = { goals: string[]; lines?: string[] };
+export const maxGoalLineLength = 600;
 export const maxGoals = 4;
 /** Two lines of the writing field on a phone. */
 export const maxGoalLength = 80;
