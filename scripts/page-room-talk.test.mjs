@@ -73,6 +73,30 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		}
 	});
 
+	it('a short reply to a map request marks the check when it says more than where the map is', async () => {
+		const pointer = 'The room name at the top of the screen opens it.';
+		const short = 'Water moves across the membrane toward the side with more salt, and the inside of the cell is saltier, so water flows in and the cell swells.';
+		for (const [reply, mark] of [[short, 'helped'], ['Salt pulls it.', 'helped'], [`${pointer} The salt pulls water in.`, 'helped'],
+			[`${pointer}\n\n> The salt pulls water in.`, 'helped'], [`${pointer} Did you see that the salt pulls water in?`, 'helped'],
+			['Your map shows that water moves in.', 'helped'], [pointer, 'own'], [`Sure! Tap the room name, **${pageGoal}**, at the top of the screen to open your map.`, 'own']]) {
+			const kept = await stores();
+			assert.deepEqual(await judge(kept, home, pageSnapshot(...sitting, explained, { ...over, text: 'show my map', reply }), '5', 30), { grade: 'skipped' });
+			assert.equal(markOf(await laterCheck(kept, 31), false), mark, `reply: "${reply}"`);
+		}
+	});
+
+	it('the written question that code shows under a reply to a map request is not help', async () => {
+		for (const [reply, noted] of [['The room name at the top of the screen opens it.', undefined], ['The salt pulls water in.', at(25).toISOString()]]) {
+			const kept = await stores();
+			const id = `${owner}:due`;
+			await openVisit(kept.store, id, home, 'page-1', at(25));
+			const due = await dueCheckStep(kept.store, id, at(25));
+			const step = { kind: 'room-help', roomTitle: due.title, open: { question: due.question, keyIdeas: due.keyIdeas }, due };
+			await judge(kept, id, pageSnapshot({ text: 'show my map', step, reply }), '1', 25);
+			assert.equal(await taughtAt(kept), noted, `reply: "${reply}"`);
+		}
+	});
+
 	it('talk after the room ended marks the check when the message was stored with no step', async () => {
 		const { step: _step, ...stepless } = over;
 		const recheck = { ...stepless, step: { kind: 'recheck', teachSubmissionId: '2', turnsAgo: 4 } };
