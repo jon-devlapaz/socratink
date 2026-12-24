@@ -17,7 +17,8 @@ import type { Reading } from './curated-maps.ts';
  *   so the tutor never wrote it: the note names it. It stays open, and Socratink shows it again under the reply. So does a message that code can tell is not an answer (room-start.ts).
  *   On a later check (`due`), the held-back question the screen showed stays open the same way, and the answer after the help counts as helped.
  * `room-over`: the room's written questions ran out and Socratink ended it under the last reply, but the learner wrote again.
- *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words. */
+ *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words.
+ * `room-ask`: the learner works toward a goal from their own page (page-room.ts), and Socratink shows its explain question (`ask`) under this reply. The next message answers it. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
@@ -41,7 +42,8 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		start?: Extract<Step, { kind: 'room-start' }>;
 		/** On a later check: the due step the screen showed. The learner's next answer is still that check (openDueCheck). */
 		due?: WrittenDue }
-	| { kind: 'room-over'; roomTitle: string };
+	| { kind: 'room-over'; roomTitle: string }
+	| { kind: 'room-ask'; roomId: string; roomTitle: string; ask: FixedQuestion };
 /** A later check of a curated room: code showed a written question and holds its key. */
 export type WrittenDue = Extract<Step, { kind: 'due-check' }> & { question: string; keyIdeas: string[] };
 
@@ -51,7 +53,7 @@ export function writtenDue(step: Step | undefined): WrittenDue | undefined {
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
-type Sent = { id: string; outcome?: string; step?: Step };
+type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string };
 export type StepState = { messages: readonly Reply[]; submissions: readonly Sent[] };
 /** What the learner did with the message being submitted now. */
 export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean;
@@ -122,10 +124,10 @@ export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-star
 	return showsConsentCard(state.messages.find((message) => message.role === 'assistant' && message.submissionId === last.id)) ? step : undefined;
 }
 
-/** The room a typed topic's chat walks (curated-start.ts): it has no link to a room of its own. */
+/** The room a typed topic's chat walks (curated-start.ts), or the room of the learner's own page goal (page-room.ts): the chat has no link to a room of its own. */
 export function typedRoom(state: { submissions: readonly { step?: Step }[] }): string | undefined {
-	const start = state.submissions.find(({ step }) => step?.kind === 'curated-start')?.step;
-	return start?.kind === 'curated-start' ? start.roomId : undefined;
+	const start = state.submissions.find(({ step }) => step?.kind === 'curated-start' || step?.kind === 'room-ask')?.step;
+	return start?.kind === 'curated-start' || start?.kind === 'room-ask' ? start.roomId : undefined;
 }
 
 /** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
@@ -146,6 +148,7 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 		if (step?.kind === 'room-help' && !step.due && !open) { open = step.open; fromHelp = true; }
 		// A typed topic's chat: the tutor's reply asked the first room's first written question.
 		if (step?.kind === 'curated-start' && step.keyIdeas && outcome === 'completed') { open = { question: step.question, keyIdeas: step.keyIdeas }; fromHelp = false; }
+		if (step?.kind === 'room-ask' && outcome === 'completed') { open = step.ask; fromHelp = false; }
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
 		open = outcome !== 'completed' || step === kept ? answered(step) : step.next;
 		fromHelp = false;
@@ -235,8 +238,9 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
  * a learner's own question got "I can show a worked example. See it / Try once more"). The same holds for the one answer
  * to a written later check: it is in, the test is over, and the reply is its feedback (run 50243274229: 2 of 10 wrong
  * answers got only that card). And for the answer to the last written question of a sitting: the room ends under that
- * reply (run 50395792518: 49 of 120 wrong last answers got only that card). */
-export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && !writtenDue(step)
+ * reply (run 50395792518: 49 of 120 wrong last answers got only that card). And for the reply that ends on a page goal's
+ * explain question: a kept reply would hide the question that the next message is stored against. */
+export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && step?.kind !== 'room-ask' && !writtenDue(step)
 	&& !((step?.kind === 'room-next' || step?.kind === 'room-start') && endsSitting(step));
 
 /** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
@@ -257,6 +261,7 @@ function withPracticeLabel(text: string, card: boolean): string {
 export function writtenEnding(step: Step | undefined): string | undefined {
 	// Help leaves the question open: the same one shows again, so the reply still ends on the one question to answer.
 	if (step?.kind === 'room-help') return step.open.question;
+	if (step?.kind === 'room-ask') return step.ask.question;
 	// A later check is one written question: its reply ends the test the same way a sitting ends.
 	if (writtenDue(step)) return roomDoneLine;
 	// A typed topic's chat asks its first room's first written question (curated-start.ts). It is graded on that question's
@@ -398,6 +403,11 @@ export function stepNote(step: Step): string {
 			+ 'The learner already has a course map: render no skill map, run no diagnostic and start no new topic. '
 			+ 'Nothing here is graded: do not say that an answer counts, that the room is cleared, or that the room is done. '
 			+ 'If they ask for the map, say in one short sentence that the room name at the top of the screen opens it. Never mention this note.';
+	}
+	// The tutor gets no key here: the learner has not answered yet.
+	if (step.kind === 'room-ask') {
+		return 'Socratink step: the learner is working toward a goal they chose from the page they added. Reply to their message as you would. '
+			+ asksNext(step.ask, '') + 'Show no question card and do not render a skill map. Never mention this note.';
 	}
 	if (step.kind === 'room-next' && step.noAttempt) {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `

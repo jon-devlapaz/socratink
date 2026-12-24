@@ -290,6 +290,18 @@ export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 	return latest?.title && mark ? { roomId: latest.id, text: `Last answer: ${markWord(mark, latest.helpWasReading)}` } : undefined;
 }
 
+/** The line at the foot of one answer: its own stored mark, not the room's latest, and when the room's next check opens.
+ * An answer with no stored check has no line, and neither has a placement answer. `submissionId` is the answer's id as
+ * `checks` hold it: over a whole map, a linked visit's answer goes by its joined id (skill-map-store.ts). */
+export function footLine(map: SkillMap, checks: readonly Check[], submissionId: string, now: number): string | undefined {
+	const standing = standingChecks(checks);
+	const check = standing.find((each) => each.submissionId === submissionId && each.kind !== 'placement');
+	const room = check && mapView(map, checks).rooms.find((each) => each.id === check.roomId);
+	// `mapView` gives a room one mark per standing answer in this same order, so the answer's place finds its own mark.
+	const mark = check && room?.marks?.[standing.filter((each) => each.roomId === check.roomId).indexOf(check)];
+	return mark && room?.nextCheckAt ? `Last answer: ${markWords[mark]}. Check from memory ${checkTimeWords(room.nextCheckAt, now)}, on Home.` : undefined;
+}
+
 /** The rail beside the conversation: the latest read of its map, and its news. */
 export type RailMap = { view: MapView; news?: MapNews };
 

@@ -1,6 +1,9 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
+import { explainQuestion } from '../learning/learner-text.ts';
+import { asksExplain, goalMessage } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
+import { drawPageRoom, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, offQuestion } from '../learning/skill-map-grader.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, typedRoom, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
@@ -163,6 +166,26 @@ export async function roomOpeningStep(store: SkillMapStore, conversationId: stri
 	return { kind: 'room-help', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, start };
 }
 
+/** The reply that ends on the explain question of the learner's own page goal (page-room.ts). Its one-room map is written
+ * now, from the goal message, so a goal the learner took back never leaves a room. A chat that is a visit to another room,
+ * or that already has another map, keeps to that. */
+async function pageAskStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
+	const goal = asksExplain(state, input) ? goalMessage(state) : undefined;
+	const owner = userIdFromConversationId(conversationId);
+	if (!goal || !owner || await store.linkedRoom(conversationId, [owner])) return undefined;
+	let map = await store.latestMap(conversationId, [owner]);
+	if (!map) {
+		const drawn = drawPageRoom({ ...goal, question: explainQuestion(goal.goal) });
+		if (!drawn.ok) return undefined;
+		await store.saveMap(conversationId, drawn.value);
+		// Another send may have saved a map first: the stored one is the chat's map.
+		map = await store.latestMap(conversationId, [owner]);
+	}
+	const page = pageRoomOf(map);
+	if (!page || map?.goal !== goal.goal) return undefined;
+	return { kind: 'room-ask', roomId: page.roomId, roomTitle: page.title, ask: { question: page.question, keyIdeas: [page.line] } };
+}
+
 /** After the first answer in a begun room: the learner answers the written question the last reply ended on.
  * The tutor judges it against that question's key ideas and ends on the room's next written question, if one
  * is left. A request for help leaves the question open (room-help). "I don't know" or "just tell me" spends it: the tutor explains, and the next question shows. */
@@ -179,7 +202,14 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 		const over = roomOver(state);
 		// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
 		const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
-		return over && !press ? { kind: 'room-over', roomTitle: over } : undefined;
+		return over && !press ? { kind: 'room-over', roomTitle: over } : pageAskStep(store, conversationId, state, input);
+	}
+	// The explain question of the learner's own page goal: its step holds the question and its key, so a slow map read can
+	// never leave the answer without a step. It is the only written question of the day.
+	const asked = state.submissions.findLast(({ step }) => step?.kind === 'room-ask')?.step;
+	if (asked?.kind === 'room-ask') {
+		return leavesOpen(input) ? { kind: 'room-help', roomTitle: asked.roomTitle, open }
+			: { kind: 'room-next', roomTitle: asked.roomTitle, open, ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
 	}
 	const owner = userIdFromConversationId(conversationId);
 	// A typed topic's chat walks its first room as a room visit does (curated-start.ts).
