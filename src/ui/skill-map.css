@@ -477,6 +477,16 @@
 	overflow: hidden;
 }
 
+/* A map of one room has no other name to keep clear of: its room takes the whole width, its name three lines. */
+.skill-map-graph[data-lone] .skill-map-room {
+	margin-inline-start: 0;
+	max-width: 100%;
+}
+
+.skill-map-graph[data-lone] .skill-map-name {
+	-webkit-line-clamp: 3;
+}
+
 [data-room='open'] .skill-map-label {
 	color: var(--ink);
 	font-weight: 500;

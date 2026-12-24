@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { checkTimeWords, clearStepWords, dueRooms, evidenceCounts, evidenceSentence, mapNameLimit, mapSummary, mapTitle, names, placementMarks, practiceLine, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
+import { checkTimeWords, clearStepWords, dueRooms, evidenceCounts, evidenceSentence, loneRoom, mapNameLimit, mapSummary, mapTitle, names, placementMarks, practiceLine, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { placeRooms, routeDoor } from './skill-map-layout.ts';
@@ -277,7 +277,7 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 				</>
 			)}
 			{/* The picked room's key stays pinned at the foot of the screen, so the next step is one tap away. */}
-			{map && chosen && <RoomKey key={chosen.id} map={map} room={chosen} named={face !== 'room'} onPractice={onPractice} />}
+			{map && chosen && <RoomKey key={chosen.id} map={map} room={chosen} named={face !== 'room' && !loneRoom(map)} onPractice={onPractice} />}
 		</div>
 	);
 }
@@ -381,7 +381,7 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 	// The map used to open scrolled down to "You are here" (UX dogfood item 8). The drawing leads the page now
 	// (2026-12-14), so the page opens at its top.
 	return (
-		<div ref={graph} className="skill-map-graph">
+		<div ref={graph} className="skill-map-graph" data-lone={loneRoom(map) ? true : undefined}>
 			{drawn && (
 				<svg aria-hidden="true" width={drawn.width} height={drawn.height} viewBox={`0 0 ${drawn.width} ${drawn.height}`}>
 					{drawn.doors.map(({ key, kind, d }) => <path key={key} className={`skill-map-door ${kind}`} d={d} />)}
@@ -513,7 +513,8 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}
 			data-goal={room.goal || undefined}>
 			<h3 tabIndex={-1}>{room.title}</h3>
-			<p className="skill-map-can">{room.canDo}</p>
+			{/* A page room is named by its goal, so a one-room map says it once unless the name is cut. */}
+			{!(loneRoom(map) && room.canDo === room.title) && <p className="skill-map-can">{room.canDo}</p>}
 			{toClear && (
 				<div id="skill-map-to-clear" className="skill-map-clear">
 					{'steps' in toClear && <p className="skill-map-clear-label" id="skill-map-clear-label">To clear this room</p>}
@@ -576,7 +577,7 @@ function practiceable(map: MapView, room: Room, onPractice?: SkillMapProps['onPr
 /** The picked room's key, pinned at the foot of the screen. One filled key, the true next step: the door while it is
  * open to try, else the room's conversation; on a due room, the due check. A door missed today or already passed is said on the room's back, not
  * offered as a key (audit thread, 2026-12-17: "Door opens tomorrow" was filled and led to the tutor). Over the drawing
- * the key names its room; on the room's back the card does. Keyed by the room, so a new pick starts idle. */
+ * the key names its room, unless it is the map's only one; on the room's back the card does. Keyed by the room, so a new pick starts idle. */
 export function RoomKey({ map, room, named, onPractice }: { map: MapView; room: Room; named: boolean; onPractice?: SkillMapProps['onPractice'] }) {
 	const [practice, setPractice] = useState<'idle' | 'opening' | 'failed'>('idle');
 	const { stillWanted } = useStillWanted();
