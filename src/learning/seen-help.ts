@@ -30,7 +30,7 @@ export function teachingWordsIn(question: { text: string; afterRight?: boolean }
 }
 
 const pointingWords = new Set(('the a an this that it its s ll is are at on in of to by from for with and up there here top above corner '
-	+ 'your my you i can will just yes sure ok okay course please map room name title screen page menu button link '
+	+ 'your my you i can will just yes sure ok okay course please map maps room name title screen page menu button link '
 	+ 'tap click press select choose use find see open opens show shows view any time anytime whenever want like ready').split(' '));
 
 /** Whether a reply only says where the map is. Every word outside a fenced block must be a plain pointing word or part
