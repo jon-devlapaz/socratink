@@ -4,7 +4,7 @@ import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { goalMessage } from '../learning/page-room.ts';
-import { pageRoomOf, recordCheck, type RoomReveal } from '../learning/skill-map.ts';
+import { pageRoomOf, recordCheck, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
@@ -71,9 +71,16 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	return gradeSubmission(options, taughtBeforeTalk(record, `${options.conversationId}/${options.submissionId}`, now.toISOString()));
 }
 
-/** Every reply the learner could read in a room of a library map that answered no written question is help for that
- * room's next checks, in a fresh chat too: a hint or another move that left the question open (room-help), talk after
- * the room ended (room-over), any reply in a practice visit, any reply in a chat that opened on a later check. A reply
+/** The map id a room's help is noted and read under: the library map's own, or the home conversation of a room from the
+ * learner's page. A drafted map's rooms note none. */
+function talkMap(map: SkillMap | undefined, home: string, roomId: string): string | undefined {
+	return (map && curatedForMap(map))?.id ?? (pageRoomOf(map, roomId) ? home : undefined);
+}
+
+/** Every reply the learner could read in a room of a library map or of their own page that answered no written question
+ * is help for that room's next checks, in a fresh chat too: a hint or another move that left the question open
+ * (room-help), talk after the room ended (room-over), any reply in a practice visit or in another visit to a page room
+ * that stores no check, any reply in a chat that opened on a later check. A reply
  * that Cancel stopped or that failed after it showed words counts the same. The engine calls this before it waits on any
  * grade (Astra's audit of PR 622, 2026-12-19: a hint in a typed topic's chat, then the same question in a fresh visit,
  * stored as the learner's own work). Each note names the message it answers, so it is written once, and a later answer
@@ -95,13 +102,16 @@ async function roomTalk(options: TalkOptions) {
 	const linked = home !== conversationId;
 	const practice = linked && await store.linkMode(conversationId, [owner]) === 'practice';
 	const kind = submission.step?.kind;
-	if (!practice && kind !== 'room-help' && kind !== 'room-over') return undefined;
+	const talk = practice || kind === 'room-help' || kind === 'room-over';
+	if (!talk && !linked) return undefined;
 	const roomId = linked ? await store.linkedRoom(conversationId, [owner]) : typedRoom(snapshot);
-	const map = roomId && await store.latestMap(home, mapOwners(owner, home));
-	const library = map && curatedForMap(map);
-	if (!library || !roomId) return undefined;
+	if (!roomId) return undefined;
+	const map = await store.latestMap(home, mapOwners(owner, home));
+	const mapId = talkMap(map, home, roomId);
+	// A visit to a page room that is not its later check is never graded, so every reply in it is talk.
+	if (!mapId || (!talk && !pageRoomOf(map, roomId))) return undefined;
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-	return { owner, mapId: library.id, roomId, asked: submission.text, visible: Boolean(reply?.text.trim()) || revealed(reply) };
+	return { owner, mapId, roomId, asked: submission.text, visible: Boolean(reply?.text.trim()) || revealed(reply) };
 }
 
 /** In a conversation that opened on a room's later check, every reply the learner could read is help for that room's
@@ -118,10 +128,10 @@ async function laterCheckTalk(options: TalkOptions) {
 	if (!due || !owner || !submission) return undefined;
 	const home = await store.mapHome(conversationId, [owner]);
 	const map = await store.latestMap(home, mapOwners(owner, home));
-	const library = map && curatedForMap(map);
-	if (!library) return undefined;
+	const mapId = talkMap(map, home, due.roomId);
+	if (!mapId) return undefined;
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-	return { owner, mapId: library.id, roomId: due.roomId, asked: submission.text, visible: Boolean(reply?.text.trim()) || revealed(reply) };
+	return { owner, mapId, roomId: due.roomId, asked: submission.text, visible: Boolean(reply?.text.trim()) || revealed(reply) };
 }
 
 async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
@@ -312,8 +322,9 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const askedWords = due ? due.question : opening ? opening.question : written && submission.step?.kind === 'room-next' ? submission.step.open.question : typedStart;
 	const item = askedWords === undefined ? -1 : (curatedAtHome(home) ?? curatedForMap(previousMap))?.checks.get(graded.check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
 	const check = item < 0 ? graded.check : { ...graded.check, item };
-	const library = options.roomLab && curatedForMap(previousMap);
-	const taught = taughtBefore ?? (library && options.roomLab && taughtElsewhere((await options.roomLab.read(owner, library.id, check.covers ?? check.roomId)).record, conversationId, check.at));
+	const helpedRoom = check.covers ?? check.roomId;
+	const mapId = talkMap(previousMap, home, helpedRoom);
+	const taught = taughtBefore ?? (mapId && options.roomLab && taughtElsewhere((await options.roomLab.read(owner, mapId, helpedRoom)).record, conversationId, check.at));
 	await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
 	return { grade: 'recorded' };
