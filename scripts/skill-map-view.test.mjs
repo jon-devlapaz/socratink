@@ -765,8 +765,8 @@ test('a map is news only in the conversation that drew it, until the learner ope
 // check says so (Astra: "say so before showing it").
 test('practice copy promises only what practice does, and warns when the check is close', () => {
 	const now = Date.parse('2026-12-18T10:00:00Z');
-	assert.equal(practiceLine(new Date(now + 26 * 3_600_000).toISOString(), now), 'Practice won\'t move your check or change your progress.');
-	assert.equal(practiceLine(new Date(now + 5 * 3_600_000).toISOString(), now),
+	assert.equal(practiceLine(new Date(now + 26 * 3_600_000).toISOString(), now, 4), 'Practice won\'t move your check or change your progress.');
+	assert.equal(practiceLine(new Date(now + 5 * 3_600_000).toISOString(), now, 4),
 		'Practice won\'t move your check or change your progress. Practicing now can make that check count as with help.');
 });
 
