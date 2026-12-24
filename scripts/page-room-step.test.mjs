@@ -88,6 +88,14 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		assert.deepEqual(await stored(other), otherMap);
 	});
 
+	it('no ask when another map was saved for the chat just before this one', async () => {
+		const store = storeOf();
+		const otherMap = pageMap({ goal: 'Name the parts of a leaf' });
+		const racing = { ...store, saveMap: async (id, map) => { await store.saveMap(id, otherMap); return store.saveMap(id, map); } };
+		assert.equal(await roomNextStep(racing, chat, talk([goalSent(), sent('a')]), plain), undefined);
+		assert.deepEqual(await stored(store), otherMap);
+	});
+
 	it('a goal too long for a room gets no ask and no map', async () => {
 		const store = storeOf();
 		assert.equal(await roomNextStep(store, chat, talk([goalSent('g', { text: 'g'.repeat(201) }), sent('a')]), plain), undefined);

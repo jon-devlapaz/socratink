@@ -36,6 +36,7 @@ test('Send on a shown goal carries its line, an edited goal carries none, a stub
 	await t.test('a goal whose line was too long to send', async (t) => assert.equal('goalLine' in await sent(t, { at: 2 }), false));
 	await t.test('an edited goal', async (t) => assert.equal('goalLine' in await sent(t, { edit: (goal) => `${goal} and why` }), false));
 	await t.test('a server that gives no lines', async (t) => assert.equal('goalLine' in await sent(t, { reply: { goals: offered } }), false));
+	await t.test('the longest line the server takes', async (t) => assert.equal((await sent(t, { reply: { goals: offered, lines: ['x'.repeat(600), lines[1], ''] } })).goalLine, 'x'.repeat(600)));
 	await t.test('a line the server would refuse', async (t) => assert.equal('goalLine' in await sent(t, { reply: { goals: offered, lines: ['x'.repeat(601), lines[1], ''] } }), false));
 	await t.test('a line that is not words', async (t) => assert.equal('goalLine' in await sent(t, { reply: { goals: offered, lines: [7, lines[1], ''] } }), false));
 	await t.test('lines that do not pair with the goals', async (t) => assert.equal('goalLine' in await sent(t, { reply: { goals: offered, lines: [lines[0]] } }), false));

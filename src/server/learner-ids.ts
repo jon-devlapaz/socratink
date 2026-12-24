@@ -23,13 +23,19 @@ const reads = ['latestMap', 'checks', 'linkMode', 'linkedRoom', 'mapHome', 'mapC
  * who is not this learner now, as after a guest id moved to another account, reads as nothing (Astra audit of PR 627).
  * Listing a learner's maps is not here: it reads the session's own ids (skill-map-route.ts). */
 export async function storeForConversation(store: SkillMapStore, conversationId: string, idsOf?: LearnerIds): Promise<SkillMapStore> {
+	return (await learnerOfConversation(store, conversationId, idsOf)).store;
+}
+
+/** That store and the ids it reads under, for a grade that also reads the learner's room help. */
+export async function learnerOfConversation(store: SkillMapStore, conversationId: string, idsOf?: LearnerIds): Promise<{ store: SkillMapStore; learnerIds?: readonly string[] }> {
 	const owner = userIdFromConversationId(conversationId);
-	if (!idsOf || !owner) return store;
+	if (!idsOf || !owner) return { store };
 	const ids = await idsOf(owner);
-	const scoped: SkillMapStore = { ...store };
+	// A later check is stored once for the learner, so the store looks for it under the same ids.
+	const scoped: SkillMapStore = { ...store, recordCheck: (id, check) => store.recordCheck(id, check, ids) };
 	for (const name of reads) {
 		const read = store[name] as (first: unknown, ownerIds: readonly string[]) => Promise<unknown>;
 		(scoped as unknown as Record<string, unknown>)[name] = (first: unknown, ownerIds: readonly string[]) => read.call(store, first, ownerIds.length === 0 ? [] : ids);
 	}
-	return scoped;
+	return { store: scoped, learnerIds: ids };
 }

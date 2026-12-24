@@ -40,10 +40,11 @@ export type SkillMap = Omit<DrawMapInput, 'targetLevel'> & { version: number; ta
 
 /** The line loses its double quotes and control characters, so page text can neither close the quotes the key is
  * shown in nor start a new line in a prompt. */
+export const cleanPageLine = (line: string) => line.replaceAll('"', '\'').replace(/\p{Cc}/gu, '').trim();
 const PageRoomInputSchema = v.strictObject({
 	goal: text(200),
 	question: text(300),
-	line: v.pipe(v.string(), v.transform((line) => line.replaceAll('"', '\'').replace(/\p{Cc}/gu, '')), v.trim(), v.minLength(20), v.maxLength(maxGoalLineLength)),
+	line: v.pipe(v.string(), v.transform(cleanPageLine), v.minLength(20), v.maxLength(maxGoalLineLength)),
 });
 
 /** Server-set fields (`turn`, `at`, `submissionId`, `callId`) are not part of the input, and the
@@ -149,13 +150,16 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
 	return { ok: true, value: { ...drawn, version: drawn.version + 1 } };
 }
 
+/** The id of the only room on such a map. */
+export const pageRoomId = 'page-1';
+
 /** The one-room map of a goal the learner took from their own page. Built by code, never by the model drafter, so
  * `drawMap` keeps its room count. The room has no goal flag: it clears by the ordinary room rule, not on a final check. */
 export function drawPageRoom(input: v.InferInput<typeof PageRoomInputSchema>): Result<SkillMap> {
 	const parsed = v.safeParse(PageRoomInputSchema, input);
 	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
 	const { goal, question, line } = parsed.output;
-	const room = v.safeParse(RoomSchema, { id: 'page-1', title: cut(goal, 60), canDo: cut(goal, 140) });
+	const room = v.safeParse(RoomSchema, { id: pageRoomId, title: cut(goal, 60), canDo: cut(goal, 140) });
 	if (!room.success) return { ok: false, problems: room.issues.map(issueText) };
 	return { ok: true, value: { goal, rooms: [room.output], doors: [], version: 1, targetLevel: 4, pageRooms: [{ roomId: room.output.id, question, line }] } };
 }

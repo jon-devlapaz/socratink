@@ -2,9 +2,11 @@
  * reveal marks, both model judgments. The north star needs "unaided" that no model decides, so this
  * is stored beside them and compared before anything relies on it. */
 
+const withoutFences = (text: string) => text.replace(/^ {0,3}(```|~~~)[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, '');
+
 /** Words of statement in a reply: fenced blocks (such as the skill map), inline code, quotes and questions left out. */
 export function statementWords(text: string): number {
-	const prose = text.replace(/^ {0,3}(```|~~~)[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, '')
+	const prose = withoutFences(text)
 		.replace(/`[^`\n]*`/g, '')
 		.split('\n').filter((line) => !/^\s*>/.test(line)).join('\n');
 	return prose.replace(/[^.!?\n]*\?+/g, ' ').split(/\s+/).filter(Boolean).length;
@@ -25,6 +27,19 @@ export function sawHelp(question: { text: string; revealed: boolean; afterRight?
 /** The statement words `sawHelp` counted in a question, so a trace can say why an answer was stored as seen-help. */
 export function teachingWordsIn(question: { text: string; afterRight?: boolean }): number {
 	return statementWords(question.afterRight ? withoutFeedback(question.text) : question.text);
+}
+
+const pointingWords = new Set(('the a an this that it its s ll is are at on in of to by from for with and up there here top above corner '
+	+ 'your my you i can will just yes sure ok okay course please map maps room name title screen page menu button link '
+	+ 'tap click press select choose use find see open opens show shows view any time anytime whenever want like ready').split(' '));
+
+/** Whether a reply only says where the map is. Every word outside a fenced block must be a plain pointing word or part
+ * of `known`, the words the learner had already (the room's name, the question code shows again), so one word
+ * about the subject is enough to say no. */
+export function onlyPointsToMap(text: string, known: readonly string[]): boolean {
+	const words = (part: string) => ` ${(part.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `;
+	const rest = known.map(words).filter((part) => part.trim()).reduce((left, part) => left.replaceAll(part, ' '), words(withoutFences(text)));
+	return rest.split(' ').every((word) => !word || pointingWords.has(word));
 }
 
 function withoutFeedback(text: string): string {

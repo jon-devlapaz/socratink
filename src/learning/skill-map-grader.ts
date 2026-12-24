@@ -234,6 +234,11 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 			problems = ['helpRoomId must name the room the tutor\'s help was about.'];
 			continue;
 		}
+		// Code alone stores placements, at the start. On a later check that kind would read "right at the start" and use the check up.
+		if (context.later !== undefined && input.kind === 'placement') {
+			problems = ['kind cannot be placement. Use one of the kinds listed.'];
+			continue;
+		}
 		// A note a few characters over the limit is no reason to reject a grade and pay for a second call (4 of 336 grades
 		// were lost this way, run 49741871205): code cuts it.
 		if (typeof input.misconception === 'string') input.misconception = cutNote(input.misconception);

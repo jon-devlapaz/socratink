@@ -52,6 +52,11 @@ describe('a one-room map from goal words', () => {
 		assert.ok(longest.rooms[0].canDo.endsWith('…'));
 	});
 
+	it('a goal exactly as long as the room title or its aim stays whole there', () => {
+		assert.equal(pageMap({ goal: 'g'.repeat(60) }).rooms[0].title, 'g'.repeat(60));
+		assert.equal(pageMap({ goal: 'g'.repeat(140) }).rooms[0].canDo, 'g'.repeat(140));
+	});
+
 	it('the stored key cannot close a quote or start a new line', () => {
 		const { line } = pageMap({ line: 'The page says "water moves"\n toward the salty side\0 of the wall.' }).pageRooms[0];
 		assert.equal(line, 'The page says \'water moves\' toward the salty side of the wall.');

@@ -12,15 +12,16 @@ import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { keptGoalLine } from '../../learning/page-room.ts';
-import { keepsRevealBack, nextStep, type Step } from '../../learning/step.ts';
-import { hidesToolCallJson } from '../../learning/learner-text.ts';
+import { keepsRevealBack, nextStep, writtenDue, type Step } from '../../learning/step.ts';
+import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
+import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { completeWith, judgeSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
-import { storeForConversation } from '../learner-ids.ts';
+import { learnerOfConversation, storeForConversation } from '../learner-ids.ts';
 import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
@@ -111,7 +112,25 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			})().finally(() => { cancellation = undefined; });
 			void cancellation.catch(() => {});
 		};
-		const poll = setInterval(checkCancellation, 100);
+		// A reply is help from its first words, not from its end: the learner can read it here and answer in another chat
+		// while it still runs. One look at a time, until it shows words, or for a map request until it has taught. The note at its
+		// end tries again and writes only if this one did not.
+		let settled = false;
+		let looking = false;
+		const noteLiveHelp = () => {
+			const { skillMap: store, roomLab } = options;
+			if (!store || !roomLab || settled || looking || owner.interrupted) return;
+			looking = true;
+			void readSnapshot(owner.storage).then(async (turn) => {
+				const reply = turn.messages.findLast((message) => message.role === 'assistant' && message.submissionId === String(submissionId));
+				if (!reply || !learnerVisibleText(reply.text).trim()) return;
+				const noted = noteRoomHelp({ store, roomLab, conversationId: id, snapshot: turn, submissionId: String(submissionId) })
+					.then((enough) => { settled = enough; }, () => { settled = true; });
+				bestEffort(() => options.keepAlive?.(noted));
+				await noted;
+			}).catch(() => {}).finally(() => { looking = false; });
+		};
+		const poll = setInterval(() => { checkCancellation(); noteLiveHelp(); }, 100);
 		const timer = setTimeout(() => { owner.interrupted = true; void owner.stop().catch(() => {}); }, options.executionMs ?? 240_000);
 		const done = owner.done = (async () => {
 			try {
@@ -160,7 +179,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean) {
 		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
-		let learnerStore: Promise<SkillMapStore> | undefined;
+		let learner: ReturnType<typeof learnerOfConversation> | undefined;
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		const one = async (target: string, at: number, catchUp: boolean) => {
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
@@ -174,15 +193,15 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
 			const config = await options.resolveModel(id);
-			const store = await (learnerStore ??= storeForConversation(base, id, options.learnerIds));
-			const attempt = () => judgeSubmission({ store, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
+			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
+			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
 				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
 		// It reads only this conversation's own link and map, so it never waits on the learner lookup: a failed lookup must
 		// not lose help the learner saw, or their next answer in a fresh chat would count as their own (Astra re-audit of PR 627).
-		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).catch(() => {});
+		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).then(() => {}, () => {});
 		const earlier = snapshot.submissions[turn - 1];
 		const judging = !grades ? noted : noted.then(() => earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : undefined).then(() => one(submissionId, turn, false))
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
@@ -370,12 +389,17 @@ const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
  * that could be graded as a lesson answer. Keep the optional study lookup best effort. */
 async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string, shownReading?: string, ownPage = false): Promise<Step | undefined> {
 	let checked = false;
+	let unseen = false;
 	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
+		// A visit that opened as study, before the room had a check to come, may have shown no question (a room from the
+		// learner's page). Left open until the check came due, its first message answers nothing the screen asked.
+		unseen = shown === undefined && writtenDue(due) !== undefined && await store.linkMode(id, [userIdFromConversationId(id)!]) === 'study';
 		checked = true;
 		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }, shownReading) ?? (ownPage ? undefined : await curatedStartStep(store, id, text)) : undefined;
 	})());
 	if (!checked) throw new DueLookupError();
+	if (unseen) throw new OpeningChangedError();
 	// The screen and this request each read the schedule. When the check was answered elsewhere in between, or came
 	// due, the learner wrote to another question than the one that would be graded: admit nothing (PRODUCT.md, one question).
 	const asks = shownQuestion(step);

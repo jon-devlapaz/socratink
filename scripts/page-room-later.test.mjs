@@ -93,6 +93,19 @@ describe('the later check of a room from the learner\'s page', () => {
 		assert.equal(writtenEnding(step), roomDoneLine);
 	});
 
+	it('a grade that calls the later answer a placement stores nothing, and the check stays due', async () => {
+		for (const text of [answer, 'I don\'t know']) {
+			const store = await answered();
+			const visit = `${owner}:later`;
+			const step = await visitStep(store, visit);
+			const model = fakeModel({ grade: { kind: 'placement' } });
+			const { grade } = await judge(store, model, visit, pageSnapshot(answerTurn(step, text)), '1');
+			assert.deepEqual([grade, model.prompts.length], ['failed', 2], text);
+			assert.deepEqual(await store.checks(visit, [owner]), []);
+			assert.deepEqual(await visitStep(store, `${owner}:later-2`), dueStep(0));
+		}
+	});
+
 	it('one result for each later check', async () => {
 		const store = await answered();
 		const visits = [`${owner}:tab-1`, `${owner}:tab-2`];
@@ -100,6 +113,16 @@ describe('the later check of a room from the learner\'s page', () => {
 		assert.deepEqual(await judge(store, fakeModel(), visits[0], pageSnapshot(answerTurn(steps[0])), '1'), { grade: 'recorded' });
 		assert.deepEqual(await judge(store, fakeModel(), visits[1], pageSnapshot(answerTurn(steps[1])), '1'), { grade: 'skipped' });
 		assert.deepEqual(await store.checks(visits[1], [owner]), []);
+	});
+
+	it('two tabs that answer one later check together store one result', async () => {
+		const store = await answered();
+		const visits = [`${owner}:tab-1`, `${owner}:tab-2`];
+		const steps = [await visitStep(store, visits[0]), await visitStep(store, visits[1])];
+		const grades = await Promise.all(visits.map((visit, index) => judge(store, fakeModel(), visit, pageSnapshot(answerTurn(steps[index])), '1')));
+		assert.deepEqual(grades.map(({ grade }) => grade).sort(), ['recorded', 'skipped']);
+		assert.deepEqual((await store.mapChecks(home, [owner])).map((check) => check.later), [undefined, 0]);
+		assert.equal((await visitStep(store, `${owner}:next`, at(24 * 60))).later, 1, 'the next sitting is the second later check');
 	});
 
 	it('help before the later answer marks it helped', async () => {
