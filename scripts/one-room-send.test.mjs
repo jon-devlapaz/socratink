@@ -69,6 +69,31 @@ describe('the line a sent goal keeps', () => {
 		assert.equal(await map(), undefined);
 	}));
 
+	it('the line is kept as the page check reads it, not as the browser sent it', () => sitting({}, async ({ send, submissions }) => {
+		await send(pageGoal, { page, line: `  ${pageLine.replaceAll(' ', '\n')} ` });
+		assert.equal((await submissions())[0].goalLine, pageLine);
+	}));
+
+	it('once a reply completed, a later goal sent with its page and line keeps no line, after a stopped reply too', async () => {
+		await sitting({ script: ['Hello.', 'Go on.'] }, async ({ send, submissions }) => {
+			await send('Hello');
+			await send(pageGoal, { page, line: pageLine });
+			assert.deepEqual((await submissions()).map(({ outcome, step, goalLine }) => [outcome, step, goalLine]),
+				[['completed', undefined, undefined], ['completed', undefined, undefined]]);
+		});
+		await sitting({ script: ['Hello.', { holds: 'What do you' }, 'Go on.'] }, async ({ send, stopped, submissions }) => {
+			await send('Hello');
+			await stopped('Tell me more');
+			await send(pageGoal, { page, line: pageLine });
+			assert.deepEqual((await submissions()).map(({ outcome, goalLine }) => [outcome, goalLine]),
+				[['completed', undefined], ['aborted', undefined], ['completed', undefined]]);
+		});
+	});
+
+	it('spaces around a goal do not count toward its 200 characters', () => {
+		assert.equal(pageRoom.keptGoalLine({ pageText, goalLine: pageLine, text: `  ${'x'.repeat(200)}  `, begun: false }), pageLine);
+	});
+
 	it('with the option off nothing is kept', () => sitting({ pageRooms: undefined, script: ['What do you think?', textMap] }, async ({ send, submissions, map, reply }) => {
 		await send(pageGoal, { page, line: pageLine });
 		for (const text of [first, second]) await send(text);

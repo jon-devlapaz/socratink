@@ -5,6 +5,7 @@ import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { helpedFor } from '../src/learning/help.ts';
 import { explainQuestion } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { drawMap } from '../src/learning/skill-map.ts';
 import { mapView, markOf } from '../src/learning/skill-map-view.ts';
 import { curatedStartStep } from '../src/server/curated-start.ts';
 import { roomNextStep } from '../src/server/room-start.ts';
@@ -266,5 +267,17 @@ describe('a visit to a page room', () => {
 		assert.deepEqual(await judge(store, fakeModel(), pageSnapshot({ text: explained.text, step, reply: 'Yes.' }), '1', { conversationId: due }), { grade: 'recorded' });
 		const [check] = await store.checks(due, [owner]);
 		assert.deepEqual([check.roomId, check.later, markOf(check, false)], ['page-1', 0, 'own']);
+	});
+});
+
+describe('a visit to a room of a drafted map', () => {
+	it('is still graded when its first message carries a page line', async () => {
+		const { placements: _placements, ...plan } = JSON.parse(drafted);
+		const store = createSqliteSkillMapStore(':memory:');
+		await store.saveMap(chat, drawMap(plan).value);
+		const visit = `${owner}:visit`;
+		await store.linkMap(visit, chat, 'membranes', undefined, 'study');
+		const snapshot = pageSnapshot({ ...goal, reply: 'What does a membrane let through?' }, { text: 'Water but not salt.', reply: 'Yes.' });
+		assert.deepEqual(await judge(store, fakeModel({ grade: { roomId: 'membranes' } }), snapshot, '2', { conversationId: visit }), { grade: 'recorded' });
 	});
 });

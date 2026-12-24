@@ -66,3 +66,13 @@ test('a line one over the cap is dropped, and the lines after it stay with their
 	assert.deepEqual(await read(`${over}\n${kept}`, [['Explain the long line', over], ['Explain the salt', kept]]),
 		{ goals: ['Explain the long line', 'Explain the salt'], lines: ['', kept] });
 });
+
+test('a blank goal is not offered, and a goal is offered without the spaces around it', async () => {
+	const line = 'Salt cannot cross the membrane at all.';
+	assert.deepEqual(await read(line, [['   ', line], ['', line], ['  Explain the salt  ', line], ['Explain the salt', line]]), { goals: ['Explain the salt'], lines: [line] });
+});
+
+test('a goal of exactly 80 characters is offered, and one of 81 is not', async () => {
+	const line = 'Salt cannot cross the membrane at all.';
+	assert.deepEqual(await read(line, [['a'.repeat(80), line], ['b'.repeat(81), line]]), { goals: ['a'.repeat(80)], lines: [line] });
+});

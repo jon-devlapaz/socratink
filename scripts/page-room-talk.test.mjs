@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, it } from 'node:test';
+import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { labRoom } from '../src/learning/room-lab.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
@@ -117,6 +118,15 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		await judge(kept, home, pageSnapshot(...sitting.slice(0, 2)), '2', 1);
 		const failed = { ...explained, outcome: 'failed', reply: '' };
 		await judge(kept, home, pageSnapshot(...sitting, failed, { text: 'Are you there?', reply: 'Yes.' }), '5', 1);
+		assert.equal(await taughtAt(kept), undefined);
+	});
+
+	it('the reply to the explain answer is noted for other chats on the line, and never as help in the room\'s own record', async () => {
+		const kept = await stores({ day: false });
+		const written = [];
+		const roomLab = { read: kept.roomLab.read, write: (...to) => { written.push(to.slice(0, 3)); return kept.roomLab.write(...to); } };
+		assert.deepEqual(await judge({ ...kept, roomLab }, home, pageSnapshot(...sitting, explained), '4', 1), { grade: 'recorded' });
+		assert.deepEqual(written.map(([id, mapId, roomId]) => [id, mapId.split(':')[0], roomId]), [[owner, 'page-line', 'page-1']]);
 		assert.equal(await taughtAt(kept), undefined);
 	});
 
@@ -341,6 +351,23 @@ describe('a visit to a room of a drafted map', () => {
 			await judge(kept, visit, chatted, '1', 20);
 			assert.equal(await taughtAt(kept, home, 'membranes'), undefined, mode);
 		}
+	});
+});
+
+describe('a visit to a library room', () => {
+	it('a graded answer and its reply in one visit leave the answer in the next visit the learner\'s own', async () => {
+		const library = curatedHomeId(owner, 'base-rates');
+		const kept = await stores({ day: false });
+		await kept.store.saveMap(library, curatedAtHome(library).map, at(0));
+		const model = fakeModel({ grade: { roomId: 'test-accuracy', kind: 'apply' } });
+		const turns = pageSnapshot({ text: 'hello', reply: 'How many positives?' }, { text: '116 positives.', reply: 'Next one?' });
+		for (const [id, hour] of [[visit, 1], [`${owner}:visit-2`, 2]]) {
+			await kept.store.linkMap(id, library, 'test-accuracy', at(hour), 'study');
+			assert.deepEqual(await judgeSubmission({ ...kept, complete: model.complete, conversationId: id, snapshot: turns, submissionId: '2', now: at(hour) }), { grade: 'recorded' });
+			const [check, ...more] = await kept.store.checks(id, [owner]);
+			assert.deepEqual([check.aided, check.seenHelp, check.unprompted, more.length], [false, false, true, 0], id);
+		}
+		assert.equal(await taughtAt(kept, 'base-rates', 'test-accuracy'), undefined);
 	});
 });
 
