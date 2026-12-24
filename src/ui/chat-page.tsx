@@ -216,6 +216,14 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const { stillWanted } = useStillWanted(page);
 	// Browser Back closes the open sheet or dialog instead of leaving Socratink.
 	useBackSteps(layer ? 1 : 0, closeDialog);
+	/** Back to a room's open conversation. On a one-room map (a goal from the learner's page) the one already on screen
+	 * only needs the page over it closed: a switch would reload it and reset the learner's other tabs. */
+	const goBackTo = (conversationId: string, roomsOnMap: number) => {
+		if (!session) return false;
+		if (roomsOnMap !== 1 || conversationId !== session.conversationId) return session.switchConversation(conversationId);
+		closeDialog();
+		return true;
+	};
 	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. A map with
 	 * no answers yet opens on the room itself instead, as "Start with" does on Home, so nothing waits in the
 	 * learner's name (the shelf's "Start with" did this before the map page took it over, 2026-12-11). */
@@ -226,7 +234,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		// A due room is a check from memory: always a new conversation. Any other room goes back to the one left open in it.
 		const started = await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id, undefined, !dueRooms(view, now).includes(room)).catch(() => undefined);
 		if (!started || !wanted()) return false;
-		if (started.resume) return session.switchConversation(started.resume);
+		if (started.resume) return goBackTo(started.resume, view.rooms.length);
 		seedRoomPractice(next, view, room, now, started.opening);
 		return session.switchConversation(next);
 	};
@@ -246,7 +254,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		const next = namespacedConversationId(session.user.userId, randomId());
 		const started = await linkSkillMap(next, listing.id, listing.next.id, undefined, true).catch(() => undefined);
 		if (!started || !wanted()) return false;
-		if (started.resume) return session.switchConversation(started.resume);
+		if (started.resume) return goBackTo(started.resume, listing.rooms);
 		seedNextRoom(next, listing, listing.next, started.opening);
 		return session.switchConversation(next);
 	};
