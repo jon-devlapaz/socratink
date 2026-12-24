@@ -317,7 +317,7 @@ describe('a visit opened from Home before the explain answer and left open until
 		assert.deepEqual([now.move, now.question], ['due', question]);
 		const answer = await send(explained, { chat, shown: now.question });
 		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step.kind), ['due-check']);
-		assert.deepEqual((await checks()).slice(1).map((check) => [check.submissionId, check.later, check.result]), [[answer, 0, 'correct']]);
+		assert.deepEqual((await checks()).slice(1).map((check) => [check.submissionId, check.later, check.result]), [[`${chat}/${answer}`, 0, 'correct']]);
 	}));
 });
 

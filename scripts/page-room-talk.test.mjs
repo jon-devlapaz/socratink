@@ -8,7 +8,7 @@ import { markOf } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
-import { dueAnswerOrHelp, roomNextStep } from '../src/server/room-start.ts';
+import { conversationOpening, dueAnswerOrHelp, roomNextStep } from '../src/server/room-start.ts';
 import { judgeSubmission, noteRoomHelp } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
@@ -373,7 +373,13 @@ describe('a reply still running in one chat', () => {
 			const shown = async (id) => {
 				while (!(await engine.snapshot(visit)).messages.some((message) => message.role === 'assistant' && message.submissionId === id && (message.text || message.reasoning))) await delay(20);
 			};
-			const ask = async (text) => { const id = await engine.submit(visit, text); await shown(id); return id; };
+			// The first message carries the question on the visit's screen, as the app sends it.
+			const ask = async (text) => {
+				const opening = await conversationOpening(store, visit, { snapshot: engine.snapshot });
+				const id = await engine.submit(visit, text, undefined, undefined, undefined, opening?.question);
+				await shown(id);
+				return id;
+			};
 			const stop = async (id) => { await engine.abort(visit, id); await settle(); };
 			const later = async () => {
 				const id = `${signedIn}:later`;
