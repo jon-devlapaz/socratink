@@ -18,7 +18,7 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { dueRooms, endingCheck, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -360,7 +360,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 							variant="ghost"
 							className="menu-trigger"
 							id="menu-trigger"
-							aria-label={newMap ? 'Open menu. Your map is ready.' : 'Open menu'}
+							aria-label={newMap && !(railMap && loneRoom(railMap.view)) ? 'Open menu. Your map is ready.' : 'Open menu'}
 							data-new-map={newMap || undefined}
 							onClick={openMenu}
 						>

@@ -205,9 +205,10 @@ export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean)
 }
 
 /** The page title: the map's name on the shelf when the route set one, else the goal room's short name, not the
- * drafted goal sentence, which can run to 200 characters and filled a phone screen in the first dogfood run. */
+ * drafted goal sentence, which can run to 200 characters and filled a phone screen in the first dogfood run. A one-room
+ * map has no goal room, so its room names it. */
 export function mapTitle(view: MapView): string {
-	return view.title ?? view.rooms.find((room) => room.goal)?.title ?? view.goal;
+	return view.title ?? view.rooms.find((room) => room.goal)?.title ?? loneRoom(view)?.title ?? view.goal;
 }
 
 /** Rooms whose next check has come, so the learner tries them before rereading anything. */

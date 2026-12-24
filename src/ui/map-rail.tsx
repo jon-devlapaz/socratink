@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { dueRooms, mapTitle, roomCount, type MapNews, type MapView } from '../learning/skill-map-view.ts';
+import { dueRooms, loneRoom, mapTitle, roomCount, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { layoutMap } from './skill-map-layout.ts';
 
-/** `ready` marks a map the learner has not opened yet. On the strip, room news takes the line back. */
+/** `ready` marks a map the learner has not opened yet. On the strip, room news takes the line back. A one-room map is
+ * only named: one room is not a map to announce. */
 type MapRailProps = { map: MapView; news?: MapNews; ready?: boolean; onOpen: () => void };
 
 const readyWords = 'Your map is ready';
@@ -24,7 +25,9 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 	}, [news]);
 	const due = dueRooms(map, Date.now()).length;
 	const cue = due ? `${roomCount(due)} ready to check` : undefined;
-	const notice = cue ?? (ready ? readyWords : undefined);
+	const lone = Boolean(loneRoom(map));
+	const announced = ready && !lone;
+	const notice = cue ?? (announced ? readyWords : undefined);
 	const byId = new Map(map.rooms.map((room) => [room.id, room]));
 	const rooms = layoutMap(map).rooms.map((place) => byId.get(place.id)!);
 	const here = map.rooms.find((room) => room.here);
@@ -33,13 +36,13 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 	// on the rail and the map page, so the one line never reads as "you are in the last room".
 	const stripRoom = here ?? newsRoom;
 	const stripNews = newsRoom && newsRoom === stripRoom && (!cue || news !== lastReturn?.news) ? news : undefined;
-	const spoken = `${ready ? `${readyWords}. ` : ''}Open your full map.${cue ? ` ${cue}.` : ''}`
+	const spoken = `${announced ? `${readyWords}. ` : ''}Open your full map.${cue ? ` ${cue}.` : ''}`
 		+ `${map.clearedCount === 0 ? '' : ` ${map.clearedCount} of ${map.rooms.length} rooms cleared.`}`
 		+ `${here?.title ? ` You are in ${here.title}.` : ''}${newsRoom?.title ? ` ${newsRoom.title}: ${news!.text}.` : ''}`;
 	return (
 		<>
-			<button type="button" className="map-rail" onClick={onOpen} aria-label={spoken}>
-				<span className="map-rail-title" aria-hidden="true">{mapTitle(map)}</span>
+			<button type="button" className="map-rail" data-lone={lone || undefined} onClick={onOpen} aria-label={spoken}>
+				{!lone && <span className="map-rail-title" aria-hidden="true">{mapTitle(map)}</span>}
 				{notice && <span className="map-rail-ready" data-due={cue ? true : undefined} aria-hidden="true">{notice}</span>}
 				<span className="map-rail-rooms" aria-hidden="true">
 					{rooms.map((room) => (

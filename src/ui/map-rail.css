@@ -81,6 +81,11 @@
 	text-overflow: ellipsis;
 }
 
+/* A one-room rail has no title, so the check line starts at the top and the room's name shows focus and hover. */
+.map-rail[data-lone] .map-rail-ready {
+	margin-top: 0;
+}
+
 .map-rail-title {
 	display: block;
 	margin-bottom: 1.25rem;
@@ -92,12 +97,14 @@
 	text-underline-offset: 0.2em;
 }
 
-.map-rail:focus-visible .map-rail-title {
+.map-rail:focus-visible .map-rail-title,
+.map-rail[data-lone]:focus-visible .map-rail-name {
 	text-decoration-line: underline;
 }
 
 @media (hover: hover) and (pointer: fine) {
-	.map-rail:hover .map-rail-title {
+	.map-rail:hover .map-rail-title,
+	.map-rail[data-lone]:hover .map-rail-name {
 		text-decoration-line: underline;
 	}
 }
