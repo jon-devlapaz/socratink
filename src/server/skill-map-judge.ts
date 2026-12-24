@@ -3,7 +3,8 @@ import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
-import { recordCheck, type RoomReveal } from '../learning/skill-map.ts';
+import { goalMessage } from '../learning/page-room.ts';
+import { pageRoomOf, recordCheck, type RoomReveal } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
@@ -31,6 +32,8 @@ import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
  * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
  *   map from its first answer and never draws one; its checks stay under its own conversation. A room
  *   begun from a curated map grades even its first message, against the opening code showed.
+ * - A chat that works toward a goal from the learner's own page (page-room.ts) draws no map here and grades one answer,
+ *   the one to the explain question code showed. It counts as helped: the replies before it talked the goal through.
  * Learner text goes only to the conversation's own model. */
 
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
@@ -139,6 +142,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const linked = home !== conversationId;
 	// A typed topic's chat walks its first room with no link (curated-start.ts): its room steps are judged as a room's.
 	const typed = linked ? undefined : typedRoom(snapshot);
+	// The chat of a goal from the learner's own page: one written question, and every reply before it is about that goal.
+	const sitting = !linked && goalMessage(snapshot) !== undefined;
 	if (options.catchUp && !linked && !(typed && submission.step?.kind === 'room-next')) return {};
 	const previousMap = await store.latestMap(home, mapOwners(owner, home));
 	// Practice never changes the schedule, the level or the credit (Jon, 2026-12-18). The visit's mode was stored when
@@ -146,9 +151,13 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// is made and no check is stored. The reply is help for the room's next check, as after a room ended.
 	// The reply is help for the room's next check, noted before any grading (noteRoomHelp).
 	if (linked && await store.linkMode(conversationId, [owner]) === 'practice') return { grade: 'practice' };
+	// A page room has one written question. Any other visit than its later check asks the tutor's own, which has no key.
+	if (linked && previousMap && pageRoomOf(previousMap) && !dueAsked) return { grade: 'skipped' };
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
 	// checks, noted before any grading (noteRoomHelp).
 	if (submission.step?.kind === 'room-over') return { grade: 'skipped' };
+	// Only the answer to the explain question is graded in such a chat, and no text map of the tutor's draws one.
+	if (sitting && submission.step?.kind !== 'room-next') return { grade: 'skipped' };
 	const checks = await store.mapChecks(home, mapOwners(owner, home));
 	const proposal = checks.every((check) => check.kind === 'placement');
 	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
@@ -157,8 +166,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const shown = replyTo(submissionId)?.text ?? '';
 	const replanned = previousMap ? showsSkillMap(shown) && subskillsOf(shown) !== subskillsOf(lastShownMap(snapshot, index, replyTo))
 		: showsSkillMap(shown);
-	// A curated map (curated-start.ts) is fixed: a text map in the tutor's reply never re-draws it.
-	const fixed = previousMap !== undefined && isCurated(previousMap);
+	// A curated map (curated-start.ts) or a page goal's one room is fixed: a text map in the tutor's reply never re-draws it.
+	const fixed = previousMap !== undefined && (isCurated(previousMap) || pageRoomOf(previousMap) !== undefined);
 	if (!linked && !fixed && proposal && index >= 1 && (overdue || replanned)) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
 		const drafted = await draftMap(complete, exchanges, previousMap);
@@ -231,14 +240,14 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const askerHelped = () => !askerReply || sawHelp({ text: askerReply.text, revealed: revealed(askerReply),
 		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') });
 	const stayedOpen = (helpTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
-		? { text: submission.step.open.question, seenHelp: helpTurns > 0 || partial || askerHelped() } : undefined;
+		? { text: submission.step.open.question, seenHelp: sitting || helpTurns > 0 || partial || askerHelped() } : undefined;
 	// The due question is the one the screen showed, whatever a help reply said since. An answer after a help turn, or
 	// after a stopped reply that had already shown words, is never the learner's own work.
 	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
 	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked
-		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sawHelp({ text: replied.text, revealed: marked, afterRight }) }
+		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: openingAsked);
 	if (!question) return {};
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
@@ -252,9 +261,10 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// Each answer is graded in its own pass, so the right answer before may not have stored its grade yet: a learner who
 	// answered within seconds of a confirmation had it counted as a correction (prod swarm, 2026-12-19). When that grade
 	// alone decides whether the reply was help, and the answer before could be graded, wait for it.
-	// A message code knows is no answer (a hint press, "can you explain?") is never graded, so nothing is waited for.
+	// A message code knows is no answer (a hint press, "can you explain?") is never graded, so nothing is waited for. Nor is
+	// a first try in a page goal's chat.
 	let waitedMs: number | undefined;
-	if (fromReply && !marked && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
+	if (fromReply && !sitting && !marked && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
 		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
 		&& confirmationDecides(replied!.text)) {
 		const started = Date.now();
@@ -266,6 +276,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	options.why?.({ 'socratink.help.marked': marked,
 		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight,
+		...(sitting ? { 'socratink.help.page_sitting': true } : {}),
 		...(waitedMs === undefined ? {} : { 'socratink.help.waited_ms': waitedMs }) });
 	// A room of a library map grades an answer in that room. With no written key, the grader chose among every room of the
 	// map, and "You are here" follows this conversation's latest answer (dogfood swarm, 2026-12-17: it jumped to the goal
@@ -274,13 +285,13 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const linkedGoal = roomOfLink ? previousMap.rooms.find((room) => room.id === roomOfLink) : undefined;
 	const target = due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written
 		?? (linkedGoal && { roomId: linkedGoal.id, keyIdeas: [linkedGoal.canDo] });
-	const helpRoom = due?.target.roomId ?? (afterHelpOnly ? opening?.roomId : stayedOpen ? written?.roomId : undefined);
+	const helpRoom = due?.target.roomId ?? (afterHelpOnly ? opening?.roomId : stayedOpen || sitting ? written?.roomId : undefined);
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target, seenHelp: question.seenHelp,
 		// Help on a written question that code showed and kept open is help on that question's room.
-		...(helpTurns > 0 && helpRoom ? { helpRoom } : {}),
+		...((helpTurns > 0 || sitting) && helpRoom ? { helpRoom } : {}),
 		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : {}) });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });

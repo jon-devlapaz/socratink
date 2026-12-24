@@ -8,7 +8,8 @@ import { noAttempt, showsConsentCard, typedRoom, writtenDue, writtenEnding, type
  * `helpShown`: before this answer, words of a hint, an explanation or the room's lesson for this question were on screen,
  * even from a reply that Cancel stopped or that failed after it showed them. Apart from `practice`: a practice answer can be
  * unaided, and a study answer helped. A request alone is not help shown, and neither is a reply kept behind a See it card,
- * nor one whose only words are the question again or the fixed later-check line code puts under it (Astra, PR 630). */
+ * nor one whose only words are the question again or the fixed later-check line code puts under it (Astra, PR 630).
+ * The answer to a page goal's explain question always has it, as its grade does (skill-map-judge.ts). */
 export type AnswerCard = { question: string; room: { id: string; title: string }; feedback?: string; practice?: true; helpShown?: true;
 	/** The learner's own later versions of this answer, oldest first (revision-store.ts). The original stays as it was. */
 	revisions?: { id: string; words: string; at: string }[];
@@ -21,13 +22,13 @@ type State = { submissions: readonly Sent[]; messages: readonly Said[] };
 
 /** The room each turn of a conversation was in, by submission id, when the stored steps say it. A later check names its own
  * room. Otherwise a room visit's turns are its link's room (`linkedRoom`), and a typed topic's room turns are the room its
- * start named (typedRoom). The typed request itself and free chat are in no room. */
+ * start named (typedRoom). The typed request itself, the message whose reply asks a page goal's explain question, and free chat are in no room. */
 export function answerRooms(state: Pick<State, 'submissions'>, linkedRoom?: string): Map<string, string> {
 	const typed = typedRoom(state);
 	const rooms = new Map<string, string>();
 	for (const { id, step } of state.submissions) {
 		const due = step?.kind === 'due-check' ? step : step?.kind === 'room-help' ? step.due : undefined;
-		const room = due?.roomId ?? linkedRoom ?? (step && step.kind !== 'curated-start' && step.kind !== 'recheck' ? typed : undefined);
+		const room = due?.roomId ?? linkedRoom ?? (step && step.kind !== 'curated-start' && step.kind !== 'room-ask' && step.kind !== 'recheck' ? typed : undefined);
 		if (room) rooms.set(id, room);
 	}
 	return rooms;
@@ -51,6 +52,7 @@ function answered(step: Step | undefined, text: string): { question: string; tit
 export function answerCards(state: State, rooms: ReadonlyMap<string, string>, practice: boolean): Map<string, AnswerCard> {
 	const cards = new Map<string, AnswerCard>();
 	const helped = new Set<string>();
+	const pageGoal = state.submissions.some(({ step }) => step?.kind === 'room-ask');
 	for (const submission of state.submissions) {
 		const { step } = submission;
 		const reply = state.messages.findLast((each) => each.role === 'assistant' && each.submissionId === submission.id);
@@ -63,7 +65,7 @@ export function answerCards(state: State, rooms: ReadonlyMap<string, string>, pr
 		if (question && room) {
 			const feedback = seen === undefined ? undefined : withoutEnding(seen, writtenEnding(step));
 			cards.set(submission.id, { question: question.question, room: { id: room, title: question.title }, ...(feedback ? { feedback } : {}),
-				...(practice ? { practice: true as const } : {}), ...(helped.has(question.question) ? { helpShown: true as const } : {}) });
+				...(practice ? { practice: true as const } : {}), ...(helped.has(question.question) || (pageGoal && step?.kind === 'room-next') ? { helpShown: true as const } : {}) });
 		}
 		// What this turn showed on the open question, finished or not: a hint, See it's explanation, the answer after "just
 		// tell me", or words of an answer's reply that stopped or failed, after which the same question is answered again.
