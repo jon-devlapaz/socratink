@@ -22,6 +22,8 @@ export const maxGoals = 4;
 export const maxGoalLength = 80;
 
 export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; tutor?: Tutor; page?: LearnerPage;
+	/** The page line this goal rests on, as it came with the goal (`PageGoals`). The server checks it against `page` again. */
+	goalLine?: string;
 	/** The opening question on the screen when a conversation's first message was sent, so the server can refuse an answer to a question that has changed. */
 	shown?: string };
 

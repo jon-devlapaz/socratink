@@ -111,6 +111,7 @@ type PendingRequest = {
 	shown?: string;
 	shownReading?: string;
 	page?: LearnerPage;
+	goalLine?: string;
 	controller: AbortController;
 	admission?: SubmissionReference;
 	canceling: boolean;
@@ -233,7 +234,7 @@ export class ChatRequestCoordinator {
 		this.onEvent?.(event);
 	}
 
-	start(text: string, { cardHelp, cardAnswer, shown, shownReading, page, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; shown?: string; shownReading?: string; page?: LearnerPage; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
+	start(text: string, { cardHelp, cardAnswer, shown, shownReading, page, goalLine, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; shown?: string; shownReading?: string; page?: LearnerPage; goalLine?: string; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
 		if (this.state.kind === 'terminal') {
 			this.pending = undefined;
 			this.state = { kind: 'idle' };
@@ -251,6 +252,7 @@ export class ChatRequestCoordinator {
 			shown,
 			shownReading,
 			page,
+			goalLine,
 			controller: new AbortController(),
 			canceling: false,
 			admissionResult: deferred(),
@@ -359,7 +361,7 @@ export class ChatRequestCoordinator {
 		try {
 			const admission = await this.conversation.send({
 				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }),
-					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...(pending.shown && { shown: pending.shown }), ...(pending.shownReading && { shownReading: pending.shownReading }), ...(pending.page && { page: pending.page }), ...tutorField() },
+					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...(pending.shown && { shown: pending.shown }), ...(pending.shownReading && { shownReading: pending.shownReading }), ...(pending.page && { page: pending.page }), ...(pending.goalLine && { goalLine: pending.goalLine }), ...tutorField() },
 			});
 			if (admission.guestTurns !== undefined) this.guestTurnsUsed = admission.guestTurns;
 			pending.admission = admission;

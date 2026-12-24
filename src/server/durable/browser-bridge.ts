@@ -6,7 +6,7 @@ import type { Engine, ModelSelection } from './contract.ts';
 import { DurableBusyError, DueLookupError, OpeningChangedError } from './engine.ts';
 import { conversationEvents } from './browser-sse.ts';
 import { project } from './browser-projection.ts';
-import { isLearnerPage } from '../../config/chat-wire.ts';
+import { isLearnerPage, maxGoalLineLength } from '../../config/chat-wire.ts';
 import { isTutor, type Tutor } from '../../config/chat-model.ts';
 import { InferenceUnavailableError } from '../../inference/index.ts';
 
@@ -36,6 +36,10 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		if (message.page !== undefined && !isLearnerPage(message.page)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Socratink can’t read that page. Take it out, or add a shorter part of it.' } }, 400);
 		}
+		if (message.goalLine !== undefined && (typeof message.goalLine !== 'string' || !message.goalLine || message.goalLine.length > maxGoalLineLength)) {
+			return c.json({ error: { type: 'invalid_message', message: 'Unknown goal line.' } }, 400);
+		}
+		const goalLine: [] | [string] = message.goalLine === undefined ? [] : [message.goalLine];
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
 		const id = c.req.param('id');
@@ -47,7 +51,7 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		let submissionId: string;
 		try {
 			const selected = await select(message.tutor);
-			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer, message.shown, message.shownReading, message.page);
+			submissionId = await engine.submit(id, message.body, selected, message.cardHelp, message.cardAnswer, message.shown, message.shownReading, message.page, ...goalLine);
 		} catch (error) {
 			if (error instanceof InferenceUnavailableError) {
 				return c.json({ error: { type: 'inference_unconfigured', message: 'Socratink can’t reply right now. Try again later.' } }, 503);

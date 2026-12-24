@@ -75,6 +75,8 @@ export type EngineOptions = {
 	roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
 	/** On in the app: a first message that names a curated topic starts on its map (curated-start.ts). */
 	curatedMaps?: boolean;
+	/** A goal read from the learner's own page keeps its page line and becomes a one-room map (page-room.ts). Needs `curatedMaps`. Off when absent. */
+	pageRooms?: boolean;
 	/** What judging did with one turn: a map drawn or skipped, a grade stored, skipped or failed. */
 	logJudged?: (record: JudgeRecord) => void;
 	/** When set, every model call (tutor and judging) and every judging outcome is written here (trace-store.ts). */
@@ -84,8 +86,8 @@ export type EngineOptions = {
 export type JudgeRecord = { conversationId: string; submissionId: string; turn: number; judged: Judged | { error: true } };
 export type Engine = {
 	/** `shown`: the opening question on the learner's screen when they sent a conversation's first message. `shownReading`: the
-	 * title of the assigned reading above it, if the screen showed one. */
-	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string, shownReading?: string, page?: LearnerPage) => Promise<string>;
+	 * title of the assigned reading above it, if the screen showed one. `goalLine`: the line of `page` the goal in `text` rests on, as the browser gave it. */
+	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string, shownReading?: string, page?: LearnerPage, goalLine?: string) => Promise<string>;
 	snapshot: (conversationId: string) => Promise<Snapshot>;
 	/** Repeated snapshots of one conversation that read only new commits. Call
 	 * snapshot() one at a time, and close() when done. */
