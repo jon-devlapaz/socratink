@@ -4,7 +4,7 @@ import { curatedForMap } from '../learning/curated-maps.ts';
 import { curatedHomeId, curatedHomeTopic } from '../learning/placement-view.ts';
 import type { LabRecord, LabRoom } from '../learning/room-lab.ts';
 import { recordCheck, spacedClearMs, type SkillMap } from '../learning/skill-map.ts';
-import { sawHelp } from '../learning/seen-help.ts';
+import { onlyPointsToMap, sawHelp } from '../learning/seen-help.ts';
 import { doorTurnGap, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** A door can come from a library copy, a typed topic or a guest map kept after sign-in.
@@ -20,16 +20,23 @@ export async function doorMap(store: SkillMapStore, owner: string, room: LabRoom
 }
 
 /** A tutor reply is help, not an answer. Mark subsequent checks in this sitting, never the miss before it. */
-/** A message that only asks for the map. Its reply should only point to it, but may teach all the same (sawHelp). */
+/** A message that only asks for the map. Its reply should only point to it, but may teach all the same (taught). */
 const asksForMap = (text: string) => /^\W*(?:(?:open|show|see|go to|back to)\s+)?(?:(?:my|the|your)\s+)?map(?:\s+please)?\W*$/iu.test(text);
+
+/** A tutor reply to talk in a room. `known` is set for a room from the learner's own page: the words of the reply that they had already. */
+type RoomReply = { text: string; revealed: boolean; known?: readonly string[] };
+
+/** Whether the reply to a map request taught. In a room from the learner's page any words beyond where the map is count.
+ * In a library room only a marked or long reply does, so a short explanation there is not seen. */
+const taught = (reply: RoomReply) => sawHelp(reply) || (reply.known !== undefined && !onlyPointsToMap(reply.text, reply.known));
 
 /** The tutor's reply to a message in a finished room (step room-over) is help for that room's next checks, in a
  * chat or at the door: it is stored where the door tutor stores its own (`taughtAt`). Uncertain talk counts as
  * help; a bare request for the map does not, unless its reply taught. A second tab may write first, so the write is tried twice. */
-export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, reply: { text: string; revealed: boolean }, at: Date,
+export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, reply: RoomReply, at: Date,
 	/** The learner message this reply answered, when its own grade must not read the reply as earlier help. */
 	by?: string): Promise<void> {
-	if (asksForMap(asked) && !sawHelp(reply)) return;
+	if (asksForMap(asked) && !taught(reply)) return;
 	for (let attempt = 0; attempt < 2; attempt += 1) {
 		const { record, version } = await lab.read(owner, mapId, roomId);
 		const later = !record.taughtAt || Date.parse(record.taughtAt) < at.getTime();

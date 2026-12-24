@@ -3,6 +3,7 @@ import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
+import { laterHelpLine } from '../learning/learner-text.ts';
 import { goalMessage } from '../learning/page-room.ts';
 import { pageRoomOf, recordCheck, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
@@ -14,7 +15,7 @@ import { startCall, type CallScope } from './trace-calls.ts';
 import { noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
-import { roomOver, typedRoom, writtenDue } from '../learning/step.ts';
+import { roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
 import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -116,13 +117,20 @@ async function roomTalk(options: TalkOptions) {
 	// A visit to a page room that is not its later check is never graded, so every reply in it is talk.
 	if (!mapId || (!talk && !pageRoomOf(map, roomId))) return undefined;
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-	return { owner, mapId, roomId, asked: submission.text, reply: helpIn(reply) };
+	return { owner, mapId, roomId, asked: submission.text, reply: { ...helpIn(reply), known: knownWords(map, roomId, submission.step) } };
 }
 
 /** What a reply's help is read from, and whether the learner could read any of it. */
 function helpIn(reply: ProductMessage | undefined) {
 	const text = reply?.text ?? '';
 	return { text, revealed: revealed(reply), visible: Boolean(text.trim()) || revealed(reply) };
+}
+
+/** The words a reply in a room from the learner's page can hold without telling them anything: what code writes under it,
+ * their goal and the room's name. Undefined for any other room. */
+function knownWords(map: SkillMap | undefined, roomId: string, step: Step | undefined): string[] | undefined {
+	const page = pageRoomOf(map, roomId);
+	return page && [writtenEnding(step) ?? '', laterHelpLine, map!.goal, page.title];
 }
 
 /** In a conversation that opened on a room's later check, every reply the learner could read is help for that room's
@@ -142,7 +150,7 @@ async function laterCheckTalk(options: TalkOptions) {
 	const mapId = talkMap(map, home, due.roomId);
 	if (!mapId) return undefined;
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-	return { owner, mapId, roomId: due.roomId, asked: submission.text, reply: helpIn(reply) };
+	return { owner, mapId, roomId: due.roomId, asked: submission.text, reply: { ...helpIn(reply), known: knownWords(map, due.roomId, submission.step) } };
 }
 
 async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
