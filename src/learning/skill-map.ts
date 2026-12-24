@@ -1,5 +1,6 @@
 import { helpedFor } from './help.ts';
 import * as v from 'valibot';
+import { maxGoalLineLength } from '../config/chat-wire.ts';
 
 /** The typed skill map (#290 stage 1, slice 1). The tutor proposes a map and judges
  * answers; code here validates both and derives every level and room state from the
@@ -32,7 +33,18 @@ const DrawMapInputSchema = v.strictObject({
 
 type DrawMapInput = v.InferOutput<typeof DrawMapInputSchema>;
 type Room = DrawMapInput['rooms'][number];
-export type SkillMap = Omit<DrawMapInput, 'targetLevel'> & { version: number; targetLevel: 4 | 5 };
+/** The written question of a room drawn from the learner's own page, and the page line it is graded against.
+ * Set by code only (`drawPageRoom`); the line is the answer key, so it never goes to the browser. */
+type PageRoom = { roomId: string; question: string; line: string };
+export type SkillMap = Omit<DrawMapInput, 'targetLevel'> & { version: number; targetLevel: 4 | 5; pageRooms?: PageRoom[] };
+
+/** The line loses its double quotes and control characters, so page text can neither close the quotes the key is
+ * shown in nor start a new line in a prompt. */
+const PageRoomInputSchema = v.strictObject({
+	goal: text(200),
+	question: text(300),
+	line: v.pipe(v.string(), v.transform((line) => line.replaceAll('"', '\'').replace(/\p{Cc}/gu, '')), v.trim(), v.minLength(20), v.maxLength(maxGoalLineLength)),
+});
 
 /** Server-set fields (`turn`, `at`, `submissionId`, `callId`) are not part of the input, and the
  * strict object refuses them. */
@@ -137,6 +149,26 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
 	return { ok: true, value: { ...drawn, version: drawn.version + 1 } };
 }
 
+/** The one-room map of a goal the learner took from their own page. Built by code, never by the model drafter, so
+ * `drawMap` keeps its room count. The room has no goal flag: it clears by the ordinary room rule, not on a final check. */
+export function drawPageRoom(input: v.InferInput<typeof PageRoomInputSchema>): Result<SkillMap> {
+	const parsed = v.safeParse(PageRoomInputSchema, input);
+	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
+	const { goal, question, line } = parsed.output;
+	const room = v.safeParse(RoomSchema, { id: 'page-1', title: cut(goal, 60), canDo: cut(goal, 140) });
+	if (!room.success) return { ok: false, problems: room.issues.map(issueText) };
+	return { ok: true, value: { goal, rooms: [room.output], doors: [], version: 1, targetLevel: 4, pageRooms: [{ roomId: room.output.id, question, line }] } };
+}
+
+const cut = (words: string, limit: number) => words.length <= limit ? words : `${words.slice(0, limit - 1).trim()}…`;
+
+/** A map's page room, the first or the one named, with its title. Undefined on any other map, and when its room is not on the map. */
+export function pageRoomOf(map: SkillMap | undefined, id?: string): (PageRoom & { title: string }) | undefined {
+	const page = map?.pageRooms?.find((each) => id === undefined || each.roomId === id);
+	const room = page && map?.rooms.find((each) => each.id === page.roomId);
+	return page && room && { ...page, title: room.title };
+}
+
 /** Check the tutor's judgment against the map, then apply what code knows better than
  * the model: help on the room makes the answer aided, and a card or recent help is
  * never unprompted. */
@@ -155,7 +187,7 @@ export function recordCheck(input: unknown, context: {
 	if (context.helpRoomId !== undefined && !context.map.rooms.some((room) => room.id === context.helpRoomId)) {
 		problems.push(`helpRoomId "${context.helpRoomId}" is not a room on the map.`);
 	}
-	const goal = context.map.rooms.find((room) => room.goal)!.id;
+	const goal = context.map.rooms.find((room) => room.goal)?.id;
 	if (check.kind === 'final') {
 		if (check.roomId !== goal) problems.push(`A final check belongs to the goal room "${goal}".`);
 		if (!context.map.rooms.some((room) => room.id === check.covers)) problems.push('A final check names the room it covers.');
@@ -235,7 +267,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		const revealed = reveals.some((reveal) => reveal.roomId === room.id) || checks.some((check) => check.helpRoomId === room.id);
 		return [room.id, { level: 0, counted: [], finals: new Map(), confidentError: false, helped: revealed, otherHelp: revealed } as Progress];
 	}));
-	const goal = map.rooms.find((room) => room.goal)!.id;
+	const goal = map.rooms.find((room) => room.goal)?.id;
 	const cleared = (id: string): boolean => {
 		const room = progress.get(id)!;
 		return (open(id) || room.earnedClear === true) && isCleared(id === goal, room, map);
