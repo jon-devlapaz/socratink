@@ -73,7 +73,10 @@ type StartRoom = { id: string; title: string; canDo: string;
 	here?: true;
 	/** This room's own check, still to come (`next` only): Home says when it opens, so practice before it is not
 	 * mistaken for it (onboarding, 2026-12-18). */
-	checkAt?: string };
+	checkAt?: string;
+	/** The one written question of a room from the learner's own page (`next` only), set by the server once the learner
+	 * has a stored check there; Home shows it, as practice and the later check ask it. */
+	question?: string };
 
 /** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question.
  * `question` is the written question a curated room's check will open on (due-check.ts), set by the server; Home shows it instead. */

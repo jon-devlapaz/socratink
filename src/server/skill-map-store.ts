@@ -480,7 +480,10 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 			const question = laterQuestion(source, room.id, checks)?.prompt ?? pageRoomOf(map, room.id)?.question;
 			return question ? { ...room, question } : room;
 		});
+		// With no answer stored (`start`), the room may not take the question any more, so Home does not promise it.
+		const asked = listed.next && !listed.start && pageRoomOf(map, listed.next.id)?.question;
 		return { id, title: name?.title ?? curatedAtHome(id)?.topic ?? mapTitle(view), ...listed, due,
+			...(listed.next && asked && { next: { ...listed.next, question: asked } }),
 			lastActiveAt, ...(name?.archived && { archived: true as const }), ...(library && { library }) };
 	}));
 	return rows.filter((row) => row !== undefined)
