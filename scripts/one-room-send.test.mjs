@@ -377,7 +377,7 @@ describe('Practice now before the later check', () => {
 		assert.deepEqual(await opening(), shown, 'a reload shows the same opening');
 	}));
 
-	it('a hint first shows the same question again, and the next message answers it', () => practising(['Think about the salt.', 'Yes, that holds.'], async ({ engine, send, checks, last }) => {
+	it('a hint first shows the same question again, and the next message answers it', () => practising([{ calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.', 'Yes, that holds.'], async ({ engine, send, checks, last }) => {
 		await send('can I have a hint?', { chat, shown: question });
 		assert.equal(await last(), `Think about the salt.\n\n${question}`);
 		await send(explained, { chat });
