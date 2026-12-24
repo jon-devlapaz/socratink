@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -50,7 +51,7 @@ export function pageSnapshot(...turns) {
 /** A fake provider for a whole engine. A request is a judge call when it is one message that starts 'You plan' or 'You
  * grade', so grade calls and tutor calls never take each other's reply. `judge(prompt)` answers it; undefined fails it.
  * The tutor takes its replies from `script` in order, then asks one plain question. A reply is its words, `{ fails: true }`,
- * `{ holds: words }` (it shows the words, then waits to be stopped) or `{ calls: name, input }` (a tool call, after which the
+ * `{ holds: words }` (it shows the words, or each of a list in turn, then waits to be stopped) or `{ calls: name, input }` (a tool call, after which the
  * tutor is asked again). `settle` waits for every reply and grade begun so far. */
 export async function engineFixture({ script = [], judge = () => undefined }, run) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratink-page-room-engine-'));
@@ -69,7 +70,10 @@ export async function engineFixture({ script = [], judge = () => undefined }, ru
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const emit = (delta, finish_reason = null) =>
 			response.write(`data: ${JSON.stringify({ id: 'fake', model: 'fake', choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
-		if (reply.holds) { emit({ role: 'assistant', content: reply.holds }); return; }
+		if (reply.holds) {
+			for (const words of [reply.holds].flat()) { emit({ role: 'assistant', content: words }); await delay(300); }
+			return;
+		}
 		if (reply.calls) emit({ role: 'assistant', tool_calls: [{ index: 0, id: 'call-1', type: 'function', function: { name: reply.calls, arguments: JSON.stringify(reply.input) } }] });
 		else emit({ role: 'assistant', content: reply });
 		emit({}, reply.calls ? 'tool_calls' : 'stop');

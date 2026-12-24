@@ -277,6 +277,35 @@ describe('a reply still running in one chat', () => {
 		assert.equal((await record()).taughtAt, undefined);
 	}));
 
+	for (const room of rooms) it(`to a map request marks a later check answered in another chat once it has taught, in ${room.name}`, () => running(room, [{ holds: ['Sure! ', lesson] }, 'Yes.'], async ({ ask, noted, record, later, stop }) => {
+		const id = await ask('show my map');
+		const first = await noted();
+		assertHelped(await later());
+		assert.deepEqual(first.talk?.map((entry) => entry.by), [`${visit}/${id}`]);
+		await stop(id);
+		assert.deepEqual((await record()).talk?.filter((entry) => entry.by === `${visit}/${id}`), first.talk, 'its end moves nothing');
+	}));
+
+	it('to a map request is help from its first finished sentence that says more than where the map is, in a room from the learner\'s page', () => running(rooms[0], [{ holds: ['The room name at the top of the screen opens it. ', 'The salt pulls water in. And'] }, 'Yes.'], async ({ ask, noted, later, stop }) => {
+		const id = await ask('show my map');
+		await noted();
+		assertHelped(await later());
+		await stop(id);
+	}));
+
+	it('to a map request is not help for a question it has not finished, nor for the first sentence of the learner\'s own goal', async () => {
+		const statement = Array(3).fill('Water crosses the membrane toward the side that holds more salt, and that side is inside.').join(' ');
+		const goal = 'Salt pulls water in. Explain why a cell swells';
+		for (const [room, holds] of [[rooms[1], `${statement} Now what do you think would happen to the cell if the water outside held far more`],
+			[{ ...rooms[0], map: pageMap({ goal }) }, 'Your map is ready to open: Salt pulls water in. Explain why']]) {
+			await running(room, [{ holds }], async ({ ask, record }) => {
+				await ask('show my map');
+				await delay(400);
+				assert.equal((await record()).taughtAt, undefined, holds);
+			});
+		}
+	});
+
 	it('to a map request is not judged while it runs, so half of a line that points to the map is not help', () => running(rooms[0], [{ holds: 'The room name at the top of the scr' }], async ({ ask, record }) => {
 		await ask('show my map');
 		await delay(400);
