@@ -31,23 +31,30 @@ type RoomReply = { text: string; revealed: boolean; known?: readonly string[]; l
  * In a library room only a marked or long reply does, so a short explanation there is not seen. */
 const taught = (reply: RoomReply) => sawHelp(reply) || (reply.known !== undefined && !onlyPointsToMap(reply.text, reply.known));
 
+/** What a reply that still runs has said for certain: its finished sentences. Half a sentence may yet be a question or a
+ * line that points to the map. The learner's own words can stop halfway too, so each sentence of them is known by itself. */
+const finished = (reply: RoomReply): RoomReply => ({ ...reply, text: reply.text.replace(/[^.!?\n]*$/, ''),
+	known: reply.known?.flatMap((words) => [words, ...words.split(/[.!?\n]+/)]) });
+
 /** The tutor's reply to a message in a finished room (step room-over) is help for that room's next checks, in a
  * chat or at the door: it is stored where the door tutor stores its own (`taughtAt`). Uncertain talk counts as
- * help; a bare request for the map does not, unless its reply taught, which only the whole reply can say. A second tab may write first, so the write is tried twice. */
+ * help; a bare request for the map does not, unless its reply taught. A second tab may write first, so the write is tried twice.
+ * False only when a reply to a map request still runs and has not taught so far, so it is worth another look. */
 export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, reply: RoomReply, at: Date,
 	/** The learner message this reply answered, when its own grade must not read the reply as earlier help. */
-	by?: string): Promise<void> {
-	if (asksForMap(asked) && (reply.live || !taught(reply))) return;
+	by?: string): Promise<boolean> {
+	if (asksForMap(asked) && !taught(reply.live ? finished(reply) : reply)) return !reply.live;
 	for (let attempt = 0; attempt < 2; attempt += 1) {
 		const { record, version } = await lab.read(owner, mapId, roomId);
 		const later = !record.taughtAt || Date.parse(record.taughtAt) < at.getTime();
 		const noted = by === undefined || record.talk?.some((entry) => entry.by === by);
 		// One note for each message: a second pass for the same reply moves nothing.
-		if (by !== undefined && noted) return;
-		if (!later && noted) return;
+		if (by !== undefined && noted) return true;
+		if (!later && noted) return true;
 		const talk = noted ? record.talk : [...(record.talk ?? []).slice(1 - talkKept), { by: by!, at: at.toISOString(), ...(record.taughtAt ? { before: record.taughtAt } : {}) }];
-		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return;
+		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return true;
 	}
+	return true;
 }
 const talkKept = 8;
 

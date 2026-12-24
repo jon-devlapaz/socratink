@@ -86,12 +86,12 @@ function talkMap(map: SkillMap | undefined, home: string, roomId: string): strin
  * shows words, and again when it ends, before it waits on any grade (Astra's audit of PR 622, 2026-12-19: a hint in a typed topic's chat, then the same question in a fresh visit,
  * stored as the learner's own work). Each note names the message it answers, so it is written once, and a later answer
  * in the same chat, whose own transcript already shows that help, does not read it again (taughtElsewhere).
- * A catch-up pass comes later than the reply and writes nothing. */
-export async function noteRoomHelp(options: TalkOptions): Promise<void> {
-	if (!options.roomLab || options.catchUp) return;
+ * A catch-up pass comes later than the reply and writes nothing. False when a reply that still runs is worth another look (noteRoomTalk). */
+export async function noteRoomHelp(options: TalkOptions): Promise<boolean> {
+	if (!options.roomLab || options.catchUp) return true;
 	const talk = await laterCheckTalk(options) ?? await roomTalk(options);
 	const live = !options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.outcome;
-	if (talk?.reply.visible) await noteRoomTalk(options.roomLab, talk.owner, talk.mapId, talk.roomId, talk.asked, { ...talk.reply, live }, options.now ?? new Date(), `${options.conversationId}/${options.submissionId}`);
+	return !talk?.reply.visible || noteRoomTalk(options.roomLab, talk.owner, talk.mapId, talk.roomId, talk.asked, { ...talk.reply, live }, options.now ?? new Date(), `${options.conversationId}/${options.submissionId}`);
 }
 
 /** The room help a reply outside a later check gave, if its message answered no written question. */

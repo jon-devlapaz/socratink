@@ -112,21 +112,24 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			void cancellation.catch(() => {});
 		};
 		// A reply is help from its first words, not from its end: the learner can read it here and answer in another chat
-		// while it still runs. One look at a time, until it shows words. The note at its end tries again and writes only if this one did not.
-		let shown: Promise<void> | undefined;
+		// while it still runs. One look at a time, until it shows words, or for a map request until it has taught. The note at its
+		// end tries again and writes only if this one did not.
+		let settled = false;
 		let looking = false;
-		const noteFirstWords = () => {
+		const noteLiveHelp = () => {
 			const { skillMap: store, roomLab } = options;
-			if (!store || !roomLab || shown || looking || owner.interrupted) return;
+			if (!store || !roomLab || settled || looking || owner.interrupted) return;
 			looking = true;
-			void readSnapshot(owner.storage).then((turn) => {
+			void readSnapshot(owner.storage).then(async (turn) => {
 				const reply = turn.messages.findLast((message) => message.role === 'assistant' && message.submissionId === String(submissionId));
 				if (!reply || !learnerVisibleText(reply.text).trim()) return;
-				const noted = shown = noteRoomHelp({ store, roomLab, conversationId: id, snapshot: turn, submissionId: String(submissionId) }).catch(() => {});
+				const noted = noteRoomHelp({ store, roomLab, conversationId: id, snapshot: turn, submissionId: String(submissionId) })
+					.then((enough) => { settled = enough; }, () => { settled = true; });
 				bestEffort(() => options.keepAlive?.(noted));
+				await noted;
 			}).catch(() => {}).finally(() => { looking = false; });
 		};
-		const poll = setInterval(() => { checkCancellation(); noteFirstWords(); }, 100);
+		const poll = setInterval(() => { checkCancellation(); noteLiveHelp(); }, 100);
 		const timer = setTimeout(() => { owner.interrupted = true; void owner.stop().catch(() => {}); }, options.executionMs ?? 240_000);
 		const done = owner.done = (async () => {
 			try {
@@ -197,7 +200,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
 		// It reads only this conversation's own link and map, so it never waits on the learner lookup: a failed lookup must
 		// not lose help the learner saw, or their next answer in a fresh chat would count as their own (Astra re-audit of PR 627).
-		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).catch(() => {});
+		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).then(() => {}, () => {});
 		const earlier = snapshot.submissions[turn - 1];
 		const judging = !grades ? noted : noted.then(() => earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : undefined).then(() => one(submissionId, turn, false))
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });

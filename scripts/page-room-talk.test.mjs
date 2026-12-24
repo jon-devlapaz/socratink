@@ -306,7 +306,7 @@ describe('a reply still running in one chat', () => {
 		}
 	});
 
-	it('to a map request is not judged while it runs, so half of a line that points to the map is not help', () => running(rooms[0], [{ holds: 'The room name at the top of the scr' }], async ({ ask, record }) => {
+	it('to a map request is judged by its finished sentences while it runs, so half of a line that points to the map is not help', () => running(rooms[0], [{ holds: 'The room name at the top of the scr' }], async ({ ask, record }) => {
 		await ask('show my map');
 		await delay(400);
 		assert.equal((await record()).taughtAt, undefined);
