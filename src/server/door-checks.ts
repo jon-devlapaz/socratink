@@ -39,7 +39,7 @@ const finished = (reply: RoomReply): RoomReply => ({ ...reply, text: reply.text.
 /** The tutor's reply to a message in a finished room (step room-over) is help for that room's next checks, in a
  * chat or at the door: it is stored where the door tutor stores its own (`taughtAt`). Uncertain talk counts as
  * help; a bare request for the map does not, unless its reply taught. A second tab may write first, so the write is tried twice.
- * False only when a reply to a map request still runs and has not taught so far, so it is worth another look. */
+ * False when it is worth another look: a reply to a map request still runs and has not taught so far, or both writes lost. */
 export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, reply: RoomReply, at: Date,
 	/** The learner message this reply answered, when its own grade must not read the reply as earlier help. */
 	by?: string): Promise<boolean> {
@@ -54,7 +54,7 @@ export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, ow
 		const talk = noted ? record.talk : [...keptTalk(record.talk ?? [], at), { by: by!, at: at.toISOString(), ...(record.taughtAt ? { before: record.taughtAt } : {}) }];
 		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return true;
 	}
-	return true;
+	return false;
 }
 
 /** The earlier notes a room keeps beside a new one: each from the hours that help counts, since a dropped one hides which
@@ -67,14 +67,19 @@ const talkMost = 200;
 
 /** Whether the room had recent help before the reply to this message, in its records under each of the learner's ids. A
  * reply noted for the message says what came before it in each record that holds the note; in another record, any help up
- * to that reply counts and later help does not. With no such note, each record's help time is read as it stands. */
+ * to that reply counts and later help does not. A note that lost its first write is stored later in one record than in
+ * another, so the earliest one says when the reply came. With no such note, each record's help time is read as it stands. */
 export function taughtBeforeTalk(records: LabRecord[], by: string, at: string): boolean {
-	const noteIn = (record: LabRecord) => record.talk?.find((entry) => entry.by === by);
-	const own = records.map(noteIn).find((entry) => entry !== undefined);
+	const isOwn = (entry: { by: string }) => entry.by === by;
+	const [own] = records.flatMap((record) => record.talk?.find(isOwn) ?? []).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 	if (!own) return records.some((record) => taughtRecently(record, at));
-	return records.some((record) => (noteIn(record) ? [noteIn(record)!.before]
-		: [record.taughtAt, ...(record.talk ?? []).flatMap((entry) => [entry.at, entry.before])])
-		.some((taughtAt) => taughtRecently({ ...record, taughtAt }, own.at)));
+	return records.some((record) => {
+		const talk = record.talk ?? [];
+		const index = talk.findIndex(isOwn);
+		const times = index < 0 ? [record.taughtAt] : [talk[index]!.before];
+		return [...times, ...talk.slice(0, index < 0 ? undefined : index).flatMap((entry) => [entry.at, entry.before])]
+			.some((taughtAt) => taughtRecently({ ...record, taughtAt }, own.at));
+	});
 }
 
 /** Whether the room had recent help from outside this conversation. Help noted from this conversation's own replies
