@@ -203,7 +203,7 @@ body.graph-page {
 	}
 }
 
-/* The path runs up to 48rem: a narrower graph has no room to keep its lines off its names. */
+/* off-scale: the path runs up to 48rem, because a narrower graph has no room to keep its lines off its names. */
 @media (max-width: 47.99rem) {
 	.graph-wide {
 		display: none;
@@ -229,10 +229,12 @@ body.graph-page {
 	}
 
 	.graph-words {
+		/* off-scale: 24px is the drawn node, so the words start under the name. */
 		margin: calc(-1 * var(--space-1)) 0 var(--space-4) calc(24px + var(--space-4));
 	}
 }
 
+/* off-scale: the graph starts where the path ends. */
 @media (min-width: 48rem) {
 	.graph-narrow {
 		display: none;
