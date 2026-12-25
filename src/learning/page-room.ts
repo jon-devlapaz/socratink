@@ -65,19 +65,23 @@ export function beforeExplain(state: StepState): boolean {
 
 const pressed = (input: StepInput) => Boolean(input.cardHelp || input.seeIt || input.tryOnceMore);
 
+/** The learner was asked for a guess, and the teaching owed after it has not come yet. */
+function teachingOwed(state: StepState): boolean {
+	const moves = state.submissions.flatMap(({ step, outcome }) => step?.kind === 'room-guess' && outcome === 'completed' ? [step.move] : []);
+	return beforeExplain(state) && moves.includes('ask') && !moves.includes('teach');
+}
+
 /** The teaching a learner is owed once they were asked for a guess: it comes once, on their next message that is not a card
  * press, a hint request, a steering key or a question of their own. Code does not judge whether the message holds a guess. */
-function owesTeaching(state: StepState, input: StepInput): boolean {
-	if (!beforeExplain(state)) return false;
-	const moves = state.submissions.flatMap(({ step, outcome }) => step?.kind === 'room-guess' && outcome === 'completed' ? [step.move] : []);
-	return moves.includes('ask') && !moves.includes('teach') && !asksHelp(input)
+function teachesNow(state: StepState, input: StepInput): boolean {
+	return teachingOwed(state) && !asksHelp(input)
 		&& (asksToBeTold(input.text) || !asksOwnQuestion(input.text) && !input.text.startsWith(questionnaireAnswerPrefix));
 }
 
 /** What a learner who does not know gets before the explain question: once in a chat they are asked for a one-line guess, then
  * taught. One who asks to be told, gives up or is stuck is taught at once by the tutor's standing rules. */
 export function guessStep(state: StepState, input: StepInput): GuessStep | undefined {
-	if (owesTeaching(state, input)) return { kind: 'room-guess', move: 'teach' };
+	if (teachesNow(state, input)) return { kind: 'room-guess', move: 'teach' };
 	const plain = !pressed(input) && noFooting(input.text) && !asksToBeTold(input.text) && !givesUp.test(input.text);
 	return plain && beforeExplain(state) && !asksExplain(state, input)
 		&& !state.submissions.some(({ step, outcome }) => step?.kind === 'room-guess' && outcome === 'completed') ? { kind: 'room-guess', move: 'ask' } : undefined;
@@ -86,9 +90,9 @@ export function guessStep(state: StepState, input: StepInput): GuessStep | undef
 /** Whether the reply to this message ends on the goal's explain question: once, on the first attempt after the goal and one
  * more attempt. An empty-handed message is taught first: it neither brings the question nor counts, until `maxHeld` of them
  * in a row. A card press chooses how the last reply goes on, so it neither brings the question nor counts either way.
- * Teaching owed after a guess was asked for comes before the question, once. */
+ * Teaching owed after a guess was asked for comes before the question, once: until it came, no message brings the question. */
 export function asksExplain(state: StepState, input: StepInput): boolean {
-	if (pressed(input) || !beforeExplain(state) || owesTeaching(state, input)) return false;
+	if (pressed(input) || !beforeExplain(state) || teachingOwed(state)) return false;
 	const completed = state.submissions.filter(({ outcome }) => outcome === 'completed');
 	let attempts = 0;
 	let held = 0;

@@ -510,7 +510,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 	// "Answers with help do not count" is the rule under every list; the help line says it where it matters.
 	const clearLine = toClear && toClearLine(toClear);
 	// Day one in a page room: the help line says what comes next, as the rail does, so the list keeps the rule.
-	const dayOne = room.fromPage && marks.length === 1 && !room.helpWasReading && checkIsTomorrow(room, Date.now());
+	const dayOne = room.fromPage && room.helped && marks.length === 1 && !room.helpWasReading && checkIsTomorrow(room, Date.now());
 	return (
 		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}
 			data-goal={room.goal || undefined}>

@@ -142,7 +142,8 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						alreadyRetried,
 					});
 					if (question) return { continue: presentQuestionRetryBodies[question] };
-					const reveal = markRevealRetryReason({
+					// The step that asks for a guess tells the tutor to mark nothing, so its reply is not sent back for a mark.
+					const reveal = step?.kind === 'room-guess' && step.move === 'ask' ? undefined : markRevealRetryReason({
 						revealed: revealed(entries), learnerText: learnerText(entries), assistantText: messageText(answer), alreadyRetried,
 						cardHelp: inputData(entries[0])?.cardHelp?.kind,
 					});
