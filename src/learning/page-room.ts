@@ -30,7 +30,8 @@ export function keptGoalLine({ pageText, goalLine, text, last, begun }: { pageTe
 	return lost && last.text !== undefined && squeezed(last.text) === squeezed(text) ? last.goalLine : undefined;
 }
 
-/** After this many empty-handed messages in a row the next reply brings the explain question, so every learner reaches a room. */
+/** After this many empty-handed messages in a row the next reply brings the explain question, and after this many messages with
+ * the teaching owed the next reply teaches, so every learner reaches a room. */
 const maxHeld = 3;
 
 /** The whole message says that the learner does not know: "I don't know", "still no idea", or "nothing" and "not much" said
@@ -72,9 +73,14 @@ function teachingOwed(state: StepState): boolean {
 }
 
 /** The teaching a learner is owed once they were asked for a guess: it comes once, on their next message that is not a card
- * press, a hint request, a steering key or a question of their own. Code does not judge whether the message holds a guess. */
+ * press, a hint request, a steering key or a question of their own. Code does not judge whether the message holds a guess.
+ * Once `maxHeld` messages that are not card presses went by without it, it comes on the next such message, whatever that says. */
 function teachesNow(state: StepState, input: StepInput): boolean {
-	return teachingOwed(state) && !asksHelp(input)
+	if (pressed(input) || !teachingOwed(state)) return false;
+	const completed = state.submissions.filter(({ outcome }) => outcome === 'completed');
+	const askedAt = completed.findIndex(({ step }) => step?.kind === 'room-guess' && step.move === 'ask');
+	const waited = completed.filter((sent, at) => at > askedAt && !cardPress(state, sent, completed[at - 1])).length;
+	return waited >= maxHeld || !asksHelp(input)
 		&& (asksToBeTold(input.text) || !asksOwnQuestion(input.text) && !input.text.startsWith(questionnaireAnswerPrefix));
 }
 

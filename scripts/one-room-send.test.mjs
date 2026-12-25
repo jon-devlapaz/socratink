@@ -4,7 +4,7 @@ import { describe, it, mock } from 'node:test';
 import { Hono } from 'hono';
 import { maxGoalLineLength } from '../src/config/chat-wire.ts';
 import { helpedFor } from '../src/learning/help.ts';
-import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
+import { explainQuestion, learnerVisibleText, roomDoneLine } from '../src/learning/learner-text.ts';
 import { markRevealRetryBodies } from '../src/learning/mark-reveal.ts';
 import { lineOnPage } from '../src/learning/page-goals.ts';
 import * as pageRoom from '../src/learning/page-room.ts';
@@ -400,8 +400,8 @@ describe('the sitting that follows', () => {
 	});
 
 	// Failure case: the tutor breaks the note that asks for a guess, and the learner reads raw JSON or an unmarked answer.
-	for (const [name, words, reason] of [['is only the mark as JSON text', '{"kind":"hint","target":"Why the cell swells"}', 'asText'],
-		['gives the answer', 'The answer is that water moves toward the salt.', 'unmarked']]) {
+	for (const [name, words, reason, shown] of [['is only the mark as JSON text', '{"kind":"hint","target":"Why the cell swells"}', 'asText', 'Think about the salt.'],
+		['gives the answer', 'The answer is that water moves toward the salt.', 'unmarked', 'The answer is that water moves toward the salt.']]) {
 		it(`a reply to the ask for a guess that ${name} is sent back for its mark`, () => sitting({ script: ['What do you think happens first?', words,
 			{ calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.'] }, async ({ send, submissions, reply, requests }) => {
 			await send(pageGoal, { page, line: pageLine });
@@ -409,7 +409,7 @@ describe('the sitting that follows', () => {
 			const kept = await reply(await send('idk'));
 			assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'ask' });
 			assert.equal(JSON.parse(requests[sentBefore + 1] ?? '{"messages":[{}]}').messages.at(-1).content, markRevealRetryBodies[reason]);
-			assert.equal(kept.text.includes('{'), false, 'no JSON is shown');
+			assert.equal(learnerVisibleText(kept.text).trim(), shown);
 			assert.ok(kept.data?.reveal?.length || kept.data?.questionnaire?.[0].kind === 'reveal-consent', 'the help is marked');
 		}));
 	}
