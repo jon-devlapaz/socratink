@@ -130,7 +130,7 @@ const denial = /^["'(]*(?:false|not true|wrong|in fact|actually|(?:that|this) is
 const minPick = 40;
 const maxPickSentences = 3;
 
-type PickDrop = 'none' | 'off_page' | 'length' | 'not_sentences' | 'gives_key' | 'refuted' | 'threw';
+export type PickDrop = 'none' | 'off_page' | 'length' | 'not_sentences' | 'gives_key' | 'refuted' | 'threw';
 
 /** The first quote in the reply. A reply that says none anywhere has none. */
 function quoteIn(reply: string): string | undefined {

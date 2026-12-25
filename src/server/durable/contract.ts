@@ -2,6 +2,7 @@ import type { ModelApi, ReasoningEffort } from '../../config/chat-model.ts';
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { LearnerPage } from '../../config/chat-wire.ts';
+import type { PickDrop } from '../../learning/page-goals.ts';
 import type { SentPage } from './learner-page.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import type { Judged } from '../skill-map-judge.ts';
@@ -21,8 +22,10 @@ export type InputData = { requestId: string; selection?: ModelSelection; revealC
 	use?: string;
 	/** A page from Home's tray leads this message (learner-page.ts). */
 	page?: SentPage;
-	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage). It is the answer key, so it never goes to the browser. */
-	goalLine?: string };
+	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage). It is the answer key, so it is never sent back to the browser. */
+	goalLine?: string;
+	/** The engine looked for that line itself, for a goal the learner typed (goal-pick.ts), whether or not it found one. */
+	pick?: true };
 
 /** Older entries stored only the card to show again. That link cannot identify a button press. */
 export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom'>): string | undefined {
@@ -69,6 +72,8 @@ export type EngineOptions = {
 	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden' | 'question_round_hidden' | 'due_lookup_failed', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
+	/** How long a first message waits for its goal's page line (goal-pick.ts). 5 seconds when absent. */
+	pickMs?: number;
 	/** When set, each completed learner turn is judged into this store (#290 slice 2). Off when absent. */
 	skillMap?: SkillMapStore;
 	/** Every id of a conversation's learner now; each send and each grade reads the map under these, resolved once (learner-ids.ts). */
@@ -79,11 +84,15 @@ export type EngineOptions = {
 	curatedMaps?: boolean;
 	/** A goal read from the learner's own page keeps its page line and becomes a one-room map (page-room.ts). Needs `curatedMaps`. Off when absent. */
 	pageRooms?: boolean;
+	/** How each look for a typed goal's page line ended. */
+	logPick?: (record: PickRecord) => void;
 	/** What judging did with one turn: a map drawn or skipped, a grade stored, skipped or failed. */
 	logJudged?: (record: JudgeRecord) => void;
 	/** When set, every model call (tutor and judging) and every judging outcome is written here (trace-store.ts). */
 	trace?: TraceStore;
 };
+/** Never learner text, the page or the line. */
+export type PickRecord = { conversationId: string; submissionId: string; outcome: 'kept' | PickDrop | 'timeout'; latencyMs: number; pageLength: number };
 /** Outcomes only: never learner text, map content or the grade itself. `turn` is the submission's place. */
 export type JudgeRecord = { conversationId: string; submissionId: string; turn: number; judged: Judged | { error: true } };
 export type Engine = {
