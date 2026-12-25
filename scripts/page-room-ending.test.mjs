@@ -127,6 +127,13 @@ async function drag(page, by) {
 	await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: (view.top + view.bottom) / 2, yDistance: -by, gestureSourceType: 'touch', preventFling: true });
 	await page.waitForTimeout(200);
 }
+/** Waits for the scroll to end: a wheel eases in over a few hundred ms. */
+async function still(page) {
+	for (let last, now = await measure(page); last !== now.scrolled; now = await measure(page)) {
+		last = now.scrolled;
+		await page.waitForTimeout(150);
+	}
+}
 async function wheel(page, by) {
 	const { view } = await measure(page);
 	await page.mouse.move(195, (view.top + view.bottom) / 2);
@@ -149,6 +156,7 @@ for (const [name, reply, move] of [
 		await page.waitForTimeout(200);
 		const landed = await measure(page);
 		await move(page);
+		await still(page);
 		const before = await measure(page);
 		assert.ok(Math.abs(before.scrolled - landed.scrolled) > 5, `the learner moved from ${landed.scrolled} to ${before.scrolled}`);
 		grade();
@@ -201,6 +209,7 @@ for (const [name, move] of [
 		const { page, stream, finish } = await liveReply(t);
 		const landed = await measure(page);
 		await move(page);
+		await still(page);
 		const before = await measure(page);
 		assert.ok(before.scrolled - landed.scrolled > 5, `the learner moved from ${landed.scrolled} to ${before.scrolled}`);
 		await stream(`${feedback}\n\n${more}\n\nThat was the`);
