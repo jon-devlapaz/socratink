@@ -1,7 +1,7 @@
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
 import { lineOnPage } from './page-goals.ts';
 import { asksForAnswer } from './mark-reveal.ts';
-import { asksOwnQuestion, isNonAnswer, saysDontKnow } from './skill-map-grader.ts';
+import { asksOwnQuestion, isNonAnswer, normalized, saysDontKnow } from './skill-map-grader.ts';
 import { asksHelp, noAttempt, showsConsentCard, type GuessStep, type StepInput, type StepState } from './step.ts';
 
 type Sent = StepState['submissions'][number];
@@ -63,9 +63,29 @@ export function beforeExplain(state: StepState): boolean {
 	return goalMessage(state) !== undefined && !state.submissions.some(({ step, outcome }) => step?.kind === 'room-ask' && outcome === 'completed');
 }
 
-/** The learner wrote a try of their own: three words or more, and not a question, a picked choice or an empty-handed message. */
+const lostPhrase = new RegExp(String.raw`\b(?:(?:dont|do not|cant|cannot) (?:(?:really|even|quite) )?(?:know|get|understand|remember|think of|(?:have|got) (?:a |any )?(?:guess|idea|clue))`
+	+ String.raw`|no (?:idea|clue|guess|way)|not (?:a clue|sure)|(?:have|got) nothing|(?:im|i am) (?:lost|stuck)|give up|idk|dunno|tell me|this is (?:(?:so|too|really) )?(?:hard|confusing|difficult))`
+	+ String.raw`(?: (?:(?:any of )?(?:it|this|that)|anything|what (?:it|this|that) (?:is|means)))?\b`, 'gu');
+/** Words that say nothing about the subject beside a `lostPhrase`. */
+const smallWords = new Set(['i', 'you', 'have', 'really', 'honestly', 'still', 'just', 'man', 'dude', 'bro', 'lol', 'haha', 'sorry', 'no', 'ok', 'okay', 'well', 'um', 'hmm', 'uh',
+	'and', 'but', 'so', 'at', 'all', 'tbh', 'please', 'first', 'yet', 'here', 'one', 'now']);
+/** A question typed with no question mark: "what does solute mean", "what is a solute". A guess can open on "how" or "when"
+ * ("when salt is outside the water leaves"), and on "what is", so only these openings count. */
+const bareQuestion = /^(?:(?:wait|sorry|um|hmm|ok|okay|so|but) )*(?:(?:what|why|how|who|where|which) (?:do|does|did|are you|am i|should|can)\b|(?:whats|what is|what are) (?:(?:a|an|the) )?\S+$)/u;
+
+/** The learner was asked for a guess and wrote none: the whole message says in other words that they do not know, hands the
+ * question back, or asks one with no question mark. One word about the subject beside it makes it a guess. */
+function wroteNoGuess(text: string): boolean {
+	if (isNonAnswer(text) || asksToBeTold(text)) return false;
+	const words = normalized(text);
+	const rest = words.replace(lostPhrase, ' ');
+	return rest !== words && rest.split(' ').every((word) => !word || smallWords.has(word)) || !text.trim().endsWith('?') && bareQuestion.test(words) && asksOwnQuestion(`${text}?`);
+}
+
+/** The learner wrote a try of their own: three words or more, and not a question, a picked choice, an empty-handed message
+ * or one that says in other words that they have no guess. */
 function wroteGuess(input: StepInput): boolean {
-	return !emptyHanded(input) && !asksOwnQuestion(input.text) && !input.text.startsWith(questionnaireAnswerPrefix) && input.text.trim().split(/\s+/u).length >= 3;
+	return !emptyHanded(input) && !wroteNoGuess(input.text) && !asksOwnQuestion(input.text) && !input.text.startsWith(questionnaireAnswerPrefix) && input.text.trim().split(/\s+/u).length >= 3;
 }
 
 const pressed = (input: StepInput) => Boolean(input.cardHelp || input.seeIt || input.tryOnceMore);
@@ -78,7 +98,7 @@ function owedTeaching(state: StepState, input: StepInput): GuessStep | undefined
 	const asked = completed.findIndex(({ step }) => step?.kind === 'room-guess');
 	if (asked < 0 || completed.slice(asked + 1).some(({ step, text }) => step?.kind === 'room-guess' || asksToBeTold(text ?? ''))) return undefined;
 	const wrote = wroteGuess(input);
-	return wrote || noFooting(input.text) ? { kind: 'room-guess', move: 'teach', wrote } : undefined;
+	return wrote || noFooting(input.text) || wroteNoGuess(input.text) ? { kind: 'room-guess', move: 'teach', wrote } : undefined;
 }
 
 /** What a learner who does not know gets before the explain question: once in a chat they are asked for a one-line guess, then

@@ -236,7 +236,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 
 	it('a guess that holds such words is still a written guess', async () => {
 		for (const text of ['this is hard but the salt pulls water in', 'i dont get it but maybe salt pulls water', 'the water cant get out', 'no way the water moves', 'no it does not',
-			'when salt is outside the water leaves', 'what is outside pulls the water in', 'the cells dont have water', 'it is stuck inside']) {
+			'when salt is outside the water leaves', 'what is outside pulls the water in', 'why does it leave, because salt pulls it', 'the cells dont have water', 'it is stuck inside']) {
 			assert.deepEqual(await stepUnder([goalSent(), guessAsked()], text), taught(true), text);
 		}
 	});

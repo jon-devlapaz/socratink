@@ -102,7 +102,7 @@ export function offQuestion(answer: string): boolean {
 	return rest.length <= 20 && rest.every((word) => (arguesGrade ? offQuestionWords : topicWords).has(word));
 }
 
-function normalized(text: string): string {
+export function normalized(text: string): string {
 	return text.toLowerCase().replace(/[’']/gu, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/gu, ' ');
 }
 
