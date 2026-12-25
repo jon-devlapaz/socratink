@@ -123,9 +123,13 @@ test('the ending of any other room lands on the learner\'s answer, as it always 
 /** A finger on the transcript: down the page for a positive `by`. */
 async function drag(page, by) {
 	const cdp = await page.context().newCDPSession(page);
-	const { view } = await measure(page);
-	await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: (view.top + view.bottom) / 2, yDistance: -by, gestureSourceType: 'touch', preventFling: true });
-	await page.waitForTimeout(200);
+	const { view, scrolled } = await measure(page);
+	// A busy machine can drop a made-up gesture, so the finger tries again until the page has moved.
+	for (let tries = 0; tries < 5; tries++) {
+		await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: (view.top + view.bottom) / 2, yDistance: -by, gestureSourceType: 'touch', preventFling: true });
+		await page.waitForTimeout(200);
+		if ((await measure(page)).scrolled !== scrolled) return;
+	}
 }
 /** Waits for the scroll to end: a wheel eases in over a few hundred ms. */
 async function still(page) {
