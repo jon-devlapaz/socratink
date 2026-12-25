@@ -3,11 +3,12 @@ import type { AssistantMessage, Context } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
-import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
+import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { laterHelpLine } from '../learning/learner-text.ts';
 import { goalMessage } from '../learning/page-room.ts';
 import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
+import { asksForAnswer } from '../learning/mark-reveal.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
@@ -36,6 +37,7 @@ import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
  *   begun from a curated map grades even its first message, against the opening code showed.
  * - A chat that works toward a goal from the learner's own page (page-room.ts) draws no map here and grades one answer,
  *   the one to the explain question code showed. It counts as helped: the replies before it talked the goal through.
+ *   Giving that question up (gaveUp) is stored wrong when the grader skips it, so its check from memory still comes.
  * Learner text goes only to the conversation's own model. */
 
 /** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
@@ -357,7 +359,15 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		options.why?.({ 'socratink.grade.problems': graded.problems });
 		return { grade: 'failed', problems: graded.problems };
 	}
-	if ('skipped' in graded) return { grade: 'skipped' };
+	if ('skipped' in graded) {
+		if (!sitting || !written || submission.step?.kind !== 'room-next' || !gaveUp(submission.text, submission.step.noAttempt)) return { grade: 'skipped' };
+		const given = recordCheck({ roomId: written.roomId, kind: 'explain', unprompted: false, aided: true, result: 'wrong', response: 'free', dontKnow: true },
+			{ map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo), submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), seenHelp: true });
+		if (!given.ok) return { grade: 'failed', problems: given.problems };
+		await store.recordCheck(conversationId, given.value);
+		options.why?.({ 'socratink.grade.gave_up': true });
+		return { grade: 'recorded' };
+	}
 	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
 	// A written question of a curated room: the stored answer says which one it was, so practice can ask a missed one again.
 	// A typed topic's chat opened on its map's first written question (curated-start.ts): the next message answers it.
@@ -373,6 +383,20 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// this one was open or its grade was on its way, this answer is practice and the store keeps nothing.
 	if (!kept && check.later !== undefined) return { grade: 'skipped' };
 	return { grade: 'recorded' };
+}
+
+/** Words that mark a try, or a request that is no give-up: "maybe salt", "tell me if I'm right", "don't tell me yet". */
+const stillTrying = /\b(?:because|maybe|perhaps|probably|i (?:think|guess|believe) (?!i\b)|(?:tell|show|give) me (?:if|whether)\b|(?:don['’]?t|do not) (?:tell|show|give) me\b)/iu;
+
+/** The whole message asks to be told and nothing else: "tell me", "just tell me please", "pls just tell me what it is". */
+const bareRequest = /^\W*(?:(?:ok|okay|pls|please|just|can you|could you)\s+)*(?:tell|show|give) me(?:\s+(?:please|pls|already|now|it|the answer|what it is))*\W*$/iu;
+
+/** The learner gave the written question up, in words code can read: "just tell me", "I give up", "not sure". Asked only
+ * about a message the grader skipped. In doubt it is an attempt: code never records "did not know" for one. */
+function gaveUp(text: string, noAttempt = false): boolean {
+	if (saysDontKnow(text)) return true;
+	if (text.startsWith(questionnaireAnswerPrefix) || stillTrying.test(text)) return false;
+	return asksForAnswer(text) || (text.trim().split(/\s+/u).length <= 8 && (noAttempt || bareRequest.test(text)));
 }
 
 /** How long an answer's grade waits for the grade of the answer before it, when that grade decides its help. */

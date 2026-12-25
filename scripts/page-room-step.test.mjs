@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { steeringMessages } from '../src/config/chat-message.ts';
 import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
 import { earlierQuestion, keepsRevealBack, nextStep, openFixedQuestion, stepNote, typedRoom, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
@@ -87,6 +88,71 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		await other.saveMap(chat, otherMap);
 		assert.equal(await roomNextStep(other, chat, ready, plain), undefined);
 		assert.deepEqual(await stored(other), otherMap);
+	});
+
+	// Failure case: a learner who says they do not know, or asks for a hint, is tested on the next line in place of taught.
+	const askedUnder = async (submissions, text, data) => {
+		const store = storeOf();
+		const step = await roomNextStep(store, chat, talk(submissions, data), { text });
+		assert.deepEqual(await stored(store), step && pageMap(), 'the room is written with the question, never before');
+		return step;
+	};
+	const press = 'Questionnaire answers:\n- Which side is saltier?: ';
+	const presses = [sent('u', { text: `${press}I don't know`, cardHelp: { kind: 'unknown' } }), sent('h', { text: `${press}Hint`, cardHelp: { kind: 'hint' } }),
+		sent('t', { text: `${press}Try once more`, tryOnceMore: true })];
+	const idk = (...ids) => ids.map((id) => sent(id, { text: 'idk' }));
+
+	it('empty-handed messages do not bring the written question', async () => {
+		for (const text of ['idk', 'idk man', 'not sure', 'dunno', 'I give up', 'no idea what this means', 'ok', '?', 'what do you mean', 'what\'s the answer?',
+			'just tell me', steeringMessages['smaller-step']]) assert.equal(await askedUnder([goalSent(), sent('a')], text), undefined, text);
+	});
+
+	it('an empty-handed message does not count as a reply', async () => {
+		assert.equal(await askedUnder([goalSent(), ...idk('i')], plain.text), undefined);
+		assert.deepEqual(await askedUnder([goalSent(), ...idk('i'), sent('a')], plain.text), roomAsk);
+	});
+
+	it('a hint request before the ask gets no written question, and does not count', async () => {
+		const hint = 'Can I get a hint?';
+		assert.equal(await askedUnder([goalSent(), sent('a')], hint), undefined);
+		assert.equal(await askedUnder([goalSent(), sent('h', { text: hint })], plain.text), undefined);
+		assert.deepEqual(await askedUnder([goalSent(), sent('a'), sent('h', { text: hint })], plain.text), roomAsk);
+	});
+
+	it('card presses do not count', async () => {
+		assert.equal(await askedUnder([goalSent(), ...presses], plain.text), undefined);
+		assert.deepEqual(await askedUnder([goalSent(), ...presses, sent('a')], plain.text), roomAsk);
+	});
+
+	it('a long hedged attempt still counts', async () => {
+		const hedged = 'idk exactly. something about fewer workers so they had more say and could ask for better pay at last';
+		assert.deepEqual(await askedUnder([goalSent(), sent('a', { text: hedged })], plain.text), roomAsk);
+		assert.deepEqual(await askedUnder([goalSent(), sent('a')], hedged), roomAsk);
+	});
+
+	it('after three empty-handed messages in a row the next reply brings the question', async () => {
+		const three = idk('i1', 'i2', 'i3');
+		for (const before of [[], [sent('a')]]) {
+			assert.equal(await askedUnder([goalSent(), ...before, ...idk('i1', 'i2')], 'idk'), undefined, 'the third is still taught');
+			for (const text of ['idk', 'Can I get a hint?', plain.text]) assert.deepEqual(await askedUnder([goalSent(), ...before, ...three], text), roomAsk, text);
+		}
+		for (const outcome of ['failed', 'aborted']) {
+			assert.equal(await askedUnder([goalSent(), ...idk('i1', 'i2'), sent('x', { text: 'idk', outcome })], 'idk'), undefined, outcome);
+			assert.deepEqual(await askedUnder([goalSent(), ...three, sent('x', { text: 'idk', step: roomAsk, outcome })], 'idk'), roomAsk, `asked again: ${outcome}`);
+		}
+	});
+
+	it('an attempt restarts the run of empty-handed messages, and a card press neither adds to it nor breaks it', async () => {
+		const restarted = [goalSent(), ...idk('i1', 'i2'), sent('a'), ...idk('i3', 'i4')];
+		assert.equal(await askedUnder(restarted, 'idk'), undefined);
+		assert.deepEqual(await askedUnder([...restarted, ...idk('i5')], 'idk'), roomAsk);
+		const pressed = [goalSent(), ...idk('i1'), ...presses, ...idk('i2')];
+		assert.equal(await askedUnder(pressed, 'idk'), undefined);
+		assert.deepEqual(await askedUnder([...pressed, ...idk('i3')], 'idk'), roomAsk);
+		const ready = talk([goalSent(), ...idk('i1', 'i2', 'i3')]);
+		for (const now of [{ cardHelp: { kind: 'unknown' } }, { seeIt: true }, { tryOnceMore: true }]) {
+			assert.equal(await roomNextStep(storeOf(), chat, ready, { ...plain, ...now }), undefined, JSON.stringify(now));
+		}
 	});
 
 	it('no ask when another map was saved for the chat just before this one', async () => {

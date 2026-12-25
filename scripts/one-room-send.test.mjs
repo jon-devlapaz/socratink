@@ -7,8 +7,10 @@ import { helpedFor } from '../src/learning/help.ts';
 import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
 import { lineOnPage } from '../src/learning/page-goals.ts';
 import * as pageRoom from '../src/learning/page-room.ts';
+import { drawMap } from '../src/learning/skill-map.ts';
 import { footLine, markOf } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
+import { formatQuestionnaireAnswers } from '../src/questionnaire.ts';
 import { mountBrowserBridge } from '../src/server/durable/browser-bridge.ts';
 import { openEngine, OpeningChangedError } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
@@ -272,6 +274,83 @@ describe('the sitting that follows', () => {
 		await send(second);
 		const [row, ...more] = await store.listMaps([owner]);
 		assert.deepEqual([row.title, row.rooms, row.start?.id, row.due, more.length], [pageGoal, 1, 'page-1', [], 0]);
+	}));
+
+	const kinds = (sent) => sent.map(({ step }) => step?.kind);
+
+	it('a learner who does not know yet is taught first: no question, no room and nothing on Home until they have tried twice', () => sitting({},
+		async ({ send, submissions, reply, map, store, prompts }) => {
+			await send(pageGoal, { page, line: pageLine });
+			for (const text of ['idk', 'not sure', first]) {
+				assert.equal((await reply(await send(text))).text.includes(question), false, text);
+				assert.equal(await map(), undefined, text);
+				assert.deepEqual(await store.listMaps([owner]), [], text);
+			}
+			const ask = await send(second);
+			assert.ok((await reply(ask)).text.endsWith(question));
+			assert.deepEqual(kinds(await submissions()), [undefined, undefined, undefined, undefined, 'room-ask']);
+			assert.deepEqual(await map(), pageMap());
+			assert.deepEqual((await store.listMaps([owner])).map((row) => row.title), [pageGoal]);
+			assert.deepEqual(prompts, [], 'nothing is graded or drawn');
+		}));
+
+	it('a learner who never tries still reaches the question, the room and Home, after three taught replies', () => sitting({}, async ({ send, submissions, reply, map, store }) => {
+		await send(pageGoal, { page, line: pageLine });
+		for (const text of ['idk', 'Can I get a hint?', 'not sure']) await send(text);
+		assert.equal(await map(), undefined);
+		const ask = await send('idk man');
+		assert.ok((await reply(ask)).text.endsWith(question));
+		assert.deepEqual(kinds(await submissions()), [undefined, undefined, undefined, undefined, 'room-ask']);
+		assert.deepEqual((await store.listMaps([owner])).map((row) => row.title), [pageGoal]);
+	}));
+
+	it('a hint before the question gets a hint, and the later answer counts as helped', () => sitting({ script: ['What do you think happens first?', 'What makes you say that?',
+		{ calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.', 'Close.', 'Yes, that is it.'] },
+	async ({ send, submissions, reply, map, checks }) => {
+		await send(pageGoal, { page, line: pageLine });
+		await send(first);
+		assert.equal((await reply(await send('Can I get a hint?'))).text, 'Think about the salt.');
+		assert.equal(await map(), undefined);
+		assert.equal((await reply(await send(second))).text, `Close.\n\n${question}`);
+		const answer = await send(explained);
+		assert.deepEqual(kinds(await submissions()), [undefined, undefined, undefined, 'room-ask', 'room-next']);
+		assert.deepEqual((await checks()).map((check) => [check.submissionId, check.seenHelp, helpedFor('mark', check)]), [[answer, true, true]]);
+	}));
+
+	it('a press of See it is no reply of the learner\'s own', () => sitting({ script: ['What do you think happens first?',
+		{ calls: 'mark_reveal', input: { kind: 'worked_example', target: 'Why the cell swells' } }, 'Take a raisin in water.', 'A raisin in water swells.'] },
+	async ({ send, submissions, reply, map }) => {
+		await send(pageGoal, { page, line: pageLine });
+		const [card] = (await reply(await send('not sure'))).data.questionnaire;
+		assert.equal(card.kind, 'reveal-consent');
+		await send(formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['see-it'] }]));
+		await send(first);
+		assert.deepEqual(kinds(await submissions()), [undefined, undefined, undefined, undefined]);
+		assert.equal(await map(), undefined);
+		assert.ok((await reply(await send(second))).text.endsWith(question));
+	}));
+
+	const taught = [{ calls: 'mark_reveal', input: { kind: 'partial', target: 'Why the cell swells' } }, 'Water moves toward the salt.'];
+
+	it('no re-check takes the place of teaching before the question', () => sitting({ script: [...taught] }, async ({ send, submissions, reply }) => {
+		assert.equal((await reply(await send(pageGoal, { page, line: pageLine }))).data.reveal[0].kind, 'partial');
+		for (const text of ['idk', first, 'Can I get a hint?', 'not sure']) await send(text);
+		assert.deepEqual(kinds(await submissions()), [undefined, undefined, undefined, undefined, undefined]);
+	}));
+
+	it('a visit to another room keeps its re-checks, whatever line its first message carried', () => sitting({ script: [...taught] }, async ({ engine, store, send }) => {
+		const home = `${owner}:home`;
+		const visit = `${owner}:visit`;
+		const { placements: _placements, ...rooms } = JSON.parse(drafted);
+		const drawn = drawMap(rooms);
+		assert.ok(drawn.ok);
+		await store.saveMap(home, drawn.value);
+		assert.deepEqual(await openVisit(store, visit, home, 'membranes'), { linked: true, mode: 'study' });
+		await send(pageGoal, { page, line: pageLine, chat: visit });
+		for (const text of [first, second, 'It swells.']) await send(text, { chat: visit });
+		const sent = (await engine.snapshot(visit)).submissions;
+		assert.equal(sent[0].goalLine, pageLine);
+		assert.deepEqual(kinds(sent), [undefined, undefined, undefined, 'recheck']);
 	}));
 
 	it('a goal that names a library topic, sent with its page and line', () => sitting({}, async ({ send, submissions, map }) => {
