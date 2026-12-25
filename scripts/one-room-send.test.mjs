@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { Hono } from 'hono';
 import { maxGoalLineLength } from '../src/config/chat-wire.ts';
 import { helpedFor } from '../src/learning/help.ts';
 import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
 import { lineOnPage } from '../src/learning/page-goals.ts';
 import * as pageRoom from '../src/learning/page-room.ts';
-import { footLine } from '../src/learning/skill-map-view.ts';
+import { footLine, markOf } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
 import { mountBrowserBridge } from '../src/server/durable/browser-bridge.ts';
 import { openEngine, OpeningChangedError } from '../src/server/durable/engine.ts';
+import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { conversationOpening } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
@@ -38,7 +39,7 @@ const judge = (prompt) => prompt.startsWith('You plan') ? drafted : right;
 
 /** An engine as the app opens it, with page rooms on. `send` waits for the reply and its grade, and gives the message's id. */
 function sitting({ script = [], judge: judges = judge, ...more }, run) {
-	return engineFixture({ script, judge: judges }, async ({ options, prompts, settle }) => {
+	return engineFixture({ script, judge: judges }, async ({ options, prompts, requests, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, ...more });
 		const submit = (text, { page, line, shown, chat = id } = {}) => engine.submit(chat, text, undefined, undefined, undefined, shown, undefined, page, line);
@@ -53,7 +54,7 @@ function sitting({ script = [], judge: judges = judge, ...more }, run) {
 		const reply = async (submission) => (await engine.snapshot(id)).messages.find((message) => message.role === 'assistant' && message.submissionId === submission);
 		const submissions = async () => (await engine.snapshot(id)).submissions;
 		const map = () => store.latestMap(id, [owner]);
-		try { await run({ engine, store, prompts, settle, send, stopped, reply, submissions, map, checks: () => store.mapChecks(id, [owner]) }); }
+		try { await run({ engine, store, prompts, requests, settle, send, stopped, reply, submissions, map, checks: () => store.mapChecks(id, [owner]) }); }
 		finally { await engine.close(); await store.close(); }
 	});
 }
@@ -343,6 +344,71 @@ describe('a visit opened from Home before the explain answer and left open until
 		const answer = await send(explained, { chat, shown: now.question });
 		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step.kind), ['due-check']);
 		assert.deepEqual((await checks()).slice(1).map((check) => [check.submissionId, check.later, check.result]), [[`${chat}/${answer}`, 0, 'correct']]);
+	}));
+});
+
+describe('Practice now before the later check', () => {
+	const chat = `${owner}:practice`;
+	/** The explain question was answered `ago` hours ago, and the learner opens the room to practise. */
+	const practising = (script, run, { ago = 1, ...more } = {}) => sitting({ script, ...more }, async (tools) => {
+		const { engine, store } = tools;
+		const before = new Date(Date.now() - ago * 3_600_000);
+		await store.saveMap(id, pageMap(), before);
+		await store.recordCheck(id, { roomId: 'page-1', kind: 'explain', unprompted: false, aided: false, seenHelp: true, result: 'correct', response: 'free',
+			submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: before.toISOString() });
+		assert.deepEqual(await openVisit(store, chat, id, 'page-1'), { linked: true, mode: 'practice' });
+		const opening = () => conversationOpening(store, chat, { snapshot: engine.snapshot });
+		const last = async () => (await engine.snapshot(chat)).messages.findLast((message) => message.role === 'assistant').text;
+		await run({ ...tools, opening, last });
+	});
+
+	it('the first message answers the stored question against the page line, and stores no check', () => practising(['Yes, that holds.', 'Salt pulls water.'], async ({ engine, send, checks, prompts, requests, opening, last }) => {
+		const shown = await opening();
+		assert.equal(shown?.question, question);
+		assert.equal(JSON.stringify(shown).includes(sentinel), false);
+		await assert.rejects(send(explained, { chat, shown: explainQuestion(otherGoal) }), OpeningChangedError);
+		assert.deepEqual((await engine.snapshot(chat)).submissions, []);
+		await send(explained, { chat, shown: shown.question });
+		assert.equal(await last(), `Yes, that holds.\n\n${roomDoneLine}`);
+		await send('Why does salt do that?', { chat });
+		assert.deepEqual(requests.map((body) => body.includes(sentinel)), [true, false], 'the tutor holds the key for the answer alone');
+		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step?.kind), ['room-start', 'room-over']);
+		assert.deepEqual(prompts, [], 'nothing is graded');
+		assert.equal((await checks()).length, 1);
+		assert.deepEqual(await opening(), shown, 'a reload shows the same opening');
+	}));
+
+	// Failure case: a learner practises, answers the later check alone a day after, and it is stored "with help". With no room
+	// help store the engine keeps no notes, so no practice marks a check there, as in a library room (practice-visit.test.mjs).
+	for (const [name, lab, soon] of [['with the room help store', true, 'helped'], ['without it', false, 'own']]) {
+		it(`the later check 25 hours after practice is their own, and 2 hours after it is ${soon}, ${name}`, async () => {
+			for (const [ago, hours, mark] of [[1, 25, 'own'], [23, 2, soon]]) {
+				const roomLab = lab ? createSqliteRoomLabStore(':memory:') : undefined;
+				mock.timers.enable({ apis: ['Date'], now: Date.now() });
+				try {
+					await practising(['Yes, that holds.', 'Yes.'], async ({ store, send, checks }) => {
+						await send(explained, { chat, shown: question });
+						mock.timers.setTime(Date.now() + hours * 3_600_000);
+						const later = `${owner}:later`;
+						assert.deepEqual(await openVisit(store, later, id, 'page-1'), { linked: true, mode: 'due' });
+						await send(explained, { chat: later, shown: question });
+						const stored = (await checks()).slice(1);
+						assert.deepEqual(stored.map((check) => [check.later, check.result, markOf(check, false)]), [[0, 'correct', mark]]);
+					}, { roomLab, ago });
+				} finally { mock.timers.reset(); await roomLab?.close(); }
+			}
+		});
+	}
+
+	it('a hint first shows the same question again, and the next message answers it', () => practising([{ calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.', 'Yes, that holds.'], async ({ engine, send, checks, requests, last }) => {
+		await send('can I have a hint?', { chat, shown: question });
+		assert.equal(await last(), `Think about the salt.\n\n${question}`);
+		await send(explained, { chat });
+		assert.equal(await last(), `Yes, that holds.\n\n${roomDoneLine}`);
+		assert.deepEqual(requests.map((body) => body.includes(sentinel)), [true, true, true], 'the tutor alone holds the key, for the hint, its card and the answer');
+		assert.equal(JSON.stringify((await engine.snapshot(chat)).messages).includes(sentinel), false);
+		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step?.kind), ['room-help', 'room-next']);
+		assert.equal((await checks()).length, 1);
 	}));
 });
 

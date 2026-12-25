@@ -5,7 +5,7 @@ import { drawMap } from '../src/learning/skill-map.ts';
 import { checkQuestion, mapView, markOf } from '../src/learning/skill-map-view.ts';
 import { writtenEnding } from '../src/learning/step.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
-import { conversationOpening, dueAnswerOrHelp, roomNextStep, shownQuestion } from '../src/server/room-start.ts';
+import { conversationOpening, dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
@@ -68,6 +68,50 @@ describe('the later check of a room from the learner\'s page', () => {
 		assert.equal(holdsKey(step), true);
 		assert.equal(holdsKey(rows), false);
 		assert.equal(holdsKey(opening), false);
+	});
+
+	it('Home\'s card asks the stored question before the check opens, and again after it, never the key', async () => {
+		const store = await answered();
+		const row = async (now) => {
+			const rows = await store.listMaps([owner], now.getTime());
+			assert.equal(holdsKey(rows), false);
+			assert.deepEqual([rows.length, rows[0].due, rows[0].start], [1, [], undefined]);
+			return rows[0];
+		};
+		const early = await row(at(5));
+		assert.deepEqual(early.next, { id: 'page-1', title: pageGoal, canDo: pageGoal, here: true, checkAt: at(24).toISOString(), question });
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit);
+		assert.deepEqual(await judge(store, fakeModel(), visit, pageSnapshot(answerTurn(step)), '1'), { grade: 'recorded' });
+		const again = await row(at(26));
+		assert.equal(again.next.question, question);
+		assert.ok(Date.parse(again.next.checkAt) > at(26).getTime(), 'another check is to come');
+	});
+
+	it('a page room with no stored check lists no question, for its owner or for a guest who signed in', async () => {
+		for (const id of [home, 'guest-page:one']) {
+			const store = createSqliteSkillMapStore(':memory:');
+			await store.saveMap(id, pageMap(), at(0));
+			const [row] = await store.listMaps([owner, 'guest-page'], at(5).getTime());
+			assert.deepEqual([row.start, row.next], Array(2).fill({ id: 'page-1', title: pageGoal, canDo: pageGoal }));
+			assert.equal(holdsKey(row), false);
+		}
+	});
+
+	it('practice before the check rehearses the question the check asks, and keeps it after a reload', async () => {
+		const store = await answered();
+		const practice = `${owner}:practice`;
+		assert.deepEqual(await openVisit(store, practice, home, 'page-1', at(5)), { linked: true, mode: 'practice' });
+		const opening = await conversationOpening(store, practice, { now: () => at(5) });
+		assert.deepEqual(opening, { roomTitle: pageGoal, canDo: pageGoal, move: 'ask', question, page: true, mode: 'practice' });
+		assert.equal(opening.question, (await visitStep(store, `${owner}:later`)).question);
+		// Once a message is sent the stored step says what opened the visit, after the check time too.
+		for (const text of [answer, 'can I have a hint?']) {
+			const step = await roomOpeningStep(store, practice, { text });
+			const reloaded = await conversationOpening(store, practice, { now: () => nextDay, snapshot: async () => pageSnapshot({ text, step, reply: 'Yes.' }) });
+			assert.deepEqual(reloaded, opening, text);
+			assert.equal(holdsKey(reloaded), false);
+		}
 	});
 
 	it('the later answer is graded against the line and ends the check', async () => {
@@ -173,6 +217,8 @@ describe('a room of a drafted map', () => {
 			{ kind: 'due-check', roomId: 'membranes', title: 'Membranes', canDo, question: checkQuestion(canDo) });
 		const [row] = await store.listMaps([owner], nextDay.getTime());
 		assert.deepEqual(row.due.map((room) => [room.id, room.question]), [['membranes', undefined]]);
+		const [early] = await store.listMaps([owner], at(5).getTime());
+		assert.deepEqual([early.next.id, early.next.checkAt, 'question' in early.next], ['membranes', at(24).toISOString(), false]);
 		assert.ok(mapView(map, await store.mapChecks(home, [owner])).rooms.find((room) => room.id === 'membranes').nextCheckAt);
 	});
 });

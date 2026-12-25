@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { explainQuestion } from '../src/learning/learner-text.ts';
+import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
 import { earlierQuestion, keepsRevealBack, nextStep, openFixedQuestion, stepNote, typedRoom, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
-import { roomNextStep } from '../src/server/room-start.ts';
+import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { openVisit } from '../src/server/visit-mode.ts';
 import { pageGoal, pageLine, pageMap, sentinel } from './page-room-fixture.mjs';
 
 // Failure case: a goal read from the learner's page never becomes a question they answer from memory, or it becomes one
@@ -151,6 +152,63 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		for (const words of [ask.question, 'Ask no question yourself', 'Never mention this note']) assert.ok(note.includes(words), words);
 		assert.ok(!note.includes(sentinel), 'the tutor is not given the key before the learner answers');
 		assert.equal(stepNote({ kind: 'room-next', roomTitle: pageGoal, open: ask }).split(`"${pageLine}"`).length, 2);
+	});
+});
+
+// Failure case: a learner comes back to practise a room from their own page before its check, and the room opens on no
+// question, forgets it after a hint, or walks on past the only one it has.
+describe('a practice visit to a room from the learner\'s page', () => {
+	const home = `${owner}:home`;
+	const visit = `${owner}:practice`;
+	const hint = { text: 'can I have a hint?' };
+	const start = { kind: 'room-start', roomTitle: pageGoal, canDo: pageGoal, move: 'ask', practice: true, question: ask.question, keyIdeas: [pageLine], placed: [] };
+	const help = { kind: 'room-help', roomTitle: pageGoal, open: ask };
+	const answer = { kind: 'room-next', roomTitle: pageGoal, open: ask };
+	/** A room answered an hour ago, so its check is still ahead, and a visit to it in `mode`. */
+	async function visited(mode = 'practice') {
+		const store = storeOf();
+		const before = new Date(Date.now() - 3_600_000);
+		await store.saveMap(home, pageMap(), before);
+		await store.recordCheck(home, { roomId: 'page-1', kind: 'explain', unprompted: false, aided: false, seenHelp: true, result: 'correct', response: 'free',
+			submissionId: '4', callId: 'grade-4', turn: 3, at: before.toISOString() });
+		if (mode === 'practice') assert.deepEqual(await openVisit(store, visit, home, 'page-1'), { linked: true, mode });
+		else assert.equal(await store.linkMap(visit, home, 'page-1', before, mode), true);
+		return store;
+	}
+
+	it('opens on the stored question, with the page line as its key and nothing after it', async () => {
+		const store = await visited();
+		assert.deepEqual(await roomOpeningStep(store, visit, plain), start);
+		assert.equal(writtenEnding(start), roomDoneLine);
+	});
+
+	it('a hint first leaves the question open, and the next message answers it', async () => {
+		const store = await visited();
+		const first = await roomOpeningStep(store, visit, hint);
+		assert.deepEqual(first, { ...help, start });
+		assert.equal(writtenEnding(first), ask.question);
+		for (const outcome of ['completed', 'failed', 'aborted']) {
+			const state = talk([sent('h', { step: first, outcome })]);
+			assert.deepEqual(await roomNextStep(store, visit, state, plain), answer, outcome);
+			assert.deepEqual(await roomNextStep(store, visit, state, hint), help, outcome);
+			assert.deepEqual(await roomNextStep(store, visit, state, { text: 'I don\'t know' }), { ...answer, noAttempt: true }, outcome);
+		}
+	});
+
+	it('a failed or stopped first reply leaves the question open', async () => {
+		const store = await visited();
+		for (const outcome of ['failed', 'aborted']) assert.deepEqual(await roomNextStep(store, visit, talk([sent('a', { step: start, outcome })]), plain), answer, outcome);
+	});
+
+	it('one completed answer ends it', async () => {
+		const store = await visited();
+		const over = { kind: 'room-over', roomTitle: pageGoal };
+		assert.deepEqual(await roomNextStep(store, visit, talk([sent('a', { step: start })]), plain), over);
+		assert.deepEqual(await roomNextStep(store, visit, talk([sent('h', { step: { ...help, start } }), sent('a', { step: answer })]), plain), over);
+	});
+
+	it('a study visit still opens on nothing', async () => {
+		assert.equal(await roomOpeningStep(await visited('study'), visit, plain), undefined);
 	});
 });
 

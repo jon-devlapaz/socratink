@@ -16,8 +16,14 @@ import { ToolList } from './tool-card.tsx';
 import type { DisplayedToolCall } from './tool-state.ts';
 
 /** The room the learner is in, and when its own check from memory opens: a room's ending says it under the map key
- * (onboarding, 2026-12-18). `guest` adds a quiet way to keep the map, which lives only in this browser session. */
-export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string } | undefined>(undefined);
+ * (onboarding, 2026-12-18). `guest` adds a quiet way to keep the map, which lives only in this browser session.
+ * `own`: the conversation has no room mark, and this is the one room of the map it drew (endingCheck). */
+export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string; own?: true } | undefined>(undefined);
+
+/** This conversation's map is one room from the learner's own page (loneRoom). Its ending shows "Open your map" without a
+ * scroll on a phone: the key comes before the guest line, and `data-ending` tells the scroll to land on it.
+ * `data-page-room` marks its reply on the way, so the scroll leaves a learner who moved where they are. */
+export const PageRoom = createContext(false);
 
 type HistoryStepProps = {
 	step: readonly DisplayedTurn[];
@@ -93,11 +99,12 @@ type ActiveTurnProps = {
 export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, room, practice, inkFrom, inkDrawn }: ActiveTurnProps) {
 	const openMap = useContext(OpenSkillMap);
 	const roomCheck = useContext(RoomCheck);
+	const pageRoom = useContext(PageRoom);
 	// A live reply lands before its answer is graded, so the map still holds the time the answer before it set. Keep the
 	// line back until the room's latest answer changes; never show a time the answer just moved (audit thread, 2026-12-18).
 	const [triedWhenLanded] = useState(() => dealt ? roomCheck?.lastTried ?? '' : undefined);
 	const graded = practice || triedWhenLanded === undefined || (roomCheck?.lastTried ?? '') !== triedWhenLanded;
-	const checkAt = roomDone && roomCheck && roomCheck.title === room && graded && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
+	const checkAt = roomDone && roomCheck && (roomCheck.title === room || (room === undefined && roomCheck.own)) && graded && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
 	const asked = !interactive && questionnaire ? questionnaire.items.map(question => question.prompt).join('\n\n') : '';
@@ -106,9 +113,12 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 	// The speaker is plain from the layout: the question has its own type and rules, and the learner's words sit
 	// on the right. The name stays for screen readers, as in Earlier steps. "You asked for a hint" names who acted.
 	const action = isHelpAction(item);
+	const guestLine = checkAt?.guest && <p className="turn-room-guest">
+		<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> You may lose it when this browser session ends.</p>;
 	return <div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}${dealt ? ' dealt' : ''}`}
 		aria-live={announce ? 'polite' : undefined}
-		data-model-route={role === 'Assistant' ? modelRoute : undefined}>
+		data-model-route={role === 'Assistant' ? modelRoute : undefined}
+		data-ending={roomDone && pageRoom ? true : undefined}>
 		{!reveal && !action && <span className="sr-only">{displayLabel(role)}</span>}
 		{role === 'Assistant'
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
@@ -119,10 +129,10 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
 		{practice && role === 'Assistant' && text.trim() && <p className="turn-practice">Practice. Answers here don’t count.</p>}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
-		{checkAt?.guest && <p className="turn-room-guest">
-			<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> You may lose it when this browser session ends.</p>}
+		{!pageRoom && guestLine}
 		{roomDone && typeof openMap === 'function' && <p className="turn-map-link">
 			<Button type="button" variant="link" className="turn-map-open" id="room-done-map" onClick={openMap}>Open your map</Button></p>}
+		{pageRoom && guestLine}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>;
@@ -147,6 +157,7 @@ type PendingTurnProps = {
 };
 
 export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTurnProps) {
+	const pageRoom = useContext(PageRoom);
 	const [delayed, setDelayed] = useState(false);
 	const waitingForText = !view.markdown && !cancelDisabled;
 	useEffect(() => {
@@ -165,7 +176,7 @@ export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTu
 		</svg>
 	</Button>;
 	const sendSlot = typeof document === 'undefined' ? null : document.querySelector('#chat .composer-send');
-	return <div className="turn pending" role="status" aria-live="polite" aria-label="Waiting for Socratink">
+	return <div className="turn pending" role="status" aria-live="polite" aria-label="Waiting for Socratink" data-page-room={pageRoom ? true : undefined}>
 		{!view.markdown && <p className="thinking-label"><span className="thinking-dots" aria-hidden="true">•••</span>Thinking</p>}
 		{sendSlot ? createPortal(stop, sendSlot) : stop}
 		<p className="pending-latency" hidden={!delayed || !waitingForText}>Taking longer than usual.</p>

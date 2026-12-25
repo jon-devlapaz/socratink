@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { MapRail } from '../src/ui/map-rail.tsx';
+import { pageGoal, pageMap } from './page-room-fixture.mjs';
 
 const drawn = drawMap({
 	goal: 'Explain why tides happen',
@@ -126,4 +127,27 @@ test('returning to an unchanged map replaces old phone news with newly due check
 	checkCue(document, '1 room ready to check');
 	update('Last answer: on your own');
 	assert.equal(document.querySelector('.map-strip-news').textContent, 'on your own');
+});
+
+// Failure case: a room from the learner's own page was announced as "Your map is ready", and the rail said its name twice.
+const lone = mapView(pageMap(), [], 'page-1');
+
+test('a one-room map is named, not announced', () => {
+	const doc = render({ map: lone, ready: true });
+	assert.equal(doc.querySelector('.map-strip-ready, .map-rail-ready, .map-rail-title'), null);
+	assert.equal(doc.querySelector('.map-strip-room')?.textContent, pageGoal);
+	assert.equal(doc.querySelector('.map-rail').textContent, pageGoal, 'the rail says the name once');
+	for (const button of doc.querySelectorAll('button')) {
+		assert.equal(button.getAttribute('aria-label'), `Open your full map. You are in ${pageGoal}.`);
+	}
+});
+
+test('a one-room map\'s news sits beside its name', () => {
+	const doc = render({ map: lone, ready: true, news: { roomId: 'page-1', text: 'Last answer: with help' } });
+	assert.equal(doc.querySelector('.map-strip-text').textContent, `${pageGoal}with help`);
+	assert.equal(doc.querySelector('.map-rail').textContent, `${pageGoal}Last answer: with help`);
+});
+
+test('a one-room map still says when its check is ready', () => {
+	checkCue(render({ map: { ...lone, rooms: [{ ...lone.rooms[0], nextCheckAt: past }] }, ready: true }), '1 room ready to check');
 });

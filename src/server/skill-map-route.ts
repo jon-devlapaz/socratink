@@ -6,6 +6,8 @@ import { conversationBelongsToUser, userIdFromConversationId } from '../config/s
 import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
 import { doorOpen, labRoom } from '../learning/room-lab.ts';
 import { mapNameLimit, mapView } from '../learning/skill-map-view.ts';
+import { pageRoomOf } from '../learning/skill-map.ts';
+import { openFixedQuestion } from '../learning/step.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
 import type { Engine } from './durable/contract.ts';
@@ -139,6 +141,11 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		if (!map?.rooms.some((room) => room.id === roomId)) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
+		// A page room's question is asked in the map's own chat, which has no link. While it still waits there, that chat is the
+		// room, even when an empty visit was opened since. `home` is this learner's, guest ids included (checked above).
+		const page = pageRoomOf(map, roomId);
+		if (body?.resume === true && chat && page && home !== id && await visitModeNow(store, owner, home, roomId, chat.now?.()) === 'study'
+			&& openFixedQuestion(await chat.snapshot(home))?.question === page.question) return c.json({ resume: home, opening: true });
 		const open = body?.resume === true && chat ? await openRoomConversation(store, chat.snapshot, owner, home, roomId, chat.now) : undefined;
 		// Go back only to a visit of the kind a new one would be. A first sitting left open stores its answers, so
 		// "Practice now" before the room's check starts a practice visit of its own (practice never moves the check).

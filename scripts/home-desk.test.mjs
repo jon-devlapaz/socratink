@@ -96,3 +96,29 @@ test('a room whose check is still to come: the card says when it opens, and the 
 	assert.equal(unchecked.querySelector('.home-desk-open'), null, 'with no check, a guest\'s one key is the room');
 	assert.match(unchecked.querySelector('.home-desk-action').textContent, /Continue/, 'unfinished work still continues');
 });
+
+test('the not-due card shows the room\'s written question when the listing has one', () => {
+	const checkAt = new Date(2026, 11, 14, 20).toISOString();
+	const question = 'Write it from memory, in your own words: Explain why a cell swells in fresh water.';
+	const next = { id: 'page-1', title: 'Explain why a cell swells', canDo: 'Explain why a cell swells in fresh water', here: true, checkAt, question };
+	const document = render([map('Osmosis', { next, nextCheckAt: checkAt })]);
+	assert.deepEqual(texts(document, '.home-desk-question'), [question]);
+	assert.equal(document.querySelector('h1').textContent, 'Practice before your check');
+	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
+});
+
+// Dogfood, 2026-12-24: Home warned under its own main key that practice could spoil a check a day away. Practice is help
+// for 12 hours in every room, so a one-room map says what any map says.
+test('a one-room map and a map of more rooms warn under Practice now only when the check is close', () => {
+	const line = 'Practice won\'t move your check or change your progress.';
+	const warned = `${line} Practicing now can make that check count as with help.`;
+	const hint = (rooms, hours) => {
+		const checkAt = new Date(now + hours * 3_600_000).toISOString();
+		const next = { id: 'a', title: 'Why a cell swells', canDo: 'Explain why a cell swells', here: true, checkAt };
+		return texts(render([map('Osmosis', { rooms, next, nextCheckAt: checkAt })]), '.home-desk-hint');
+	};
+	for (const rooms of [1, 4]) {
+		assert.deepEqual(hint(rooms, 26), [line], `${rooms} rooms`);
+		assert.deepEqual(hint(rooms, 5), [warned], `${rooms} rooms`);
+	}
+});

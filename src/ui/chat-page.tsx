@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { feedbackToken } from '../config/feedback-client.ts';
 import { OpenSkillMap } from './chat-markdown.tsx';
-import { RoomCheck } from './turn-view.tsx';
+import { PageRoom, RoomCheck } from './turn-view.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
 import { Discovery } from './discovery.tsx';
 import { HomeDesk, type DeskRoom } from './home-desk.tsx';
@@ -18,7 +18,7 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { dueRooms, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -184,8 +184,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		setLayer(page);
 	};
 	// The room the learner is in and when its own check opens, for the line under a room's ending (onboarding, 2026-12-18).
-	const hereRoom = railMap?.view.rooms.find((room) => room.here && room.title && room.nextCheckAt);
-	const roomCheck = hereRoom && session ? { title: hereRoom.title!, at: hereRoom.nextCheckAt!, guest: session.user.kind !== 'registered', lastTried: hereRoom.lastTried } : undefined;
+	const ending = session && endingCheck(railMap?.view, session.conversationId);
+	const roomCheck = ending && { ...ending, guest: session.user.kind !== 'registered' };
 	const openMap = () => {
 		setListedMap(undefined);
 		setMapSeen(true);
@@ -216,6 +216,14 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const { stillWanted } = useStillWanted(page);
 	// Browser Back closes the open sheet or dialog instead of leaving Socratink.
 	useBackSteps(layer ? 1 : 0, closeDialog);
+	/** Back to a room's open conversation. On a one-room map (a goal from the learner's page) the one already on screen
+	 * only needs the page over it closed: a switch would reload it and reset the learner's other tabs. */
+	const goBackTo = (conversationId: string, roomsOnMap: number) => {
+		if (!session) return false;
+		if (roomsOnMap !== 1 || conversationId !== session.conversationId) return session.switchConversation(conversationId);
+		closeDialog();
+		return true;
+	};
 	/** Starts a new conversation on a room of the open map, with the learner's opener in the composer. A map with
 	 * no answers yet opens on the room itself instead, as "Start with" does on Home, so nothing waits in the
 	 * learner's name (the shelf's "Start with" did this before the map page took it over, 2026-12-11). */
@@ -226,7 +234,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		// A due room is a check from memory: always a new conversation. Any other room goes back to the one left open in it.
 		const started = await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id, undefined, !dueRooms(view, now).includes(room)).catch(() => undefined);
 		if (!started || !wanted()) return false;
-		if (started.resume) return session.switchConversation(started.resume);
+		if (started.resume) return goBackTo(started.resume, view.rooms.length);
 		seedRoomPractice(next, view, room, now, started.opening);
 		return session.switchConversation(next);
 	};
@@ -246,7 +254,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		const next = namespacedConversationId(session.user.userId, randomId());
 		const started = await linkSkillMap(next, listing.id, listing.next.id, undefined, true).catch(() => undefined);
 		if (!started || !wanted()) return false;
-		if (started.resume) return session.switchConversation(started.resume);
+		if (started.resume) return goBackTo(started.resume, listing.rooms);
 		seedNextRoom(next, listing, listing.next, started.opening);
 		return session.switchConversation(next);
 	};
@@ -352,7 +360,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 							variant="ghost"
 							className="menu-trigger"
 							id="menu-trigger"
-							aria-label={newMap ? 'Open menu. Your map is ready.' : 'Open menu'}
+							aria-label={newMap && !(railMap && loneRoom(railMap.view)) ? 'Open menu. Your map is ready.' : 'Open menu'}
 							data-new-map={newMap || undefined}
 							onClick={openMenu}
 						>
@@ -383,12 +391,14 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
 					<RoomCheck.Provider value={roomCheck}>
+					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
 							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							desk={deskMaps.length > 0 ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
+					</PageRoom.Provider>
 					</RoomCheck.Provider>
 				</OpenSkillMap.Provider>
 			</div>

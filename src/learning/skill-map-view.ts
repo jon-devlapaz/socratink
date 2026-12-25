@@ -73,7 +73,10 @@ type StartRoom = { id: string; title: string; canDo: string;
 	here?: true;
 	/** This room's own check, still to come (`next` only): Home says when it opens, so practice before it is not
 	 * mistaken for it (onboarding, 2026-12-18). */
-	checkAt?: string };
+	checkAt?: string;
+	/** The one written question of a room from the learner's own page (`next` only), set by the server once the learner
+	 * has a stored check there; Home shows it, as practice and the later check ask it. */
+	question?: string };
 
 /** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question.
  * `question` is the written question a curated room's check will open on (due-check.ts), set by the server; Home shows it instead. */
@@ -202,14 +205,30 @@ export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean)
 }
 
 /** The page title: the map's name on the shelf when the route set one, else the goal room's short name, not the
- * drafted goal sentence, which can run to 200 characters and filled a phone screen in the first dogfood run. */
+ * drafted goal sentence, which can run to 200 characters and filled a phone screen in the first dogfood run. A one-room
+ * map has no goal room, so its room names it. */
 export function mapTitle(view: MapView): string {
-	return view.title ?? view.rooms.find((room) => room.goal)?.title ?? view.goal;
+	return view.title ?? view.rooms.find((room) => room.goal)?.title ?? loneRoom(view)?.title ?? view.goal;
 }
 
 /** Rooms whose next check has come, so the learner tries them before rereading anything. */
 export function dueRooms(view: MapView, now: number): MapView['rooms'] {
 	return view.rooms.filter((room) => room.title && room.nextCheckAt && Date.parse(room.nextCheckAt) <= now);
+}
+
+/** The room of a one-room map. Only `drawPageRoom` writes one (`drawMap` needs four rooms), so this is how the browser
+ * knows a room from the learner's own page: `pageRooms` holds the grading key and is never sent. When such a map can
+ * hold a second room, this has to be replaced. */
+export function loneRoom(view: MapView): MapView['rooms'][number] | undefined {
+	return view.rooms.length === 1 ? view.rooms[0] : undefined;
+}
+
+/** The room the learner is in and when its own check opens, for the line under a room's ending. `own`: the map is this
+ * conversation's one-room map, so the line needs no room mark on the conversation. */
+export function endingCheck(view: MapView | undefined, conversationId: string): { title: string; at: string; lastTried?: string; own?: true } | undefined {
+	const room = view?.rooms.find((each) => each.here && each.title && each.nextCheckAt);
+	return view && room && { title: room.title!, at: room.nextCheckAt!, ...(room.lastTried && { lastTried: room.lastTried }),
+		...(view.id === conversationId && loneRoom(view) && { own: true as const }) };
 }
 
 /** A group on the map card's back face, in the order the back shows them. */

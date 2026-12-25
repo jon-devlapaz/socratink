@@ -35,7 +35,7 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 	</> : <>
 		<header className="room-opening-head">
 			<p className="room-opening-room">{room.roomTitle}</p>
-			{room.canDo && <p className="room-opening-goal">{goalLine(room.canDo)}</p>}
+			{room.canDo && !opening?.page && <p className="room-opening-goal">{goalLine(room.canDo)}</p>}
 		</header>
 		{practice ? null : said ? <figure className="room-opening-said">
 			<figcaption>You wrote</figcaption>

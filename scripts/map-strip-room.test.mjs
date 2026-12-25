@@ -7,6 +7,7 @@ import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
+import { pageGoal, pageMap } from './page-room-fixture.mjs';
 
 // On a phone the map strip sits under the header and the conversation starts below it. The strip arrives with
 // the map, after the conversation, so a return visit pushed the conversation down 47px (phone audit, 2026-12-12:
@@ -123,4 +124,40 @@ test('the conversation does not rise into place when the page loads', async (t) 
 	await page.waitForTimeout(1200);
 	const tops = await page.evaluate(() => window.activeTops);
 	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the step moved: ${tops.map(Math.round).join(' ')}`);
+});
+
+// One room from the learner's own page is named beside the conversation, not announced. The menu keeps its quiet dot.
+test('the menu does not announce a one-room map, and still marks it new', async (t) => {
+	const { page, origin, map } = await openApp(t);
+	const menu = page.locator('#menu-trigger');
+	map.answer = mapView(curatedFor('recursion').map, []);
+	await page.goto(origin);
+	await page.locator('.map-strip').waitFor();
+	assert.equal(await menu.getAttribute('aria-label'), 'Open menu. Your map is ready.', 'a map of more rooms is announced as today');
+
+	map.answer = mapView(pageMap(), [], 'page-1');
+	await page.reload();
+	await page.locator('.map-strip').waitFor();
+	assert.equal(await menu.getAttribute('aria-label'), 'Open menu');
+	assert.equal(await menu.getAttribute('data-new-map'), 'true');
+	assert.equal(await page.locator('.map-strip-text').innerText(), pageGoal);
+});
+
+// The rail's title carried its focus mark and the space over the check line. Failure case: with no title, the keyboard
+// focus cannot be seen, or the line is cut off at the top of the rail.
+test('a one-room rail shows its keyboard focus and its whole check line without a title', async (t) => {
+	const { page, origin, map } = await openApp(t);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const view = mapView(pageMap(), [], 'page-1');
+	map.answer = { ...view, rooms: [{ ...view.rooms[0], nextCheckAt: '2020-01-01T00:00:00Z' }] };
+	await page.goto(origin);
+	const rail = page.locator('.map-rail');
+	await rail.waitFor();
+	assert.equal(await rail.locator('.map-rail-title').count(), 0);
+	const [top, line] = await rail.evaluate((node) => [node, node.querySelector('.map-rail-ready')].map((each) => each.getBoundingClientRect().top));
+	assert.ok(line >= top, `the check line starts at ${line}, inside the rail at ${top}`);
+	await page.locator('#menu-trigger').focus();
+	for (let i = 0; i < 6 && !await rail.evaluate((node) => node === document.activeElement); i++) await page.keyboard.press('Tab');
+	assert.equal(await rail.evaluate((node) => node.matches(':focus-visible')), true);
+	assert.equal(await rail.locator('.map-rail-name').evaluate((node) => getComputedStyle(node).textDecorationLine), 'underline');
 });

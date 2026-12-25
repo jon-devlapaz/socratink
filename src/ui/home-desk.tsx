@@ -86,7 +86,7 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 							<p className="home-desk-eyebrow">{latest.title} · {mapProgress(latest)}</p>
 							<h2 className="home-desk-room" id="home-desk-room">{latest.next?.title ?? latest.title}</h2>
 							<p className="home-desk-question">
-								{latest.next ? checkQuestion(latest.next.canDo)
+								{latest.next ? latest.next.question ?? checkQuestion(latest.next.canDo)
 									: latest.nextCheckAt ? nextCheckWords(latest.nextCheckAt, now) : 'Every room on this map is cleared.'}
 							</p>
 							{checkAt && <p className="home-desk-check">Check from memory {checkTimeWords(checkAt, now)}.</p>}

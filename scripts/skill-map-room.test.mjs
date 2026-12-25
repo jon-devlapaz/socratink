@@ -234,6 +234,26 @@ test('a room opened for practice before its check says it is practice and when t
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check, { earlier: true }), undefined);
 });
 
+// Dogfood, 2026-12-24: practice is help for 12 hours in every room, so a room from the learner's own page warns only when
+// its check is that close, in a library room's words.
+test('practice in a room from the learner\'s page warns about the check only when it is close, as a library room does', async () => {
+	const { RoomOpening } = await import('../src/ui/room-opening.tsx');
+	const { RoomCheck } = await import('../src/ui/turn-view.tsx');
+	const { checkTimeWords } = await import('../src/learning/skill-map-view.ts');
+	const goal = 'Explain why a cell swells in fresh water';
+	const room = { roomTitle: goal, canDo: goal };
+	const library = { ...room, move: 'ask', question: `Write it from memory, in your own words: ${goal}.`, mode: 'practice' };
+	const hint = (opening, check) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
+		createElement(RoomOpening, { room, opening })))).window.document.querySelector('.room-opening-hint')?.textContent;
+	for (const opening of [{ ...library, page: true }, library]) {
+		for (const [hours, warning] of [[72, ''], [26, ''], [5, ' Practicing now can make that check count as with help.']]) {
+			const at = new Date(Date.now() + hours * 3_600_000).toISOString();
+			assert.equal(hint(opening, { title: goal, at, guest: false }), `Practice. Your check from memory still opens ${checkTimeWords(at, Date.now())}, on Home.${warning}`);
+		}
+		assert.equal(hint(opening, undefined), 'Practice. This won\'t move your check.', 'its time is not known');
+	}
+});
+
 // Audit thread, 2026-12-18: the server stores each visit's mode once. The page reads it, so a practice visit says it is
 // practice even when the map's room is another one, a study visit never does, and an old placement answer stays hidden
 // in practice (Astra: hide stale placement quotes on return).
@@ -277,4 +297,20 @@ test('before a room\'s check opens, its key is practice and says when the check 
 	// Dogfood thread, 2026-12-18: with no check yet, the visit counts (a first sitting), so it is not called practice.
 	assert.equal(fresh.querySelector('#skill-map-practice').textContent, 'Study this room', 'no check yet: the visit counts, so it is study');
 	assert.equal(fresh.querySelector('#skill-map-check-time'), null);
+});
+
+// Dogfood, 2026-12-24: the map page of a one-room map says what any map page says about practice before a check.
+test('the key of a one-room map warns about the check only when it is close, as on a map of more rooms', async () => {
+	const { RoomKey } = await import('../src/ui/skill-map.tsx');
+	const line = (hours, more = []) => {
+		const room = { ...plain.rooms.find((each) => each.id === 'base-case'), here: true, nextCheckAt: new Date(Date.now() + hours * 3_600_000).toISOString() };
+		const map = { ...plain, rooms: [room, ...more], doors: [] };
+		const html = renderToStaticMarkup(createElement(RoomKey, { map, room, named: false, onPractice: async () => true }));
+		return new JSDOM(`<body>${html}</body>`).window.document.querySelector('#skill-map-check-time').textContent;
+	};
+	const warned = /\. Practice won't move your check or change your progress\. Practicing now can make that check count as with help\.$/u;
+	for (const others of [[], plain.rooms.filter((each) => each.id !== 'base-case')]) {
+		assert.match(line(26, others), /\. Practice won't move your check or change your progress\.$/u, `${others.length + 1} rooms`);
+		assert.match(line(5, others), warned, `${others.length + 1} rooms`);
+	}
 });

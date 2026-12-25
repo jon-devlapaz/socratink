@@ -52,10 +52,11 @@ export function pageSnapshot(...turns) {
  * grade', so grade calls and tutor calls never take each other's reply. `judge(prompt)` answers it; undefined fails it.
  * The tutor takes its replies from `script` in order, then asks one plain question. A reply is its words, `{ fails: true }`,
  * `{ holds: words }` (it shows the words, or each of a list in turn, then waits to be stopped) or `{ calls: name, input }` (a tool call, after which the
- * tutor is asked again). `settle` waits for every reply and grade begun so far. */
+ * tutor is asked again). `requests` keeps each tutor request's body. `settle` waits for every reply and grade begun so far. */
 export async function engineFixture({ script = [], judge = () => undefined }, run) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratink-page-room-engine-'));
 	const prompts = [];
+	const requests = [];
 	const server = createServer(async (request, response) => {
 		let body = '';
 		for await (const chunk of request) body += chunk;
@@ -64,6 +65,7 @@ export async function engineFixture({ script = [], judge = () => undefined }, ru
 		const prompt = typeof last.content === 'string' ? last.content : (last.content ?? []).map((part) => part.text ?? '').join('');
 		const judging = messages.length === 1 && /^You (plan|grade)/.test(prompt);
 		if (judging) prompts.push(prompt);
+		else requests.push(body);
 		const reply = judging ? judge(prompt) : script.length ? script.shift() : 'What do you think happens next?';
 		// A refused request is not sent again, so a failed reply fails at once.
 		if (reply === undefined || reply.fails) { response.writeHead(400, { 'content-type': 'application/json' }); response.end('{"error":{"message":"Refused."}}'); return; }
@@ -87,6 +89,6 @@ export async function engineFixture({ script = [], judge = () => undefined }, ru
 		keepAlive: (work) => background.push(work) };
 	// A reply adds its grade to the list before it ends.
 	const settle = async () => { for (let seen = -1; seen !== background.length;) { seen = background.length; await Promise.all(background); } };
-	try { await run({ options, prompts, settle }); }
+	try { await run({ options, prompts, requests, settle }); }
 	finally { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); await rm(directory, { recursive: true, force: true }); }
 }

@@ -27,6 +27,10 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let following = true;
 	let ignoreScroll = 0;
+	/** Page rooms only: the learner has moved the view since they sent, or since it was restored, so nothing moves it for them. */
+	let moved = false;
+	/** Where the view was last put, to tell the learner's own scroll from ours. */
+	let placed = 0;
 
 	function atLiveEdge(): boolean {
 		return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= liveEdgePx;
@@ -64,6 +68,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 	function withProgrammaticScroll(run: () => void) {
 		ignoreScroll += 1;
 		run();
+		placed = scroller.scrollTop;
 		syncFade();
 		requestAnimationFrame(() => {
 			requestAnimationFrame(() => {
@@ -87,10 +92,27 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		return turns.slice(answered + 1).find((turn) => turn.matches('.you')) ?? turns[0];
 	}
 
+	function pageEnding(): HTMLElement | null {
+		return activeTurn.querySelector<HTMLElement>(':scope > .turn[data-ending]');
+	}
+
+	/** A page room's reply is on its way, or its ending is here. */
+	function pageRoomReply(): boolean {
+		return Boolean(activeTurn.querySelector(':scope > .turn:is([data-page-room], [data-ending])'));
+	}
+
+	/** Where the current step rests: its first line at the top. The ending of a room from the learner's own page rests on
+	 * its last line instead, so "Open your map" shows, but never past the start of the tutor's reply (dogfood, 2026-12-24). */
+	function restOf(step: HTMLElement): number {
+		const start = Math.max(0, startOf(step));
+		const ending = pageEnding();
+		return ending ? Math.max(start, Math.min(startOf(ending), scroller.scrollHeight - scroller.clientHeight)) : start;
+	}
+
 	/** Puts the start of the current step at the top. After a reply (offerRest), a step longer
 	 * than the view leaves the learner off the live edge, so Jump to latest offers the rest (#240).
-	 * A restore keeps Jump hidden, as before. */
-	function pinCurrentStart(offerRest = false) {
+	 * A restore keeps Jump hidden, as before. `floor` is the highest place it may go. */
+	function pinCurrentStart(offerRest = false, floor = 0) {
 		following = true;
 		const anchor = stepStart();
 		if (!anchor) {
@@ -101,7 +123,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 			syncChrome();
 			return;
 		}
-		const start = Math.max(0, startOf(anchor));
+		const start = Math.max(floor, restOf(anchor));
 		if (offerRest && start < scroller.scrollHeight - scroller.clientHeight - liveEdgePx) following = false;
 		withProgrammaticScroll(() => {
 			scroller.scrollTop = start;
@@ -129,6 +151,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 	}
 
 	function scrollToStart() {
+		moved = true;
 		following = false;
 		withProgrammaticScroll(() => {
 			scroller.scrollTop = 0;
@@ -174,10 +197,12 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		}
 	}
 
+	/** Holds what the learner reads where it is while `mutate` paints. A page room's ending lands instead, if they have not moved. */
 	async function preserveAround(mutate: () => void | Promise<void>) {
 		if (scroller.scrollTop <= 1) {
 			await mutate();
-			syncChrome();
+			if (!moved && pageEnding()) pinCurrentStart(true);
+			else syncChrome();
 			return;
 		}
 		// Hold the step the learner is reading, not the box around it: when a reply settles, the step before it
@@ -188,10 +213,14 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		const within = (node: Element) => node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
 		const before = { step: step && within(step), box: within(activeTurn), seen: step?.getBoundingClientRect().top };
 		await mutate();
+		const ending = pageEnding();
+		if (ending && !moved) return pinCurrentStart(true);
 		const held = step?.isConnected && before.step !== undefined ? step : undefined;
 		withProgrammaticScroll(() => {
 			// A start that was in view stays in view; one the learner scrolled past keeps its distance.
-			if (held && before.step! >= 0) scroller.scrollTop = Math.min(scroller.scrollTop + within(held) - before.step!, Math.max(0, startOf(held)));
+			// A page room's ending holds it exactly, on the screen.
+			if (held && ending) scroller.scrollTop += held.getBoundingClientRect().top - before.seen!;
+			else if (held && before.step! >= 0) scroller.scrollTop = Math.min(scroller.scrollTop + within(held) - before.step!, Math.max(0, startOf(held)));
 			else scroller.scrollTop += held ? within(held) - before.step! : within(activeTurn) - before.box;
 		});
 		// With nothing left above it, the step rests a few px from where the fade held it: it glides there.
@@ -205,6 +234,9 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		'scroll',
 		() => {
 			syncFade();
+			// Content that got shorter also pulls the view up, to its new end: that is not the learner.
+			const pulled = scroller.scrollTop < placed && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1;
+			if (Math.abs(scroller.scrollTop - placed) > 1 && !pulled) moved = true;
 			if (ignoreScroll > 0) return;
 			if (atLiveEdge()) {
 				following = true;
@@ -225,31 +257,48 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		{ passive: true },
 	);
 
+	for (const gesture of ['wheel', 'touchmove']) {
+		scroller.addEventListener(gesture, () => { if (canScroll()) moved = true; }, { passive: true });
+	}
+
 	document.addEventListener('selectionchange', () => {
 		const selection = document.getSelection();
 		if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
 		const node = selection.anchorNode;
 		if (!node || !scroller.contains(node)) return;
+		moved = true;
 		stopFollowing();
 	});
 
 	jumpButton.addEventListener('click', () => {
+		moved = true;
 		followLiveEdge();
 		if (!reduceMotion) jumpButton.blur();
 	});
 
 	new ResizeObserver(syncChrome).observe(scroller);
+	// An ending's check line comes after its answer is graded, or after the map loads: land again, never higher, for a learner who has not moved.
+	new ResizeObserver(() => {
+		if (!moved && pageEnding()) pinCurrentStart(true, scroller.scrollTop);
+	}).observe(activeTurn);
 
 	return {
-		followCurrentStep,
-		pinCurrentStart: () => pinCurrentStart(),
+		followCurrentStep() {
+			moved = false;
+			followCurrentStep();
+		},
+		pinCurrentStart() {
+			moved = false;
+			pinCurrentStart();
+		},
 		scrollToStart,
 		async hold(mutate, landing = 'start', deals = false) {
-			if (following) {
+			// A learner who moved to the live edge of a page room still follows, but keeps their place.
+			if (following && !(moved && pageRoomReply())) {
 				// A reload sets nothing down, and Reduce Motion keeps the plain cut.
 				const before = deals && !reduceMotion ? placesBeforeDeal() : undefined;
 				await mutate();
-				if (landing === 'live-edge') followCurrentStep();
+				if (landing === 'live-edge' && !pageEnding()) followCurrentStep();
 				else pinCurrentStart(true);
 				if (before) glideAboveCard(before);
 				return;
@@ -259,7 +308,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		grow(mutate) {
 			const atEdge = atLiveEdge();
 			mutate();
-			if (following && atEdge) {
+			if (following && atEdge && !(moved && pageRoomReply())) {
 				followCurrentStep();
 				return;
 			}
