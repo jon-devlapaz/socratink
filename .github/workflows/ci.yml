@@ -93,6 +93,17 @@ jobs:
         run: docker pull postgres:17-alpine || (sleep 10 && docker pull postgres:17-alpine)
 
       - uses: ./.github/actions/setup
+        with:
+          browsers: 'false'
+
+      # Every smoke below launches CHROME_PATH, like the journeys. The browser download hung on a slow
+      # package mirror and failed this job with no test run.
+      - name: Use the runner's own Chrome
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome)" || { echo "::error::This runner has no google-chrome."; exit 1; }
+          "$chrome" --version
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
 
       - name: Build
         run: pnpm build
