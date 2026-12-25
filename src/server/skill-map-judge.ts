@@ -160,9 +160,10 @@ async function roomTalk(options: TalkOptions) {
 	}
 	// Any other reply in the chat of a page goal, before its map is written too, is help for other chats on the same goal or line.
 	// It is never noted under this chat's own id: its own grades read it from the transcript.
-	const goals = [...(line ? [page?.goal ?? submission.text] : []), ...picked];
-	return goals.length ? { owner, mapIds: pageKeys(line, goals), roomId: pageRoomId, asked: submission.text,
-		reply: { ...helpIn(reply), known: codeWords(submission.step, ...goals) } } : undefined;
+	// Words known without any telling are those of the chat's own goal. A stopped goal message may have named the answer.
+	const goal = line ? page?.goal ?? submission.text : picked.at(-1);
+	return goal === undefined ? undefined : { owner, mapIds: pageKeys(line, [goal, ...picked]), roomId: pageRoomId, asked: submission.text,
+		reply: { ...helpIn(reply), known: codeWords(submission.step, goal) } };
 }
 
 /** What a reply's help is read from, and whether the learner could read any of it. */
