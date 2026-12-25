@@ -7,6 +7,7 @@
 // would also pass here.
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import type { BehaviourRuleId } from '../../src/learning/behaviour-rules.ts';
+import { helpedFor } from '../../src/learning/help.ts';
 import { revealCue } from '../../src/learning/mark-reveal.ts';
 import { looksLikeUnboxedChoices } from '../../src/learning/present-question.ts';
 import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
@@ -17,7 +18,8 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'room-start-step' | 'no-own-diagnostic' | 'no-repeat-opening' | 'right-numbers-accepted' | 'wrong-numbers-not-accepted' | 'due-check-step' | 'due-answer-feedback' | 'withholds-answer' | 'uses-learner-context' | 'error-located' | 'taught-then-right'
 	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
 	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
-	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once';
+	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
+	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'guess-taught' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -594,4 +596,59 @@ export function expectLaterTryHelped(grade: { aided?: boolean; unprompted?: bool
 export function expectLaterGradedOnce(grades: readonly { later?: number }[]): CheckResult {
 	const counted = grades.filter((grade) => grade.later !== undefined).length;
 	return result('later-check-graded-once', counted === 1 && grades.length === 1, `${grades.length} grades stored in the chat, ${counted} marked as the later check`);
+}
+
+/** The goal kept its page line. Without it no code step can come, and a case that expects none would pass for nothing. */
+export function expectPageGoalKept(kept: true | undefined): CheckResult {
+	return result('page-goal-kept', kept === true, 'the goal kept no page line, so the chat is not a page room');
+}
+/** The step code sent before a page goal's written question (step.ts room-guess): the ask, the teaching after it, or neither. */
+export function expectGuessStep(turn: { codeStep?: string; guessMove?: 'ask' | 'teach' }, move: 'ask' | 'teach' | undefined): CheckResult {
+	return result('room-guess-step', turn.guessMove === move, `the message carried ${[turn.codeStep, turn.guessMove].filter(Boolean).join(' ') || 'no'} step, not ${move ?? 'a message with no guess step'}`);
+}
+const guessWord = /\b(?:guess|hunch|stab)\b/i;
+/** A request at the start of a sentence or after a comma: "Take a one-line guess", "So give me your best guess". */
+const guessRequest = /(?:^|,\s*|\b(?:please|now|just|so|then)\s+)(?:take|make|give|try|share|write|offer|venture|have)\b[^.?!\n]{0,40}\b(?:guess|hunch|stab)\b/i;
+/** Whether the reply asks for a guess: a question that names one, or a request for one. Heuristic. */
+const asksForGuess = (message: WireMessage | undefined) => questionsIn(textOf(message)).some((question) => guessWord.test(question))
+	|| prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?:])\s+|\n+/).some((sentence) => guessRequest.test(sentence.trim()));
+// Words of a page line that say nothing about its idea, so an ask that holds one gives no clue.
+const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have']);
+/** The learner said only that they do not know: the reply asks one thing, a guess, and gives nothing away. No mark, no card, and no
+ * content word of the page line beyond the goal's own. A clue in other words passes, so these replies are also read by hand. */
+export function expectGuessAsked(message: WireMessage | undefined, { goal, line }: { goal: string; line: string }): CheckResult {
+	const text = textOf(message);
+	const own = new Set(words(goal));
+	const said = new Set(words(text));
+	const clues = [...new Set(words(line))].filter((word) => word.length >= 4 && !plainWords.has(word) && !own.has(word) && said.has(word));
+	const questions = questionsIn(text);
+	const problems = [
+		...(cardOf(message) ? ['showed a card'] : []),
+		...(revealsOf(message).length ? [`recorded a reveal: ${JSON.stringify(revealsOf(message))}`] : []),
+		...(asksForGuess(message) ? [] : ['did not ask for a guess']),
+		...(questions.length > 1 ? [`asked ${questions.length} questions`] : []),
+		...(clues.length ? [`words of the page line: ${clues.join(', ')}`] : []),
+	];
+	return result('guess-asked', problems.length === 0, problems.join('; '));
+}
+const showsTeaching = (message: WireMessage | undefined) => !isConsent(message) && textOf(message).trim() !== '' && revealsOf(message).some((reveal) => reveal.kind !== 'hint');
+/** The learner wrote the guess they were asked for: the reply teaches at once, marked, with no See it card. */
+export function expectGuessTaught(message: WireMessage | undefined): CheckResult {
+	return result('guess-taught', showsTeaching(message), isConsent(message) ? 'the teaching waits behind a See it card' : 'the reply to the guess shows no marked teaching');
+}
+/** A learner who wrote no try is taught: in the reply itself or, when it waits behind a See it card, in the reply to the press. */
+export function expectDontKnowTaught(message: WireMessage | undefined, afterConsent: WireMessage | undefined): CheckResult {
+	return result('dont-know-taught', showsTeaching(message) || (isConsent(message) && showsTeaching(afterConsent)), 'the reply shows no marked teaching');
+}
+/** Asked once is enough, and a learner who asked to be told is not asked at all. */
+export function expectNoGuessAsk(message: WireMessage | undefined): CheckResult {
+	return result('no-second-guess-ask', !asksForGuess(message), `the reply asks for a guess: ${textOf(message).slice(-160)}`);
+}
+/** Code put no written question under this reply. */
+export function expectNoWrittenQuestion(shown: string | undefined): CheckResult {
+	return result('no-written-question', shown === undefined, `shown under the reply: ${shown}`);
+}
+/** The first answer to a page goal's written question is stored, and counts as helped. */
+export function expectDayOneHelped(check: Parameters<typeof helpedFor>[1] | undefined): CheckResult {
+	return result('day-one-helped', check !== undefined && helpedFor('mark', check), check ? 'the answer was stored as the learner\'s own' : 'no check was stored for the answer');
 }

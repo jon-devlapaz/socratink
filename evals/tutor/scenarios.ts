@@ -6,6 +6,7 @@
 import type { LearnerPage, WireMessage } from '../../src/config/chat-wire.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { firstQuestionScenarios } from './first-question-scenarios.ts';
+import { oneRoomScenarios } from './one-room-scenarios.ts';
 import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { practiceScenarios, roomReplayScenarios, roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
@@ -15,14 +16,18 @@ import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswe
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean;
 	/** The teaching step Socratink's code asked for on this turn, if any. */
 	codeStep?: 'recheck' | 'due-check' | 'curated-start' | 'room-start' | 'room-next' | 'room-help' | 'room-over' | 'room-ask' | 'room-guess';
+	/** On a `room-guess` step: whether code had the tutor ask for the guess or teach after it. */
+	guessMove?: 'ask' | 'teach';
+	/** Code kept the page line sent with this goal, so the chat works toward it (page-room.ts). */
+	goalKept?: true;
 	/** The words Socratink's code put under this reply (step.ts writtenEnding): not the tutor's own. */
 	shown?: string;
 	/** What the judge did with this message after the reply (engine logJudged), as JSON: a grade stored, skipped or failed. */
 	judged?: string };
 /** Asks a model to write the learner's next message. */
 export type AskLearner = (prompt: string) => Promise<string>;
-/** `page`: a document the learner added on Home, sent with this message. */
-type NextMessage = { text: string; page?: LearnerPage; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
+/** `page`: a document the learner added on Home, sent with this message. `goalLine`: the line of it that the goal in `text` rests on. */
+type NextMessage = { text: string; page?: LearnerPage; goalLine?: string; cardHelp?: CardHelpAction; step?: string; autoConsent?: boolean; tryOnceMore?: boolean };
 export type Scenario = {
 	name: string;
 	issue?: number;
@@ -34,6 +39,8 @@ export type Scenario = {
 	/** Seeds the skill map store before the first message (rooms begun from a course map). Such a
 	 * scenario runs on an engine with skill maps and course maps on, as the app runs with both set. */
 	setup?: (store: SkillMapStore, conversationId: string) => Promise<void>;
+	/** Runs on an engine that turns a goal from the learner's page into one room (engine option `pageRooms`, off in the app). Needs `setup`. */
+	pageRooms?: true;
 	next: (turns: readonly Turn[], ask: AskLearner) => NextMessage | null | Promise<NextMessage | null>;
 	expect: (turns: readonly Turn[]) => CheckResult[];
 	/** A question the model-played learner answers alone before the chat and again after it, with no
@@ -588,4 +595,5 @@ export const scenarios: readonly Scenario[] = [
 	...practiceScenarios,
 	...tutorBenchScenarios,
 	...firstQuestionScenarios,
+	...oneRoomScenarios,
 ];
