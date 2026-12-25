@@ -49,7 +49,9 @@ type Submission = { id: string; text: string; outcome?: Outcome; error?: string;
 	/** The page that went with it, as the tutor was sent it. `text` is the learner's words alone. */
 	page?: { id: string; name: string; lead: string };
 	/** The page line this message's goal rests on (InputData). */
-	goalLine?: string };
+	goalLine?: string;
+	/** The engine looked for that line on the page itself, whether or not it found one. Replies in the chat are then help for the goal's words. */
+	pick?: true };
 export type Snapshot = { revision: number; messages: ProductMessage[]; submissions: Submission[] };
 export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;

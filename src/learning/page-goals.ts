@@ -109,7 +109,8 @@ export function sentencesOf(text: string): string[] {
 	return found;
 }
 
-const wordsOf = (text: string): string[] => plain(text).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+/** The letter and digit words, in lower case: what two texts share whatever their punctuation and spacing. */
+export const wordsOf = (text: string): string[] => plain(text).toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 const sharedRun = 5;
 const maxSharedWords = 0.6;
 
