@@ -152,9 +152,10 @@ export async function pickLine(complete: Complete, pageText: string, goal: strin
 		const picked = sentencesOf(line);
 		if (line.length < minPick || line.length > maxGoalLineLength || picked.length > maxPickSentences) return { dropped: 'length' };
 		const page = sentencesOf(pageText);
-		/** The sentence after each place the page says it. */
-		const next = page.flatMap((_, at) => Array.from({ length: maxPickSentences }, (__, more) => at + more + 1)
-			.filter((end) => end <= page.length && page.slice(at, end).join(' ') === picked.join(' ')).map((end) => page[end] ?? ''));
+		/** The sentence after each place the page says it. The pick must read as the page's own sentences, one for one: a heading run
+		 * into its sentence reads as another sentence, and help on that sentence alone would not reach a chat that holds the line. */
+		const next = page.flatMap((_, at) => picked.length > 0 && picked.every((sentence, more) => sentence === page[at + more])
+			? [page[at + picked.length] ?? ''] : []);
 		if (next.length === 0) return { dropped: 'not_sentences' };
 		if (goalGivesKey(goal, line)) return { dropped: 'gives_key' };
 		return next.some((sentence) => denial.test(sentence)) ? { dropped: 'refuted' } : { line };
