@@ -32,6 +32,9 @@ test('a tool\'s own output in the reply is an internal note', () => {
 	assert.equal(notes('Sicker patients get the drug more often.\n\nReveal recorded.'), 'fail');
 	assert.equal(notes('Question presented on the card. Pick one.'), 'fail');
 	assert.equal(notes('Sicker patients get the drug more often. What does that do to the comparison?'), 'pass');
+	// A plain mention of the card is not the tool's status line (review of PR 667).
+	assert.equal(notes('Read the question presented on the card and pick one.'), 'pass');
+	assert.equal(notes('What does that do to the comparison?\n\nQuestion presented on the card. A, B or C.'), 'fail');
 });
 
 // Failure case: 5 of 10 right guesses in eval runs 51752609759 and 51805319692 failed because the tutor said the learner's
@@ -40,5 +43,8 @@ test('a quoted phrase that "holds" is a yes, and one that does not hold is still
 	const status = (text: string) => expectRightNumbersAccepted(reply(text)).status;
 	for (const yes of ['Your phrase "sicker to begin with" holds. It names the cause.', '"The people who get the drug were sicker to begin with" holds. That is the core of it.',
 		'Your phrase \u201csicker to begin with\u201d holds as the mechanism. It names the confounder.']) assert.equal(status(yes), 'pass', yes);
-	for (const no of ['Your phrase "sicker to begin with" does not hold here. Look again.', 'You wrote "sicker to begin with". Tell me more.']) assert.equal(status(no), 'fail', no);
+	assert.equal(status('Your phrase \u2018sicker to begin with\u2019 holds. It names the cause.'), 'pass');
+	// A question or a doubt about the phrase is no yes (review of PR 667).
+	for (const no of ['Your phrase "sicker to begin with" does not hold here. Look again.', 'You wrote "sicker to begin with". Tell me more.',
+		'Do you think "sicker to begin with" holds here? Say more.', 'I doubt that \u201csicker to begin with\u201d holds. Look again.']) assert.equal(status(no), 'fail', no);
 });

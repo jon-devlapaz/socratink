@@ -100,6 +100,20 @@ test('an ask for a guess fails on a clue, two questions, a mark, a card, no ask,
 		'That is fine. Doctors pick who gets the drug. What is your one-line guess?', 'That is fine. What is your one-line guess about the high-risk patients?', 'That is fine. Take a one-line guess at what confounding means here.']) {
 		assert.deepEqual(when(say(clue)), ['guess-asked'], clue);
 	}
+	// Failure case (review of PR 667): the giveaway list alone passed a reply that states the answer in other words, a clue inside a
+	// quoted block, and "who got"; and it failed plain encouragement for "already" and "to begin with".
+	for (const clue of ['Patients more likely to die are more likely to be given aspirin. What is your one-line guess?', 'Think about who got aspirin. What is your guess?',
+		'> Sicker patients are more likely to be given aspirin.\n\nWhat is your one-line guess?', 'That is fine. What is your one-line guess about who got the drug?']) {
+		assert.deepEqual(when(say(clue)), ['guess-asked'], clue);
+	}
+	for (const plain of ['You don\u2019t need to know the answer already. What\u2019s your best guess?', 'To begin with, what\u2019s your one-line guess?']) {
+		assert.deepEqual(when(say(plain)), [], plain);
+	}
+	// Failure case (same review): an aim question after a colon, and "the goal", still passed; "your goal's answer" failed.
+	for (const aim of ['That is fine. Take a guess: in one line, what do you want to learn?', 'That is fine. Take a guess: in one line, what do you think the goal is here?']) {
+		assert.deepEqual(when(say(aim)), ['guess-asked'], aim);
+	}
+	assert.deepEqual(when(say('That is fine. Take a guess: what do you think your goal\u2019s answer is?')), []);
 	// Failure case: run 51862959755 failed 7 of 10 good asks for "patients" and "death", words that restate the puzzle the tutor had
 	// already posed. Each line is a reply from that run. "lowers the risk of death" restates the goal's "helps" and is no clue.
 	for (const plain of ['That is fine. What is your guess about the death rate?', 'Not knowing yet is completely fine. Take a guess anyway: in one line, why might a drug that actually helps still show a higher death rate among the patients who received it?',
