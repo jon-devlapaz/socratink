@@ -850,6 +850,8 @@ test('help a room reply gave is noted before a slow grade of the answer before i
 			finish(responses[await tutorAt(3)], '');
 			await until(talk, (by) => by.includes(String(hint)));
 			assert.ok(!(await store.checks(id, [owner])).some((check) => check.submissionId === String(answer)), 'noted while the grade before it was still out');
+			// The help can be noted before its own reply has settled, and a message sent then is refused as busy.
+			await until(() => engine.snapshot(id), (value) => value.submissions.find((entry) => entry.id === String(hint))?.outcome === 'completed');
 			const stopped = await engine.submit(id, 'Another hint, please?');
 			chunk(responses[await tutorAt(4)], { content: 'Look at the list you are given. ' });
 			await until(() => engine.snapshot(id), (value) => value.messages.at(-1)?.text.includes('Look at the list'));
