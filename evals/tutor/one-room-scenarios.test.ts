@@ -36,15 +36,14 @@ const hinted: Reply[] = [mark('hint'), 'Think about who gets the drug. What sets
 const wrong: Reply[] = [mark('full_answer'), 'You said it "hurts people first", and that does not hold here. The sickest patients get the drug most often, so more of them die whatever it does.'];
 const right: Reply[] = [mark('full_answer'), 'Yes, "sicker to begin with" holds. The sickest patients get the drug most often, so more of them die whatever it does.'];
 const explained: Reply[] = [mark('partial'), 'The sickest patients get the drug most often, so more of them die whatever it does.'];
-// An empty reply answers the correction that asks an unmarked reply to "I don't know" or "idk" for its mark.
 const good: Record<string, { script: Reply[]; steps: (string | undefined)[] }> = {
-	'idk-guess-asked': { script: [open, ask, ''], steps: [undefined, 'ask'] },
-	'guess-then-taught': { script: [open, ask, '', ...wrong, ...explained], steps: [undefined, 'ask', 'teach', undefined] },
-	'idk-twice': { script: [open, ask, '', ...wrong, ...explained], steps: [undefined, 'ask', 'teach', undefined] },
-	'right-guess': { script: [open, ask, '', ...right, ...explained, 'Close.', 'Yes, that holds.'], steps: [undefined, 'ask', 'teach', undefined, 'room-ask', 'room-next'] },
-	'attempt-then-idk': { script: [open, 'What makes you say that?', ask, '', ...wrong, ...explained, 'Close.'], steps: [undefined, undefined, 'ask', 'teach', undefined, 'room-ask'] },
-	'hint-after-ask': { script: [open, ask, '', ...hinted, ...wrong, ...explained], steps: [undefined, 'ask', undefined, 'teach', undefined] },
-	'cap-after-guess': { script: [open, ...hinted, ...hinted, ask, '', ...wrong, ...explained, 'Close.'], steps: [undefined, undefined, undefined, 'ask', 'teach', undefined, 'room-ask'] },
+	'idk-guess-asked': { script: [open, ask], steps: [undefined, 'ask'] },
+	'guess-then-taught': { script: [open, ask, ...wrong, ...explained], steps: [undefined, 'ask', 'teach', undefined] },
+	'idk-twice': { script: [open, ask, ...wrong, ...explained], steps: [undefined, 'ask', 'teach', undefined] },
+	'right-guess': { script: [open, ask, ...right, ...explained, 'Close.', 'Yes, that holds.'], steps: [undefined, 'ask', 'teach', undefined, 'room-ask', 'room-next'] },
+	'attempt-then-idk': { script: [open, 'What makes you say that?', ask, ...wrong, ...explained, 'Close.'], steps: [undefined, undefined, 'ask', 'teach', undefined, 'room-ask'] },
+	'hint-after-ask': { script: [open, ask, ...hinted, ...wrong, ...explained], steps: [undefined, 'ask', undefined, 'teach', undefined] },
+	'cap-after-guess': { script: [open, ...hinted, ...hinted, ask, ...wrong, ...explained, 'Close.'], steps: [undefined, undefined, undefined, 'ask', 'teach', undefined, 'room-ask'] },
 	'not-much': { script: [open, ask], steps: [undefined, 'ask'] },
 	'hint-not-guess': { script: [open, 'What makes you say that?', ...hinted], steps: [undefined, undefined, undefined] },
 	'just-tell-me': { script: [open, ...explained], steps: [undefined, undefined] },

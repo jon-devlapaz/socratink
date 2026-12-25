@@ -138,7 +138,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 	it('after three empty-handed messages in a row the next reply brings the question', async () => {
 		const three = idk('i1', 'i2', 'i3');
 		for (const before of [[], [sent('a')]]) {
-			assert.equal(await askedUnder([goalSent(), ...before, ...idk('i1', 'i2')], 'idk'), undefined, 'the third is still taught');
+			assert.equal(await askedUnder([goalSent(), ...before, ...idk('i1', 'i2')], 'idk'), undefined, 'the third does not bring the question');
 			for (const text of ['idk', 'Can I get a hint?', plain.text]) assert.deepEqual(await askedUnder([goalSent(), ...before, ...three], text), roomAsk, text);
 		}
 		for (const outcome of ['failed', 'aborted']) {
@@ -233,6 +233,21 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		for (const text of ['what?', 'what do you mean by goal here?', `${press}The inside of the cell`]) {
 			assert.equal(await stepUnder([goalSent(), guessAsked()], text), undefined, text);
 			assert.deepEqual(await stepUnder([goalSent(), guessAsked(), sent('w', { text })], guess), teach, text);
+		}
+	});
+
+	// Failure case: asked for a guess, the learner asks what a word means, and is tested on the goal before anyone taught it.
+	it('while the teaching is owed no message brings the written question, after an attempt or at the cap', async () => {
+		for (const before of [[sent('a')], [hintSent('h1'), hintSent('h2')]]) {
+			for (const waiting of [[guessAsked()], [guessAsked(), sent('t', { text: guess, step: teach, outcome: 'failed' })]]) {
+				const chatSoFar = [goalSent(), ...before, ...waiting];
+				for (const text of ['What does osmosis mean?', 'what?', 'Can I get a hint?', `${press}The inside of the cell`, steeringMessages['smaller-step'], steeringMessages['try-unaided']]) {
+					assert.equal(await stepUnder(chatSoFar, text), undefined, text);
+					const later = [...chatSoFar, sent('w', { text })];
+					assert.deepEqual(await stepUnder(later, guess), teach, `still owed after: ${text}`);
+					assert.deepEqual(await stepUnder([...later, sent('u', { text: guess, step: teach })], plain.text), roomAsk, `asked once taught, after: ${text}`);
+				}
+			}
 		}
 	});
 

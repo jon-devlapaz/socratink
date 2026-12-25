@@ -119,6 +119,7 @@ test('a page room\'s day-one help line is the event, and the help rule moves to 
 		});
 		const view = mapView(pageMap(), checks, 'page-1');
 		const doc = details(view, view.rooms[0]);
+		assert.ok(!/Answers with help do not count/u.test(details(view, { ...view.rooms[0], helped: false }).body.textContent), 'no help rule in a room with no help');
 		return [doc.querySelector('.skill-map-helped').textContent, doc.querySelector('#skill-map-to-clear .skill-map-quiet')?.textContent];
 	};
 	for (const answer of [{}, { result: 'partial' }, { result: 'wrong' }, { result: 'wrong', dontKnow: true }]) {

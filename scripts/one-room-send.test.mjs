@@ -317,7 +317,7 @@ describe('the sitting that follows', () => {
 		assert.deepEqual((await checks()).map((check) => [check.submissionId, check.seenHelp, helpedFor('mark', check)]), [[answer, true, true]]);
 	}));
 
-	it('a press of See it is no reply of the learner\'s own', () => sitting({ script: ['What do you think happens first?', 'What would you guess?', '',
+	it('a press of See it is no reply of the learner\'s own', () => sitting({ script: ['What do you think happens first?', 'What would you guess?',
 		{ calls: 'mark_reveal', input: { kind: 'worked_example', target: 'Why the cell swells' } }, 'Take a raisin in water.', 'A raisin in water swells.'] },
 	async ({ send, submissions, reply, map }) => {
 		await send(pageGoal, { page, line: pageLine });
@@ -343,9 +343,8 @@ describe('the sitting that follows', () => {
 	/** The system notes of the last tutor request. */
 	const lastNotes = (requests) => JSON.stringify(JSON.parse(requests.at(-1)).messages.filter(({ role }) => role === 'system' || role === 'developer'));
 
-	// The empty reply answers the correction that asks an unmarked reply to "idk" for its mark.
 	it('a learner who does not know is asked for a guess, taught on it behind the See it card, then asked the question', () => sitting({
-		script: ['What do you think happens first?', 'That is fine. What would you guess?', '', ...answerMarked, ...answerMarked, 'Close.', 'Yes, that is it.'] },
+		script: ['What do you think happens first?', 'That is fine. What would you guess?', ...answerMarked, ...answerMarked, 'Close.', 'Yes, that is it.'] },
 	async ({ send, submissions, reply, requests, prompts, map, checks }) => {
 		await send(pageGoal, { page, line: pageLine });
 		const asked = await reply(await send('idk'));
@@ -368,7 +367,7 @@ describe('the sitting that follows', () => {
 	}));
 
 	for (const text of ['still no idea', 'this is boring', 'asdf asdf asdf', 'the salt pulls water out']) it(`"${text}" after the guess was asked for is taught behind the See it card`, () => sitting({
-		script: ['What do you think happens first?', 'What would you guess?', '', ...answerMarked] }, async ({ send, reply, submissions }) => {
+		script: ['What do you think happens first?', 'What would you guess?', ...answerMarked] }, async ({ send, reply, submissions }) => {
 		await send(pageGoal, { page, line: pageLine });
 		await send('idk');
 		const kept = await reply(await send(text));
@@ -376,6 +375,28 @@ describe('the sitting that follows', () => {
 		assert.equal(kept.text, '');
 		assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'teach' });
 	}));
+
+	// Failure case: the tutor asks for the guess as its note says, and is then told to check its reply for a missing mark.
+	it('a reply that asks for the guess is not sent back for a mark, and every other unmarked reply to "idk" is', async () => {
+		for (const text of ['idk', 'I don\'t know', 'no idea']) {
+			/** How many tutor requests the message costs, sent after `before`, when its step is `step`. */
+			const calls = async (fields, before, step) => {
+				let count;
+				await sitting({ script: ['What do you think happens first?', ...before.map(() => 'What would you guess?')], ...fields }, async ({ send, submissions, requests }) => {
+					await send(pageGoal, { page, line: pageLine });
+					for (const words of before) await send(words);
+					const sentBefore = requests.length;
+					await send(text);
+					assert.deepEqual((await submissions()).at(-1).step, step);
+					count = requests.length - sentBefore;
+				});
+				return count;
+			};
+			assert.equal(await calls({}, [], { kind: 'room-guess', move: 'ask' }), 1, text);
+			assert.equal(await calls({}, ['not sure'], { kind: 'room-guess', move: 'teach' }), 2, `on the teach turn: ${text}`);
+			assert.equal(await calls({ pageRooms: undefined }, [], undefined), 2, `with the option off: ${text}`);
+		}
+	});
 
 	it('with the option off no guess is asked for', () => sitting({ pageRooms: undefined }, async ({ send, submissions }) => {
 		await send(pageGoal, { page, line: pageLine });
