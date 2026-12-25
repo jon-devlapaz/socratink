@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor } from '../src/learning/curated-maps.ts';
+import { recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 import { pageGoal, pageMap } from './page-room-fixture.mjs';
@@ -141,6 +142,35 @@ test('the menu does not announce a one-room map, and still marks it new', async 
 	assert.equal(await menu.getAttribute('aria-label'), 'Open menu');
 	assert.equal(await menu.getAttribute('data-new-map'), 'true');
 	assert.equal(await page.locator('.map-strip-text').innerText(), pageGoal);
+});
+
+// Failure case: the day-one line took the strip's whole row, so the goal's name read "E.." at 390px and at 320px the line
+// lost its last word.
+test('a one-room strip shows the goal and its whole day-one line on a phone, at the same height', async (t) => {
+	const { page, origin, map } = await openApp(t);
+	const strip = page.locator('.map-strip');
+	const answered = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free' },
+		{ map: pageMap(), checks: [], reveals: [], submissionId: 's1', callId: 'c1', turn: 1, at: new Date().toISOString() }).value;
+	for (const [width, height] of [[390, 844], [320, 640]]) {
+		await page.setViewportSize({ width, height });
+		map.answer = mapView(pageMap(), [], 'page-1');
+		await page.goto(origin);
+		await strip.waitFor();
+		const tall = (await strip.boundingBox()).height;
+		// Opening the map reads it again, so the answer lands as news.
+		map.answer = mapView(pageMap(), [answered], 'page-1');
+		await strip.click();
+		const news = page.locator('.map-strip-news');
+		await news.waitFor({ state: 'attached' });
+		await page.keyboard.press('Escape');
+		assert.equal(await news.textContent(), 'Answered with help. Comes back tomorrow.');
+		assert.equal((await strip.boundingBox()).height, tall, `${width}px: the strip keeps its height`);
+		const box = await page.locator('.map-strip-text').evaluate((node) => node.getBoundingClientRect().right);
+		for (const part of ['.map-strip-room', '.map-strip-news']) {
+			const seen = await page.locator(part).evaluate((node) => ({ cut: node.scrollWidth - node.clientWidth, right: node.getBoundingClientRect().right }));
+			assert.ok(seen.cut <= 0 && seen.right <= box + 0.5, `${width}px: ${part} is cut (${JSON.stringify(seen)}, row ends at ${box})`);
+		}
+	}
 });
 
 // The rail's title carried its focus mark and the space over the check line. Failure case: with no title, the keyboard
