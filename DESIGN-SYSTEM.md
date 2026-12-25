@@ -95,9 +95,8 @@ choice to reveal an answer, “Try once more” is ink and “See it” is a pap
 ### Liquid ink
 
 For an async commit that opens or keeps something (Start
-with a room), use the liquid ink key: one hand-laid pool of unlit ink, painted as the
-landing page's drop (a wash lighter at the top, an edge that thins into the paper, fine tooth),
-with its arrow inside, flat on a soft shadow as every ink key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
+with a room), use the liquid ink key: one hand-laid pool of ink in one flat tone,
+its outline a little uneven, with its arrow inside, flat on a soft shadow as every ink key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
 a press blooms slowly from where it landed and the pool settles darker. One per screen, never for instant
 navigation or a repeated Send.
 

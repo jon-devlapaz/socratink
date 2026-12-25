@@ -155,9 +155,8 @@ stays raw with an `off-scale:` comment that says why.
 
 What stays the same on every screen: ivory paper, serif headings with the
 stressed word in italic, one teal accent, plain pill keys and generous empty
-space. No mascots, emoji or gradients behind content. Hard-edged ruled lines,
-a list fading at its scroll edge and the
-[liquid ink key](DESIGN-SYSTEM.md#liquid-ink) are drawn with gradients and stay.
+space. No mascots, emoji or gradients. Hard-edged ruled lines and a list fading
+at its scroll edge are drawn with CSS gradients and stay.
 
 ### Space
 

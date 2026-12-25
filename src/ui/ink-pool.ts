@@ -5,10 +5,9 @@ const INK_PAD = 6;
 
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }';
 
-/** One hand-laid pool of ink, painted as the landing page's ink (socratink-landing-page src/lib/ink/finish.ts,
- * INK_LIGHT): unlit, a cloudy wash that is lighter at the top, an edge that thins into the paper, fine tooth.
- * Design jam direction B (2026-12-14, Jon: "It's elegant"). Hover soaks more ink in; a press blooms from the
- * press point, the rim swells, the pool takes one breath, the outline seeps into the paper and it settles darker. */
+/** One hand-laid pool of ink, one flat tone from edge to edge: no wash, no shading (Jon's no-gradients rule, 2026-12-25).
+ * The outline is a little uneven, as a drop's is. Hover soaks more ink in; a press blooms from the press point, the rim
+ * swells, the pool takes one breath, the outline seeps into the paper and it settles darker. */
 const FRAG = `
 precision highp float;
 uniform vec2 size;
@@ -16,7 +15,6 @@ uniform float pad;
 uniform float dpr;
 uniform vec3 paper;
 uniform vec3 pigment;
-uniform float bleed;
 uniform float seed;
 uniform float deepen;
 uniform float settle;
@@ -58,20 +56,9 @@ void main() {
   float body = 1.0 - smoothstep(-0.42, 0.42, d);
   float alpha = max(body, fringe * step(0.0, d));
   if (alpha <= 0.002) { gl_FragColor = vec4(0.0); return; }
-  vec2 c = size * 0.5;
-  vec2 p = (xy - c) / 72.0;
-  vec2 q = (xy - c) / c;
-  float wash = smoothstep(-0.95, 0.95, q.y + q.x * 0.1);
-  float grazing = 1.0 - smoothstep(0.0, 2.6, -d);
-  float cloud = inkNoise(p * 2.8 + vec2(3.2, 7.1) + seed) * 0.6 + inkNoise(p * 7.5 + seed) * 0.28 + inkNoise(p * 19.0) * 0.12;
-  float tooth = inkNoise(xy * 1.6);
   float inside = 1.0 - smoothstep(front - 22.0, front + 4.0, pr);
   float soak = clamp(deepen * 0.5 + max(settle * 0.8, inside * step(0.01, front)) * 0.5, 0.0, 0.66);
-  float washK = 0.8 * (1.0 - soak);
-  float density = 0.96 - wash * washK * (0.3 + cloud * 0.25)
-    - pow(grazing, 2.4) * bleed * (0.4 + wash) * (1.0 - 0.5 * soak)
-    + (tooth - 0.5) * 0.055
-    + ring * band * 0.06;
+  float density = 0.93 + soak * 0.09 + ring * band * 0.06;
   density = mix(0.32 + fibre * 0.12, density, body);
   vec3 col = mix(paper, pigment, clamp(density, 0.18, 0.99));
   gl_FragColor = vec4(col * alpha, alpha);
@@ -132,7 +119,7 @@ export function useInkPool(body: RefObject<HTMLElement | null>, canvas: RefObjec
 		const s = { w: 0, h: 0, hover: 0, deepen: 0, settle: 0, spread: 0, front: 0, ring: 0, breath: 0, px: 0, py: 0, t0: -1, opened: false };
 		let lost = false;
 
-		/** The page's paper and ink, read again on every theme change. Dark ink bleeds less (the landing page's 0.2). */
+		/** The page's paper and ink, read again on every theme change. */
 		const colours = () => {
 			const style = getComputedStyle(face);
 			const paper = rgb(style.getPropertyValue('--paper'));
@@ -140,7 +127,6 @@ export function useInkPool(body: RefObject<HTMLElement | null>, canvas: RefObjec
 			if (!paper || !pigment) return false;
 			gl.uniform3fv(u('paper'), paper);
 			gl.uniform3fv(u('pigment'), pigment);
-			gl.uniform1f(u('bleed'), paper[0] + paper[1] + paper[2] < 1.5 ? 0.2 : 0.3);
 			return true;
 		};
 		const draw = () => {
