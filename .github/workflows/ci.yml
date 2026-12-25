@@ -37,6 +37,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The job runs as root in the image and the checkout belongs to the runner's user, so git refuses the folder
+      # ("dubious ownership") until it is named safe. scripts/check-fast.mjs lists tests with git.
+      - name: Let git read the checkout inside the image
+        shell: bash
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - uses: ./.github/actions/setup
         with:
           browsers: 'false'
