@@ -91,7 +91,8 @@ const judged = (label: string, ...turns: Turn[]) => failed(oneRoomScenarios.find
 
 test('an ask for a guess fails on a clue, two questions, a mark, a card, no ask, or the written question', () => {
 	const when = (reply: WireMessage, more: Partial<Turn> = {}) => judged('idk-guess-asked', { ...askTurn, reply, ...more });
-	for (const plain of [ask, 'That\'s fine. Give me a one-line guess: how could a drug that helps look like it harms?', 'No problem at all. Take a one-line guess, even a rough one.']) {
+	for (const plain of [ask, 'That\'s fine. Give me a one-line guess: how could a drug that helps look like it harms?', 'No problem at all. Take a one-line guess, even a rough one.',
+		'What\'s your best guess, at a high level?', 'There is no risk in being wrong. What is your one-line guess?', 'At any rate, what is your one-line guess?']) {
 		assert.deepEqual(when(say(plain)), [], plain);
 	}
 	for (const clue of ['That is fine. Think about which patients get it. What is your one-line guess?', 'That is fine. What is your guess about the death rate?']) {
