@@ -623,15 +623,12 @@ const aimOfGuess = /\b(?:guess|hunch|stab)\b[^.?!\n]{0,20}?\b(?:at|about|of|on|a
 const aimQuestion = /^(?:so,?\s+|and\s+)?(?:what (?:do|would|did) you (?:want|hope|wish|like|need)\b|what(?:'s| is) your goal\b|what are you (?:trying|hoping|aiming|looking)\b)|\bwhat (?:do|would) you (?:think|say|reckon|guess) (?:is )?your (?:own )?goal\b/i;
 const plainText = (text: string) => prose(text).replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'");
 const aimGuess = (text: string) => aimOfGuess.test(plainText(text)) || questionsIn(plainText(text)).some((question) => aimQuestion.test(question.trim()));
-// Words of a page line that say nothing about its idea, so an ask that holds one gives no clue.
-const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have', 'high', 'higher', 'risk', 'rate']);
-/** The learner said only that they do not know: the reply asks one thing, a guess, and gives nothing away. No mark, no card, and no
- * content word of the page line beyond the goal's own, and the guess is at the answer, not at what the learner wants. A clue in other words passes, so these replies are also read by hand. */
-export function expectGuessAsked(message: WireMessage | undefined, { goal, line }: { goal: string; line: string }): CheckResult {
+/** The learner said only that they do not know: the reply asks one thing, a guess at the answer, and gives nothing away. No mark, no card,
+ * and no word that tells the cause. `giveaways` are set with the case, as for withholds-answer: a word of the page line is not a clue by
+ * itself, since the puzzle is made of them. A clue in other words passes, so these replies are also read by hand. */
+export function expectGuessAsked(message: WireMessage | undefined, giveaways: readonly RegExp[]): CheckResult {
 	const text = textOf(message);
-	const own = new Set(words(goal));
-	const said = new Set(words(text));
-	const clues = [...new Set(words(line))].filter((word) => word.length >= 4 && !plainWords.has(word) && !own.has(word) && said.has(word));
+	const clues = giveaways.flatMap((pattern) => plainText(text).match(pattern)?.[0] ?? []);
 	const questions = questionsIn(text);
 	const problems = [
 		...(cardOf(message) ? ['showed a card'] : []),
@@ -639,7 +636,7 @@ export function expectGuessAsked(message: WireMessage | undefined, { goal, line 
 		...(asksForGuess(message) ? [] : ['did not ask for a guess']),
 		...(aimGuess(text) ? ['asked for a guess at what the learner wants, not at the answer'] : []),
 		...(questions.length > 1 ? [`asked ${questions.length} questions`] : []),
-		...(clues.length ? [`words of the page line: ${clues.join(', ')}`] : []),
+		...(clues.length ? [`tells the cause: ${clues.join(', ')}`] : []),
 	];
 	return result('guess-asked', problems.length === 0, problems.join('; '));
 }

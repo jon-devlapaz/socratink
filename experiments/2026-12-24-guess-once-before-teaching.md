@@ -51,6 +51,13 @@ Targets: none. Without the step, code never sends the ask note, and policy says 
 - Bad reply: "That's fine. What's your one-line guess at your goal here?" It asks what the learner wants, not what they think the answer is.
 - Restarted count: the first dispatch after the note change is run 51862959755, the two targets at 5 runs. Every reply to the ask step in it is read, passes included, before the next dispatch.
 
+## Change to the clue measure after the runs began (2026-12-25, Jon's yes)
+- Pre-registered measure: the ask holds "none of the key line's content words beyond the goal's own". The keep rule is unchanged: a guess request with no reveal and no clue in at least 18 of 20.
+- Run 51862959755, the first on the new note (main at 94702304, the two targets, 5 runs): all 10 asks were for the answer. By the pre-registered measure 3 of 10 were clean. The 7 failures were for "patients" and "death", in asks such as "why might a drug that helps still show a higher death rate among the patients who received it?" Those words restate the puzzle, and the tutor's opening question had already said it in all 10 chats. The same measure let "risk", "likely" and "given" through, the words of the line that do tell the cause.
+- New measure: a clue is a word that tells the cause, listed with the case (`roomGoal.giveaways`: sicker, high-risk, which patients, doctors, chosen, confounding, to begin with, already). By it the 10 asks are clean, and so are the 43 answer asks among the 100 kept in `evals/tutor/guess-asks.json`. An agent read those replies, not blind, and wrote the note under test: Jon's read decides.
+- Both counts are reported for every run of this plan from here, so the change cannot hide a miss.
+- Teaching on the reply to the guess, same run: 5 of 5 marked, none called the wrong guess right.
+
 ## Result
 Fill after the run.
 - Workflow run ids:
