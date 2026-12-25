@@ -1,7 +1,8 @@
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
 import { lineOnPage } from './page-goals.ts';
-import { isNonAnswer, saysDontKnow } from './skill-map-grader.ts';
-import { asksHelp, noAttempt, showsConsentCard, type StepInput, type StepState } from './step.ts';
+import { asksForAnswer } from './mark-reveal.ts';
+import { asksOwnQuestion, isNonAnswer, saysDontKnow } from './skill-map-grader.ts';
+import { asksHelp, noAttempt, showsConsentCard, type GuessStep, type StepInput, type StepState } from './step.ts';
 
 type Sent = StepState['submissions'][number];
 
@@ -32,9 +33,23 @@ export function keptGoalLine({ pageText, goalLine, text, last, begun }: { pageTe
 /** After this many empty-handed messages in a row the next reply brings the explain question, so every learner reaches a room. */
 const maxHeld = 3;
 
+/** The whole message says that the learner does not know: "I don't know", "still no idea", or "nothing" and "not much" said
+ * the same way. "No" is not one: it can be the right answer to a yes-or-no question. */
+function noFooting(text: string): boolean {
+	const words = text.replace(/\bstill\b/iu, '');
+	return saysDontKnow(words) || saysDontKnow(words.replace(/\b(?:nothing(?: really)?|not (?:much|a lot|really))\b/iu, 'idk'));
+}
+
+/** The message ends on a request to be told ("idk, what's the answer?"). */
+function asksToBeTold(text: string): boolean {
+	return asksForAnswer(text) || /\b(?:what is it|what(?:['’]?s| is) the answer|can you tell me)(?:[\s\p{P}]+(?:please|sorry|honestly|at all|tbh|anymore|this one|here|yet))*[\s\p{P}]*$/iu.test(text);
+}
+
+const givesUp = /\b(?:i give up|i(?:['’]?m| am) stuck)\b/iu;
+
 /** The message brings no attempt, and code can tell: a hint request, a steering key, "I don't know", "just tell me", a bare "ok". */
 function emptyHanded(input: StepInput): boolean {
-	return asksHelp(input) || noAttempt(input) || saysDontKnow(input.text) || isNonAnswer(input.text);
+	return asksHelp(input) || noAttempt(input) || noFooting(input.text) || isNonAnswer(input.text);
 }
 
 /** A stored card press: Hint, I don't know, Try once more, or See it, which is known by the card on the reply before it. */
@@ -48,11 +63,40 @@ export function beforeExplain(state: StepState): boolean {
 	return goalMessage(state) !== undefined && !state.submissions.some(({ step, outcome }) => step?.kind === 'room-ask' && outcome === 'completed');
 }
 
+/** The learner wrote a try of their own: three words or more, and not a question, a picked choice or an empty-handed message. */
+function wroteGuess(input: StepInput): boolean {
+	return !emptyHanded(input) && !asksOwnQuestion(input.text) && !input.text.startsWith(questionnaireAnswerPrefix) && input.text.trim().split(/\s+/u).length >= 3;
+}
+
+const pressed = (input: StepInput) => Boolean(input.cardHelp || input.seeIt || input.tryOnceMore);
+
+/** The teaching a learner is owed once they were asked for a guess: it comes on their guess, or when they say again that
+ * they do not know, whatever came in between. A learner who asked for the answer in between was told then. */
+function owedTeaching(state: StepState, input: StepInput): GuessStep | undefined {
+	if (pressed(input) || !beforeExplain(state)) return undefined;
+	const completed = state.submissions.filter(({ outcome }) => outcome === 'completed');
+	const asked = completed.findIndex(({ step }) => step?.kind === 'room-guess');
+	if (asked < 0 || completed.slice(asked + 1).some(({ step, text }) => step?.kind === 'room-guess' || asksToBeTold(text ?? ''))) return undefined;
+	const wrote = wroteGuess(input);
+	return wrote || noFooting(input.text) ? { kind: 'room-guess', move: 'teach', wrote } : undefined;
+}
+
+/** What a learner who does not know gets before the explain question: once in a chat they are asked for a one-line guess, then
+ * taught. One who asks to be told, gives up or is stuck is taught at once by the tutor's standing rules. */
+export function guessStep(state: StepState, input: StepInput): GuessStep | undefined {
+	const teach = owedTeaching(state, input);
+	if (teach) return teach;
+	const plain = !pressed(input) && noFooting(input.text) && !asksToBeTold(input.text) && !givesUp.test(input.text);
+	return plain && beforeExplain(state) && !asksExplain(state, input)
+		&& !state.submissions.some(({ step, outcome }) => step?.kind === 'room-guess' && outcome === 'completed') ? { kind: 'room-guess', move: 'ask' } : undefined;
+}
+
 /** Whether the reply to this message ends on the goal's explain question: once, on the first attempt after the goal and one
  * more attempt. An empty-handed message is taught first: it neither brings the question nor counts, until `maxHeld` of them
- * in a row. A card press chooses how the last reply goes on, so it neither brings the question nor counts either way. */
+ * in a row. A card press chooses how the last reply goes on, so it neither brings the question nor counts either way.
+ * Teaching owed after a guess comes before the question, once. */
 export function asksExplain(state: StepState, input: StepInput): boolean {
-	if (input.cardHelp || input.seeIt || input.tryOnceMore || !beforeExplain(state)) return false;
+	if (pressed(input) || !beforeExplain(state) || owedTeaching(state, input)) return false;
 	const completed = state.submissions.filter(({ outcome }) => outcome === 'completed');
 	let attempts = 0;
 	let held = 0;
