@@ -567,6 +567,18 @@ describe('the same page line in two chats', () => {
 		}
 	});
 
+	// Failure case: a learner types the answer as their goal and stops the reply, then sends another goal. When a reply to
+	// "show my map" says that answer, it reads as words they had already, and the other chat's check reads "on your own".
+	it('the words of a goal message that was stopped are not known words, so a reply that says them marks the check', async () => {
+		for (const goal of [sitting[0], { text: pageGoal, pick: true, reply: 'What do you think happens first?' }]) {
+			const kept = await stores();
+			const turns = [{ text: 'Salt pulls the water into the cell', pick: true, outcome: 'aborted' }, goal,
+				{ text: 'show my map', reply: 'Salt pulls the water into the cell.' }];
+			for (const [sent, hour] of [26, 27, 39.5].entries()) await judge(kept, second, pageSnapshot(...turns.slice(0, sent + 1)), String(sent + 1), hour);
+			assert.equal(markOf(await laterCheck(kept, 40), false), 'helped', goal.goalLine ? 'a suggested goal with its line' : 'a typed goal with no line');
+		}
+	});
+
 	it('a chat whose pick found no line leaves the check of another goal the learner\'s own, and later words are not its goal', async () => {
 		const kept = await stores();
 		await sit(kept, [{ text: otherGoal, pick: true, reply: 'What do you think?' }, { text: pageGoal, reply: 'The salt draws the water across.' }], 25);
