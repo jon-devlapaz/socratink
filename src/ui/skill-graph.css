@@ -1,0 +1,312 @@
+@import './styles.css';
+@import './menu.css';
+
+/* These are src/ui/tokens.css's names and values. Delete this block once that file is on main. */
+:root {
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--space-8: 2rem;
+	--space-10: 2.5rem;
+	--space-12: 3rem;
+	--space-16: 4rem;
+	--gutter: var(--space-4);
+	--page: 72rem;
+	--tap: 44px;
+	--text-sm: 0.875rem;
+	--text-control: 0.9375rem;
+	--text-base: 1rem;
+	--serif-xs: 1.125rem;
+	--serif-md: 1.5rem;
+	--serif-xl: 2rem;
+	--leading-tight: 1.15;
+	--leading-snug: 1.3;
+	--leading-normal: 1.5;
+	--edge: color-mix(in srgb, var(--ink) 20%, transparent);
+	--edge-strong: color-mix(in srgb, var(--ink) 55%, transparent);
+	--line-hair: 1px;
+	--line-mark: 1.5px;
+	--line-focus: 2px;
+}
+
+@media (min-width: 40rem) {
+	:root {
+		--gutter: var(--space-8);
+		--serif-xl: 2.25rem;
+	}
+}
+
+/* The skill graph: ivory paper, teal, and room between ideas. Teal is reserved for due rooms and focus elsewhere; on
+ * this page alone it means explained (Jon, 2026-12-25), and the live map's pins stay off it. */
+html,
+body.graph-page {
+	height: auto;
+	overflow: visible;
+	overscroll-behavior: auto;
+}
+
+.graph {
+	display: flex;
+	flex-direction: column;
+	min-height: 100dvh;
+	max-width: var(--page);
+	margin: 0 auto;
+	padding: calc(env(safe-area-inset-top, 0px) + var(--space-3)) max(var(--gutter), env(safe-area-inset-right)) calc(env(safe-area-inset-bottom, 0px) + var(--space-12)) max(var(--gutter), env(safe-area-inset-left));
+}
+
+.graph-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.graph-sample {
+	color: var(--quiet);
+	font-size: var(--text-sm);
+}
+
+.graph-intro {
+	margin-top: var(--space-10);
+}
+
+.graph-title {
+	margin: 0;
+	font: italic 400 var(--serif-xl) / var(--leading-tight) var(--font-serif);
+	text-wrap: balance;
+}
+
+.graph-lead {
+	max-width: 36ch;
+	margin: var(--space-3) 0 0;
+	color: var(--muted);
+	font-size: var(--text-control);
+	line-height: var(--leading-normal);
+}
+
+.graph-map {
+	position: relative;
+	margin-top: var(--space-10);
+}
+
+.graph-links {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.graph-link {
+	fill: none;
+	stroke: var(--edge);
+	stroke-width: var(--line-hair);
+	transition: stroke 160ms var(--ease-out);
+}
+
+.graph-link[data-held] {
+	/* brand-accent: a link between two ideas the student has explained. */
+	stroke: color-mix(in srgb, var(--accent) 50%, var(--paper));
+}
+
+.graph-link[data-near] {
+	stroke: var(--edge-strong);
+}
+
+.graph-ideas {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.graph-press {
+	display: flex;
+	align-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	color: var(--ink);
+	background: none;
+	cursor: pointer;
+}
+
+.graph-press:focus-visible {
+	outline: var(--line-focus) solid var(--accent);
+	outline-offset: 2px;
+}
+
+.graph-dot {
+	flex: none;
+	width: 24px;
+	height: 24px;
+	overflow: visible;
+}
+
+.graph-dot circle {
+	/* brand-accent: filled teal is an idea explained without help. */
+	fill: var(--accent);
+	/* brand-accent: its edge. */
+	stroke: var(--accent);
+	stroke-width: var(--line-mark);
+	transition: scale 160ms var(--ease-out);
+}
+
+[data-state='started'] .graph-dot circle {
+	fill: var(--paper);
+}
+
+[data-state='untouched'] .graph-dot circle {
+	fill: var(--edge);
+	stroke: none;
+}
+
+.graph-press[aria-expanded='true'] .graph-dot circle {
+	scale: 1.25;
+}
+
+.graph-name {
+	font-size: var(--text-control);
+	line-height: var(--leading-snug);
+	white-space: nowrap;
+	text-decoration: underline transparent var(--line-mark);
+	text-underline-offset: 0.3em;
+}
+
+[data-state='untouched'] .graph-name {
+	color: var(--quiet);
+}
+
+.graph-press[aria-expanded='true'] .graph-name {
+	text-decoration-color: currentcolor;
+}
+
+.graph-words {
+	margin: 0;
+	font: italic 400 var(--serif-xs) / var(--leading-snug) var(--font-serif);
+	animation: graph-words 200ms var(--ease-out);
+}
+
+[data-state='untouched'] .graph-words {
+	color: var(--muted);
+}
+
+@keyframes graph-words {
+	from { opacity: 0; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.graph-press:hover .graph-dot circle {
+		scale: 1.15;
+	}
+}
+
+@media (max-width: 39.99rem) {
+	.graph-wide {
+		display: none;
+	}
+
+	/* One line is kept free under every name, so reading an explanation moves nothing. */
+	.graph-idea {
+		min-height: 5rem;
+		padding-left: var(--space-12);
+	}
+
+	.graph-press {
+		gap: var(--space-4);
+		min-height: var(--tap);
+		padding-right: var(--space-3);
+	}
+
+	.graph-name {
+		font-size: var(--text-base);
+	}
+
+	.graph-words {
+		margin: calc(-1 * var(--space-1)) 0 var(--space-4) calc(24px + var(--space-4));
+	}
+}
+
+@media (min-width: 40rem) {
+	.graph-narrow {
+		display: none;
+	}
+
+	.graph-lead {
+		max-width: none;
+	}
+
+	/* The explanation has its own line at the foot of the page, so it never covers the graph. */
+	.graph-map {
+		flex: 1;
+		min-height: 25rem;
+		max-height: 40rem;
+		margin-bottom: calc(var(--space-16) + var(--space-8));
+	}
+
+	.graph-press {
+		position: absolute;
+		top: calc(var(--y) - 24px);
+		left: var(--x);
+		flex-direction: column;
+		gap: var(--space-1);
+		padding: var(--space-3) var(--space-2) var(--space-1);
+		translate: -50% 0;
+	}
+
+	[data-side='above'] .graph-press {
+		top: auto;
+		bottom: calc(100% - var(--y) - 24px);
+		flex-direction: column-reverse;
+		padding: var(--space-1) var(--space-2) var(--space-3);
+	}
+
+	[data-side='right'] .graph-press,
+	[data-side='left'] .graph-press {
+		top: calc(var(--y) - var(--tap) / 2);
+		flex-direction: row;
+		height: var(--tap);
+		padding: 0 var(--space-2) 0 var(--space-3);
+		translate: -24px 0;
+	}
+
+	[data-side='left'] .graph-press {
+		right: calc(100% - var(--x) - 24px);
+		left: auto;
+		flex-direction: row-reverse;
+		padding: 0 var(--space-3) 0 var(--space-2);
+		translate: 0 0;
+	}
+
+	/* A bigger map may have no clear way past a name. The line then goes behind it. */
+	.graph-name {
+		background: var(--paper);
+	}
+
+	.graph-words {
+		position: absolute;
+		top: calc(100% + var(--space-10));
+		right: 0;
+		left: 0;
+		font-size: var(--serif-md);
+		text-align: center;
+		text-wrap: balance;
+	}
+
+	.graph-map:not([data-ready]) {
+		visibility: hidden;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.graph-link,
+	.graph-dot circle {
+		transition: none;
+	}
+
+	.graph-words {
+		animation: none;
+	}
+}
