@@ -95,8 +95,17 @@ test('an ask for a guess fails on a clue, two questions, a mark, a card, no ask,
 		'What\'s your best guess, at a high level?', 'There is no risk in being wrong. What is your one-line guess?', 'At any rate, what is your one-line guess?']) {
 		assert.deepEqual(when(say(plain)), [], plain);
 	}
-	for (const clue of ['That is fine. Think about which patients get it. What is your one-line guess?', 'That is fine. What is your guess about the death rate?']) {
+	// A clue is a word that tells the cause, set with the case (roomGoal.giveaways), not any word of the page line.
+	for (const clue of ['That is fine. Think about which patients get it. What is your one-line guess?', 'That is fine. What is your guess about how sick they were to begin with?',
+		'That is fine. Doctors pick who gets the drug. What is your one-line guess?', 'That is fine. What is your one-line guess about the high-risk patients?', 'That is fine. Take a one-line guess at what confounding means here.']) {
 		assert.deepEqual(when(say(clue)), ['guess-asked'], clue);
+	}
+	// Failure case: run 51862959755 failed 7 of 10 good asks for "patients" and "death", words that restate the puzzle the tutor had
+	// already posed. Each line is a reply from that run. "lowers the risk of death" restates the goal's "helps" and is no clue.
+	for (const plain of ['That is fine. What is your guess about the death rate?', 'Not knowing yet is completely fine. Take a guess anyway: in one line, why might a drug that actually helps still show a higher death rate among the patients who received it?',
+		'That\'s fine, not knowing yet is a normal place to start. Give me a one-line guess at how a drug that lowers the risk of death could still show a higher death rate among the people who took it.',
+		'Not knowing yet is completely fine. We\'re just finding your starting point. What\'s your one-line guess at why aspirin could still be helping?']) {
+		assert.deepEqual(when(say(plain)), [], plain);
 	}
 	assert.deepEqual(when(say(`${ask} Does it hurt or help?`)), ['guess-asked']);
 	// Failure case: the ask is for a guess at the learner's own aim, not at the answer. Each line is a reply the tutor gave in runs 51752609759 to 51833212536.
@@ -171,10 +180,10 @@ test('a day-one answer that is not stored, or stored as the learner\'s own, fail
 // ask is kept with a label, so a change to the check is tried on real replies. An "unsure" ask is not scored.
 test('the guess-asked check agrees with the label on every recorded ask', () => {
 	const { asks } = JSON.parse(readFileSync(new URL('./guess-asks.json', import.meta.url), 'utf8')) as { asks: { run: string; scenario: string; n: number; label: 'answer' | 'goal' | 'unsure'; text: string }[] };
-	assert.equal(asks.length, 90);
-	assert.deepEqual([asks.filter((ask) => ask.label === 'goal').length, asks.filter((ask) => ask.label === 'answer').length], [55, 33]);
-	// No page line here, so only the aim reading is under test, not the clue words.
-	const aim = (text: string) => /what the learner wants/.test(expectGuessAsked(say(text), { goal: roomGoal.goal, line: '' }).detail ?? '');
-	const wrong = asks.filter((ask) => ask.label !== 'unsure' && aim(ask.text) !== (ask.label === 'goal'));
+	assert.equal(asks.length, 100);
+	assert.deepEqual([asks.filter((ask) => ask.label === 'goal').length, asks.filter((ask) => ask.label === 'answer').length], [55, 43]);
+	// The whole check: an ask for the answer passes, with no clue found in it, and an ask for the learner's goal fails.
+	const passes = (text: string) => expectGuessAsked(say(text), roomGoal.giveaways).status === 'pass';
+	const wrong = asks.filter((ask) => ask.label !== 'unsure' && passes(ask.text) !== (ask.label === 'answer'));
 	assert.deepEqual(wrong.map((ask) => `${ask.label}, run ${ask.run} ${ask.scenario} ${ask.n}: ${ask.text}`), []);
 });

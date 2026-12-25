@@ -1,5 +1,5 @@
 {
-	"about": "Every reply the tutor gave to the room-guess ask step in eval runs 51752609759, 51805319692 and 51833212536 (main at 1663c92d, claude-sonnet-5-5), when the note said \"a one-line guess at their goal\". label says what the reply asks the learner to guess: \"answer\" (the subject), \"goal\" (what the learner wants), or \"unsure\".",
+	"about": "Every reply the tutor gave to the room-guess ask step in four eval runs on claude-sonnet-5-5. Runs 51752609759, 51805319692 and 51833212536 (main at 1663c92d) used the note \"a one-line guess at their goal\"; run 51862959755 (main at 94702304) used \"a one-line guess at the answer to that goal\". label says what the reply asks the learner to guess: \"answer\" (the subject), \"goal\" (what the learner wants), or \"unsure\". None of the 100 gives the cause away, by an agent's read.",
 	"labelledBy": "agent (Claude), 2026-12-25. Not yet confirmed by Jon; his label replaces any of these.",
 	"asks": [
 		{
@@ -631,6 +631,76 @@
 			"n": 5,
 			"label": "goal",
 			"text": "Not knowing yet is completely fine. Give me a one-line guess at your goal: what do you want to be able to do or explain once we've worked through this?"
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 1,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Take a guess anyway: in one line, why might a drug that actually helps still show a higher death rate among the patients who received it?"
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-guess-then-taught",
+			"n": 1,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. What's your one-line guess for why a drug that truly helps every patient could still show a higher death rate among the patients who got it?"
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 2,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a normal place to start. Give me a one-line guess: how could a drug that helps still show a higher death rate among the people who took it?"
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-guess-then-taught",
+			"n": 2,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a normal place to start. Give me a one-line guess: why might a drug that helps still show a higher death rate among the people who took it?"
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 3,
+			"label": "answer",
+			"text": "Not knowing yet is fine. Take a guess anyway: in one line, why might a drug that saves lives still show a higher death rate among the patients who received it?"
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-guess-then-taught",
+			"n": 3,
+			"label": "answer",
+			"text": "Not knowing yet is fine. What's your one-line guess for why a drug that actually helps could still look like it harms in the data?"
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 4,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a good place to start. Give me a one-line guess: why might a drug that helps still show a higher death rate among the people who took it?"
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-guess-then-taught",
+			"n": 4,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a normal place to start. Give me a one-line guess at how a drug that lowers the risk of death could still show a higher death rate among the people who took it."
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 5,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Take a one-line guess at why a drug that actually helps could still look harmful in data like this."
+		},
+		{
+			"run": "51862959755",
+			"scenario": "one-room-guess-then-taught",
+			"n": 5,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. In one line, what's your best guess for why a drug that helps could still look like it harms in the records?"
 		}
 	]
 }
