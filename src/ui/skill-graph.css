@@ -203,7 +203,8 @@ body.graph-page {
 	}
 }
 
-@media (max-width: 39.99rem) {
+/* The path runs up to 48rem: a narrower graph has no room to keep its lines off its names. */
+@media (max-width: 47.99rem) {
 	.graph-wide {
 		display: none;
 	}
@@ -222,6 +223,9 @@ body.graph-page {
 
 	.graph-name {
 		font-size: var(--text-base);
+		overflow-wrap: anywhere;
+		text-align: start;
+		white-space: normal;
 	}
 
 	.graph-words {
@@ -229,7 +233,7 @@ body.graph-page {
 	}
 }
 
-@media (min-width: 40rem) {
+@media (min-width: 48rem) {
 	.graph-narrow {
 		display: none;
 	}
@@ -241,7 +245,8 @@ body.graph-page {
 	/* The explanation has its own line at the foot of the page, so it never covers the graph. */
 	.graph-map {
 		flex: 1;
-		min-height: 25rem;
+		/* A narrower graph is taller, so its names keep the room they need. */
+		min-height: clamp(25rem, 52rem - 42vw, 40rem);
 		max-height: 40rem;
 		margin-bottom: calc(var(--space-16) + var(--space-8));
 	}

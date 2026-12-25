@@ -10,7 +10,7 @@ import './skill-graph.css';
 const map = requireElement<HTMLElement>('#map');
 const list = requireElement<HTMLOListElement>('#ideas');
 const links = requireElement<SVGSVGElement>('#links');
-const phone = window.matchMedia('(max-width: 39.99rem)');
+const phone = window.matchMedia('(max-width: 47.99rem)');
 const svgName = 'http://www.w3.org/2000/svg';
 
 const stateWords: Record<Idea['state'], string> = { explained: 'explained', started: 'in progress', untouched: 'not started' };

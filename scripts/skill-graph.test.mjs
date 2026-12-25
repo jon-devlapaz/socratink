@@ -83,14 +83,14 @@ const places = (page) => page.locator('.graph-dot').evaluateAll((dots) => dots.m
 	return [Math.round(box.left + scrollX), Math.round(box.top + scrollY)];
 }));
 
-for (const [width, height] of [[320, 568], [390, 844], [640, 900], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]]) {
+for (const [width, height] of [[320, 568], [390, 844], [640, 900], [645, 700], [768, 1024], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]]) {
 	test(`at ${width}px every name is clear, and an explanation opens without moving the map`, async (t) => {
 		const page = await open(t, width, height);
 		assert.deepEqual(await clashes(page), []);
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off the side');
 		const before = await places(page);
-		if (width < 640) {
-			assert.equal(new Set(before.map(([x]) => x)).size, 1, 'the phone path is one column');
+		if (width < 768) {
+			assert.equal(new Set(before.map(([x]) => x)).size, 1, 'the path is one column');
 			assert.deepEqual(before.map(([, y]) => y), before.map(([, y]) => y).sort((a, b) => a - b), 'read from the top down');
 		}
 		for (const idea of ideas) {
@@ -104,6 +104,13 @@ for (const [width, height] of [[320, 568], [390, 844], [640, 900], [768, 1024], 
 		assert.equal(await page.locator('.graph-words:visible').count(), 0);
 	});
 }
+
+test('at double text size a phone still shows whole names, with nothing off the side', async (t) => {
+	const page = await open(t, 390, 844);
+	await page.addStyleTag({ content: 'html { font-size: 32px; }' });
+	assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+	assert.ok(await page.locator('.graph-name').evaluateAll((names) => names.every((name) => name.getBoundingClientRect().right <= innerWidth)));
+});
 
 test('turning a phone sideways and back draws the right one each time', async (t) => {
 	const page = await open(t, 390, 844);
