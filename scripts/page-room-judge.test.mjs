@@ -246,7 +246,9 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 
 	it('an attempt the grader skips, or a give-up whose reply did not finish, stores nothing', async () => {
 		for (const text of ['I don\'t know the year but wages rose because workers were scarce', 'I don\'t know, maybe salt pulls water?',
-			'idk, I think the salt pulls it', 'It goes in because of salt. Now give me the answer', 'Salt pulls it, tell me if I\'m right', 'don\'t tell me yet']) {
+			'idk, I think the salt pulls it', 'It goes in because of salt. Now give me the answer', 'Salt pulls it, tell me if I\'m right', 'don\'t tell me yet',
+			// Review, 2026-12-24: a short message with "tell me" in it was read as a give-up. Failure case: "give me a second" ends the room.
+			'give me a second', 'tell me more', 'show me a simpler one', 'you didn\'t tell me that part', 'Water goes in. Tell me more']) {
 			const store = await storeOf();
 			assert.deepEqual(await judge(store, fakeModel({ grade: skips }), await answerTurn(text), '4'), { grade: 'skipped' }, text);
 			assert.deepEqual(await checksOf(store), [], text);
