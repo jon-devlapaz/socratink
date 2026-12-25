@@ -132,6 +132,13 @@ describe('a one-room map from goal words', () => {
 		assert.equal(explainQuestion(' Explain why a cell swells '), 'Write it from memory, in your own words: Explain why a cell swells.');
 	});
 
+	it('a goal typed as a question or with an exclamation mark ends on one full stop', () => {
+		for (const end of ['?', '!', '?!', ' ? ', '...', '?.']) {
+			assert.equal(explainQuestion(`Why does a cell swell${end}`), 'Write it from memory, in your own words: Why does a cell swell.');
+		}
+		assert.equal(explainQuestion('Why? Explain the swelling'), 'Write it from memory, in your own words: Why? Explain the swelling.');
+	});
+
 	it('is never taken for a library map', () => {
 		assert.equal(isCurated(pageMap()), false);
 		assert.equal(curatedForMap(pageMap()), undefined);

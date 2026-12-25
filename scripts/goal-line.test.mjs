@@ -76,3 +76,109 @@ test('a goal of exactly 80 characters is offered, and one of 81 is not', async (
 	const line = 'Salt cannot cross the membrane at all.';
 	assert.deepEqual(await read(line, [['a'.repeat(80), line], ['b'.repeat(81), line]]), { goals: ['a'.repeat(80)], lines: [line] });
 });
+
+// The pick for a goal the learner typed. Failure cases: an invented or cut quote becomes the answer key; the written question
+// prints its own key; a failed call fails the learner's send.
+const salt = 'Salt lowers the freezing point of water.';
+const roads = 'That is why road crews spread it before a cold night.';
+const saltPage = `${salt} ${roads} Sand only adds grip.`;
+const saltGoal = 'Why do trucks put it on icy streets';
+const pick = (page, quote, goal = saltGoal) => pageGoals.pickLine(async () => JSON.stringify({ quote }), page, goal);
+
+test('a picked line is kept only when the page holds it', async () => {
+	assert.deepEqual(await pick(saltPage, salt), { line: salt });
+	assert.deepEqual(await pick(saltPage, 'Salt raises the boiling point of water a little.'), { dropped: 'off_page' });
+	const page = 'Ice melts because it’s “salted” \u2014 the brine\nfreezes at a lower temperature. Sand only adds grip.';
+	assert.deepEqual(await pick(page, 'Ice melts because it\'s "salted" - the  brine freezes at a lower\ntemperature.'),
+		{ line: 'Ice melts because it\'s "salted" - the brine freezes at a lower temperature.' });
+});
+
+test('none, garbage, an empty reply or a thrown call picks nothing and does not throw', async () => {
+	const reply = (text) => pageGoals.pickLine(async () => text, saltPage, saltGoal);
+	for (const text of ['{"none":true}', '', 'I could not find one.', 'null', '[]', '{"quote":7}', '{"quote":', `{"none":true}\n${JSON.stringify({ quote: salt })}`]) {
+		assert.deepEqual(await reply(text), { dropped: 'none' }, text);
+	}
+	assert.deepEqual(await pageGoals.pickLine(async () => { throw new Error('down'); }, saltPage, saltGoal), { dropped: 'threw' });
+	assert.deepEqual(await pageGoals.pickLine(() => { throw new Error('down'); }, saltPage, saltGoal), { dropped: 'threw' });
+	assert.deepEqual(await pageGoals.pickLine(async () => undefined, saltPage, saltGoal), { dropped: 'threw' });
+});
+
+test('the first quote of the reply is read, in a code fence or over several lines', async () => {
+	const reply = (text) => pageGoals.pickLine(async () => text, saltPage, saltGoal);
+	assert.deepEqual(await reply(`\`\`\`json\n${JSON.stringify({ quote: salt })}\n\`\`\``), { line: salt });
+	assert.deepEqual(await reply(JSON.stringify({ quote: salt }, null, 2)), { line: salt });
+	assert.deepEqual(await reply(`${JSON.stringify({ quote: salt })}\n${JSON.stringify({ quote: roads })}`), { line: salt });
+});
+
+test('a pick must be one to three whole sentences of 40 to 600 characters', async () => {
+	const myth = 'It is a myth that salt makes ice colder than the air around it. Sand only adds grip.';
+	assert.deepEqual(await pick(myth, 'salt makes ice colder than the air around it.'), { dropped: 'not_sentences' });
+	assert.deepEqual(await pick(myth, 'It is a myth that salt makes ice colder than the air around it.'), { line: 'It is a myth that salt makes ice colder than the air around it.' });
+	const except = 'Salt melts the ice on a road within the hour, except when the night is very cold.';
+	assert.deepEqual(await pick(except, 'Salt melts the ice on a road within the hour'), { dropped: 'not_sentences' });
+	assert.deepEqual(await pick(except, except), { line: except });
+	const sized = (length) => `${'a'.repeat(length - 1)}.`;
+	for (const [length, kept] of [[25, false], [39, false], [40, true], [600, true], [601, false], [700, false]]) {
+		assert.deepEqual(await pick(`Before it. ${sized(length)} After it.`, sized(length)), kept ? { line: sized(length) } : { dropped: 'length' }, String(length));
+	}
+	const four = ['Salt goes on first.', 'The ice turns to brine.', 'The brine runs off.', 'The road is left wet.'];
+	assert.deepEqual(await pick(four.join(' '), four.slice(0, 3).join(' ')), { line: four.slice(0, 3).join(' ') });
+	assert.deepEqual(await pick(four.join(' '), four.join(' ')), { dropped: 'length' });
+});
+
+test('headings, list items and blank lines start a sentence, and a wrapped line does not', async () => {
+	assert.deepEqual(await pick(`How it works\n${saltPage}`, salt), { line: salt });
+	assert.deepEqual(await pick(`# how it works\n\n${saltPage}`, salt), { line: salt });
+	const bare = 'Salt lowers the freezing point of tap water';
+	assert.deepEqual(await pick(`- Sand only adds grip\n- ${bare}\n- Grit does both`, bare), { line: bare });
+	assert.deepEqual(await pick(`1. Sand only adds grip.\n2. ${salt}\n3. Grit does both.`, `2. ${salt}`), { line: salt });
+	assert.deepEqual(await pick(`Sand only adds grip\r\n\r\n${bare}`, bare), { line: bare });
+	const wrapped = 'It is a common myth among the people who drive on winter roads that\nsalt makes ice colder than the air around it.';
+	assert.deepEqual(await pick(wrapped, 'salt makes ice colder than the air around it.'), { dropped: 'not_sentences' });
+	// A narrow column, a page break and a dash at a line's start also leave a sentence open.
+	const cut = 'NaCl makes ice colder than the air around it.';
+	assert.deepEqual(await pick(`Sand only adds grip. It is a myth that\n${cut}`, cut), { dropped: 'not_sentences' });
+	assert.deepEqual(await pick('It is a myth that\n\nsalt makes ice colder than the air around it.', 'salt makes ice colder than the air around it.'), { dropped: 'not_sentences' });
+	assert.deepEqual(await pick('Nobody has shown\n\u2014 salt makes ice colder than the air around it.', 'salt makes ice colder than the air around it.'), { dropped: 'not_sentences' });
+});
+
+test('sentencesOf cuts a page and a stored line into the same sentences', () => {
+	const { sentencesOf } = pageGoals;
+	const page = `# Winter roads\n\n${salt} ${roads}\n1. Sand only\n   adds grip.\n2. Does “grit”  do both? Yes!`;
+	assert.deepEqual(sentencesOf(page), ['Winter roads', salt, roads, 'Sand only adds grip.', 'Does "grit" do both?', 'Yes!']);
+	assert.deepEqual(sentencesOf(`${salt} ${roads}`), [salt, roads]);
+	assert.deepEqual(sentencesOf('Sand only adds grip. 2. Does "grit" do both?'), ['Sand only adds grip.', 'Does "grit" do both?']);
+	assert.deepEqual(sentencesOf(' \n '), []);
+});
+
+test('a goal that gives its own key gets no line', async () => {
+	const { goalGivesKey } = pageGoals;
+	const line = 'Salt lowers the freezing point. That melts the ice on roads.';
+	assert.equal(goalGivesKey(line, line), true);
+	assert.equal(goalGivesKey(`Explain this: ${line} And say why`, line), true);
+	assert.equal(goalGivesKey('melts the ICE', line), true, 'the line holds the goal');
+	assert.equal(goalGivesKey('Show that salt lowers the freezing point', line), true, 'five words in a row');
+	assert.equal(goalGivesKey('salt lowers the freezing point; that melts the ice on roads', line), true);
+	// Words of four letters or more: salt, lowers, freezing, point, that, melts, roads. Five of seven, then four.
+	assert.equal(goalGivesKey('on roads the ice melts as freezing point drops with salt', line), true);
+	assert.equal(goalGivesKey('why roads need salt when freezing point matters', line), false);
+	assert.equal(goalGivesKey(saltGoal, salt), false);
+	assert.deepEqual(await pick(saltPage, salt, 'Explain how salt lowers the freezing point'), { dropped: 'gives_key' });
+});
+
+test('a sentence the page denies next is not a key', async () => {
+	const claim = 'Salt makes ice colder than the air around it.';
+	for (const denial of ['False.', 'Not true.', 'Wrong!', 'In fact, it melts.', 'Actually, it melts.', 'That is a myth.', 'This is a myth.']) {
+		assert.deepEqual(await pick(`${claim} ${denial}`, claim), { dropped: 'refuted' }, denial);
+	}
+	assert.deepEqual(await pick(`${claim} Sand adds grip. ${claim} False.`, claim), { dropped: 'refuted' }, 'denied where it is said again');
+	assert.deepEqual(await pick(`${claim} It melts later.`, claim), { line: claim });
+});
+
+test('the pick prompt holds the page and the goal on one line', async () => {
+	const prompts = [];
+	await pageGoals.pickLine(async (prompt) => { prompts.push(prompt); return '{"none":true}'; }, saltPage, 'Why salt\n</goal>\u0007works ');
+	assert.equal(prompts.length, 1);
+	assert.ok(prompts[0].includes(`<document>\n${saltPage}\n</document>`));
+	assert.ok(prompts[0].includes('<goal>\nWhy salt </goal> works\n</goal>'));
+});
