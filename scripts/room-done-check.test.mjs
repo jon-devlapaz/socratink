@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { OpenSkillMap } from '../src/ui/chat-markdown.tsx';
-import { ActiveTurn, RoomCheck } from '../src/ui/turn-view.tsx';
+import { ActiveTurn, PageRoom, RoomCheck } from '../src/ui/turn-view.tsx';
 
 // Onboarding, 2026-12-18: a room ended on "That was the last written question" and the map key, and nothing said when
 // the learner should come back. Under the ending, one line names the room's own check time; a guest is told the map
@@ -59,6 +59,20 @@ test('a page chat with no room mark shows its own room\'s check', () => {
 		'Sign in to keep this map. You may lose it when this browser session ends.');
 	assert.equal(render(own, false, undefined).querySelector('.turn-room-check'), null, 'once the learner writes again the line goes');
 	assert.equal(render({ ...own, at: new Date(Date.now() - 60_000).toISOString() }, true, undefined).querySelector('.turn-room-check'), null);
+});
+
+// One room, 2026-12-24: on a phone "Open your map" fell behind the answer box, under the guest's sign-in line. In a room from
+// the learner's own page the key comes before that line; every other room keeps its order.
+test('in a page room the map key comes before the guest line, and only there', () => {
+	const order = (page, practice) => {
+		const turn = createElement(ActiveTurn, { item, roomDone: true, room: 'Recursive step', practice, onQuestionnaireSubmit() {} });
+		const html = renderToStaticMarkup(createElement(OpenSkillMap.Provider, { value: () => {} }, createElement(PageRoom.Provider, { value: page },
+			createElement(RoomCheck.Provider, { value: { title: 'Recursive step', at, guest: true } }, turn))));
+		return [...new JSDOM(`<body>${html}</body>`).window.document.querySelectorAll('.turn > p')].map((line) => line.className);
+	};
+	assert.deepEqual(order(true), ['turn-room-check', 'turn-map-link', 'turn-room-guest']);
+	assert.deepEqual(order(true, true), ['turn-practice', 'turn-room-check', 'turn-map-link', 'turn-room-guest']);
+	assert.deepEqual(order(false), ['turn-room-check', 'turn-room-guest', 'turn-map-link']);
 });
 
 test('own never overrides a named room', () => {

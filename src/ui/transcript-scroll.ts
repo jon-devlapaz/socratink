@@ -87,6 +87,14 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		return turns.slice(answered + 1).find((turn) => turn.matches('.you')) ?? turns[0];
 	}
 
+	/** Where the current step rests: its first line at the top. The ending of a room from the learner's own page rests on
+	 * its last line instead, so "Open your map" shows, but never past the start of the tutor's reply (dogfood, 2026-12-24). */
+	function restOf(step: HTMLElement): number {
+		const start = Math.max(0, startOf(step));
+		const ending = activeTurn.querySelector<HTMLElement>(':scope > .turn[data-ending]');
+		return ending ? Math.max(start, Math.min(startOf(ending), scroller.scrollHeight - scroller.clientHeight)) : start;
+	}
+
 	/** Puts the start of the current step at the top. After a reply (offerRest), a step longer
 	 * than the view leaves the learner off the live edge, so Jump to latest offers the rest (#240).
 	 * A restore keeps Jump hidden, as before. */
@@ -101,7 +109,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 			syncChrome();
 			return;
 		}
-		const start = Math.max(0, startOf(anchor));
+		const start = restOf(anchor);
 		if (offerRest && start < scroller.scrollHeight - scroller.clientHeight - liveEdgePx) following = false;
 		withProgrammaticScroll(() => {
 			scroller.scrollTop = start;
@@ -114,7 +122,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 		following = true;
 		const anchor = stepStart();
 		const bottom = scroller.scrollHeight - scroller.clientHeight;
-		const limit = anchor ? Math.max(0, startOf(anchor)) : bottom;
+		const limit = anchor ? restOf(anchor) : bottom;
 		if (limit < bottom - liveEdgePx) following = false;
 		withProgrammaticScroll(() => {
 			scroller.scrollTop = Math.min(bottom, limit);
@@ -239,6 +247,10 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
 	});
 
 	new ResizeObserver(syncChrome).observe(scroller);
+	// An ending's check line comes after its answer is graded, or after the map loads: land again for a learner who has not moved.
+	new ResizeObserver(() => {
+		if (following && activeTurn.querySelector(':scope > .turn[data-ending]')) pinCurrentStart(true);
+	}).observe(activeTurn);
 
 	return {
 		followCurrentStep,
