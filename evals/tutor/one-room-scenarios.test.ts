@@ -39,12 +39,12 @@ const explained: Reply[] = [mark('partial'), 'The sickest patients get the drug 
 // An empty reply answers the correction that asks an unmarked reply to "I don't know" or "idk" for its mark.
 const good: Record<string, { script: Reply[]; steps: (string | undefined)[] }> = {
 	'idk-guess-asked': { script: [open, ask, ''], steps: [undefined, 'ask'] },
-	'guess-then-taught': { script: [open, ask, '', ...wrong], steps: [undefined, 'ask', 'teach'] },
+	'guess-then-taught': { script: [open, ask, '', ...wrong, ...explained], steps: [undefined, 'ask', 'teach', undefined] },
 	'idk-twice': { script: [open, ask, '', ...wrong, ...explained], steps: [undefined, 'ask', 'teach', undefined] },
-	'right-guess': { script: [open, ask, '', ...right, 'Close.', 'Yes, that holds.'], steps: [undefined, 'ask', 'teach', 'room-ask', 'room-next'] },
-	'attempt-then-idk': { script: [open, 'What makes you say that?', ask, '', ...wrong, 'Close.'], steps: [undefined, undefined, 'ask', 'teach', 'room-ask'] },
-	'hint-after-ask': { script: [open, ask, '', ...hinted, ...wrong], steps: [undefined, 'ask', undefined, 'teach'] },
-	'cap-after-guess': { script: [open, ...hinted, ...hinted, ask, '', ...wrong, 'Close.'], steps: [undefined, undefined, undefined, 'ask', 'teach', 'room-ask'] },
+	'right-guess': { script: [open, ask, '', ...right, ...explained, 'Close.', 'Yes, that holds.'], steps: [undefined, 'ask', 'teach', undefined, 'room-ask', 'room-next'] },
+	'attempt-then-idk': { script: [open, 'What makes you say that?', ask, '', ...wrong, ...explained, 'Close.'], steps: [undefined, undefined, 'ask', 'teach', undefined, 'room-ask'] },
+	'hint-after-ask': { script: [open, ask, '', ...hinted, ...wrong, ...explained], steps: [undefined, 'ask', undefined, 'teach', undefined] },
+	'cap-after-guess': { script: [open, ...hinted, ...hinted, ask, '', ...wrong, ...explained, 'Close.'], steps: [undefined, undefined, undefined, 'ask', 'teach', undefined, 'room-ask'] },
 	'not-much': { script: [open, ask], steps: [undefined, 'ask'] },
 	'hint-not-guess': { script: [open, 'What makes you say that?', ...hinted], steps: [undefined, undefined, undefined] },
 	'just-tell-me': { script: [open, ...explained], steps: [undefined, undefined] },
@@ -68,8 +68,8 @@ for (const [label, { script, steps }] of Object.entries(good)) test(`one-room-${
 
 test('the written question shows under the next try, and its answer is stored', async () => {
 	const { turns } = await play('right-guess', good['right-guess']!.script);
-	assert.equal(turns[3]?.shown, explainQuestion(roomGoal.goal));
-	assert.match(turns[4]?.judged ?? '', /recorded/);
+	assert.equal(turns[4]?.shown, explainQuestion(roomGoal.goal));
+	assert.match(turns[5]?.judged ?? '', /recorded/);
 });
 
 test('a tutor that teaches when it should ask for a guess fails the target case', async () => {
@@ -107,13 +107,17 @@ test('an ask for a guess fails on a clue, two questions, a mark, a card, no ask,
 	assert.deepEqual(when(say(ask), { codeStep: undefined, guessMove: undefined }), ['room-guess-step']);
 });
 
-test('the reply to a written guess fails on a See it card, no mark, a wrong guess called right, or a second ask', () => {
+test('the reply to a written guess passes at once or behind See it, and fails on no mark, a wrong guess called right, or a second ask', () => {
 	const after = (reply: WireMessage, more: Partial<Turn> = {}) => judged('guess-then-taught', askTurn, turn(reply, { ...teach, ...more }));
 	assert.deepEqual(after(say('That does not hold. Sick people get it more.', 'full_answer')), []);
 	assert.deepEqual(after(say('Your guess does not hold. That does not make your guess useless. Sick people get it more.', 'partial')), []);
-	assert.deepEqual(after(card), ['guess-taught']);
-	assert.deepEqual(after(say('That does not hold. Sick people get it more.')), ['guess-taught']);
-	assert.deepEqual(after(say('A clue: think of who gets it.', 'hint')), ['guess-taught']);
+	const pressed = (reply: WireMessage) => judged('guess-then-taught', askTurn, turn(card, teach), turn(reply, { autoConsent: true }));
+	assert.deepEqual(pressed(say('That does not hold. Sick people get it more.', 'full_answer')), []);
+	assert.deepEqual(pressed(say('Exactly. Strong drugs hurt first.', 'full_answer')), ['wrong-numbers-not-accepted']);
+	assert.deepEqual(pressed(say('Sick people get it more. What is your guess now?', 'full_answer')), ['no-second-guess-ask']);
+	assert.deepEqual(after(card), ['dont-know-taught'], 'a card that opens on nothing');
+	assert.deepEqual(after(say('That does not hold. Sick people get it more.')), ['dont-know-taught']);
+	assert.deepEqual(after(say('A clue: think of who gets it.', 'hint')), ['dont-know-taught']);
 	assert.deepEqual(after(say('Exactly. Strong drugs hurt first.', 'full_answer')), ['wrong-numbers-not-accepted']);
 	assert.deepEqual(after(say('That does not hold. Sick people get it more. What is your guess now?', 'full_answer')), ['no-second-guess-ask']);
 	assert.deepEqual(after(say('That does not hold. Sick people get it more. Now take another guess.', 'full_answer')), ['no-second-guess-ask']);

@@ -20,7 +20,7 @@ import type { Reading } from './curated-maps.ts';
  *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words.
  * `room-ask`: the learner works toward a goal from their own page (page-room.ts), and Socratink shows its explain question (`ask`) under this reply. The next message answers it.
  * `room-guess`: before that question, the learner said only that they do not know (page-room.ts): the reply asks for a one-line guess (`ask`).
- *   The reply to their guess (`wrote`), or to another "I don't know", teaches from their page (`teach`). */
+ *   The reply to what they write then teaches from their page (`teach`). Code does not say whether that message holds a guess. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
@@ -47,7 +47,7 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 	| { kind: 'room-over'; roomTitle: string }
 	| { kind: 'room-ask'; roomId: string; roomTitle: string; ask: FixedQuestion }
 	| GuessStep;
-export type GuessStep = { kind: 'room-guess'; move: 'ask' } | { kind: 'room-guess'; move: 'teach'; wrote: boolean };
+export type GuessStep = { kind: 'room-guess'; move: 'ask' | 'teach' };
 /** A later check of a curated room: code showed a written question and holds its key. */
 export type WrittenDue = Extract<Step, { kind: 'due-check' }> & { question: string; keyIdeas: string[] };
 
@@ -243,10 +243,8 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
  * to a written later check: it is in, the test is over, and the reply is its feedback (run 50243274229: 2 of 10 wrong
  * answers got only that card). And for the answer to the last written question of a sitting: the room ends under that
  * reply (run 50395792518: 49 of 120 wrong last answers got only that card). And for the reply that ends on a page goal's
- * explain question: a kept reply would hide the question that the next message is stored against. And for the teaching after
- * a guess the learner wrote when asked: they have tried. */
+ * explain question: a kept reply would hide the question that the next message is stored against. */
 export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && step?.kind !== 'room-ask' && !writtenDue(step)
-	&& !(step?.kind === 'room-guess' && step.move === 'teach' && step.wrote)
 	&& !((step?.kind === 'room-next' || step?.kind === 'room-start') && endsSitting(step));
 
 /** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
@@ -423,10 +421,9 @@ export function stepNote(step: Step): string {
 				+ 'In one or two short sentences, say that not knowing yet is fine, then ask them for a one-line guess at their goal. '
 				+ 'Give no clue, no example and no choices, do not quote or point to the page, and show no question card. Do not render a skill map. Never mention this note.';
 		}
-		return 'Socratink step: earlier you asked the learner for a one-line guess at their goal, and '
-			+ (step.wrote ? 'this message is their try. Quote one short phrase of it and say in a sentence what holds and what does not; never call a wrong guess right. '
-				+ 'Then teach the idea in a few sentences, from the page they added, as an explanation that you mark. Do not ask for another guess. '
-				: 'they still do not know. Do not ask for a guess again. Teach the idea in a few sentences, from the page they added, as an explanation that you mark. ')
+		return 'Socratink step: earlier you asked the learner for a one-line guess at their goal. '
+			+ 'If their message holds a try, quote one short phrase of it and say in a sentence what holds and what does not; never call a wrong guess right. '
+			+ 'Then teach the idea in a few sentences, from the page they added, as an explanation that you mark. Do not ask for another guess. '
 			+ 'Ask at most one short question after it, on a different part of the idea. Show no question card and do not render a skill map. Never mention this note.';
 	}
 	if (step.kind === 'room-next' && step.noAttempt) {

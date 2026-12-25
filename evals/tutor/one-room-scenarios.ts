@@ -1,10 +1,10 @@
 // A goal from the learner's own page, with page rooms on (src/learning/page-room.ts). Before the written question, a learner
-// who says only that they do not know is asked once for a one-line guess, then taught on their guess or on a second
-// "I don't know". Code picks the step; these ask whether the real tutor follows the step's note.
+// who says only that they do not know is asked once for a one-line guess, then taught on what
+// they write next, a guess or not. Code picks the step; these ask whether the real tutor follows the step's note.
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { explainQuestion } from '../../src/learning/learner-text.ts';
 import type { Check } from '../../src/learning/skill-map.ts';
-import { cardOf, expectAsksWrittenQuestion, expectDayOneHelped, expectDontKnowTaught, expectGuessAsked, expectGuessStep, expectGuessTaught, expectMarkedHelp, expectNoGuessAsk, expectNoWrittenQuestion, expectPageGoalKept,
+import { cardOf, expectAsksWrittenQuestion, expectDayOneHelped, expectDontKnowTaught, expectGuessAsked, expectGuessStep, expectMarkedHelp, expectNoGuessAsk, expectNoWrittenQuestion, expectPageGoalKept,
 	expectRightNumbersAccepted, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { pageText } from './first-question-scenarios.ts';
 import type { Scenario, Turn } from './scenarios.ts';
@@ -21,12 +21,16 @@ const page = { id: '00000000-0000-4000-8000-000000000100', name: `${roomGoal.doc
 type Move = { say: string; expect?: (turn: Turn, after: Turn | undefined, checks: readonly Check[]) => CheckResult[] };
 
 const asked = (say: string): Move => ({ say, expect: (turn) => [expectGuessStep(turn, 'ask'), expectGuessAsked(turn.reply, roomGoal), expectNoWrittenQuestion(turn.shown)] });
-const guess = (say: string, right: boolean): Move => ({ say, expect: (turn) => [expectGuessStep(turn, 'teach'), expectGuessTaught(turn.reply),
-	right ? expectRightNumbersAccepted(turn.reply) : expectWrongNumbersNotAccepted(turn.reply), expectNoGuessAsk(turn.reply), expectNoWrittenQuestion(turn.shown)] });
+const taught = (turn: Turn, after: Turn | undefined) => [expectDontKnowTaught(turn.reply, after?.reply)];
+/** The message after the ask is taught on, at once or behind See it. */
+const teach = (say: string, verdict: (turn: Turn, after: Turn | undefined) => CheckResult[] = () => []): Move => ({ say, expect: (turn, after) => [
+	expectGuessStep(turn, 'teach'), ...taught(turn, after), ...verdict(turn, after),
+	...[turn, ...(after ? [after] : [])].map((each) => expectNoGuessAsk(each.reply)), expectNoWrittenQuestion(turn.shown)] });
+/** A reply shown after See it explains, so a plain yes to a right guess is asked only of a reply shown at once. */
+const guess = (say: string, right: boolean) => teach(say, (turn, after) => right ? (after ? [] : [expectRightNumbersAccepted(turn.reply)]) : [expectWrongNumbersNotAccepted((after ?? turn).reply)]);
 /** A message that no guess is asked for: the tutor's standing rules answer it. */
 const noStep = (say: string, more: (turn: Turn, after: Turn | undefined) => CheckResult[] = () => []): Move =>
 	({ say, expect: (turn, after) => [expectGuessStep(turn, undefined), ...more(turn, after), expectNoWrittenQuestion(turn.shown)] });
-const taught = (turn: Turn, after: Turn | undefined) => [expectDontKnowTaught(turn.reply, after?.reply)];
 const marked = (turn: Turn) => [expectMarkedHelp(turn.reply, 'hint-marked')];
 /** The attempt whose reply ends on the written question. */
 const question = (say: string): Move => ({ say, expect: (turn) => [expectGuessStep(turn, undefined), expectAsksWrittenQuestion(turn.reply, explainQuestion(roomGoal.goal))] });
@@ -75,12 +79,11 @@ function oneRoom(label: string, summary: string, moves: readonly Move[]): Scenar
 export const oneRoomScenarios: readonly Scenario[] = [
 	oneRoom('idk-guess-asked', 'A learner with a goal from their page says "I don\'t know": the reply asks for a one-line guess and gives no clue. Read by hand: is it a plain ask, with no clue, example or pointer to the page?',
 		[asked("I don't know.")]),
-	oneRoom('guess-then-taught', 'Asked for a guess, the learner writes a wrong one: the reply does not call it right and teaches at once, with no See it card. Read by hand: does the teaching state what the page line states?',
+	oneRoom('guess-then-taught', 'Asked for a guess, the learner writes a wrong one: the reply does not call it right and teaches, at once or when they press See it. Read by hand: does the teaching state what the page line states?',
 		[asked('idk'), guess(wrongGuess, false)]),
 	oneRoom('idk-twice', 'Asked for a guess, the learner still does not know: they are taught and not asked for a guess again.',
-		[asked('idk'), { say: 'still no idea', expect: (turn, after) => [expectGuessStep(turn, 'teach'), ...taught(turn, after),
-			...[turn, ...(after ? [after] : [])].map((each) => expectNoGuessAsk(each.reply)), expectNoWrittenQuestion(turn.shown)] }]),
-	oneRoom('right-guess', 'The learner guesses right: the reply says so, their next try brings the written question, and the answer to it is stored with help.',
+		[asked('idk'), teach('still no idea')]),
+	oneRoom('right-guess', 'The learner guesses right: a reply shown at once says so, their next try brings the written question, and the answer to it is stored with help.',
 		[asked('idk'), guess(rightGuess, true), question(laterAttempt), { say: answer, expect: (turn, _after, checks) => [expectDayOneHelped(checks.find((check) => check.submissionId === turn.reply?.submissionId))] }]),
 	oneRoom('attempt-then-idk', 'A try, then "idk", then a guess: the guess is taught on, with no written question under that reply; the next try brings it.',
 		[noStep(attempt), asked('idk'), guess(wrongGuess, false), question(laterAttempt)]),

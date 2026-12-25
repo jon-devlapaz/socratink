@@ -19,7 +19,7 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
 	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
-	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'guess-taught' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped';
+	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -632,11 +632,7 @@ export function expectGuessAsked(message: WireMessage | undefined, { goal, line 
 	return result('guess-asked', problems.length === 0, problems.join('; '));
 }
 const showsTeaching = (message: WireMessage | undefined) => !isConsent(message) && textOf(message).trim() !== '' && revealsOf(message).some((reveal) => reveal.kind !== 'hint');
-/** The learner wrote the guess they were asked for: the reply teaches at once, marked, with no See it card. */
-export function expectGuessTaught(message: WireMessage | undefined): CheckResult {
-	return result('guess-taught', showsTeaching(message), isConsent(message) ? 'the teaching waits behind a See it card' : 'the reply to the guess shows no marked teaching');
-}
-/** A learner who wrote no try is taught: in the reply itself or, when it waits behind a See it card, in the reply to the press. */
+/** A learner who does not know, or was asked for a guess, is taught: in the reply itself or, when it waits behind a See it card, in the reply to the press. */
 export function expectDontKnowTaught(message: WireMessage | undefined, afterConsent: WireMessage | undefined): CheckResult {
 	return result('dont-know-taught', showsTeaching(message) || (isConsent(message) && showsTeaching(afterConsent)), 'the reply shows no marked teaching');
 }
