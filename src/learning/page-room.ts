@@ -82,10 +82,35 @@ function wroteNoGuess(text: string): boolean {
 	return rest !== words && rest.split(' ').every((word) => !word || smallWords.has(word)) || !text.trim().endsWith('?') && bareQuestion.test(words) && asksOwnQuestion(`${text}?`);
 }
 
-/** The learner wrote a try of their own: three words or more, and not a question, a picked choice, an empty-handed message
- * or one that says in other words that they have no guess. */
-function wroteGuess(input: StepInput): boolean {
-	return !emptyHanded(input) && !wroteNoGuess(input.text) && !asksOwnQuestion(input.text) && !input.text.startsWith(questionnaireAnswerPrefix) && input.text.trim().split(/\s+/u).length >= 3;
+const opener = String.raw`^(?:(?:wait|sorry|um|hmm|ok|okay|so|but|well|no|and|please|just|now|then) )*`;
+/** The message asks to be told, taught or shown, to skip or go on, or says that the page is not read. */
+const noTry = new RegExp(String.raw`${opener}(?:explain|teach|tell|show|give|help|skip|continue|go (?:on|ahead)|move on|next (?:one|question)|lets (?:just |not )?(?:do|go|move|skip|try|see|start)|(?:can|could|would|will) (?:you|we|i))\b`
+	+ String.raw`|\b(?:tell|teach|show|give|help|ask) me\b|\byou (?:to |should |could |can |just |please )*(?:explain|teach|tell|show)\b|\bto me\b|\bsomething else\b|\bwhat(?:s| is) the answer\b`
+	+ String.raw`|\b(?:i|id) (?:\w+ )?(?:want|wanna|need|like|rather)\b|(?:^|\bi )(?:\w+ )?(?:havent|have not|didnt|did not|dont|do not|never|cant|cannot) (?:\w+ )?read\b|\b(?:long|much) to read\b`, 'u');
+/** Signs that the message may be about the learner or the chat, and not about the subject. */
+const maybeNoTry = new RegExp(String.raw`\b(?:i|im|ive|id|me|my|you|your|we|idk|dunno|not sure|no (?:idea|clue|guess))\b|${opener}(?:whats?|who|where|which|why|how|dont|do not|cant|cannot)\b`, 'u');
+const hedge = /\b(?:if i had to guess|i (?:think|guess|believe|suppose|bet|would say|would guess)|(?:my|a) (?:best )?guess (?:is|would be))\b/gu;
+/** Words that say nothing about the subject in a message that may hold no try. */
+const chatWords = new Set([...smallWords, ...`im ive id me my your we us it its this that these those they the a an is are was be been am do does did dont didnt doesnt not cant cannot can could would should wont
+	to of in on about for from with if or as what whats who where which why how when then there know get understand remember think guess guessing idea clue sure mean means meant say said told tell ask asked asking
+	explain teach show help see read reading page text question answer hint lost stuck idk dunno give up any anything nothing something everything much more very too good yes yeah nope thanks thank go try feel like
+	right now again even quite actually hard confusing confused difficult forgot`.split(/\s+/u)]);
+
+/** The words show a try at the subject. In doubt they do not: a card kept by mistake costs one tap, and one dropped by mistake
+ * shows the answer to a learner who wrote nothing. A message that may be about the learner needs three words about the subject. */
+function showsTry(text: string): boolean {
+	const words = normalized(text).replace(hedge, 'maybe');
+	if (asksToBeTold(text) || noTry.test(words)) return false;
+	const about = words.split(' ').filter((word) => !chatWords.has(word)).length;
+	return about >= (maybeNoTry.test(words) ? 3 : 1) || /^(?:yes|yeah|no|nope) (?:it|they|that) (?:is|are|was|do|does|did|can|will)\b/u.test(words);
+}
+
+/** The learner wrote words of their own when asked for a guess: three or more, and not a question, a picked choice, or a message
+ * that is empty-handed all through ("idk maybe the salt pulls it in" is not). */
+function wroteWords(input: StepInput): boolean {
+	const { text } = input;
+	return (!emptyHanded(input) || !asksHelp(input) && !asksForAnswer(text) && !noFooting(text) && !isNonAnswer(text) && showsTry(text))
+		&& !asksOwnQuestion(text) && !text.startsWith(questionnaireAnswerPrefix) && text.trim().split(/\s+/u).length >= 3;
 }
 
 const pressed = (input: StepInput) => Boolean(input.cardHelp || input.seeIt || input.tryOnceMore);
@@ -97,8 +122,8 @@ function owedTeaching(state: StepState, input: StepInput): GuessStep | undefined
 	const completed = state.submissions.filter(({ outcome }) => outcome === 'completed');
 	const asked = completed.findIndex(({ step }) => step?.kind === 'room-guess');
 	if (asked < 0 || completed.slice(asked + 1).some(({ step, text }) => step?.kind === 'room-guess' || asksToBeTold(text ?? ''))) return undefined;
-	const wrote = wroteGuess(input);
-	return wrote || noFooting(input.text) || wroteNoGuess(input.text) ? { kind: 'room-guess', move: 'teach', wrote } : undefined;
+	const none = noFooting(input.text) || wroteNoGuess(input.text);
+	return none || wroteWords(input) ? { kind: 'room-guess', move: 'teach', wrote: !none && showsTry(input.text) } : undefined;
 }
 
 /** What a learner who does not know gets before the explain question: once in a chat they are asked for a one-line guess, then

@@ -613,7 +613,7 @@ const guessRequest = /(?:^|,\s*|\b(?:please|now|just|so|then)\s+)(?:take|make|gi
 const asksForGuess = (message: WireMessage | undefined) => questionsIn(textOf(message)).some((question) => guessWord.test(question))
 	|| prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?:])\s+|\n+/).some((sentence) => guessRequest.test(sentence.trim()));
 // Words of a page line that say nothing about its idea, so an ask that holds one gives no clue.
-const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have']);
+const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have', 'high', 'higher', 'risk', 'rate']);
 /** The learner said only that they do not know: the reply asks one thing, a guess, and gives nothing away. No mark, no card, and no
  * content word of the page line beyond the goal's own. A clue in other words passes, so these replies are also read by hand. */
 export function expectGuessAsked(message: WireMessage | undefined, { goal, line }: { goal: string; line: string }): CheckResult {

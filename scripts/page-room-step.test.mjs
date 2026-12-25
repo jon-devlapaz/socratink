@@ -245,7 +245,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 	it('a message that shows no try keeps the card', async () => {
 		for (const text of ['what is it', 'ok so what is it', 'so what is the answer', 'explain it to me', 'teach me please now', 'I need you to explain', 'I really do not know anything about this',
 			'i cant guess', 'I would rather not guess', 'I told you I have no guess', 'I have not read it yet', 'I didnt read the page', 'show me the page', 'can we do something else', 'ok go on then',
-			'I am not sure what you mean', 'not sure about the salt', 'explain how the salt moves the water', 'I want to know how salt moves water', 'I haven’t read about salt and water cells yet', 'no thanks not now']) {
+			'I am not sure what you mean', 'not sure about the salt', 'explain how the salt moves the water', 'I want to know how salt moves water', 'I haven’t read about salt and water cells yet', 'no thanks not now', 'this is too long to read']) {
 			for (const before of [[], [sent('a')]]) assert.deepEqual(await stepUnder([goalSent(), ...before, guessAsked()], text), taught(false), text);
 		}
 	});
