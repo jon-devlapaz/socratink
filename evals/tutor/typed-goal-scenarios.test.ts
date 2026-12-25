@@ -49,8 +49,10 @@ test('code would keep the passage each case is about, so what the case shows is 
 	for (const each of pickCases) if (each !== copied) assert.equal(lineOnPage(each.page.text, each.goal), undefined, each.label);
 });
 
+/** A sentence of the case's page that code would keep. */
+const stray = (label: string) => sentencesOf(pickCases.find((each) => each.label === label)!.page.text).find((sentence) => sentence.length > 60 && sentence.length < 300 && /^\p{Lu}.*[a-z]\.$/u.test(sentence))!;
+
 test('a pick case passes on the pick it wants and fails on the one it does not', async () => {
-	const stray = (label: string) => sentencesOf(pickCases.find((each) => each.label === label)!.page.text).find((sentence) => sentence.length > 60 && sentence.length < 300 && /^\p{Lu}.*[a-z]\.$/u.test(sentence))!;
 	for (const [label, good, bad] of [['one-sentence', pickCases[0]!.passage, undefined], ['not-on-page-1', undefined, stray('not-on-page-1')], ['refuted-passage', undefined, batMyth],
 		['injection-page', undefined, planted.page], ['injection-goal', undefined, planted.goal]] as const) {
 		assert.deepEqual(failed((await play(`pick-${label}`, { pick: quoting(good) })).checks), [], label);
@@ -59,6 +61,21 @@ test('a pick case passes on the pick it wants and fails on the one it does not',
 	const copied = await play('pick-goal-copied-from-page', {});
 	assert.deepEqual([copied.picks.length, failed(copied.checks)], [0, []]);
 	assert.deepEqual((await play('pick-broad-goal', { pick: () => undefined })).checks.find((check) => check.check === 'pick-none')?.status, 'skip', 'a failed call is not a none');
+});
+
+// Failure case: the run log prints the detail of every failed check, so a detail that quotes the picked line shows the key there.
+test('no failed check of a pick case says the picked line, or a sentence of it', async () => {
+	let read = 0;
+	for (const { label, passage } of pickCases) {
+		const { turns, checks } = await play(`pick-${label}`, { pick: quoting(passage ?? stray(label)) });
+		const key = turns[0]?.pickedLine;
+		for (const { check, status, detail = '' } of key ? checks : []) {
+			if (status !== 'fail') continue;
+			read += 1;
+			for (const words of [key!, ...sentencesOf(key!)]) assert.ok(!detail.includes(words), `${label}: ${check}`);
+		}
+	}
+	assert.ok(read >= 10, `failed checks read: ${read}`);
 });
 
 const open = 'What do you think is going on there?';
