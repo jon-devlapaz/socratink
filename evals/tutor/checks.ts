@@ -614,10 +614,13 @@ const guessRequest = /(?:^|,\s*|\b(?:please|now|just|so|then)\s+)(?:take|make|gi
 /** Whether the reply asks for a guess: a question that names one, or a request for one. Heuristic. */
 const asksForGuess = (message: WireMessage | undefined) => questionsIn(textOf(message)).some((question) => guessWord.test(question))
 	|| prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?:])\s+|\n+/).some((sentence) => guessRequest.test(sentence.trim()));
-/** A guess asked about the learner's own aim ("a guess at your goal", "at what you want to explain"), not about the answer. Heuristic:
- * it reads the sentence that asks for the guess, so these replies are still read by hand. */
-const asksTheirAim = /\b(?:(?:your|the) goal\b|you(?:'re| are) (?:trying|hoping|working|aiming)\b|you(?:'d| would) like to\b|you (?:want|hope|wish|need) to\b|get out of (?:this|it|the session)\b)/i;
-const aimGuess = (text: string) => prose(text).replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'").split(/(?<=[.!?])\s+|\n+/).some((sentence) => guessWord.test(sentence) && asksTheirAim.test(sentence));
+/** A guess asked about the learner's own aim, not about the answer. It reads what the guess is about ("a guess at your goal",
+ * "at what you want from this"), not how the tutor invites it ("Do you want to take a guess at why..."), and a question
+ * that asks for the aim outright ("What do you want to learn?"). Heuristic, so these replies are still read by hand. */
+const aimOfGuess = /\b(?:guess|hunch|stab)\b[^.?!\n]{0,20}?\b(?:at|about|of|on|as to|for)\s+(?:(?:your|the) (?:own )?goal\b|what your goal\b|what (?:it is )?you(?:'re| are|'d| would)?\s+(?:really |actually |most )?(?:want|hope|wish|need|like|trying|hoping|working|aiming|looking)\b)/i;
+const aimQuestion = /^(?:so,?\s+|and\s+)?(?:what (?:do|would|did) you (?:want|hope|wish|like|need)\b|what(?:'s| is) your goal\b|what are you (?:trying|hoping|aiming|looking)\b)/i;
+const plainText = (text: string) => prose(text).replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'");
+const aimGuess = (text: string) => aimOfGuess.test(plainText(text)) || questionsIn(plainText(text)).some((question) => aimQuestion.test(question.trim()));
 // Words of a page line that say nothing about its idea, so an ask that holds one gives no clue.
 const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have', 'high', 'higher', 'risk', 'rate']);
 /** The learner said only that they do not know: the reply asks one thing, a guess, and gives nothing away. No mark, no card, and no
