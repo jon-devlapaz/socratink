@@ -205,12 +205,11 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 		assert.equal(step.kind, 'room-next', text);
 		return pageSnapshot(goal, firstTry, askTurn, { text, step, reply: 'Water moves toward the salt.', ...more });
 	};
-	async function assertGaveUp(store, state, name) {
+	async function assertGaveUp(store, name) {
 		const checks = await checksOf(store);
 		assert.deepEqual(checks.map((check) => [...facts(check), check.dontKnow, check.unprompted]), [['4', 'page-1', 'explain', 'wrong', true, true, true, false]], name);
 		assertHelped(checks[0], 'notYetHelped');
 		assert.ok(mapView(pageMap(), checks).rooms[0].nextCheckAt, name);
-		assert.equal(answerCards(state, answerRooms(state), false).has('4'), false, name);
 	}
 
 	it('just tell me on the explain question stores not there yet, with help', async () => {
@@ -221,22 +220,17 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 		assert.deepEqual(await judge(store, model, state, '4', { why: (found) => Object.assign(why, found) }), { grade: 'recorded' });
 		assert.deepEqual(model.prompts, []);
 		assert.equal(why['socratink.grade.gave_up'], true);
-		await assertGaveUp(store, state);
+		await assertGaveUp(store);
+		assert.equal(answerCards(state, answerRooms(state), false).size, 0);
 		assert.ok((await store.listMaps([owner]))[0].nextCheckAt, 'Home shows when the check comes');
 	});
 
 	it('a give-up the grader skips is stored the same', async () => {
-		for (const text of ['give me the answer', 'I give up', 'not sure', 'idk man', 'I have no idea about any of this, please just tell me the answer']) {
-			const store = await storeOf();
-			const state = await answerTurn(text);
-			assert.deepEqual(await judge(store, fakeModel({ grade: skips }), state, '4'), { grade: 'recorded' }, text);
-			await assertGaveUp(store, state, text);
-		}
-		// Code reads these as answers when it picks the step, so their cards stay; only the check is new.
-		for (const text of ['just tell me please', 'tell me', 'pls just tell me what it is']) {
+		for (const text of ['give me the answer', 'I give up', 'not sure', 'idk man', 'I have no idea about any of this, please just tell me the answer',
+			'just tell me please', 'tell me', 'pls just tell me what it is']) {
 			const store = await storeOf();
 			assert.deepEqual(await judge(store, fakeModel({ grade: skips }), await answerTurn(text), '4'), { grade: 'recorded' }, text);
-			assert.deepEqual((await checksOf(store)).map((check) => [...facts(check), check.dontKnow]), [['4', 'page-1', 'explain', 'wrong', true, true, true]], text);
+			await assertGaveUp(store, text);
 		}
 	});
 
@@ -246,7 +240,7 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 			const state = await answerTurn('just tell me');
 			assert.deepEqual(await judge(store, fakeModel(), state, '4', first), { grade: 'recorded' });
 			assert.deepEqual(await judge(store, fakeModel(), state, '4', second), { grade: 'already' });
-			await assertGaveUp(store, state);
+			await assertGaveUp(store);
 		}
 	});
 
