@@ -1,6 +1,6 @@
 import { helpedFor } from './help.ts';
 import { nextCheckAt } from './check-schedule.ts';
-import { deriveMap, helpInForce, ownWords, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
+import { deriveMap, helpInForce, ownWords, pageRoomOf, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
  * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
@@ -36,6 +36,10 @@ type RoomView = {
 	nextCheckAt?: string;
 	/** What is left before the room clears; absent once it is cleared, and on a fogged room. */
 	toClear?: ToClear;
+	/** The room comes from the learner's own page. Its line, the grading key, is never sent. */
+	fromPage?: true;
+	/** The latest answer in a page room was "I don't know" or "just tell me". */
+	gaveUp?: true;
 };
 
 export type MapView = {
@@ -141,7 +145,8 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		const answers = standing.filter((check) => check.roomId === room.id);
 		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map((check) => markOf(check, helped(check))),
 			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers, helped) } : {}),
-			...(room.toClear && state !== 'cleared' ? { toClear: room.toClear } : {}) };
+			...(room.toClear && state !== 'cleared' ? { toClear: room.toClear } : {}),
+			...(pageRoomOf(map, room.id) ? { fromPage: true, ...(answers.at(-1)?.dontKnow ? { gaveUp: true } : {}) } : {}) };
 	});
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
@@ -296,8 +301,18 @@ function lowerFirst(text: string): string {
 /** What just changed on the map between two reads, shown on that room beside the conversation so an
  * answer's mark and a cleared room land as they happen (2026-12-03 tester: "know immediately if your
  * answers are right"). It uses the map page's own words, never right or wrong: the grader is unproven,
- * so a wrong mark costs a label, not a false verdict. A cleared room wins over a new mark. */
-export type MapNews = { roomId: string; text: string };
+ * so a wrong mark costs a label, not a false verdict. A cleared room wins over a new mark. `event`: the first answer in a
+ * page room was right with help, or a give-up, so while its check is tomorrow the rail says `helpedToday` for `text`. */
+export type MapNews = { roomId: string; text: string; event?: true };
+
+/** A page room's day-one news (Jon's words, 2026-12-24): what happened and what comes next, not a mark. */
+export const helpedToday = 'Answered with help. Comes back tomorrow.';
+
+/** Whether the room's next check is tomorrow in the learner's own calendar. Read at render, so a tab left open past
+ * midnight stops saying "tomorrow". */
+export function checkIsTomorrow(room: { nextCheckAt?: string }, now: number): boolean {
+	return room.nextCheckAt !== undefined && checkTimeWords(room.nextCheckAt, now).startsWith('tomorrow');
+}
 
 export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 	const was = new Map(before.rooms.map((room) => [room.id, room]));
@@ -306,7 +321,9 @@ export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 	const answered = after.rooms.filter((room) => (room.marks?.length ?? 0) > (was.get(room.id)?.marks?.length ?? 0));
 	const latest = answered.find((room) => room.here) ?? answered[0];
 	const mark = latest?.marks?.at(-1);
-	return latest?.title && mark ? { roomId: latest.id, text: `Last answer: ${markWord(mark, latest.helpWasReading)}` } : undefined;
+	if (!latest?.title || !mark) return undefined;
+	const event = latest.fromPage && latest.marks!.length === 1 && (mark === 'helped' || latest.gaveUp);
+	return { roomId: latest.id, text: `Last answer: ${markWord(mark, latest.helpWasReading)}`, ...(event && { event }) };
 }
 
 /** The line at the foot of one answer: its own stored mark, not the room's latest, and when the room's next check opens.
