@@ -251,6 +251,31 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		}
 	});
 
+	// Failure case: asked for a guess, the learner sends only questions, hint requests, picked choices or steering keys, and is
+	// never taught and never asked the written question.
+	it('after three messages that are not card presses the owed teaching comes whatever the next one says, then the written question', async () => {
+		const only = [['What does osmosis mean?'], ['what do you mean?'], ['Can I get a hint?'], [`${press}The inside of the cell`], [steeringMessages['smaller-step']],
+			['What does osmosis mean?', 'Can I get a hint?']];
+		for (const texts of only) for (const before of [[], [sent('a')]]) {
+			const turns = [goalSent(), ...before, guessAsked()];
+			const found = [];
+			for (let turn = 0; turn < 5; turn += 1) {
+				const text = texts[turn % texts.length];
+				if (turn === 3) {
+					turns.push(...presses, sent('x', { text, outcome: 'failed' }));
+					for (const now of [{ cardHelp: { kind: 'hint' } }, { seeIt: true }, { tryOnceMore: true }]) {
+						assert.equal(await roomNextStep(storeOf(), chat, talk(turns), { text, ...now }), undefined, JSON.stringify(now));
+					}
+				}
+				const step = await stepUnder(turns, text);
+				found.push(step);
+				turns.push(sent(`w${turn}`, { text, ...(step ? { step } : {}) }));
+			}
+			assert.deepEqual(found, [undefined, undefined, undefined, teach, roomAsk], texts.join(' / '));
+		}
+		assert.equal(await stepUnder([goalSent(), guessAsked(), hintSent('h1'), hintSent('h2'), ...presses], 'Can I get a hint?'), undefined, 'a card press does not count');
+	});
+
 	it('"nothing" and "not much" hold the written question, and "no" is an attempt', async () => {
 		for (const text of ['nothing', 'not much', 'not really', 'honestly not a lot']) {
 			assert.equal(await askedUnder([goalSent(), sent('a')], text), undefined, text);
