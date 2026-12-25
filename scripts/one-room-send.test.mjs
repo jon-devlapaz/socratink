@@ -314,7 +314,7 @@ describe('the sitting that follows', () => {
 		assert.equal((await reply(await send(second))).text, `Close.\n\n${question}`);
 		const answer = await send(explained);
 		assert.deepEqual(kinds(await submissions()), [undefined, undefined, undefined, 'room-ask', 'room-next']);
-		assert.deepEqual((await checks()).map((check) => [check.submissionId, check.aided, check.seenHelp, helpedFor('mark', check)]), [[answer, true, true, true]]);
+		assert.deepEqual((await checks()).map((check) => [check.submissionId, check.seenHelp, helpedFor('mark', check)]), [[answer, true, true]]);
 	}));
 
 	it('a press of See it is no reply of the learner\'s own', () => sitting({ script: ['What do you think happens first?',

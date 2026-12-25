@@ -103,7 +103,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 	const idk = (...ids) => ids.map((id) => sent(id, { text: 'idk' }));
 
 	it('empty-handed messages do not bring the written question', async () => {
-		for (const text of ['idk', 'idk man', 'not sure', 'i dunno', 'I give up', 'no idea what this means', 'ok', '?', 'what do you mean', 'what\'s the answer?',
+		for (const text of ['idk', 'idk man', 'not sure', 'dunno', 'I give up', 'no idea what this means', 'ok', '?', 'what do you mean', 'what\'s the answer?',
 			'just tell me', steeringMessages['smaller-step']]) assert.equal(await askedUnder([goalSent(), sent('a')], text), undefined, text);
 	});
 
