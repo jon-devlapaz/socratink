@@ -14,19 +14,19 @@ const answer = 'Water crosses the membrane both ways all the time. On the side w
 const ending = 'That was the last written question. I\'m still here. Ask me about this room. Your replies here won\'t be graded.';
 const feedback = 'That holds. Fewer water molecules are free to cross back, which is the idea in the line on your page.';
 
-/** The app on a phone, on a chat that just ended its room, with the map's answer held until `release`. */
-async function openEnding(t, { kind, map = pageMap(), reply = feedback }) {
+/** The app on a phone. `messages` is the settled chat it opens on. `grade()` lets the map say when the check opens, as the
+ * judge does after the reply. A sent message is answered by `stream(text)`, the reply so far, then `settle(text)`. */
+async function openChat(t, { kind, map = pageMap(), messages, graded = true, held }) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
 		try { await browser?.close(); } finally { await server.close(); }
 	});
 	browser = await chromium.launch();
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
-	let release;
-	const held = new Promise((done) => { release = done; });
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true, serviceWorkers: 'block' });
 	const at = new Date(Date.now() + 24 * 3_600_000).toISOString();
-	const say = (role, text) => ({ role, display: 'visible', submissionId: 's1', parts: [{ type: 'text', text, state: 'done' }] });
+	const settlements = [{ submissionId: 's1', outcome: 'completed' }];
+	let sent, streamed = '';
 	await context.route('**/*', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.origin !== server.origin) return route.abort();
@@ -38,12 +38,22 @@ async function openEnding(t, { kind, map = pageMap(), reply = feedback }) {
 		if (rest.join('/') === 'map') {
 			await held;
 			const view = mapView(map, []);
-			const rooms = view.rooms.map((room, index) => index ? { ...room, here: false } : { ...room, here: true, nextCheckAt: at });
+			const rooms = view.rooms.map((room, index) => index ? { ...room, here: false } : { ...room, here: true, ...(graded && { nextCheckAt: at, lastTried: new Date().toISOString().slice(0, 16) }) });
 			return route.fulfill({ json: { map: { ...view, id, rooms } } });
 		}
+		const snapshot = { v: 1, conversationId: id, settlements, messages };
+		if (route.request().method() === 'POST' && !rest.length) {
+			sent = say('user', route.request().postDataJSON().body, 's2');
+			return route.fulfill({ status: 202, json: { submissionId: 's2' } });
+		}
+		if (rest.join('/') === 'events') {
+			// Each connection sends the reply so far and closes; the app connects again for the rest.
+			const frames = [{ type: 'conversation-reset', snapshot: settlements.length > 1 ? snapshot : { ...snapshot, messages: [...messages, sent] } },
+				...(streamed ? [{ type: 'message-started', messageId: 'r2', submissionId: 's2' }, { type: 'message-delta', messageId: 'r2', kind: 'text', delta: streamed }] : [])];
+			return route.fulfill({ contentType: 'text/event-stream', body: frames.map((frame) => `data: ${JSON.stringify({ ...frame, conversationId: id })}\n\n`).join('') });
+		}
 		if (rest.length) return route.fulfill({ status: 404, json: {} });
-		return route.fulfill({ json: { v: 1, conversationId: id, settlements: [{ submissionId: 's1', outcome: 'completed' }],
-			messages: [say('user', answer), say('assistant', `${reply}\n\n${ending}`)] } });
+		return route.fulfill({ json: snapshot });
 	});
 	const page = await context.newPage();
 	page.setDefaultTimeout(10_000);
@@ -51,16 +61,43 @@ async function openEnding(t, { kind, map = pageMap(), reply = feedback }) {
 	page.on('pageerror', (error) => errors.push(error.message));
 	t.after(() => assert.deepEqual(errors, []));
 	await page.goto(server.origin);
+	return { page, grade: () => { graded = true; },
+		async stream(text) {
+			streamed = text;
+			await page.waitForFunction((end) => document.querySelector('#active-turn > .turn.pending')?.textContent.includes(end), text.slice(-12));
+			await page.waitForTimeout(100);
+		},
+		async settle(text) {
+			messages.push(sent, say('assistant', text, 's2'));
+			settlements.push({ submissionId: 's2', outcome: 'completed' });
+			await page.locator('#room-done-map').waitFor({ state: 'attached' });
+			await page.waitForTimeout(200);
+		} };
+}
+
+const say = (role, text, submissionId = 's1') => ({ role, display: 'visible', submissionId, parts: [{ type: 'text', text, state: 'done' }] });
+const ended = (reply) => [say('user', answer), say('assistant', `${reply}\n\n${ending}`)];
+
+function measure(page) {
+	return page.evaluate(() => {
+		const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+		const scroller = document.querySelector('.active-scroll');
+		const view = box('.active-scroll');
+		return { view: { top: view.top, bottom: view.bottom }, key: box('#room-done-map')?.bottom, reply: [...document.querySelectorAll('#active-turn > .turn:is(.assistant, .pending)')].at(-1).getBoundingClientRect().top,
+			scrolled: scroller.scrollTop, left: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop, over: scroller.scrollHeight - scroller.clientHeight };
+	});
+}
+
+/** A chat that just ended its room, whose map comes after the chat is shown. */
+async function openEnding(t, { kind, map, reply = feedback }) {
+	let release;
+	const held = new Promise((done) => { release = done; });
+	const { page } = await openChat(t, { kind, map, messages: ended(reply), held });
 	await page.getByText('That was the last written question.').waitFor();
 	release();
 	await page.locator('#room-done-map').waitFor({ state: 'attached' });
 	await page.waitForTimeout(400);
-	return page.evaluate(() => {
-		const box = (selector) => document.querySelector(selector).getBoundingClientRect();
-		const view = box('.active-scroll');
-		return { view: { top: view.top, bottom: view.bottom }, key: box('#room-done-map').bottom,
-			reply: box('#active-turn > .turn.assistant').top, scrolled: document.querySelector('.active-scroll').scrollTop };
-	});
+	return measure(page);
 }
 
 for (const kind of ['guest', 'registered']) {
@@ -78,6 +115,99 @@ test('a reply longer than the view keeps its first line in view', async (t) => {
 });
 
 test('the ending of any other room lands on the learner\'s answer, as it always has', async (t) => {
-	const at = await openEnding(t, { kind: 'guest', map: curatedFor('recursion').map });
+	const at = await openEnding(t, { kind: 'guest', map: curatedFor('recursion').map, reply: `${feedback}\n\n${answer}` });
+	assert.ok(at.over > 48, `the chat is ${at.over}px taller than the view, so there is somewhere to scroll`);
 	assert.equal(at.scrolled, 0);
 });
+
+/** A finger on the transcript: down the page for a positive `by`. */
+async function drag(page, by) {
+	const cdp = await page.context().newCDPSession(page);
+	const { view } = await measure(page);
+	await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: (view.top + view.bottom) / 2, yDistance: -by, gestureSourceType: 'touch', preventFling: true });
+	await page.waitForTimeout(200);
+}
+async function wheel(page, by) {
+	const { view } = await measure(page);
+	await page.mouse.move(195, (view.top + view.bottom) / 2);
+	await page.mouse.wheel(0, by);
+	await page.waitForTimeout(200);
+}
+const more = 'You also said nothing pumps the water, and that is right. It crosses on its own, both ways, and only the balance shifts.';
+const tall = Array(6).fill(answer).join('\n\n');
+
+// Review, 2026-12-24: the check line and the guest line come after the grade. The view landed again for a learner who had
+// already scrolled. Failure case: the learner is reading, and the page moves under them.
+for (const [name, reply, move] of [
+	['wheeled to the end of a long reply', tall, (page) => wheel(page, 5000)],
+	['pressed Jump to latest', tall, (page) => page.locator('#jump-latest').click()],
+	['dragged up a little from the end of a short reply', `${feedback}\n\n${feedback}`, (page) => drag(page, -30)],
+]) {
+	test(`the check line does not move a learner who ${name}`, async (t) => {
+		const { page, grade } = await openChat(t, { kind: 'guest', messages: ended(reply), graded: false });
+		await page.locator('#room-done-map').waitFor({ state: 'attached' });
+		await page.waitForTimeout(200);
+		const landed = await measure(page);
+		await move(page);
+		const before = await measure(page);
+		assert.ok(Math.abs(before.scrolled - landed.scrolled) > 5, `the learner moved from ${landed.scrolled} to ${before.scrolled}`);
+		grade();
+		await page.locator('.turn-room-guest').waitFor({ state: 'attached' });
+		await page.waitForTimeout(200);
+		const after = await measure(page);
+		assert.ok(Math.abs(after.reply - before.reply) <= 1, `the reply went from ${before.reply} to ${after.reply}`);
+	});
+}
+
+test('the check line lands the ending again for a learner who has not moved', async (t) => {
+	const { page, grade } = await openChat(t, { kind: 'guest', messages: ended(feedback), graded: false });
+	await page.locator('#room-done-map').waitFor({ state: 'attached' });
+	grade();
+	await page.locator('.turn-room-guest').waitFor({ state: 'attached' });
+	await page.waitForTimeout(200);
+	const at = await measure(page);
+	assert.ok(at.key <= at.view.bottom, `the key ends at ${at.key}, the view at ${at.view.bottom}`);
+});
+
+/** Sends an answer that, with the reply streamed so far, is well taller than the view. */
+async function liveReply(t) {
+	const chat = await openChat(t, { kind: 'guest', messages: [say('user', 'Salt pulls water.'), say('assistant', 'What does the salt do to the water?')], graded: false });
+	const { page } = chat;
+	await page.locator('#message:enabled').waitFor();
+	await page.waitForTimeout(300);
+	await page.locator('#message').fill(`${answer}\n\n${answer}`);
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await chat.stream(feedback);
+	await chat.stream(`${feedback}\n\n${more}`);
+	const at = await measure(page);
+	assert.ok(at.left > 48, `${at.left}px of the streaming reply is below the view`);
+	return { ...chat, finish: () => chat.settle(`${feedback}\n\n${more}\n\n${ending}`) };
+}
+
+test('a live ending taller than the view with its answer shows the map key', async (t) => {
+	const { page, finish } = await liveReply(t);
+	await finish();
+	const at = await measure(page);
+	assert.ok(at.key <= at.view.bottom, `the key ends at ${at.key}, the view at ${at.view.bottom}`);
+	assert.ok(at.reply >= at.view.top, 'the reply is read from its start');
+});
+
+for (const [name, move] of [
+	['scrolled a little', (page) => wheel(page, 20)],
+	['scrolled to the end', (page) => wheel(page, 5000)],
+	['pressed Jump to latest', (page) => page.locator('#jump-latest').click()],
+]) {
+	test(`a live ending stays where the learner put it: ${name}`, async (t) => {
+		const { page, stream, finish } = await liveReply(t);
+		const landed = await measure(page);
+		await move(page);
+		const before = await measure(page);
+		assert.ok(before.scrolled - landed.scrolled > 5, `the learner moved from ${landed.scrolled} to ${before.scrolled}`);
+		await stream(`${feedback}\n\n${more}\n\nThat was the`);
+		const streaming = await measure(page);
+		assert.ok(Math.abs(streaming.reply - before.reply) <= 1, `while streaming the reply went from ${before.reply} to ${streaming.reply}`);
+		await finish();
+		const after = await measure(page);
+		assert.ok(Math.abs(after.reply - before.reply) <= 1, `the reply went from ${before.reply} to ${after.reply}`);
+	});
+}
