@@ -81,7 +81,7 @@ function HistoryList({
 	return (
 		<div className="history-page">
 			<div className="sheet-head">
-				<DialogTitle>{empty ? 'No conversations yet' : 'History'}</DialogTitle>
+				<DialogTitle>History</DialogTitle>
 				<Button id="history-close" type="button" variant="secondary" onClick={onClose}>
 					Done
 				</Button>

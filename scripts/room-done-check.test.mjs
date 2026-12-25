@@ -62,8 +62,8 @@ test('a page chat with no room mark shows its own room\'s check', () => {
 });
 
 // One room, 2026-12-24: on a phone "Open your map" fell behind the answer box, under the guest's sign-in line. In a room from
-// the learner's own page the key comes before that line; every other room keeps its order.
-test('in a page room the map key comes before the guest line, and only there', () => {
+// the learner's own page the key comes before that line. Calm screens, 2026-12-25: every room ends so, the way on before the warning.
+test('the map key comes before the guest line in every room', () => {
 	const order = (page, practice) => {
 		const turn = createElement(ActiveTurn, { item, roomDone: true, room: 'Recursive step', practice, onQuestionnaireSubmit() {} });
 		const html = renderToStaticMarkup(createElement(OpenSkillMap.Provider, { value: () => {} }, createElement(PageRoom.Provider, { value: page },
@@ -72,7 +72,7 @@ test('in a page room the map key comes before the guest line, and only there', (
 	};
 	assert.deepEqual(order(true), ['turn-room-check', 'turn-map-link', 'turn-room-guest']);
 	assert.deepEqual(order(true, true), ['turn-practice', 'turn-room-check', 'turn-map-link', 'turn-room-guest']);
-	assert.deepEqual(order(false), ['turn-room-check', 'turn-room-guest', 'turn-map-link']);
+	assert.deepEqual(order(false), ['turn-room-check', 'turn-map-link', 'turn-room-guest']);
 });
 
 test('own never overrides a named room', () => {

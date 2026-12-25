@@ -13,6 +13,6 @@ describe('the request turn after a reload', () => {
 			.match(/class="turn-label">([^<]*)</u)[1];
 		const restored = new ChatRequestCoordinator().hydrate('Hello', 'sub-1');
 		assert.equal(label(restored), 'Reply on its way');
-		assert.equal(label({ kind: 'recovery', text: 'Hello', detail: 'Your message may still be on its way. Reconnect before you send it again.' }), 'Connection lost');
+		assert.equal(label({ kind: 'recovery', text: 'Hello', detail: 'Your words are safe here. They may already have been sent, so reconnect before you send them again.' }), 'Connection lost');
 	});
 });

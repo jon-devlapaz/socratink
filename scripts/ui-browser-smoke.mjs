@@ -321,8 +321,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await expect(page.locator('#message')).toBeDisabled();
 				await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
 				assert.equal(await page.locator('.chat-gate-message').innerText(), source === 'composer'
-					? 'You’ve used your guest turns. Sign in to save your conversation and keep learning.'
-					: 'You’ve used your guest turns, so your last answer wasn’t sent. Sign in to save your conversation and try it again.');
+					? 'Sign in to keep this conversation and carry on. You’ve used your guest turns.'
+					: 'Sign in to keep this conversation, then send your last answer again. You’ve used your guest turns, so it wasn’t sent.');
 				await expect(page.locator('.chat-gate-card a')).toHaveCount(2);
 				if (width === 390 && source === 'question') await assertAccessible(page, 'Guest sign-in prompt');
 				await expect(page.locator('#active-turn .you, #messages .you')).toHaveCount(0);
@@ -373,7 +373,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await send(page, 'A guest question');
 		await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
 		await page.locator('.chat-gate-card').waitFor();
-		assert.equal(await page.locator('.chat-gate-message').innerText(), 'You’ve used your guest turns. Sign in to save your conversation and keep learning.');
+		assert.equal(await page.locator('.chat-gate-message').innerText(), 'Sign in to keep this conversation and carry on. You’ve used your guest turns.');
 		await expect(page.locator('#guest-turns-notice')).toBeEmpty();
 		await expect(page.locator('#message')).toBeDisabled();
 		await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
@@ -564,7 +564,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.keyboard.press('Escape');
 			await openHistory();
 			await page.getByText('Your conversations appear here after you send a message.').waitFor();
-			await page.getByRole('heading', { name: 'No conversations yet', exact: true }).waitFor();
+			await page.getByRole('heading', { name: 'History', exact: true }).waitFor();
 			assert.equal(await page.locator('#history-dialog button[data-variant="default"]').count(), 1);
 			assert.equal(await page.locator('#history-start').evaluate((button) => {
 				const style = getComputedStyle(button);
@@ -627,7 +627,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.goto(origin);
 		await page.locator('#message:enabled').waitFor();
 		await openHistory(page);
-		await page.getByRole('heading', { name: 'No conversations yet', exact: true }).waitFor();
+		await page.getByRole('heading', { name: 'History', exact: true }).waitFor();
 		assert.equal(await page.locator('#history-guest').innerText(), 'Sign in to keep your History across devices.');
 		assert.equal(await page.locator('#history-guest a').getAttribute('href'), '/login.html');
 		await assertAccessible(page, 'Empty guest History');

@@ -114,7 +114,7 @@ export function FeedbackDialog({
 						Send feedback
 					</DialogTitle>
 					<DialogDescription>
-						Your feedback goes to the Socratink team through Modem.
+						Your feedback goes to the Socratink team.
 						{registered && ' Your account email goes with your message.'}
 					</DialogDescription>
 					<Label>

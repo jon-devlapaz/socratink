@@ -65,6 +65,7 @@
 	border-top: var(--line-hair) solid var(--rule);
 }
 
+/* A row's words start on the page's text edge. */
 #history-list button {
 	display: flex;
 	align-items: baseline;
@@ -75,7 +76,7 @@
 	height: auto;
 	white-space: normal;
 	border-radius: var(--radius-card);
-	padding: var(--space-3) var(--space-3);
+	padding: var(--space-3) 0;
 	font: inherit;
 	text-align: start;
 	color: var(--ink);
@@ -90,13 +91,9 @@
 	}
 }
 
-/* The conversation the learner is in: a light wash of the here colour, as the map marks the room they are in. */
-#history-list button[aria-current='true'] {
-	background: color-mix(in srgb, var(--here) 9%, transparent);
-}
-
+/* The conversation the learner is in: "Open now" in the here colour, as the map letters the room they are in. */
 #history-list button[aria-current='true'] .history-when {
-	color: var(--ink);
+	color: var(--here);
 }
 
 .history-title {

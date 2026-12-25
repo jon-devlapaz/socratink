@@ -12,6 +12,12 @@
 	padding-inline: 0;
 }
 
+/* The way back keeps the page's left edge, as on a map's own screens. */
+.discovery-library > .discovery-back {
+	display: flex;
+	width: fit-content;
+}
+
 .discovery-cards {
 	display: flex;
 	justify-content: center;
@@ -61,19 +67,10 @@
 	margin-top: var(--space-6);
 }
 
-/* An open pile: the way back to the subjects and the subject's name, on the cards' edge. */
+/* An open pile: its subject, over its cards. */
 .discovery-pile-head {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--space-4);
-	margin: var(--space-8) 0 0;
-}
-
-/* The way back sits on the row's line here, without the room it keeps under it on a map's own screens. */
-.discovery-pile-head > .discovery-back {
-	align-self: center;
-	margin: 0;
+	margin: var(--space-6) 0 0;
+	font: 400 calc(var(--serif-md) * var(--type-scale, 1)) / var(--leading-snug) var(--font-serif);
 }
 
 .discovery-pile-head + .discovery-cards {
@@ -182,12 +179,9 @@
 	transition: none;
 }
 
-/* The card's printed header: field and size over an ink rule. */
+/* The card's printed header: one ink rule over the question. */
 .discovery-card-head {
-	display: flex;
-	align-items: baseline;
-	justify-content: flex-end;
-	gap: var(--space-4);
+	display: block;
 	padding-bottom: var(--space-3);
 	border-bottom: var(--line-mark) solid var(--edge-strong);
 }
@@ -465,25 +459,24 @@ body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .sta
 	line-clamp: 4;
 }
 
-/* On the preview "Start here" is pressed, so it is underlined as the page's other text keys are. */
-button .discovery-here {
-	text-decoration: underline 1px;
-	text-underline-offset: 0.3em;
-}
-
 /* Scrolled into view, it stands clear of the screen's edge. */
 .discovery-error {
 	scroll-margin-block: 1.5rem;
 }
 
-/* A phone: all but the foot room are read, not pressed, so they sit a little closer, and "Start at the beginning"
- * stays on a 390x844 screen with a seven-room map (phone dogfood, 2026-12-17). */
-@media (max-width: 39.99rem) {
-	.discovery-preview .discovery-trail {
-		margin-top: var(--space-5);
-	}
+/* The map, under what to do with it: how many rooms, and which end is first. */
+.discovery-note.discovery-inside {
+	margin: var(--space-6) 0 0;
+	padding-inline: var(--conversation-text-inset);
+}
 
+.discovery-inside + .discovery-trail {
+	margin-top: var(--space-2);
+}
+
+/* A phone: the rooms are read, not pressed, so they sit a little closer. */
+@media (max-width: 39.99rem) {
 	.discovery-preview .discovery-room {
-		--room-pad: 0.3125rem;
+		--room-pad: 0.125rem;
 	}
 }

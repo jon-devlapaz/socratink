@@ -133,7 +133,7 @@ export const tray = {
 	},
 };
 
-export const nameOf = (thing: TrayThing) => thing.kind === 'file' ? thing.file.name : 'Your words';
+export const nameOf = (thing: TrayThing) => thing.kind === 'file' ? thing.file.name : 'Pasted words';
 
 /** A name without its ending, as a folder's tab says it. */
 export const titled = (name: string) => name.replace(/(?<=.)\.(pdf|txt|md)$/i, '');

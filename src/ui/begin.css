@@ -54,7 +54,6 @@
 }
 
 .begin-line {
-	max-width: 400px;
 	margin: var(--space-4) auto 0;
 	color: var(--muted);
 	font-size: var(--text-base);
@@ -224,15 +223,9 @@
 	text-align: center;
 }
 
-.begin-series {
-	font: 500 3.3cqw / 1.1 var(--font-sans); /* off-scale: lettering drawn to the cover's width. */
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-}
-
 .begin-binding b {
 	max-width: 100%;
-	font: 400 11.3cqw / 0.98 var(--font-serif); /* off-scale: lettering drawn to the cover's width. */
+	font: 400 max(var(--text-xs), 12.5cqw) / 1 var(--font-serif); /* off-scale: lettering drawn to the cover's width. */
 	letter-spacing: var(--tracking-tight);
 	text-wrap: balance;
 	overflow-wrap: anywhere;
@@ -247,10 +240,6 @@
 	stroke-linecap: round;
 	stroke-linejoin: round;
 	opacity: 0.85;
-}
-
-.begin-subject {
-	font: italic 400 5cqw / 1.1 var(--font-serif); /* off-scale: lettering drawn to the cover's width. */
 }
 
 /* A phone: the covers run off the right edge, so the row reads as one that scrolls. */

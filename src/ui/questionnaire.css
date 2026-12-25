@@ -163,7 +163,7 @@
 	border-radius: 0;
 	background: transparent;
 	color: var(--muted);
-	font-family: var(--font-mono);
+	font-family: var(--font-sans);
 	font-size: var(--text-xs);
 	text-align: center;
 }
@@ -181,7 +181,7 @@
 	border-radius: var(--radius-card);
 	padding: var(--space-3) var(--space-3);
 	color: var(--ink);
-	background: var(--chip);
+	background: var(--paper);
 	font: inherit;
 	/* 16px is the floor: iPhone Safari zooms into a smaller field, and Small text scales this to 13.76px. */
 	font-size: max(16px, calc(var(--text-base) * var(--type-scale, 1)));

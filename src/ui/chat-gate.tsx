@@ -6,9 +6,9 @@ import { keepDraftsForSignIn } from './client/chat-draft.ts';
 type GateReason = 'typed' | 'answer-not-sent' | 'card-still-open';
 
 const gateMessage: Record<GateReason, string> = {
-	typed: 'You’ve used your guest turns. Sign in to save your conversation and keep learning.',
-	'answer-not-sent': 'You’ve used your guest turns, so your last answer wasn’t sent. Sign in to save your conversation and try it again.',
-	'card-still-open': 'That wasn’t sent, but you can still answer this question. Sign in to save your conversation and keep learning.',
+	typed: 'Sign in to keep this conversation and carry on. You’ve used your guest turns.',
+	'answer-not-sent': 'Sign in to keep this conversation, then send your last answer again. You’ve used your guest turns, so it wasn’t sent.',
+	'card-still-open': 'That wasn’t sent, but you can still answer this question. Sign in to keep this conversation and carry on.',
 };
 
 export function AuthGateCard({ providers, reason = 'typed' }: { providers: AuthProviders; reason?: GateReason }) {

@@ -86,16 +86,24 @@ export function parseMarkdownBlocks(source: string): MarkdownBlock[] {
 	return blocks;
 }
 
+/** One closing sentence that says how to answer the question before it. A tutor that answers itself ("Why? Because …") is not one. */
+const howToAnswer = /(?<=\?[*_)\]"”’]*)\s+(?:Answer|Describe|Explain|Give|Name|Say|Show|Tell|Use|Walk|Write)\b[^.!?\n]{0,120}[.!][*_)\]"”’]*$/u;
+
+/** A closing sentence that asks by telling: "Name the hit rate and the false-alarm rate." Written questions often end so. */
+const instruction = /(?:^|[.!?][*_)\]"”’]*\s+)[*_]*(?:Describe|Explain|Give|Name|Say|Tell (?!me (?:if|when)\b)|Write)\b[^.!?\n]{0,160}\.[*_)\]"”’]*$/u;
+
 /** Splits the question a learner answers off the end of a tutor paragraph. The tutor ends a turn on one
  * question (socratic-tutor.ts), often after a lead-in in the same paragraph ("Right. Now, which call returns
  * first?"). The question is everything after the last full stop or "!" that ends a sentence; code spans and
- * common abbreviations do not end one. A question bolded whole comes back plain. Returns undefined when the paragraph does not end on a question. */
+ * common abbreviations do not end one. One short instruction on how to answer ("Say what you would see.") stays with its
+ * question. A question bolded whole comes back plain. Returns undefined when the paragraph does not end on a question. */
 export function splitQuestion(paragraph: string): { lead: string; question: string } | undefined {
 	const text = paragraph.trim();
-	if (!/\?[\s*_)\]"”’]*$/u.test(text)) return undefined;
 	const masked = text.replace(/`[^`\n]*`/gu, (span) => 'x'.repeat(span.length));
+	const asked = masked.replace(howToAnswer, '');
+	if (!/\?[\s*_)\]"”’]*$/u.test(asked) && !instruction.test(asked)) return undefined;
 	let cut = 0;
-	for (const match of masked.matchAll(/[.!]+[*_)\]"”’]*\s+(?=[A-Z"“‘(*_`])/gu)) {
+	for (const match of asked.matchAll(/[.!]+[*_)\]"”’]*\s+(?=[A-Z"“‘(*_`])/gu)) {
 		const before = masked.slice(0, match.index);
 		if (/(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf|Dr|Mr|Mrs|Ms|St)$/u.test(before)) continue;
 		const end = match.index + match[0].length;

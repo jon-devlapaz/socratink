@@ -83,9 +83,13 @@
 	text-wrap: pretty;
 }
 
-/* When the room's own check opens: a plain line under the question, so practice before it is not taken for it. */
+/* When the room's own check opens, and what practice before it does: one quiet block under the keys. */
+.home-desk-when {
+	flex-basis: 100%;
+}
+
 .home-desk-check {
-	margin: var(--space-2) 0 0;
+	margin: 0;
 	color: var(--muted);
 	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 	text-wrap: balance;
@@ -337,7 +341,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0 var(--space-4);
-		margin-top: var(--space-12);
+		margin-top: var(--space-16);
 	}
 
 	.discovery-library[data-desk] .discovery-new {

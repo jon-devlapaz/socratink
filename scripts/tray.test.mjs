@@ -53,7 +53,7 @@ test('a file goes in the tray, shows in the writing field, stays through another
 	await page.locator('.tray-open').click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray).toBeVisible();
-	await expect(tray).toHaveAccessibleDescription('A page’s text goes to the tutor’s model to suggest goals. It joins the chat when you send.');
+	await expect(tray).toHaveAccessibleDescription('Your page’s words go to Socratink’s AI tutor, to suggest what to ask. They join the chat when you send.');
 	const choosing = page.waitForEvent('filechooser');
 	await tray.getByRole('button', { name: 'Choose a file' }).click();
 	await (await choosing).setFiles(chapter);
@@ -125,7 +125,7 @@ test('a message never leaves without the page beside it: while who is here is un
 	await signedInAs(page, { userId });
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await send(page).click();
-	await expect.poll(() => posts.at(-1)?.body.page).toMatchObject({ name: 'Your words', text: verse });
+	await expect.poll(() => posts.at(-1)?.body.page).toMatchObject({ name: 'Pasted words', text: verse });
 });
 
 test('a message sent before the page knows who is here waits for the answer, and goes to nobody else', async (t) => {
@@ -167,7 +167,7 @@ test('words that reached the server before its answer was lost do not wait on Ho
 	await page.getByRole('button', { name: 'Reconnect' }).waitFor();
 	const id = await conversationIn(page);
 	const pageId = await page.evaluate(() => JSON.parse(sessionStorage.getItem('socratink-tray')).id);
-	await answered(page, id, { id: pageId, name: 'Your words' });
+	await answered(page, id, { id: pageId, name: 'Pasted words' });
 	await page.reload();
 	await expect(page.locator('#active-turn')).toContainText('What returns it?');
 	await expect.poll(() => page.evaluate(() => sessionStorage.getItem('socratink-tray') ?? '')).not.toContain('return 42');
@@ -195,8 +195,8 @@ test('a press of Send is for the page that lay there: one swapped while who is h
 for (const [what, before, after, sent, back] of [
 	['a page swapped', layWords, async (page) => { await takeOut(page); await drag(page, 'drop'); }, ['Why 42?', 'notes.txt']],
 	['a page taken out', layWords, takeOut, ['Why 42?', undefined]],
-	['a page added', async () => {}, layWords, ['Why 42?', 'Your words']],
-	['Home left', layWords, (page) => page.getByRole('button', { name: 'Recursion', exact: true }).click(), ['Why 42?', 'Your words'], (page) => page.goBack()],
+	['a page added', async () => {}, layWords, ['Why 42?', 'Pasted words']],
+	['Home left', layWords, (page) => page.getByRole('button', { name: 'Recursion', exact: true }).click(), ['Why 42?', 'Pasted words'], (page) => page.goBack()],
 	['words changed', async () => {}, (page) => page.locator('#message').fill('Why 43?'), ['Why 43?', undefined]],
 ]) test(`${what} while Send waits for the opening needs its own press`, async (t) => {
 	const { page, posts } = await openApp(t, { fresh: true, init: () => {
@@ -263,7 +263,7 @@ test('words edited while Send again waits to know who is here are not sent as th
 	await page.waitForTimeout(500);
 	assert.equal(posts.length, 0);
 	await page.getByRole('button', { name: /again/i }).click();
-	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.name])).toEqual([['Why 43?', 'Your words']]);
+	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.name])).toEqual([['Why 43?', 'Pasted words']]);
 });
 
 test('a page refused because another tab began the chat goes back to its field, and Send again sends the words alone', async (t) => {
@@ -291,7 +291,7 @@ test('another tab’s page in the same chat is not taken for this one, so these 
 	await page.route('**/api/agents/**', (route) => route.request().method() === 'POST' ? route.abort() : route.fallback());
 	await send(page).click();
 	await page.getByRole('button', { name: 'Reconnect' }).waitFor();
-	await answered(page, await conversationIn(page), { id: '0b8f4f6e-6f0e-4b7e-9a55-1d6a3f0c2b11', name: 'Your words' });
+	await answered(page, await conversationIn(page), { id: '0b8f4f6e-6f0e-4b7e-9a55-1d6a3f0c2b11', name: 'Pasted words' });
 	await page.reload();
 	await expect(page.locator('#active-turn')).toContainText('What returns it?');
 	await expect.poll(() => kept(page)).toMatchObject({ draft: verse });
@@ -414,7 +414,7 @@ test('words in the tray outlast a reload exactly as pasted, and once taken out a
 	await layWords(page);
 	// Every way from a conversation back to Home is a reload (switchChatConversation).
 	await page.reload();
-	await page.getByRole('button', { name: 'Open Your words' }).click();
+	await page.getByRole('button', { name: 'Open Pasted words' }).click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await expect(tray.getByRole('textbox')).toHaveValue(verse);
@@ -513,7 +513,7 @@ test('a slow check that a newer one has overtaken neither covers the tray nor em
 	});
 	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
 	await page.waitForTimeout(400);
-	const full = page.getByRole('button', { name: 'Open Your words' });
+	const full = page.getByRole('button', { name: 'Open Pasted words' });
 	await expect(full).toBeVisible();
 	answer();
 	await page.waitForTimeout(200);
@@ -548,7 +548,7 @@ test('words this browser cannot keep say so, and leaving asks first', async (t) 
 	} });
 	await begin(page).waitFor();
 	await layWords(page);
-	const full = page.getByRole('button', { name: 'Open Your words' });
+	const full = page.getByRole('button', { name: 'Open Pasted words' });
 	await full.click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray.getByText('This browser couldn’t keep these words. Opening a library topic takes them out.')).toBeVisible();
@@ -568,7 +568,7 @@ test('a guest who signs in keeps the words in their tray', async (t) => {
 	await signedInAs(page, { userId: 'signed-in', aliases: [userId] });
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await page.reload();
-	await expect(folder(page)).toHaveAttribute('aria-label', 'Open Your words');
+	await expect(folder(page)).toHaveAttribute('aria-label', 'Open Pasted words');
 	// Taken out as the account, they do not come back from a copy the guest left.
 	await folder(page).evaluate((key) => key.click());
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
@@ -935,7 +935,7 @@ test('a browser with no room left for the goals still keeps the pasted words', a
 	answer();
 	await expect(page.locator('#message')).toHaveAttribute('placeholder', offered[0]);
 	await page.reload();
-	await page.getByRole('button', { name: 'Open Your words' }).click();
+	await page.getByRole('button', { name: 'Open Pasted words' }).click();
 	await page.getByRole('button', { name: 'Take it out' }).click();
 	await expect(page.getByRole('textbox', { name: 'The words you’re studying' })).toHaveValue(verse);
 });
@@ -949,7 +949,7 @@ test('kept goals that are not goals are dropped, and the words stay', async (t) 
 	for (const goals of [[{ goal: 'Explain water' }], 'Explain water', [' '], ['x'.repeat(81)]]) {
 		await page.evaluate((kept) => sessionStorage.setItem('socratink-tray', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('socratink-tray')), goals: kept })), goals);
 		await page.reload();
-		await expect(page.getByRole('button', { name: 'Open Your words' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Open Pasted words' })).toBeVisible();
 		await expect(field).toHaveAttribute('placeholder', 'What doesn’t make sense yet?');
 		await expect(send(page)).toBeDisabled();
 	}
@@ -963,7 +963,7 @@ test('words that come back after a reload are not sent for goals again', async (
 	await layWords(page);
 	await expect.poll(reads).toBe(1);
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'Open Your words' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Open Pasted words' })).toBeVisible();
 	await expect(page.locator('#message')).toBeEnabled();
 	await page.waitForTimeout(200);
 	assert.equal(reads(), 1);

@@ -45,7 +45,7 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 	const lead = first ? maps.find((map) => map.id === first.mapId) : latest;
 	// Back before the room's check opens: the key is practice, and the card says when the check is (onboarding, 2026-12-18).
 	const checkAt = !first && !latest.start ? latest.next?.checkAt : undefined;
-	const openLead = lead && <Button variant="secondary" className="home-desk-open" type="button" onClick={() => onOpen(lead.id)}>Open the map</Button>;
+	const openLead = lead && <Button variant="ghost" className="discovery-quiet home-desk-open" type="button" onClick={() => onOpen(lead.id)}>Open the map</Button>;
 	const others = recent.filter((map) => map !== lead);
 	const openLeadRoom = async (open: (wanted: () => boolean) => Promise<boolean>) => {
 		setOpening(undefined);
@@ -89,7 +89,6 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 								{latest.next ? latest.next.question ?? checkQuestion(latest.next.canDo)
 									: latest.nextCheckAt ? nextCheckWords(latest.nextCheckAt, now) : 'Every room on this map is cleared.'}
 							</p>
-							{checkAt && <p className="home-desk-check">Check from memory {checkTimeWords(checkAt, now)}.</p>}
 						</div>
 						<MapCover shape={latest.shape} className="home-desk-cover" />
 						<div className="home-desk-action">
@@ -99,9 +98,12 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 									{latest.start ? 'Start the room' : checkAt ? 'Practice now' : 'Continue'}
 								</InkKey>
 							)}
-							{checkAt && <p className="home-desk-hint">{practiceLine(checkAt, now)}</p>}
 							{/* Before a check, the map holds the rooms whose answers still count; a guest on a phone has no menu to it (Fable audit, 2026-12-19). */}
 							{(!latest.next || checkAt || (registered && latest.library)) && openLead}
+							{checkAt && <div className="home-desk-when">
+								<p className="home-desk-check">Check from memory {checkTimeWords(checkAt, now)}.</p>
+								<p className="home-desk-hint">{practiceLine(checkAt, now)}</p>
+							</div>}
 						</div>
 					</article>
 				)}
