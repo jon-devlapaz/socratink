@@ -388,12 +388,15 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 /** Words that mark a try, or a request that is no give-up: "maybe salt", "tell me if I'm right", "don't tell me yet". */
 const stillTrying = /\b(?:because|maybe|perhaps|probably|i (?:think|guess|believe) (?!i\b)|(?:tell|show|give) me (?:if|whether)\b|(?:don['’]?t|do not) (?:tell|show|give) me\b)/iu;
 
+/** The whole message asks to be told and nothing else: "tell me", "just tell me please", "pls just tell me what it is". */
+const bareRequest = /^\W*(?:(?:ok|okay|pls|please|just|can you|could you)\s+)*(?:tell|show|give) me(?:\s+(?:please|pls|already|now|it|the answer|what it is))*\W*$/iu;
+
 /** The learner gave the written question up, in words code can read: "just tell me", "I give up", "not sure". Asked only
  * about a message the grader skipped. In doubt it is an attempt: code never records "did not know" for one. */
 function gaveUp(text: string, noAttempt = false): boolean {
 	if (saysDontKnow(text)) return true;
 	if (text.startsWith(questionnaireAnswerPrefix) || stillTrying.test(text)) return false;
-	return asksForAnswer(text) || (text.trim().split(/\s+/u).length <= 8 && (noAttempt || /\b(?:tell|show|give) me\b/iu.test(text)));
+	return asksForAnswer(text) || (text.trim().split(/\s+/u).length <= 8 && (noAttempt || bareRequest.test(text)));
 }
 
 /** How long an answer's grade waits for the grade of the answer before it, when that grade decides its help. */
