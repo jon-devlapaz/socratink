@@ -6,8 +6,8 @@
 #maps-page {
 	display: flex;
 	flex-direction: column;
-	gap: 2rem;
-	padding-bottom: 2rem;
+	gap: var(--space-8);
+	padding-bottom: var(--space-8);
 	scrollbar-width: thin;
 }
 
@@ -30,8 +30,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.75rem;
-	min-height: 44px;
+	gap: var(--space-3);
+	min-height: var(--tap);
 }
 
 .maps-news {
@@ -52,16 +52,16 @@
 .maps-section {
 	display: flex;
 	flex-direction: column;
-	gap: 0.75rem;
+	gap: var(--space-3);
 }
 
 .maps-kicker {
 	margin: 0;
 	color: var(--muted);
 	font-family: var(--font-sans, inherit);
-	font-size: 0.72rem;
+	font-size: var(--text-xs);
 	font-weight: 600;
-	letter-spacing: 0.08em;
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 }
 
@@ -77,8 +77,8 @@
 
 .maps-title {
 	font-family: var(--font-serif);
-	font-size: 1rem;
-	line-height: 1.2;
+	font-size: var(--serif-xs);
+	line-height: var(--leading-tight);
 	overflow-wrap: anywhere;
 	hyphens: auto;
 }
@@ -109,7 +109,7 @@
 
 /* Hairlines stay hairlines at every size: the cover is drawn small on the shelf and large up close. */
 .maps-cover line {
-	stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+	stroke: var(--edge-firm);
 	stroke-width: 1;
 	vector-effect: non-scaling-stroke;
 }
@@ -130,7 +130,7 @@
 .maps-cover circle[data-room='fogged'] {
 	fill: none;
 	stroke-dasharray: 2 2;
-	stroke: color-mix(in srgb, var(--ink) 55%, transparent);
+	stroke: var(--edge-strong);
 }
 
 .maps-cover circle[data-due] {
@@ -150,10 +150,10 @@
 .maps-book,
 .maps-question {
 	box-sizing: border-box;
-	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-sm);
 	background: var(--deck-face);
-	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 3px 8px color-mix(in srgb, black 8%, transparent);
+	box-shadow: var(--shadow-sheet);
 }
 
 /* A cover on a card sits in a faint well of the card's own face. */
@@ -169,8 +169,8 @@
 .maps-ready {
 	display: flex;
 	align-items: center;
-	gap: 1rem;
-	padding: 0.85rem 1rem;
+	gap: var(--space-4);
+	padding: var(--space-3) var(--space-4);
 }
 
 .maps-ready-text {
@@ -183,14 +183,14 @@
 
 .maps-ready-room {
 	font-family: var(--font-serif);
-	font-size: 1.3rem;
-	line-height: 1.2;
+	font-size: var(--serif-sm);
+	line-height: var(--leading-tight);
 	overflow-wrap: anywhere;
 }
 
 .maps-primary {
 	flex: none;
-	min-height: 44px;
+	min-height: var(--tap);
 }
 
 /* The shelf and the library: one card under another, the way a hand of cards is read. */
@@ -198,7 +198,7 @@
 #maps-library {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 0.75rem;
+	gap: var(--space-3);
 }
 
 .maps-book,
@@ -225,14 +225,14 @@
 	.maps-book:hover,
 	.maps-question:hover {
 		translate: 0 -2px;
-		box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 10px 20px -10px color-mix(in srgb, black 22%, transparent);
+		box-shadow: var(--shadow-lift);
 	}
 }
 
 /* Keyboard focus: the 2px teal line every key draws, round at the card's corners. */
 .maps-book:focus-visible,
 .maps-question:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 3px;
 }
 
@@ -243,23 +243,23 @@
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: 1rem;
-	padding: 0.65rem 1rem 0.7rem;
-	border-top: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+	gap: var(--space-4);
+	padding: var(--space-3) var(--space-4) var(--space-3);
+	border-top: var(--line-mark) solid var(--edge-strong);
 }
 
 .maps-band .maps-title {
 	min-width: 0;
-	font-size: 1.0625rem;
+	font-size: var(--text-reading);
 }
 
 .maps-field {
 	flex: none;
 	color: var(--muted);
-	font-size: 0.6875rem;
+	font-size: var(--text-xs);
 	font-weight: 500;
-	line-height: 1.4;
-	letter-spacing: 0.09em;
+	line-height: var(--leading-normal);
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 }
 
@@ -267,8 +267,8 @@
 .maps-face {
 	display: flex;
 	align-items: center;
-	gap: 1rem;
-	padding: 0.85rem 1rem;
+	gap: var(--space-4);
+	padding: var(--space-3) var(--space-4);
 }
 
 .maps-where {
@@ -280,13 +280,13 @@
 
 .maps-place {
 	color: var(--muted);
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 }
 
 .maps-room {
 	font-family: var(--font-serif);
-	font-size: 1.3rem;
-	line-height: 1.2;
+	font-size: var(--serif-sm);
+	line-height: var(--leading-tight);
 	overflow-wrap: anywhere;
 }
 
@@ -302,35 +302,35 @@
 /* A library map's question side: the question on ruled lines, as on the Home card and the map page. */
 .maps-question-hook {
 	--rule-step: 1.625rem;
-	margin: 0.85rem 1rem 0;
+	margin: var(--space-3) var(--space-4) 0;
 	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
-		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
-	font: 400 1.125rem / var(--rule-step) var(--font-serif);
+		var(--ink-wash) calc(var(--rule-step) - 1px), var(--ink-wash) var(--rule-step));
+	font: 400 var(--serif-xs) / var(--rule-step) var(--font-serif);
 	letter-spacing: -0.005em;
 	text-wrap: balance;
 }
 
 .maps-question > .maps-quiet {
-	padding: 0.5rem 1rem 0.85rem;
+	padding: var(--space-2) var(--space-4) var(--space-3);
 }
 
 .maps-archived-row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 1rem;
-	padding: 0.6rem 0;
+	gap: var(--space-4);
+	padding: var(--space-2) 0;
 }
 
 .maps-archived-row + .maps-archived-row {
-	border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+	border-top: var(--line-hair) solid var(--rule);
 }
 
 .maps-edit {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: 0.4rem;
+	gap: var(--space-2);
 	width: min(100%, 22rem);
 	text-align: start;
 }
@@ -342,16 +342,16 @@
 
 .maps-edit-row {
 	display: flex;
-	gap: 0.5rem;
+	gap: var(--space-2);
 	width: 100%;
 }
 
 .maps-name {
 	flex: 1;
 	min-width: 0;
-	min-height: 44px;
-	padding: 0 0.9rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 15%, transparent);
+	min-height: var(--tap);
+	padding: 0 var(--space-4);
+	border: var(--line-hair) solid var(--edge-strong);
 	border-radius: var(--radius-card);
 	background: var(--paper-2);
 	color: var(--ink);
@@ -361,7 +361,7 @@
 }
 
 .maps-name:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 1px;
 }
 

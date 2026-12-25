@@ -1,24 +1,12 @@
 @import "./intro.css";
 
-html {
-	--type-scale: 1;
-}
-
-html[data-type-size='big'] {
-	--type-scale: 1.22;
-}
-
-html[data-type-size='small'] {
-	--type-scale: 0.86;
-}
-
 .active-node {
 	--jump-reserve: 0px;
 	position: relative;
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
-	width: min(580px, 100%);
+	width: min(var(--column), 100%);
 	min-height: 0;
 	overflow: visible;
 	padding-bottom: var(--jump-reserve);
@@ -138,15 +126,15 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	gap: var(--bookmark-gap);
 	width: fit-content;
 	max-width: 100%;
-	min-height: 44px;
+	min-height: var(--tap);
 	height: auto;
 	margin-inline-start: calc(var(--conversation-text-inset) - var(--bookmark-width) - var(--bookmark-gap));
-	padding: 0 0.5rem 0 0;
+	padding: 0 var(--space-2) 0 0;
 	border: 0;
 	background: transparent;
 	color: var(--muted);
-	font-size: calc(0.8rem * var(--type-scale, 1));
-	line-height: 1.4;
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
+	line-height: var(--leading-normal);
 	white-space: normal;
 }
 
@@ -183,16 +171,16 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 #messages {
 	display: grid;
-	gap: 0.7rem;
+	gap: var(--space-3);
 	margin: 0;
-	padding: 0.15rem 1rem 1.15rem;
+	padding: 0.15rem var(--space-4) var(--space-5);
 	list-style: none;
 }
 
 #messages:not([hidden]) {
-	padding-top: 0.25rem;
-	padding-bottom: 0.95rem;
-	border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+	padding-top: var(--space-1);
+	padding-bottom: var(--space-4);
+	border-bottom: var(--line-hair) solid var(--rule);
 }
 
 #messages[hidden] {
@@ -202,9 +190,9 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 .history-step {
 	display: grid;
 	grid-template-columns: auto 1fr;
-	gap: 0.7rem;
-	padding: 0.15rem 0.15rem 0.85rem;
-	border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+	gap: var(--space-3);
+	padding: 0.15rem 0.15rem var(--space-3);
+	border-bottom: var(--line-hair) solid var(--rule);
 }
 
 .history-step:last-child {
@@ -234,15 +222,15 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 .history-step-mark {
 	padding-top: 0.12rem;
 	color: var(--quiet);
-	font-size: 0.72rem;
+	font-size: var(--text-xs);
 	font-variant-numeric: tabular-nums;
 	font-weight: 550;
-	line-height: 1.2;
+	line-height: var(--leading-tight);
 }
 
 .history-step-body {
 	display: grid;
-	gap: 0.75rem;
+	gap: var(--space-3);
 	min-width: 0;
 }
 
@@ -259,13 +247,13 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	margin: 0;
 	overflow-wrap: anywhere;
 	color: var(--muted);
-	font-size: calc(0.9rem * var(--type-scale, 1));
-	line-height: 1.5;
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
+	line-height: var(--leading-normal);
 	white-space: pre-wrap;
 }
 
 .history-draft {
-	margin-block-start: 0.5rem;
+	margin-block-start: var(--space-2);
 }
 
 .history-turn.error p {
@@ -274,23 +262,23 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 .history-turn .history-question {
 	color: var(--ink);
-	font: 400 calc(1.1rem * var(--type-scale, 1)) / 1.35 var(--font-serif);
+	font: 400 calc(var(--serif-xs) * var(--type-scale, 1)) / var(--leading-snug) var(--font-serif);
 }
 
 .history-turn p + .history-question {
-	margin-block-start: 0.35rem;
+	margin-block-start: var(--space-1);
 }
 
 #active-turn {
-	padding: 0.55rem var(--conversation-text-inset) 1.2rem;
+	padding: var(--space-2) var(--conversation-text-inset) var(--space-5);
 }
 
 .trail-toggle[hidden] + .active-scroll #active-turn {
-	padding-top: 1.05rem;
+	padding-top: var(--space-4);
 }
 
 .active-scroll:has(#messages:not([hidden])) #active-turn {
-	padding-top: 1.05rem;
+	padding-top: var(--space-4);
 }
 
 .question-overflow-cue {
@@ -341,17 +329,17 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 .turn {
 	display: grid;
-	gap: 0.25rem;
+	gap: var(--space-1);
 }
 
 .turn + .turn {
-	margin-top: 1.15rem;
+	margin-top: var(--space-5);
 }
 
 .turn-label {
 	flex: 0 0 auto;
 	color: var(--ink);
-	font-size: calc(0.98rem * var(--type-scale));
+	font-size: calc(var(--text-base) * var(--type-scale));
 	font-family: var(--font-sans);
 	font-weight: 500;
 }
@@ -359,8 +347,8 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 .turn > p {
 	margin: 0;
 	overflow-wrap: anywhere;
-	font-size: calc(0.98rem * var(--type-scale));
-	line-height: 1.55;
+	font-size: calc(var(--text-base) * var(--type-scale));
+	line-height: var(--leading-reading);
 	white-space: pre-wrap;
 }
 
@@ -374,9 +362,9 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
    question's edge, and the margin around it stays open (DESIGN.md). */
 .turn > .turn-hint {
 	justify-self: start;
-	margin-top: 0.6rem;
-	margin-inline-start: -0.65rem;
-	padding-inline: 0.65rem;
+	margin-top: var(--space-2);
+	margin-inline-start: calc(-1 * var(--space-3));
+	padding-inline: var(--space-3);
 }
 
 .turn.you {
@@ -404,11 +392,11 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 #active-turn > .room-opening > .room-opening-question {
 	--card-rule-step: 2.25rem;
 	--card-head: 1.25rem;
-	--ink-rule: color-mix(in srgb, var(--ink) 55%, transparent);
-	--line: color-mix(in srgb, var(--ink) 9%, transparent);
+	--ink-rule: var(--edge-strong);
+	--line: var(--rule);
 	margin-inline: calc(-1 * var(--conversation-text-inset));
-	padding: calc(1rem + var(--card-head) + 0.75rem) var(--card-text-inset, var(--conversation-text-inset)) 1.25rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	padding: calc(var(--space-4) + var(--card-head) + var(--space-3)) var(--card-text-inset, var(--conversation-text-inset)) var(--space-5);
+	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-sm);
 	background:
 		repeating-linear-gradient(to bottom, transparent 0 calc(var(--card-rule-step) - 1px),
@@ -418,20 +406,19 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	/* The conversation scrolls in a box that clips at the card's sides, so every shadow stays within the
 	 * card's width: the second sheet lies straight under it, and the lift falls below, not around. */
 	box-shadow:
-		0 1px 1px color-mix(in srgb, black 5%, transparent),
-		0 14px 14px -14px color-mix(in srgb, black 30%, transparent),
+		var(--shadow-drop),
 		0 6px 0 -1px var(--paper-2),
 		0 6px 0 0 var(--rule);
-	font: 400 calc(1.5rem * var(--type-scale, 1)) / var(--card-rule-step) var(--font-serif);
-	letter-spacing: -0.012em;
+	font: 400 calc(var(--serif-md) * var(--type-scale, 1)) / var(--card-rule-step) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
 }
 
 #active-turn > .turn.assistant > .turn-markdown > * + .turn-question {
-	margin-top: 1.25rem;
+	margin-top: var(--space-5);
 }
 
 #active-turn > .turn.assistant > .turn-markdown + .turn-hint {
-	margin-top: 1rem;
+	margin-top: var(--space-4);
 }
 
 /* One text column (DESIGN.md): the current step already has the text inset, so the opening's own inset
@@ -440,12 +427,12 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	padding-inline: 0;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 40rem) {
 	#active-turn > .turn.assistant > .turn-markdown > .turn-question,
 	#active-turn > .room-opening > .room-opening-question {
 		--card-rule-step: 2.75rem;
-		padding: calc(1.25rem + var(--card-head) + 0.75rem) var(--card-text-inset, var(--conversation-text-inset)) 1.5rem;
-		font-size: calc(1.9375rem * var(--type-scale, 1));
+		padding: calc(var(--space-5) + var(--card-head) + var(--space-3)) var(--card-text-inset, var(--conversation-text-inset)) var(--space-6);
+		font-size: calc(var(--serif-lg) * var(--type-scale, 1));
 	}
 }
 
@@ -466,8 +453,7 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 		filter: blur(2px);
 		transform: scale(1.02);
 		box-shadow:
-			0 1px 1px transparent,
-			0 24px 32px -18px color-mix(in srgb, black 30%, transparent),
+			var(--shadow-drop-high),
 			0 0 0 -1px var(--paper-2),
 			0 0 0 0 transparent;
 	}
@@ -487,18 +473,18 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 .turn.pending > .thinking-label {
 	margin: 0;
 	color: var(--quiet);
-	font-size: calc(0.8rem * var(--type-scale));
+	font-size: calc(var(--text-sm) * var(--type-scale));
 	font-weight: 400;
 }
 
 .thinking-dots {
 	margin-inline-end: 0.4em;
-	letter-spacing: 0.15em;
+	letter-spacing: var(--tracking-label);
 }
 
 .turn.pending .pending-latency {
 	color: var(--muted);
-	font-size: calc(0.75rem * var(--type-scale));
+	font-size: calc(var(--text-xs) * var(--type-scale));
 }
 
 .turn.pending .pending-latency[hidden] {
@@ -507,13 +493,13 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 .request-action {
 	width: max-content;
-	margin-top: 0.45rem;
+	margin-top: var(--space-2);
 }
 
 .request-actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.45rem;
+	gap: var(--space-2);
 }
 
 .turn.request-state.aborted p,
@@ -549,13 +535,13 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	color: var(--error);
 }
 
-@media (max-width: 560px) {
+@media (max-width: 39.99rem) {
 	#messages:not([hidden]) {
-		padding-bottom: 0.8rem;
+		padding-bottom: var(--space-3);
 	}
 
 	.active-scroll:has(#messages:not([hidden])) #active-turn {
-		padding-top: 0.9rem;
+		padding-top: var(--space-4);
 	}
 }
 
@@ -585,24 +571,24 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
  * 2026-12-18). Plain lines on the reply's inset, no key: the map key under them stays the way on. */
 .turn > .turn-room-check,
 .turn > .turn-room-guest {
-	margin: 0.75rem 0 0;
+	margin: var(--space-3) 0 0;
 	color: var(--ink);
-	font-size: calc(0.9375rem * var(--type-scale, 1));
+	font-size: calc(var(--text-base) * var(--type-scale, 1));
 }
 
 .turn-room-check-room { font-weight: 500; }
 
 /* Under each tutor reply in a practice visit: its opening said so, but it folds away after the first answer (Fable audit, 2026-12-19). */
 .turn > .turn-practice {
-	margin: 0.75rem 0 0;
+	margin: var(--space-3) 0 0;
 	color: var(--muted);
-	font-size: calc(0.875rem * var(--type-scale, 1));
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 }
 
 .turn > .turn-room-guest {
-	margin-top: 0.25rem;
+	margin-top: var(--space-1);
 	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 }
 
 .turn-room-guest a { color: var(--ink); text-underline-offset: 3px; }

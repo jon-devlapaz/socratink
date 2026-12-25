@@ -7,7 +7,7 @@
 }
 
 .conversation-empty.discovery-begin .stage {
-	padding-bottom: 1.8rem;
+	padding-bottom: var(--space-8);
 }
 
 .conversation-empty.discovery-on .discovery-begin {
@@ -16,8 +16,8 @@
 
 .discovery-begin h1 {
 	margin: 0;
-	font: 400 calc(clamp(2.25rem, 4.1vw, 3.4rem) * var(--type-scale, 1)) / 1.07 var(--font-serif);
-	letter-spacing: -0.034em;
+	font: 400 calc(var(--serif-2xl) * var(--type-scale, 1)) / var(--leading-tight) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
 	text-wrap: balance;
 	outline: none;
 }
@@ -55,16 +55,16 @@
 
 .begin-line {
 	max-width: 400px;
-	margin: 1.0625rem auto 0;
+	margin: var(--space-4) auto 0;
 	color: var(--muted);
-	font-size: 0.98rem;
-	line-height: 1.5;
+	font-size: var(--text-base);
+	line-height: var(--leading-normal);
 	text-wrap: balance;
 }
 
 /* The composer, as a page laid on the desk: an outline, no lift, three lines to write on. */
 .conversation-empty.discovery-begin #chat {
-	border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+	border-color: var(--rule);
 	border-radius: var(--radius-card);
 	background: transparent;
 	box-shadow: none;
@@ -73,14 +73,14 @@
 
 /* The caret is in it: an ink line, not the keyboard's teal, since a tap puts it there too. */
 .conversation-empty.discovery-begin #chat:focus-within {
-	border-color: color-mix(in srgb, var(--ink) 62%, transparent);
+	border-color: var(--edge-strong);
 	box-shadow: none;
 }
 
 .conversation-empty.discovery-begin #message {
 	min-height: calc(3 * 1.7rem + 1.1rem + 3.6rem);
-	padding-top: 1.1rem;
-	line-height: 1.7rem;
+	padding-top: var(--space-4);
+	line-height: 1.7rem; /* off-scale: the ruled step of the page. */
 	-webkit-mask-image: none;
 	mask-image: none;
 }
@@ -92,32 +92,32 @@
 /* The shelf: a rule, its name and "See all", then the covers in one row that scrolls sideways. */
 .conversation-empty.discovery-begin #home-shelf {
 	display: block;
-	margin-top: 2.25rem;
+	margin-top: var(--space-10);
 }
 
 .begin-shelf-head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.5rem;
+	gap: var(--space-2);
 	margin: 0 3px;
-	padding-top: 0.5rem;
-	border-top: 1px solid var(--rule);
+	padding-top: var(--space-2);
+	border-top: var(--line-hair) solid var(--rule);
 }
 
 .begin-shelf-head h2 {
 	margin: 0;
-	font: 400 1.4rem / 1.3 var(--font-serif);
-	letter-spacing: -0.02em;
+	font: 400 var(--serif-md) / var(--leading-snug) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
 }
 
 .begin-all {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.25rem;
-	min-height: 44px;
+	gap: var(--space-1);
+	min-height: var(--tap);
 	color: var(--muted);
-	font-size: 0.84rem;
+	font-size: var(--text-sm);
 }
 
 .begin-all svg {
@@ -127,9 +127,9 @@
 
 .begin-books {
 	display: flex;
-	gap: clamp(20px, 4vw, 36px);
+	gap: clamp(var(--space-5), 4vw, var(--space-10));
 	margin: 0;
-	padding: 10px 6px 2.25rem;
+	padding: var(--space-3) var(--space-2) var(--space-8);
 	overflow-x: auto;
 	overscroll-behavior-inline: contain;
 	scroll-snap-type: x proximity;
@@ -159,9 +159,9 @@
 	border: 0;
 	/* free-shape: a bound book, square at the spine and rounded at the fore-edge. */
 	border-radius: 4px 8px 8px 4px;
-	color: #efe6cf;
+	color: var(--book-label);
 	background: transparent;
-	box-shadow: 0 1px 3px #25140666, 0 8px 14px -6px #2514063d, 0 16px 22px -14px #2615054a;
+	box-shadow: var(--shadow-book);
 	cursor: pointer;
 	transition: transform 260ms var(--ease-out);
 	-webkit-tap-highlight-color: transparent;
@@ -171,10 +171,10 @@
 	position: absolute;
 	inset: 2% -1% -1.5% 2%;
 	z-index: -2;
-	border: 1px solid #9b927d;
+	border: var(--line-hair) solid var(--book-page-edge);
 	/* free-shape: the page block inside the boards, as the cover's own shape. */
 	border-radius: 3px 5px 7px 3px;
-	background: repeating-linear-gradient(0deg, #d3c6aa 0 1px, #ede5ce 1px 2px, #fffbe9 2px 3px);
+	background: repeating-linear-gradient(0deg, var(--book-page-line) 0 1px, var(--book-page) 1px 3px);
 	content: '';
 }
 
@@ -184,11 +184,9 @@
 	z-index: -1;
 	border-radius: inherit;
 	background-color: var(--cloth);
-	background-image:
-		linear-gradient(90deg, #17100324, transparent 1%, #ffffff19 2.5%, transparent 5%, #140d0433 6.6%, #ffffff17 7.3%, transparent 10%),
-		var(--grain);
+	/* The spine's crease is one flat line, not a shade. */
+	background-image: linear-gradient(90deg, transparent 5.5%, var(--book-crease) 5.5% 6.5%, transparent 6.5%), var(--grain);
 	background-blend-mode: normal, soft-light;
-	box-shadow: inset 0 1px 2px #ffffff40, inset -1px -1px 2px #0004;
 	content: '';
 }
 
@@ -198,7 +196,7 @@
 }
 
 .begin-book:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 3px;
 }
 
@@ -222,20 +220,20 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 6% 0;
-	border-block: 1px solid color-mix(in srgb, currentColor 56%, transparent);
+	border-block: var(--line-hair) solid color-mix(in srgb, currentColor 56%, transparent);
 	text-align: center;
 }
 
 .begin-series {
-	font: 500 3.3cqw / 1.1 var(--font-sans);
-	letter-spacing: 0.18em;
+	font: 500 3.3cqw / 1.1 var(--font-sans); /* off-scale: lettering drawn to the cover's width. */
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 }
 
 .begin-binding b {
 	max-width: 100%;
-	font: 400 11.3cqw / 0.98 var(--font-serif);
-	letter-spacing: -0.035em;
+	font: 400 11.3cqw / 0.98 var(--font-serif); /* off-scale: lettering drawn to the cover's width. */
+	letter-spacing: var(--tracking-tight);
 	text-wrap: balance;
 	overflow-wrap: anywhere;
 }
@@ -252,55 +250,36 @@
 }
 
 .begin-subject {
-	font: italic 400 5cqw / 1.1 var(--font-serif);
+	font: italic 400 5cqw / 1.1 var(--font-serif); /* off-scale: lettering drawn to the cover's width. */
 }
 
 /* A phone: the covers run off the right edge, so the row reads as one that scrolls. */
-@media (max-width: 639.98px) {
-	.discovery-begin h1 {
-		font-size: calc(clamp(2rem, 8.9vw, 2.85rem) * var(--type-scale, 1));
-	}
-
+@media (max-width: 39.99rem) {
 	.begin-line {
-		margin-top: 0.8125rem;
-		font-size: 0.9rem;
+		margin-top: var(--space-3);
+		font-size: var(--text-sm);
 	}
 
 	.conversation-empty.discovery-begin #home-shelf {
-		margin: 2rem -1.5rem 0 0;
+		margin: var(--space-8) calc(-1 * var(--space-4)) 0 0;
 	}
 
 	.begin-shelf-head {
-		margin-right: 1.5rem;
+		margin-right: var(--space-4);
 	}
 
 	.begin-shelf-head h2 {
-		font-size: 1.22rem;
+		font-size: var(--serif-sm);
 	}
 
 	.begin-books {
-		gap: 18px;
-		padding-right: 1.5rem;
+		gap: var(--space-4);
+		padding-right: var(--space-4);
 	}
 
 	.begin-books > li {
 		width: 28.6%;
 		min-width: 92px;
-	}
-}
-
-/* Under 561px the dock's side padding is 1rem (styles.css): the shelf bleeds by as much, no more. */
-@media (max-width: 560px) {
-	.conversation-empty.discovery-begin #home-shelf {
-		margin-right: -1rem;
-	}
-
-	.begin-shelf-head {
-		margin-right: 1rem;
-	}
-
-	.begin-books {
-		padding-right: 1rem;
 	}
 }
 
@@ -311,7 +290,7 @@
 	}
 
 	.conversation-empty.discovery-begin #home-shelf {
-		margin-top: 1.125rem;
+		margin-top: var(--space-4);
 	}
 }
 

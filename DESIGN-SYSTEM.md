@@ -4,7 +4,8 @@ Use these conventions when implementing the [design north star](DESIGN.md).
 These are current implementation conventions. For the alpha experience, start
 with [My Cards](ALPHA.md). Flag conflicts rather than silently changing a check.
 When a check refers to the paper, ink, controls or layout rules in DESIGN.md,
-those rules now live here.
+those rules now live here. Sizes, colours, gaps, shadows and breakpoints are
+[tokens](DESIGN.md#the-tokens) in [one file](src/ui/tokens.css).
 
 ## Conversation
 
@@ -21,7 +22,7 @@ In light mode, set carbon ink (`#100f0f`) on warm cream (`#fffcf0`).
 In dark mode, set pale ink (`#cecdc3`) on carbon. Use graphite for supporting
 text and a slight change in paper tone for a control. The default dividing
 line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
-[Theme colors and type](src/ui/styles.css)
+[Theme colors and type](src/ui/tokens.css)
 
 Reserve verdigris teal for a room that is due and for keyboard focus.
 Three map pins name places, never grades. Cobalt (`#395895`; `#afc4f1` in dark)
@@ -46,7 +47,7 @@ controls. Set code and keyboard shortcuts in monospace.
 
 Keep the conversation in one column, up to 580px wide. Boxes such as the
 writing field and the starters sit on the column edge. Align text to the same
-1.25rem inset: the opening heading and invitation, the current turn, the
+1.25rem (`--space-5`) inset: the opening heading and invitation, the current turn, the
 text in the composer, and the dictation status. Start the first text action
 under a question on the question’s left edge. The header shares the landing page’s 72rem width and side margins of
 1rem on phones and 2rem from 640px up.
@@ -79,7 +80,7 @@ provider buttons side by side at equal widths when space allows.
 
 ## Controls
 
-Give the writing field a paper fill and a hairline edge. One stamp per screen:
+Give the writing field a paper fill and a hairline edge. A form field with a label takes `--edge-strong`. One stamp per screen:
 only the ink key, the one forward action, is filled: one flat face of solid ink
 on a soft shadow, with no ring, gap or sheet, and a press puts it 1px down onto
 the paper (Jon, 2026-12-15). A second way on is a plain outlined paper pill with

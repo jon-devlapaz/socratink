@@ -71,7 +71,7 @@ const enterPx = 40;
 const enterMs = 260;
 const snapMs = 180;
 /** Below this width the cards stack into a deck, one in front (discovery.css). */
-const deckQuery = '(max-width: 639.98px)';
+const deckQuery = '(max-width: 39.99rem)';
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Moves the card on the compositor only: transform and opacity, by a transition that a finger can catch. */
 function place(element: HTMLElement, x: number, opacity: number, ms: number) {
@@ -690,7 +690,7 @@ function Trail({ entry, answers, start, onPick, onStart, starting }: TrailProps)
 }
 
 /** One cloth for each subject: the map pins' cobalt, moss and oxblood, and two quieter bindings. */
-const cloths = ['#2f4a7c', '#3e5a40', '#7a3540', '#7c6234', '#4a4f57'];
+const cloths = [1, 2, 3, 4, 5].map((n) => `var(--cloth-${n})`);
 /** A small line engraving on each cover, by subject: a figure that holds itself, two overlapping groups,
  * a balance, a network, and lines of type. */
 const engravings: Record<string, ReactNode> = {
