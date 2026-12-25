@@ -58,8 +58,6 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		const reader = await manager.read(id);
 		try { return await readSnapshot(reader); } finally { await reader.close(context); }
 	}
-	/** The same read by another name, for `judge`, whose own chat is its `snapshot`. */
-	const snapshotOf = snapshot;
 	function follow(id: string) {
 		let reader: Promise<ReadStorage> | undefined;
 		return {
@@ -196,7 +194,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			};
 			const config = await options.resolveModel(id);
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
-			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, snapshotOf, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
+			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
 				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};

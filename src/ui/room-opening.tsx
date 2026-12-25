@@ -23,9 +23,8 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 	const roomCheck = useContext(RoomCheck);
 	const practiceAt = roomCheck?.title === room.roomTitle && Date.parse(roomCheck.at) > Date.now() ? roomCheck.at : undefined;
 	const practice = opening?.mode ? opening.mode === 'practice' : practiceAt !== undefined;
-	// Practice in a room from the learner's own page asks the check's own sentence, so that check is with help however far ahead (skill-map-judge.ts).
-	const warning = (opening && opening.move !== 'due' && opening.page) || (practiceAt && practiceSoon(practiceAt, Date.now())) ? ` ${practiceWarning}` : '';
-	const checkLine = practiceAt ? `Your check from memory still opens ${checkTimeWords(practiceAt, Date.now())}, on Home.${warning}` : `This won't move your check.${warning}`;
+	const soon = practiceAt && practiceSoon(practiceAt, Date.now()) ? ` ${practiceWarning}` : '';
+	const checkLine = practiceAt ? `Your check from memory still opens ${checkTimeWords(practiceAt, Date.now())}, on Home.${soon}` : 'This won\'t move your check.';
 	// A due room asks the question Home showed (due-check.ts). One stored before that asks the learner to start it.
 	const body = opening?.move === 'due' ? <>
 		<p className="room-opening-room">{room.roomTitle}</p>
