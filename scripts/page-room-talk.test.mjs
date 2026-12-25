@@ -231,8 +231,8 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 	});
 });
 
-// Failure case: practice asks the later check's own sentence and the tutor answers it, the learner takes that check 13 hours
-// later, and it reads "on your own".
+// Failure case: a learner practises, answers the check alone a day later, and it reads "with help" (dogfood, 2026-12-24).
+// The tutor's reply in practice is help for 12 hours, as in every other room.
 describe('a later check after practice, in a room from the learner\'s page', () => {
 	/** One answer in a practice visit at `hour`, with the tutor's reply. */
 	async function practise(kept, hour, id = visit) {
@@ -241,37 +241,34 @@ describe('a later check after practice, in a room from the learner\'s page', () 
 		assert.deepEqual(await judge(kept, id, pageSnapshot(turn), '1', hour), { grade: 'practice' });
 	}
 
-	it('is with help however many hours passed', async () => {
-		for (const hour of [33, 90]) {
-			const kept = await stores();
-			await practise(kept, 20);
-			assertHelped(await laterCheck(kept, hour));
-		}
+	it('is the learner\'s own 25 hours after the practice reply, and with help 2 hours after it', async () => {
+		const day = await stores();
+		await practise(day, 1);
+		const own = await laterCheck(day, 26);
+		assert.deepEqual([own.aided, own.seenHelp, markOf(own, false)], [false, false, 'own']);
+		const close = await stores();
+		await practise(close, 23);
+		assertHelped(await laterCheck(close, 25));
 	});
 
-	it('is with help when the practice was in a chat from guest days', async () => {
-		const kept = { ...await stores(), learnerIds: ['user-page', owner] };
-		await practise(kept, 20);
-		assertHelped(await laterCheck(kept, 33, 'user-page:later'));
+	it('keeps the same 12 hours when the practice was in a chat from guest days', async () => {
+		for (const [hour, mark] of [[23, 'helped'], [1, 'own']]) {
+			const kept = { ...await stores(), learnerIds: ['user-page', owner] };
+			await practise(kept, hour);
+			assert.equal(markOf(await laterCheck(kept, 26, 'user-page:later'), false), mark, `practice at ${hour}`);
+		}
 	});
 
 	it('is the learner\'s own when they opened practice and sent nothing', async () => {
 		const kept = await stores();
-		assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(20)), { linked: true, mode: 'practice' });
-		assert.equal(markOf(await laterCheck(kept, 33), false), 'own');
-	});
-
-	it('is the learner\'s own when a check was stored since the practice', async () => {
-		const kept = await stores();
-		await practise(kept, 20);
-		await laterCheck(kept, 33);
-		assert.equal(markOf(await laterCheck(kept, 70), false), 'own');
+		assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(23)), { linked: true, mode: 'practice' });
+		assert.equal(markOf(await laterCheck(kept, 25), false), 'own');
 	});
 
 	it('is not marked by practice after its answer was sent, when its grade comes late', async () => {
 		for (const [before, mark] of [[false, 'own'], [true, 'helped']]) {
 			const kept = await stores();
-			if (before) await practise(kept, 18, `${owner}:visit-0`);
+			if (before) await practise(kept, 23, `${owner}:visit-0`);
 			// Opened before the check time, so it is still practice after it.
 			assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(19)), { linked: true, mode: 'practice' });
 			const id = `${owner}:later`;
@@ -407,27 +404,30 @@ describe('the same page line in two chats', () => {
 		}
 	});
 
-	/** One answer in a practice visit to the second map's room at hour 20, by the learner's id `by`. */
-	async function practiseSecond(kept, by = owner) {
+	/** One answer in a practice visit to the second map's room at `hour`, by the learner's id `by`. */
+	async function practiseSecond(kept, hour, by = owner) {
 		const id = `${by}:visit-two`;
-		assert.deepEqual(await openVisit(kept.store, id, second, 'page-1', at(20)), { linked: true, mode: 'practice' });
+		assert.deepEqual(await openVisit(kept.store, id, second, 'page-1', at(hour)), { linked: true, mode: 'practice' });
 		const turn = { text: answer, step: await roomOpeningStep(kept.store, id, { text: answer }), reply: 'The salt draws the water across.' };
-		assert.deepEqual(await judge(kept, id, pageSnapshot(turn), '1', 20), { grade: 'practice' });
+		assert.deepEqual(await judge(kept, id, pageSnapshot(turn), '1', hour), { grade: 'practice' });
 	}
 
-	it('practice on one map marks the next later check of the other however many hours passed, and only that one', async () => {
+	it('practice on one map marks the later check of the other 2 hours after it, and leaves it the learner\'s own 25 hours after', async () => {
 		for (const by of [owner, 'user-page']) {
-			const kept = { ...await twoMaps(), learnerIds: ['user-page', owner] };
-			await practiseSecond(kept, by);
-			assertHelped(await laterCheck(kept, 33));
-			assert.equal(markOf(await laterCheck(kept, 70), false), 'own', 'a check was stored since the practice');
+			const close = { ...await twoMaps(), learnerIds: ['user-page', owner] };
+			await practiseSecond(close, 23, by);
+			assertHelped(await laterCheck(close, 25));
+			const day = { ...await twoMaps(), learnerIds: ['user-page', owner] };
+			await practiseSecond(day, 1, by);
+			const own = await laterCheck(day, 26);
+			assert.deepEqual([own.aided, own.seenHelp, markOf(own, false)], [false, false, 'own']);
 		}
 	});
 
 	it('practice on a map of another line leaves the check the learner\'s own', async () => {
 		const kept = await twoMaps(pageMap({ line: 'A cell in fresh water gains water until its wall pushes back.' }));
-		await practiseSecond(kept);
-		assert.equal(markOf(await laterCheck(kept, 33), false), 'own');
+		await practiseSecond(kept, 23);
+		assert.equal(markOf(await laterCheck(kept, 25), false), 'own');
 	});
 
 	it('the reply in the later-check chat of one map marks the later check of the other', async () => {

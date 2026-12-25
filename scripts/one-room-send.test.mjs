@@ -349,10 +349,10 @@ describe('a visit opened from Home before the explain answer and left open until
 
 describe('Practice now before the later check', () => {
 	const chat = `${owner}:practice`;
-	/** The explain question was answered an hour ago, and the learner opens the room to practise. */
-	const practising = (script, run, more = {}) => sitting({ script, ...more }, async (tools) => {
+	/** The explain question was answered `ago` hours ago, and the learner opens the room to practise. */
+	const practising = (script, run, { ago = 1, ...more } = {}) => sitting({ script, ...more }, async (tools) => {
 		const { engine, store } = tools;
-		const before = new Date(Date.now() - 3_600_000);
+		const before = new Date(Date.now() - ago * 3_600_000);
 		await store.saveMap(id, pageMap(), before);
 		await store.recordCheck(id, { roomId: 'page-1', kind: 'explain', unprompted: false, aided: false, seenHelp: true, result: 'correct', response: 'free',
 			submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: before.toISOString() });
@@ -378,22 +378,23 @@ describe('Practice now before the later check', () => {
 		assert.deepEqual(await opening(), shown, 'a reload shows the same opening');
 	}));
 
-	// Failure case: a learner practises, takes the later check a day after, and an engine with no room help store marks it "on your own".
-	for (const [name, lab] of [['with the room help store', true], ['without it', false]]) {
-		it(`the later check a day after practice is with help, and after a visit where nothing was sent it is their own, ${name}`, async () => {
-			for (const [practised, mark] of [[true, 'helped'], [false, 'own']]) {
+	// Failure case: a learner practises, answers the later check alone a day after, and it is stored "with help". With no room
+	// help store the engine keeps no notes, so no practice marks a check there, as in a library room (practice-visit.test.mjs).
+	for (const [name, lab, soon] of [['with the room help store', true, 'helped'], ['without it', false, 'own']]) {
+		it(`the later check 25 hours after practice is their own, and 2 hours after it is ${soon}, ${name}`, async () => {
+			for (const [ago, hours, mark] of [[1, 25, 'own'], [23, 2, soon]]) {
 				const roomLab = lab ? createSqliteRoomLabStore(':memory:') : undefined;
 				mock.timers.enable({ apis: ['Date'], now: Date.now() });
 				try {
 					await practising(['Yes, that holds.', 'Yes.'], async ({ store, send, checks }) => {
-						if (practised) await send(explained, { chat, shown: question });
-						mock.timers.setTime(Date.now() + 26 * 3_600_000);
+						await send(explained, { chat, shown: question });
+						mock.timers.setTime(Date.now() + hours * 3_600_000);
 						const later = `${owner}:later`;
 						assert.deepEqual(await openVisit(store, later, id, 'page-1'), { linked: true, mode: 'due' });
 						await send(explained, { chat: later, shown: question });
 						const stored = (await checks()).slice(1);
 						assert.deepEqual(stored.map((check) => [check.later, check.result, markOf(check, false)]), [[0, 'correct', mark]]);
-					}, { roomLab });
+					}, { roomLab, ago });
 				} finally { mock.timers.reset(); await roomLab?.close(); }
 			}
 		});

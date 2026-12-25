@@ -148,6 +148,25 @@ test('the tutor reply in a practice visit is help for the room: a check soon aft
 	}
 });
 
+test('with no room help store, practice leaves no note, so a library room\'s check two hours later is stored as answered', async () => {
+	const store = await studiedAndChecked();
+	try {
+		const visit = `${owner}:practice`;
+		await visitMode(store, visit, home, roomId, day(9, 9));
+		const replied = { ...snapshot, messages: [...snapshot.messages, { role: 'assistant', submissionId: 'first', text: 'Right: each call waits for the one it made.' }] };
+		assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: visit, snapshot: replied, submissionId: 'first', now: day(9, 9) }), { grade: 'practice' });
+		const check = `${owner}:check-2`;
+		assert.equal(await visitMode(store, check, home, roomId, day(9, 11)), 'due');
+		const step = await dueCheckStep(store, check, day(9, 11));
+		const due = { revision: 1, submissions: [{ id: 'due', text: said, outcome: 'completed', step }], messages: [{ role: 'user', submissionId: 'due', text: said }] };
+		assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: check, snapshot: due, submissionId: 'due', now: day(9, 11) }), { grade: 'recorded' });
+		const stored = (await store.checks(check, [owner])).at(-1);
+		assert.deepEqual([stored.aided, stored.seenHelp ?? false, stored.unprompted], [false, false, true]);
+	} finally {
+		await store.close();
+	}
+});
+
 test('a links table made before modes existed gets the column, and its visits read as having no mode', async () => {
 	const directory = await mkdtemp(join(tmpdir(), 'socratink-visit-mode-'));
 	const file = join(directory, 'maps.sqlite');

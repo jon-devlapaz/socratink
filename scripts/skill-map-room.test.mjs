@@ -234,25 +234,24 @@ test('a room opened for practice before its check says it is practice and when t
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check, { earlier: true }), undefined);
 });
 
-// Practice in a room from the learner's own page asks the later check's own sentence, so that check is stored with help
-// however far ahead it is (skill-map-judge.ts). The room says so before the learner writes; a library room keeps its rule.
-test('practice in a room from the learner\'s page says the check can count as with help, days ahead too', async () => {
+// Dogfood, 2026-12-24: practice is help for 12 hours in every room, so a room from the learner's own page warns only when
+// its check is that close, in a library room's words.
+test('practice in a room from the learner\'s page warns about the check only when it is close, as a library room does', async () => {
 	const { RoomOpening } = await import('../src/ui/room-opening.tsx');
 	const { RoomCheck } = await import('../src/ui/turn-view.tsx');
 	const { checkTimeWords } = await import('../src/learning/skill-map-view.ts');
 	const goal = 'Explain why a cell swells in fresh water';
 	const room = { roomTitle: goal, canDo: goal };
-	const at = new Date(Date.now() + 72 * 3_600_000).toISOString();
 	const library = { ...room, move: 'ask', question: `Write it from memory, in your own words: ${goal}.`, mode: 'practice' };
 	const hint = (opening, check) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
 		createElement(RoomOpening, { room, opening })))).window.document.querySelector('.room-opening-hint')?.textContent;
-	const check = { title: goal, at, guest: false };
-	const ahead = `Practice. Your check from memory still opens ${checkTimeWords(at, Date.now())}, on Home.`;
-	const warning = ' Practicing now can make that check count as with help.';
-	assert.equal(hint({ ...library, page: true }, check), `${ahead}${warning}`);
-	assert.equal(hint({ ...library, page: true }, undefined), `Practice. This won't move your check.${warning}`, 'its time is not known');
-	assert.equal(hint(library, check), ahead);
-	assert.equal(hint(library, undefined), 'Practice. This won\'t move your check.');
+	for (const opening of [{ ...library, page: true }, library]) {
+		for (const [hours, warning] of [[72, ''], [26, ''], [5, ' Practicing now can make that check count as with help.']]) {
+			const at = new Date(Date.now() + hours * 3_600_000).toISOString();
+			assert.equal(hint(opening, { title: goal, at, guest: false }), `Practice. Your check from memory still opens ${checkTimeWords(at, Date.now())}, on Home.${warning}`);
+		}
+		assert.equal(hint(opening, undefined), 'Practice. This won\'t move your check.', 'its time is not known');
+	}
 });
 
 // Audit thread, 2026-12-18: the server stores each visit's mode once. The page reads it, so a practice visit says it is
@@ -300,9 +299,8 @@ test('before a room\'s check opens, its key is practice and says when the check 
 	assert.equal(fresh.querySelector('#skill-map-check-time'), null);
 });
 
-// One room, 2026-12-24: any practice on a room from the learner's own page makes its next check with help
-// (skill-map-judge.ts), so the map page may not say only that practice leaves the check alone.
-test('the key of a one-room map warns that practice can make the check count as with help, at any distance', async () => {
+// Dogfood, 2026-12-24: the map page of a one-room map says what any map page says about practice before a check.
+test('the key of a one-room map warns about the check only when it is close, as on a map of more rooms', async () => {
 	const { RoomKey } = await import('../src/ui/skill-map.tsx');
 	const line = (hours, more = []) => {
 		const room = { ...plain.rooms.find((each) => each.id === 'base-case'), here: true, nextCheckAt: new Date(Date.now() + hours * 3_600_000).toISOString() };
@@ -311,10 +309,8 @@ test('the key of a one-room map warns that practice can make the check count as 
 		return new JSDOM(`<body>${html}</body>`).window.document.querySelector('#skill-map-check-time').textContent;
 	};
 	const warned = /\. Practice won't move your check or change your progress\. Practicing now can make that check count as with help\.$/u;
-	assert.match(line(26), warned);
-	assert.match(line(72), warned);
-	assert.match(line(5), warned);
-	const others = plain.rooms.filter((each) => each.id !== 'base-case');
-	assert.match(line(26, others), /\. Practice won't move your check or change your progress\.$/u, 'a map of more rooms says what it said');
-	assert.match(line(5, others), warned);
+	for (const others of [[], plain.rooms.filter((each) => each.id !== 'base-case')]) {
+		assert.match(line(26, others), /\. Practice won't move your check or change your progress\.$/u, `${others.length + 1} rooms`);
+		assert.match(line(5, others), warned, `${others.length + 1} rooms`);
+	}
 });
