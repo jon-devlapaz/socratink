@@ -124,12 +124,19 @@ test('the ending of any other room lands on the learner\'s answer, as it always 
 async function drag(page, by) {
 	const cdp = await page.context().newCDPSession(page);
 	const { view, scrolled } = await measure(page);
+	const y = (view.top + view.bottom) / 2;
+	// Chrome on the check machine takes no finger unless it is told the screen has one.
+	await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 	// A busy machine can drop a made-up gesture, so the finger tries again until the page has moved.
-	for (let tries = 0; tries < 5; tries++) {
-		await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: (view.top + view.bottom) / 2, yDistance: -by, gestureSourceType: 'touch', preventFling: true });
+	for (let tries = 0; tries < 3; tries++) {
+		await cdp.send('Input.synthesizeScrollGesture', { x: 195, y, yDistance: -by, gestureSourceType: 'touch', preventFling: true });
 		await page.waitForTimeout(200);
 		if ((await measure(page)).scrolled !== scrolled) return;
 	}
+	// Where no made-up finger lands at all, the learner moves the same distance with a wheel.
+	await page.mouse.move(195, y);
+	await page.mouse.wheel(0, by);
+	await page.waitForTimeout(200);
 }
 /** Waits for the scroll to end: a wheel eases in over a few hundred ms. */
 async function still(page) {
