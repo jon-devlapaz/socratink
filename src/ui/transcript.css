@@ -66,6 +66,12 @@ html[data-type-size='small'] {
 	-webkit-mask-repeat: no-repeat;
 }
 
+/* In a page room's reply the view stays where the learner put it. Chrome's own scroll anchoring would move it as text
+ * arrives, after Latest leaves and gives the view its height back. */
+.active-scroll:has(> #active-turn > .turn:is([data-page-room], [data-ending])) {
+	overflow-anchor: none;
+}
+
 .active-scroll::-webkit-scrollbar {
 	display: none;
 }

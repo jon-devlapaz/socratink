@@ -21,7 +21,8 @@ import type { DisplayedToolCall } from './tool-state.ts';
 export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string; own?: true } | undefined>(undefined);
 
 /** This conversation's map is one room from the learner's own page (loneRoom). Its ending shows "Open your map" without a
- * scroll on a phone: the key comes before the guest line, and `data-ending` tells the scroll to land on it. */
+ * scroll on a phone: the key comes before the guest line, and `data-ending` tells the scroll to land on it.
+ * `data-page-room` marks its reply on the way, so the scroll leaves a learner who moved where they are. */
 export const PageRoom = createContext(false);
 
 type HistoryStepProps = {
@@ -156,6 +157,7 @@ type PendingTurnProps = {
 };
 
 export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTurnProps) {
+	const pageRoom = useContext(PageRoom);
 	const [delayed, setDelayed] = useState(false);
 	const waitingForText = !view.markdown && !cancelDisabled;
 	useEffect(() => {
@@ -174,7 +176,7 @@ export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTu
 		</svg>
 	</Button>;
 	const sendSlot = typeof document === 'undefined' ? null : document.querySelector('#chat .composer-send');
-	return <div className="turn pending" role="status" aria-live="polite" aria-label="Waiting for Socratink">
+	return <div className="turn pending" role="status" aria-live="polite" aria-label="Waiting for Socratink" data-page-room={pageRoom ? true : undefined}>
 		{!view.markdown && <p className="thinking-label"><span className="thinking-dots" aria-hidden="true">•••</span>Thinking</p>}
 		{sendSlot ? createPortal(stop, sendSlot) : stop}
 		<p className="pending-latency" hidden={!delayed || !waitingForText}>Taking longer than usual.</p>
