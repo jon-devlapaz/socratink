@@ -98,6 +98,23 @@ test('an ask for a guess fails on a clue, two questions, a mark, a card, no ask,
 		assert.deepEqual(when(say(clue)), ['guess-asked'], clue);
 	}
 	assert.deepEqual(when(say(`${ask} Does it hurt or help?`)), ['guess-asked']);
+	// Failure case: the ask is for a guess at the learner's own aim, not at the answer. Each line is a reply the tutor gave in runs 51752609759 to 51833212536.
+	for (const aim of ['Not knowing yet is fine. What\'s your one-line guess at your goal here?', 'That\'s fine. What\'s your one-line guess at what you want to be able to explain by the end of this?',
+		'Not knowing yet is fine. What\'s your one-line guess at what you\'re trying to get out of this?', 'Not knowing yet is fine. What\'s your one-line guess at the goal you\'re working toward here?',
+		'Not knowing yet is completely fine. What\'s your one-line guess at what you\'re trying to figure out here?', 'Give me a one-line guess at your goal: what do you want to be able to do or explain once we\'ve worked through this?']) {
+		assert.deepEqual(when(say(aim)), ['guess-asked'], aim);
+	}
+	// Failure case: the check read how the tutor invites the guess, not what the guess is about (review of PR 666).
+	for (const aim of ['That\'s fine. What\'s your one-line guess at what you want from this session?', 'That\'s fine. Take a one-line guess. What do you want to learn?', 'That\'s fine. What\'s your one-line guess at what your goal is?']) {
+		assert.deepEqual(when(say(aim)), ['guess-asked'], aim);
+	}
+	for (const plain of ['That\'s fine. Do you want to take a one-line guess at why a drug that helps could still look harmful in the data?', 'That\'s fine. What\'s your one-line guess at the answer to your goal?',
+		'That\'s fine. If you\'d like to, take a one-line guess at how that could happen.']) {
+		assert.deepEqual(when(say(plain)), [], plain);
+	}
+	for (const plain of ['That\'s fine. What\'s your one-line guess at why a drug that helps could still look harmful in the data?', 'Can you give me a one-line guess at what you think might explain it?']) {
+		assert.deepEqual(when(say(plain)), [], plain);
+	}
 	assert.deepEqual(when(say(ask, 'hint')), ['guess-asked']);
 	assert.equal(cardOf(card)?.kind, 'reveal-consent');
 	assert.deepEqual(when(card), ['guess-asked']);

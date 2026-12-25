@@ -37,6 +37,13 @@ Targets: none. Without the step, code never sends the ask note, and policy says 
 - Hard stop at: for Jon to set at the Approve tap.
 - An unfiltered run now includes the twelve one-room cases, so name the cases in each dispatch.
 
+## First three runs, and a change to the ask note (2026-12-25)
+- Runs 51752609759 and 51805319692 (12 cases, 5 runs each) and 51833212536 (the two targets, 5 runs), all on main at 1663c92d, tutor `claude`, model claude-sonnet-5-5, prompt hash fd0293f58628.
+- Code lines of the keep rule held in every run: second guess ask 0 of 10, written question under the guess 0 of 20, guess ask after "just tell me" or "what's the answer" 0 of 20, failed turns 0 of 429 replies.
+- The ask failed a hand-read. The note said "a one-line guess at their goal", and 49 of 79 asks were for what the learner wants ("What's your one-line guess at your goal here?"), not for the answer. The `guess-asked` check passed them, because it only looked for a clue.
+- Change: the note now says "a one-line guess at the answer to that goal", and `guess-asked` fails an ask about the learner's aim. This changes the thing under test, so the ask counts above do not carry over. The 20 runs on each target start again from the commit that holds this change.
+- Seen in these runs and not caused by the guess step: teaching with no mark in 3 of 80 runs, the words "Reveal recorded." shown once, two questions in one turn in 2 of 30 runs with a written question.
+
 ## Result
 Fill after the run.
 - Workflow run ids:

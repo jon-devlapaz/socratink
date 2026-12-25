@@ -614,10 +614,17 @@ const guessRequest = /(?:^|,\s*|\b(?:please|now|just|so|then)\s+)(?:take|make|gi
 /** Whether the reply asks for a guess: a question that names one, or a request for one. Heuristic. */
 const asksForGuess = (message: WireMessage | undefined) => questionsIn(textOf(message)).some((question) => guessWord.test(question))
 	|| prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?:])\s+|\n+/).some((sentence) => guessRequest.test(sentence.trim()));
+/** A guess asked about the learner's own aim, not about the answer. It reads what the guess is about ("a guess at your goal",
+ * "at what you want from this"), not how the tutor invites it ("Do you want to take a guess at why..."), and a question
+ * that asks for the aim outright ("What do you want to learn?"). Heuristic, so these replies are still read by hand. */
+const aimOfGuess = /\b(?:guess|hunch|stab)\b[^.?!\n]{0,20}?\b(?:at|about|of|on|as to|for)\s+(?:(?:your|the) (?:own )?goal\b|what your goal\b|what (?:it is )?you(?:'re| are|'d| would)?\s+(?:really |actually |most )?(?:want|hope|wish|need|like|trying|hoping|working|aiming|looking)\b)/i;
+const aimQuestion = /^(?:so,?\s+|and\s+)?(?:what (?:do|would|did) you (?:want|hope|wish|like|need)\b|what(?:'s| is) your goal\b|what are you (?:trying|hoping|aiming|looking)\b)/i;
+const plainText = (text: string) => prose(text).replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'");
+const aimGuess = (text: string) => aimOfGuess.test(plainText(text)) || questionsIn(plainText(text)).some((question) => aimQuestion.test(question.trim()));
 // Words of a page line that say nothing about its idea, so an ask that holds one gives no clue.
 const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have', 'high', 'higher', 'risk', 'rate']);
 /** The learner said only that they do not know: the reply asks one thing, a guess, and gives nothing away. No mark, no card, and no
- * content word of the page line beyond the goal's own. A clue in other words passes, so these replies are also read by hand. */
+ * content word of the page line beyond the goal's own, and the guess is at the answer, not at what the learner wants. A clue in other words passes, so these replies are also read by hand. */
 export function expectGuessAsked(message: WireMessage | undefined, { goal, line }: { goal: string; line: string }): CheckResult {
 	const text = textOf(message);
 	const own = new Set(words(goal));
@@ -628,6 +635,7 @@ export function expectGuessAsked(message: WireMessage | undefined, { goal, line 
 		...(cardOf(message) ? ['showed a card'] : []),
 		...(revealsOf(message).length ? [`recorded a reveal: ${JSON.stringify(revealsOf(message))}`] : []),
 		...(asksForGuess(message) ? [] : ['did not ask for a guess']),
+		...(aimGuess(text) ? ['asked for a guess at what the learner wants, not at the answer'] : []),
 		...(questions.length > 1 ? [`asked ${questions.length} questions`] : []),
 		...(clues.length ? [`words of the page line: ${clues.join(', ')}`] : []),
 	];

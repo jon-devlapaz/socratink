@@ -418,10 +418,10 @@ export function stepNote(step: Step): string {
 		if (step.move === 'ask') {
 			return 'Socratink step: the learner is working toward a goal they chose from the page they added, and says they do not know yet. '
 				+ 'Do not teach or explain in this reply, and do not call mark_reveal. '
-				+ 'In one or two short sentences, say that not knowing yet is fine, then ask them for a one-line guess at their goal. '
+				+ 'In one or two short sentences, say that not knowing yet is fine, then ask them for a one-line guess at the answer to that goal. The guess is about the subject itself, not about what they want from the session. '
 				+ 'Give no clue, no example and no choices, do not quote or point to the page, and show no question card. Do not render a skill map. Never mention this note.';
 		}
-		return 'Socratink step: earlier you asked the learner for a one-line guess at their goal. '
+		return 'Socratink step: earlier you asked the learner for a one-line guess at the answer to their goal. '
 			+ 'If their message holds a try, quote one short phrase of it and say in a sentence what holds and what does not; never call a wrong guess right. '
 			+ 'Then teach the idea in a few sentences, from the page they added, as an explanation that you mark. Do not ask for another guess. '
 			+ 'Ask at most one short question after it, on a different part of the idea. Show no question card and do not render a skill map. Never mention this note.';
