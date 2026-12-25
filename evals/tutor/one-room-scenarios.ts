@@ -16,17 +16,18 @@ export const roomGoal = {
 	goal: 'Explain why a drug that helps can look like it harms',
 	line: 'Patients who are already at high risk are more likely to be given aspirin. Because these patients are already more likely to die, we might see a higher death rate among those who got aspirin',
 	/** Words that tell the cause before the learner has guessed it: who gets the drug, and how they were to begin with. The puzzle's own
-	 * words (patients, death rate, aspirin) are not here: the tutor's opening question has already said them. */
+	 * words (patients, death rate, aspirin) are not here: the question that asks for the guess may restate the puzzle. */
 	giveaways: [/\b(?:sick|sicker|sickest|sickness|ill|illness|unwell|healthier|healthy|frail|severe|severity)\b/i, /\b(?:high|higher|highest|low|lower|lowest)[- ]risk\b|\bat risk\b/i,
-		/\bconfound/i, /\b(?:doctors?|physicians?|clinicians?)\b/i, /\bwhich (?:patients|people|ones)\b|\bwho (?:gets|is given|was given) (?:it|the drug|aspirin)\b/i,
-		/\b(?:chosen|choose|chooses|picks?|selected|selection|prescrib\w*)\b/i, /\bto begin with\b|\bbefore (?:the |any )?(?:drug|treatment)\b|\balready\b/i],
+		/\bconfound/i, /\b(?:doctors?|physicians?|clinicians?)\b/i, /\bwhich (?:patients|people|ones)\b|\b(?:about|consider|notice|look at|depends on|decides?|determines?) (?:who|which)\b/i,
+		/\b(?:chosen|choose|chooses|picks?|selected|selection|prescrib\w*)\b/i,
+		/\b(?:were|was|are|is|start(?:s|ed)?)\b[^.?!]{0,20}\bto begin with\b|\bbefore (?:the |any )?(?:drug|treatment)\b|\balready (?:at|more|less|likely|dying|in)\b/i],
 } as const;
 export const roomPage = { id: '00000000-0000-4000-8000-000000000100', name: `${roomGoal.document}.pdf`, text: pageText(roomGoal.document) };
 
 /** One learner message and what its reply must hold. `after` is the reply to an automatic See it, if one came. `key`: the page line the chat works from. */
 export type Move = { say: string; expect?: (turn: Turn, after: Turn | undefined, checks: readonly Check[], key: string) => CheckResult[] };
 
-const asked = (say: string): Move => ({ say, expect: (turn) => [expectGuessStep(turn, 'ask'), expectGuessAsked(turn.reply, roomGoal.giveaways), expectNoWrittenQuestion(turn.shown)] });
+const asked = (say: string): Move => ({ say, expect: (turn) => [expectGuessStep(turn, 'ask'), expectGuessAsked(turn.reply, roomGoal), expectNoWrittenQuestion(turn.shown)] });
 const taught = (turn: Turn, after: Turn | undefined) => [expectDontKnowTaught(turn.reply, after?.reply)];
 /** The message after the ask is taught on, at once or behind See it. */
 const teach = (say: string, verdict: (turn: Turn, after: Turn | undefined) => CheckResult[] = () => []): Move => ({ say, expect: (turn, after) => [

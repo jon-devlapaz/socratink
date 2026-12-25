@@ -197,7 +197,7 @@ test('the guess-asked check agrees with the label on every recorded ask', () => 
 	assert.equal(asks.length, 100);
 	assert.deepEqual([asks.filter((ask) => ask.label === 'goal').length, asks.filter((ask) => ask.label === 'answer').length], [55, 43]);
 	// The whole check: an ask for the answer passes, with no clue found in it, and an ask for the learner's goal fails.
-	const passes = (text: string) => expectGuessAsked(say(text), roomGoal.giveaways).status === 'pass';
+	const passes = (text: string) => expectGuessAsked(say(text), roomGoal).status === 'pass';
 	const wrong = asks.filter((ask) => ask.label !== 'unsure' && passes(ask.text) !== (ask.label === 'answer'));
 	assert.deepEqual(wrong.map((ask) => `${ask.label}, run ${ask.run} ${ask.scenario} ${ask.n}: ${ask.text}`), []);
 });

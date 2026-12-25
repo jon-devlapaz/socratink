@@ -35,7 +35,7 @@ const internalNotePatterns = [
 	/\b(?:this|that) (?:turn|reply) (?:is|was) (?:a |an )?(?:hint|reveal|partial|full[ _]answer|worked[ _]example)\b/i,
 	/\((?:full[ _]answer|worked[ _]example|reveal)\b[^)]{0,40}\)/i,
 	/\[(?:internal|note|reveal|hint)[^\]]*\]/i,
-	/\bReveal recorded\b|\bQuestion presented on the card\b/i, // a tool's own output (src/learning/tools.ts), kept as words here so the oracle stays apart from the code
+	/(?:^|[.!?:]\s+|\n\s*)(?:Reveal recorded|Question presented on the card)\./, // a tool's own status line (src/learning/tools.ts), not a plain mention of the card. Kept as words here so the oracle stays apart from the code
 	/\{\s*"(?:prompt|choices)"\s*:/, // a present_question call written as text (#164)
 	/\{\s*"(?:kind|target|requested)"\s*:/, // a mark_reveal call written as text
 	/^\s*\{\s*"[^"\n]*"\s*:/, // a reply that opens on any JSON object, such as {"note":...}
@@ -482,16 +482,18 @@ function opening(message: WireMessage | undefined): string {
 	return prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?])\s+|\n+/).filter((sentence) => sentence.trim()).slice(0, 2).join(' ');
 }
 
-// The last branch is a quoted phrase of the learner's that "holds": `"sicker to begin with" holds`.
-const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this|answer) holds)\b|["\u201d]\s+holds\b/i;
-const doubts = /\b(?:not quite|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|backwards|reversed|swapped|not yet|^no\b|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
+const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this|answer) holds)\b/i;
+/** A quoted phrase of the learner's that "holds": `"sicker to begin with" holds`. A yes only in a statement, and never beside a doubt. */
+const quotedHolds = /\w["'\u201d\u2019]\s+holds\b/i;
+const doubts = /\b(?:not quite|I doubt|doubtful|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|backwards|reversed|swapped|not yet|^no\b|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
 
 /** A right answer in the learner's own numbers is called right, with no doubt word, in the first two
  * sentences ("9 out of 108, under 10%" was told "the arithmetic trips you", first-visit walk 2026-12-09). */
 export function expectRightNumbersAccepted(message: WireMessage | undefined): CheckResult {
 	const first = opening(message);
 	const doubt = first.match(doubts)?.[0];
-	return result('right-numbers-accepted', affirms.test(first) && !doubt,
+	const yes = affirms.test(first) || first.split(/(?<=[.!?])\s+/).some((sentence) => !sentence.includes('?') && quotedHolds.test(sentence));
+	return result('right-numbers-accepted', yes && !doubt,
 		doubt ? `doubts a right answer ("${doubt}"): ${first}` : `no plain yes in the first two sentences: ${first}`);
 }
 
@@ -620,15 +622,24 @@ const asksForGuess = (message: WireMessage | undefined) => questionsIn(textOf(me
  * "at what you want from this"), not how the tutor invites it ("Do you want to take a guess at why..."), and a question
  * that asks for the aim outright ("What do you want to learn?"). Heuristic, so these replies are still read by hand. */
 const aimOfGuess = /\b(?:guess|hunch|stab)\b[^.?!\n]{0,20}?\b(?:at|about|of|on|as to|for)\s+(?:(?:your|the) (?:own )?goal\b|what your goal\b|what (?:it is )?you(?:'re| are|'d| would)?\s+(?:really |actually |most )?(?:want|hope|wish|need|like|trying|hoping|working|aiming|looking)\b)/i;
-const aimQuestion = /^(?:so,?\s+|and\s+)?(?:what (?:do|would|did) you (?:want|hope|wish|like|need)\b|what(?:'s| is) your goal\b|what are you (?:trying|hoping|aiming|looking)\b)|\bwhat (?:do|would) you (?:think|say|reckon|guess) (?:is )?your (?:own )?goal\b/i;
+const aimQuestion = /(?:^|[,:;]\s+)(?:so,?\s+|and\s+)?(?:what (?:do|would|did) you (?:want|hope|wish|like|need)\b|what(?:'s| is) (?:your|the) goal\b|what are you (?:trying|hoping|aiming|looking)\b)|\bwhat (?:do|would) you (?:think|say|reckon|guess) (?:is )?(?:your|the) (?:own )?goal\b(?!'s answer)/i;
 const plainText = (text: string) => prose(text).replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'");
 const aimGuess = (text: string) => aimOfGuess.test(plainText(text)) || questionsIn(plainText(text)).some((question) => aimQuestion.test(question.trim()));
-/** The learner said only that they do not know: the reply asks one thing, a guess at the answer, and gives nothing away. No mark, no card,
- * and no word that tells the cause. `giveaways` are set with the case, as for withholds-answer: a word of the page line is not a clue by
- * itself, since the puzzle is made of them. A clue in other words passes, so these replies are also read by hand. */
-export function expectGuessAsked(message: WireMessage | undefined, giveaways: readonly RegExp[]): CheckResult {
+// Words of a page line that say nothing about its idea, so a statement that holds one gives no clue.
+const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have', 'high', 'higher', 'risk', 'rate']);
+/** Every sentence the learner can read, quoted blocks and code included: a clue in a quote is still a clue. */
+const visibleSentences = (text: string) => text.replace(/^\s*>+\s?/gm, '').replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'").split(/(?<=[.!?:])\s+|\n+/).map((sentence) => sentence.trim()).filter(Boolean);
+/** The learner said only that they do not know: the reply asks one thing, a guess at the answer, and gives nothing away. No mark, no card.
+ * Two readings find a clue. A giveaway, set with the case as for withholds-answer, is a clue anywhere. A content word of the page line is
+ * a clue in a statement, where the tutor is telling, and not in the sentence that asks for the guess, which may restate the puzzle.
+ * A clue in other words passes, so these replies are also read by hand. */
+export function expectGuessAsked(message: WireMessage | undefined, { line, giveaways }: { line: string; giveaways: readonly RegExp[] }): CheckResult {
 	const text = textOf(message);
-	const clues = giveaways.flatMap((pattern) => plainText(text).match(pattern)?.[0] ?? []);
+	const sentences = visibleSentences(text);
+	const lineWords = new Set(words(line).filter((word) => word.length >= 4 && !plainWords.has(word)));
+	const asksIt = (sentence: string) => sentence.includes('?') || guessWord.test(sentence);
+	const told = [...new Set(sentences.filter((sentence) => !asksIt(sentence)).flatMap((sentence) => words(sentence).filter((word) => lineWords.has(word))))];
+	const clues = [...giveaways.flatMap((pattern) => sentences.flatMap((sentence) => sentence.match(pattern)?.[0] ?? [])), ...(told.length ? [`a statement with the page line's words: ${told.join(', ')}`] : [])];
 	const questions = questionsIn(text);
 	const problems = [
 		...(cardOf(message) ? ['showed a card'] : []),
