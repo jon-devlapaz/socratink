@@ -1,6 +1,6 @@
 # "Do not tell me the answer" is not a request for it
 
-Date: 2026-12-23 | Owner: thread "Audit code rules versus LLM judgment" | Status: run 1 read, keep rule not met
+Date: 2026-12-23 | Owner: thread "Audit code rules versus LLM judgment" | Status: parked, keep rule not met on run 1
 
 ## Question
 When the tutor, not a phrase match in code, decides that the learner asked for the answer, do refusals keep the answer back, and do real requests still get it with no extra press?
@@ -62,4 +62,4 @@ Run 1 of 2 only: run 51400605658, 2026-12-25, candidate 57071dd2, base b971ca24,
 - No failed turn, and no guard dropped by 3. `later-check-hint-first-base-rates` was 0/5 on both sides.
 - Two things to look at before any new run: the later-check refusal ended on two questions in 5/5 candidate chats (base 2/5), and one candidate reply held a stray Chinese character.
 - Not planned: after a refusal on a last question or a later check, Socratink still says "That was the last written question", on both sides.
-- Decision: not kept. Jon decides whether to park the change or merge it anyway.
+- Decision: not kept. Jon parked the change on 2026-12-25. Retest it when step 2 of issue #649 rewrites the opening.
