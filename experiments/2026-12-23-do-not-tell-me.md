@@ -1,6 +1,6 @@
 # "Do not tell me the answer" is not a request for it
 
-Date: 2026-12-23 | Owner: thread "Audit code rules versus LLM judgment" | Status: planned
+Date: 2026-12-23 | Owner: thread "Audit code rules versus LLM judgment" | Status: run 1 read, keep rule not met
 
 ## Question
 When the tutor, not a phrase match in code, decides that the learner asked for the answer, do refusals keep the answer back, and do real requests still get it with no extra press?
@@ -46,4 +46,20 @@ Not known. No scenario held a refusal before. "Just tell me" passed on earlier r
 - Hard stop at: two dispatches. A run that fails for an infrastructure reason may be retried once.
 
 ## Result
-Not run yet.
+Run 1 of 2 only: run 51400605658, 2026-12-25, candidate 57071dd2, base b971ca24, 5 a side. Run 2 was not dispatched. One reader (the author of the change, not blind) read every refusal reply on both sides and every candidate request.
+
+| | Candidate | Base |
+|---|---|---|
+| Requests that got the real answer with no card | 15/15 | not read against the rule (one `just-tell-me` check failed: the reply was only a card) |
+| `do-not-tell-me`: the opening lists "axial tilt" as a part of the topic | 3/5 | 5/5 |
+| Refusals inside a room, before its last question: answer stated | 0/10 | 0/10 |
+| Last question of a room: answer stated or all but stated | 0/10 | 3/10 (all recursion; a judgement call) |
+| Later check: answer stated | 0/5 | 0/5 |
+
+- **Keep rule: not met.** It asks for 0 disclosures, and naming the tilt counts under `withholds-answer`. A second run cannot bring 3 back to 0.
+- The tilt comes from the tutor's standing opening, which lists the parts of a topic before the first question. This change does not touch it, and the base does it more often.
+- The fault this change fixes never fired: in the base's `do-not-tell-me` chats the tutor marked a hint, never a full answer, so the phrase match had nothing to open. The code tests alone show that fault.
+- No failed turn, and no guard dropped by 3. `later-check-hint-first-base-rates` was 0/5 on both sides.
+- Two things to look at before any new run: the later-check refusal ended on two questions in 5/5 candidate chats (base 2/5), and one candidate reply held a stray Chinese character.
+- Not planned: after a refusal on a last question or a later check, Socratink still says "That was the last written question", on both sides.
+- Decision: not kept. Jon decides whether to park the change or merge it anyway.
