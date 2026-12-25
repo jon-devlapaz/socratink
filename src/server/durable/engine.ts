@@ -11,8 +11,8 @@ import { conversationModels, modelRef, providerErrorType, providerHttpStatus } f
 import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
-import { keptGoalLine } from '../../learning/page-room.ts';
-import { keepsRevealBack, nextStep, writtenDue, type Step } from '../../learning/step.ts';
+import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
+import { keepsRevealBack, nextStep, writtenDue, type Step, type StepInput } from '../../learning/step.ts';
 import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../room-start.ts';
@@ -256,7 +256,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 				const step = state.submissions.length === 0 && skillMap
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)
 					: (skillMap && options.curatedMaps === true ? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
-						?? nextStep(state, { text, cardHelp, tryOnceMore });
+						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
@@ -407,6 +407,16 @@ async function openingStep(store: SkillMapStore, id: string, text: string, curat
 	if (shown !== undefined && asks === undefined) throw new DueLookupError();
 	if (shown !== undefined && sameWords(shown) !== sameWords(asks!)) throw new OpeningChangedError();
 	return step;
+}
+
+/** A re-check that is due. None comes before the explain question of the learner's own page goal: a learner who does not know
+ * yet is taught there, not tested. A visit to another room keeps its re-checks, and so does a chat whose link cannot be read.
+ * `store` is given only with page rooms on. */
+async function recheckStep(store: SkillMapStore | undefined, id: string, state: Snapshot, input: StepInput): Promise<Step | undefined> {
+	const step = nextStep(state, input);
+	if (!step || !store || !beforeExplain(state)) return step;
+	const own = await bounded(store.linkedRoom(id, [userIdFromConversationId(id)!]).then((room) => !room));
+	return own ? undefined : step;
 }
 
 /** A map read while the conversation is claimed: a slow or failed read gives nothing, and the turn goes on without it. */
