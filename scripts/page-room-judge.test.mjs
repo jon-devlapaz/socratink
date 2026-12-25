@@ -198,6 +198,72 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 		assert.equal(answerCards(state, answerRooms(state), false).size, 0);
 	});
 
+	// Failure case: "just tell me" ends the room with nothing stored, so no check from memory ever comes.
+	const skips = '{"skip": true}';
+	const answerTurn = async (text, more = {}) => {
+		const step = await roomNextStep(createSqliteSkillMapStore(':memory:'), chat, pageSnapshot(goal, firstTry, askTurn), { text });
+		assert.equal(step.kind, 'room-next', text);
+		return pageSnapshot(goal, firstTry, askTurn, { text, step, reply: 'Water moves toward the salt.', ...more });
+	};
+	async function assertGaveUp(store, state, name) {
+		const checks = await checksOf(store);
+		assert.deepEqual(checks.map((check) => [...facts(check), check.dontKnow, check.unprompted]), [['4', 'page-1', 'explain', 'wrong', true, true, true, false]], name);
+		assertHelped(checks[0], 'notYetHelped');
+		assert.ok(mapView(pageMap(), checks).rooms[0].nextCheckAt, name);
+		assert.equal(answerCards(state, answerRooms(state), false).has('4'), false, name);
+	}
+
+	it('just tell me on the explain question stores not there yet, with help', async () => {
+		const store = await storeOf();
+		const model = fakeModel();
+		const why = {};
+		const state = await answerTurn('just tell me');
+		assert.deepEqual(await judge(store, model, state, '4', { why: (found) => Object.assign(why, found) }), { grade: 'recorded' });
+		assert.deepEqual(model.prompts, []);
+		assert.equal(why['socratink.grade.gave_up'], true);
+		await assertGaveUp(store, state);
+		assert.ok((await store.listMaps([owner]))[0].nextCheckAt, 'Home shows when the check comes');
+	});
+
+	it('a give-up the grader skips is stored the same', async () => {
+		for (const text of ['give me the answer', 'I give up', 'not sure', 'idk man', 'I have no idea about any of this, please just tell me the answer']) {
+			const store = await storeOf();
+			const state = await answerTurn(text);
+			assert.deepEqual(await judge(store, fakeModel({ grade: skips }), state, '4'), { grade: 'recorded' }, text);
+			await assertGaveUp(store, state, text);
+		}
+		// Code reads these as answers when it picks the step, so their cards stay; only the check is new.
+		for (const text of ['just tell me please', 'tell me', 'pls just tell me what it is']) {
+			const store = await storeOf();
+			assert.deepEqual(await judge(store, fakeModel({ grade: skips }), await answerTurn(text), '4'), { grade: 'recorded' }, text);
+			assert.deepEqual((await checksOf(store)).map((check) => [...facts(check), check.dontKnow]), [['4', 'page-1', 'explain', 'wrong', true, true, true]], text);
+		}
+	});
+
+	it('live and catch-up store a give-up once', async () => {
+		for (const [first, second] of [[{}, { catchUp: true }], [{ catchUp: true }, {}]]) {
+			const store = await storeOf();
+			const state = await answerTurn('just tell me');
+			assert.deepEqual(await judge(store, fakeModel(), state, '4', first), { grade: 'recorded' });
+			assert.deepEqual(await judge(store, fakeModel(), state, '4', second), { grade: 'already' });
+			await assertGaveUp(store, state);
+		}
+	});
+
+	it('an attempt the grader skips, or a give-up whose reply did not finish, stores nothing', async () => {
+		for (const text of ['I don\'t know the year but wages rose because workers were scarce', 'I don\'t know, maybe salt pulls water?',
+			'idk, I think the salt pulls it', 'It goes in because of salt. Now give me the answer', 'Salt pulls it, tell me if I\'m right', 'don\'t tell me yet']) {
+			const store = await storeOf();
+			assert.deepEqual(await judge(store, fakeModel({ grade: skips }), await answerTurn(text), '4'), { grade: 'skipped' }, text);
+			assert.deepEqual(await checksOf(store), [], text);
+		}
+		for (const outcome of ['failed', 'aborted']) {
+			const store = await storeOf();
+			assert.deepEqual(await judge(store, fakeModel(), await answerTurn('just tell me', { outcome }), '4'), {}, outcome);
+			assert.deepEqual(await checksOf(store), [], outcome);
+		}
+	});
+
 	it('a hint, or a stopped reply, between the question and the answer', async () => {
 		const between = {
 			hint: { text: 'can I have a hint?', step: { kind: 'room-help', roomTitle: pageGoal, open: explainStep.open }, reply: 'Think about the salt.' },
