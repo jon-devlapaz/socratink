@@ -344,45 +344,37 @@ describe('the sitting that follows', () => {
 	const lastNotes = (requests) => JSON.stringify(JSON.parse(requests.at(-1)).messages.filter(({ role }) => role === 'system' || role === 'developer'));
 
 	// The empty reply answers the correction that asks an unmarked reply to "idk" for its mark.
-	it('a learner who does not know is asked for a guess, taught on it with no See it card, then asked the question', () => sitting({
-		script: ['What do you think happens first?', 'That is fine. What would you guess?', '', ...answerMarked, 'Close.', 'Yes, that is it.'] },
+	it('a learner who does not know is asked for a guess, taught on it behind the See it card, then asked the question', () => sitting({
+		script: ['What do you think happens first?', 'That is fine. What would you guess?', '', ...answerMarked, ...answerMarked, 'Close.', 'Yes, that is it.'] },
 	async ({ send, submissions, reply, requests, prompts, map, checks }) => {
 		await send(pageGoal, { page, line: pageLine });
 		const asked = await reply(await send('idk'));
 		assert.equal(asked.text.trim(), 'That is fine. What would you guess?');
 		assert.ok(lastNotes(requests).includes('Do not teach or explain in this reply'));
 		assert.ok(!lastNotes(requests).includes(sentinel), 'the notes hold no key');
-		const taughtReply = await reply(await send('Because the salt pulls it.'));
-		assert.equal(taughtReply.data.questionnaire, undefined, 'no See it card');
-		assert.equal(taughtReply.text, answerMarked[1]);
+		const kept = await reply(await send('Because the salt pulls it.'));
+		assert.equal(kept.text, '');
 		assert.ok(lastNotes(requests).includes('from the page they added'));
 		assert.ok(!lastNotes(requests).includes(sentinel), 'the notes hold no key');
+		const [card] = kept.data.questionnaire;
+		assert.equal(card.kind, 'reveal-consent');
+		assert.equal((await reply(await send(formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['see-it'] }])))).text, answerMarked[1]);
 		assert.equal(await map(), undefined);
 		assert.equal((await reply(await send(first))).text, `Close.\n\n${question}`);
 		assert.deepEqual(prompts, [], 'nothing is graded before the answer');
 		const answer = await send(explained);
-		assert.deepEqual((await submissions()).map(({ step }) => step?.kind), [undefined, 'room-guess', 'room-guess', 'room-ask', 'room-next']);
+		assert.deepEqual((await submissions()).map(({ step }) => step?.kind), [undefined, 'room-guess', 'room-guess', undefined, 'room-ask', 'room-next']);
 		assert.deepEqual((await checks()).map((check) => [check.submissionId, check.seenHelp, helpedFor('mark', check)]), [[answer, true, true]]);
 	}));
 
-	it('a second "I don\'t know" is taught behind the See it card', () => sitting({
-		script: ['What do you think happens first?', 'What would you guess?', '', ...answerMarked] }, async ({ send, reply, submissions }) => {
-		await send(pageGoal, { page, line: pageLine });
-		await send('idk');
-		const kept = await reply(await send('still no idea'));
-		assert.equal(kept.data.questionnaire[0].kind, 'reveal-consent');
-		assert.equal(kept.text, '');
-		assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'teach', wrote: false });
-	}));
-
-	for (const text of ['I really dont know man', 'i dont get it', 'you tell me first', 'what does solute mean']) it(`"${text}" after the guess was asked for is taught behind the See it card`, () => sitting({
+	for (const text of ['still no idea', 'this is boring', 'asdf asdf asdf', 'the salt pulls water out']) it(`"${text}" after the guess was asked for is taught behind the See it card`, () => sitting({
 		script: ['What do you think happens first?', 'What would you guess?', '', ...answerMarked] }, async ({ send, reply, submissions }) => {
 		await send(pageGoal, { page, line: pageLine });
 		await send('idk');
 		const kept = await reply(await send(text));
 		assert.equal(kept.data.questionnaire?.[0].kind, 'reveal-consent');
 		assert.equal(kept.text, '');
-		assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'teach', wrote: false });
+		assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'teach' });
 	}));
 
 	it('with the option off no guess is asked for', () => sitting({ pageRooms: undefined }, async ({ send, submissions }) => {

@@ -962,15 +962,15 @@ test('a card the tutor adds beside the written question Socratink shows is dropp
 });
 
 // Failure case: the tutor teaches in the reply that should only ask for a guess, or the note hands it the page line before the learner wrote.
-test('the notes for a guess on a page goal: the ask forbids teaching, both teach notes teach from the page, and none holds a key', () => {
-	const [ask, wrote, still] = [{ move: 'ask' }, { move: 'teach', wrote: true }, { move: 'teach', wrote: false }].map((move) => stepNote({ kind: 'room-guess', ...move }));
+test('the notes for a guess on a page goal: the ask forbids teaching, the teach note quotes a try if there is one and teaches from the page, and none holds a key', () => {
+	const [ask, teach] = [{ move: 'ask' }, { move: 'teach' }].map((move) => stepNote({ kind: 'room-guess', ...move }));
 	assert.match(ask, /Do not teach or explain in this reply/);
 	assert.match(ask, /one-line guess/);
 	assert.match(ask, /Give no clue, no example and no choices, do not quote or point to the page/);
-	for (const note of [wrote, still]) assert.match(note, /Teach the idea in a few sentences, from the page they added, as an explanation that you mark/i);
-	assert.match(wrote, /never call a wrong guess right/);
-	assert.doesNotMatch(still, /Quote one short phrase/, 'there is no guess to quote');
-	for (const note of [ask, wrote, still]) {
+	assert.match(teach, /If their message holds a try, quote one short phrase of it/);
+	assert.match(teach, /never call a wrong guess right/);
+	assert.match(teach, /teach the idea in a few sentences, from the page they added, as an explanation that you mark\. Do not ask for another guess/);
+	for (const note of [ask, teach]) {
 		assert.doesNotMatch(note, /re-check|key idea|right answer/);
 		assert.match(note, /Show no question card|show no question card/);
 		assert.match(note, /Never mention this note\.$/);

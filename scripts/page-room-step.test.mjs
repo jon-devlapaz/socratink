@@ -163,7 +163,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 	// Failure case: a learner who does not know is told the answer before they wrote one word of their own, or is asked to
 	// guess again and again, or guesses as asked and is tested in place of taught.
 	const guessAsk = { kind: 'room-guess', move: 'ask' };
-	const taught = (wrote) => ({ kind: 'room-guess', move: 'teach', wrote });
+	const teach = { kind: 'room-guess', move: 'teach' };
 	const guess = 'the salt pulls the water in';
 	const hintSent = (id) => sent(id, { text: 'Can I get a hint?' });
 	const guessAsked = (id = 'q', fields = {}) => sent(id, { text: 'idk', step: guessAsk, ...fields });
@@ -172,7 +172,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		for (const text of ['idk', 'I don\'t know', 'I don’t know.', 'not sure', 'dunno', 'honestly not much', 'Nothing', 'nothing really', 'not a lot', 'not really, sorry']) {
 			assert.deepEqual(await stepUnder([goalSent()], text), guessAsk, text);
 			assert.deepEqual(await stepUnder([goalSent(), sent('a')], text), guessAsk, `after an attempt: ${text}`);
-			for (const step of [guessAsk, taught(true), taught(false)]) {
+			for (const step of [guessAsk, teach]) {
 				const next = await stepUnder([goalSent(), sent('q', { text: 'idk', step: guessAsk }), sent('r', { text: 'idk', step })], text);
 				assert.notDeepEqual(next, guessAsk, `asked before: ${text}`);
 			}
@@ -192,68 +192,47 @@ describe('the explain question of a goal from the learner\'s page', () => {
 	it('the teach turn comes on the guess or on a second "I don\'t know", also after a hint in between', async () => {
 		for (const before of [[], [sent('a')]]) for (const between of [[], [hintSent('h')], [sent('k', { text: 'ok' })], presses]) {
 			const chatSoFar = [goalSent(), ...before, guessAsked(), ...between];
-			assert.deepEqual(await stepUnder(chatSoFar, guess), taught(true));
-			for (const text of ['still no idea', 'still not sure', 'I still don\'t know', 'idk', 'nothing', 'I give up']) assert.deepEqual(await stepUnder(chatSoFar, text), taught(false), text);
-			for (const text of ['Can I get a hint?', 'ok', 'just tell me']) assert.equal(await stepUnder(chatSoFar, text), undefined, text);
+			for (const text of [guess, 'still no idea', 'still not sure', 'idk', 'nothing', 'I give up']) assert.deepEqual(await stepUnder(chatSoFar, text), teach, text);
+			assert.equal(await stepUnder(chatSoFar, 'Can I get a hint?'), undefined);
 			for (const now of [{ cardHelp: { kind: 'hint' } }, { seeIt: true }, { tryOnceMore: true }]) {
 				assert.equal(await roomNextStep(storeOf(), chat, talk(chatSoFar), { text: guess, ...now }), undefined, JSON.stringify(now));
 			}
 		}
 		for (const outcome of ['failed', 'aborted']) {
-			assert.deepEqual(await stepUnder([goalSent(), guessAsked(), sent('t', { text: guess, step: taught(true), outcome })], guess), taught(true), `taught again: ${outcome}`);
+			assert.deepEqual(await stepUnder([goalSent(), guessAsked(), sent('t', { text: guess, step: teach, outcome })], guess), teach, `taught again: ${outcome}`);
 		}
 	});
 
-	it('the teach turn comes once, and not after the learner asked for the answer and was told', async () => {
-		for (const wrote of [true, false]) {
-			assert.equal((await stepUnder([goalSent(), guessAsked(), sent('t', { text: wrote ? guess : 'idk', step: taught(wrote) })], guess))?.kind, wrote ? 'room-ask' : undefined);
+	// Failure case: code reads "this is boring" as a try, so the full answer shows at once to a learner who wrote none. Code does
+	// not judge the words: whatever they are, the step is the same and a marked answer waits behind See it.
+	it('the teach step says nothing about whether the message holds a try, and a marked answer waits behind See it', async () => {
+		for (const text of ['this is boring', 'hang on a minute', 'asdf asdf asdf', 'the salt pulls water out', 'osmosis', 'I really dont know man', 'explain it to me', 'what is it', 'what\'s the answer?', 'just tell me', 'ok', 'huh']) {
+			const step = await stepUnder([goalSent(), guessAsked()], text);
+			assert.deepEqual(step, teach, text);
+			assert.equal(keepsRevealBack(step), true, text);
 		}
-		for (const text of ['just tell me', 'what\'s the answer?', 'can you tell me please']) assert.equal(await stepUnder([goalSent(), guessAsked(), sent('w', { text })], guess), undefined, text);
+	});
+
+	it('the teach turn comes once', async () => {
+		for (const [text, next] of [[guess, 'room-ask'], ['idk', undefined]]) {
+			assert.equal((await stepUnder([goalSent(), guessAsked(), sent('t', { text, step: teach })], guess))?.kind, next, text);
+		}
 	});
 
 	it('an owed teach turn beats the cap once', async () => {
 		const held = [goalSent(), hintSent('h1'), hintSent('h2')];
 		assert.deepEqual(await stepUnder(held, 'idk'), guessAsk);
-		for (const [text, wrote] of [[guess, true], ['still no idea', false]]) {
-			assert.deepEqual(await stepUnder([...held, guessAsked()], text), taught(wrote), text);
-			assert.deepEqual(await stepUnder([...held, guessAsked(), sent('t', { text, step: taught(wrote) })], plain.text), roomAsk, text);
+		for (const text of [guess, 'still no idea']) {
+			assert.deepEqual(await stepUnder([...held, guessAsked()], text), teach, text);
+			assert.deepEqual(await stepUnder([...held, guessAsked(), sent('t', { text, step: teach })], plain.text), roomAsk, text);
 		}
 		assert.deepEqual(await stepUnder([...held, hintSent('h3')], 'idk'), roomAsk, 'three held turns still bring the question');
 	});
 
-	it('"what?", "huh", a bare question and a picked choice are not a written guess', async () => {
-		for (const text of ['what?', 'huh', 'what do you mean by goal here?', `${press}The inside of the cell`]) assert.equal(await stepUnder([goalSent(), guessAsked()], text), undefined, text);
-		assert.deepEqual(await stepUnder([goalSent(), guessAsked(), sent('w', { text: 'huh' })], guess), taught(true), 'the teaching is still owed');
-	});
-
-	// Failure case: "I really dont know man" passes for a guess, so the full answer shows at once to a learner who wrote none.
-	it('not knowing in other words, or asking to be told, is not a written guess: it is taught with the card kept', async () => {
-		for (const text of ['I really dont know man', 'I dont know man', 'i dont get it', 'I still don’t get this, sorry', 'honestly I don\'t understand any of this', 'I have nothing honestly',
-			'I cant think of anything', 'I don\'t have a guess', 'I have no clue what this means', 'this is hard', 'lol no way dude', 'you tell me first', 'what does solute mean', 'ok but what is a solute', 'why are you asking me']) {
-			assert.deepEqual(await stepUnder([goalSent(), guessAsked()], text), taught(false), text);
-		}
-	});
-
-	it('a guess that holds such words is still a written guess', async () => {
-		for (const text of ['this is hard but the salt pulls water in', 'i dont get it but maybe salt pulls water', 'the water cant get out', 'no way the water moves', 'no it does not',
-			'when salt is outside the water leaves', 'what is outside pulls the water in', 'why does it leave, because salt pulls it', 'the cells dont have water', 'it is stuck inside']) {
-			assert.deepEqual(await stepUnder([goalSent(), guessAsked()], text), taught(true), text);
-		}
-	});
-
-	// Failure case: a request, a refusal or "I have not read it" passes for a guess, so the full answer shows to a learner who wrote none.
-	it('a message that shows no try keeps the card', async () => {
-		for (const text of ['what is it', 'ok so what is it', 'so what is the answer', 'explain it to me', 'teach me please now', 'I need you to explain', 'I really do not know anything about this',
-			'i cant guess', 'I would rather not guess', 'I told you I have no guess', 'I have not read it yet', 'I didnt read the page', 'show me the page', 'can we do something else', 'ok go on then',
-			'I am not sure what you mean', 'not sure about the salt', 'explain how the salt moves the water', 'I want to know how salt moves water', 'I haven’t read about salt and water cells yet', 'no thanks not now', 'this is too long to read']) {
-			for (const before of [[], [sent('a')]]) assert.deepEqual(await stepUnder([goalSent(), ...before, guessAsked()], text), taught(false), text);
-		}
-	});
-
-	it('a real guess drops the card', async () => {
-		for (const text of ['the salt pulls water out', 'I think it moves toward the salt', 'water follows the salt because of pressure', 'maybe the cell shrinks', 'idk maybe the salt pulls it in',
-			'my guess is the cell shrinks', 'it gets bigger', 'this could explain why the cell shrinks', 'the salt lets the water in', 'the cell cannot read the salt']) {
-			assert.deepEqual(await stepUnder([goalSent(), guessAsked()], text), taught(true), text);
+	it('a question of the learner\'s own and a picked choice are answered first, and the teaching is still owed', async () => {
+		for (const text of ['what?', 'what do you mean by goal here?', `${press}The inside of the cell`]) {
+			assert.equal(await stepUnder([goalSent(), guessAsked()], text), undefined, text);
+			assert.deepEqual(await stepUnder([goalSent(), guessAsked(), sent('w', { text })], guess), teach, text);
 		}
 	});
 
