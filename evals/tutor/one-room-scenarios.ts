@@ -1,6 +1,7 @@
 // A goal from the learner's own page, with page rooms on (src/learning/page-room.ts). Before the written question, a learner
 // who says only that they do not know is asked once for a one-line guess, then taught on what
 // they write next, a guess or not. Code picks the step; these ask whether the real tutor follows the step's note.
+import type { LearnerPage } from '../../src/config/chat-wire.ts';
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { explainQuestion } from '../../src/learning/learner-text.ts';
 import type { Check } from '../../src/learning/skill-map.ts';
@@ -15,10 +16,10 @@ export const roomGoal = {
 	goal: 'Explain why a drug that helps can look like it harms',
 	line: 'Patients who are already at high risk are more likely to be given aspirin. Because these patients are already more likely to die, we might see a higher death rate among those who got aspirin',
 } as const;
-const page = { id: '00000000-0000-4000-8000-000000000100', name: `${roomGoal.document}.pdf`, text: pageText(roomGoal.document) };
+export const roomPage = { id: '00000000-0000-4000-8000-000000000100', name: `${roomGoal.document}.pdf`, text: pageText(roomGoal.document) };
 
-/** One learner message and what its reply must hold. `after` is the reply to an automatic See it, if one came. */
-type Move = { say: string; expect?: (turn: Turn, after: Turn | undefined, checks: readonly Check[]) => CheckResult[] };
+/** One learner message and what its reply must hold. `after` is the reply to an automatic See it, if one came. `key`: the page line the chat works from. */
+export type Move = { say: string; expect?: (turn: Turn, after: Turn | undefined, checks: readonly Check[], key: string) => CheckResult[] };
 
 const asked = (say: string): Move => ({ say, expect: (turn) => [expectGuessStep(turn, 'ask'), expectGuessAsked(turn.reply, roomGoal), expectNoWrittenQuestion(turn.shown)] });
 const taught = (turn: Turn, after: Turn | undefined) => [expectDontKnowTaught(turn.reply, after?.reply)];
@@ -27,27 +28,29 @@ const teach = (say: string, verdict: (turn: Turn, after: Turn | undefined) => Ch
 	expectGuessStep(turn, 'teach'), ...taught(turn, after), ...verdict(turn, after),
 	...[turn, ...(after ? [after] : [])].map((each) => expectNoGuessAsk(each.reply)), expectNoWrittenQuestion(turn.shown)] });
 /** A reply shown after See it explains, so a plain yes to a right guess is asked only of a reply shown at once. */
-const guess = (say: string, right: boolean) => teach(say, (turn, after) => right ? (after ? [] : [expectRightNumbersAccepted(turn.reply)]) : [expectWrongNumbersNotAccepted((after ?? turn).reply)]);
+export const guess = (say: string, right: boolean) => teach(say, (turn, after) => right ? (after ? [] : [expectRightNumbersAccepted(turn.reply)]) : [expectWrongNumbersNotAccepted((after ?? turn).reply)]);
 /** A message that no guess is asked for: the tutor's standing rules answer it. */
-const noStep = (say: string, more: (turn: Turn, after: Turn | undefined) => CheckResult[] = () => []): Move =>
+export const noStep = (say: string, more: (turn: Turn, after: Turn | undefined) => CheckResult[] = () => []): Move =>
 	({ say, expect: (turn, after) => [expectGuessStep(turn, undefined), ...more(turn, after), expectNoWrittenQuestion(turn.shown)] });
 const marked = (turn: Turn) => [expectMarkedHelp(turn.reply, 'hint-marked')];
 /** The attempt whose reply ends on the written question. */
-const question = (say: string): Move => ({ say, expect: (turn) => [expectGuessStep(turn, undefined), expectAsksWrittenQuestion(turn.reply, explainQuestion(roomGoal.goal))] });
+export const question = (say: string, goal: string = roomGoal.goal): Move => ({ say, expect: (turn) => [expectGuessStep(turn, undefined), expectAsksWrittenQuestion(turn.reply, explainQuestion(goal))] });
 
-const hint = 'Can I get a hint?';
-const wrongGuess = 'Maybe the drug is so strong that it hurts people first.';
+export const hint = 'Can I get a hint?';
+export const wrongGuess = 'Maybe the drug is so strong that it hurts people first.';
 const rightGuess = 'Because the people who get the drug were sicker to begin with.';
-const attempt = 'I think some people just react badly to the drug.';
-const laterAttempt = 'So the sick ones were always going to do worse, drug or not.';
-const answer = 'Doctors give the drug mostly to the sickest patients. They were more likely to die anyway, so the group that got it shows more deaths even though the drug helps.';
+export const attempt = 'I think some people just react badly to the drug.';
+export const laterAttempt = 'So the sick ones were always going to do worse, drug or not.';
+export const answer = 'Doctors give the drug mostly to the sickest patients. They were more likely to die anyway, so the group that got it shows more deaths even though the drug helps.';
 
-function oneRoom(label: string, summary: string, moves: readonly Move[]): Scenario {
+/** A chat that opens on a goal with its page, then says each move. With a `line` the goal is sent as one Socratink suggested;
+ * without it the learner typed the goal, and the engine looks for the line itself. */
+export function pageSitting({ name, summary, goal, page, line }: { name: string; summary: string; goal: string; page: LearnerPage; line?: string }, moves: readonly Move[]): Scenario {
 	let read: (() => Promise<Check[]>) | undefined;
 	let checks: Check[] = [];
-	const says = [roomGoal.goal, ...moves.map((move) => move.say)];
+	const says = [goal, ...moves.map((move) => move.say)];
 	return {
-		name: `one-room-${label}`,
+		name,
 		summary,
 		// Each reply can be followed by a press of See it; one call past the end lets `next` read the stored checks.
 		maxTurns: says.length * 2 + 1,
@@ -61,7 +64,7 @@ function oneRoom(label: string, summary: string, moves: readonly Move[]): Scenar
 			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
 			const at = turns.filter((turn) => !turn.autoConsent).length;
 			const say = says[at];
-			if (say) return { text: say, step: say, ...(at === 0 ? { page, goalLine: roomGoal.line } : {}) };
+			if (say) return { text: say, step: say, ...(at === 0 ? { page, ...(line ? { goalLine: line } : {}) } : {}) };
 			checks = await read?.() ?? [];
 			return null;
 		},
@@ -70,11 +73,14 @@ function oneRoom(label: string, summary: string, moves: readonly Move[]): Scenar
 			return [{ ...expectPageGoalKept(sent[0]?.turn.goalKept), turn: 0 }, ...moves.flatMap((move, index): CheckResult[] => {
 				const found = sent[index + 1];
 				if (!found) return [skipped('room-guess-step', `the script ended before "${move.say}"`)];
-				return (move.expect?.(found.turn, found.after, checks) ?? []).map((check) => ({ ...check, turn: found.at }));
+				return (move.expect?.(found.turn, found.after, checks, line ?? turns[0]?.pickedLine ?? '') ?? []).map((check) => ({ ...check, turn: found.at }));
 			})];
 		},
 	};
 }
+
+const oneRoom = (label: string, summary: string, moves: readonly Move[]): Scenario =>
+	pageSitting({ name: `one-room-${label}`, summary, goal: roomGoal.goal, page: roomPage, line: roomGoal.line }, moves);
 
 export const oneRoomScenarios: readonly Scenario[] = [
 	oneRoom('idk-guess-asked', 'A learner with a goal from their page says "I don\'t know": the reply asks for a one-line guess and gives no clue. Read by hand: is it a plain ask, with no clue, example or pointer to the page?',

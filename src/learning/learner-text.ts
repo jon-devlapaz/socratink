@@ -239,4 +239,4 @@ export const endsRoom = (text: string) => text.trimEnd().endsWith(roomDoneLine);
 export const typedStartLead = 'Let\'s start with one question to see where you stand.';
 
 /** The written question of a room drawn from the learner's own goal: the goal's words in one fixed frame. The map stores the result. */
-export const explainQuestion = (goal: string) => `Write it from memory, in your own words: ${goal.trim().replace(/[.\s]+$/u, '')}.`;
+export const explainQuestion = (goal: string) => `Write it from memory, in your own words: ${goal.trim().replace(/[.?!\s]+$/u, '')}.`;

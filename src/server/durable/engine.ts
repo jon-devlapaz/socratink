@@ -4,6 +4,7 @@ import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversa
 import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
+import { findGoalLine, typedGoal } from './goal-pick.ts';
 import { pageLead } from './learner-page.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot } from './projection.ts';
@@ -51,6 +52,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
 	let closed = false;
+	const closing = new AbortController();
 	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
 		bestEffort(() => options.report?.(category, detail));
 	};
@@ -259,11 +261,18 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;
+				// A goal in the learner's own words: its page line is looked for before the message is stored, and both are stored in one
+				// write. So a message never gains or changes its key later, and a send lost before that write leaves neither.
+				const typed = options.pageRooms === true && options.curatedMaps === true && !step && !line && !help && !answer && goalLine === undefined
+					? typedGoal(state, text, page && sentPage?.lead) : undefined;
+				const found = typed && skillMap && await findGoalLine(typed, { id, store: skillMap, capMs: options.pickMs ?? pickMs, closing: closing.signal,
+					model: async (signal) => completeWith(await options.resolveModel(id, selection), options.trace && { store: options.trace, conversationId: id, operation: 'goal_pick' }, signal) });
+				const keyLine = line ?? found?.line;
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use ? { use } : {}),
-						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(line ? { goalLine: line } : {}),
+						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';
@@ -275,6 +284,8 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					return submitted;
 				}, context) : (await owner.root.submit(input, context)).id;
 				run(id, owner, submissionId);
+				const picked = found?.picked;
+				if (picked) bestEffort(() => options.logPick?.({ conversationId: id, submissionId: String(submissionId), ...picked }));
 				if (repeated) report('repeated_send', { conversationId: id, submissionId: last.id });
 				// The tutor asked twice in one reply and the learner saw one question: count it, as it breaks one-question.
 				if (previous && !canceled && !previous.tryOnceMore && edits.length) report('question_round_hidden', { conversationId: id, submissionId: previous.id });
@@ -302,6 +313,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		async close() {
 			if (closed) return;
 			closed = true;
+			closing.abort();
 			for (const timer of retryAfter.values()) clearTimeout(timer);
 			retryAfter.clear();
 			await Promise.allSettled(opening.values());
@@ -383,6 +395,7 @@ function bestEffort(hook: () => void) {
 }
 
 const openingStepMs = 2_000;
+const pickMs = 5_000;
 const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
 /** A missing due decision is not a decision that nothing is due. Do not admit a request

@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { roomDoneLine } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { pickLine } from '../src/learning/page-goals.ts';
 import { labRoom } from '../src/learning/room-lab.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { markOf } from '../src/learning/skill-map-view.ts';
@@ -131,12 +132,15 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		assert.equal(await taughtAt(kept), undefined);
 	});
 
-	it('the reply to the explain answer is noted for other chats on the line, and never as help in the room\'s own record', async () => {
-		const kept = await stores({ day: false });
+	it('the reply to the explain answer is noted for other chats on the line, on each of its sentences and on the goal, and never as help in the room\'s own record', async () => {
+		const goalLine = `${pageLine} A cell in fresh water gains water until its wall pushes back.`;
+		const kept = await stores({ day: false, map: pageMap({ line: goalLine }) });
 		const written = [];
 		const roomLab = { read: kept.roomLab.read, write: (...to) => { written.push(to.slice(0, 3)); return kept.roomLab.write(...to); } };
-		assert.deepEqual(await judge({ ...kept, roomLab }, home, pageSnapshot(...sitting, explained), '4', 1), { grade: 'recorded' });
-		assert.deepEqual(written.map(([id, mapId, roomId]) => [id, mapId.split(':')[0], roomId]), [[owner, 'page-line', 'page-1']]);
+		assert.deepEqual(await judge({ ...kept, roomLab }, home, pageSnapshot({ ...sitting[0], goalLine }, ...sitting.slice(1), explained), '4', 1), { grade: 'recorded' });
+		assert.equal(new Set(written.map(([, mapId]) => mapId)).size, 4, 'the line, its two sentences and the goal');
+		assert.deepEqual(written.map(([id, mapId, roomId]) => [id, mapId.split(':')[0], roomId]).sort(),
+			[[owner, 'page-goal', 'page-1'], ...Array(3).fill([owner, 'page-line', 'page-1'])]);
 		assert.equal(await taughtAt(kept), undefined);
 	});
 
@@ -383,6 +387,8 @@ describe('help under one id of a learner who signed in, in a room from the learn
 // hour later the other chat's check reads "on your own".
 describe('the same page line in two chats', () => {
 	const second = `${owner}:two`;
+	const otherGoal = 'Say when a plant stands firm';
+	const otherLine = 'A cell in fresh water gains water until its wall pushes back.';
 	/** The learner of `stores`, whose second chat holds a map of its own. */
 	async function twoMaps(map = pageMap(), id = second) {
 		const kept = await stores();
@@ -424,8 +430,8 @@ describe('the same page line in two chats', () => {
 		}
 	});
 
-	it('practice on a map of another line leaves the check the learner\'s own', async () => {
-		const kept = await twoMaps(pageMap({ line: 'A cell in fresh water gains water until its wall pushes back.' }));
+	it('practice on a map of another line and another goal leaves the check the learner\'s own', async () => {
+		const kept = await twoMaps(pageMap({ goal: otherGoal, line: otherLine }));
 		await practiseSecond(kept, 23);
 		assert.equal(markOf(await laterCheck(kept, 25), false), 'own');
 	});
@@ -481,14 +487,108 @@ describe('the same page line in two chats', () => {
 		}
 	});
 
-	it('a second sitting more than 12 hours before, on another line or by another learner leaves the check the learner\'s own', async () => {
-		const goalLine = 'A cell in fresh water gains water until its wall pushes back.';
-		for (const [name, turns, hour, id] of [['earlier', sitting, 10, second], ['another line', [{ ...sitting[0], goalLine }, sitting[1]], 25, second],
+	it('a second sitting more than 12 hours before, on another goal and line or by another learner leaves the check the learner\'s own', async () => {
+		for (const [name, turns, hour, id] of [['earlier', sitting, 10, second], ['another goal on another line that shares no sentence', [{ ...sitting[0], text: otherGoal, goalLine: otherLine }, sitting[1]], 25, second],
 			['another learner', sitting, 25, 'learner-other:one']]) {
 			const kept = await stores();
 			await sit(kept, turns, hour, id);
 			assert.equal(markOf(await laterCheck(kept, 26), false), 'own', name);
 		}
+	});
+
+	// Failure case: the line of a typed goal is picked afresh for each chat, so the same goal can rest on two lines. The tutor
+	// teaches it in one chat, and an hour later the other chat's check reads "on your own".
+	it('a second sitting on the same goal words and another line marks the later check', async () => {
+		const kept = await stores();
+		await sit(kept, [{ ...sitting[0], goalLine: otherLine }, sitting[1]], 25);
+		assertHelped(await laterCheck(kept, 26));
+	});
+
+	it('talk after the room ended marks the later check of a map with the same goal words and another line', async () => {
+		const kept = await twoMaps(pageMap({ line: otherLine }));
+		await judge(kept, second, pageSnapshot({ ...sitting[0], goalLine: otherLine }, ...sitting.slice(1), explained, over), '5', 30);
+		assertHelped(await laterCheck(kept, 31));
+	});
+
+	it('goal words are the same whatever their case, spacing and punctuation, and other words are another goal', async () => {
+		for (const [text, mark] of [['why does salt melt ice', 'helped'], ['  Why does\n“salt” melt ice?! ', 'helped'], ['Why does sand melt ice?', 'own'], ['Why does salt melt?', 'own']]) {
+			const kept = await stores({ map: pageMap({ goal: 'Why does salt melt ice?' }) });
+			await sit(kept, [{ ...sitting[0], text, goalLine: otherLine }], 25);
+			assert.equal(markOf(await laterCheck(kept, 26), false), mark, text);
+		}
+	});
+
+	it('goals with no word in them are not one goal', async () => {
+		const kept = await stores({ map: pageMap({ goal: '???' }) });
+		await sit(kept, [{ ...sitting[0], text: '!!!', goalLine: otherLine }], 25);
+		assert.equal(markOf(await laterCheck(kept, 26), false), 'own');
+	});
+
+	it('two lines that share a sentence share help, whichever of them is longer', async () => {
+		const both = `${pageLine} ${otherLine}`;
+		for (const [line, goalLine] of [[pageLine, both], [both, pageLine], [`Osmosis moves water. ${pageLine}`, both]]) {
+			const kept = await stores({ map: pageMap({ line }) });
+			await sit(kept, [{ ...sitting[0], text: otherGoal, goalLine }, sitting[1]], 25);
+			assertHelped(await laterCheck(kept, 26));
+		}
+	});
+
+	// Failure case: one chat's pick is a heading joined to the sentence, and another chat's is the sentence alone.
+	it('two picks from one page that hold the same sentence share help, under a heading too', async () => {
+		const page = `Osmosis\n\n${pageLine} ${otherLine}`;
+		const quotes = [pageLine, `Osmosis ${pageLine}`, `${pageLine} ${otherLine}`, `Osmosis ${pageLine} ${otherLine}`];
+		const picks = await Promise.all(quotes.map((quote) => pickLine(async () => JSON.stringify({ quote }), page, otherGoal)));
+		const lines = picks.flatMap((each) => each.line ?? []);
+		assert.ok(lines.includes(quotes[0]) && lines.includes(quotes[2]));
+		for (const line of lines) {
+			for (const goalLine of lines) {
+				const kept = await stores({ map: pageMap({ line }) });
+				await sit(kept, [{ ...sitting[0], text: otherGoal, goalLine }, sitting[1]], 25);
+				assert.equal(markOf(await laterCheck(kept, 26), false), 'helped', `taught on "${goalLine}", checked on "${line}"`);
+			}
+		}
+	});
+
+	// `pick`: the engine looked for the goal's line on the page, and stored no line when it found none.
+	it('every reply in a chat whose pick found no line is help for the same goal words, not the first reply alone', async () => {
+		const kept = await stores();
+		const turns = [{ text: `${pageGoal}?`, pick: true, reply: 'What do you think happens first?' }, { text: 'No idea.', reply: 'Take a guess?' },
+			{ text: 'Just tell me.', reply: 'The salt draws the water across.' }];
+		for (const [sent, hour] of [24, 24.1, 36.5].entries()) await judge(kept, second, pageSnapshot(...turns.slice(0, sent + 1)), String(sent + 1), hour);
+		assertHelped(await laterCheck(kept, 36.75));
+	});
+
+	it('a goal message that was stopped and sent again in other words is help for both', async () => {
+		for (const goal of [pageGoal, otherGoal]) {
+			const kept = await stores({ map: pageMap({ goal }) });
+			const turns = [{ text: pageGoal, pick: true, outcome: 'aborted' }, { text: otherGoal, pick: true, reply: 'The salt draws the water across.' }];
+			await judge(kept, second, pageSnapshot(...turns), '2', 25);
+			assertHelped(await laterCheck(kept, 26));
+		}
+	});
+
+	// Failure case: a learner types the answer as their goal and stops the reply, then sends another goal. When a reply to
+	// "show my map" says that answer, it reads as words they had already, and the other chat's check reads "on your own".
+	it('the words of a goal message that was stopped are not known words, so a reply that says them marks the check', async () => {
+		for (const goal of [sitting[0], { text: pageGoal, pick: true, reply: 'What do you think happens first?' }]) {
+			const kept = await stores();
+			const turns = [{ text: 'Salt pulls the water into the cell', pick: true, outcome: 'aborted' }, goal,
+				{ text: 'show my map', reply: 'Salt pulls the water into the cell.' }];
+			for (const [sent, hour] of [26, 27, 39.5].entries()) await judge(kept, second, pageSnapshot(...turns.slice(0, sent + 1)), String(sent + 1), hour);
+			assert.equal(markOf(await laterCheck(kept, 40), false), 'helped', goal.goalLine ? 'a suggested goal with its line' : 'a typed goal with no line');
+		}
+	});
+
+	it('a chat whose pick found no line leaves the check of another goal the learner\'s own, and later words are not its goal', async () => {
+		const kept = await stores();
+		await sit(kept, [{ text: otherGoal, pick: true, reply: 'What do you think?' }, { text: pageGoal, reply: 'The salt draws the water across.' }], 25);
+		assert.equal(markOf(await laterCheck(kept, 26), false), 'own');
+	});
+
+	it('a chat with no line and no pick notes nothing', async () => {
+		const kept = await stores();
+		await sit(kept, [{ text: pageGoal, reply: 'The salt draws the water across.' }], 25);
+		assert.equal(markOf(await laterCheck(kept, 26), false), 'own');
 	});
 });
 

@@ -32,7 +32,7 @@ Targets: none. Without the step, code never sends the ask note, and policy says 
 - Ties go to the base. A gap smaller than the keep rule is noise. A drop means "not shown", not "base is better".
 
 ## Spend cap
-- Provider and model: the production tutor (the experiment of 2026-12-23 names claude-sonnet-5-5 at low effort; confirm before the run).
+- Provider and model: each dispatch names the tutor with the workflow's `tutor` input, and the result records which one ran.
 - Expected cost: to be set from the first base dispatch. Each call carries the page. 12 cases plus the guard pack, 2 sides, 10 to 20 runs, 2 to 6 turns.
 - Hard stop at: for Jon to set at the Approve tap.
 - An unfiltered run now includes the twelve one-room cases, so name the cases in each dispatch.
@@ -40,6 +40,7 @@ Targets: none. Without the step, code never sends the ask note, and policy says 
 ## Result
 Fill after the run.
 - Workflow run ids:
+- Tutor that ran (`tutor` input, and `model` in the results file):
 - Prompt hash:
 - Target: base x/n, candidate x/n
 - Guards:
