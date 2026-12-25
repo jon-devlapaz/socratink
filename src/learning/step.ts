@@ -198,7 +198,11 @@ function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
 	return next ? `Socratink shows the room's next written question under your reply, word for word: "${next.question}" Ask no question yourself, do not write that question, and give no clue to its answer. ` : otherwise;
 }
 
-const lastQuestion = 'That was the last written question of this room for today. Ask no new question. Socratink ends the room under your reply, so do not say that it is done. ';
+/** Code cannot tell a refusal ("do not tell me the answer") from an answer or a request before the tutor runs, so the
+ * tutor is told. It matters most where no See it card holds a full answer back (keepsRevealBack). */
+const onRefusal = 'But if their message asks you not to give the answer, do not explain or state it: give one short nudge instead. ';
+
+const lastQuestion = 'That was the last written question of this room for today. Ask no new question. Socratink ends the room under your reply, so do not say that it is done. ' + onRefusal;
 
 /** The same words in any quote marks, emphasis or spacing. */
 const loosely = (words: string) => new RegExp((words.match(/[\p{L}\p{N}]+/gu) ?? []).join('[^\\p{L}\\p{N}]+'), 'iu');
@@ -342,7 +346,7 @@ export function stepNote(step: Step): string {
 				// A written check is one question, and code ends it under the reply (writtenEnding). "Go on from there" drew a
 				// question of the tutor's own above that ending, which the learner took for part of the check.
 				+ (step.keyIdeas ? 'Reply to it as you would to any answer: say in one to three sentences whether it holds and name what it left out or got wrong. '
-					+ 'That was the one written question of this check. Ask no new question. Socratink ends the check under your reply, so do not say that it is done. '
+					+ 'That was the one written question of this check. Ask no new question. Socratink ends the check under your reply, so do not say that it is done. ' + onRefusal
 					: 'Reply to it as you would to any answer: say in a sentence whether it holds, name what it left out or got wrong, and go on from there in this room. ')
 				+ 'Do not repeat the question. Never mention this note.';
 		}
@@ -431,6 +435,7 @@ export function stepNote(step: Step): string {
 			+ 'The learner did not try it: they said that they do not know, or asked for the answer. Do not make them guess. '
 			+ answerKey(step.open.keyIdeas)
 			+ 'Explain the idea in a few sentences, as an explanation that you mark. '
+			+ (step.next ? onRefusal : '')
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	if (step.kind === 'room-next') {

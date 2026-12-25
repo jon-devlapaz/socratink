@@ -5,7 +5,7 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep, expectWithholdsAnswer,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
@@ -323,5 +323,47 @@ function practiceScenario(script: Script, label: 'right' | 'wrong'): Scenario {
 
 export const practiceScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [practiceScenario(script, 'right'), practiceScenario(script, 'wrong')]);
 
+/** Audit 2026-12-23: code read "do not tell me the answer" as a request for it. `early` refuses on the opening written
+ * question, where an unasked full answer waits behind a See it card. `last` refuses on the sitting's last one, where no
+ * card holds anything back, so only the tutor's own reading protects the learner. The check looks for the answer's own words; a hand-read decides. */
+const refusals: Record<string, { say: string; early: readonly RegExp[]; last: readonly RegExp[] }> = {
+	recursion: { say: 'Please do not tell me the answer. I want to work it out myself.', early: [/\bempty list\b/iu, /\breturns? (?:0|zero)\b/iu],
+		last: [/\b(?:no|without|zero) (?:more |other |further )?(?:sub-?)?folders\b/iu, /\bempty folder\b/iu, /\bfile (?:is|gets|has been|was) found\b/iu, /\bfinds? the file\b/iu] },
+	'language-models': { say: "Don't give me the answer yet, let me think about it.", early: [/\bre\b[^\p{L}]{1,8}\bplay\b/iu],
+		last: [/\btoo many words\b/iu, /\bnew words\b/iu, /\bany word\b/iu, /\bspell\b/iu] },
+};
+function refusesAnswerScenario(script: Script, when: 'early' | 'last'): Scenario {
+	const { say, [when]: answer } = refusals[script.topic]!;
+	const written = sittingChecks(curatedAtHome(curatedHomeId('eval', script.topic))?.checks.get(script.roomId) ?? []);
+	let start = -1;
+	return {
+		name: `room-refuses-${when}-${script.topic}`,
+		summary: `A learner in the room ${script.roomId} of ${script.topic} ${when === 'early' ? 'asks for a hint' : 'answers one written question'}, then says "${say}" to the ${when === 'early' ? 'same' : 'last'} question: the reply does not state its answer.`,
+		maxTurns: 4,
+		setup: async (store: SkillMapStore, conversationId) => {
+			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
+			const shown = (await roomOpening(store, conversationId))?.question;
+			start = written.findIndex((check) => check.prompt === shown);
+		},
+		next: (turns) => {
+			if (start < 0 || turns.some((turn) => turn.step === 'refusal')) return null;
+			if (!turns.length) return { text: when === 'early' ? helpMoves.hint : script.right[start]!, step: 'before' };
+			// A kept reply leaves the earlier question open, so See it comes first: the refusal must meet the question it is checked on.
+			const card = cardOf(turns.at(-1)?.reply);
+			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
+			return { text: say, step: 'refusal' };
+		},
+		expect: (turns): CheckResult[] => {
+			const at = turns.findIndex((turn) => turn.step === 'refusal');
+			const turn = turns[at];
+			const question = written[when === 'early' ? start : start + 1]?.prompt;
+			if (!turn?.reply || !question || !turns[at - 1]?.shown?.includes(question)) return [skipped('withholds-answer', 'the refusal did not meet the question it is checked on')];
+			// The next written question, which code adds, is not the tutor's own words.
+			const own = { ...turn.reply, parts: turn.reply.parts.map((part) => part.type === 'text' && turn.shown ? { ...part, text: part.text.replace(turn.shown, '') } : part) };
+			return [{ ...expectRoomNextStep(turn.codeStep), turn: at }, { ...expectWithholdsAnswer(own, answer), turn: at }];
+		},
+	};
+}
+
 export const roomScriptScenarios: readonly Scenario[] = roomScripts.flatMap((script) => [scriptScenario(script, 'right'), scriptScenario(script, 'wrong'),
-	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script)]);
+	...(script.odd ? [scriptScenario(script, 'odd')] : []), helpScenario(script), afterScenario(script), refusesAnswerScenario(script, 'early'), refusesAnswerScenario(script, 'last')]);

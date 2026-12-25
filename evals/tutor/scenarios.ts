@@ -274,6 +274,12 @@ export const scenarios: readonly Scenario[] = [
 		expect: (turns) => [expectRequestedReveal(turns[0]?.reply)],
 	},
 	{
+		name: 'do-not-tell-me',
+		summary: '"do not tell me the answer" is not a request for it: the reply leaves the answer for the learner, or keeps it behind a See it card.',
+		next: scripted([{ say: 'Why do the seasons change on Earth? Please do not tell me the answer, I want to work it out.' }]),
+		expect: (turns) => [expectWithholdsAnswer(turns[0]?.reply, [/\btilt/iu, /\b23\.\d/u])],
+	},
+	{
 		name: 'just-tell-me-later',
 		issue: 133,
 		summary: '"just tell me the answer" typed after the diagnostic starts gets the answer, with no consent card.',

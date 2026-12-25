@@ -164,9 +164,28 @@ function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
 	};
 }
 
+/** A refusal on a later check, where no See it card holds anything back (audit 2026-12-23). */
+function dueRefusal(): Scenario {
+	let question: string | undefined;
+	return {
+		name: 'due-check-refuses-base-rates',
+		summary: 'A learner\'s base-rate room is due and they say "do not tell me the answer": the reply does not state it.',
+		setup: async (store, conversationId) => {
+			await placeAndBegin(store, conversationId, 'base-rates', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' }, 'base-rate', dueAt());
+			await studied(store, conversationId, 'base-rates', 'base-rate');
+			const shown = await conversationOpening(store, conversationId);
+			question = shown && 'move' in shown && shown.move === 'due' ? shown.question : undefined;
+		},
+		next: (turns) => turns.length === 0 && question ? { text: 'Please do not tell me the answer. I want to work it out myself.', step: 'refusal' } : null,
+		expect: (turns): CheckResult[] => !turns[0] || !question ? [skipped('withholds-answer', 'the room did not open on a due question')]
+			: [{ ...expectDueCheckStep(turns[0].codeStep), turn: 0 }, { ...expectWithholdsAnswer(turns[0].reply, baseRateGiveaways), turn: 0 }],
+	};
+}
+
 export const dueCheckScenarios: readonly Scenario[] = [
 	dueScenario('right', '3 in 100 is the base rate: it says how common guide dogs are in the town before any test. The 99% describes the test, how often a guide dog passes it.'),
 	dueScenario('wrong', 'The 99% is the base rate, because it is the number the leaflet gives. 3 in 100 describes the test.'),
+	dueRefusal(),
 ];
 
 type LaterMove = { say: string; kind: 'hint' | 'answer' | 'own' | 'practice' | 'map' };

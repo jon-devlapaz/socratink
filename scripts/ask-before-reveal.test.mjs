@@ -274,16 +274,19 @@ for (const kind of ['full_answer', 'worked_example']) {
 		assert.deepEqual(reply.parts.find((p) => p.type === 'data-reveal').data, reveal);
 	}));
 
-	test(`${kind}: a first message that asks a question and asks for the answer shows it with no card (#133)`, async () => fixture(async (f) => {
-		// The tutor did not set requested, as in the live run. The learner's words decide,
-		// for the card and for the recorded provenance.
-		const { reply } = await f.turn('Why do the seasons change on Earth? just tell me the answer', kind, protectedText);
-		assert.equal(questionnaireFromParts(reply.parts), undefined);
-		assert.ok(reply.parts.find((p) => p.type === 'text').text.includes(protectedText));
-		assert.deepEqual(reply.parts.find((p) => p.type === 'data-reveal').data, { kind, requested: true });
-		const later = await f.turn("Just tell me if I'm right: it is 41.", kind, protectedText);
-		assert.ok(questionnaireFromParts(later.reply.parts), 'asking to check an attempt is not asking for the answer');
-		assert.doesNotMatch(JSON.stringify(later.reply), /The answer|42\./);
+	test(`${kind}: the tutor's mark, not a phrase in the message, says the learner asked for the answer`, async () => fixture(async (f) => {
+		for (const refusal of ['Please do not tell me the answer. I think it is 41.', "Don't give me the answer, just a hint."]) {
+			const { reply } = await f.turn(refusal, kind, protectedText, withheld);
+			assert.ok(questionnaireFromParts(reply.parts), refusal);
+			assert.doesNotMatch(JSON.stringify(reply), /The answer|42\./, refusal);
+		}
+		// A request the tutor forgot to mark gets a spare See it card: one more press, never an answer nobody asked for.
+		const forgotten = await f.turn('Why do the seasons change on Earth? just tell me the answer', kind, protectedText, withheld);
+		assert.ok(questionnaireFromParts(forgotten.reply.parts));
+		// A first message that asks a question and asks for the answer shows it with no card (#133).
+		const asked = await f.turn('Why do the seasons change on Earth? just tell me the answer', { kind, requested: true }, protectedText);
+		assert.equal(questionnaireFromParts(asked.reply.parts), undefined);
+		assert.ok(asked.reply.parts.find((p) => p.type === 'text').text.includes(protectedText));
 	}));
 
 	for (const target of [undefined, 'If the Sun emitted only red light, the sky would look nearly black']) {

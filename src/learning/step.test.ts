@@ -94,6 +94,7 @@ describe('stepNote', () => {
 	it('tells the tutor that a written later check is one question, so it asks none of its own above the ending', () => {
 		const written = stepNote({ kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'When does it stop?', keyIdeas: ['at the base case'], later: 1 });
 		assert.match(written, /That was the one written question of this check\. Ask no new question\. Socratink ends the check under your reply/);
+		assert.match(written, /asks you not to give the answer, do not explain or state it/, 'a later check has no See it card, so the note guards a refusal');
 		assert.doesNotMatch(written, /go on from there/);
 		// A room with no written question has no ending from code: the tutor carries on.
 		assert.match(stepNote({ kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'Can you name when it stops?' }), /go on from there in this room/);
