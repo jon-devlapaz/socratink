@@ -375,6 +375,16 @@ describe('the sitting that follows', () => {
 		assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'teach', wrote: false });
 	}));
 
+	for (const text of ['I really dont know man', 'i dont get it', 'you tell me first', 'what does solute mean']) it(`"${text}" after the guess was asked for is taught behind the See it card`, () => sitting({
+		script: ['What do you think happens first?', 'What would you guess?', '', ...answerMarked] }, async ({ send, reply, submissions }) => {
+		await send(pageGoal, { page, line: pageLine });
+		await send('idk');
+		const kept = await reply(await send(text));
+		assert.equal(kept.data.questionnaire?.[0].kind, 'reveal-consent');
+		assert.equal(kept.text, '');
+		assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'teach', wrote: false });
+	}));
+
 	it('with the option off no guess is asked for', () => sitting({ pageRooms: undefined }, async ({ send, submissions }) => {
 		await send(pageGoal, { page, line: pageLine });
 		for (const text of ['idk', first]) await send(text);

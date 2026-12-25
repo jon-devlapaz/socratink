@@ -226,6 +226,21 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		assert.deepEqual(await stepUnder([goalSent(), guessAsked(), sent('w', { text: 'huh' })], guess), taught(true), 'the teaching is still owed');
 	});
 
+	// Failure case: "I really dont know man" passes for a guess, so the full answer shows at once to a learner who wrote none.
+	it('not knowing in other words, or asking to be told, is not a written guess: it is taught with the card kept', async () => {
+		for (const text of ['I really dont know man', 'I dont know man', 'i dont get it', 'I still don’t get this, sorry', 'honestly I don\'t understand any of this', 'I have nothing honestly',
+			'I cant think of anything', 'I don\'t have a guess', 'I have no clue what this means', 'this is hard', 'lol no way dude', 'you tell me first', 'what does solute mean', 'ok but what is a solute', 'why are you asking me']) {
+			assert.deepEqual(await stepUnder([goalSent(), guessAsked()], text), taught(false), text);
+		}
+	});
+
+	it('a guess that holds such words is still a written guess', async () => {
+		for (const text of ['this is hard but the salt pulls water in', 'i dont get it but maybe salt pulls water', 'the water cant get out', 'no way the water moves', 'no it does not',
+			'when salt is outside the water leaves', 'what is outside pulls the water in', 'the cells dont have water', 'it is stuck inside']) {
+			assert.deepEqual(await stepUnder([goalSent(), guessAsked()], text), taught(true), text);
+		}
+	});
+
 	it('"nothing" and "not much" hold the written question, and "no" is an attempt', async () => {
 		for (const text of ['nothing', 'not much', 'not really', 'honestly not a lot']) {
 			assert.equal(await askedUnder([goalSent(), sent('a')], text), undefined, text);
