@@ -965,7 +965,10 @@ test('a card the tutor adds beside the written question Socratink shows is dropp
 test('the notes for a guess on a page goal: the ask forbids teaching, the teach note quotes a try if there is one and teaches from the page, and none holds a key', () => {
 	const [ask, teach] = [{ move: 'ask' }, { move: 'teach' }].map((move) => stepNote({ kind: 'room-guess', ...move }));
 	assert.match(ask, /Do not teach or explain in this reply/);
-	assert.match(ask, /one-line guess/);
+	assert.match(ask, /one-line guess at the answer/);
+	// Failure case: "a guess at their goal" made the tutor ask what the learner wants from the session (43 of 79 asks in runs 51752609759 to 51833212536).
+	for (const note of [ask, teach]) assert.doesNotMatch(note, /guess at their goal/);
+	assert.match(ask, /not about what they want from the session/);
 	assert.match(ask, /Give no clue, no example and no choices, do not quote or point to the page/);
 	assert.match(teach, /If their message holds a try, quote one short phrase of it/);
 	assert.match(teach, /never call a wrong guess right/);
