@@ -91,3 +91,15 @@ test('the guard pack passes only when every guard scenario is clean on every run
 	assert.ok(broken.lines.includes('Guard pack: 1 of 2 scenarios clean on every run.'));
 	assert.equal(guardVerdict([]).pass, false, 'a run that measured nothing is not a pass');
 });
+
+// Failure case: a check that only skipped printed "0 / 0", and a run whose check skipped counted as clean with nothing to show it.
+test('the summary shows skipped checks, and the runs of a scenario that had one', () => {
+	const run = (n: number, status: 'pass' | 'skip') => ({ scenario: 'a', run: n, checks: [{ check: 'one-question', status: 'pass' as const }, { check: 'guess-asked', status }] });
+	const results = [run(1, 'pass'), run(2, 'skip'), run(3, 'skip')];
+	assert.deepEqual(scenarioRuns(results), { a: { clean: 3, runs: 3, skipped: 2 } });
+	const text = markdownSummary([{ label: 'main', file: { summary: { 'turn-completed': { pass: 3, fail: 0, skip: 0 }, 'guess-asked': { pass: 1, fail: 0, skip: 2 } }, results } }]);
+	assert.match(text, /\| guess-asked \| 1 \/ 0, 2 skipped \|/);
+	assert.match(text, /\| a \| 3 \/ 3, 2 with a skipped check \|/);
+	assert.match(text, /\| turn-completed \| 3 \/ 0 \|/);
+	assert.match(text, /A skipped check measured nothing/);
+});

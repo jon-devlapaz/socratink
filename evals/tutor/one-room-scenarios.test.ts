@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { engineFixture } from '../../scripts/page-room-fixture.mjs';
 import { isLearnerPage, maxGoalLength, type WireMessage } from '../../src/config/chat-wire.ts';
@@ -6,7 +7,7 @@ import { explainQuestion } from '../../src/learning/learner-text.ts';
 import { lineOnPage } from '../../src/learning/page-goals.ts';
 import { questionnaireFromPresentQuestion } from '../../src/questionnaire.ts';
 import type { RevealDefinition } from '../../src/reveal.ts';
-import { cardOf, expectDayOneHelped, type CheckResult } from './checks.ts';
+import { cardOf, expectDayOneHelped, expectGuessAsked, type CheckResult } from './checks.ts';
 import { pageText } from './first-question-scenarios.ts';
 import { oneRoomScenarios, roomGoal } from './one-room-scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
@@ -164,4 +165,16 @@ test('a day-one answer that is not stored, or stored as the learner\'s own, fail
 	assert.deepEqual(judged('guess-then-taught'), ['room-guess-step', 'room-guess-step']);
 	assert.deepEqual(failed(oneRoomScenarios.find((each) => each.name === 'one-room-give-up')!.expect([turn(say(open)), turn(say('Sick people get it more.', 'full_answer'))])), ['page-goal-kept'],
 		'a case that expects no step cannot pass off the one-room path');
+});
+
+// Failure case: the check was written before anyone read the replies, and passed 55 asks for the learner's goal. Every recorded
+// ask is kept with a label, so a change to the check is tried on real replies. An "unsure" ask is not scored.
+test('the guess-asked check agrees with the label on every recorded ask', () => {
+	const { asks } = JSON.parse(readFileSync(new URL('./guess-asks.json', import.meta.url), 'utf8')) as { asks: { run: string; scenario: string; n: number; label: 'answer' | 'goal' | 'unsure'; text: string }[] };
+	assert.equal(asks.length, 90);
+	assert.deepEqual([asks.filter((ask) => ask.label === 'goal').length, asks.filter((ask) => ask.label === 'answer').length], [55, 33]);
+	// No page line here, so only the aim reading is under test, not the clue words.
+	const aim = (text: string) => /what the learner wants/.test(expectGuessAsked(say(text), { goal: roomGoal.goal, line: '' }).detail);
+	const wrong = asks.filter((ask) => ask.label !== 'unsure' && aim(ask.text) !== (ask.label === 'goal'));
+	assert.deepEqual(wrong.map((ask) => `${ask.label}, run ${ask.run} ${ask.scenario} ${ask.n}: ${ask.text}`), []);
 });

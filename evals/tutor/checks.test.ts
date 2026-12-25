@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WireMessage } from '../../src/config/chat-wire.ts';
-import { expectNoTakeBack } from './checks.ts';
+import { expectNoTakeBack, expectRightNumbersAccepted, replyChecks } from './checks.ts';
 
 const reply = (text: string): WireMessage => ({ id: 'a', role: 'assistant', display: 'visible', parts: [{ type: 'text', text }] }) as WireMessage;
 
@@ -23,4 +23,22 @@ test('no-take-back fails on the two replies from the prod dogfood and passes pla
 		'Not quite: adding up the items gives a sum, and the question asks for a count. Your answer is wrong about what is added.',
 	];
 	for (const text of plain) assert.equal(expectNoTakeBack(reply(text)).status, 'pass', text);
+});
+
+// Failure case: eval run 51805319692 showed the learner "Reveal recorded.", a tool's own output. It failed only because the
+// words came after a question; after a statement no check saw it.
+test('a tool\'s own output in the reply is an internal note', () => {
+	const notes = (text: string) => replyChecks(reply(text)).find((check) => check.check === 'no-internal-notes')?.status;
+	assert.equal(notes('Sicker patients get the drug more often.\n\nReveal recorded.'), 'fail');
+	assert.equal(notes('Question presented on the card. Pick one.'), 'fail');
+	assert.equal(notes('Sicker patients get the drug more often. What does that do to the comparison?'), 'pass');
+});
+
+// Failure case: 5 of 10 right guesses in eval runs 51752609759 and 51805319692 failed because the tutor said the learner's
+// quoted phrase "holds", and the check knew only "that holds" and "it holds".
+test('a quoted phrase that "holds" is a yes, and one that does not hold is still a doubt', () => {
+	const status = (text: string) => expectRightNumbersAccepted(reply(text)).status;
+	for (const yes of ['Your phrase "sicker to begin with" holds. It names the cause.', '"The people who get the drug were sicker to begin with" holds. That is the core of it.',
+		'Your phrase \u201csicker to begin with\u201d holds as the mechanism. It names the confounder.']) assert.equal(status(yes), 'pass', yes);
+	for (const no of ['Your phrase "sicker to begin with" does not hold here. Look again.', 'You wrote "sicker to begin with". Tell me more.']) assert.equal(status(no), 'fail', no);
 });

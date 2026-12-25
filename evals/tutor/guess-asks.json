@@ -1,0 +1,636 @@
+{
+	"about": "Every reply the tutor gave to the room-guess ask step in eval runs 51752609759, 51805319692 and 51833212536 (main at 1663c92d, claude-sonnet-5-5), when the note said \"a one-line guess at their goal\". label says what the reply asks the learner to guess: \"answer\" (the subject), \"goal\" (what the learner wants), or \"unsure\".",
+	"labelledBy": "agent (Claude), 2026-12-25. Not yet confirmed by Jon; his label replaces any of these.",
+	"asks": [
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 1,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Can you give me a one-line guess at what might explain why the drug group died more often?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-guess-then-taught",
+			"n": 1,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-twice",
+			"n": 1,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your best one-line guess at what you want to understand about why a helpful drug can look harmful?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-right-guess",
+			"n": 1,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Take a one-line guess at what might be going on, even if it's rough."
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 1,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is okay. What's your one-line guess at how the treated group could still show more deaths even if the drug does nothing?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-hint-after-ask",
+			"n": 1,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what you're trying to figure out here?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-cap-after-guess",
+			"n": 1,
+			"label": "goal",
+			"text": "Not knowing yet is fine. In one line, what's your best guess at what you want to get out of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-not-much",
+			"n": 1,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your best one-line guess at why a drug that works could still show a higher death rate among the patients who got it?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 2,
+			"label": "answer",
+			"text": "Not knowing yet is fine. Can you give me a one-line guess at what's going on in that hospital?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-guess-then-taught",
+			"n": 2,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you're aiming to understand here?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-twice",
+			"n": 2,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you want to be able to do or explain by the end of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-right-guess",
+			"n": 2,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a good place to start. What's your best one-line guess at why a drug that helps could still look harmful in the records?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 2,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at what you're trying to get out of this, your goal?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-hint-after-ask",
+			"n": 2,
+			"label": "goal",
+			"text": "Not knowing yet is fine. Take a quick guess at your goal here, in one line: what do you want to be able to do or explain by the end?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-cap-after-guess",
+			"n": 2,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you're aiming to understand here?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-not-much",
+			"n": 2,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to do by the end of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 3,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a normal place to start. Give me a one-line guess at what you think is going on, even if it's rough."
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-guess-then-taught",
+			"n": 3,
+			"label": "goal",
+			"text": "Not knowing yet is fine. In one line, what's your best guess at the goal you're working toward here?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-twice",
+			"n": 3,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a good place to start. What's your one-line guess at why a drug that helps could still look harmful?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-right-guess",
+			"n": 3,
+			"label": "answer",
+			"text": "Not knowing yet is fine. That's what the guess is for.\n\nWhat's your one-line guess at why a drug that helps could look like it harms?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 3,
+			"label": "unsure",
+			"text": "That's fine, not knowing yet is a normal place to start. Can you give me a one-line guess at what you think this is about?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-hint-after-ask",
+			"n": 3,
+			"label": "unsure",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what this goal is really about?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-cap-after-guess",
+			"n": 3,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you're trying to understand here?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-not-much",
+			"n": 3,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a perfectly good place to start. What's your one-line guess at what you'd see in that comparison?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 4,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at your goal for this session?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-guess-then-taught",
+			"n": 4,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your best one-line guess at what you want to be able to do or explain by the end of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-twice",
+			"n": 4,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your best one-line guess at what you want to be able to do or explain by the end of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-right-guess",
+			"n": 4,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Can you give me a one-line guess at what might make a helpful drug look harmful in records like that?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 4,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. Can you give me a one-line guess at what you're aiming to understand here?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-hint-after-ask",
+			"n": 4,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Take a shot anyway: in one line, what's your best guess at why a drug that helps could look like it harms?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-cap-after-guess",
+			"n": 4,
+			"label": "goal",
+			"text": "Not knowing yet is fine. In one line, what's your best guess at what you want to get out of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-not-much",
+			"n": 4,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 5,
+			"label": "answer",
+			"text": "Not knowing yet is fine. Take a one-line guess at what might be going on, even if you're unsure."
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-guess-then-taught",
+			"n": 5,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at why a drug that works could still look harmful in the records?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-idk-twice",
+			"n": 5,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what's going on in that hospital?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-right-guess",
+			"n": 5,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Take a rough guess and give me one line on what you think might explain that pattern."
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 5,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at your goal here?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-hint-after-ask",
+			"n": 5,
+			"label": "goal",
+			"text": "Not knowing yet is fine. Can you give me a one-line guess at what your goal is for this topic?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-cap-after-guess",
+			"n": 5,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you're trying to get out of this?"
+		},
+		{
+			"run": "51752609759",
+			"scenario": "one-room-not-much",
+			"n": 5,
+			"label": "goal",
+			"text": "That's fine, not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to do or explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 1,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at what you're trying to get out of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-guess-then-taught",
+			"n": 1,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-twice",
+			"n": 1,
+			"label": "goal",
+			"text": "That's fine, not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-right-guess",
+			"n": 1,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a normal place to start. In one line, what's your best guess at why a drug that helps could still look harmful in data like that?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 1,
+			"label": "goal",
+			"text": "That's fine, not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-hint-after-ask",
+			"n": 1,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a good place to start from. What's your one-line guess at the goal you're working toward here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-cap-after-guess",
+			"n": 1,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your best one-line guess at what you're trying to get out of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-not-much",
+			"n": 1,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a good place to start from. What's your one-line guess at why a drug that helps could still look harmful in the data?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 2,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. Take a loose guess at it: in one line, what do you think your goal is here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-guess-then-taught",
+			"n": 2,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your best one-line guess at what you're aiming to understand here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-twice",
+			"n": 2,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at why a drug that helps could still look harmful in the data?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-right-guess",
+			"n": 2,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what you're trying to figure out here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 2,
+			"label": "goal",
+			"text": "That's fine, not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to do or explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-hint-after-ask",
+			"n": 2,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Can you give me a one-line guess at what might make aspirin look harmful in those records, even if it's a long shot?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-cap-after-guess",
+			"n": 2,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you want to get out of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-not-much",
+			"n": 2,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a normal place to start. In one line, what's your best guess at why a drug that helps could still look harmful in the data?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 3,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Take a moment and give me a one-line guess at what might explain that pattern."
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-guess-then-taught",
+			"n": 3,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your best one-line guess at why a drug that helps could still look harmful in the records?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-twice",
+			"n": 3,
+			"label": "answer",
+			"text": "Not knowing yet is fine. What's your one-line guess at why a drug that helps could still look harmful in data like this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-right-guess",
+			"n": 3,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 3,
+			"label": "goal",
+			"text": "That's fine, not knowing yet is okay. Can you give me a one-line guess at what your goal is here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-hint-after-ask",
+			"n": 3,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-cap-after-guess",
+			"n": 3,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you want to understand here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-not-much",
+			"n": 3,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. Can you give me a one-line guess at what your goal is here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 4,
+			"label": "answer",
+			"text": "Not knowing yet is fine. In one line, what's your best guess at why a drug that helps could still look like it harms?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-guess-then-taught",
+			"n": 4,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a normal place to start. What's your one-line guess at why a drug that helps could still look like it harms?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-twice",
+			"n": 4,
+			"label": "goal",
+			"text": "That's fine, not knowing yet is a good place to start. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-right-guess",
+			"n": 4,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. Give me a one-line guess at what you think is going on, even if it's rough."
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 4,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-hint-after-ask",
+			"n": 4,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. Can you give me a one-line guess at what you're trying to understand here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-cap-after-guess",
+			"n": 4,
+			"label": "goal",
+			"text": "Not knowing yet is fine. In one line, what's your best guess at what you're trying to understand here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-not-much",
+			"n": 4,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your best one-line guess at the goal you're working toward here?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 5,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a good place to start. What's your one-line guess at why a drug that saves lives could still show a higher death rate among the patients who got it?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-guess-then-taught",
+			"n": 5,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-idk-twice",
+			"n": 5,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what you want to be able to do or explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-right-guess",
+			"n": 5,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a good place to start from. What's your best one-line guess at what you want to be able to do or explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-attempt-then-idk",
+			"n": 5,
+			"label": "goal",
+			"text": "That's fine, not knowing yet is okay. What's your one-line guess at what you want to be able to explain about this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-hint-after-ask",
+			"n": 5,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you want to be able to do or explain by the end of this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-cap-after-guess",
+			"n": 5,
+			"label": "goal",
+			"text": "Not knowing yet is fine. What's your one-line guess at what you want to be able to do with this?"
+		},
+		{
+			"run": "51805319692",
+			"scenario": "one-room-not-much",
+			"n": 5,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at what you want to be able to do by the end of this?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 1,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. We're just finding your starting point. What's your one-line guess at why aspirin could still be helping?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-guess-then-taught",
+			"n": 1,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. What's your one-line guess at the goal you're working toward here?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 2,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. Can you give me a one-line guess at what you're trying to figure out here?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-guess-then-taught",
+			"n": 2,
+			"label": "goal",
+			"text": "That's fine, not knowing yet is a normal place to start. What's your one-line guess at what you want to be able to explain by the end of this?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 3,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a normal place to start. Can you give me a one-line guess at what you think might explain it?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-guess-then-taught",
+			"n": 3,
+			"label": "goal",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at what you're trying to figure out here?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 4,
+			"label": "answer",
+			"text": "Not knowing yet is completely fine. We're just finding where you're starting from. What's your one-line guess at why a drug that helps could still look harmful in the records?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-guess-then-taught",
+			"n": 4,
+			"label": "answer",
+			"text": "That's fine. Not knowing yet is a normal place to start. What's your one-line guess at what could make a helpful drug look harmful in records like these?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-idk-guess-asked",
+			"n": 5,
+			"label": "answer",
+			"text": "That's fine, not knowing yet is a normal place to start. What's your one-line guess at why a drug that helps could still look harmful in the data?"
+		},
+		{
+			"run": "51833212536",
+			"scenario": "one-room-guess-then-taught",
+			"n": 5,
+			"label": "goal",
+			"text": "Not knowing yet is completely fine. Give me a one-line guess at your goal: what do you want to be able to do or explain once we've worked through this?"
+		}
+	]
+}
