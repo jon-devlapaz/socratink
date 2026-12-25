@@ -6,6 +6,7 @@ import { JSDOM } from 'jsdom';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { RoomDetails, roomLabel } from '../src/ui/skill-map.tsx';
+import { pageMap } from './page-room-fixture.mjs';
 
 const drawn = drawMap({
 	goal: 'Write recursive functions',
@@ -102,6 +103,30 @@ test('room details list what is left to clear the room, each rule marked done or
 	assert.ok(!/level/iu.test(doc.body.textContent), 'no level is shown');
 	assert.equal(details(plain, plain.rooms.find((room) => room.id === 'write-recursion')).getElementById('skill-map-to-clear'), null,
 		'the goal room shows no checklist until it is open');
+});
+
+// Failure case: the rail says "Answered with help. Comes back tomorrow." and the map page, one tap away, says only that the
+// answer does not count.
+test('a page room\'s day-one help line is the event, and the help rule moves to To clear', (t) => {
+	const day = (n) => new Date(2026, 11, n, 15);
+	const lines = (now, ...answers) => {
+		t.mock.method(Date, 'now', () => now.getTime());
+		const checks = answers.map((fields, turn) => {
+			const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free', ...fields },
+				{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: day(1 + turn).toISOString() });
+			assert.equal(made.ok, true, JSON.stringify(made.problems));
+			return made.value;
+		});
+		const view = mapView(pageMap(), checks, 'page-1');
+		const doc = details(view, view.rooms[0]);
+		return [doc.querySelector('.skill-map-helped').textContent, doc.querySelector('#skill-map-to-clear .skill-map-quiet')?.textContent];
+	};
+	for (const answer of [{}, { result: 'partial' }, { result: 'wrong' }, { result: 'wrong', dontKnow: true }]) {
+		assert.deepEqual(lines(day(1), answer), ['Answered with help. Comes back tomorrow.', 'Answers with help do not count.'], JSON.stringify(answer));
+	}
+	const before = ['You had help here. Answers with help do not count.', undefined];
+	assert.deepEqual(lines(day(2), {}), before, 'the check opens today');
+	assert.deepEqual(lines(day(2), {}, {}), before, 'a later check');
 });
 
 test('a due opening stays in the room and asks for a request, not a fixed answer', async (t) => {
