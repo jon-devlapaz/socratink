@@ -166,6 +166,18 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 		assertHelped(check);
 	});
 
+	it('a guess, and the reply that asked for it, are not in the room and are not graded', async () => {
+		const guessed = [{ text: 'idk', step: { kind: 'room-guess', move: 'ask' }, reply: 'That is fine. What would you guess?' },
+			{ text: 'The salt pulls the water in.', step: { kind: 'room-guess', move: 'teach', wrote: true }, reply: 'Water moves toward the salt.' }];
+		const state = pageSnapshot(goal, ...guessed, askTurn, explained);
+		assert.deepEqual([...answerRooms(state)], [['5', 'page-1']]);
+		for (const at of ['2', '3']) {
+			const model = fakeModel();
+			assert.deepEqual(await judge(await storeOf(), model, state, at), { grade: 'skipped' });
+			assert.deepEqual(model.prompts, []);
+		}
+	});
+
 	it('a reveal the tutor marked on the ask reply keeps the grade', async () => {
 		const store = await storeOf();
 		const model = fakeModel();

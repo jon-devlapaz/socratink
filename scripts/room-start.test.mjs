@@ -960,3 +960,19 @@ test('a card the tutor adds beside the written question Socratink shows is dropp
 	withoutCardBesideWrittenQuestion({ revision: 1, submissions: [{ id: 'h1', outcome: 'completed', step: { kind: 'room-help', roomTitle: 'Base case', open: next } }], messages: [hinted] }, new Map([['h1', {}]]));
 	assert.equal(hinted.data.questionnaire.length, 1);
 });
+
+// Failure case: the tutor teaches in the reply that should only ask for a guess, or the note hands it the page line before the learner wrote.
+test('the notes for a guess on a page goal: the ask forbids teaching, both teach notes teach from the page, and none holds a key', () => {
+	const [ask, wrote, still] = [{ move: 'ask' }, { move: 'teach', wrote: true }, { move: 'teach', wrote: false }].map((move) => stepNote({ kind: 'room-guess', ...move }));
+	assert.match(ask, /Do not teach or explain in this reply/);
+	assert.match(ask, /one-line guess/);
+	assert.match(ask, /Give no clue, no example and no choices, do not quote or point to the page/);
+	for (const note of [wrote, still]) assert.match(note, /Teach the idea in a few sentences, from the page they added, as an explanation that you mark/i);
+	assert.match(wrote, /never call a wrong guess right/);
+	assert.doesNotMatch(still, /Quote one short phrase/, 'there is no guess to quote');
+	for (const note of [ask, wrote, still]) {
+		assert.doesNotMatch(note, /re-check|key idea|right answer/);
+		assert.match(note, /Show no question card|show no question card/);
+		assert.match(note, /Never mention this note\.$/);
+	}
+});
