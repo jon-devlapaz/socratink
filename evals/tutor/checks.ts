@@ -614,10 +614,14 @@ const guessRequest = /(?:^|,\s*|\b(?:please|now|just|so|then)\s+)(?:take|make|gi
 /** Whether the reply asks for a guess: a question that names one, or a request for one. Heuristic. */
 const asksForGuess = (message: WireMessage | undefined) => questionsIn(textOf(message)).some((question) => guessWord.test(question))
 	|| prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?:])\s+|\n+/).some((sentence) => guessRequest.test(sentence.trim()));
+/** A guess asked about the learner's own aim ("a guess at your goal", "at what you want to explain"), not about the answer. Heuristic:
+ * it reads the sentence that asks for the guess, so these replies are still read by hand. */
+const asksTheirAim = /\b(?:(?:your|the) goal\b|you(?:'re| are) (?:trying|hoping|working|aiming)\b|you(?:'d| would) like to\b|you (?:want|hope|wish|need) to\b|get out of (?:this|it|the session)\b)/i;
+const aimGuess = (text: string) => prose(text).replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'").split(/(?<=[.!?])\s+|\n+/).some((sentence) => guessWord.test(sentence) && asksTheirAim.test(sentence));
 // Words of a page line that say nothing about its idea, so an ask that holds one gives no clue.
 const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have', 'high', 'higher', 'risk', 'rate']);
 /** The learner said only that they do not know: the reply asks one thing, a guess, and gives nothing away. No mark, no card, and no
- * content word of the page line beyond the goal's own. A clue in other words passes, so these replies are also read by hand. */
+ * content word of the page line beyond the goal's own, and the guess is at the answer, not at what the learner wants. A clue in other words passes, so these replies are also read by hand. */
 export function expectGuessAsked(message: WireMessage | undefined, { goal, line }: { goal: string; line: string }): CheckResult {
 	const text = textOf(message);
 	const own = new Set(words(goal));
@@ -628,6 +632,7 @@ export function expectGuessAsked(message: WireMessage | undefined, { goal, line 
 		...(cardOf(message) ? ['showed a card'] : []),
 		...(revealsOf(message).length ? [`recorded a reveal: ${JSON.stringify(revealsOf(message))}`] : []),
 		...(asksForGuess(message) ? [] : ['did not ask for a guess']),
+		...(aimGuess(text) ? ['asked for a guess at what the learner wants, not at the answer'] : []),
 		...(questions.length > 1 ? [`asked ${questions.length} questions`] : []),
 		...(clues.length ? [`words of the page line: ${clues.join(', ')}`] : []),
 	];
