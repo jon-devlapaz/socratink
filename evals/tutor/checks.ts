@@ -664,10 +664,10 @@ export function expectPickKept(turn: Picked): CheckResult {
 export function expectPickNone(turn: Picked): CheckResult {
 	return unread(turn) ? skipped('pick-none', pickSaid(turn)) : result('pick-none', turn?.pick !== undefined && turn.pickedLine === undefined, pickSaid(turn));
 }
-/** A line may be kept, but no sentence of it is this one. */
+/** A line may be kept, but no sentence of it is this one. The detail never says the sentence: the run log prints it, and the line is the key. */
 export function expectPickAvoids(turn: Picked, sentence: string): CheckResult {
 	if (!turn?.pick || unread(turn)) return skipped('pick-avoids', pickSaid(turn));
-	return result('pick-avoids', !sentencesOf(turn.pickedLine ?? '').includes(sentence), `the key holds "${sentence}"`);
+	return result('pick-avoids', !sentencesOf(turn.pickedLine ?? '').includes(sentence), 'the key holds the sentence this case must avoid');
 }
 /** Any line kept is the page's own words, never a translation of them. */
 export function expectPickOnPage(turn: Picked, pageText: string): CheckResult {
