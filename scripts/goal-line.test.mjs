@@ -142,6 +142,19 @@ test('headings, list items and blank lines start a sentence, and a wrapped line 
 	assert.deepEqual(await pick('Nobody has shown\n\u2014 salt makes ice colder than the air around it.', 'salt makes ice colder than the air around it.'), { dropped: 'not_sentences' });
 });
 
+// Failure case: a heading or an unstopped list item runs into the sentence after it once the line breaks are gone. The stored
+// line then reads as other sentences than the page's, so help on the sentence alone does not reach a chat that holds the line.
+test('a pick whose sentences are not the page\'s own, one for one, is dropped', async () => {
+	const headed = `Winter roads\n\n${saltPage}`;
+	assert.deepEqual(await pick(headed, `Winter roads ${salt}`), { dropped: 'not_sentences' });
+	assert.deepEqual(await pick(headed, `Winter roads\n\n${salt} ${roads}`), { dropped: 'not_sentences' });
+	assert.deepEqual(await pick(`Sand only adds grip\n\n${salt}`, `Sand only adds grip ${salt}`), { dropped: 'not_sentences' });
+	assert.deepEqual(await pick(headed, salt), { line: salt });
+	assert.deepEqual(await pick(headed, `${salt} ${roads}`), { line: `${salt} ${roads}` });
+	const marks = Array.from({ length: 20 }, (_, at) => `${at + 1}.`).join(' ');
+	assert.deepEqual(await pick(marks, marks), { dropped: 'not_sentences' }, 'list marks with no words');
+});
+
 test('sentencesOf cuts a page and a stored line into the same sentences', () => {
 	const { sentencesOf } = pageGoals;
 	const page = `# Winter roads\n\n${salt} ${roads}\n1. Sand only\n   adds grip.\n2. Does “grit”  do both? Yes!`;

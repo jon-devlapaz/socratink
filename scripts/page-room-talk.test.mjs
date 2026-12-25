@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { roomDoneLine } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { pickLine } from '../src/learning/page-goals.ts';
 import { labRoom } from '../src/learning/room-lab.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { markOf } from '../src/learning/skill-map-view.ts';
@@ -529,6 +530,22 @@ describe('the same page line in two chats', () => {
 			const kept = await stores({ map: pageMap({ line }) });
 			await sit(kept, [{ ...sitting[0], text: otherGoal, goalLine }, sitting[1]], 25);
 			assertHelped(await laterCheck(kept, 26));
+		}
+	});
+
+	// Failure case: one chat's pick is a heading joined to the sentence, and another chat's is the sentence alone.
+	it('two picks from one page that hold the same sentence share help, under a heading too', async () => {
+		const page = `Osmosis\n\n${pageLine} ${otherLine}`;
+		const quotes = [pageLine, `Osmosis ${pageLine}`, `${pageLine} ${otherLine}`, `Osmosis ${pageLine} ${otherLine}`];
+		const picks = await Promise.all(quotes.map((quote) => pickLine(async () => JSON.stringify({ quote }), page, otherGoal)));
+		const lines = picks.flatMap((each) => each.line ?? []);
+		assert.ok(lines.includes(quotes[0]) && lines.includes(quotes[2]));
+		for (const line of lines) {
+			for (const goalLine of lines) {
+				const kept = await stores({ map: pageMap({ line }) });
+				await sit(kept, [{ ...sitting[0], text: otherGoal, goalLine }, sitting[1]], 25);
+				assert.equal(markOf(await laterCheck(kept, 26), false), 'helped', `taught on "${goalLine}", checked on "${line}"`);
+			}
 		}
 	});
 
