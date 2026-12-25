@@ -254,38 +254,25 @@ use the separately reviewed `runtime-monitor-verification` environment and the
 workflow's `preview_deployment` input. Never place this credential in source,
 repository-wide secrets, or pull-request CI.
 
-Vercel Schedules starts the production workflow every 15 minutes through the
-private `api/runtime-monitor.ts` function. Hobby adds up to 15 minutes of delay.
-The function only dispatches this workflow on `main`; preview deployments do
-nothing. GitHub's own schedule remains a fallback. It produced gaps of 4–9
-hours in November 2026, so it cannot cover the 45-minute log window alone.
+GitHub's own schedule starts the production workflow, about every 5 to 8 hours in
+December 2026. Each run reads the last 45 minutes, so it misses most short
+failures. Vercel used to start it every 15 minutes through the private
+`api/runtime-monitor.ts` function. That schedule is off since 2026-12-25: its
+GitHub token had expired, and the monitor counted each refusal as a production
+error.
 
-Configure `MONITOR_GITHUB_TOKEN` as a sensitive **Production-only** environment
-variable in the Vercel project `socratink-learner-app`, then deploy. Use a
-fine-grained GitHub token limited to `jon-devlapaz/socratink` with
-`Actions: read and write`. Enter it directly in Vercel; do not place it in
-source, preview variables, or chat. Set an expiry and rotate it before that
-date. This token can start and cancel repository workflows. It does not grant
-code or secret access. The Vercel log token stays in GitHub.
-
-After deployment, check the Vercel schedule's execution history and confirm
-several automatic GitHub monitor runs. The private function has no public URL;
-a public HTTP request must not dispatch a workflow. It logs only constant
-failure categories. Dispatch failures return a failure status in the schedule
-history; Vercel does not retry function targets. The GitHub fallback can report
-those failures when it next runs.
-
-The workflow also checks the previous successful production runtime scan.
-If none started within 45 minutes, or GitHub history cannot be read, the job
-fails. Preview drills cannot satisfy this check. The first run after a gap can
-fail even when the current scan is clean; that clean scan lets the next run
-recover. This reports a gap after execution resumes; it cannot send an alert
-while both schedulers are stopped.
+To switch it back on, set `MONITOR_GITHUB_TOKEN` as a sensitive
+**Production-only** environment variable in Vercel, using a fine-grained GitHub
+token limited to `jon-devlapaz/socratink` with `Actions: read and write`. Enter
+it directly in Vercel; do not place it in source, preview variables, or chat. Note
+its expiry date and rotate it before then. Then restore, from git history, the `runtime-monitor` entry under `schedules` in `vercel.json` and the
+`scripts/monitor-cadence.mjs` step in the workflow, which needs `actions: read`
+and fails when no scan started within 45 minutes. Update the schedule test in
+`scripts/monitor-dispatch.test.mjs` and deploy.
 
 GitHub schedules activate only on the default branch and can be delayed or
-dropped; public-repository schedules stop after 60 days without activity. The
-45-minute query window deliberately overlaps runs; the same failure can alert
-more than once. Vercel Hobby retains runtime logs for one hour, so a long
+dropped; public-repository schedules stop after 60 days without activity. Vercel
+Hobby retains runtime logs for one hour, so a long
 scheduler outage can lose evidence. The log API does not report gaps within
 returned history. This is a basic failure monitor, not an on-call guarantee or
 a check of model quality. It makes no model calls.

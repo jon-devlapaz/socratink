@@ -55,11 +55,6 @@
     }
   },
   "schedules": {
-    "runtime-monitor": {
-      "schedule": "*/15 * * * *",
-      "jitter": 15,
-      "function": "api/runtime-monitor"
-    },
     "tutor-probe": {
       "schedule": "0 13 * * *",
       "function": "api/tutor-probe"
