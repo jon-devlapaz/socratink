@@ -5,6 +5,7 @@ import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { laterHelpLine } from '../learning/learner-text.ts';
+import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
 import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
@@ -85,22 +86,31 @@ async function helpRecords(options: JudgeOptions, owner: string, mapIds: string[
 }
 
 /** The map ids a room's help is noted and read under: the library map's own, or for a room from the learner's page its
- * home conversation and its page line. A drafted map's rooms note none. */
+ * home conversation, its page line and its goal. A drafted map's rooms note none. */
 function talkMaps(map: SkillMap | undefined, home: string, roomId: string): string[] {
 	const library = map && curatedForMap(map);
 	if (library) return [library.id];
 	const page = pageRoomOf(map, roomId);
-	return page ? [home, lineKey(page.line)] : [];
+	return page ? [home, ...pageKeys(page.line, [map!.goal])] : [];
 }
 
-/** One key for a page line in every chat of a learner, so help on it in one chat is help for a check on it in another. */
-const lineKey = (line: string) => `page-line:${createHash('sha256').update(cleanPageLine(line)).digest('hex').slice(0, 32)}`;
+const hashed = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 32);
+const lineKey = (line: string) => `page-line:${hashed(cleanPageLine(line))}`;
+
+/** The keys of a page line and of the goals it answers, in every chat of a learner, so help in one chat is help for a check in
+ * another. The line of a typed goal is picked afresh for each chat, so the same goal words are one key whatever their line, and
+ * each sentence of a line is one, for a line that shares it. A goal with no letter or digit has no key. */
+function pageKeys(line: string | undefined, goals: readonly string[]): string[] {
+	const lines = line === undefined ? [] : [line, ...sentencesOf(line)].map(lineKey);
+	const words = goals.map((goal) => wordsOf(goal).join(' ')).filter(Boolean);
+	return [...new Set([...lines, ...words.map((goal) => `page-goal:${hashed(goal)}`)])];
+}
 
 /** Every reply the learner could read in a room of a library map or of their own page that answered no written question
  * is help for that room's next checks, in a fresh chat too: a hint or another move that left the question open
  * (room-help), talk after the room ended (room-over, or no step when the send could not read the
  * map), any reply in a practice visit or in another visit to a page room that stores no check, any reply in a chat that opened on a later check, any reply in the chat of a page
- * goal (for other chats on the same page line). A reply
+ * goal (for other chats on the same goal words or on a sentence of the same page line), a line found for it or not. A reply
  * that Cancel stopped or that failed after it showed words counts the same. The engine calls this when a reply first
  * shows words, and again when it ends, before it waits on any grade (Astra's audit of PR 622, 2026-12-19: a hint in a typed topic's chat, then the same question in a fresh visit,
  * stored as the learner's own work). Each note names the message it answers, so it is written once, and a later answer
@@ -135,7 +145,9 @@ async function roomTalk(options: TalkOptions) {
 	// A goal message whose first reply still runs, or was stopped after it showed words, names its line itself.
 	const page = goalMessage(snapshot);
 	const line = linked ? undefined : submission.goalLine ?? page?.line;
-	if (!talk && !linked && !line) return undefined;
+	// The goals this chat looked for a line for: one, or more when a stopped or failed goal message was sent again.
+	const picked = linked ? [] : snapshot.submissions.filter((entry) => entry.pick).map((entry) => entry.text);
+	if (!talk && !linked && !line && !picked.length) return undefined;
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
 	const roomId = linked ? await store.linkedRoom(conversationId, [owner]) : typedRoom(snapshot);
 	if (roomId && (talk || linked)) {
@@ -143,13 +155,15 @@ async function roomTalk(options: TalkOptions) {
 		const mapIds = talkMaps(map, home, roomId);
 		// A visit to a page room that is not its later check is never graded, so every reply in it is talk.
 		if (mapIds.length > 0 && (talk || pageRoomOf(map, roomId))) {
-			return { owner, mapIds, roomId, asked: submission.text, reply: { ...helpIn(reply), known: knownWords(map, roomId, submission.step) } };
+			return { owner, mapIds: [...new Set([...mapIds, ...pageKeys(undefined, picked)])], roomId, asked: submission.text, reply: { ...helpIn(reply), known: knownWords(map, roomId, submission.step) } };
 		}
 	}
-	// Any other reply in the chat of a page goal, before its map is written too, is help for other chats on the same line.
-	// It is noted under the line alone: this chat's own grades read it from the transcript.
-	return line ? { owner, mapIds: [lineKey(line)], roomId: pageRoomId, asked: submission.text,
-		reply: { ...helpIn(reply), known: codeWords(submission.step, page?.goal ?? submission.text) } } : undefined;
+	// Any other reply in the chat of a page goal, before its map is written too, is help for other chats on the same goal or line.
+	// It is never noted under this chat's own id: its own grades read it from the transcript.
+	// Words known without any telling are those of the chat's own goal. A stopped goal message may have named the answer.
+	const goal = line ? page?.goal ?? submission.text : picked.at(-1);
+	return goal === undefined ? undefined : { owner, mapIds: pageKeys(line, [goal, ...picked]), roomId: pageRoomId, asked: submission.text,
+		reply: { ...helpIn(reply), known: codeWords(submission.step, goal) } };
 }
 
 /** What a reply's help is read from, and whether the learner could read any of it. */

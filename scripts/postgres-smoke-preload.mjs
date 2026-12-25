@@ -10,11 +10,12 @@ const redirects = new Map([
 	['https://openidconnect.googleapis.com/v1/userinfo', '/oauth/userinfo'],
 ]);
 const originalFetch = globalThis.fetch;
+// Hand the caller's own arguments to fetch: a `new Request` copy loses their abort signal after a garbage collection.
 globalThis.fetch = (input, init) => {
-	const request = new Request(input, init);
-	const url = new URL(request.url);
+	const url = new URL(input instanceof Request ? input.url : input);
 	const path = redirects.get(`${url.origin}${url.pathname}`);
-	if (path) return originalFetch(new Request(`${fixture.origin}${path}`, request));
-	if (url.origin === fixture.origin) return originalFetch(request);
+	if (path && input instanceof Request) throw new Error('Postgres smoke redirects only fetch(url, init) calls.');
+	if (path) return originalFetch(`${fixture.origin}${path}`, init);
+	if (url.origin === fixture.origin) return originalFetch(input, init);
 	throw new Error(`Postgres smoke blocked outbound request to ${url.origin}`);
 };
