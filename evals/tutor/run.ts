@@ -30,10 +30,10 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 	while (turns.length < (scenario.maxTurns ?? 6)) {
 		const next = await scenario.next(turns, ask);
 		if (!next) break;
-		const { text, cardHelp, page, ...flags } = next;
+		const { text, cardHelp, page, goalLine, ...flags } = next;
 		providerErrors();
 		const started = Date.now();
-		const submissionId = await engine.submit(conversationId, text, undefined, cardHelp, undefined, undefined, undefined, page);
+		const submissionId = await engine.submit(conversationId, text, undefined, cardHelp, undefined, undefined, undefined, page, goalLine);
 		const state = await settled(engine, conversationId, submissionId, turnTimeoutMs);
 		// The map and grade calls run after the reply, off its path. A real learner reads and types for
 		// seconds, so they end before the next message; wait for them so the next turn sees what they stored.
@@ -46,7 +46,8 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 		const error = outcome === 'completed' ? '' : [submission?.error, status ? `provider status ${status}` : undefined,
 			seen.length ? `request errors: ${seen.join(' | ')}` : undefined, `after ${Date.now() - started} ms`].filter(Boolean).join(' ');
 		const judged = judgedFor(conversationId, submissionId);
-		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}), ...(judged ? { judged } : {}),
+		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}),
+			...(submission?.step?.kind === 'room-guess' ? { guessMove: submission.step.move } : {}), ...(submission?.goalLine ? { goalKept: true as const } : {}), ...(judged ? { judged } : {}),
 			...(outcome === 'completed' && writtenEnding(submission?.step) ? { shown: writtenEnding(submission?.step)! } : {}) });
 		if (outcome !== 'completed') break;
 	}
@@ -101,12 +102,12 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	const judgedTurns = new Map<string, string>();
 	const keys = new Set<string>();
 	const watch = watchRequestFailures(keys);
-	const open = (file: string, maps?: Pick<EngineOptions, 'skillMap' | 'curatedMaps'>) => openEngine({ target: { kind: 'sqlite', filename: join(directory, file) },
+	const open = (file: string, maps?: Pick<EngineOptions, 'skillMap' | 'curatedMaps' | 'pageRooms'>) => openEngine({ target: { kind: 'sqlite', filename: join(directory, file) },
 		resolveModel: async (...args) => {
 			const config = await options.resolveModel(...args);
 			if (config.apiKey) keys.add(config.apiKey);
 			return config;
-		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps,
+		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, pageRooms: maps?.pageRooms,
 		logJudged: (record) => { judgedTurns.set(`${record.conversationId}:${record.submissionId}`, JSON.stringify(record.judged)); options.logJudged?.(record); },
 		logTurn: (turn) => {
 			if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus);
@@ -116,6 +117,9 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	// Scenarios with a setup run on their own engine with skill maps and course maps on.
 	const mapStore = options.scenarios.some((scenario) => scenario.setup) ? createSqliteSkillMapStore(join(directory, 'maps.sqlite')) : undefined;
 	const mapEngine = mapStore ? await open('pi-maps.sqlite', { skillMap: mapStore, curatedMaps: true }) : undefined;
+	// Page rooms are off in the app, so only the scenarios that name them run with them on.
+	const pageEngine = mapStore && options.scenarios.some((scenario) => scenario.setup && scenario.pageRooms)
+		? await open('pi-pages.sqlite', { skillMap: mapStore, curatedMaps: true, pageRooms: true }) : undefined;
 	// The engine's work for a turn can start more work (a settled turn starts its grade), so wait until none is new.
 	const drain = async () => {
 		for (let seen = -1; seen !== work.length;) { seen = work.length; await Promise.allSettled(work); }
@@ -144,7 +148,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					// A seeded scenario gets its own learner, so each run starts on a fresh copy of the course map.
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
-					outcome = await runScenario(scenario.setup && mapEngine ? mapEngine : engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
+					outcome = await runScenario((scenario.setup && (scenario.pageRooms ? pageEngine : mapEngine)) || engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
 						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`));
 				} catch (error) {
 					outcome = { turns: [], checks: [{ check: 'scenario-ran', status: 'fail', detail: error instanceof Error ? error.message : String(error) }] };
@@ -163,6 +167,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		await Promise.allSettled(work);
 		await engine.close();
 		await mapEngine?.close();
+		await pageEngine?.close();
 		await mapStore?.close();
 		watch.restore();
 		await rm(directory, { recursive: true, force: true });

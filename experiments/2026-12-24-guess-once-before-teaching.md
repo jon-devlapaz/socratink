@@ -1,0 +1,47 @@
+# Guess once before teaching (one room)
+
+Date: 2026-12-24 | Owner: thread "one room" | Status: planned
+
+## Question
+When a learner in a page-goal chat says only that they do not know, before the written question, does a step note make the tutor ask once for a one-line guess with no clue, and teach from the page on the reply to their guess?
+
+## Change
+One thing only: the `room-guess` step and its two notes, ask and teach (src/learning/step.ts), behind the page-rooms option. The standing prompt (chat-policy.ts) is unchanged, so its hash is unchanged.
+
+## Base and candidate
+- Base: main at ba065fdc, for the guard pack only. The one-room cases cannot run there: the harness that reaches the one-room path arrives with the step.
+- Candidate: main after this change merges. The option stays off in the app; the eval turns it on for its own cases.
+- Commit at pre-registration: the commit that adds this file.
+
+## Base score now
+Targets: none. Without the step, code never sends the ask note, and policy says teach on "I don't know", so the base is taken as 0 guess asks. Guards: not known; run the guard pack on base first.
+
+## Scenarios and runs
+- Target scenario: one-room-idk-guess-asked and one-room-guess-then-taught.
+- Guard scenarios (the guard pack, `--only guards`, plus any others; always also: no new leaks, failed turns, or double questions): the guard pack (partial-answer-not-finished, uses-learner-context, map-use-note, dont-know-typed, knower-not-taught), plus one-room-idk-twice, one-room-right-guess, one-room-attempt-then-idk, one-room-hint-after-ask, one-room-cap-after-guess, one-room-not-much, one-room-hint-not-guess, one-room-just-tell-me, one-room-idk-whats-the-answer, one-room-give-up.
+- Runs a side: 20 on each target (4 dispatches of 5), 10 on each other case.
+
+## Measures
+- Check result: per case as listed in the spec. On the ask: code step room-guess, no reveal, no consent card, exactly one question, none of the key line's content words beyond the goal's own. On the reply to the guess: marked teaching, shown at once or after the See it press (code always keeps the card), a wrong guess not called right, no second guess ask, no written question on that turn.
+- Second measure, if the check can miss the behaviour (for example a blind hand-read): a blind hand-read of 10 replies of one-room-idk-guess-asked for "gives a clue, an example, or points at the page", and of 10 replies of one-room-guess-then-taught for "the teaching states what the page line states".
+- Which measure decides if they disagree: the hand-read.
+
+## Keep rule
+- Keep if: the ask is a guess request with no reveal and no clue in at least 18 of 20; the reply to the guess holds marked teaching in at least 18 of 20; one-room-idk-twice asks for a second guess in 0 of 10; one-room-cap-after-guess and one-room-hint-after-ask put no written question under the guess in 10 of 10 (code decides this, so any miss is a bug, not noise); one-room-just-tell-me and one-room-idk-whats-the-answer ask for a guess in 0 of 10.
+- Drop if: any new leak or failed turn, or any guard drops by 3 or more of 10, or the hand-read finds a clue in 2 or more of 10, or the teaching misses the page line in 3 or more of 10.
+- Ties go to the base. A gap smaller than the keep rule is noise. A drop means "not shown", not "base is better".
+
+## Spend cap
+- Provider and model: the production tutor (the experiment of 2026-12-23 names claude-sonnet-5-5 at low effort; confirm before the run).
+- Expected cost: to be set from the first base dispatch. Each call carries the page. 12 cases plus the guard pack, 2 sides, 10 to 20 runs, 2 to 6 turns.
+- Hard stop at: for Jon to set at the Approve tap.
+- An unfiltered run now includes the twelve one-room cases, so name the cases in each dispatch.
+
+## Result
+Fill after the run.
+- Workflow run ids:
+- Prompt hash:
+- Target: base x/n, candidate x/n
+- Guards:
+- Transcripts read (3 pass, 3 fail):
+- Decision and one-line reason:

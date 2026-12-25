@@ -1,7 +1,7 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { explainQuestion } from '../learning/learner-text.ts';
-import { asksExplain, goalMessage } from '../learning/page-room.ts';
+import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { drawPageRoom, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, offQuestion } from '../learning/skill-map-grader.ts';
@@ -186,12 +186,16 @@ export async function roomOpeningStep(store: SkillMapStore, conversationId: stri
 
 /** The reply that ends on the explain question of the learner's own page goal (page-room.ts). Its one-room map is written
  * now, from the goal message, so a goal the learner took back never leaves a room. A chat that is a visit to another room,
- * or that already has another map, keeps to that. */
+ * or that already has another map, keeps to that. Before that reply, a learner who does not know is asked for a guess and
+ * taught (guessStep): that writes no map. */
 async function pageAskStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
-	const goal = asksExplain(state, input) ? goalMessage(state) : undefined;
+	const guess = guessStep(state, input);
+	const goal = guess || asksExplain(state, input) ? goalMessage(state) : undefined;
 	const owner = userIdFromConversationId(conversationId);
 	if (!goal || !owner || await store.linkedRoom(conversationId, [owner])) return undefined;
 	let map = await store.latestMap(conversationId, [owner]);
+	// The map is there already when the reply that asked the question failed or was stopped.
+	if (guess) return !map || (pageRoomOf(map) && map.goal === goal.goal) ? guess : undefined;
 	if (!map) {
 		const drawn = drawPageRoom({ ...goal, question: explainQuestion(goal.goal) });
 		if (!drawn.ok) return undefined;

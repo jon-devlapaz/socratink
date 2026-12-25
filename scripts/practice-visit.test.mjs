@@ -240,6 +240,9 @@ test('Practice now never goes back into a visit whose answers count', async (t) 
 	assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: study, snapshot: { ...snapshot, submissions: [{ id: 'first', text: said, outcome: 'completed' }], messages: [{ role: 'user', submissionId: 'first', text: said }] }, submissionId: 'first', now: hourAgo }), { grade: 'recorded' });
 	assert.ok(Date.parse((await roomOf(store)).nextCheckAt) > Date.now());
 	const practice = `${owner}:practice`;
+	// Links are ordered by the millisecond they were made, then by id. Two made in one millisecond would put the study
+	// visit last, so the practice visit waits for the next one, as a learner's second press always does.
+	await new Promise((resolve) => setTimeout(resolve, 2));
 	assert.deepEqual(await link(practice), { linked: true, opening: true }, 'practice starts its own visit');
 	assert.equal(await store.linkMode(practice, [owner]), 'practice');
 	histories.set(practice, { revision: 1, messages: [], submissions: [{ id: 'p1', text: said, outcome: 'completed', step: asked(q2, q3) }] });

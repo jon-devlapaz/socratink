@@ -142,8 +142,11 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						alreadyRetried,
 					});
 					if (question) return { continue: presentQuestionRetryBodies[question] };
+					// The step that asks for a guess tells the tutor to mark nothing, so the learner's "idk" does not send its reply back
+					// for a mark. What the reply itself says still does.
+					const asksGuess = step?.kind === 'room-guess' && step.move === 'ask';
 					const reveal = markRevealRetryReason({
-						revealed: revealed(entries), learnerText: learnerText(entries), assistantText: messageText(answer), alreadyRetried,
+						revealed: revealed(entries), learnerText: asksGuess ? '' : learnerText(entries), assistantText: messageText(answer), alreadyRetried,
 						cardHelp: inputData(entries[0])?.cardHelp?.kind,
 					});
 					if (reveal) return { continue: markRevealRetryBodies[reveal] };

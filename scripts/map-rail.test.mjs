@@ -4,8 +4,8 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
-import { drawMap } from '../src/learning/skill-map.ts';
-import { mapView } from '../src/learning/skill-map-view.ts';
+import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
+import { mapNews, mapView } from '../src/learning/skill-map-view.ts';
 import { MapRail } from '../src/ui/map-rail.tsx';
 import { pageGoal, pageMap } from './page-room-fixture.mjs';
 
@@ -142,10 +142,37 @@ test('a one-room map is named, not announced', () => {
 	}
 });
 
-test('a one-room map\'s news sits beside its name', () => {
-	const doc = render({ map: lone, ready: true, news: { roomId: 'page-1', text: 'Last answer: with help' } });
-	assert.equal(doc.querySelector('.map-strip-text').textContent, `${pageGoal}with help`);
-	assert.equal(doc.querySelector('.map-rail').textContent, `${pageGoal}Last answer: with help`);
+/** A page room whose explain question was answered right, with help, on 1 December, and the news of that answer. */
+const answeredAt = new Date(2026, 11, 1, 15);
+function answeredPageRoom() {
+	const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free' },
+		{ map: pageMap(), checks: [], reveals: [], submissionId: 's', callId: 'c', turn: 3, at: answeredAt.toISOString() });
+	assert.equal(made.ok, true, JSON.stringify(made.problems));
+	const map = mapView(pageMap(), [made.value], 'page-1');
+	return { map, news: mapNews(lone, map) };
+}
+const eventLine = 'Answered with help. Comes back tomorrow.';
+
+test('a one-room map\'s news sits beside its name, and says what happened and when it comes back', (t) => {
+	t.mock.method(Date, 'now', () => answeredAt.getTime() + 60_000);
+	const doc = render({ ...answeredPageRoom(), ready: true });
+	assert.equal(doc.querySelector('.map-strip-text').textContent, `${pageGoal}${eventLine}`);
+	assert.equal(doc.querySelector('.map-rail').textContent, `${pageGoal}${eventLine}`);
+	for (const button of doc.querySelectorAll('button')) {
+		assert.ok(button.getAttribute('aria-label').endsWith(`${pageGoal}: ${eventLine}`), 'the spoken label ends on one full stop');
+	}
+});
+
+// Failure case: a tab left open past midnight, or a check on another day, still says "Comes back tomorrow."
+test('a page room\'s news makes no promise it cannot keep', (t) => {
+	t.mock.method(Date, 'now', () => answeredAt.getTime() + 60_000);
+	const { map, news } = answeredPageRoom();
+	for (const nextCheckAt of [new Date(2026, 11, 1, 20).toISOString(), new Date(2026, 11, 3, 0, 5).toISOString(), undefined]) {
+		const doc = render({ map: { ...map, rooms: [{ ...map.rooms[0], nextCheckAt }] }, news });
+		assert.equal(doc.querySelector('.map-strip-text').textContent, `${pageGoal}with help`);
+		assert.equal(doc.querySelector('.map-rail').textContent, `${pageGoal}Last answer: with help`);
+		assert.ok(doc.querySelector('.map-strip').getAttribute('aria-label').endsWith(`${pageGoal}: Last answer: with help.`));
+	}
 });
 
 test('a one-room map still says when its check is ready', () => {

@@ -22,13 +22,13 @@ type State = { submissions: readonly Sent[]; messages: readonly Said[] };
 
 /** The room each turn of a conversation was in, by submission id, when the stored steps say it. A later check names its own
  * room. Otherwise a room visit's turns are its link's room (`linkedRoom`), and a typed topic's room turns are the room its
- * start named (typedRoom). The typed request itself, the message whose reply asks a page goal's explain question, and free chat are in no room. */
+ * start named (typedRoom). The typed request itself, the message whose reply asks a page goal's explain question, those about a guess before it, and free chat are in no room. */
 export function answerRooms(state: Pick<State, 'submissions'>, linkedRoom?: string): Map<string, string> {
 	const typed = typedRoom(state);
 	const rooms = new Map<string, string>();
 	for (const { id, step } of state.submissions) {
 		const due = step?.kind === 'due-check' ? step : step?.kind === 'room-help' ? step.due : undefined;
-		const room = due?.roomId ?? linkedRoom ?? (step && step.kind !== 'curated-start' && step.kind !== 'room-ask' && step.kind !== 'recheck' ? typed : undefined);
+		const room = due?.roomId ?? linkedRoom ?? (step && step.kind !== 'curated-start' && step.kind !== 'room-ask' && step.kind !== 'room-guess' && step.kind !== 'recheck' ? typed : undefined);
 		if (room) rooms.set(id, room);
 	}
 	return rooms;

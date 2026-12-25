@@ -123,6 +123,11 @@ describe('keepsRevealBack', () => {
 		assert.equal(keepsRevealBack({ kind: 'room-start', roomTitle: 'Tokens', canDo: 'say why', move: 'ask', question: 'Why pieces?', keyIdeas: [], placed: [], practice: true }), false);
 		assert.equal(keepsRevealBack({ kind: 'room-start', roomTitle: 'Tokens', canDo: 'say why', move: 'ask', question: 'Why pieces?', keyIdeas: [], placed: [] }), true);
 	});
+	// Code cannot tell a guess from "this is boring", so it never shows the answer at once on the strength of the words.
+	it('keeps the teaching back after a guess was asked for, whatever the learner wrote', () => {
+		assert.equal(keepsRevealBack({ kind: 'room-guess', move: 'teach' }), true);
+		assert.equal(keepsRevealBack({ kind: 'room-guess', move: 'ask' }), true);
+	});
 	// Real-tutor walk 50243274229: 2 of 10 wrong answers to a later check got only "I can show a full answer. See it / Try once
 	// more" above "That was the last written question". The one answer is in and the test is over: there is nothing to try.
 	it('shows the answer after the one answer to a written later check, and still keeps it back while that check is open', () => {

@@ -18,7 +18,9 @@ import type { Reading } from './curated-maps.ts';
  *   On a later check (`due`), the held-back question the screen showed stays open the same way, and the answer after the help counts as helped.
  * `room-over`: the room's written questions ran out and Socratink ended it under the last reply, but the learner wrote again.
  *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words.
- * `room-ask`: the learner works toward a goal from their own page (page-room.ts), and Socratink shows its explain question (`ask`) under this reply. The next message answers it. */
+ * `room-ask`: the learner works toward a goal from their own page (page-room.ts), and Socratink shows its explain question (`ask`) under this reply. The next message answers it.
+ * `room-guess`: before that question, the learner said only that they do not know (page-room.ts): the reply asks for a one-line guess (`ask`).
+ *   The reply to what they write then teaches from their page (`teach`). Code does not say whether that message holds a guess. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
@@ -43,7 +45,9 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		/** On a later check: the due step the screen showed. The learner's next answer is still that check (openDueCheck). */
 		due?: WrittenDue }
 	| { kind: 'room-over'; roomTitle: string }
-	| { kind: 'room-ask'; roomId: string; roomTitle: string; ask: FixedQuestion };
+	| { kind: 'room-ask'; roomId: string; roomTitle: string; ask: FixedQuestion }
+	| GuessStep;
+export type GuessStep = { kind: 'room-guess'; move: 'ask' | 'teach' };
 /** A later check of a curated room: code showed a written question and holds its key. */
 export type WrittenDue = Extract<Step, { kind: 'due-check' }> & { question: string; keyIdeas: string[] };
 
@@ -408,6 +412,19 @@ export function stepNote(step: Step): string {
 	if (step.kind === 'room-ask') {
 		return 'Socratink step: the learner is working toward a goal they chose from the page they added. Reply to their message as you would. '
 			+ asksNext(step.ask, '') + 'Show no question card and do not render a skill map. Never mention this note.';
+	}
+	// No key here either: the learner has not seen the question yet.
+	if (step.kind === 'room-guess') {
+		if (step.move === 'ask') {
+			return 'Socratink step: the learner is working toward a goal they chose from the page they added, and says they do not know yet. '
+				+ 'Do not teach or explain in this reply, and do not call mark_reveal. '
+				+ 'In one or two short sentences, say that not knowing yet is fine, then ask them for a one-line guess at their goal. '
+				+ 'Give no clue, no example and no choices, do not quote or point to the page, and show no question card. Do not render a skill map. Never mention this note.';
+		}
+		return 'Socratink step: earlier you asked the learner for a one-line guess at their goal. '
+			+ 'If their message holds a try, quote one short phrase of it and say in a sentence what holds and what does not; never call a wrong guess right. '
+			+ 'Then teach the idea in a few sentences, from the page they added, as an explanation that you mark. Do not ask for another guess. '
+			+ 'Ask at most one short question after it, on a different part of the idea. Show no question card and do not render a skill map. Never mention this note.';
 	}
 	if (step.kind === 'room-next' && step.noAttempt) {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `

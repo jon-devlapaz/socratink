@@ -10,7 +10,7 @@ import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId, writeSessionCookie } from '../src/server/session.ts';
 import { mountMapListRoute, mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { pageMap } from './page-room-fixture.mjs';
+import { pageLine, pageMap } from './page-room-fixture.mjs';
 import { freeX, layoutMap, legendKeys, placeRooms, routeDoor } from '../src/ui/skill-map-layout.ts';
 
 // base-case and call-stack -> recursive-step -> write-recursion (goal); trace-tree hangs off recursive-step too.
@@ -573,6 +573,40 @@ test('a room whose only help was its reading says "after the reading" in its cou
 	const lesson = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
 	assert.equal(room(lesson, 'call-stack').helpWasReading, undefined);
 	assert.deepEqual(mapNews(before, lesson), { roomId: 'call-stack', text: 'Last answer: with help' });
+});
+
+/** The view of a page room after these answers, a day apart, the first given with help as day one always is. */
+function pageAfter(...answers) {
+	const checks = answers.map((fields, turn) => {
+		const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free', ...fields },
+			{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(Date.UTC(2026, 10, 30 + turn, 15)).toISOString() });
+		assert.equal(made.ok, true, JSON.stringify(made.problems));
+		return made.value;
+	});
+	return mapView(pageMap(), checks, 'page-1');
+}
+
+// Failure case: a learner who answered right, or asked for the answer, on day one read only "with help", with no word of
+// what happens next.
+test('a page room\'s first helped answer and a give-up are news of the event', () => {
+	assert.deepEqual(mapNews(pageAfter(), pageAfter({})), { roomId: 'page-1', text: 'Last answer: with help', event: true });
+	assert.deepEqual(mapNews(pageAfter(), pageAfter({ result: 'wrong', dontKnow: true })),
+		{ roomId: 'page-1', text: 'Last answer: not there yet, with help', event: true });
+});
+
+test('a page room\'s partial or wrong first answer, and any later check, keep their words', () => {
+	assert.deepEqual(mapNews(pageAfter(), pageAfter({ result: 'partial' })), { roomId: 'page-1', text: 'Last answer: partly there, with help' });
+	assert.deepEqual(mapNews(pageAfter(), pageAfter({ result: 'wrong' })), { roomId: 'page-1', text: 'Last answer: not there yet, with help' });
+	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, {})), { roomId: 'page-1', text: 'Last answer: with help' });
+	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, { result: 'wrong', dontKnow: true })),
+		{ roomId: 'page-1', text: 'Last answer: not there yet, with help' });
+});
+
+test('only a page room is marked as one, and its view never holds the page line', () => {
+	for (const each of mapView(map, checksFor([{ roomId: 'base-case', result: 'wrong', dontKnow: true, aided: true }])).rooms) {
+		assert.ok(!('fromPage' in each) && !('gaveUp' in each), each.id);
+	}
+	assert.ok(!JSON.stringify(pageAfter({ result: 'wrong', dontKnow: true })).includes(pageLine));
 });
 
 test('a map with no answers yet names its first open room to start in, and stops once the learner answers', () => {
