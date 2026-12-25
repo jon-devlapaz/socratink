@@ -117,6 +117,7 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 		...(data.step ? { step: data.step } : {}),
 		...(data.page ? { page: { id: data.page.id, name: data.page.name, lead } } : {}),
 		...(data.goalLine ? { goalLine: data.goalLine } : {}),
+		...(data.pick ? { pick: true } : {}),
 		...(data.tryOnceMore ? { tryOnceMore: true } : {}) });
 	snapshot.messages.push({ role: 'user', submissionId, text,
 		...((data.cardHelp || data.cardAnswer || data.page) && { metadata: {

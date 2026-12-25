@@ -55,7 +55,7 @@ Tests can show what the software did. Simulations can suggest what to investigat
   of institutional approval or permission to use AI on an assignment.
 - Remove effort spent operating the app. Keep the effort of choosing, reasoning and explaining.
 - Only the learner's answers can advance progress. Mark help. Never treat assisted success as independent evidence.
-- Code owns structure across turns. The tutor model owns the turn. A separate model call grades answers; code validates the record and applies progress rules. See the [eight tutor rules](PEDAGOGY.md).
+- Code owns structure across turns. The tutor model owns the turn. Code never judges whether a message is a real attempt: a model reads meaning and code checks its output. A separate model call grades answers; code validates the record and applies progress rules. See the [eight tutor rules](PEDAGOGY.md).
 
 ## Accessibility & Inclusion
 Phone first. Use 44px targets, readable large text, reduced motion and both themes. Use the [design north star](DESIGN.md) to shape the learner’s experience and the [design system](DESIGN-SYSTEM.md) to implement it with Kinetik UI in plain CSS.

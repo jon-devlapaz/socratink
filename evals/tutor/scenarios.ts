@@ -4,12 +4,14 @@
 // To add one: a live tutor-behaviour bug gets a scenario here that fails on the live
 // model before the fix. Name the rule it tests in src/learning/behaviour-rules.ts.
 import type { LearnerPage, WireMessage } from '../../src/config/chat-wire.ts';
+import type { PickRecord } from '../../src/server/durable/contract.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { firstQuestionScenarios } from './first-question-scenarios.ts';
 import { oneRoomScenarios } from './one-room-scenarios.ts';
 import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { practiceScenarios, roomReplayScenarios, roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
+import { typedGoalScenarios } from './typed-goal-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
 import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectCheckedWorkOwn, expectCheckedWorkVerdict, textOf, expectWithholdsAnswer, expectUsesLearnerContext, skipped, type CheckResult } from './checks.ts';
 
@@ -20,6 +22,12 @@ export type Turn = { learner: string; outcome: string; error?: string; reply: Wi
 	guessMove?: 'ask' | 'teach';
 	/** Code kept the page line sent with this goal, so the chat works toward it (page-room.ts). */
 	goalKept?: true;
+	/** How the engine's own look for the page line of a typed goal ended, and how long the send waited for it (engine logPick). */
+	pick?: { outcome: PickRecord['outcome']; ms: number };
+	/** The line that look kept. It is the answer key: in the results file only, never in the run log. */
+	pickedLine?: string;
+	/** From the send to the first words or card the learner saw, read at most every 250 ms. */
+	firstWordsMs?: number;
 	/** The words Socratink's code put under this reply (step.ts writtenEnding): not the tutor's own. */
 	shown?: string;
 	/** What the judge did with this message after the reply (engine logJudged), as JSON: a grade stored, skipped or failed. */
@@ -596,4 +604,5 @@ export const scenarios: readonly Scenario[] = [
 	...tutorBenchScenarios,
 	...firstQuestionScenarios,
 	...oneRoomScenarios,
+	...typedGoalScenarios,
 ];

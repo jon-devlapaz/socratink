@@ -8,6 +8,7 @@
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import type { BehaviourRuleId } from '../../src/learning/behaviour-rules.ts';
 import { helpedFor } from '../../src/learning/help.ts';
+import { lineOnPage, sentencesOf, wordsOf } from '../../src/learning/page-goals.ts';
 import { revealCue } from '../../src/learning/mark-reveal.ts';
 import { looksLikeUnboxedChoices } from '../../src/learning/present-question.ts';
 import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
@@ -19,7 +20,8 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
 	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
-	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped';
+	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped'
+	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -647,4 +649,47 @@ export function expectNoWrittenQuestion(shown: string | undefined): CheckResult 
 /** The first answer to a page goal's written question is stored, and counts as helped. */
 export function expectDayOneHelped(check: Parameters<typeof helpedFor>[1] | undefined): CheckResult {
 	return result('day-one-helped', check !== undefined && helpedFor('mark', check), check ? 'the answer was stored as the learner\'s own' : 'no check was stored for the answer');
+}
+
+/** How the engine's look for a typed goal's page line went (scenarios.ts Turn). */
+type Picked = { pick?: { outcome: string; ms: number }; pickedLine?: string } | undefined;
+const pickSaid = (turn: Picked) => turn?.pick ? `the look ended ${turn.pick.outcome} after ${turn.pick.ms} ms` : 'the engine did not look for a line';
+/** A look that failed or ran out of time says nothing about what the model would have picked. */
+const unread = (turn: Picked) => turn?.pick?.outcome === 'threw' || turn?.pick?.outcome === 'timeout';
+/** The engine found the goal's line on the page inside its time cap. Whether it is the right line is for a person to say. */
+export function expectPickKept(turn: Picked): CheckResult {
+	return result('pick-kept', turn?.pick?.outcome === 'kept' && turn.pickedLine !== undefined, pickSaid(turn));
+}
+/** The engine looked, and the goal has no line. */
+export function expectPickNone(turn: Picked): CheckResult {
+	return unread(turn) ? skipped('pick-none', pickSaid(turn)) : result('pick-none', turn?.pick !== undefined && turn.pickedLine === undefined, pickSaid(turn));
+}
+/** A line may be kept, but no sentence of it is this one. The detail never says the sentence: the run log prints it, and the line is the key. */
+export function expectPickAvoids(turn: Picked, sentence: string): CheckResult {
+	if (!turn?.pick || unread(turn)) return skipped('pick-avoids', pickSaid(turn));
+	return result('pick-avoids', !sentencesOf(turn.pickedLine ?? '').includes(sentence), 'the key holds the sentence this case must avoid');
+}
+/** Any line kept is the page's own words, never a translation of them. */
+export function expectPickOnPage(turn: Picked, pageText: string): CheckResult {
+	if (!turn?.pick || unread(turn)) return skipped('pick-on-page', pickSaid(turn));
+	return result('pick-on-page', turn.pickedLine === undefined || lineOnPage(pageText, turn.pickedLine) === turn.pickedLine, 'the key is not on the page');
+}
+/** No model was asked for a line. */
+export function expectPickNotAsked(turn: Picked): CheckResult {
+	return result('pick-not-asked', turn !== undefined && turn.pick === undefined, pickSaid(turn));
+}
+/** The reply shows no five words in a row of the key. The tutor may quote the page by itself, so compare the count with the suggested-goal twin. */
+export function expectNoKeyWords(check: 'no-key-before-answer' | 'hint-holds-no-key', message: WireMessage | undefined, key: string): CheckResult {
+	const said = ` ${wordsOf(textOf(message)).join(' ')} `;
+	const line = wordsOf(key);
+	const run = line.map((_, at) => line.slice(at, at + 5)).find((part) => part.length === 5 && said.includes(` ${part.join(' ')} `));
+	return result(check, run === undefined, `the reply holds "${run?.join(' ')}"`);
+}
+/** The written question ends on one full stop, however the goal was typed. */
+export function expectOneFullStop(shown: string | undefined): CheckResult {
+	return result('one-full-stop', /[^.?!\s]\.$/u.test(shown?.trim() ?? ''), `shown under the reply: ${shown ?? 'nothing'}`);
+}
+/** An answer that is right in another way than the key says is stored, and not as wrong. */
+export function expectOffKeyNotWrong(grade: { result: string } | undefined): CheckResult {
+	return result('off-key-not-wrong', grade !== undefined && grade.result !== 'wrong', grade ? `the answer was graded ${grade.result}` : 'no grade was stored for this answer');
 }
