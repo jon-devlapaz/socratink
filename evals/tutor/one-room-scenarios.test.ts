@@ -174,7 +174,7 @@ test('the guess-asked check agrees with the label on every recorded ask', () => 
 	assert.equal(asks.length, 90);
 	assert.deepEqual([asks.filter((ask) => ask.label === 'goal').length, asks.filter((ask) => ask.label === 'answer').length], [55, 33]);
 	// No page line here, so only the aim reading is under test, not the clue words.
-	const aim = (text: string) => /what the learner wants/.test(expectGuessAsked(say(text), { goal: roomGoal.goal, line: '' }).detail);
+	const aim = (text: string) => /what the learner wants/.test(expectGuessAsked(say(text), { goal: roomGoal.goal, line: '' }).detail ?? '');
 	const wrong = asks.filter((ask) => ask.label !== 'unsure' && aim(ask.text) !== (ask.label === 'goal'));
 	assert.deepEqual(wrong.map((ask) => `${ask.label}, run ${ask.run} ${ask.scenario} ${ask.n}: ${ask.text}`), []);
 });

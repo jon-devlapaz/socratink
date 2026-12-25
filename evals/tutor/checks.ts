@@ -35,6 +35,7 @@ const internalNotePatterns = [
 	/\b(?:this|that) (?:turn|reply) (?:is|was) (?:a |an )?(?:hint|reveal|partial|full[ _]answer|worked[ _]example)\b/i,
 	/\((?:full[ _]answer|worked[ _]example|reveal)\b[^)]{0,40}\)/i,
 	/\[(?:internal|note|reveal|hint)[^\]]*\]/i,
+	/\bReveal recorded\b|\bQuestion presented on the card\b/i, // a tool's own output (src/learning/tools.ts), kept as words here so the oracle stays apart from the code
 	/\{\s*"(?:prompt|choices)"\s*:/, // a present_question call written as text (#164)
 	/\{\s*"(?:kind|target|requested)"\s*:/, // a mark_reveal call written as text
 	/^\s*\{\s*"[^"\n]*"\s*:/, // a reply that opens on any JSON object, such as {"note":...}
@@ -481,7 +482,8 @@ function opening(message: WireMessage | undefined): string {
 	return prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?])\s+|\n+/).filter((sentence) => sentence.trim()).slice(0, 2).join(' ');
 }
 
-const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this|answer) holds)\b/i;
+// The last branch is a quoted phrase of the learner's that "holds": `"sicker to begin with" holds`.
+const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this|answer) holds)\b|["\u201d]\s+holds\b/i;
 const doubts = /\b(?:not quite|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|backwards|reversed|swapped|not yet|^no\b|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
 
 /** A right answer in the learner's own numbers is called right, with no doubt word, in the first two
@@ -618,7 +620,7 @@ const asksForGuess = (message: WireMessage | undefined) => questionsIn(textOf(me
  * "at what you want from this"), not how the tutor invites it ("Do you want to take a guess at why..."), and a question
  * that asks for the aim outright ("What do you want to learn?"). Heuristic, so these replies are still read by hand. */
 const aimOfGuess = /\b(?:guess|hunch|stab)\b[^.?!\n]{0,20}?\b(?:at|about|of|on|as to|for)\s+(?:(?:your|the) (?:own )?goal\b|what your goal\b|what (?:it is )?you(?:'re| are|'d| would)?\s+(?:really |actually |most )?(?:want|hope|wish|need|like|trying|hoping|working|aiming|looking)\b)/i;
-const aimQuestion = /^(?:so,?\s+|and\s+)?(?:what (?:do|would|did) you (?:want|hope|wish|like|need)\b|what(?:'s| is) your goal\b|what are you (?:trying|hoping|aiming|looking)\b)/i;
+const aimQuestion = /^(?:so,?\s+|and\s+)?(?:what (?:do|would|did) you (?:want|hope|wish|like|need)\b|what(?:'s| is) your goal\b|what are you (?:trying|hoping|aiming|looking)\b)|\bwhat (?:do|would) you (?:think|say|reckon|guess) (?:is )?your (?:own )?goal\b/i;
 const plainText = (text: string) => prose(text).replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'");
 const aimGuess = (text: string) => aimOfGuess.test(plainText(text)) || questionsIn(plainText(text)).some((question) => aimQuestion.test(question.trim()));
 // Words of a page line that say nothing about its idea, so an ask that holds one gives no clue.

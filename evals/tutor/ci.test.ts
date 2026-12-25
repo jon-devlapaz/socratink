@@ -68,14 +68,14 @@ test('each scenario reports clean runs out of runs, worst first, under a pass^k 
 		run('flaky', 1, false), run('flaky', 2, true), run('flaky', 3, false),
 		run('broken', 1, true), run('broken', 2, true), run('broken', 3, true)];
 	const counts = scenarioRuns(results);
-	assert.deepEqual(counts, { steady: { clean: 3, runs: 3 }, flaky: { clean: 2, runs: 3 }, broken: { clean: 0, runs: 3 } });
+	assert.deepEqual(counts, { steady: { clean: 3, runs: 3, skipped: 3 }, flaky: { clean: 2, runs: 3, skipped: 3 }, broken: { clean: 0, runs: 3, skipped: 3 } });
 	assert.deepEqual(passAllRuns(counts), { scenarios: 3, allClean: 1 });
 	const base = [run('steady', 1, false), run('flaky', 1, false), run('broken', 1, false)];
 	const text = markdownSummary([
 		{ label: 'fix', file: { summary: { 'turn-completed': { pass: 9, fail: 0, skip: 0 } }, results, commit: 'abcdef1234567890', dirty: false, promptSha256: '0123456789abcdef0123' } },
 		{ label: 'main', file: { summary: { 'turn-completed': { pass: 3, fail: 0, skip: 0 } }, results: base, commit: '1111111222222', dirty: true } },
 	]);
-	assert.match(text, /\| \*\*pass\^k: scenarios clean on every run\*\* \| 1 \/ 3 \| 3 \/ 3 \|\n\| broken \| 0 \/ 3 \| 1 \/ 1 \|\n\| flaky \| 2 \/ 3 \| 1 \/ 1 \|\n\| steady \| 3 \/ 3 \| 1 \/ 1 \|/);
+	assert.match(text, /\| \*\*pass\^k: scenarios clean on every run\*\* \| 1 \/ 3 \| 3 \/ 3 \|\n\| broken \| 0 \/ 3, 3 with a skipped check \| 1 \/ 1, 1 with a skipped check \|\n\| flaky \| 2 \/ 3, 3 with a skipped check \| 1 \/ 1, 1 with a skipped check \|\n\| steady \| 3 \/ 3, 3 with a skipped check \| 1 \/ 1, 1 with a skipped check \|/);
 	assert.match(text, /\| Commit \| abcdef1 \| 1111111 \(uncommitted changes\) \|/);
 	assert.match(text, /\| System prompt sha256 \| 0123456789ab \| – \|/);
 	assert.doesNotMatch(markdownSummary([{ label: 'old', file: { summary: { 'turn-completed': { pass: 1, fail: 0, skip: 0 } } } }]), /Scenario \(clean runs/);
