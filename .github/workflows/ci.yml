@@ -19,6 +19,12 @@ jobs:
     name: gate (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Playwright's own image holds Chromium, WebKit and their system packages, so this job downloads none of them.
+    # The install step hung on a slow package mirror and failed this job on PRs 653, 655 and 656 with no test run.
+    # Keep the tag at the `playwright` version in package.json: the first step fails with a plain message if they differ.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --ipc=host
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +38,21 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+        with:
+          browsers: 'false'
+
+      - name: Check the image holds the browsers this Playwright wants
+        shell: bash
+        run: |
+          wanted="$(node -p "require('playwright/package.json').version")"
+          echo "package.json playwright: $wanted; browsers in the image: $(ls "$PLAYWRIGHT_BROWSERS_PATH" | tr '\n' ' ')"
+          node -e "
+            const { chromium, webkit } = require('playwright');
+            const fs = require('node:fs');
+            for (const b of [chromium, webkit]) if (!fs.existsSync(b.executablePath())) {
+              console.error('::error::' + b.name() + ' is not in this image. Set the container tag in .github/workflows/ci.yml to the playwright version in package.json ($wanted).');
+              process.exit(1);
+            }"
 
       # Every stage of `pnpm check`, dealt out by scripts/check-fast.mjs: the same stages, three at a time on each runner.
       - name: Run this runner's part of the quality gate
