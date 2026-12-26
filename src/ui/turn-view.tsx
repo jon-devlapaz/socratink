@@ -141,7 +141,8 @@ type RoomFootProps = {
 };
 
 /** Where a room's ending leads: when its own check opens, and the map. It goes with the latest turn of the chat, so a
- * message after the ending does not take it off the screen (browser walk, 2026-12-25). */
+ * message after the ending does not take it off the screen (browser walk, 2026-12-25). What a pass earned
+ * stays with the ending alone: under a later reply it would read as a verdict on a message nothing grades. */
 export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps) {
 	const openMap = useContext(OpenSkillMap);
 	const roomCheck = useContext(RoomCheck);
@@ -160,7 +161,7 @@ export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps
 	const guestLine = checkAt?.guest && <p className="turn-room-guest">
 		<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> You may lose it when this browser session ends.</p>;
 	return <>
-		{!practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
+		{!after && !practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
 		{!pageRoom && guestLine}
 		{typeof openMap === 'function' && <p className="turn-map-link">
