@@ -167,7 +167,7 @@ describe('withWrittenEnding', () => {
 	});
 
 	it('ends the room in fixed words after the last written question', () => {
-		assert.equal(withWrittenEnding('Not quite: a token is a piece.', last), 'Not quite: a token is a piece.\n\nThat was the last written question. I\'m still here. Ask me about this room. Your replies here won\'t be graded.');
+		assert.equal(withWrittenEnding('Not quite: a token is a piece.', last), 'Not quite: a token is a piece.\n\nThat was the last written question for now. I\'m still here. Ask me about this room. Your replies here won\'t be graded.');
 	});
 
 	it('says the ending once: a reply after it gets no ending, and a question the tutor asks there is labelled as practice', () => {

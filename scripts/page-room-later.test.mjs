@@ -22,11 +22,11 @@ const at = (hours) => new Date(Date.UTC(2026, 11, 1, 9) + hours * 3_600_000);
 const nextDay = at(25);
 const dueStep = (later) => ({ kind: 'due-check', roomId: 'page-1', title: pageGoal, canDo: pageGoal, question, keyIdeas: [pageLine], later });
 
-/** The map at `mapHome`, with one right answer on `roomId` at hour 0. */
-async function answered({ mapHome = home, map = pageMap(), roomId = 'page-1' } = {}) {
+/** The map at `mapHome`, with one right answer on `roomId` at hour 0. `helped`: as the app stores the first answer to a page room. */
+async function answered({ mapHome = home, map = pageMap(), roomId = 'page-1', helped = false } = {}) {
 	const store = createSqliteSkillMapStore(':memory:');
 	await store.saveMap(mapHome, map, at(0));
-	await store.recordCheck(mapHome, { roomId, kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free',
+	await store.recordCheck(mapHome, { roomId, kind: 'explain', unprompted: !helped, aided: helped, seenHelp: helped, result: 'correct', response: 'free',
 		submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: at(0).toISOString() });
 	return store;
 }
@@ -73,7 +73,7 @@ describe('the later check of a room from the learner\'s page', () => {
 	});
 
 	it('Home\'s card asks the stored question before the check opens, and again after it, never the key', async () => {
-		const store = await answered();
+		const store = await answered({ helped: true });
 		const row = async (now) => {
 			const rows = await store.listMaps([owner], now.getTime());
 			assert.equal(holdsKey(rows), false);
@@ -88,6 +88,21 @@ describe('the later check of a room from the learner\'s page', () => {
 		const again = await row(at(26));
 		assert.equal(again.next.question, question);
 		assert.ok(Date.parse(again.next.checkAt) > at(26).getTime(), 'another check is to come');
+		assert.equal(again.next.earned, 'Right on your own. 2 more checks like this clear this room.');
+	});
+
+	it('a pass then a give-up: the help line is back, Home says nothing was earned, and the next check is a day on', async () => {
+		const store = await answered({ helped: true });
+		for (const [id, now, text] of [['later', nextDay, answer], ['later-2', at(50), 'just tell me']]) {
+			const visit = `${owner}:${id}`;
+			const step = await visitStep(store, visit, now);
+			assert.deepEqual(await judge(store, fakeModel(), visit, pageSnapshot(answerTurn(step, text)), '1', now), { grade: 'recorded' });
+			const [room] = mapView(pageMap(), await store.mapChecks(home, [owner])).rooms;
+			assert.equal(room.helped, id === 'later-2');
+			assert.equal(room.toClear.answersLeft, 2);
+		}
+		const [row] = await store.listMaps([owner], at(51).getTime());
+		assert.deepEqual([row.next.earned, row.next.checkAt], [undefined, at(74).toISOString()]);
 	});
 
 	it('a page room with no stored check lists no question, for its owner or for a guest who signed in', async () => {

@@ -117,6 +117,21 @@ test('the not-due card shows the room\'s written question when the listing has o
 	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
 });
 
+// Failure case: a learner passed a later check in a page room, and Home said only when the next one opens.
+test('the not-due card says what a pass earned before the check time, only for the map that leads', () => {
+	const checkAt = new Date(2026, 11, 14, 20).toISOString();
+	const page = (fields) => map('Osmosis', { rooms: 1, nextCheckAt: checkAt,
+		next: { id: 'page-1', title: 'Explain why a cell swells', canDo: 'Explain why a cell swells', here: true, checkAt, ...fields } });
+	for (const earned of ['Right on your own. 2 more checks like this clear this room.', 'Right on your own. 1 more check like this clears this room.']) {
+		assert.deepEqual(texts(render([page({ earned })]), '.home-desk-check'), [`${earned} Check from memory tomorrow at 8\u00a0PM.`]);
+		const due1 = map('Recursion', { due: [due('Base case', '2026-12-08T12:00:00.000Z')] });
+		assert.ok(!render([page({ earned }), due1]).body.textContent.includes('Right on your own'), 'a check that is due leads');
+		const newer = map('Recursion', { lastActiveAt: '2026-12-12T00:00:00.000Z', next: { id: 'a', title: 'Call stack', canDo: 'Trace the calls' } });
+		assert.ok(!render([page({ earned }), newer]).body.textContent.includes('Right on your own'), 'a newer map leads');
+	}
+	assert.deepEqual(texts(render([page({})]), '.home-desk-check'), ['Check from memory tomorrow at 8\u00a0PM.']);
+});
+
 // Dogfood, 2026-12-24: Home warned under its own main key that practice could spoil a check a day away. Practice is help
 // for 12 hours in every room, so a one-room map says what any map says.
 test('a one-room map and a map of more rooms warn under Practice now only when the check is close', () => {

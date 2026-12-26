@@ -156,6 +156,9 @@ test('after an answer on their own, no place on the map says the room had help, 
 	assert.equal(details(passed, passed.rooms[0]).getElementById('skill-map-answers').textContent, '1 on your own, 1 with help', 'the count stays');
 	const told = pageAfter({}, own, { result: 'wrong', dontKnow: true });
 	assert.deepEqual(places(told), ['You had help here. Answers with help do not count.', true, true, true]);
+	const left = (view) => details(view, view.rooms[0]).querySelector('#skill-map-to-clear .skill-map-quiet')?.textContent;
+	assert.deepEqual([left(passed), left(told)], Array(2).fill('Up to 2 more right answers on your own clear it.'));
+	assert.equal(left(pageAfter({}, own, own)), '1 more right answer on your own clears it.');
 });
 
 // Failure case: on day one the learner had just written from memory with no hint, beside an empty box that said so.

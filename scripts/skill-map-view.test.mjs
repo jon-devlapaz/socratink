@@ -637,6 +637,35 @@ test('only a page room is marked as one, and its view never holds the page line'
 	assert.ok(!JSON.stringify(pageAfter({ result: 'wrong', dontKnow: true })).includes(pageLine));
 });
 
+const left2 = 'Right on your own. 2 more checks like this clear this room.';
+const left1 = 'Right on your own. 1 more check like this clears this room.';
+const told = { result: 'wrong', dontKnow: true };
+
+// Failure case: a learner passed a later check, and neither the ending nor Home said so, or said how much is left.
+test('Home gets what a pass in a page room earned, only while the latest answer is the learner\'s own', () => {
+	const next = (view, now = Date.parse(view.rooms[0].nextCheckAt) - 1) => listingOf(view, now).next;
+	assert.equal(next(pageAfter({}, own)).earned, left2);
+	assert.equal(next(pageAfter({}, own, own)).earned, left1);
+	for (const answers of [[{}], [{}, own, { ...own, result: 'wrong' }], [{}, own, { ...own, result: 'partial' }], [{}, own, {}], [{}, own, told]]) {
+		assert.equal('earned' in next(pageAfter(...answers)), false, JSON.stringify(answers));
+	}
+	assert.equal('earned' in next(pageAfter({}, { ...own, unprompted: false })), false, 'no sure number, no line');
+	const passed = pageAfter({}, own);
+	assert.equal('earned' in next(passed, Date.parse(passed.rooms[0].nextCheckAt)), false, 'the check is due');
+	assert.equal('earned' in listingOf(pageAfter(), 0).next, false, 'a fresh map');
+	assert.equal('earned' in listingOf(mapView(map, checksFor([{ roomId: 'base-case' }])), Date.UTC(2026, 10, 30, 13)).next, false, 'a library room');
+});
+
+test('a give-up after a pass brings the help line back, with no earned line, and the next check a day on', async () => {
+	const { endingCheck } = await import('../src/learning/skill-map-view.ts');
+	const view = { ...pageAfter({}, own, told), id: 'learner:chat', lastAnswer: { roomId: 'page-1', submissionId: 's2' } };
+	const [only] = view.rooms;
+	assert.equal(only.helped, true);
+	assert.equal(endingCheck(view, 'learner:chat', true).earned, undefined);
+	assert.equal(Date.parse(only.nextCheckAt) - Date.parse(only.lastTried), 24 * 3_600_000);
+	assert.equal(toClearLine(only.toClear), 'Up to 2 more right answers on your own clear it.');
+});
+
 test('a map with no answers yet names its first open room to start in, and stops once the learner answers', () => {
 	const base = map.rooms.find((each) => each.id === 'base-case');
 	assert.deepEqual(listingOf(mapView(map, []), 0).start, { id: 'base-case', title: base.title, canDo: base.canDo });
@@ -855,6 +884,24 @@ test('endingCheck marks the chat\'s own one-room map', async () => {
 	assert.equal(loneRoom(view), only);
 	assert.equal(loneRoom(larger), undefined);
 	assert.equal(drawMap({ goal: map.goal, rooms: map.rooms.slice(2), doors: [] }).ok, false, 'a drafted map never has fewer than four rooms');
+});
+
+test('endingCheck says what a pass earned only for this chat\'s own graded answer, while it is the room\'s latest', async () => {
+	const { endingCheck } = await import('../src/learning/skill-map-view.ts');
+	const lastAnswer = { roomId: 'page-1', submissionId: 's1' };
+	const earned = (view, graded = true) => endingCheck({ ...view, id: 'learner:chat' }, 'learner:chat', graded).earned;
+	const passed = pageAfter({}, own);
+	assert.equal(earned({ ...passed, lastAnswer }), left2);
+	assert.equal(earned({ ...pageAfter({}, own, own), lastAnswer }), left1);
+	assert.equal(earned({ ...pageAfter({}, own, own, own), lastAnswer }), 'Right on your own. This room is cleared.');
+	assert.equal(earned({ ...passed, lastAnswer }, false), undefined, 'not before the grade');
+	assert.equal(earned(passed), undefined, 'the latest answer came from another chat');
+	assert.equal(earned({ ...pageAfter({}), lastAnswer }), undefined, 'day one had help');
+	const library = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	assert.equal(earned({ ...library, lastAnswer: { roomId: 'base-case', submissionId: 's0' } }), undefined, 'a library room');
+	// Help on the room stored after the pass: the help line stands, so nothing else may.
+	const helpedSince = { ...passed, rooms: [{ ...passed.rooms[0], helped: true }], lastAnswer };
+	assert.equal(earned(helpedSince), undefined);
 });
 
 test('a one-room map is titled by its room', () => {

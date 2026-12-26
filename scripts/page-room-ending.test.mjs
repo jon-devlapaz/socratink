@@ -11,12 +11,12 @@ import { startStaticServer } from './static-test-server.mjs';
 // behind the answer box. Failure case: the learner has to scroll to find the way on.
 const userId = 'page-room-ending-test';
 const answer = 'Water crosses the membrane both ways all the time. On the side with more salt dissolved in it, the salt particles cling to some of the water, so fewer water molecules are free to cross back from that side. So that side gets more water than it sends back, and the water ends up moving toward it. Nothing pumps it. The same thing makes a salted cucumber leave a pool of water on the plate, and salted meat keeps because bacteria on it dry out.';
-const ending = 'That was the last written question. I\'m still here. Ask me about this room. Your replies here won\'t be graded.';
+const ending = 'That was the last written question for now. I\'m still here. Ask me about this room. Your replies here won\'t be graded.';
 const feedback = 'That holds. Fewer water molecules are free to cross back, which is the idea in the line on your page.';
 
 /** The app on a phone. `messages` is the settled chat it opens on. `grade()` lets the map say when the check opens, as the
  * judge does after the reply. A sent message is answered by `stream(text)`, the reply so far, then `settle(text)`. */
-async function openChat(t, { kind, map = pageMap(), messages, graded = true, held, lastAnswer }) {
+async function openChat(t, { kind, map = pageMap(), messages, graded = true, held, lastAnswer, marks = ['helped'] }) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -39,7 +39,7 @@ async function openChat(t, { kind, map = pageMap(), messages, graded = true, hel
 			await held;
 			const view = mapView(map, []);
 			const rooms = view.rooms.map((room, index) => index ? { ...room, here: false } : { ...room, here: true, ...(graded && { nextCheckAt: at, lastTried: new Date().toISOString().slice(0, 16) }) });
-			return route.fulfill({ json: { map: { ...view, id, rooms: lastAnswer ? rooms.map((room) => ({ ...room, marks: ['helped'], visited: true, helped: true })) : rooms }, ...(lastAnswer && { lastAnswer }) } });
+			return route.fulfill({ json: { map: { ...view, id, rooms: lastAnswer ? rooms.map((room) => ({ ...room, marks, visited: true, helped: marks.at(-1) !== 'own', ...(marks.at(-1) === 'own' && { toClear: { ...room.toClear, answersLeft: 2 } }) })) : rooms }, ...(lastAnswer && { lastAnswer }) } });
 		}
 		const snapshot = { v: 1, conversationId: id, settlements, messages };
 		if (route.request().method() === 'POST' && !rest.length) {
@@ -93,7 +93,7 @@ async function openEnding(t, { kind, map, reply = feedback }) {
 	let release;
 	const held = new Promise((done) => { release = done; });
 	const { page } = await openChat(t, { kind, map, messages: ended(reply), held });
-	await page.getByText('That was the last written question.').waitFor();
+	await page.getByText('That was the last written question for now.').waitFor();
 	release();
 	await page.locator('#room-done-map').waitFor({ state: 'attached' });
 	await page.waitForTimeout(400);
@@ -213,6 +213,27 @@ test('a message after the ending keeps the check line, the map key and the label
 	await page.reload();
 	await label.waitFor({ state: 'attached' });
 	await seen('after a reload');
+});
+
+// The line a pass earns adds to the ending on a phone. Failure case: it pushes "Open your map" behind the answer box.
+for (const kind of ['guest', 'registered']) {
+	test(`the ending of a passed later check says what it earned and still shows the map key (${kind})`, async (t) => {
+		const { page } = await openChat(t, { kind, messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's1' }, marks: ['helped', 'own'] });
+		const earned = page.locator('.turn-room-earned');
+		await earned.waitFor({ state: 'attached' });
+		assert.equal(await earned.textContent(), 'Right on your own. 2 more checks like this clear this room.');
+		await page.waitForTimeout(400);
+		const at = await measure(page);
+		assert.ok(at.key <= at.view.bottom, `the key ends at ${at.key}, the view at ${at.view.bottom}`);
+		assert.ok(at.reply >= at.view.top, 'the reply is read from its start');
+	});
+}
+
+test('a pass from another chat earns this chat\'s ending no line', async (t) => {
+	const { page } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's0' }, marks: ['helped', 'own'] });
+	await page.locator('.turn-room-check').waitFor({ state: 'attached' });
+	await page.waitForTimeout(400);
+	assert.equal(await page.locator('.turn-room-earned').count(), 0);
 });
 
 /** Sends an answer that, with the reply streamed so far, is well taller than the view. */
