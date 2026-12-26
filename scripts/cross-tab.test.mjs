@@ -20,10 +20,10 @@ after(async () => {
 });
 
 /** One learner with two tabs on one synthetic conversation. Only one turn runs at a time. */
-async function twoTabs(t) {
+async function twoTabs(t, { messages = [], settlements = [] } = {}) {
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 	t.after(() => context.close());
-	const snapshot = { v: 1, conversationId: 'synthetic', messages: [], settlements: [] };
+	const snapshot = { v: 1, conversationId: 'synthetic', messages, settlements };
 	let sequence = 0;
 	let hold;
 	let release = () => {};
@@ -88,6 +88,55 @@ test('an idle tab shows a turn another tab finished, without a reload (#177)', a
 	assert.equal(await ui.tab2.locator('#message').isDisabled(), false, 'the idle tab can still send');
 	assert.equal(await ui.tab2.locator('#message').inputValue(), 'half a thought', 'the draft is kept');
 	assert.equal(await ui.tab2.evaluate(() => document.activeElement?.id), 'message', 'typing focus is kept');
+});
+
+// Failure cases (#303): after a reload half an explanation reads as a finished answer, a question whose card never came
+// says it is running, or a retry in one tab leaves the other offering to ask again.
+test('a stopped reply still says so after a reload, and one retry finishes it in both tabs', async (t) => {
+	const say = (submissionId, role, text, ...parts) => ({ id: `${submissionId}:${role}`, role, display: 'visible', submissionId,
+		parts: [...(text ? [{ type: 'text', text, state: 'done' }] : []), ...parts] });
+	const running = { type: 'dynamic-tool', toolName: 'present_question', toolCallId: 'call', state: 'input-available', input: {} };
+	const ui = await twoTabs(t, {
+		messages: [
+			say('old1', 'user', 'What is a ball'), say('old1', 'assistant', 'Start by picturing a ball.', running),
+			say('old2', 'user', 'What is a loop'), say('old2', 'assistant', 'It repeats.'),
+			say('old3', 'user', 'What is recursion'), say('old3', 'assistant', 'A function that', running),
+		],
+		settlements: [{ submissionId: 'old1', outcome: 'failed' }, { submissionId: 'old2', outcome: 'completed' }, { submissionId: 'old3', outcome: 'aborted' }],
+	});
+	const again = (page) => page.getByRole('button', { name: 'Send again', exact: true });
+	for (const page of [ui.tab1, ui.tab2]) {
+		await again(page).waitFor();
+		const shown = await ui.activeText(page);
+		assert.match(shown, /What is recursion[\s\S]*Stopped[\s\S]*You stopped this reply\./);
+		assert.doesNotMatch(shown, /A function that|present_question|running/i);
+	}
+	await ui.tab1.locator('#trail-toggle').click();
+	const steps = await ui.tab1.locator('#messages .history-step').allInnerTexts();
+	assert.match(steps[0], /Start by picturing a ball\.\s+This reply did not finish\./);
+	assert.doesNotMatch(steps.join('\n'), /present_question|running|You stopped/i);
+	assert.equal(await ui.tab1.locator('.reply-stopped').count(), 1, 'a finished step carries no notice');
+	await ui.tab1.locator('#trail-toggle').click();
+
+	await again(ui.tab1).click();
+	for (const page of [ui.tab1, ui.tab2]) {
+		await page.waitForFunction(() => document.querySelector('#active-turn')?.innerText.includes('Reply to What is recursion?'), null, { timeout: 5_000 });
+		assert.equal(await again(page).count(), 0);
+		assert.equal(await page.locator('#active-turn .turn.you').count(), 1, 'the retry shows one exchange');
+		assert.doesNotMatch(await ui.activeText(page), /You stopped/);
+	}
+});
+
+test('a stopped step keeps its notice when the learner writes something else', async (t) => {
+	const ui = await twoTabs(t, {
+		messages: [{ id: 'old:user', role: 'user', display: 'visible', submissionId: 'old', parts: [{ type: 'text', text: 'What is recursion', state: 'done' }] }],
+		settlements: [{ submissionId: 'old', outcome: 'aborted' }],
+	});
+	await ui.send(ui.tab1, 'What is a loop');
+	await ui.tab1.waitForFunction(() => document.querySelector('#active-turn')?.innerText.includes('Reply to What is a loop?'));
+	await ui.tab1.locator('#trail-toggle').click();
+	assert.match(await ui.tab1.locator('#messages .history-step').innerText(), /What is recursion\s+You stopped this reply\./);
+	assert.equal(await ui.tab1.getByRole('button', { name: 'Send again', exact: true }).count(), 0);
 });
 
 test('a tab told "Not sent" keeps its Send again notice when the other tab finishes', async (t) => {

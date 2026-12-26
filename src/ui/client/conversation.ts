@@ -227,6 +227,16 @@ export function unsettledSubmissionFromHistory(
 	return undefined;
 }
 
+/** The latest message's reply, when it was stopped or failed. A reload keeps that outcome, as the tab that saw it end does (#303). */
+export function unfinishedReplyFromHistory(
+	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
+): ChatTurnError | undefined {
+	const latest = history.messages.findLast((message) => message.role === 'user' && message.submissionId);
+	const settlement = history.settlements.find((each) => each.submissionId === latest?.submissionId);
+	if (!settlement || settlement.outcome === 'completed') return undefined;
+	return new ChatTurnError({ submissionId: settlement.submissionId, failure: settlement.outcome, error: settlement.error });
+}
+
 export class ChatRequestCoordinator {
 	state: ChatRequestState = { kind: 'idle' };
 	guestTurnsUsed: number | undefined;
@@ -283,14 +293,22 @@ export class ChatRequestCoordinator {
 		return this.sendAndRead(pending, onAdmitted);
 	}
 
+	/** A stopped or failed reply holds nothing the server lacks, so a reply that another tab got replaces its notice.
+	 * Words the server refused are only here. */
+	get canRestore(): boolean {
+		return this.state.kind === 'idle' || (this.state.kind === 'terminal' && this.state.outcome !== 'not-admitted');
+	}
+
 	beginRestore(): void {
-		if (this.state.kind !== 'idle') throw new Error('A chat request is already active.');
+		if (!this.canRestore) throw new Error('A chat request is already active.');
+		this.pending = undefined;
 		this.state = { kind: 'restoring' };
 	}
 
-	finishRestore(): void {
+	finishRestore(unfinished?: { text: string; error: ChatTurnError }): void {
 		if (this.state.kind !== 'restoring') return;
-		this.state = { kind: 'idle' };
+		if (unfinished) this.errorAfterAdmission({ text: unfinished.text }, unfinished.error);
+		else this.state = { kind: 'idle' };
 	}
 
 	hydrate(text: string, submissionId: string): ChatRequestState {
@@ -443,7 +461,7 @@ export class ChatRequestCoordinator {
 		}
 	}
 
-	private errorAfterAdmission(pending: PendingRequest, error: unknown): ChatRequestState {
+	private errorAfterAdmission(pending: Pick<PendingRequest, 'text' | 'admission'>, error: unknown): ChatRequestState {
 		if (error instanceof ChatTurnError && error.failure === 'aborted') {
 			return this.terminalState(pending, 'aborted', 'You stopped this reply.');
 		}
@@ -474,7 +492,7 @@ export class ChatRequestCoordinator {
 	}
 
 	private terminalState(
-		pending: PendingRequest,
+		pending: Pick<PendingRequest, 'text'>,
 		outcome: 'aborted' | 'failed' | 'not-admitted',
 		detail: string,
 		code?: string,
@@ -486,7 +504,7 @@ export class ChatRequestCoordinator {
 	}
 
 	private recoveryState(
-		pending: PendingRequest,
+		pending: Pick<PendingRequest, 'text'>,
 		detail: string,
 		admission?: SubmissionReference,
 	): ChatRequestState {

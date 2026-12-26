@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { unfinishedReplyFromHistory } from '../src/ui/client/conversation.ts';
 import { ChatApiError, ChatTurnError } from '../src/config/chat-wire.ts';
 import { learnerMessageLengthError } from '../src/config/chat-message.ts';
 import { guestTurnLimit } from '../src/config/guest-turns.ts';
@@ -128,5 +129,34 @@ describe('releaseFailedSend', () => {
 		const admitted = new ChatRequestCoordinator(conversation, options);
 		admitted.hydrate('hello', 's1');
 		assert.equal(admitted.releaseFailedSend(), false, 'a request with an id is read, never dropped');
+	});
+});
+
+describe('unfinishedReplyFromHistory', () => {
+	it('a restored stopped or failed reply can be sent again, as before the reload (#303)', async () => {
+		const messages = [{ role: 'user', submissionId: 'sub-1', parts: [{ type: 'text', text: 'What is recursion?' }] },
+			{ role: 'assistant', submissionId: 'sub-1', parts: [{ type: 'text', text: 'Start by picturing a ball.' }] }];
+		const from = (...settlements) => unfinishedReplyFromHistory({ messages, settlements });
+		assert.equal(from(), undefined, 'a reply still on its way is not one that stopped');
+		assert.equal(from({ submissionId: 'sub-1', outcome: 'completed' }), undefined);
+		assert.equal(from({ submissionId: 'sub-0', outcome: 'aborted' }), undefined, 'only the latest message counts');
+		for (const [settlement, detail] of [
+			[{ submissionId: 'sub-1', outcome: 'aborted' }, 'You stopped this reply.'],
+			[{ submissionId: 'sub-1', outcome: 'failed', error: { message: 'Your message is saved. Try again.' } }, 'Your message is saved. Try again.'],
+		]) {
+			const sent = [];
+			const coordinator = new ChatRequestCoordinator({
+				async send({ message }) { sent.push(message.body); return { submissionId: 'sub-2' }; },
+				async read() { return { submissionId: 'sub-2', text: 'It calls itself.', data: {} }; },
+				async abort() { throw new Error('nothing to stop'); },
+			});
+			coordinator.beginRestore();
+			coordinator.finishRestore({ text: 'What is recursion?', error: from(settlement) });
+			assert.deepEqual(coordinator.state, { kind: 'terminal', text: 'What is recursion?', outcome: settlement.outcome, detail });
+			assert.equal(chatRequestControls(coordinator.state).composerLocked, false);
+			assert.equal(coordinator.canRestore, true, 'a reply another tab got can take its place');
+			assert.equal((await coordinator.start('What is recursion?')).kind, 'completed');
+			assert.deepEqual(sent, ['What is recursion?']);
+		}
 	});
 });

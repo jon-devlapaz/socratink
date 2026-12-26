@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, Fragment, useContext, useEffect, useState } from 'react';
 import { sheetIcon } from './tray.tsx';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,12 @@ export const RoomCheck = createContext<{ title: string; at: string; guest: boole
  * `data-page-room` marks its reply on the way, so the scroll leaves a learner who moved where they are. */
 export const PageRoom = createContext(false);
 
+/** Under words that a stopped or failed reply left, or under the learner's words when it left none, so half an
+ * explanation never reads as the whole one (#303). The latest such reply has RequestStateTurn instead. */
+function StoppedNote({ stopped }: Pick<DisplayedTurn, 'stopped'>) {
+	return stopped ? <p className="reply-stopped">{stopped === 'aborted' ? 'You stopped this reply.' : 'This reply did not finish.'}</p> : null;
+}
+
 type HistoryStepProps = {
 	step: readonly DisplayedTurn[];
 	index: number;
@@ -47,8 +53,8 @@ export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepP
 				const showQuestion = question && !(turnIndex === 1 && question === hintedQuestion);
 				const showBody = body && (reveal || body !== question);
 				const draft = item.submissionId ? drafts?.get(item.submissionId) : undefined;
-				if (!showBody && !showQuestion && !draft) return null;
-				return <div key={turnIndex} className={`history-turn ${item.role.toLowerCase()}${isHelpAction(item) ? ' turn-action' : ''}`}>
+				if (!showBody && !showQuestion && !draft) return <StoppedNote key={turnIndex} stopped={item.stopped} />;
+				return <Fragment key={turnIndex}><div className={`history-turn ${item.role.toLowerCase()}${isHelpAction(item) ? ' turn-action' : ''}`}>
 					{!reveal && <span className="sr-only">{displayLabel(item.role)}</span>}
 					{item.page && <PageName name={item.page} />}
 					{showBody && <p className={reveal ? 'reveal-copy' : undefined}>
@@ -61,7 +67,7 @@ export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepP
 							<p key={choice.value}>{choice.label}</p>)}
 						{draft.freeform && <p>{draft.freeform}</p>}
 					</aside>}
-				</div>;
+				</div><StoppedNote stopped={item.stopped} /></Fragment>;
 			})}
 		</div>
 	</li>;
@@ -97,9 +103,11 @@ type ActiveTurnProps = {
 	inkFrom?: string;
 	/** That reply just landed live, so its ink is drawn now (ink-marks.css). */
 	inkDrawn?: boolean;
+	/** The latest turn: the request's own notice says how its reply ended. */
+	latest?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, ending, room, practice, inkFrom, inkDrawn }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, ending, room, practice, inkFrom, inkDrawn, latest }: ActiveTurnProps) {
 	const pageRoom = useContext(PageRoom);
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
@@ -109,7 +117,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 	// The speaker is plain from the layout: the question has its own type and rules, and the learner's words sit
 	// on the right. The name stays for screen readers, as in Earlier steps. "You asked for a hint" names who acted.
 	const action = isHelpAction(item);
-	return <div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}${dealt ? ' dealt' : ''}`}
+	return <><div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}${dealt ? ' dealt' : ''}`}
 		aria-live={announce ? 'polite' : undefined}
 		data-model-route={role === 'Assistant' ? modelRoute : undefined}
 		data-ending={roomDone && pageRoom ? true : undefined}>
@@ -125,7 +133,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{roomDone && <RoomFoot after={roomDone === 'earlier'} dealt={dealt} landed={ending} room={room} practice={practice} />}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
-	</div>;
+	</div>{!latest && <StoppedNote stopped={item.stopped} />}</>;
 }
 
 /** The time of the room's latest answer on the map when its ending landed live ('' for none). Unset in a reopened chat. */
