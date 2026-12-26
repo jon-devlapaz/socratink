@@ -403,7 +403,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		const explained = (dueAsked?.later === undefined ? undefined : dueAsked.roomId) ?? firstRoom ?? (sitting && submission.step?.kind === 'room-next' ? written?.roomId : undefined);
 		if (!explained || !gaveUp(submission.text, noAttempt({ text: submission.text }))) return { grade: 'skipped' };
 		// No model read this message (attempts 0). It gives a later check up only when it is nothing but the request to be told.
-		if (due && graded.attempts === 0 && !bareRequest.test(submission.text.replaceAll(',', ' '))) return { grade: 'skipped' };
+		// The request's pattern reads letters of other scripts as punctuation, so any of those means there is more in the message.
+		if (due && graded.attempts === 0 && (!bareRequest.test(submission.text.replaceAll(',', ' ')) || /(?![a-z0-9])[\p{L}\p{N}]/iu.test(submission.text))) return { grade: 'skipped' };
 		// Day one of a page goal is always with help. A later check is helped only by what they asked for here or saw before it.
 		const helped = !due || asksForAnswer(submission.text) || bareRequest.test(submission.text) || dueHelped || await taughtIn(explained);
 		const given = recordCheck({ roomId: explained, kind: 'explain', unprompted: false, aided: helped, result: 'wrong', response: 'free', dontKnow: true },
