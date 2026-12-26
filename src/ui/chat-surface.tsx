@@ -254,7 +254,8 @@ export function mountChatSurface(options: Readonly<{
 			if (state.kind === 'recovery') {
 				await reconnect();
 			} else {
-				const text = state.outcome === 'not-admitted' ? input.value.trim() || state.text : state.text;
+				// Words in the composer replace a refused message the learner typed, never a refused press.
+				const text = state.outcome === 'not-admitted' && lastSendTyped ? input.value.trim() || state.text : state.text;
 				await sendMessage(text, { kind: 'retry', attempt: state });
 			}
 		}} />;
