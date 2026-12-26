@@ -278,7 +278,8 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	border: var(--line-hair) solid var(--edge-firm);
+	/* Not open yet: dashed, as on the map, so it differs from an open room's solid ring by shape. */
+	border: var(--line-hair) dashed var(--edge-strong);
 	transition: background-color 300ms var(--ease-out), border-color 300ms var(--ease-out);
 }
 
