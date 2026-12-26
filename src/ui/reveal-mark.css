@@ -4,7 +4,7 @@
 	margin: 0 0 var(--space-1);
 	color: var(--tutor-help);
 	font-family: var(--font-sans);
-	font-size: calc(var(--text-xs) * var(--type-scale, 1));
+	font-size: var(--text-label);
 	font-weight: 550;
 	line-height: var(--leading-normal);
 }

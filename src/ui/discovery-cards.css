@@ -53,7 +53,7 @@
 
 .discovery-tab-count {
 	color: var(--muted);
-	font-size: calc(var(--text-xs) * var(--type-scale, 1));
+	font-size: var(--text-label);
 }
 
 /* Shut piles leave room above each card for its tab. */
@@ -194,7 +194,7 @@
 
 .discovery-field {
 	color: var(--muted);
-	font-size: calc(var(--text-xs) * var(--type-scale, 1));
+	font-size: var(--text-label);
 	font-weight: 500;
 	line-height: var(--leading-normal);
 	letter-spacing: var(--tracking-label);
@@ -204,7 +204,7 @@
 .discovery-ideas {
 	flex: none;
 	color: var(--quiet);
-	font-size: calc(var(--text-xs) * var(--type-scale, 1));
+	font-size: var(--text-label);
 }
 
 /* The question sits on the card's ruled lines, one rule under each line of type. */
@@ -224,7 +224,7 @@
 	margin-top: auto;
 	padding-top: var(--space-3);
 	color: var(--quiet);
-	font-size: calc(var(--text-xs) * var(--type-scale, 1));
+	font-size: var(--text-label);
 	line-height: var(--leading-normal);
 }
 

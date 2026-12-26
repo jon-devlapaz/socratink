@@ -44,6 +44,8 @@
 	--tracking-label: 0.08em;
 	/* The learner's text size from Settings. Reading text multiplies its token by it. */
 	--type-scale: 1;
+	/* A label that grows with it. Small never takes it under --text-xs, the smallest size there is. */
+	--text-label: max(var(--text-xs), calc(var(--text-xs) * var(--type-scale)));
 
 	/* Corners. Circles use 50%. */
 	--radius-sm: 6px;

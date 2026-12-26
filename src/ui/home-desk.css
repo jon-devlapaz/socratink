@@ -60,7 +60,7 @@
 	padding-bottom: var(--space-3);
 	border-bottom: var(--line-mark) solid var(--edge-strong);
 	color: var(--muted);
-	font-size: calc(var(--text-xs) * var(--type-scale, 1));
+	font-size: var(--text-label);
 	font-weight: 500;
 	line-height: var(--leading-normal);
 	letter-spacing: var(--tracking-label);

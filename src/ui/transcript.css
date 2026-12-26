@@ -484,7 +484,7 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 .turn.pending .pending-latency {
 	color: var(--muted);
-	font-size: calc(var(--text-xs) * var(--type-scale));
+	font-size: var(--text-label);
 }
 
 .turn.pending .pending-latency[hidden] {
