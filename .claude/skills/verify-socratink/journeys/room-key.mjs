@@ -82,6 +82,11 @@ await journey('room-key', async ({ state, newLearner, record, shot }) => {
 	}
 	db.close();
 	await tab.reload();
+	// A load with a check due opens on Home (PR 679), so the journey goes back to this chat from History first.
+	await tab.locator('#menu-trigger').click();
+	await tab.locator('#history-trigger').click();
+	await tab.locator('#history-list button').first().click();
+	await tab.locator('#history-dialog').waitFor({ state: 'detached' });
 	await tab.locator('#message').waitFor();
 	const afterTwoDays = await key('Base case', '6-check-due');
 

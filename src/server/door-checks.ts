@@ -86,11 +86,21 @@ export function taughtBeforeTalk(records: LabRecord[], by: string, at: string): 
  * is in its transcript, where its grades already read it (help turns, stopped replies), so it is set aside here: a
  * hint on one written question does not make the next one in the same chat helped. */
 export function taughtElsewhere(record: LabRecord, conversationId: string, at: string): boolean {
+	return taughtRecently(withoutOwnTalk(record, conversationId), at);
+}
+
+/** When the recent help that `taughtElsewhere` finds stops counting, in milliseconds; undefined when there is none. */
+export function helpEndsAt(record: LabRecord, conversationId: string, at: string): number | undefined {
+	const { taughtAt } = withoutOwnTalk(record, conversationId);
+	return taughtAt && taughtRecently({ ...record, taughtAt }, at) ? Date.parse(taughtAt) + spacedClearMs : undefined;
+}
+
+function withoutOwnTalk(record: LabRecord, conversationId: string): LabRecord {
 	let taughtAt = record.taughtAt;
 	for (const entry of [...(record.talk ?? [])].reverse()) {
 		if (entry.at === taughtAt && entry.by.startsWith(`${conversationId}/`)) taughtAt = entry.before;
 	}
-	return taughtRecently({ ...record, taughtAt }, at);
+	return { ...record, taughtAt };
 }
 
 export function taughtRecently(record: LabRecord, at: string): boolean {

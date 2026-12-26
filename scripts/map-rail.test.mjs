@@ -142,7 +142,7 @@ test('a one-room map is named, not announced', () => {
 	}
 });
 
-/** A page room whose explain question was answered right, with help, on 1 December, and the news of that answer. */
+/** A page room whose explain question was answered right on 1 December, and the news of that answer. */
 const answeredAt = new Date(2026, 11, 1, 15);
 function answeredPageRoom() {
 	const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free' },
@@ -151,7 +151,7 @@ function answeredPageRoom() {
 	const map = mapView(pageMap(), [made.value], 'page-1');
 	return { map, news: mapNews(lone, map) };
 }
-const eventLine = 'Answered with help. Comes back tomorrow.';
+const eventLine = 'First answer saved. Comes back tomorrow.';
 
 test('a one-room map\'s news sits beside its name, and says what happened and when it comes back', (t) => {
 	t.mock.method(Date, 'now', () => answeredAt.getTime() + 60_000);
@@ -169,9 +169,9 @@ test('a page room\'s news makes no promise it cannot keep', (t) => {
 	const { map, news } = answeredPageRoom();
 	for (const nextCheckAt of [new Date(2026, 11, 1, 20).toISOString(), new Date(2026, 11, 3, 0, 5).toISOString(), undefined]) {
 		const doc = render({ map: { ...map, rooms: [{ ...map.rooms[0], nextCheckAt }] }, news });
-		assert.equal(doc.querySelector('.map-strip-text').textContent, `${pageGoal}with help`);
-		assert.equal(doc.querySelector('.map-rail').textContent, `${pageGoal}Last answer: with help`);
-		assert.ok(doc.querySelector('.map-strip').getAttribute('aria-label').endsWith(`${pageGoal}: Last answer: with help.`));
+		assert.equal(doc.querySelector('.map-strip-text').textContent, `${pageGoal}First answer saved`);
+		assert.equal(doc.querySelector('.map-rail').textContent, `${pageGoal}First answer saved`);
+		assert.ok(doc.querySelector('.map-strip').getAttribute('aria-label').endsWith(`${pageGoal}: First answer saved.`));
 	}
 });
 

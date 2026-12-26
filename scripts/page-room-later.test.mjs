@@ -127,13 +127,13 @@ describe('the later check of a room from the learner\'s page', () => {
 		assert.deepEqual(checks.map((check) => check.at), [0, 52, 26].map((hours) => at(hours).toISOString()), 'stored in the order of their visits');
 		assert.equal(await earned(at(53)), undefined, 'nothing earned after a miss');
 		const [room] = mapView(pageMap(), checks).rooms;
-		assert.deepEqual([room.marks, room.helped], [['helped', 'own', 'notYet'], false]);
+		assert.deepEqual([room.marks, room.helped], [['first', 'own', 'notYet'], false]);
 		assert.deepEqual([await ending(first), await ending(second)], [undefined, undefined]);
 		assert.deepEqual(lastAnswerOf(checks, first, home), { roomId: 'page-1', submissionId: '1' });
 		assert.equal(lastAnswerOf(checks, second, home), undefined, 'the miss came after it');
 		// Each answer keeps its own mark at its foot.
 		assert.deepEqual(checks.map((check) => footLine(pageMap(), checks, check.submissionId, at(53).getTime()).split('.')[0]),
-			['Last answer: with help', 'Last answer: not there yet', 'Last answer: on your own']);
+			['First answer saved', 'Last answer: not there yet', 'Last answer: on your own']);
 	});
 
 	it('a page room with no stored check lists no question, for its owner or for a guest who signed in', async () => {

@@ -4,6 +4,7 @@ import { tray } from './client/tray.ts';
 import { pageGoals } from './client/page-goals.ts';
 import { watchTrayOwner } from './client/tray-owner.ts';
 import { readOrCreateSession } from './session.ts';
+import { homeFirst } from './client/home-first.ts';
 import { askForLibrary, showHomeWithoutLibrary } from './client/discovery.ts';
 import { mountChatSurface, type TranscriptContent } from './chat-surface.tsx';
 import { forgetLegacyHistory } from './history.tsx';
@@ -41,6 +42,7 @@ import './buttons.css';
 // has answered: on a slow phone those were round trips in a row (slow-4G audit, 2026-12-14).
 const sessionAnswer = readOrCreateSession();
 const libraryAnswer = askForLibrary();
+const decideHome = homeFirst();
 
 async function startChat(
 	onStartOverDisabledChange: (disabled: boolean) => void,
@@ -51,6 +53,7 @@ async function startChat(
 		location.replace('/login.html');
 		return;
 	}
+	const maps = await decideHome(user);
 	tray.openFor(user.userId, user.aliases);
 	watchTrayOwner(user.userId);
 	offerTutorPick(user.tutorModels);
@@ -65,7 +68,7 @@ async function startChat(
 		onStartOverDisabledChange,
 		onTranscriptChange,
 	});
-	return { user, ...controls };
+	return { user, maps, ...controls };
 }
 
 unlockTutorPickFromUrl(location.search);

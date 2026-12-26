@@ -347,6 +347,8 @@ async function respond(route, { origin, session, definition, sent, failure, fail
 	if (url.pathname === appConfig.authProvidersPath) return json({ google: false, github: false });
 	// The page asks for the library as its script starts; this server keeps none, as one without it answers.
 	if (url.pathname === appConfig.libraryPath) return json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
+	// A load that restores a chat asks for the learner's maps beside the session, to see whether a check is due (PR 679). This learner has none.
+	if (url.pathname === appConfig.mapsPath) return json({ maps: [] });
 	if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) throw new Error(`Unexpected API request: ${url.pathname}`);
 	const posting = route.request().method() === 'POST';
 	if (posting) sent.push(route.request().postDataJSON());

@@ -21,6 +21,7 @@ import { curatedHomeId } from '../learning/placement-view.ts';
 import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type OpenGoal, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
+import type { MapsAsked } from './client/home-first.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { useStillWanted } from './still-wanted.ts';
 import { randomId } from './client/random-id.ts';
@@ -30,7 +31,9 @@ import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
 import wordmark from './brand-wordmark.png';
 
-type ChatSession = { user: SessionUser } & ReturnType<typeof mountChatSurface>;
+type ChatSession = { user: SessionUser;
+	/** The learner's maps, when the page read them before the chat opened (home-first.ts). */
+	maps?: MapsAsked } & ReturnType<typeof mountChatSurface>;
 type DialogPage = 'history' | 'start-over' | 'feedback' | 'map' | 'maps' | 'journal' | 'settings';
 /** The map is drawn beside the tutor after a turn ends, so look again a few times: soon, for a quick grade, then
  * later. Drafting took 29s on the hosted preview, and each judge call may run 60s. */
@@ -134,7 +137,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		// The desk and the cards land together, so the cards never jump down when the maps arrive. A slow or
 		// failed map list shows Home without the desk, never a longer wait. A guest minted just now has no maps.
 		const maps = session.user.fresh ? Promise.resolve<Awaited<ReturnType<typeof fetchHomeMaps>>>({ maps: [] })
-			: Promise.race([fetchHomeMaps(session.conversationId).catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), deskWithinMs))]);
+			: Promise.race([Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)).catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), deskWithinMs))]);
 		const asked = libraryAnswer ?? askForLibrary();
 		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
 			if (!active) return;

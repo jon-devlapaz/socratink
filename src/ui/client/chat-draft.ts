@@ -15,6 +15,20 @@ export function keepDraftsForSignIn(sheet?: SignInSheet) {
 	}
 }
 
+/** This load comes back from sign-in. Only looks: returnsToDrafts takes the mark. */
+export function returnsFromSignIn(): boolean {
+	try { return sessionStorage.getItem(signInReturnKey) !== null; } catch { return false; }
+}
+
+/** This tab keeps unsent words, card work or a send still on its way for the conversation. */
+export function hasStoredDraft(conversationId: string): boolean {
+	try {
+		return ['socratink-chat-draft', 'socratink-question-draft', 'socratink-chat-sending'].some((kind) => Boolean(sessionStorage.getItem(`${kind}:${conversationId}`)));
+	} catch {
+		return true;
+	}
+}
+
 let returnedToDrafts: boolean | undefined;
 let returnSheet: SignInSheet | undefined;
 // A reload, or the return from sign-in, is the same tab coming back. Read once per page.

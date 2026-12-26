@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { checkIsTomorrow, checkTimeWords, dueRooms, evidenceCounts, evidenceSentence, helpedToday, loneRoom, mapNameLimit, mapSummary, mapTitle, names, placementMarks, practiceLine, startRoom, stepWords, toClearLine, type MapView } from '../learning/skill-map-view.ts';
+import { checkIsTomorrow, checkTimeWords, dueRooms, evidenceCounts, evidenceSentence, firstRule, firstToday, loneRoom, mapNameLimit, mapSummary, mapTitle, names, placementMarks, practiceLine, startRoom, stepWords, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { placeRooms, routeDoor } from './skill-map-layout.ts';
@@ -509,8 +509,10 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
 	// "Answers with help do not count" is the rule under every list; the help line says it where it matters.
 	const clearLine = toClear && toClearLine(toClear);
-	// Day one in a page room: the help line says what comes next, as the rail does, so the list keeps the rule.
-	const dayOne = room.fromPage && room.helped && marks.length === 1 && !room.helpWasReading && checkIsTomorrow(room, Date.now());
+	// A page room's first answer never counts, whoever helped, so until one does the card says that rule. On day one its
+	// line says what comes next, as the rail does, and the rule moves to the list.
+	const firstStands = marks.includes('first') && !marks.includes('own') && !room.helped;
+	const dayOne = firstStands && marks.length === 1 && checkIsTomorrow(room, Date.now());
 	return (
 		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}
 			data-goal={room.goal || undefined}>
@@ -530,7 +532,8 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 							))}
 						</ul>
 					)}
-					{clearLine && (dayOne || clearLine !== 'Answers with help do not count.') && <p className="skill-map-quiet">{clearLine}</p>}
+					{dayOne ? <p className="skill-map-quiet">{firstRule}</p>
+						: clearLine && clearLine !== 'Answers with help do not count.' && <p className="skill-map-quiet">{clearLine}</p>}
 				</div>
 			)}
 			<div className="skill-map-lines">
@@ -539,8 +542,9 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 				{marks.includes('picked') && <p className="skill-map-quiet" id="skill-map-picked">A right pick counts only with a sound reason.</p>}
 				{room.helped && (
 					<p className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />
-						{dayOne ? helpedToday : room.helpWasReading ? 'After the reading. Answers with help do not count.' : 'You had help here. Answers with help do not count.'}</p>
+						{room.helpWasReading ? 'After the reading. Answers with help do not count.' : 'You had help here. Answers with help do not count.'}</p>
 				)}
+				{firstStands && <p className="skill-map-first">{dayOne ? firstToday : firstRule}</p>}
 				{room.nextCheckAt && !due && <p>Next check: <span id="skill-map-next-check">{checkTimeWords(room.nextCheckAt, Date.now())}, without help</span></p>}
 				{after && <p>Comes after {room.goal ? 'every other room' : roomNames(needs)}.</p>}
 			</div>

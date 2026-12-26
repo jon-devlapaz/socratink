@@ -917,6 +917,8 @@ function createServices(origin, session) {
 			}
 			// The page asks for the library as its script starts; this server keeps none, as one without it answers.
 			if (url.pathname === appConfig.libraryPath) return json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
+			// A load that restores a chat asks for the learner's maps beside the session, to see whether a check is due (PR 679). This learner has none.
+			if (url.pathname === appConfig.mapsPath) return json({ maps: [] });
 			if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) throw new Error(`Unexpected API request: ${url.pathname}`);
 			if (url.pathname.endsWith('/abort')) {
 				fixture.aborts += 1;

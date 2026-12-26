@@ -74,5 +74,5 @@ test('a new graded answer in this chat still replaces the ending\'s label', () =
 test('a page room\'s day-one label comes back on a reload', () => {
 	const [check] = checksFor(pageMap(), [{ roomId: 'page-1', aided: true }]);
 	const found = { ...rail.mapView(pageMap(), [check]), lastAnswer: rail.lastAnswerOf([check], 'chat', 'chat') };
-	assert.deepEqual(rail.railAfterRead(undefined, found, check.submissionId).news, { roomId: 'page-1', text: 'Last answer: with help', event: true });
+	assert.deepEqual(rail.railAfterRead(undefined, found, check.submissionId).news, { roomId: 'page-1', text: 'First answer saved', event: true });
 });

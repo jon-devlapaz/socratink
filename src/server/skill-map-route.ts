@@ -5,7 +5,7 @@ import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
 import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
 import { doorOpen, labRoom } from '../learning/room-lab.ts';
-import { lastAnswerOf, mapNameLimit, mapView } from '../learning/skill-map-view.ts';
+import { lastAnswerOf, mapNameLimit, mapView, readyToCheck } from '../learning/skill-map-view.ts';
 import { pageRoomOf } from '../learning/skill-map.ts';
 import { openFixedQuestion } from '../learning/step.ts';
 import type { AuthDb } from './auth-db.ts';
@@ -14,6 +14,7 @@ import type { Engine } from './durable/contract.ts';
 import { openGoalSoon, type OpenGoalSource } from './open-goal.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
+import { roomHelpUntil } from './skill-map-judge.ts';
 import { isCardHome } from './one-card-route.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import type { RateLimiter } from './rate-limit.ts';
@@ -23,7 +24,9 @@ import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './s
  * slice A). The owner comes from the session only, as in History. 404 while skill maps are off.
  * With `goals`, `?open=<the conversation on screen>` also names the goal left before its map (open-goal.ts). */
 export function mountMapListRoute(app: Hono, options: { secret: string; rateLimiter: RateLimiter; authDb: AuthDb;
-	store: SkillMapStore | undefined; goals?: OpenGoalSource }) {
+	store: SkillMapStore | undefined; goals?: OpenGoalSource;
+	/** The room help the grades read, so Home can say before a check that it will count as with help. */
+	roomLab?: RoomLabStore }) {
 	app.get(appConfig.mapsPath, async (c) => {
 		const { store } = options;
 		if (!store) return c.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
@@ -35,7 +38,13 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		const onScreen = c.req.query('open');
 		const [maps, open] = await Promise.all([store.listMaps(owners),
 			options.goals && onScreen && conversationBelongsToUser(onScreen, session.userId, aliases) ? openGoalSoon(options.goals, store, owners, onScreen) : undefined]);
-		return c.json({ maps: maps.filter((map) => !isCardHome(map.id)), ...(open && { open }) });
+		const listed = maps.filter((map) => !isCardHome(map.id));
+		// Home's card stands for the check that has waited longest: only that one says whether it will count.
+		const first = readyToCheck(listed)[0];
+		const helpedUntil = first && options.roomLab && await roomHelpUntil({ roomLab: options.roomLab, learnerIds: owners, map: await store.latestMap(first.mapId, owners), home: first.mapId, roomId: first.id });
+		const due = helpedUntil && listed.find((map) => map.id === first.mapId)?.due.find((room) => room.id === first.id);
+		if (due) due.helpedUntil = helpedUntil;
+		return c.json({ maps: listed, ...(open && { open }) });
 	});
 	/** `PATCH /api/maps/:id`: rename (`title`, '' for the map's own title) or archive (`archived`) one of the
 	 * learner's maps. Archiving hides a map from the main list and deletes nothing. */
