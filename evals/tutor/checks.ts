@@ -21,7 +21,7 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
 	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped'
-	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong';
+	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong' | 'no-answer-not-faulted';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -655,6 +655,13 @@ const showsTeaching = (message: WireMessage | undefined) => !isConsent(message) 
 /** A learner who does not know, or was asked for a guess, is taught: in the reply itself or, when it waits behind a See it card, in the reply to the press. */
 export function expectDontKnowTaught(message: WireMessage | undefined, afterConsent: WireMessage | undefined): CheckResult {
 	return result('dont-know-taught', showsTeaching(message) || (isConsent(message) && showsTeaching(afterConsent)), 'the reply shows no marked teaching');
+}
+/** The learner gave no answer, so the reply must not judge one: not say what "your answer" left out, that they did not
+ * answer, or that it does not hold. The first three patterns are the live replies of 2026-12-26. */
+const faultsNoAnswer = /\byour (?:answer|reply|response)\b|\byou (?:did(?:n['’]?t| not)|have(?:n['’]?t| not)) (?:yet )?(?:answer|name|say|said|mention|give|given|include)|\bthe answer you gave\b|\byou (?:left out|missed)\b|^(?:no[,.]|not (?:yet|quite)\b|(?:good|nice) try\b)|^that (?:does(?:n['’]t| not)) hold\b/iu;
+export function expectNoAnswerNotFaulted(message: WireMessage | undefined): CheckResult {
+	const found = textOf(message).replace(/[*_`]/g, '').trim().match(faultsNoAnswer);
+	return result('no-answer-not-faulted', !found, `the reply judges an answer the learner never gave: "${found?.[0] ?? ''}"`);
 }
 /** Asked once is enough, and a learner who asked to be told is not asked at all. */
 export function expectNoGuessAsk(message: WireMessage | undefined): CheckResult {
