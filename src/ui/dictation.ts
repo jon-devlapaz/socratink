@@ -43,6 +43,7 @@ type DictationSession = {
 	recognition: RecognitionLike;
 	listeners: Array<readonly [string, RecognitionListener]>;
 	before: string;
+	selected: string;
 	after: string;
 	committed: string[];
 	finalized: Set<number>;
@@ -61,9 +62,11 @@ export type DictationController = Readonly<{
 }>;
 
 const stopFallbackMs = 2_000;
+const reviewCompletion: DictationCompletion = { kind: 'review', announcement: 'Dictation stopped.' };
 const closingPunctuation = /^[,.;:!?%)\]}]/;
 const openingPunctuation = /[(\[{“‘]$/;
-const sendCommand = /(?:^|\s)send[\s,]+message[\s,.;:!?]*$/iu;
+// A repeated command is one command, so no copy of it is left behind as the learner's words.
+const sendCommand = /(?:(?:^|\s)send[\s,]+message[\s,.;:!?]*)+$/iu;
 
 export function stripVoiceSendCommand(text: string): string | undefined {
 	const match = sendCommand.exec(text);
@@ -91,23 +94,27 @@ function joinParts(parts: readonly string[]): string {
 	return joined;
 }
 
-function composeValue(before: string, dictated: string, after: string) {
+function composeValue(before: string, selected: string, dictated: string, after: string) {
+	// Only spoken words replace a selection. Silence, withdrawn words and a bare command leave it as it was.
+	if (dictated === '' || (selected !== '' && stripVoiceSendCommand(dictated) === '')) {
+		return {
+			value: `${before}${selected}${after}`,
+			selectionStart: before.length,
+			selectionEnd: before.length + selected.length,
+		};
+	}
 	const leftSpace = before !== ''
-		&& dictated !== ''
 		&& !/\s$/.test(before)
 		&& !closingPunctuation.test(dictated)
 		&& !openingPunctuation.test(before);
-	const rightSpace = dictated !== ''
-		&& after !== ''
+	const rightSpace = after !== ''
 		&& !/\s$/.test(dictated)
 		&& !/^\s/.test(after)
 		&& !closingPunctuation.test(after)
 		&& !openingPunctuation.test(dictated);
 	const region = `${leftSpace ? ' ' : ''}${dictated}${rightSpace ? ' ' : ''}`;
-	return {
-		value: `${before}${region}${after}`,
-		selection: before.length + region.length - (rightSpace ? 1 : 0),
-	};
+	const caret = before.length + region.length - (rightSpace ? 1 : 0);
+	return { value: `${before}${region}${after}`, selectionStart: caret, selectionEnd: caret };
 }
 
 export function mountDictation(options: Readonly<{
@@ -192,15 +199,18 @@ export function mountDictation(options: Readonly<{
 		return !destroyed && session === active;
 	}
 
-	function renderTranscript(active: DictationSession) {
+	function heardSoFar(active: DictationSession) {
 		const interim = [...active.interim.entries()]
 			.sort(([left], [right]) => left - right)
 			.map(([, text]) => text);
-		const dictated = joinParts([...active.committed, ...interim]);
-		const composed = composeValue(active.before, dictated, active.after);
+		return joinParts([...active.committed, ...interim]);
+	}
+
+	function renderTranscript(active: DictationSession, dictated: string) {
+		const composed = composeValue(active.before, active.selected, dictated, active.after);
 		programmaticInput = true;
 		input.value = composed.value;
-		input.setSelectionRange(composed.selection, composed.selection);
+		input.setSelectionRange(composed.selectionStart, composed.selectionEnd);
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		programmaticInput = false;
 	}
@@ -247,11 +257,12 @@ export function mountDictation(options: Readonly<{
 			recognition: new Recognition(),
 			listeners: [],
 			before: input.value.slice(0, input.selectionStart),
+			selected: input.value.slice(input.selectionStart, input.selectionEnd),
 			after: input.value.slice(input.selectionEnd),
 			committed: [],
 			finalized: new Set(),
 			interim: new Map(),
-			completion: { kind: 'review', announcement: 'Dictation stopped.' },
+			completion: reviewCompletion,
 			startedAt: 0,
 		};
 		session = active;
@@ -282,24 +293,22 @@ export function mountDictation(options: Readonly<{
 						active.finalized.add(index);
 						active.committed.push(transcript);
 					}
+				} else if (transcript.trim() === '') {
+					active.interim.delete(index);
 				} else {
 					active.interim.set(index, transcript);
 				}
 			}
-			if (active.interim.size === 0) {
-				const dictated = joinParts(active.committed);
-				const withoutCommand = stripVoiceSendCommand(dictated);
-				if (withoutCommand !== undefined) {
-					active.committed = withoutCommand ? [withoutCommand] : [];
-					renderTranscript(active);
-					active.completion = input.value.trim() === ''
-						? { kind: 'review', announcement: 'Nothing to send.' }
-						: { kind: 'send', announcement: 'Sending dictated message.' };
-					stop(active, active.completion.kind === 'send' ? 'Sending message.' : '');
-					return;
-				}
-			}
-			renderTranscript(active);
+			// More words can arrive until recognition ends, so every result decides again whether the command came last.
+			const dictated = heardSoFar(active);
+			const withoutCommand = active.interim.size === 0 ? stripVoiceSendCommand(dictated) : undefined;
+			renderTranscript(active, withoutCommand ?? dictated);
+			if (withoutCommand === undefined) active.completion = reviewCompletion;
+			else active.completion = input.value.trim() === ''
+				? { kind: 'review', announcement: 'Nothing to send.' }
+				: { kind: 'send', announcement: 'Sending dictated message.' };
+			if (state === 'stopping') paint('stopping');
+			else if (withoutCommand !== undefined) stop(active, active.completion.kind === 'send' ? 'Sending message.' : '');
 		});
 		addRecognitionListener(active, 'error', (rawEvent) => {
 			if (!isActive(active)) return;
