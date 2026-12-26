@@ -17,8 +17,9 @@ import type { DisplayedToolCall } from './tool-state.ts';
 
 /** The room the learner is in, and when its own check from memory opens: a room's ending says it under the map key
  * (onboarding, 2026-12-18). `guest` adds a quiet way to keep the map, which lives only in this browser session.
- * `own`: the conversation has no room mark, and this is the one room of the map it drew (endingCheck). */
-export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string; own?: true } | undefined>(undefined);
+ * `own`: the conversation has no room mark, and this is the one room of the map it drew (endingCheck). `earned`: what this
+ * chat's pass earned, said above the time. */
+export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string; own?: true; earned?: string } | undefined>(undefined);
 
 /** This conversation's map is one room from the learner's own page (loneRoom). Its ending shows "Open your map" without a
  * scroll on a phone: the key comes before the guest line, and `data-ending` tells the scroll to land on it.
@@ -159,6 +160,7 @@ export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps
 	const guestLine = checkAt?.guest && <p className="turn-room-guest">
 		<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> You may lose it when this browser session ends.</p>;
 	return <>
+		{!practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
 		{!pageRoom && guestLine}
 		{typeof openMap === 'function' && <p className="turn-map-link">

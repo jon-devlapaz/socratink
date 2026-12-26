@@ -219,7 +219,8 @@ export type ClearStep = 'own' | 'recall' | 'laterDay' | 'defend' | 'teach';
 
 /** What is left before a room clears, from the same rules that clear it, so the learner sees how far along
  * they are without a 0 to 5 score. `answersLeft`: with every step met, each right answer on their own raises
- * the room one step, so this many clear it. `waitsOnDoors`: the room has its answers and clears once the rooms
+ * the room one step, so this many clear it. In a page room it comes with the first counted answer from memory: each later
+ * check is a day after the last, so the later-day rule is met on the way. `waitsOnDoors`: the room has its answers and clears once the rooms
  * before it clear. The goal room clears on the final check instead: one right answer per room. */
 export type ToClear =
 	| { steps: { step: ClearStep; done: boolean }[]; answersLeft?: number; waitsOnDoors?: true }
@@ -399,11 +400,11 @@ function roomState(room: Room, progress: Progress, cleared: boolean, open: boole
 		...(progress.lastChecked ? { lastChecked: progress.lastChecked } : {}),
 		...(progress.misconception ? { openMisconception: progress.misconception } : {}),
 		confidentError: progress.confidentError,
-		...(cleared ? {} : { toClear: toClearOf(room.goal === true, progress, map) }) };
+		...(cleared ? {} : { toClear: toClearOf(room, progress, map) }) };
 }
 
 /** The gates of `supportedByCorrect`, one step each, on the answers that count since the last miss. */
-function toClearOf(goal: boolean, room: Progress, map: SkillMap): ToClear {
+function toClearOf({ id, goal }: Room, room: Progress, map: SkillMap): ToClear {
 	if (goal) return { finals: { right: map.rooms.filter((other) => room.finals.get(other.id) === true).length, of: map.rooms.length } };
 	const has = (kind: Check['kind']) => room.counted.some((check) => check.kind === kind);
 	const steps: { step: ClearStep; done: boolean }[] = [
@@ -412,7 +413,10 @@ function toClearOf(goal: boolean, room: Progress, map: SkillMap): ToClear {
 		{ step: 'laterDay', done: room.counted.length >= 2 && spaced(room.counted) },
 		...(map.targetLevel === 5 ? [{ step: 'defend' as const, done: has('defend') }, { step: 'teach' as const, done: has('teach_back') }] : []),
 	];
-	if (!steps.every((each) => each.done)) return { steps };
+	if (!steps.every((each) => each.done)) {
+		const counts = pageRoomOf(map, id) && steps[0]!.done && steps[1]!.done;
+		return counts ? { steps, answersLeft: Math.max(map.targetLevel - room.level, 2 - room.counted.length) } : { steps };
+	}
 	return room.level < map.targetLevel ? { steps, answersLeft: map.targetLevel - room.level } : { steps, waitsOnDoors: true };
 }
 

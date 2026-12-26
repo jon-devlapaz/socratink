@@ -92,7 +92,7 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 								{latest.next ? latest.next.question ?? checkQuestion(latest.next.canDo)
 									: latest.nextCheckAt ? nextCheckWords(latest.nextCheckAt, now) : 'Every room on this map is cleared.'}
 							</p>
-							{checkAt && <p className="home-desk-check">Check from memory {checkTimeWords(checkAt, now)}.</p>}
+							{checkAt && <p className="home-desk-check">{latest.next?.earned && `${latest.next.earned} `}Check from memory {checkTimeWords(checkAt, now)}.</p>}
 						</div>
 						<MapCover shape={latest.shape} className="home-desk-cover" />
 						<div className="home-desk-action">

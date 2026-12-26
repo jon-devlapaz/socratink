@@ -97,7 +97,9 @@ type StartRoom = { id: string; title: string; canDo: string;
 	checkAt?: string;
 	/** The one written question of a room from the learner's own page (`next` only), set by the server once the learner
 	 * has a stored check there; Home shows it, as practice and the later check ask it. */
-	question?: string };
+	question?: string;
+	/** What an unaided pass in a page room earned (`next` only), while its next check is still to come (earnedLine). */
+	earned?: string };
 
 /** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question.
  * `question` is the written question a curated room's check will open on (due-check.ts), set by the server; Home shows it instead. */
@@ -118,12 +120,14 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 	// A room the learner chose, or placement sent them to, can be one whose doors are not open yet: it is still theirs.
 	const workable = view.rooms.filter((room) => room.state === 'open' && room.title && room.canDo);
 	const next = view.rooms.find((room) => room.here && room.state !== 'cleared' && room.title && room.canDo) ?? workable[0];
+	const checkAt = next?.nextCheckAt && Date.parse(next.nextCheckAt) > now ? next.nextCheckAt : undefined;
+	const earned = next && checkAt && earnedLine(next);
 	const toCome = view.rooms.map((room) => room.nextCheckAt).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0];
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },
 		...(first && { start: { id: first.id, title: first.title!, canDo: first.canDo! } }),
 		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo!, ...(next.here && { here: true as const }),
-			...(next.nextCheckAt && Date.parse(next.nextCheckAt) > now && { checkAt: next.nextCheckAt }) } }), ...(toCome && { nextCheckAt: toCome }) };
+			...(checkAt && { checkAt }), ...(earned && { earned }) } }), ...(toCome && { nextCheckAt: toCome }) };
 }
 
 /** A learner's name for a map: long enough for a course name, short enough for one line on a phone. */
@@ -204,6 +208,16 @@ export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your o
 /** A step's words. A page room's first answer is written from memory and never counts, so its step says when it can be met. */
 export const stepWords = (step: ClearStep, fromPage?: true): string => fromPage && step === 'recall' ? 'From memory at a later check, no hint' : clearStepWords[step];
 
+/** What an unaided pass in a page room earned and how many more clear the room (toClearOf), for its ending and Home.
+ * Nothing unless the latest answer was the learner's own with no help standing, or while the number is not sure. */
+function earnedLine(room: RoomView): string | undefined {
+	if (!room.fromPage || room.helped || room.marks?.at(-1) !== 'own') return undefined;
+	if (room.state === 'cleared') return 'Right on your own. This room is cleared.';
+	const left = room.toClear && 'steps' in room.toClear ? room.toClear.answersLeft : undefined;
+	if (!left) return undefined;
+	return `Right on your own. ${left === 1 ? '1 more check like this clears' : `${left} more checks like this clear`} this room.`;
+}
+
 /** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.
  * A restore after a miss can take fewer answers, so more than one reads "up to". */
 export function toClearLine(toClear: ToClear): string {
@@ -253,10 +267,12 @@ export function loneRoom(view: MapView): MapView['rooms'][number] | undefined {
 }
 
 /** The room the learner is in and when its own check opens, for the line under a room's ending. `own`: the map is this
- * conversation's one-room map, so the line needs no room mark on the conversation. */
-export function endingCheck(view: MapView | undefined, conversationId: string): { title: string; at: string; lastTried?: string; own?: true } | undefined {
+ * conversation's one-room map, so the line needs no room mark on the conversation. `graded`: the answer that ended this chat
+ * has its grade (RailMap), so what this chat's latest answer earned can show, while it is the room's latest. */
+export function endingCheck(view: MapView | undefined, conversationId: string, graded = false): { title: string; at: string; lastTried?: string; own?: true; earned?: string } | undefined {
 	const room = view?.rooms.find((each) => each.here && each.title && each.nextCheckAt);
-	return view && room && { title: room.title!, at: room.nextCheckAt!, ...(room.lastTried && { lastTried: room.lastTried }),
+	const earned = graded && room && view?.lastAnswer?.roomId === room.id ? earnedLine(room) : undefined;
+	return view && room && { title: room.title!, at: room.nextCheckAt!, ...(room.lastTried && { lastTried: room.lastTried }), ...(earned && { earned }),
 		...(view.id === conversationId && loneRoom(view) && { own: true as const }) };
 }
 
