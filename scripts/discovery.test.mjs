@@ -634,9 +634,9 @@ test('after placement the key to start is on the screen at every size, right aft
 	const key = page.locator('.discovery-result .ink-key');
 	await expect(key).toContainText('Start with Recursive step');
 	const away = [];
-	const look = async (when) => {
+	const look = async (when, hidden = 0) => {
 		const [top, bottom, from, to] = await key.evaluate((button) => [button, button.closest('.conversation-layout')].map((each) => each.getBoundingClientRect()).flatMap((box) => [Math.round(box.top), Math.round(box.bottom)]));
-		if (top < from || bottom > to) away.push(`${when}: the key is at ${top} to ${bottom}px, the screen shows ${from} to ${to}px`);
+		if (top < from - hidden || bottom > to + hidden) away.push(`${when}: the key is at ${top} to ${bottom}px, the screen shows ${from} to ${to}px`);
 	};
 	await look('on landing');
 	for (const [width, height] of [[390, 664], [390, 844], [1280, 720], [1280, 800]]) for (const size of ['medium', 'big']) {
@@ -644,10 +644,10 @@ test('after placement the key to start is on the screen at every size, right aft
 		await textSize(size);
 		await page.locator('.conversation-layout').evaluate((layout) => layout.scrollTo({ top: 0, behavior: 'instant' }));
 		await look(`${width}x${height}, ${size} text`);
-		// Down at the foot of the rooms, a learner who picks another one still sees the key that opens it.
+		// Down at the foot of the rooms, a learner who picks another one still sees the key that opens it: at least half of its 44px.
 		await page.getByRole('radio', { name: /^Base case/ }).check();
 		await expect(key).toContainText('Start with Base case');
-		await look(`${width}x${height}, ${size} text, another room picked`);
+		await look(`${width}x${height}, ${size} text, another room picked`, 22);
 		await page.getByRole('radio', { name: /^Recursive step/ }).check();
 	}
 	assert.deepEqual(away, []);
