@@ -261,6 +261,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		seedNextRoom(next, listing, listing.next, started.opening);
 		return session.switchConversation(next);
 	};
+	/** Home desk's way back to a page goal left unfinished. Words in Home's composer wait for the next Home, as `begin` leaves them. */
+	const backToGoal = (id: string) => {
+		if (!session) return false;
+		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
+		return session.switchConversation(id);
+	};
 	const openListedMap = (id: string) => {
 		setListedMap({ id });
 		openDialog('map');
@@ -399,7 +405,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
 							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0 && !openGoal}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
-							desk={deskMaps.length > 0 || openGoal ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} open={openGoal} onOpenGoal={session.switchConversation} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
+							desk={deskMaps.length > 0 || openGoal ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} open={openGoal} onOpenGoal={backToGoal} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
 					</PageRoom.Provider>
 					</RoomCheck.Provider>
