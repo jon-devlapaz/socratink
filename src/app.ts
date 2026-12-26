@@ -38,8 +38,9 @@ const roomLab = createRoomLabStore(target);
 const revisions = createRevisionStore(target);
 const standIn = process.env.VERCEL_ENV !== 'production';
 // One-room maps from a goal on the learner's own page (page-room.ts), and Home's way back to a goal left before its map.
-// Off: one switch for both, so neither is on without the other.
-const pageRooms: boolean = false;
+// One switch for both, so neither is on without the other. On since 2026-12-26 (Jon: "Yes, switch it on"); set it to
+// false to turn both off again.
+const pageRooms: boolean = true;
 // The room help the grades read. The map list and a check's opening read the same, so they never say what a grade will not do.
 const roomHelp = standIn ? undefined : roomLab;
 const engine = await openEngine({ target, roomLab: roomHelp, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace });
