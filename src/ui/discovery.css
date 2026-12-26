@@ -415,7 +415,8 @@ li:first-child > .discovery-divider {
 }
 
 .discovery-use input:focus-visible {
-	border-color: var(--edge);
+	outline: var(--line-focus) solid var(--ink);
+	outline-offset: -1px;
 }
 
 /* A long course title stays a caption: two lines at most. */
