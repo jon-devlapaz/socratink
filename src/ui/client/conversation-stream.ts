@@ -34,11 +34,12 @@ export function createStreamClient(options: { url: string; headers?: Headers }) 
 		abort({ submissionId, signal }: { submissionId: string; signal?: AbortSignal }) {
 			return guestPost<{ aborted: boolean }>(`${url}/abort`, { submissionId }, signal);
 		},
-		/** `onGuestTurns` hears how many turns a guest has used, also when the conversation cannot be read (#393). */
-		async history({ signal, onGuestTurns }: { signal?: AbortSignal; onGuestTurns?: (used: number) => void } = {}): Promise<WireSnapshot> {
+		/** `onGuestTurns` hears how many turns a guest has used, also when the conversation cannot be read (#393). A read
+		 * with no count is not a guest's, as after sign-in in another tab, so it hears undefined. */
+		async history({ signal, onGuestTurns }: { signal?: AbortSignal; onGuestTurns?: (used: number | undefined) => void } = {}): Promise<WireSnapshot> {
 			const response = await fetch(url, { signal, cache: 'no-store', headers: headers() });
 			const guestTurns = guestTurnsOf(response);
-			if (guestTurns !== undefined) onGuestTurns?.(guestTurns);
+			if (guestTurns !== undefined || response.ok) onGuestTurns?.(guestTurns);
 			if (!response.ok) throw await apiError(response);
 			return response.json() as Promise<WireSnapshot>;
 		},

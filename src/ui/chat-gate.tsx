@@ -3,10 +3,11 @@ import { Card } from '@/components/ui/card';
 import type { AuthProviders } from './session.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
 
-type GateReason = 'typed' | 'answer-not-sent' | 'card-still-open';
+export type GateReason = 'typed' | 'reply-failed' | 'answer-not-sent' | 'card-still-open';
 
 const gateMessage: Record<GateReason, string> = {
 	typed: 'You’ve used your guest turns. Sign in to keep learning and to see your History on any device.',
+	'reply-failed': 'Socratink could not reply, and you’ve used your guest turns. Sign in to try it again and to see your History on any device.',
 	'answer-not-sent': 'You’ve used your guest turns, so your last answer wasn’t sent. Sign in to try it again and to see your History on any device.',
 	'card-still-open': 'That wasn’t sent, but you can still answer this question. Sign in to keep learning and to see your History on any device.',
 };

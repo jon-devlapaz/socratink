@@ -1,7 +1,7 @@
 import { ChatApiError, type WireReply } from '../config/chat-wire.ts';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { AuthGateCard } from './chat-gate.tsx';
+import { AuthGateCard, type GateReason } from './chat-gate.tsx';
 import './chat-gate.css';
 import { loadAuthProviders, type AuthProviders } from './session.ts';
 import {
@@ -9,6 +9,7 @@ import {
 	conversationSwitchGuidance,
 	chatRequestControls,
 	guestTurnsNotice,
+	guestRetryRefused,
 	guestTurnsSpent,
 	isGuestCardOnlyError,
 	isGuestTurnLimitError,
@@ -133,6 +134,8 @@ export function mountChatSurface(options: Readonly<{
 	/** Set by appendAssistantReply for the one paint that shows the reply that just landed (transcript.css deal). */
 	let dealReply = false;
 	const roomWaitMs = 1500;
+	/** How long a guest with no turns left waits for the sign-in ways before the conversation shows without them. */
+	const gateWaitMs = 1000;
 	/** Set while the opening is being read, so a first message waits for the question it will be checked against. */
 	let openingLoad: Promise<void> | undefined;
 	let openingRefused = false;
@@ -229,10 +232,9 @@ export function mountChatSurface(options: Readonly<{
 		if (requestState.kind === 'waiting') transcript.grow(renderTranscript);
 	}
 
-	let cachedProviders: AuthProviders | undefined;
-	async function gateProviders(): Promise<AuthProviders> {
-		cachedProviders ??= await loadAuthProviders();
-		return cachedProviders;
+	let providersAnswer: Promise<AuthProviders> | undefined;
+	function gateProviders(): Promise<AuthProviders> {
+		return providersAnswer ??= loadAuthProviders();
 	}
 
 	let guestNoticeWords = '';
@@ -247,9 +249,15 @@ export function mountChatSurface(options: Readonly<{
 		guestNotice.replaceChildren(...(words ? [`${words} `, link, ' to keep learning.'] : []));
 	}
 
-	async function guestGate(): Promise<ReactNode> {
-		const providers = await gateProviders();
-		return providers.google || providers.github ? <AuthGateCard providers={providers} /> : null;
+	async function guestGate(reason: GateReason): Promise<ReactNode> {
+		const answer = gateProviders();
+		const providers = await Promise.race([answer, new Promise<undefined>((resolve) => window.setTimeout(resolve, gateWaitMs))]);
+		// A slow answer never holds the conversation back: it shows now, and the card joins it when the answer comes.
+		if (!providers) {
+			void answer.then(() => paint('hold'));
+			return null;
+		}
+		return providers.google || providers.github ? <AuthGateCard providers={providers} reason={reason} /> : null;
 	}
 
 	async function requestStateElement(
@@ -262,7 +270,7 @@ export function mountChatSurface(options: Readonly<{
 				return <AuthGateCard providers={providers} reason={reason} />;
 			}
 		}
-		return <RequestStateTurn state={state} onAction={async () => {
+		return <RequestStateTurn state={state} onAction={guestRetryRefused(requests.guestTurnsUsed, state) ? undefined : async () => {
 			if (state.kind === 'recovery') {
 				await reconnect();
 			} else {
@@ -307,11 +315,13 @@ export function mountChatSurface(options: Readonly<{
 				activeTurn.classList.remove('is-exiting');
 			}
 			const spent = guestTurnsSpent(requests.guestTurnsUsed, requestState) && !current.at(-1)?.questionnaire;
-			const nextStatus = requestState.kind === 'recovery' || requestState.kind === 'terminal'
-				? await requestStateElement(requestState) : spent ? await guestGate() : null;
+			const state = requestState;
+			const gate = spent && (state.kind !== 'terminal' || guestRetryRefused(requests.guestTurnsUsed, state))
+				? await guestGate(state.kind === 'terminal' && state.outcome === 'failed' ? 'reply-failed' : 'typed') : null;
+			const nextStatus = gate ?? (state.kind === 'recovery' || state.kind === 'terminal' ? await requestStateElement(state) : null);
 			if (version !== paintVersion) return;
 			status = nextStatus;
-			showGuestNotice(spent && nextStatus ? '' : guestTurnsNotice(requests.guestTurnsUsed, requestState));
+			showGuestNotice(gate ? '' : guestTurnsNotice(requests.guestTurnsUsed, requestState));
 			questionActive = Boolean(current.at(-1)?.questionnaire) && !cardLocked(requestState);
 			const draftIds = questionsWithDrafts(turns);
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;

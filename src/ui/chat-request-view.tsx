@@ -46,20 +46,21 @@ const outcomeLabel = {
 	failed: 'Socratink could not reply',
 } satisfies Record<Extract<ActionState, { kind: 'terminal' }>['outcome'], string>;
 
-export function RequestStateTurn({ state, onAction }: { state: ActionState; onAction: () => Promise<void> }) {
+/** With no `onAction`, as when the server would refuse it, the turn says what happened and offers no key. */
+export function RequestStateTurn({ state, onAction }: { state: ActionState; onAction?: () => Promise<void> }) {
 	const [attempt, setAttempt] = useState<ActionState>();
 	const outcome = state.kind === 'terminal' ? state.outcome : 'recovery';
 	return (
 		<div className={`turn request-state ${outcome}`} role="status" aria-live="polite">
 			<span className="turn-label">{state.kind === 'terminal' ? outcomeLabel[state.outcome] : state.restored ? 'Reply on its way' : 'Connection lost'}</span>
 			<p>{state.detail}</p>
-			<div className="request-actions">
+			{onAction && <div className="request-actions">
 				<Button type="button" variant="outline" className="request-action" disabled={attempt === state}
 					// A press that came to nothing, as when the words changed while it waited, leaves the key ready for the next.
 					onClick={() => { setAttempt(state); void onAction().finally(() => setAttempt((latest) => latest === state ? undefined : latest)); }}>
 					{state.kind === 'terminal' ? 'Send again' : 'Reconnect'}
 				</Button>
-			</div>
+			</div>}
 		</div>
 	);
 }

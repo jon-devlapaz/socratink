@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ChatApiError, ChatTurnError } from '../src/config/chat-wire.ts';
 import { learnerMessageLengthError } from '../src/config/chat-message.ts';
-import { guestTurnLimit, guestTurnsHeader } from '../src/config/guest-turns.ts';
-import { ChatRequestCoordinator, chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, guestTurnsSpent, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
+import { guestCardGrace, guestTurnLimit, guestTurnsHeader } from '../src/config/guest-turns.ts';
+import { ChatRequestCoordinator, chatRequestControls, chatTurnErrorMessage, guestRetryRefused, guestTurnsNotice, guestTurnsSpent, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
 import { createStreamClient } from '../src/ui/client/conversation-stream.ts';
 
 describe('learnerMessageLengthError', () => {
@@ -54,8 +54,9 @@ describe('history tells the used guest turns', () => {
 	for (const [name, status, header, expected] of [
 		['a saved conversation', 200, '20', [20]],
 		['a new conversation the server does not hold', 404, '20', [20]],
-		['a registered learner', 200, undefined, []],
-		['a header that is no count', 200, 'many', []],
+		['a registered learner, also one who signed in while this page was open', 200, undefined, [undefined]],
+		['a header that is no count', 200, 'many', [undefined]],
+		['a read that failed tells nothing', 500, undefined, []],
 	]) {
 		it(name, async (t) => {
 			t.mock.method(globalThis, 'fetch', async () => Response.json(status === 200 ? snapshot : { error: { type: 'not_found' } },
@@ -79,8 +80,28 @@ describe('guestTurnsSpent', () => {
 		['every turn used, reply just completed', guestTurnLimit, { kind: 'completed', text: 'Hello', reply: { text: 'Hi', data: {}, submissionId: 's1' } }, true],
 		['the last reply is still coming', guestTurnLimit, { kind: 'waiting', text: 'Hello' }, false],
 		['the refused send already shows its own prompt', guestTurnLimit, { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit.' }, false],
+		['the last reply failed', guestTurnLimit, { kind: 'terminal', text: 'Hello', outcome: 'failed', detail: 'Failed.' }, true],
+		['the last reply stopped, its turn not given back', guestTurnLimit, { kind: 'terminal', text: 'Hello', outcome: 'aborted', detail: 'Stopped.' }, true],
+		['the last reply stopped, its turn given back', guestTurnLimit - 1, { kind: 'terminal', text: 'Hello', outcome: 'aborted', detail: 'Stopped.' }, false],
 	]) {
 		it(name, () => assert.equal(guestTurnsSpent(used, state), expected));
+	}
+});
+
+// Send again stood beside "You've used your guest turns", and the server refused it (#393).
+describe('guestRetryRefused', () => {
+	const failed = (text) => ({ kind: 'terminal', text, outcome: 'failed', detail: 'Failed.' });
+	const cardAnswer = 'Questionnaire answers:\n- Which step?: Check';
+	for (const [name, used, state, expected] of [
+		['not a guest', undefined, failed('Hello'), false],
+		['a turn left', guestTurnLimit - 1, failed('Hello'), false],
+		['typed words, every turn used', guestTurnLimit, failed('Hello'), true],
+		['a card answer the server still admits', guestTurnLimit + guestCardGrace - 1, failed(cardAnswer), false],
+		['a card answer past the grace', guestTurnLimit + guestCardGrace, failed(cardAnswer), true],
+		['a send that never arrived', guestTurnLimit, { ...failed('Hello'), outcome: 'not-admitted' }, false],
+		['nothing to send again', guestTurnLimit, { kind: 'idle' }, false],
+	]) {
+		it(name, () => assert.equal(guestRetryRefused(used, state), expected));
 	}
 });
 

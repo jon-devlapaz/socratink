@@ -19,7 +19,7 @@ export const recursion = curatedFor('recursion');
  * `goals`: what the server answers when a page is added; those requests are in `asked`, not in `posts`.
  * `open`: an unfinished page goal the map list names, `{ id, goal, at }`; its chat holds the goal and one reply. `maps`: the learner's maps.
  * `chats`: what the server holds for a conversation, by id: `{ history, opening, map }`, each a whole answer.
- * `guestTurns`: how many turns the guest has used, as the server tells it on each read of a conversation; sign-in is then set up.
+ * `guestTurns`: how many turns the guest has used, as the server tells it on each read of a conversation and each send; sign-in is then set up.
  * `asked` lists the requests in the order they left. */
 export async function openApp(t, { motion = false, library = true, remembered = false, session = true, open, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
 	late = {}, fresh = false, guest = fresh, guestTurns, mapsFail = false, maps, chats = {}, invite, path = '/', scriptFails = false, goals = () => ({ json: { goals: [] } }), grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
@@ -74,7 +74,7 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 				return route.fulfill({ json: { linked: true } });
 			}
 			messages.push({ role: 'user', display: 'visible', submissionId: 'first', parts: [{ type: 'text', text: body.body }] });
-			return route.fulfill({ status: 202, json: { submissionId: 'first' } });
+			return route.fulfill({ status: 202, json: { submissionId: 'first' }, headers: guestTurns === undefined ? {} : { [guestTurnsHeader]: String(++guestTurns) } });
 		}
 		const held = request.method() === 'GET' && chats[id]?.[action || 'history'];
 		if (held) return route.fulfill({ json: held });
