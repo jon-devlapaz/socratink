@@ -22,9 +22,12 @@ The base's own score on the target, from a run on the same commit. Set the keep 
 - Target scenario:
 - Guard scenarios (the guard pack, `--only guards`, plus any others; always also: no new leaks, failed turns, or double questions):
 - Runs a side: at least 10, and 20 on the target. The workflow allows 5 runs a scenario per dispatch.
+- First dispatch: the target scenarios only, 5 runs. Read its replies (see Measures) before any other dispatch.
 
 ## Measures
+- The behaviour in one sentence, with one good reply and one bad reply written out. Write the note or prompt under test beside them: a wording fault shows here, before any spend.
 - Check result:
+- Read after the first dispatch: every reply the target check judged, passes included. For each, write what the reply asks the learner to do before looking at the check's result. A check that passes a reply you would fail is wrong: fix the check and restart the count.
 - Second measure, if the check can miss the behaviour (for example a blind hand-read):
 - Which measure decides if they disagree:
 
@@ -44,6 +47,7 @@ Fill after the run.
 - Prompt hash:
 - Target: base x/n, candidate x/n
 - Guards:
+- Read after the first dispatch (who read, how many replies, what was found):
 - Transcripts read (3 pass, 3 fail):
 - Decision and one-line reason:
 
