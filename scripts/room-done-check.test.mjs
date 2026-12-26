@@ -8,7 +8,7 @@ import { ActiveTurn, PageRoom, RoomCheck } from '../src/ui/turn-view.tsx';
 
 // Onboarding, 2026-12-18: a room ended on "That was the last written question" and the map key, and nothing said when
 // the learner should come back. Under the ending, one line names the room's own check time; a guest is told the map
-// lives only in this browser session until they sign in.
+// lives only in this browser until they sign in.
 const item = { role: 'Assistant', text: 'Yes, that holds.\n\nThat was the last written question for now.', submissionId: 's1' };
 function render(check, roomDone = true, ...room) {
 	room = room.length ? room[0] : 'Recursive step';
@@ -30,7 +30,7 @@ test('a room that ended says when its check from memory opens, beside the map ke
 test('a guest also gets a quiet way to keep the map, never a filled key', () => {
 	const document = render({ title: 'Recursive step', at, guest: true });
 	const guest = document.querySelector('.turn-room-guest');
-	assert.equal(guest.textContent, 'Sign in to keep this map. You may lose it when this browser session ends.');
+	assert.equal(guest.textContent, 'Sign in to keep this map. Until then it is only in this browser, and clearing cookies loses it.');
 	assert.equal(guest.querySelector('a').getAttribute('href'), '/login.html');
 });
 
@@ -56,7 +56,7 @@ test('a page chat with no room mark shows its own room\'s check', () => {
 		/^Explain why a cell swells in fresh water · Check from memory (tomorrow|[A-Z][a-z]+day) at .+, on Home\.$/u);
 	assert.ok(document.querySelector('.turn-room-check + .turn-map-link #room-done-map'), 'the line sits above the map key');
 	assert.equal(render({ ...own, guest: true }, true, undefined).querySelector('.turn-room-guest')?.textContent,
-		'Sign in to keep this map. You may lose it when this browser session ends.');
+		'Sign in to keep this map. Until then it is only in this browser, and clearing cookies loses it.');
 	assert.equal(render(own, false, undefined).querySelector('.turn-room-check'), null, 'once the learner writes again the line goes');
 	assert.equal(render({ ...own, at: new Date(Date.now() - 60_000).toISOString() }, true, undefined).querySelector('.turn-room-check'), null);
 });
