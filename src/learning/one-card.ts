@@ -1,0 +1,45 @@
+import { questionnaireFromReplyData, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
+import { answerCards, answerRooms, withoutEnding } from './answer-card.ts';
+import { openFixedQuestion, showsConsentCard, writtenEnding, type StepState } from './step.ts';
+
+/** One turn on a card, as the learner saw it. `answer`: their own try at the question, `withHelp` when words of help on this
+ * question were on the screen before it. `help`: they asked, chose how to go on, or said they do not know, and the reply
+ * helped. `again`: they pressed Try once more, and the reply only invites another try. `words` are theirs, exactly; a press
+ * of a key has none. */
+export type CardTurn = { kind: 'answer' | 'help' | 'again'; words?: string; withHelp?: true; reply?: string };
+
+/** One written question on a card, and what the learner and the tutor wrote on it. Read back from the stored conversation
+ * every time, so nothing shows as saved that is not stored. It carries no grade and never the question's key ideas.
+ * `open`: it waits for the learner. `replying`: a reply is on its way (`pending`). `choosing`: the reply is kept back until
+ * the learner picks See it or Try once more (`choice`). `finished`: the question is answered or explained. */
+export type OneCard = { id: string; at: string; question: string; state: 'open' | 'replying' | 'choosing' | 'finished'; turns: CardTurn[];
+	pending?: string; choice?: QuestionnaireDefinition;
+	/** The words of a last try whose reply failed or was stopped, for the writing field. */
+	unsent?: string };
+
+/** The card of one practice conversation. Only turns on its own question are on it: Socratink shows the room's next written
+ * question under a finished reply, and that one belongs to another card. */
+export function oneCard(id: string, at: string, question: string, state: StepState, roomId: string): OneCard {
+	const answers = answerCards(state, answerRooms(state, roomId), true);
+	const card: OneCard = { id, at, question, state: 'open', turns: [] };
+	for (const [index, { id: turn, outcome, step, text, tryOnceMore }] of state.submissions.entries()) {
+		const said = state.messages.find((each) => each.role === 'user' && each.submissionId === turn)?.text ?? text ?? '';
+		const words = said.startsWith(questionnaireAnswerPrefix) ? undefined : said;
+		const last = index === state.submissions.length - 1;
+		if (outcome === 'failed' || outcome === 'aborted') {
+			if (last && words !== undefined) card.unsent = words;
+			continue;
+		}
+		const answer = answers.get(turn);
+		const turnSaid = { kind: answer ? 'answer' as const : tryOnceMore ? 'again' as const : 'help' as const, ...(words === undefined ? {} : { words }), ...(answer?.helpShown ? { withHelp: true as const } : {}) };
+		if (!outcome) return { ...card, state: 'replying', pending: turn, turns: [...card.turns, turnSaid] };
+		const reply = state.messages.findLast((each) => each.role === 'assistant' && each.submissionId === turn);
+		const choice = showsConsentCard(reply) ? questionnaireFromReplyData(reply?.data) : undefined;
+		const read = choice || !reply ? '' : withoutEnding(reply.text, writtenEnding(step));
+		card.turns.push({ ...turnSaid, ...(read ? { reply: read } : {}) });
+		if (choice && last) return { ...card, state: 'choosing', choice };
+		const upTo = state.submissions.slice(0, index + 1);
+		if (openFixedQuestion({ ...state, submissions: upTo })?.question !== question) return { ...card, state: 'finished' };
+	}
+	return card;
+}

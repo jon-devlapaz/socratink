@@ -1,0 +1,296 @@
+@import './styles.css';
+@import './menu.css';
+@import './buttons.css';
+@import './chat-markdown.css';
+@import './ink-marks.css';
+
+/* The one-card trial (card.html), after My Cards v1 (research/my-cards/v1.html): one sheet on the desk, a serif question,
+ * ruled lines to write on, and the reply under the learner's own words. */
+html,
+body.one-card-page {
+	height: auto;
+	overflow: visible;
+	overscroll-behavior: auto;
+	background: var(--paper-2);
+}
+
+.one-card-shell {
+	--line: 1.875rem; /* off-scale: one ruled line, the height of a line of writing. */
+	display: flex;
+	flex-direction: column;
+	min-height: 100dvh;
+	max-width: var(--column);
+	margin: 0 auto;
+	padding: calc(env(safe-area-inset-top, 0px) + var(--space-2)) max(var(--gutter), env(safe-area-inset-right)) calc(env(safe-area-inset-bottom, 0px) + var(--space-4)) max(var(--gutter), env(safe-area-inset-left));
+}
+
+.one-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: var(--header-row-height);
+}
+
+.one-card-wait {
+	margin: auto;
+	color: var(--quiet);
+	font-size: var(--text-sm);
+}
+
+/* The sheet, on the edges of the ones under it. */
+.one-card {
+	position: relative;
+	display: flex;
+	flex: 1 0 auto;
+	flex-direction: column;
+	margin-top: var(--space-2);
+	padding: var(--space-5);
+	border: var(--line-hair) solid var(--card-line);
+	border-radius: var(--radius-card);
+	background: var(--deck-face);
+	box-shadow: var(--shadow-sheet);
+	animation: one-card-down 220ms var(--ease-out);
+}
+
+@keyframes one-card-down {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+.one-card-meta {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-4);
+	margin: 0;
+	color: var(--quiet);
+	font-size: var(--text-label);
+}
+
+.one-card-meta > :first-child {
+	color: var(--ink);
+	font-weight: 500;
+}
+
+.one-card-question {
+	margin: var(--space-4) 0 0;
+	padding-bottom: var(--space-5);
+	border-bottom: var(--line-hair) solid var(--rule);
+	font: 400 calc(var(--serif-md) * var(--type-scale)) / var(--leading-snug) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
+	text-wrap: pretty;
+}
+
+.one-card-question:focus,
+.one-card-title:focus {
+	outline: none;
+}
+
+.one-card-label,
+.one-card-small {
+	margin: 0;
+	color: var(--quiet);
+	font-size: var(--text-label);
+	line-height: var(--leading-normal);
+}
+
+.one-card-withhelp {
+	color: var(--tutor-help);
+}
+
+.one-card-turn,
+.one-card-write {
+	margin-top: var(--space-5);
+}
+
+/* The lines run on to the foot of the sheet. */
+.one-card-write {
+	display: flex;
+	flex: 1 0 auto;
+	flex-direction: column;
+}
+
+.one-card-turn + .one-card-turn,
+.one-card-turn + .one-card-write {
+	padding-top: var(--space-5);
+	border-top: var(--line-hair) solid var(--rule);
+}
+
+.one-card-words {
+	margin: var(--space-1) 0 0;
+	font-size: calc(var(--text-reading) * var(--type-scale));
+	line-height: var(--leading-reading);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.one-card-reply {
+	margin-top: var(--space-5);
+}
+
+.one-card-reply .turn-markdown {
+	margin-top: var(--space-1);
+}
+
+/* A press has no words, so its help starts the turn. */
+.one-card-reply:first-child {
+	margin-top: 0;
+}
+
+/* Ruled lines run under the writing. */
+.one-card-write textarea {
+	flex: 1 0 auto;
+	width: 100%;
+	min-height: calc(var(--line) * 5);
+	margin-top: var(--space-2);
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	resize: none;
+	overflow: hidden;
+	color: var(--ink);
+	background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line));
+	font: inherit;
+	font-size: calc(var(--text-reading) * var(--type-scale));
+	line-height: var(--line);
+}
+
+.one-card-write textarea::placeholder {
+	color: var(--quiet);
+	opacity: 1;
+}
+
+.one-card-write textarea:focus-visible {
+	outline: var(--line-focus) solid var(--accent);
+	outline-offset: var(--space-1);
+}
+
+.one-card-write .one-card-small {
+	min-height: 1.5em;
+	margin-top: var(--space-2);
+}
+
+.one-card-choice {
+	margin: var(--space-5) 0 0;
+	font: 400 calc(var(--serif-xs) * var(--type-scale)) / var(--leading-snug) var(--font-serif);
+}
+
+.one-card-status:not(:empty) {
+	margin-top: var(--space-5);
+}
+
+.one-card-dots::after {
+	content: '…';
+}
+
+.one-card-foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-4);
+	min-height: var(--tap);
+	margin-top: var(--space-4);
+}
+
+.one-card-foot > .discovery-quiet {
+	margin-right: auto;
+}
+
+.one-card-foot .one-card-help {
+	color: var(--tutor-help);
+}
+
+.one-card-notice {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	margin-top: var(--space-4);
+}
+
+.one-card-notice p {
+	flex: 1 1 16rem;
+	margin: 0;
+	font-size: var(--text-sm);
+	line-height: var(--leading-normal);
+}
+
+.one-card-title {
+	margin: var(--space-6) 0 var(--space-1);
+	font: 400 var(--serif-xl) / var(--leading-tight) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
+}
+
+.one-card-stack {
+	display: grid;
+	gap: var(--space-3);
+	margin: var(--space-6) 0 auto;
+	padding: 0;
+	list-style: none;
+}
+
+.one-card-stack a {
+	display: block;
+	padding: var(--space-4) var(--space-5);
+	border: var(--line-hair) solid var(--card-line);
+	border-radius: var(--radius-card);
+	color: var(--ink);
+	background: var(--deck-face);
+	text-decoration: none;
+	transition: transform 160ms var(--ease-out);
+}
+
+.one-card-stack a:active {
+	transform: scale(0.99);
+}
+
+.one-card-stack a:focus-visible {
+	outline: var(--line-focus) solid var(--accent);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.one-card-stack a:hover {
+		box-shadow: var(--shadow-sheet);
+	}
+}
+
+/* The card just kept is set down on the others. */
+.one-card-stack li[data-kept] {
+	animation: one-card-down 220ms var(--ease-out);
+}
+
+.one-card-preview,
+.one-card-own {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.one-card-preview {
+	margin-top: var(--space-2);
+	font: 400 var(--serif-xs) / var(--leading-snug) var(--font-serif);
+}
+
+.one-card-own {
+	margin-top: var(--space-2);
+	color: var(--muted);
+	font-size: var(--text-sm);
+	line-height: var(--leading-normal);
+	overflow-wrap: anywhere;
+	-webkit-line-clamp: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.one-card,
+	.one-card-stack li[data-kept] {
+		animation: none;
+	}
+
+	.one-card-stack a {
+		transition: none;
+	}
+}

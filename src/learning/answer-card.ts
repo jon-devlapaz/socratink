@@ -84,7 +84,8 @@ function helpWords(text: string, step: Step | undefined): string {
 	return (body.endsWith(laterHelpLine) ? body.slice(0, -laterHelpLine.length) : body).replace(/[\s*_"“>]+$/u, '').trim();
 }
 
-function withoutEnding(text: string, ending: string | undefined): string {
+/** A reply without the question or ending that code put under it (withWrittenEnding). */
+export function withoutEnding(text: string, ending: string | undefined): string {
 	const trimmed = text.trimEnd();
 	const body = ending && trimmed.endsWith(ending) ? trimmed.slice(0, -ending.length) : trimmed;
 	return body.replace(/[\s*_"“>]+$/u, '').trim();
