@@ -538,7 +538,7 @@ export function checkHint(helpedUntil: string | undefined, now: number): string 
 	if (!helpedUntil || !(Date.parse(helpedUntil) > now)) return 'Answer from memory, without help.';
 	const [day, time] = checkTimeWords(new Date(until).toISOString(), now).split(' at ');
 	const helped = calendarDay(new Date(Date.parse(helpedUntil) - spacedClearMs)) === calendarDay(new Date(now)) ? 'today' : 'yesterday';
-	return `You asked about this room ${helped}, so this check will count as with help. It counts on your own after ${time}${day === 'today' ? '' : ` ${day}`}.`;
+	return `You worked on this room with the tutor ${helped}, so this check will count as with help. It counts on your own after ${time}${day === 'today' ? '' : ` ${day}`}.`;
 }
 export function practiceLine(at: string, now: number): string {
 	return `Practice won't move your check or change your progress.${practiceSoon(at, now) ? ` ${practiceWarning}` : ''}`;
