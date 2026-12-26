@@ -28,7 +28,6 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 		<div className="conversation-layout">
 			<main id="main-content" className="stage" tabIndex={-1}>
 				<Intro />
-				{discovery}
 				<Card
 					role="region"
 					className="active-node gap-0 rounded-none border-0 bg-transparent py-0 shadow-none"
@@ -78,6 +77,8 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 						Latest
 					</Button>
 				</Card>
+				{/* After the step, so a guest with no turns left meets the sign-in card above the library (chat-gate.css). */}
+				{discovery}
 			</main>
 
 			<footer className="dock">

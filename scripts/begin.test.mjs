@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { curatedLibrary } from '../src/learning/curated-maps.ts';
+import { guestTurnLimit } from '../src/config/guest-turns.ts';
 import { cardMarks, expect, front, libraryHeading, openApp, userId } from './home-browser.mjs';
 
 // Begin, a new guest's Home (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
@@ -99,6 +100,25 @@ test('a returning guest with no maps lands on Begin', async (t) => {
 	const { page } = await openApp(t, { guest: true, late: { maps: 1 } });
 	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
 });
+
+// New topic with no turns left opened Home with a live composer, and the first message was refused (#393).
+for (const [name, options, heading] of [
+	['Begin', { late: { maps: 1 } }, (page) => page.getByRole('heading', { name: 'What would you like to understand?' })],
+	['the cards', { mapsFail: true }, libraryHeading],
+	['Home without the library', { library: false }, (page) => page.getByRole('heading', { name: 'What do you want to learn?' })],
+]) {
+	test(`a guest with no turns left meets the sign-in card on ${name}, before writing anything`, async (t) => {
+		const { page, posts } = await openApp(t, { guest: true, guestTurns: guestTurnLimit, ...options });
+		await expect(heading(page)).toBeVisible();
+		const gate = page.locator('.chat-gate-card');
+		await expect(gate).toBeInViewport({ ratio: 1 });
+		await expect(gate.getByRole('link')).toHaveCount(2);
+		await expect(page.locator('#message')).toBeDisabled();
+		await expect(page.locator('#guest-turns-notice')).toBeEmpty();
+		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+		assert.deepEqual(posts, []);
+	});
+}
 
 test('an unfinished placement answer survives See all, its pile and Back to study', async (t) => {
 	const { page } = await openApp(t, { fresh: true });
