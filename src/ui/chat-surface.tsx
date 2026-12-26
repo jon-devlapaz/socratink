@@ -23,9 +23,9 @@ import {
 } from './client/conversation.ts';
 import { checkTrayOwner } from './client/tray-owner.ts';
 import { pageGoals, takeGoal } from './client/page-goals.ts';
+import { forgetGuest, watchForgottenGuest } from './client/forget-guest.ts';
 import { onHome, tray } from './client/tray.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
-import { forgetGuest, watchForgottenGuest } from './client/forget-guest.ts';
 import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { homeScreenEvent } from './discovery.tsx';
