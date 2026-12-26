@@ -752,7 +752,7 @@ p.room-opening-said {
 
 .room-opening-reading-title a {
 	color: var(--ink);
-	text-decoration-color: var(--rule);
+	text-decoration-color: var(--pencil-line);
 	text-decoration-thickness: 1px;
 	text-underline-offset: 0.2em;
 }
