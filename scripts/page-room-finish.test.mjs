@@ -6,10 +6,13 @@ import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
 import { markOf } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
+import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { mountPlacementRoute } from '../src/server/placement-route.ts';
+import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { engineFixture, pageGoal, pageLine, pageMap, sentinel } from './page-room-fixture.mjs';
+import { openVisit } from '../src/server/visit-mode.ts';
+import { engineFixture, explainStep, fakeModel, pageGoal, pageLine, pageMap, pageSnapshot, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
 
 // Failure case: a page room's written question was spent with no answer stored. Home still offers "Start the room", the
 // room opens on an empty screen, and nothing the learner writes there is ever taken as the answer.
@@ -133,5 +136,62 @@ describe('a page room with no stored answer, opened from Home', () => {
 		const note = stepNote(step);
 		for (const words of [question, pageLine, 'That was the last written question', 'Never mention this note']) assert.ok(note.includes(words), words);
 		assert.equal(/practi[sc]e|placement|lesson/iu.test(note), false);
+	});
+});
+
+// Review of the branch, 2026-12-25. Failure cases: a first answer stored as the learner's own work, and a second first answer.
+describe('the one first answer of a page room', () => {
+	async function visited(t) {
+		const store = createSqliteSkillMapStore(':memory:');
+		t.after(() => store.close());
+		await store.saveMap(home, pageMap());
+		await openVisit(store, `${owner}:v`, home, 'page-1');
+		return store;
+	}
+	const stored = { roomId: 'page-1', kind: 'explain', unprompted: false, aided: false, seenHelp: true, result: 'correct', response: 'free',
+		callId: 'grade-other', turn: 0, at: new Date().toISOString() };
+
+	it('is helped after a failed reply and a message stored with no step', async (t) => {
+		const store = await visited(t);
+		const visit = `${owner}:v`;
+		const turns = [{ text: answer, step: await roomOpeningStep(store, visit, { text: answer }), outcome: 'failed' }, { text: answer, reply: 'Close. Which way does it go, and why?' }];
+		const step = await roomNextStep(store, visit, pageSnapshot(...turns), { text: answer });
+		assert.equal(step.kind, 'room-next');
+		const snapshot = pageSnapshot(...turns, { text: answer, step, reply: 'Yes.' });
+		assert.deepEqual(await judgeSubmission({ store, complete: fakeModel().complete, conversationId: visit, snapshot, submissionId: '3' }), { grade: 'recorded' });
+		assertHelped((await store.mapChecks(home, [owner]))[0]);
+	});
+
+	it('given in a visit, is not asked for again in the page\'s own chat', () => engineFixture({
+		script: ['What do you think happens?', 'And then?', { fails: true }, 'Yes.', 'Good thought.', 'Sure.'], judge: () => right,
+	}, async ({ options, settle, requests }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
+		try {
+			const send = async (chat, text, shown, page, line) => { await engine.submit(chat, text, undefined, undefined, undefined, shown, undefined, page, line); await settle(); };
+			await send(home, pageGoal, undefined, { id: 'p', name: 'n.txt', text: pageText }, pageLine);
+			await send(home, 'maybe salt matters');
+			await send(home, 'the salt pulls it');
+			const visit = `${owner}:v`;
+			await openVisit(store, visit, home, 'page-1');
+			await send(visit, answer, question);
+			assert.equal((await store.mapChecks(home, [owner])).length, 1);
+			for (const text of ['the salt pulls it in', answer]) {
+				await send(home, text);
+				const { messages, submissions } = await engine.snapshot(home);
+				assert.equal(messages.at(-1).text.includes(question), false, 'the question was answered');
+				assert.equal(submissions.at(-1).step?.kind, 'room-over');
+			}
+			assert.ok(requests.at(-1).includes('are finished for today'), 'the tutor knows that the room is answered');
+			assert.equal((await store.mapChecks(home, [owner])).length, 1);
+		} finally { await engine.close(); await store.close(); }
+	}));
+
+	it('given in a visit while the page\'s own chat still showed the question, stays the only one', async (t) => {
+		const store = await visited(t);
+		await store.recordCheck(`${owner}:v`, { ...stored, submissionId: 'other' });
+		const snapshot = pageSnapshot({ text: pageGoal, goalLine: pageLine }, { text: 'The water goes in.' }, { text: 'The salt.', step: roomAsk }, { text: answer, step: explainStep, reply: 'Yes.' });
+		assert.deepEqual(await judgeSubmission({ store, complete: fakeModel().complete, conversationId: home, snapshot, submissionId: '4' }), { grade: 'skipped' });
+		assert.equal((await store.mapChecks(home, [owner])).length, 1);
 	});
 });
