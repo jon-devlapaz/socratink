@@ -2,6 +2,9 @@ import * as v from 'valibot';
 import { dueRooms, practiceOpener, practiceOpenerFor, type MapListing, type MapView } from '../../learning/skill-map-view.ts';
 
 const signInReturnKey = 'socratink-sign-in-return';
+/** Set while this tab is away from Socratink's page. Chrome opens a duplicated tab as a back or forward step too, but it
+ * copies the storage of a page still open, so its copy has no mark. */
+const leftPageKey = 'socratink-left-page';
 
 /** The sheet a learner signed in from, which opens again on the return (phone audit PR 8). */
 export type SignInSheet = 'settings' | 'history';
@@ -17,19 +20,25 @@ export function keepDraftsForSignIn(sheet?: SignInSheet) {
 
 let returnedToDrafts: boolean | undefined;
 let returnSheet: SignInSheet | undefined;
-// A reload, or the return from sign-in, is the same tab coming back. Read once per page.
+// A reload, Back or Forward, or the return from sign-in, is the same tab coming back. Read once per page.
 function returnsToDrafts() {
 	if (returnedToDrafts !== undefined) return returnedToDrafts;
 	const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 	let signInReturn = false;
+	let leftPage = false;
 	try {
+		leftPage = sessionStorage.getItem(leftPageKey) !== null;
+		sessionStorage.removeItem(leftPageKey);
 		const left = sessionStorage.getItem(signInReturnKey);
 		signInReturn = left !== null;
 		if (left && signInSheets.includes(left)) returnSheet = left as SignInSheet;
 		sessionStorage.removeItem(signInReturnKey);
 	} catch {
 	}
-	returnedToDrafts = navigation?.type === 'reload' || signInReturn;
+	globalThis.addEventListener?.('pagehide', () => { try { sessionStorage.setItem(leftPageKey, '1'); } catch {} });
+	// A page the browser kept whole comes back without loading again.
+	globalThis.addEventListener?.('pageshow', () => { try { sessionStorage.removeItem(leftPageKey); } catch {} });
+	returnedToDrafts = navigation?.type === 'reload' || (navigation?.type === 'back_forward' && leftPage) || signInReturn;
 	return returnedToDrafts;
 }
 
