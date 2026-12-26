@@ -864,6 +864,25 @@ test('“just tell me” on a later check stores no grade, and the explanation i
 	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
 });
 
+test('“idk man” on a later check is stored with help only when a chat before it gave a hint', async (t) => {
+	for (const hinted of [false, true]) {
+		const { maps, post, checks } = await liveDoor(t);
+		if (hinted) {
+			const before = `${owner}:hint-before`;
+			await maps.linkMap(before, home, room.roomId);
+			await judgeSubmission({ store: maps, roomLab: post.store, conversationId: before, now: new Date(start - 60_000), submissionId: 'hint', complete: async () => '',
+				snapshot: { submissions: [{ id: 'hint', outcome: 'completed', text: 'Hint please', step: laterHelp }], messages: [{ role: 'assistant', submissionId: 'hint', text: 'Look at what the view counts.' }] } });
+		}
+		const chat = `${owner}:gave-up`;
+		await maps.linkMap(chat, home, room.roomId);
+		const judged = await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start), submissionId: 'idk', complete: async () => '{"skip": true}',
+			snapshot: { submissions: [{ id: 'idk', outcome: 'completed', text: 'idk man', step: laterCheck }],
+				messages: [{ role: 'assistant', submissionId: 'idk', text: 'Only what happens next counts: the view judges an act by its results.' }] } });
+		assert.equal(judged.grade, 'recorded');
+		assert.deepEqual((await checks()).map((check) => [check.later, check.result, check.dontKnow, check.aided, check.seenHelp, check.unprompted]), [[0, 'wrong', true, hinted, hinted, false]]);
+	}
+});
+
 test('one later check answered in two chats stores one result', async (t) => {
 	const { maps, post, checks } = await liveDoor(t);
 	assert.equal((await freshAnswer(maps, post.store, 'first-chat', start)).grade, 'recorded');
