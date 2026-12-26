@@ -37,7 +37,12 @@ test('a curated topic saves its map and opens on the first room\'s fixed questio
 		assert.equal(step.question, firstQuestion);
 		const saved = await store.latestMap(id, [owner]);
 		assert.ok(saved && isCurated(saved));
-		assert.equal(await curatedStartStep(store, id, 'more recursion please'), undefined, 'a conversation with a map keeps it');
+		// The first message was refused after its slow read had saved the map (lookup-failure.test.mjs). Sent again, it opens the room all the same.
+		assert.deepEqual(await curatedStartStep(store, id, 'more recursion please'), step);
+		const other = 'Teach me utilitarianism, the Bentham kind';
+		assert.ok(curatedFor(other), 'another library topic');
+		assert.equal(await curatedStartStep(store, id, other), undefined, 'a conversation with another map keeps it');
+		assert.deepEqual(await store.latestMap(id, [owner]), saved, 'and that map is the one it had');
 		assert.equal(await curatedStartStep(store, id.replace('one', 'two'), 'How do rivers form?'), undefined);
 	} finally { await store.close(); }
 });
