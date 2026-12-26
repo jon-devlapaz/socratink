@@ -272,7 +272,7 @@ export function Tray() {
 					)}
 					<p className="tray-error" role="alert">{error}</p>
 					<p className="tray-note" id="tray-note">
-						Your page’s words go to Socratink’s AI tutor, to suggest what to ask. They join the chat when you send.
+						When you add a page, its words go to Socratink’s AI tutor to suggest goals. They join your chat only when you send.
 						{thing?.kind === 'file' && ' Opening a library topic takes the file out.'}
 						{unkept && ' This browser couldn’t keep these words. Opening a library topic takes them out.'}
 					</p>

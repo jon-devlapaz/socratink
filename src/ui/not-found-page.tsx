@@ -6,7 +6,7 @@ export function NotFoundPage() {
 		<main className="app-canvas not-found" aria-labelledby="not-found-title">
 			<img className="not-found-wordmark" src={wordmark} alt="Socratink" />
 			<h1 id="not-found-title">Page not found</h1>
-			<p className="not-found-line">The link may be old or mistyped. Your&nbsp;work is safe.</p>
+			<p className="not-found-line">The link may be old or mistyped.</p>
 			<nav aria-label="Find your way back">
 				<Button asChild className="discovery-primary">
 					<a href="/">Home</a>
