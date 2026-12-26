@@ -9,7 +9,7 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
-import { owesSeeItWords, seeItRetryBody, wordCount } from '../../learning/step.ts';
+import { explanationWords, owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
 import { executeLearningTool as executeTool, learningToolDefinitions as toolDefinitions } from '../../learning/tools.ts';
@@ -87,7 +87,13 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					// Pi requires every call of a mixed tool round to request termination, including a reveal beside it.
 					const correctedReveal = calls.every((round) => round.name === revealToolName)
 						&& corrections(earlier).some((body) => revealBodies.includes(body));
-					const terminate = !owesFloor && (hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal);
+					// A room reply with its words and its mark is finished: Socratink shows what comes next. Asked to go on, the tutor
+					// sometimes wrote it all again. Fewer words can be a lead-in, with the explanation still to come after the mark.
+					const said = replySoFar(entries).trim();
+					const markedReply = writtenEnding(step) !== undefined && !result.isError && calls.length > 0
+						&& calls.every((round) => round.name === revealToolName) && corrections(earlier).length === 0
+						&& wordCount(said) >= explanationWords && !said.endsWith(':');
+					const terminate = !owesFloor && (hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal || markedReply);
 					// One line for the round: every call of it runs this hook.
 					if (terminate && call.id === calls.at(-1)?.id) logResent(entries, step);
 					const help = input?.cardHelp && hasQuestion && call.name === 'present_question' && !result.isError
