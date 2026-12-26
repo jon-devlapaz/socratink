@@ -163,7 +163,7 @@ test('a one-room strip shows the goal and its whole day-one line on a phone, at 
 		const news = page.locator('.map-strip-news');
 		await news.waitFor({ state: 'attached' });
 		await page.keyboard.press('Escape');
-		assert.equal(await news.textContent(), 'Answered with help. Comes back tomorrow.');
+		assert.equal(await news.textContent(), 'First answer saved. Comes back tomorrow.');
 		assert.equal((await strip.boundingBox()).height, tall, `${width}px: the strip keeps its height`);
 		const box = await page.locator('.map-strip-text').evaluate((node) => node.getBoundingClientRect().right);
 		for (const part of ['.map-strip-room', '.map-strip-news']) {

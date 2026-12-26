@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { checkIsTomorrow, dueRooms, helpedToday, loneRoom, mapTitle, roomCount, type MapNews, type MapView } from '../learning/skill-map-view.ts';
+import { checkIsTomorrow, dueRooms, firstToday, loneRoom, mapTitle, roomCount, type MapNews, type MapView } from '../learning/skill-map-view.ts';
 import { layoutMap } from './skill-map-layout.ts';
 
 /** `ready` marks a map the learner has not opened yet. On the strip, room news takes the line back. A one-room map is
@@ -33,7 +33,7 @@ export function MapRail({ map, news, ready, onOpen }: MapRailProps) {
 	const here = map.rooms.find((room) => room.here);
 	const newsRoom = news ? byId.get(news.roomId) : undefined;
 	const event = Boolean(news?.event && newsRoom && checkIsTomorrow(newsRoom, Date.now()));
-	const newsText = event ? helpedToday : news?.text;
+	const newsText = event ? firstToday : news?.text;
 	// The strip names the room in work. News from another room (the grader filed an answer there) stays
 	// on the rail and the map page, so the one line never reads as "you are in the last room".
 	const stripRoom = here ?? newsRoom;

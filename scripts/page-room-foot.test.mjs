@@ -33,22 +33,22 @@ async function stored({ grade, more = [] } = {}) {
 }
 const foot = (checks, submissionId, now = at(1)) => view.footLine(map, checks, submissionId, now.getTime());
 const footWith = (words, checks, now) =>
-	`Last answer: ${words}. Check from memory ${view.checkTimeWords(view.mapView(map, checks).rooms[0].nextCheckAt, now.getTime())}, on Home.`;
+	`${words}. Check from memory ${view.checkTimeWords(view.mapView(map, checks).rooms[0].nextCheckAt, now.getTime())}, on Home.`;
 
 describe('the foot line of an answer in a page room', () => {
 	it('the foot line says the stored mark and the next check time', async () => {
 		const checks = await stored();
 		assert.equal(checks.length, 1);
 		const line = foot(checks, '4');
-		assert.match(line, /^Last answer: with help\. Check from memory (today|tomorrow|[A-Z][a-z]+day) at .+, on Home\.$/u);
-		assert.equal(line, footWith('with help', checks, at(1)));
+		assert.match(line, /^First answer saved\. Check from memory (today|tomorrow|[A-Z][a-z]+day) at .+, on Home\.$/u);
+		assert.equal(line, footWith('First answer saved', checks, at(1)));
 	});
 
 	it('it reads this answer\'s mark, not the room\'s latest', async () => {
 		const checks = await stored({ more: [['next-day', false, 1, 25, { later: 0 }]] });
-		assert.equal(foot(checks, '4', at(26)), footWith('with help', checks, at(26)));
+		assert.equal(foot(checks, '4', at(26)), footWith('First answer saved', checks, at(26)));
 		// The joined map names a visit's answer by its chat too (`mapSubmissionId`).
-		assert.equal(foot(checks, mapSubmissionId([chat, `${owner}:next-day`], 1, 'next-day'), at(26)), footWith('on your own', checks, at(26)));
+		assert.equal(foot(checks, mapSubmissionId([chat, `${owner}:next-day`], 1, 'next-day'), at(26)), footWith('Last answer: on your own', checks, at(26)));
 	});
 
 	it('no stored check, no line', async () => {
@@ -61,14 +61,14 @@ describe('the foot line of an answer in a page room', () => {
 	it('a placement answer has no line, and does not shift the next answer\'s mark', async () => {
 		const checks = await stored({ more: [['placed', true, 1, -0.5, { kind: 'placement' }]] });
 		assert.equal(foot(checks, 'placed'), undefined);
-		assert.equal(foot(checks, '4'), footWith('with help', checks, at(1)));
+		assert.equal(foot(checks, '4'), footWith('First answer saved', checks, at(1)));
 	});
 
 	it('each answer keeps its own mark when the checks come out of turn order, or one was judged twice', async () => {
 		const checks = await stored({ more: [['next-day', false, 1, 25, { later: 0 }]] });
 		const [helped, own] = checks;
 		const lines = (each) => [helped, own].map(({ submissionId }) => foot(each, submissionId, at(26)));
-		const inOrder = [footWith('with help', checks, at(26)), footWith('on your own', checks, at(26))];
+		const inOrder = [footWith('First answer saved', checks, at(26)), footWith('Last answer: on your own', checks, at(26))];
 		assert.deepEqual(lines(checks), inOrder);
 		assert.deepEqual(lines([own, helped]), inOrder);
 		assert.deepEqual(lines([{ ...helped, callId: 'grade-4-first' }, helped, own]), inOrder);

@@ -175,7 +175,7 @@ describe('the sitting that follows', () => {
 				assert.equal(prompts.length, 1);
 				const stored = await checks();
 				assert.deepEqual(stored.map((check) => [check.roomId, check.submissionId, check.result, helpedFor('mark', check)]), [['page-1', answer, 'correct', true]]);
-				assert.match(footLine(await map(), stored, answer, Date.now()), /^Last answer: with help\. /u);
+				assert.match(footLine(await map(), stored, answer, Date.now()), /^First answer saved\. /u);
 				assert.deepEqual(await map(), pageMap());
 			}));
 	}

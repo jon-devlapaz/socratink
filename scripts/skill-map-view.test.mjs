@@ -591,16 +591,17 @@ function pageAfter(...answers) {
 /** A page room's answer on the learner's own, at a later check. */
 const own = { aided: false, unprompted: true };
 
-// Failure case: the first answer in a page room always has help, so "You had help here" stood after every pass, and on a
+// Failure case: the first answer in a page room is always stored as helped, so "You had help here" stood after every pass, and on a
 // cleared room too. It goes once the learner answers on their own, and only help given after that brings it back.
 test('help stops standing once the learner answers on their own, and later help brings it back', () => {
 	const stands = (...answers) => pageAfter(...answers).rooms[0].helped;
-	assert.equal(stands({}), true, 'day one');
+	assert.equal(stands({}), false, 'day one: the first answer is not help');
 	assert.equal(stands({}, own), false);
 	const cleared = pageAfter({}, own, own, own).rooms[0];
 	assert.deepEqual([cleared.state, cleared.helped], ['cleared', false]);
-	assert.equal(stands({}, { ...own, result: 'partial' }), true, 'partly right is not a pass');
-	assert.equal(stands({}, { ...own, result: 'wrong' }), true, 'nor is a miss');
+	assert.equal(stands({}, {}, { ...own, result: 'partial' }), true, 'partly right is not a pass');
+	assert.equal(stands({}, {}, { ...own, result: 'wrong' }), true, 'nor is a miss');
+	assert.equal(stands({}, { ...own, result: 'wrong' }), false, 'a miss after the first answer: nobody helped');
 	assert.equal(stands({}, own, {}), true, 'a later answer with help');
 	assert.equal(stands({}, own, { result: 'wrong', dontKnow: true }), true, 'a later check given up to be told');
 	assert.equal(stands({}, own, { ...own, result: 'wrong' }), false, 'a later miss had no help');
@@ -616,17 +617,15 @@ test('help stops standing once the learner answers on their own, and later help 
 	assert.deepEqual([read.helped, evidenceSentence(read.marks, read.helpWasReading)], [false, '2 answers: 1 on your own, 1 after the reading.']);
 });
 
-// Failure case: a learner who answered right, or asked for the answer, on day one read only "with help", with no word of
-// what happens next.
-test('a page room\'s first helped answer and a give-up are news of the event', () => {
-	assert.deepEqual(mapNews(pageAfter(), pageAfter({})), { roomId: 'page-1', text: 'Last answer: with help', event: true });
-	assert.deepEqual(mapNews(pageAfter(), pageAfter({ result: 'wrong', dontKnow: true })),
-		{ roomId: 'page-1', text: 'Last answer: not there yet, with help', event: true });
+// Failure case: a learner who answered on day one read only "with help", with no word of what happens next, and had no help.
+test('a page room\'s first answer, right, partial, wrong or given up, is news of the event', () => {
+	for (const first of [{}, { result: 'partial' }, { result: 'wrong' }, { result: 'wrong', dontKnow: true }]) {
+		assert.deepEqual(mapNews(pageAfter(), pageAfter(first)), { roomId: 'page-1', text: 'First answer saved', event: true }, JSON.stringify(first));
+	}
 });
 
-test('a page room\'s partial or wrong first answer, and any later check, keep their words', () => {
-	assert.deepEqual(mapNews(pageAfter(), pageAfter({ result: 'partial' })), { roomId: 'page-1', text: 'Last answer: partly there, with help' });
-	assert.deepEqual(mapNews(pageAfter(), pageAfter({ result: 'wrong' })), { roomId: 'page-1', text: 'Last answer: not there yet, with help' });
+test('a page room\'s later checks keep their words', () => {
+	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, { result: 'partial' })), { roomId: 'page-1', text: 'Last answer: partly there, with help' });
 	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, {})), { roomId: 'page-1', text: 'Last answer: with help' });
 	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, { result: 'wrong', dontKnow: true })),
 		{ roomId: 'page-1', text: 'Last answer: not there yet, with help' });
@@ -634,7 +633,7 @@ test('a page room\'s partial or wrong first answer, and any later check, keep th
 
 test('only a page room is marked as one, and its view never holds the page line', () => {
 	for (const each of mapView(map, checksFor([{ roomId: 'base-case', result: 'wrong', dontKnow: true, aided: true }])).rooms) {
-		assert.ok(!('fromPage' in each) && !('gaveUp' in each), each.id);
+		assert.ok(!('fromPage' in each), each.id);
 	}
 	assert.ok(!JSON.stringify(pageAfter({ result: 'wrong', dontKnow: true })).includes(pageLine));
 });
@@ -898,7 +897,7 @@ test('endingCheck says what a pass earned only for this chat\'s own graded answe
 	assert.equal(earned({ ...pageAfter({}, own, own, own), lastAnswer }), 'Right on your own. This room is cleared.');
 	assert.equal(earned({ ...passed, lastAnswer }, false), undefined, 'not before the grade');
 	assert.equal(earned(passed), undefined, 'the latest answer came from another chat');
-	assert.equal(earned({ ...pageAfter({}), lastAnswer }), undefined, 'day one had help');
+	assert.equal(earned({ ...pageAfter({}), lastAnswer }), undefined, 'day one earns nothing');
 	const library = mapView(map, checksFor([{ roomId: 'base-case' }]));
 	assert.equal(earned({ ...library, lastAnswer: { roomId: 'base-case', submissionId: 's0' } }), undefined, 'a library room');
 	// Help on the room stored after the pass: the help line stands, so nothing else may.

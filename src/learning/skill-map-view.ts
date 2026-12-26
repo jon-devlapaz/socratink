@@ -12,7 +12,7 @@ import { deriveMap, helpInForce, ownWords, pageRoomOf, spacedClearMs, standingCh
 /** Placement answers set where a room starts and never count toward clearing (skill-map.ts). */
 export const placementMarks: ReadonlySet<Mark> = new Set(['placed', 'placedPartly', 'placedNew']);
 
-export type Mark = 'own' | 'picked' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'partlyHelped' | 'helped' | 'notYet' | 'notYetHelped';
+export type Mark = 'own' | 'picked' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'partlyHelped' | 'helped' | 'notYet' | 'notYetHelped' | 'first';
 
 type RoomView = {
 	/** The door verdict. Only individual answers can move the steps to clear. */
@@ -39,8 +39,6 @@ type RoomView = {
 	toClear?: ToClear;
 	/** The room comes from the learner's own page. Its line, the grading key, is never sent. */
 	fromPage?: true;
-	/** The latest answer in a page room was "I don't know" or "just tell me". */
-	gaveUp?: true;
 };
 
 export type MapView = {
@@ -173,20 +171,31 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		const state = room.cleared ? 'cleared' : room.open || visited.has(room.id) ? 'open' : fogged ? 'fogged' : 'later';
 		// "You had help here" stands until the learner answers on their own, and only help given after that brings it back.
 		const lastOwn = byTime.findLastIndex((check) => check.roomId === room.id && markOf(check, helped(check)) === 'own');
-		const helpStands = room.helped && (lastOwn < 0 || byTime.slice(lastOwn + 1)
-			.some((check) => check.helpRoomId === room.id || (check.roomId === room.id && helped(check))));
+		const answers = byTime.filter((check) => check.roomId === room.id);
+		const fromPage = pageRoomOf(map, room.id) !== undefined;
+		const first = fromPage ? firstAnswerOf(answers) : undefined;
+		// A page room's first answer is stored as helped whether or not anyone helped, so it alone never says so.
+		const helpStands = room.helped && ((lastOwn < 0 && !first) || byTime.slice(lastOwn + 1)
+			.some((check) => check !== first && (check.helpRoomId === room.id || (check.roomId === room.id && helped(check)))));
 		const shared = { id: room.id, goal: room.goal, state, here: hereId === room.id,
 			visited: visited.has(room.id), helped: helpStands, ...(room.helpWasReading ? { helpWasReading: true } : {}) } as const;
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
-		const answers = byTime.filter((check) => check.roomId === room.id);
-		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map((check) => markOf(check, helped(check))),
+		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map((check) => check === first ? 'first' : markOf(check, helped(check))),
 			...(answers.length ? { lastTried: answers.at(-1)!.at, nextCheckAt: nextCheckAt(standing.filter((check) => check.roomId === room.id), helped) } : {}),
 			...(room.toClear && state !== 'cleared' ? { toClear: room.toClear } : {}),
-			...(pageRoomOf(map, room.id) ? { fromPage: true, ...(answers.at(-1)?.dontKnow ? { gaveUp: true } : {}) } : {}) };
+			...(fromPage ? { fromPage: true } : {}) };
 	});
 	return { goal: map.goal, targetLevel: map.targetLevel, clearedCount: derived.clearedCount, rooms,
 		doors: map.doors.map(({ from, to }) => ({ from, to })), otherBranches: map.otherBranches ?? [] };
+}
+
+/** A page room's first answer, among its standing answers in the order given. It is always stored as helped, so that it
+ * earns nothing (PEDAGOGY.md rule 5), so the stored help does not say that anyone helped. Every later check there has a
+ * number (`later`), which tells the two apart. What the learner sees names it "first answer"; credit never reads this. */
+export function firstAnswerOf(answers: readonly Check[]): Check | undefined {
+	const first = answers.find((check) => check.kind !== 'placement');
+	return first && first.later === undefined && helpedFor('mark', first) ? first : undefined;
 }
 
 /** `helped` is the one verdict on help for this answer (`helpInForce`), so a right answer the room's credit does not
@@ -205,7 +214,7 @@ export function markOf(check: Check, helped: boolean): Mark {
 
 export const markWords: Record<Mark, string> = { own: 'on your own', picked: 'picked right', placed: 'right at the start', placedPartly: 'partly there at the start',
 	placedNew: 'new at the start', partly: 'partly there', partlyHelped: 'partly there, with help', helped: 'with help',
-	notYet: 'not there yet', notYetHelped: 'not there yet, with help' };
+	notYet: 'not there yet', notYetHelped: 'not there yet, with help', first: 'first answer' };
 
 /** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
  * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
@@ -251,7 +260,7 @@ export function evidenceSentence(marks: readonly Mark[] | undefined, helpWasRead
 
 /** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
 export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean): string {
-	const counts = (['own', 'picked', 'partly', 'partlyHelped', 'helped', 'notYet', 'notYetHelped', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
+	const counts = (['own', 'picked', 'partly', 'partlyHelped', 'helped', 'notYet', 'notYetHelped', 'first', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
 		return count ? [`${count} ${markWord(mark, helpWasReading)}`] : [];
 	});
@@ -354,11 +363,16 @@ function lowerFirst(text: string): string {
  * answer's mark and a cleared room land as they happen (2026-12-03 tester: "know immediately if your
  * answers are right"). It uses the map page's own words, never right or wrong: the grader is unproven,
  * so a wrong mark costs a label, not a false verdict. A cleared room wins over a new mark. `event`: the first answer in a
- * page room was right with help, or a give-up, so while its check is tomorrow the rail says `helpedToday` for `text`. */
+ * page room, so while its check is tomorrow the rail says `firstToday` for `text`. */
 export type MapNews = { roomId: string; text: string; event?: true };
 
-/** A page room's day-one news (Jon's words, 2026-12-24): what happened and what comes next, not a mark. */
-export const helpedToday = 'Answered with help. Comes back tomorrow.';
+const firstSaved = 'First answer saved';
+
+/** A page room's day-one news (Jon's words, 2026-12-26): what happened and what comes next, not a mark. */
+export const firstToday = `${firstSaved}. Comes back tomorrow.`;
+
+/** Why a page room's first answer is not in what clears it: the rule, not a claim that anyone helped. */
+export const firstRule = 'Your first answer does not count. Checks from memory do.';
 
 /** Whether the room's next check is tomorrow in the learner's own calendar. Read at render, so a tab left open past
  * midnight stops saying "tomorrow". */
@@ -377,8 +391,8 @@ export function mapNews(before: MapView, after: MapView): MapNews | undefined {
 function answerNews(latest: RoomView | undefined): MapNews | undefined {
 	const mark = latest?.marks?.at(-1);
 	if (!latest?.title || !mark) return undefined;
-	const event = latest.fromPage && latest.marks!.length === 1 && (mark === 'helped' || latest.gaveUp);
-	return { roomId: latest.id, text: `Last answer: ${markWord(mark, latest.helpWasReading)}`, ...(event && { event }) };
+	if (mark === 'first') return { roomId: latest.id, text: firstSaved, event: true };
+	return { roomId: latest.id, text: `Last answer: ${markWord(mark, latest.helpWasReading)}` };
 }
 
 /** The line at the foot of one answer: its own stored mark, not the room's latest, and when the room's next check opens.
@@ -390,7 +404,7 @@ export function footLine(map: SkillMap, checks: readonly Check[], submissionId: 
 	const room = check && mapView(map, checks).rooms.find((each) => each.id === check.roomId);
 	// `mapView` gives a room one mark per standing answer in this same order, so the answer's place finds its own mark.
 	const mark = check && room?.marks?.[standing.filter((each) => each.roomId === check.roomId).indexOf(check)];
-	return mark && room?.nextCheckAt ? `Last answer: ${markWords[mark]}. Check from memory ${checkTimeWords(room.nextCheckAt, now)}, on Home.` : undefined;
+	return mark && room?.nextCheckAt ? `${mark === 'first' ? firstSaved : `Last answer: ${markWords[mark]}`}. Check from memory ${checkTimeWords(room.nextCheckAt, now)}, on Home.` : undefined;
 }
 
 /** The rail beside the conversation: the latest read of its map, and its news. `graded` is the answer that ended this chat's
