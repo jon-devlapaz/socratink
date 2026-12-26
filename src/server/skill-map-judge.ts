@@ -234,7 +234,9 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const kind = submission.step?.kind;
 	const firstAnswer = linked && previousMap !== undefined && pageRoomOf(previousMap) !== undefined && !dueAsked;
 	if (firstAnswer && kind !== 'room-start' && kind !== 'room-next') return { grade: 'skipped' };
-	if ((firstAnswer || (sitting && kind === 'room-next')) && (await store.mapChecks(home, mapOwners(owner, home)))
+	// The store decides again when it writes, for two answers graded at the same time.
+	const onlyFirst = firstAnswer || (sitting && kind === 'room-next');
+	if (onlyFirst && (await store.mapChecks(home, mapOwners(owner, home)))
 		.some((check) => check.submissionId !== (linked ? `${conversationId}/${submissionId}` : submissionId))) return { grade: 'skipped' };
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
 	// checks, noted before any grading (noteRoomHelp).
@@ -389,7 +391,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		const given = recordCheck({ roomId: explained, kind: 'explain', unprompted: false, aided: true, result: 'wrong', response: 'free', dontKnow: true },
 			{ map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo), submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), seenHelp: true });
 		if (!given.ok) return { grade: 'failed', problems: given.problems };
-		await store.recordCheck(conversationId, given.value);
+		if (!await store.recordCheck(conversationId, given.value, undefined, onlyFirst)) return { grade: 'skipped' };
 		options.why?.({ 'socratink.grade.gave_up': true });
 		return { grade: 'recorded' };
 	}
@@ -403,10 +405,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const helpedRoom = check.covers ?? check.roomId;
 	const taught = taughtBefore ?? (options.roomLab && (await helpRecords(options, owner, talkMaps(previousMap, home, helpedRoom), helpedRoom)).some((record) => taughtElsewhere(record, conversationId, check.at)));
 	const kept = await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
-		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check);
+		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check, undefined, onlyFirst);
 	// One result for each later check: when the same check was answered in another conversation of this map while
-	// this one was open or its grade was on its way, this answer is practice and the store keeps nothing.
-	if (!kept && check.later !== undefined) return { grade: 'skipped' };
+	// this one was open or its grade was on its way, this answer is practice and the store keeps nothing. So with a page
+	// room's first answer.
+	if (!kept && (check.later !== undefined || onlyFirst)) return { grade: 'skipped' };
 	return { grade: 'recorded' };
 }
 
