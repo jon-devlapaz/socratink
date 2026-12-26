@@ -432,9 +432,38 @@ test('a blank interim result after the command does not hold back the send', () 
 	}
 });
 
+test('a repeated Send message is never sent as the words of the learner', () => {
+	const command = { text: 'Send message.', final: true };
+	for (const [spoken, sentText, announcement] of [
+		[[], [], 'Nothing to send.'],
+		[[{ text: 'It stops at the base case.', final: true }], ['It stops at the base case.'], 'Sending dictated message.'],
+	]) {
+		const harness = setup();
+		const sent = [];
+		const controller = harness.mount({ onSendRequested: () => { sent.push(harness.input.value); } });
+		try {
+			harness.toggle.click();
+			const recognition = FakeRecognition.instances.at(-1);
+			recognition.emit('start');
+			const results = [...spoken, command, command];
+			results.forEach((_, index) => recognition.result(results.slice(0, index + 1), index));
+			assert.equal(harness.input.value, sentText[0] ?? '');
+			recognition.emit('end');
+			assert.deepEqual(sent, sentText);
+			assert.equal(harness.announcement.textContent, announcement);
+			assert.equal(recognition.stopCalls, 1);
+		} finally {
+			controller.destroy();
+			harness.restore();
+		}
+	}
+});
+
 test('matches only Send message in final command position', () => {
 	assert.equal(stripVoiceSendCommand('Answer. Send message!'), 'Answer.');
 	assert.equal(stripVoiceSendCommand('Answer. send, message'), 'Answer.');
+	assert.equal(stripVoiceSendCommand('Answer. Send message. Send message, send message!'), 'Answer.');
+	assert.equal(stripVoiceSendCommand('It says send message here. Send message. Send message.'), 'It says send message here.');
 	assert.equal(stripVoiceSendCommand('Answer. Send the message'), undefined);
 	assert.equal(stripVoiceSendCommand('I will send message tomorrow'), undefined);
 	assert.equal(stripVoiceSendCommand('Send Socriting'), undefined);

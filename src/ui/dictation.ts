@@ -65,7 +65,8 @@ const stopFallbackMs = 2_000;
 const reviewCompletion: DictationCompletion = { kind: 'review', announcement: 'Dictation stopped.' };
 const closingPunctuation = /^[,.;:!?%)\]}]/;
 const openingPunctuation = /[(\[{“‘]$/;
-const sendCommand = /(?:^|\s)send[\s,]+message[\s,.;:!?]*$/iu;
+// A repeated command is one command, so no copy of it is left behind as the learner's words.
+const sendCommand = /(?:(?:^|\s)send[\s,]+message[\s,.;:!?]*)+$/iu;
 
 export function stripVoiceSendCommand(text: string): string | undefined {
 	const match = sendCommand.exec(text);
