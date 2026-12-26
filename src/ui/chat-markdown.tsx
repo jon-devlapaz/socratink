@@ -1,6 +1,7 @@
 import { createContext, createElement, Fragment, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { endsOnExplain } from '../learning/learner-text.ts';
 import type { RevealDefinition } from '../reveal.ts';
 import { RevealMark } from './reveal-mark.tsx';
 import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
@@ -14,11 +15,13 @@ import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuest
 export const OpenSkillMap = createContext<(() => void) | 'drawing' | undefined>(undefined);
 
 /** `asks` sets the closing question apart, ruled above and below (DESIGN.md), so the learner sees what to
- * answer. A reveal keeps its own marking, and a reply that ends on a list, code or a table stays as written. */
+ * answer. A page room's written question is set apart whole, under a hint too: code wrote it (withWrittenEnding).
+ * Any other reveal keeps its own marking, and a reply that ends on a list, code or a table stays as written. */
 export function Markdown({ text, reveal, streaming, asks }: { text: string; reveal?: RevealDefinition; streaming?: boolean; asks?: boolean }) {
 	const blocks = parseMarkdownBlocks(text);
 	const last = blocks.at(-1);
-	const split = asks && !reveal && last?.type === 'paragraph' ? splitQuestion(last.text) : undefined;
+	const split = !asks || last?.type !== 'paragraph' ? undefined
+		: endsOnExplain(last.text) ? { lead: '', question: last.text } : reveal ? undefined : splitQuestion(last.text);
 	const body: MarkdownBlock[] = split
 		? [...blocks.slice(0, -1), ...(split.lead ? [{ type: 'paragraph' as const, text: split.lead }] : [])]
 		: blocks;

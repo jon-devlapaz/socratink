@@ -2,7 +2,7 @@ import { revealFromParts, type RevealDefinition } from '../reveal.ts';
 import type { WireSnapshot } from '../config/chat-wire.ts';
 import { modelRouteLabel } from '../config/model-route.ts';
 import { assistantTurnHasVisibleContent } from './assistant-text.ts';
-import { endsRoom, learnerVisibleText } from '../learning/learner-text.ts';
+import { endsOnExplain, endsRoom, learnerVisibleText } from '../learning/learner-text.ts';
 import {
 	cardReasoningLead,
 	questionnaireAnswerPrefix,
@@ -114,7 +114,7 @@ export function isHelpAction(turn: DisplayedTurn): boolean {
 export function offersHint(turns: readonly DisplayedTurn[]): boolean {
 	const last = turns.at(-1);
 	if (last?.role !== 'Assistant' || last.questionnaire || last.reveal) return false;
-	if (!/\?[\s*_)\]"”’]*$/.test(last.text.trim())) return false;
+	if (!/\?[\s*_)\]"”’]*$/.test(last.text.trim()) && !endsOnExplain(last.text)) return false;
 	const answers = turns.filter((turn) => turn.role === 'You' && turn.learnerKind !== 'steering');
 	return answers.length >= 2;
 }
