@@ -18,13 +18,13 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type OpenGoal, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { useStillWanted } from './still-wanted.ts';
 import { randomId } from './client/random-id.ts';
-import { fetchMapList, fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
+import { fetchHomeMaps, fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
@@ -80,6 +80,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	// The learner's maps in use, for Home's desk; empty for a first visit, so Home shows the library alone.
 	const [deskMaps, setDeskMaps] = useState<MapListing[]>([]);
+	/** The page goal the learner left before its written question, so it has no map: Home's way back to its chat. */
+	const [openGoal, setOpenGoal] = useState<OpenGoal>();
 	/** The map list answered: an empty desk then means no maps, not a list that failed or was slow. */
 	const [mapsKnown, setMapsKnown] = useState(false);
 	// Under the desk, "Start something new" leaves out the library maps the learner already has, unless none would be left.
@@ -131,15 +133,16 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		let active = true;
 		// The desk and the cards land together, so the cards never jump down when the maps arrive. A slow or
 		// failed map list shows Home without the desk, never a longer wait. A guest minted just now has no maps.
-		const maps = session.user.fresh ? Promise.resolve<MapListing[]>([])
-			: Promise.race([fetchMapList().catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), deskWithinMs))]);
+		const maps = session.user.fresh ? Promise.resolve<Awaited<ReturnType<typeof fetchHomeMaps>>>({ maps: [] })
+			: Promise.race([fetchHomeMaps(session.conversationId).catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), deskWithinMs))]);
 		const asked = libraryAnswer ?? askForLibrary();
 		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
 			if (!active) return;
 			setMapsKnown(listed !== undefined);
-			const inUse = (listed ?? []).filter((each) => !each.archived);
+			const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
 			if (inUse.length) setMapsOn(true);
 			setDeskMaps(inUse);
+			setOpenGoal(listed?.open);
 			setLibrary(found);
 		});
 		// No answer in time: Home shows without its cards, and they arrive when a second ask is answered.
@@ -257,6 +260,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (started.resume) return goBackTo(started.resume, listing.rooms);
 		seedNextRoom(next, listing, listing.next, started.opening);
 		return session.switchConversation(next);
+	};
+	/** Home desk's way back to a page goal left unfinished. Words in Home's composer wait for the next Home, as `begin` leaves them. */
+	const backToGoal = (id: string) => {
+		if (!session) return false;
+		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
+		return session.switchConversation(id);
 	};
 	const openListedMap = (id: string) => {
 		setListedMap({ id });
@@ -394,9 +403,9 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
-							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0}
+							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0 && !openGoal}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
-							desk={deskMaps.length > 0 ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
+							desk={deskMaps.length > 0 || openGoal ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} open={openGoal} onOpenGoal={backToGoal} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
 					</PageRoom.Provider>
 					</RoomCheck.Provider>

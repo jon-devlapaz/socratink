@@ -359,7 +359,7 @@ export function mountChatSurface(options: Readonly<{
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
 			syncSendButton();
-			// A blank Home takes back words left in Home's composer when a room was begun from it (chat-draft.ts).
+			// A blank Home takes back words left in Home's composer when a room or a goal's chat was opened from it (chat-draft.ts).
 			if (empty && !input.value) {
 				const kept = takeHomeDraft(options.userId);
 				if (kept) { input.value = kept; input.dispatchEvent(new Event('input', { bubbles: true })); }

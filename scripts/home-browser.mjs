@@ -16,9 +16,10 @@ export const recursion = curatedFor('recursion');
  * `fresh`: the browser holds no session yet, so the first read is refused and Home mints a guest.
  * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
  * `goals`: what the server answers when a page is added; those requests are in `asked`, not in `posts`.
+ * `open`: an unfinished page goal the map list names, `{ id, goal, at }`; its chat holds the goal and one reply. `maps`: the learner's maps.
  * `asked` lists the requests in the order they left. */
-export async function openApp(t, { motion = false, library = true, remembered = false, session = true, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
-	late = {}, fresh = false, guest = fresh, mapsFail = false, invite, path = '/', scriptFails = false, goals = () => ({ json: { goals: [] } }), grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
+export async function openApp(t, { motion = false, library = true, remembered = false, session = true, open, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
+	late = {}, fresh = false, guest = fresh, mapsFail = false, maps, invite, path = '/', scriptFails = false, goals = () => ({ json: { goals: [] } }), grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -51,6 +52,7 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 		if (url.pathname === `${appConfig.sessionPath}/invite` && invite === 'hangs') return;
 		if (url.pathname === appConfig.mapsPath && mapsFail) return route.fulfill({ status: 500, json: {} });
 		if (url.pathname === appConfig.mapsPath && late.maps) return wait(late.maps).then(() => route.fulfill({ json: { maps: [] } }));
+		if (url.pathname === appConfig.mapsPath && (open || maps)) return route.fulfill({ json: { maps: maps ?? [], ...(open && url.searchParams.get('open') !== open.id && { open }) } });
 		if (url.pathname === appConfig.libraryPath && library === 'hangs') return;
 		if (url.pathname === appConfig.libraryPath) await wait(late.library);
 		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: shelf() } }) : route.fulfill({ status: 404, json: {} });
@@ -81,6 +83,10 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 		}
 		if (action === 'map') return route.fulfill({ json: { map: null } });
 		if (action === 'events') return route.abort();
+		if (open && id === open.id) return route.fulfill({ json: { v: 1, conversationId: id, settlements: [{ submissionId: 'goal', outcome: 'completed' }], messages: [
+			{ role: 'user', display: 'visible', submissionId: 'goal', parts: [{ type: 'text', text: open.goal, state: 'done' }] },
+			{ role: 'assistant', display: 'visible', submissionId: 'goal', parts: [{ type: 'text', text: 'What do you think happens?', state: 'done' }] },
+		] } });
 		return route.fulfill({ json: { v: 1, conversationId: id, messages: [...messages], settlements: [...settlements] } });
 	});
 	const page = await context.newPage();

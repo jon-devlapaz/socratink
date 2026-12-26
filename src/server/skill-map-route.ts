@@ -11,6 +11,7 @@ import { openFixedQuestion } from '../learning/step.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
 import type { Engine } from './durable/contract.ts';
+import { openGoalSoon, type OpenGoalSource } from './open-goal.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { isCardHome } from './one-card-route.ts';
@@ -19,9 +20,10 @@ import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
 
 /** `GET /api/maps`: every map the signed-in learner and their guest aliases own (saved maps,
- * slice A). The owner comes from the session only, as in History. 404 while skill maps are off. */
+ * slice A). The owner comes from the session only, as in History. 404 while skill maps are off.
+ * With `goals`, `?open=<the conversation on screen>` also names the goal left before its map (open-goal.ts). */
 export function mountMapListRoute(app: Hono, options: { secret: string; rateLimiter: RateLimiter; authDb: AuthDb;
-	store: SkillMapStore | undefined }) {
+	store: SkillMapStore | undefined; goals?: OpenGoalSource }) {
 	app.get(appConfig.mapsPath, async (c) => {
 		const { store } = options;
 		if (!store) return c.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
@@ -29,7 +31,11 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		if (session instanceof Response) return session;
 		const aliases = await options.authDb.findAliases(session.userId);
 		c.header('Cache-Control', 'no-store');
-		return c.json({ maps: (await store.listMaps([session.userId, ...aliases])).filter((map) => !isCardHome(map.id)) });
+		const owners = [session.userId, ...aliases];
+		const onScreen = c.req.query('open');
+		const [maps, open] = await Promise.all([store.listMaps(owners),
+			options.goals && onScreen && conversationBelongsToUser(onScreen, session.userId, aliases) ? openGoalSoon(options.goals, store, owners, onScreen) : undefined]);
+		return c.json({ maps: maps.filter((map) => !isCardHome(map.id)), ...(open && { open }) });
 	});
 	/** `PATCH /api/maps/:id`: rename (`title`, '' for the map's own title) or archive (`archived`) one of the
 	 * learner's maps. Archiving hides a map from the main list and deletes nothing. */

@@ -21,6 +21,7 @@ import { mountFeedbackRoute } from './server/feedback-route.ts';
 import { reportFailure } from './server/logging.ts';
 import { logPlacementRefusals } from './server/placement-route.ts';
 import { mountMapListRoute } from './server/skill-map-route.ts';
+import type { OpenGoalSource } from './server/open-goal.ts';
 import type { SkillMapStore } from './server/skill-map-store.ts';
 import type { Inference } from './inference/index.ts';
 
@@ -34,9 +35,10 @@ const chatRateLimiter = createRateLimiter({
 });
 
 /** The app always passes `skillMap` (src/app.ts); tests may leave it out, and then `/api/maps` answers 404.
- * The app always passes `mountLibrary` too; without it `/api/library` answers 404. */
+ * The app always passes `mountLibrary` too; without it `/api/library` answers 404.
+ * With `peek`, the map list can also name a page goal left before its map; the app passes it only with page rooms on. */
 export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'> & Partial<Pick<Inference, 'tutorModels'>>, skillMap?: SkillMapStore,
-	mountLibrary?: (app: Hono) => void) {
+	mountLibrary?: (app: Hono) => void, peek?: OpenGoalSource['peek']) {
 	const app = new Hono();
 	app.onError((_error, context) => {
 		reportFailure('request_failed');
@@ -77,7 +79,8 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		requireChatSession({ secret: sessionSecret, rateLimiter: chatRateLimiter, authDb }),
 	);
 	mountConversationHistory(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, index: conversationIndex, skillMap });
-	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap });
+	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap,
+		goals: peek && { index: conversationIndex, peek } });
 	mountLibrary?.(app);
 
 	app.route(appConfig.chatAgentPath, chatRouter);

@@ -37,7 +37,10 @@ const roomLab = createRoomLabStore(target);
 // A learner's revisions of their answers: kept beside the originals, read by the journal only, never graded (revision-store.ts).
 const revisions = createRevisionStore(target);
 const standIn = process.env.VERCEL_ENV !== 'production';
-const engine = await openEngine({ target, roomLab: standIn ? undefined : roomLab, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, trace });
+// One-room maps from a goal on the learner's own page (page-room.ts), and Home's way back to a goal left before its map.
+// Off: one switch for both, so neither is on without the other.
+const pageRooms: boolean = false;
+const engine = await openEngine({ target, roomLab: standIn ? undefined : roomLab, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace });
 const chat = new Hono();
 
 async function registeredLearner(context: Context) {
@@ -71,4 +74,4 @@ mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, standIn, aliasesOf: (o
 } });
 mountBrowserBridge(chat, engine, inference.selection);
 
-export default createApp(chat, inference, skillMap, mountLibraryRoute);
+export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined);

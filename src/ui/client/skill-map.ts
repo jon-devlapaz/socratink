@@ -1,7 +1,7 @@
 import { appConfig } from '../../config/app.config.ts';
 import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { JournalView } from '../../learning/journal-view.ts';
-import type { MapListing, MapView } from '../../learning/skill-map-view.ts';
+import type { MapListing, MapView, OpenGoal } from '../../learning/skill-map-view.ts';
 
 /** This conversation's skill map, null before one is drawn, or 'off' when the server does not
  * judge skill maps at all. `whole` asks for the map as itself, as Your maps and Home show it, not as one conversation's:
@@ -43,11 +43,23 @@ export function rememberMapStrip(conversationId: string, hasMap: boolean) {
 }
 
 /** Every map this learner owns, latest activity first. Throws when the list cannot be read. */
-export async function fetchMapList(): Promise<MapListing[]> {
-	const response = await fetch(appConfig.mapsPath, { cache: 'no-store', credentials: 'same-origin' });
-	const body = response.ok ? await response.json().catch(() => undefined) as { maps?: unknown } | undefined : undefined;
+export const fetchMapList = async () => (await readMaps()).maps as MapListing[];
+
+/** The same list for Home, with the page goal the learner left before its map, if there is one. The server looks for it only
+ * when `onScreen`, the conversation the page shows, is blank: this page cannot tell before its history has loaded, and
+ * waiting for that would hold Home back. */
+export async function fetchHomeMaps(onScreen: string): Promise<{ maps: MapListing[]; open?: OpenGoal }> {
+	const { maps, open } = await readMaps(`?open=${encodeURIComponent(onScreen)}`);
+	const { id, goal, at } = (open ?? {}) as Partial<OpenGoal>;
+	const whole = typeof id === 'string' && typeof goal === 'string' && typeof at === 'string';
+	return { maps: maps as MapListing[], ...(whole && { open: { id, goal, at } }) };
+}
+
+async function readMaps(query = ''): Promise<{ maps: unknown[]; open?: unknown }> {
+	const response = await fetch(`${appConfig.mapsPath}${query}`, { cache: 'no-store', credentials: 'same-origin' });
+	const body = response.ok ? await response.json().catch(() => undefined) as { maps?: unknown; open?: unknown } | undefined : undefined;
 	if (!Array.isArray(body?.maps)) throw new Error(`Your maps could not load (${response.status}).`);
-	return body.maps as MapListing[];
+	return { maps: body.maps, open: body.open };
 }
 
 /** The learner's journal for the map this conversation works on, null before a map is drawn, or 'off'
