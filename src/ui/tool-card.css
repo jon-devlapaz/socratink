@@ -69,7 +69,7 @@
 	color: var(--quiet);
 	background: none;
 	font-family: var(--font-sans);
-	font-size: calc(var(--text-xs) * var(--type-scale, 1));
+	font-size: var(--text-label);
 	font-weight: 400;
 	line-height: var(--leading-normal);
 	white-space: pre-wrap;

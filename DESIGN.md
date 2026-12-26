@@ -197,6 +197,7 @@ or pressed. The learner's text size in Settings multiplies reading text.
 | `--text-control` | 15px | keys only |
 | `--text-sm` | 14px | support |
 | `--text-xs` | 12px | labels; nothing is smaller |
+| `--text-label` | 12px | labels that grow with the learner's text size; Small leaves them at 12px |
 
 Line height is `--leading-tight` (1.15) for titles, `--leading-snug` (1.3) for
 questions, `--leading-normal` (1.5) for short text and `--leading-reading`

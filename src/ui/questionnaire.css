@@ -153,7 +153,7 @@
 
 .questionnaire-choice-description {
 	color: var(--muted);
-	font-size: calc(var(--text-xs) * var(--type-scale, 1));
+	font-size: var(--text-label);
 	line-height: var(--leading-snug);
 }
 
@@ -189,6 +189,12 @@
 	min-height: calc(2lh + 1.4rem + 2px);
 	max-height: 12lh;
 	resize: none;
+}
+
+/* An ink line, as in the tray's field: a tap puts the caret here too. */
+.questionnaire-freeform-label textarea:focus-visible {
+	outline: var(--line-focus) solid var(--ink);
+	outline-offset: -1px;
 }
 
 .questionnaire-actions {
