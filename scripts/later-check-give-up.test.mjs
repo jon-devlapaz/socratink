@@ -65,7 +65,9 @@ test('a skipped "idk man" on a library room\'s later check is stored with help o
 });
 
 test('a message code skips that holds more than the request to be told stores nothing, and the check stays due', async (t) => {
-	for (const text of ['Tell me the answer after mine: no, n moves away from zero.', 'Can you explain without having to tell me the answer?']) {
+	// The last two hold a try in another script, which the request's own pattern reads as punctuation.
+	for (const text of ['Tell me the answer after mine: no, n moves away from zero.', 'Can you explain without having to tell me the answer?',
+		'Tell me the answer: вода входит в клетку', 'Tell me the answer, 水进入细胞']) {
 		const { store, check, say } = await dueRoom(t);
 		const { step, grade, calls } = await say(`${owner}:more`, text);
 		assert.deepEqual([step.kind, calls], ['due-check', 0], 'code skips it before the grader reads it');
