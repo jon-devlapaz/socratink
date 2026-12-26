@@ -849,7 +849,7 @@ test('a stopped hint with words counts as help on the answer that follows it in 
 	assert.deepEqual([check.later, check.seenHelp, check.aided, check.unprompted], [0, true, true, false]);
 });
 
-test('“just tell me” on a later check stores no grade, and the explanation it got is help for a fresh chat', async (t) => {
+test('“just tell me” on a later check is stored with help, and the explanation it got is help for a fresh chat', async (t) => {
 	const { maps, post, checks } = await liveDoor(t);
 	const chat = `${owner}:told`;
 	await maps.linkMap(chat, home, room.roomId);
@@ -858,10 +858,11 @@ test('“just tell me” on a later check stores no grade, and the explanation i
 		complete: async () => { calls += 1; return JSON.stringify({ skip: true }); },
 		snapshot: { submissions: [{ id: 'tell', outcome: 'completed', text: 'just tell me', step: laterCheck }],
 			messages: [{ role: 'assistant', submissionId: 'tell', text: 'Only what happens next counts: the view judges an act by its results.' }] } });
-	assert.notEqual(judged.grade, 'recorded');
-	assert.deepEqual(await checks(), []);
-	await freshAnswer(maps, post.store, 'copied', start + 60_000);
-	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
+	assert.deepEqual([judged.grade, calls], ['recorded', 0]);
+	assert.deepEqual((await checks()).map((check) => [check.later, check.result, check.dontKnow, check.aided, check.unprompted]), [[0, 'wrong', true, true, false]]);
+	assert.equal((await freshAnswer(maps, post.store, 'same-check', start + 60_000)).grade, 'skipped');
+	await freshAnswer(maps, post.store, 'copied', start + 60_000, { ...laterCheck, later: 1 });
+	assert.deepEqual((await checks()).filter((check) => check.later === 1).map((check) => [check.aided, check.unprompted]), [[true, false]]);
 });
 
 test('one later check answered in two chats stores one result', async (t) => {
