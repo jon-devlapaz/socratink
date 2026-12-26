@@ -353,7 +353,7 @@ test('a page chat whose question no longer waits is not gone back to', async (t)
 		['a visit that does not ask to resume', pageAsked, false],
 	]) {
 		const { link } = await pageChat(t, turns);
-		assert.deepEqual(await link(`${owner}:again`, resume), { linked: true, opening: false }, name);
+		assert.deepEqual(await link(`${owner}:again`, resume), { linked: true, opening: true }, name);
 	}
 });
 

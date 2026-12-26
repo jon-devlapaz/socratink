@@ -414,8 +414,9 @@ describe('a practice visit to a room from the learner\'s page', () => {
 		assert.deepEqual(await roomNextStep(store, visit, talk([sent('h', { step: { ...help, start } }), sent('a', { step: answer })]), plain), over);
 	});
 
-	it('a study visit still opens on nothing', async () => {
-		assert.equal(await roomOpeningStep(await visited('study'), visit, plain), undefined);
+	it('a study visit, opened before the room had an answer, asks the stored question for its first one', async () => {
+		const { practice: _practice, ...first } = start;
+		assert.deepEqual(await roomOpeningStep(await visited('study'), visit, plain), { ...first, firstAnswer: true });
 	});
 });
 

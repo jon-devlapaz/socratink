@@ -18,7 +18,7 @@ import { startCall, type CallScope } from './trace-calls.ts';
 import { noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
-import { roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
+import { noAttempt, roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
 import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
@@ -38,6 +38,7 @@ import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
  *   begun from a curated map grades even its first message, against the opening code showed.
  * - A chat that works toward a goal from the learner's own page (page-room.ts) draws no map here and grades one answer,
  *   the one to the explain question code showed. It counts as helped: the replies before it talked the goal through.
+ *   So does the room's first answer in a visit from Home, when that chat stored none.
  *   Giving that question up (gaveUp) is stored wrong when the grader skips it, so its check from memory still comes.
  * Learner text goes only to the conversation's own model. */
 
@@ -227,8 +228,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// is made and no check is stored. The reply is help for the room's next check, as after a room ended.
 	// The reply is help for the room's next check, noted before any grading (noteRoomHelp).
 	if (linked && await store.linkMode(conversationId, [owner]) === 'practice') return { grade: 'practice' };
-	// A page room has one written question. Any other visit than its later check asks the tutor's own, which has no key.
-	if (linked && previousMap && pageRoomOf(previousMap) && !dueAsked) return { grade: 'skipped' };
+	// A page room has one written question. Outside its later check, a visit is graded only on the answer to that question while
+	// the room has no stored answer (room-start.ts pageOpening): any other message there answers the tutor's own, which has no key.
+	const kind = submission.step?.kind;
+	if (linked && previousMap && pageRoomOf(previousMap) && !dueAsked && ((kind !== 'room-start' && kind !== 'room-next')
+		|| (await store.mapChecks(home, mapOwners(owner, home))).some((check) => check.submissionId !== `${conversationId}/${submissionId}`))) return { grade: 'skipped' };
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
 	// checks, noted before any grading (noteRoomHelp).
 	if (submission.step?.kind === 'room-over') return { grade: 'skipped' };
@@ -308,7 +312,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	let afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
 	// An answer that follows a help turn is never the learner's own work, whatever that help was (unsure counts as helped).
 	const openingAsked = opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question,
-		seenHelp: helpTurns > 0 || partial || opening.move !== 'ask' || opening.reading !== undefined };
+		seenHelp: helpTurns > 0 || partial || opening.move !== 'ask' || opening.reading !== undefined || opening.firstAnswer === true };
 	// After such turns later in the room, the question is the written one that stayed open, not the words of the last
 	// reply. With no help turn between, the help is what the reply that showed the question held.
 	const asker = snapshot.submissions[asked];
@@ -361,21 +365,23 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const linkedGoal = roomOfLink ? previousMap.rooms.find((room) => room.id === roomOfLink) : undefined;
 	const target = due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written
 		?? (linkedGoal && { roomId: linkedGoal.id, keyIdeas: [linkedGoal.canDo] });
-	const helpRoom = due?.target.roomId ?? (afterHelpOnly ? opening?.roomId : stayedOpen || sitting ? written?.roomId : undefined);
+	const firstAnswer = opening?.firstAnswer === true;
+	const helpRoom = due?.target.roomId ?? (afterHelpOnly || firstAnswer ? opening?.roomId : stayedOpen || sitting ? written?.roomId : undefined);
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target, seenHelp: question.seenHelp,
 		// Help on a written question that code showed and kept open is help on that question's room.
-		...((helpTurns > 0 || sitting) && helpRoom ? { helpRoom } : {}),
+		...((helpTurns > 0 || sitting || firstAnswer) && helpRoom ? { helpRoom } : {}),
 		...(due && dueAsked?.later !== undefined ? { later: dueAsked.later } : {}) });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
 		return { grade: 'failed', problems: graded.problems };
 	}
 	if ('skipped' in graded) {
-		if (!sitting || !written || submission.step?.kind !== 'room-next' || !gaveUp(submission.text, submission.step.noAttempt)) return { grade: 'skipped' };
-		const given = recordCheck({ roomId: written.roomId, kind: 'explain', unprompted: false, aided: true, result: 'wrong', response: 'free', dontKnow: true },
+		const explained = firstAnswer ? opening?.roomId : sitting && submission.step?.kind === 'room-next' ? written?.roomId : undefined;
+		if (!explained || !gaveUp(submission.text, noAttempt({ text: submission.text }))) return { grade: 'skipped' };
+		const given = recordCheck({ roomId: explained, kind: 'explain', unprompted: false, aided: true, result: 'wrong', response: 'free', dontKnow: true },
 			{ map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo), submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), seenHelp: true });
 		if (!given.ok) return { grade: 'failed', problems: given.problems };
 		await store.recordCheck(conversationId, given.value);

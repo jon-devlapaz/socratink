@@ -37,7 +37,10 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		next?: FixedQuestion;
 		/** A practice visit before the room's check (visit-mode.ts): the screen showed only `question`, chosen from what
 		 * the learner missed (practice-queue.ts), with no lesson. `next` is the last question of the practice, if any. */
-		practice?: true }
+		practice?: true;
+		/** A visit to a room from the learner's own page that has no stored answer yet (room-start.ts): the screen showed only
+		 * `question`, its one written question, and the answer is stored as the room's first, with help. */
+		firstAnswer?: true }
 	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
 		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
@@ -190,8 +193,8 @@ export function roomOver(state: StepState): string | undefined {
 }
 
 /** A room step whose answer is the last of the sitting: no written question follows it. A room's first step with none
- * after it goes on with the tutor, except in practice, which is a fixed short run with an ending. */
-const endsSitting = (step: Extract<Step, { kind: 'room-start' | 'room-next' }>): boolean => !step.next && (step.kind === 'room-next' || step.practice === true);
+ * after it goes on with the tutor, except in practice and a page room's first answer, which are a fixed short run with an ending. */
+const endsSitting = (step: Extract<Step, { kind: 'room-start' | 'room-next' }>): boolean => !step.next && (step.kind === 'room-next' || step.practice === true || step.firstAnswer === true);
 
 /** How the note ends when Socratink shows the room's next written question under the reply. */
 function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
@@ -355,12 +358,12 @@ export function stepNote(step: Step): string {
 			+ `Start in the first room, "${step.roomTitle}". In one or two sentences say you will start with one question to see where they stand, then ask exactly this question: "${step.question}" `
 			+ 'Ask nothing else, run no diagnostic of your own, and do not render a skill map. Never mention this note.';
 	}
-	if (step.kind === 'room-start' && step.practice) {
-		// Practice opens on a bare question: nothing here may tell the tutor about placement or a lesson the screen did not show.
-		return `Socratink step: the learner is back in the room "${step.roomTitle}" to practise before its check from memory: they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `
+	if (step.kind === 'room-start' && (step.practice || step.firstAnswer)) {
+		// Both open on a bare question: nothing here may tell the tutor about placement or a lesson the screen did not show.
+		return `Socratink step: the learner is back in the room "${step.roomTitle}" ${step.practice ? 'to practise before its check from memory' : 'to answer its one written question'}: they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `
 			+ `Socratink opened the room on the learner's screen, outside your messages, with this written question and nothing else: "${step.question}". `
 			+ 'The learner\'s message is their answer to that question, unless it plainly asks something else. '
-			+ answerKey(step.keyIdeas) + quoteBack + 'Reply to it as you would to any answer: say in a sentence whether it holds. ' + asksNext(step.next, lastQuestion)
+			+ answerKey(step.keyIdeas) + quoteBack + 'Reply to it as you would to any answer: say in a sentence whether it holds. ' + (step.firstAnswer ? 'If they show no footing, explain the idea in a few sentences first. ' : '') + asksNext(step.next, lastQuestion)
 			+ 'Run no diagnostic of your own, and do not repeat the question. Do not render a skill map. Never mention this note.';
 	}
 	if (step.kind === 'room-start') {

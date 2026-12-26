@@ -476,21 +476,21 @@ describe('the sitting that follows', () => {
 describe('a visit opened from Home before the explain answer and left open until the later check', () => {
 	const day = 24 * 3_600_000;
 	const chat = `${owner}:left-open`;
-	/** The visit opens on a screen with no question, the explain answer is stored in the first chat, and two days pass. */
+	/** The visit opens on the written question, the explain answer is stored in the first chat, and two days pass. */
 	const leftOpen = (run) => sitting({}, async (tools) => {
 		const { engine, store } = tools;
 		const start = new Date(Date.now() - 2 * day);
 		await store.saveMap(id, pageMap(), start);
 		assert.deepEqual(await openVisit(store, chat, id, 'page-1', start), { linked: true, mode: 'study' });
 		const opening = () => conversationOpening(store, chat, { snapshot: engine.snapshot });
-		assert.equal(await opening(), undefined, 'the screen shows no question');
+		assert.equal((await opening())?.question, question, 'the room has no answer yet, so the screen asks for one');
 		await store.recordCheck(id, { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, seenHelp: true, result: 'correct', response: 'free',
 			submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: start.toISOString() });
 		await run({ ...tools, opening });
 	});
 
 	for (const [name, text] of [['an answer', explained], ['a request for a hint', 'can I have a hint?']]) {
-		it(`${name} sent before the question was on the screen is not taken`, () => leftOpen(async ({ engine, send, checks, prompts }) => {
+		it(`${name} sent by a screen that showed no question is not taken`, () => leftOpen(async ({ engine, send, checks, prompts }) => {
 			await assert.rejects(send(text, { chat }), OpeningChangedError);
 			assert.deepEqual((await engine.snapshot(chat)).submissions, []);
 			assert.deepEqual(prompts, [], 'nothing is graded');
