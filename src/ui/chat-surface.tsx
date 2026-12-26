@@ -775,6 +775,11 @@ export function mountChatSurface(options: Readonly<{
 		hasConversation() {
 			return turns.length > 0 || requestState.kind !== 'idle';
 		},
+		/** The tutor has replied here, so what the learner sent is saved and History lists it. An unsent draft, or a
+		 * first send that was refused, is not there. */
+		hasReply() {
+			return turns.some((turn) => turn.role === 'Assistant');
+		},
 		/** A room begun from the library is on screen, answered or not. */
 		showsRoom() {
 			return Boolean(roomShown());
