@@ -29,9 +29,23 @@ export function hasStoredDraft(conversationId: string): boolean {
 	}
 }
 
+const leftKey = 'socratink-tab-left';
+
+/** Takes the mark a page of this tab left as it went away. A copy of a tab is made while the page is open, so it has none. */
+function takeLeftMark(): boolean {
+	try {
+		const left = sessionStorage.getItem(leftKey) !== null;
+		sessionStorage.removeItem(leftKey);
+		return left;
+	} catch {
+		return false;
+	}
+}
+
 let returnedToDrafts: boolean | undefined;
 let returnSheet: SignInSheet | undefined;
-// A reload, or the return from sign-in, is the same tab coming back. Read once per page.
+// A reload, the return from sign-in, or this address opened again after another page (swarm S069, 2026-12-26) is the
+// same tab coming back. Read once per page.
 function returnsToDrafts() {
 	if (returnedToDrafts !== undefined) return returnedToDrafts;
 	const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
@@ -43,7 +57,13 @@ function returnsToDrafts() {
 		sessionStorage.removeItem(signInReturnKey);
 	} catch {
 	}
-	returnedToDrafts = navigation?.type === 'reload' || signInReturn;
+	const sameTab = takeLeftMark();
+	returnedToDrafts = navigation?.type === 'reload' || signInReturn || sameTab;
+	globalThis.addEventListener?.('pagehide', () => {
+		try { sessionStorage.setItem(leftKey, '1'); } catch {}
+	});
+	// Back brought this same page out of the browser's cache: it is open again, so a copy made now must find no mark.
+	globalThis.addEventListener?.('pageshow', (event) => { if (event.persisted) takeLeftMark(); });
 	return returnedToDrafts;
 }
 
@@ -84,10 +104,16 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 			}
 		}
 	}
+	// Back can also show this page as it was, after a later page of this tab sent or changed these words. The old ones
+	// must not come back as unsent, so the page starts again from what the tab keeps now.
+	const stored = () => { try { return sessionStorage.getItem(key); } catch { return null; } };
+	let atLeave: string | null = null;
+	globalThis.addEventListener?.('pagehide', () => { atLeave = stored(); });
+	globalThis.addEventListener?.('pageshow', (event) => { if (event.persisted && stored() !== atLeave) location.reload(); });
 	return { restored, save };
 }
 
-/** Words in Home's tray last as a chat draft does: in this tab, through a reload or a sign-in (tray.ts). */
+/** Words in Home's tray last as a chat draft does: in this tab, until it closes (tray.ts). */
 export const openTrayDraft = () => openTabDraft('socratink-tray');
 
 /** Puts text in a conversation's composer for when this tab reloads into it. */
@@ -225,17 +251,17 @@ export function mountChatDraft(input: HTMLTextAreaElement, conversationId: strin
 		sending: (text: string, sentBefore: number) => sending({ text, sentBefore }),
 		/** The server took or refused the send, so the saved words are no longer in flight. */
 		taken: () => sending(undefined),
-		/** After a reload that came while the composer's words were in flight, the restored draft is dropped when the
-		 * conversation shows those words as the very message that send added (swarm, 2026-12-19). A draft that only
-		 * repeats an earlier answer stays: the count of learner messages tells the two apart. */
+		/** After the page left while the composer's words were in flight, the restored draft is dropped when the
+		 * conversation shows those words as the very message that send added (swarm, 2026-12-19), also when another tab
+		 * has sent more since. A draft that only repeats an earlier answer stays: its place in the count tells the two apart. */
 		dropIfSent(sent: readonly string[]) {
 			const restored = draft.restored;
 			const mark = inFlight;
 			draft.restored = undefined;
 			inFlight = undefined;
 			sending(undefined);
-			if (!restored || !mark || input.value !== restored || sent.length !== mark.sentBefore + 1) return;
-			if (mark.text.trim() !== restored.trim() || restored.trim() !== sent.at(-1)?.trim()) return;
+			if (!restored || !mark || input.value !== restored) return;
+			if (mark.text.trim() !== restored.trim() || restored.trim() !== sent[mark.sentBefore]?.trim()) return;
 			input.value = '';
 			draft.save('');
 		},
