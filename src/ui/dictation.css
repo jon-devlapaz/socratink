@@ -131,14 +131,12 @@
 	margin: 0;
 }
 
+/* On a phone it takes two or three lines beside the keys. Three fit in the foot the field keeps clear (styles.css). */
 .dictation-error {
 	display: block;
-	overflow: hidden;
 	color: var(--error);
 	font-size: var(--text-xs);
 	line-height: var(--leading-snug);
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .dictation-toggle:not([hidden]) {
