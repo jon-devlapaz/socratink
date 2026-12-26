@@ -238,5 +238,10 @@ export const endsRoom = (text: string) => text.trimEnd().endsWith(roomDoneLine);
 /** The words above the first written question of a typed topic's room (step.ts withWrittenEnding): code owns that opening whole. */
 export const typedStartLead = 'Let\'s start with one question to see where you stand.';
 
+const fromMemory = 'Write it from memory, in your own words: ';
+
 /** The written question of a room drawn from the learner's own goal: the goal's words in one fixed frame. The map stores the result. */
-export const explainQuestion = (goal: string) => `Write it from memory, in your own words: ${goal.trim().replace(/[.?!\s]+$/u, '')}.`;
+export const explainQuestion = (goal: string) => `${fromMemory}${goal.trim().replace(/[.?!\s]+$/u, '')}.`;
+
+/** A reply, or its last paragraph, that ends on that question. It closes with a full stop, so the page knows it by its frame. */
+export const endsOnExplain = (text: string) => text.trimEnd().split(/\n\s*\n/u).at(-1)!.startsWith(fromMemory);

@@ -5,7 +5,7 @@ import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
 import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
 import { doorOpen, labRoom } from '../learning/room-lab.ts';
-import { mapNameLimit, mapView } from '../learning/skill-map-view.ts';
+import { lastAnswerOf, mapNameLimit, mapView } from '../learning/skill-map-view.ts';
 import { pageRoomOf } from '../learning/skill-map.ts';
 import { openFixedQuestion } from '../learning/step.ts';
 import type { AuthDb } from './auth-db.ts';
@@ -95,6 +95,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const library = curatedAtHome(home);
 		const title = name?.title ?? library?.topic;
 		const view = mapView(map, checks, here);
+		const lastAnswer = lastAnswerOf(checks, id, home);
 		// A typed topic can also start a curated map. The signed-in learner owns the door tries,
 		// even when the map belongs to a guest alias. Only the state goes on the map.
 		const source = library ?? curatedForMap(map);
@@ -112,7 +113,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 					: doorOpen([last], today) ? 'again' : 'missed';
 			}
 		}
-		return c.json({ map: { ...view, id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }) } });
+		return c.json({ map: { ...view, id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }) }, ...(lastAnswer && { lastAnswer }) });
 	});
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
 	// `use`, optional, is where the learner said they will use the map: kept on the map for every room's tutor.

@@ -405,8 +405,8 @@ async function openingStep(store: SkillMapStore, id: string, text: string, curat
 	let unseen = false;
 	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
-		// A visit that opened as study, before the room had a check to come, may have shown no question (a room from the
-		// learner's page). Left open until the check came due, its first message answers nothing the screen asked.
+		// A library room's visit that opened as study, before the room had a check to come, may be on a screen that showed no
+		// question. Left open until the check came due, its first message answers nothing the screen asked.
 		unseen = shown === undefined && writtenDue(due) !== undefined && await store.linkMode(id, [userIdFromConversationId(id)!]) === 'study';
 		checked = true;
 		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }, shownReading) ?? (ownPage ? undefined : await curatedStartStep(store, id, text)) : undefined;

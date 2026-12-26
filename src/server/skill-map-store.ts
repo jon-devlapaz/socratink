@@ -23,8 +23,9 @@ export interface SkillMapStore {
 	latestMap(conversationId: string, ownerIds: readonly string[]): Promise<SkillMap | undefined>;
 	/** False when this tool call's judgment of this room is stored: a replayed call writes nothing. False too when the map
 	 * already holds this later check of the room, or one after it, from any of its conversations: each later check has one result. `ownerIds` are the ids those are read under, by default
-	 * the conversation's owner and the map's; with none, a later check stores nothing. */
-	recordCheck(conversationId: string, check: Check, ownerIds?: readonly string[]): Promise<boolean>;
+	 * the conversation's owner and the map's; with none, such a check stores nothing. `first` is for the one first answer of a
+	 * page room: false when any of the map's conversations already holds a check of the room. */
+	recordCheck(conversationId: string, check: Check, ownerIds?: readonly string[], first?: boolean): Promise<boolean>;
 	/** By turn, then in the order stored; read for the learner and their guest aliases. */
 	checks(conversationId: string, ownerIds: readonly string[]): Promise<Check[]>;
 	/** Starts `conversationId` on the map `mapConversationId` belongs to, at `roomId` (saved maps,
@@ -140,7 +141,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING 1`,
 	// the quotes are escaped, so only the check's own field matches.
 	recordLater: `INSERT INTO socratink_checks (conversation_id, submission_id, room_id, call_id, owner_user_id, turn, at, check_json)
 SELECT $1, $2, $3, $4, $5, $6::integer, $7, $8 WHERE NOT EXISTS (SELECT 1 FROM socratink_checks
-	WHERE room_id = $3 AND owner_user_id = ANY($9::text[]) AND substring(check_json from '"later":([0-9]+)')::int >= $11
+	WHERE room_id = $3 AND owner_user_id = ANY($9::text[]) AND COALESCE(substring(check_json from '"later":([0-9]+)')::int, -1) >= $11
 	AND (conversation_id = $10 OR conversation_id IN (SELECT conversation_id FROM socratink_map_links
 		WHERE map_conversation_id = $10 AND owner_user_id = ANY($9::text[]))))
 ON CONFLICT DO NOTHING RETURNING 1`,
@@ -211,11 +212,12 @@ function createPostgresSkillMapStore(client: AuthPgClient, inTransaction: InTran
 			const row = (await client.query(POSTGRES.latestMap, [conversationId, ownerIds])).rows[0] as { map: string } | undefined;
 			return row ? JSON.parse(row.map) as SkillMap : undefined;
 		},
-		async recordCheck(conversationId, check, ownerIds) {
+		async recordCheck(conversationId, check, ownerIds, first) {
 			const owner = ownerOf(conversationId);
 			await ensure();
 			const row = checkRow(conversationId, owner, check);
-			if (check.later === undefined) return (await client.query(POSTGRES.recordCheck, row)).rows.length === 1;
+			const from = onceFrom(check, first);
+			if (from === undefined) return (await client.query(POSTGRES.recordCheck, row)).rows.length === 1;
 			if (ownerIds?.length === 0) return false;
 			const home = await this.mapHome(conversationId, ownerIds ?? [owner]);
 			const readers = ownerIds ?? mapOwners(owner, home);
@@ -223,7 +225,7 @@ function createPostgresSkillMapStore(client: AuthPgClient, inTransaction: InTran
 			// it then reads what the one before stored.
 			return inTransaction(async (turn) => {
 				await turn.query(POSTGRES.lockLater, [`socratink_checks:later:${home}:${check.roomId}`]);
-				return (await turn.query(POSTGRES.recordLater, [...row, readers, home, check.later])).rows.length === 1;
+				return (await turn.query(POSTGRES.recordLater, [...row, readers, home, from])).rows.length === 1;
 			});
 		},
 		async checks(conversationId, ownerIds) {
@@ -328,10 +330,11 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 				.get(conversationId, ...ownerIds) as { map: string } | undefined;
 			return row ? JSON.parse(row.map) as SkillMap : undefined;
 		},
-		async recordCheck(conversationId, check, ownerIds) {
+		async recordCheck(conversationId, check, ownerIds, first) {
 			const owner = ownerOf(conversationId);
 			const row = checkRow(conversationId, owner, check);
-			if (check.later === undefined) return database.prepare(`INSERT INTO socratink_checks
+			const from = onceFrom(check, first);
+			if (from === undefined) return database.prepare(`INSERT INTO socratink_checks
 				(conversation_id, submission_id, room_id, call_id, owner_user_id, turn, at, check_json)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).run(...row).changes === 1;
 			if (ownerIds?.length === 0) return false;
@@ -340,11 +343,11 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 			return database.prepare(`INSERT INTO socratink_checks
 				(conversation_id, submission_id, room_id, call_id, owner_user_id, turn, at, check_json)
 				SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM socratink_checks
-					WHERE room_id = ? AND owner_user_id IN (${owners(readers)}) AND json_extract(check_json, '$.later') >= ?
+					WHERE room_id = ? AND owner_user_id IN (${owners(readers)}) AND COALESCE(json_extract(check_json, '$.later'), -1) >= ?
 					AND (conversation_id = ? OR conversation_id IN (SELECT conversation_id FROM socratink_map_links
 						WHERE map_conversation_id = ? AND owner_user_id IN (${owners(readers)}))))
 				ON CONFLICT DO NOTHING`)
-				.run(...row, check.roomId, ...readers, check.later, home, home, ...readers).changes === 1;
+				.run(...row, check.roomId, ...readers, from, home, home, ...readers).changes === 1;
 		},
 		async checks(conversationId, ownerIds) {
 			if (ownerIds.length === 0) return [];
@@ -532,6 +535,10 @@ export async function libraryAt(store: SkillMapStore, home: string, owners: read
 	const map = await store.latestMap(home, owners);
 	return map && curatedForMap(map);
 }
+
+/** A check that its map keeps once is not stored when the room holds one counted from this on: a later check its own count or
+ * after, a room's first any check at all (one with no count reads as -1). Undefined for a check that always stores. */
+const onceFrom = (check: Check, first = false): number | undefined => check.later ?? (first ? -1 : undefined);
 
 /** Who may read the map at `home` from a conversation of `owner`: the owner, and also the home's own owner
  * when a link leads to a map drawn under a guest alias before sign-in. Links are made only after the route

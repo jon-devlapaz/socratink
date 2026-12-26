@@ -70,6 +70,24 @@ export function asksOwnQuestion(answer: string): boolean {
 	return words.split(' ').length <= 40 && interrogative.test(words) && !attempt.test(words) && !hedgedAnswer.test(words);
 }
 
+const guess = /\b(?:because|since|i think|i guess|i believe|maybe|probably|so it)\b/u;
+const statementTag = /[,.;:\u2013\u2014-]\s*(?:right|correct|yes|no)\W*$/iu;
+
+/** A message taken as a question of the learner's own at a page room's one written question. It reads the form of the message
+ * only, never whether it is a real attempt: the message ends on a question mark, is not long, and holds none of the words in
+ * `guess` or the forms beside it. So it is wrong both ways:
+ * - A side question that holds such a word is taken as the answer and spends the question: "Can I see my page because I
+ *   forgot the wording?", "Maybe I should look at my page first?", "I think I misunderstood the instructions. Can I see my page?"
+ * - A proposed answer put as a plain question is taken as a side question: "Does water move toward the salt?" The question
+ *   stays open and is asked again.
+ * A question spent with no answer stored is recovered by reopening the room from Home, which asks it again (room-start.ts
+ * pageOpening). How to tell the two apart better is a design decision still to be made. */
+export function mayAskOwnQuestion(answer: string): boolean {
+	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix) || !/\?[^\p{L}\p{N}]*$/u.test(answer)) return false;
+	const words = normalized(answer);
+	return words.split(' ').length <= 40 && !guess.test(words) && !hedgedAnswer.test(words) && !statementTag.test(answer);
+}
+
 const aboutGrade = /\b(?:(?:my (?:last |previous |earlier |first )?answer|i) (?:was|is) (?:right|correct|fine|ok|wrong)|(?:was|is) my (?:last |previous |earlier )?answer (?:right|correct|wrong)|you (?:marked|graded) (?:it|that|me|mine|my)(?: as)?(?: wrong| incorrect)?|(?:why|how come) (?:did|do) you (?:mark|grade|say)(?: (?:it|that|me|mine))?(?: as)?(?: wrong| incorrect)?|mark(?:ed)? (?:me|it|that|mine) (?:as )?(?:wrong|incorrect)|why not)\b/u;
 const otherTopic = /\b(?:(?:switch|change) (?:the )?(?:topic|subject)|talk about something else|(?:a )?(?:different|another|new) (?:topic|subject))\b/u;
 /** The only words an off-question message may hold besides its grade or topic phrase. Anything else may be an answer. */

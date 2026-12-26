@@ -9,9 +9,10 @@ import type { MapListing, MapView } from '../../learning/skill-map-view.ts';
 export async function fetchSkillMap(conversationId: string, whole = false): Promise<MapView | null | 'off'> {
 	const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map${whole ? '?whole=1' : ''}`,
 		{ cache: 'no-store', credentials: 'same-origin' });
-	const body = response.ok ? await response.json().catch(() => undefined) as { map?: MapView | null; off?: boolean } | undefined : undefined;
+	const body = response.ok ? await response.json().catch(() => undefined) as { map?: MapView | null; off?: boolean; lastAnswer?: MapView['lastAnswer'] } | undefined : undefined;
 	if (!body || body.map === undefined) throw new Error(`The map could not load (${response.status}).`);
-	return body.off === true ? 'off' : body.map;
+	if (body.off === true) return 'off';
+	return body.map && body.lastAnswer ? { ...body.map, lastAnswer: body.lastAnswer } : body.map;
 }
 
 /** Starts the new conversation `conversationId` on the map of `from`, at `roomId`, keeping `use` (where the learner

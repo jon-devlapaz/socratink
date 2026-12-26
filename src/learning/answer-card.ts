@@ -9,7 +9,7 @@ import { noAttempt, showsConsentCard, typedRoom, writtenDue, writtenEnding, type
  * even from a reply that Cancel stopped or that failed after it showed them. Apart from `practice`: a practice answer can be
  * unaided, and a study answer helped. A request alone is not help shown, and neither is a reply kept behind a See it card,
  * nor one whose only words are the question again or the fixed later-check line code puts under it (Astra, PR 630).
- * The answer to a page goal's explain question always has it, as its grade does (skill-map-judge.ts). */
+ * The first answer to a page goal's explain question always has it, as its grade does (skill-map-judge.ts). */
 export type AnswerCard = { question: string; room: { id: string; title: string }; feedback?: string; practice?: true; helpShown?: true;
 	/** The learner's own later versions of this answer, oldest first (revision-store.ts). The original stays as it was. */
 	revisions?: { id: string; words: string; at: string }[];
@@ -58,7 +58,7 @@ export function answerCards(state: State, rooms: ReadonlyMap<string, string>, pr
 		const reply = state.messages.findLast((each) => each.role === 'assistant' && each.submissionId === submission.id);
 		const seen = submission.outcome === 'completed' && reply !== undefined && !showsConsentCard(reply) ? reply.text : undefined;
 		const opening = step?.kind === 'room-start' ? step : step?.kind === 'room-help' ? step.start : undefined;
-		if (opening?.lesson || opening?.reading) helped.add(opening.question);
+		if (opening?.lesson || opening?.reading || opening?.firstAnswer) helped.add(opening.question);
 		const text = state.messages.find((each) => each.role === 'user' && each.submissionId === submission.id)?.text ?? submission.text ?? '';
 		const question = answered(step, text);
 		const room = rooms.get(submission.id);

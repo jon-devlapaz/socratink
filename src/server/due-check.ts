@@ -14,10 +14,15 @@ export async function dueCheckStep(store: SkillMapStore, conversationId: string,
 	const roomId = await store.linkedRoom(conversationId, [owner]);
 	if (!roomId) return undefined;
 	// A visit that opened as practice stays practice after the room's check time passes: the check is its own visit.
-	if (await store.linkMode(conversationId, [owner]) === 'practice') return undefined;
+	const mode = await store.linkMode(conversationId, [owner]);
+	if (mode === 'practice') return undefined;
 	const home = await store.mapHome(conversationId, [owner]);
 	const map = await store.latestMap(home, mapOwners(owner, home));
 	if (!map) return undefined;
+	// A page room has one written question, so its study visit shows the same words as its later check, and an answer
+	// written there on day one could be sent after the check comes due. Only a visit that opened as the check is the check.
+	const page = pageRoomOf(map, roomId);
+	if (page && mode !== 'due') return undefined;
 	const checks = await store.mapChecks(home, mapOwners(owner, home));
 	const room = mapView(map, checks).rooms.find((entry) => entry.id === roomId);
 	if (!room?.title) return undefined;
@@ -29,7 +34,6 @@ export async function dueCheckStep(store: SkillMapStore, conversationId: string,
 	// A curated room asks a written question held back for this day, graded on its own key. The room of a goal from the
 	// learner's own page has one written question, so each later check asks it again, graded on the page line. Any other
 	// room asks its goal as a question, with the goal as the key.
-	const page = pageRoomOf(map, roomId);
 	const written = laterQuestion(curatedAtHome(home) ?? curatedForMap(map), roomId, checks)
 		?? (page && { prompt: page.question, keyIdeas: [page.line], later: laterCheckOf(roomId, checks) });
 	return { kind: 'due-check', roomId, title: room.title, ...(room.canDo ? { canDo: room.canDo } : {}),

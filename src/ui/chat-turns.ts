@@ -2,7 +2,7 @@ import { revealFromParts, type RevealDefinition } from '../reveal.ts';
 import type { WireSnapshot } from '../config/chat-wire.ts';
 import { modelRouteLabel } from '../config/model-route.ts';
 import { assistantTurnHasVisibleContent } from './assistant-text.ts';
-import { endsRoom, learnerVisibleText } from '../learning/learner-text.ts';
+import { endsOnExplain, endsRoom, learnerVisibleText } from '../learning/learner-text.ts';
 import {
 	cardReasoningLead,
 	questionnaireAnswerPrefix,
@@ -60,7 +60,7 @@ export function displayedAssistantTurn(input: {
 		role: 'Assistant',
 		text: learnerVisibleText(input.text),
 		...(input.questionnaire ? { questionnaire: input.questionnaire } : {}),
-		...(input.questionnaire && input.submissionId ? { submissionId: input.submissionId } : {}),
+		...((input.questionnaire || endsRoom(input.text)) && input.submissionId ? { submissionId: input.submissionId } : {}),
 		...(input.reveal ? { reveal: input.reveal } : {}),
 		...(input.modelRoute ? { modelRoute: input.modelRoute } : {}),
 		...(tools.length ? { tools } : {}),
@@ -114,15 +114,19 @@ export function isHelpAction(turn: DisplayedTurn): boolean {
 export function offersHint(turns: readonly DisplayedTurn[]): boolean {
 	const last = turns.at(-1);
 	if (last?.role !== 'Assistant' || last.questionnaire || last.reveal) return false;
-	if (!/\?[\s*_)\]"”’]*$/.test(last.text.trim())) return false;
+	if (!/\?[\s*_)\]"”’]*$/.test(last.text.trim()) && !endsOnExplain(last.text)) return false;
 	const answers = turns.filter((turn) => turn.role === 'You' && turn.learnerKind !== 'steering');
 	return answers.length >= 2;
 }
 
-/** The last reply ended a room: its written questions ran out, so the way on is the map (dogfood 2026-12-15, finding 5). */
+/** The reply that ended this chat's room: its written questions ran out, so the way on is the map (dogfood 2026-12-15,
+ * finding 5). It stays the ending when the learner writes again (browser walk, 2026-12-25). */
+export function roomEnding(turns: readonly DisplayedTurn[]): DisplayedTurn | undefined {
+	return turns.findLast((turn) => turn.role === 'Assistant' && !turn.questionnaire && endsRoom(turn.text));
+}
+
 export function roomEnded(turns: readonly DisplayedTurn[]): boolean {
-	const last = turns.at(-1);
-	return last?.role === 'Assistant' && !last.questionnaire && endsRoom(last.text);
+	return roomEnding(turns) !== undefined;
 }
 
 type SentAnswer = { answer: string; item?: QuestionnaireItem };

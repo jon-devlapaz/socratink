@@ -134,6 +134,38 @@ test('on a live ending, the line waits for the answer\'s grade and then shows th
 	}
 });
 
+// One-room browser walk, 2026-12-25: any message after the ending took the check time and the map key away. They now go
+// with the latest reply. That reply is never graded, so its line must not wait for a grade of its own.
+test('a reply after the ending keeps the line and the key, and waits only while the ending waited', async () => {
+	const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', { pretendToBeVisual: true });
+	const globals = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
+	const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+	for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+	try {
+		const { act } = await import('react');
+		const { createRoot } = await import('react-dom/client');
+		const line = () => dom.window.document.querySelector('.turn-room-check');
+		const check = { title: 'Base case', at, guest: false, lastTried: '2026-12-18T06:00:00.000Z' };
+		const view = (now, roomDone, ending) => createElement(OpenSkillMap.Provider, { value: () => {} }, createElement(RoomCheck.Provider, { value: now },
+			createElement(ActiveTurn, { key: String(roomDone), item: { role: 'Assistant', text: 'You are welcome.' }, roomDone, ending, room: 'Base case', dealt: true, onQuestionnaireSubmit() {} })));
+		const root = createRoot(dom.window.document.getElementById('root'));
+		await act(async () => root.render(view(check, 'earlier', {})));
+		assert.ok(line(), 'a reopened chat: the ending was graded before');
+		assert.ok(dom.window.document.querySelector('#room-done-map'));
+		const ending = {};
+		await act(async () => root.render(view(check, true, ending)));
+		await act(async () => root.render(view(check, 'earlier', ending)));
+		assert.equal(line(), null, 'the ending is not graded yet, so the old time stays back');
+		await act(async () => root.render(view({ ...check, lastTried: '2026-12-18T06:05:00.000Z' }, 'earlier', ending)));
+		assert.ok(line(), 'its grade brings the time');
+		await act(async () => root.unmount());
+	} finally {
+		for (const [key, descriptor] of Object.entries(saved)) {
+			if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+		}
+	}
+});
+
 // Practice rule 2 (PR 587): a practice answer stores no check, so the room's latest answer never changes and the line
 // would wait forever. A visit the server stored as practice (PR 588) shows the stored time at once: it cannot move.
 test('on a practice visit the line shows the stored time at once, because practice does not move it', async () => {

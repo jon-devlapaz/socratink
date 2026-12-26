@@ -42,6 +42,7 @@ import {
 	hintRequestText,
 	offersHint,
 	roomEnded,
+	roomEnding,
 	splitCurrentTurns,
 	submittedCardAnswer,
 	visibleTurnsFromHistory,
@@ -61,7 +62,7 @@ import {
 } from './tool-state.ts';
 import { mountDictation } from './dictation.ts';
 import { createLiveReply } from './live-reply.ts';
-import { ActiveTurn, HistoryStep, PendingTurn } from './turn-view.tsx';
+import { ActiveTurn, HistoryStep, PendingTurn, RoomFoot, type EndingLanded } from './turn-view.tsx';
 import { requireElement } from './dom.ts';
 import { learnerMessageLengthError } from '../config/chat-message.ts';
 import {
@@ -78,7 +79,9 @@ type SendSource =
 	| { kind: 'card'; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer }
 	| { kind: 'retry'; attempt: Extract<ChatRequestState, { kind: 'terminal' }> };
 
-export type TranscriptContent = { history: ReactNode; active: ReactNode; questionActive: boolean };
+export type TranscriptContent = { history: ReactNode; active: ReactNode; questionActive: boolean;
+	/** The answer whose reply ended this chat's room, once one did. */
+	endedBy?: string };
 
 export function mountChatSurface(options: Readonly<{
 	userId: string;
@@ -180,6 +183,8 @@ export function mountChatSurface(options: Readonly<{
 	let visibleTurns: ReactNode = null;
 	let status: ReactNode = null;
 	let questionActive = false;
+	/** What the map held when the room's ending landed live, for the replies after it (RoomFoot). */
+	const endingLanded: EndingLanded = {};
 	let paintVersion = 0;
 	// A card send is wire text the learner never typed, so it never
 	// goes back in the composer (#269). A retry keeps its first send's source.
@@ -213,8 +218,10 @@ export function mountChatSurface(options: Readonly<{
 				cancelDisabled={requestState.kind === 'canceling'}
 				onCancel={() => void runRequestCommand(requests.cancel())}
 			/> : status}
+			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn">
+				<RoomFoot after landed={endingLanded} room={roomShown()?.roomTitle} practice={typeof opening === 'object' && opening.mode === 'practice'} /></div>}
 		</>;
-		flushSync(() => options.onTranscriptChange({ history, active, questionActive }));
+		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId }));
 	}
 
 	function paintLiveText() {
@@ -313,7 +320,7 @@ export function mountChatSurface(options: Readonly<{
 			const deal = dealReply && hasEntered;
 			dealReply = false;
 			const hint = offersHint(turns) && !composerClosed();
-			const ended = roomEnded(turns);
+			const ending = roomEnding(turns);
 			visibleTurns = current.map((item, index) => {
 				const last = index === current.length - 1;
 				const reply = item.role === 'You' && current[index + 1]?.role === 'Assistant' ? current[index + 1] : undefined;
@@ -327,7 +334,8 @@ export function mountChatSurface(options: Readonly<{
 					dealt={deal && last && item.role === 'Assistant'}
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
-					roomDone={last && ended}
+					roomDone={last && item.role !== 'You' && ending && (item === ending || 'earlier')}
+					ending={endingLanded}
 					room={room?.roomTitle}
 					practice={loaded?.mode === 'practice'}
 					onQuestionnaireSubmit={(answers) => {
