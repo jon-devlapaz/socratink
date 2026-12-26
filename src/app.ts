@@ -12,6 +12,7 @@ import { mountGoalsRoute } from './server/goals-route.ts';
 import { mountRoomLabRoute } from './server/room-lab-route.ts';
 import { createRoomLabStore } from './server/room-lab-store.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
+import { mountOneCardRoute } from './server/one-card-route.ts';
 import { createRevisionStore } from './server/revision-store.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
@@ -53,6 +54,7 @@ async function sessionPeople(context: Context): Promise<string[]> {
 }
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine, sessionPeople);
 mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople, revisions);
+mountOneCardRoute(chat, { store: skillMap, engine, sessionPeople });
 mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };

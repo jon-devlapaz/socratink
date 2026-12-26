@@ -98,7 +98,9 @@ export type JudgeRecord = { conversationId: string; submissionId: string; turn: 
 export type Engine = {
 	/** `shown`: the opening question on the learner's screen when they sent a conversation's first message. `shownReading`: the
 	 * title of the assigned reading above it, if the screen showed one. `goalLine`: the line of `page` the goal in `text` rests on, as the browser gave it. */
-	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string, shownReading?: string, page?: LearnerPage, goalLine?: string) => Promise<string>;
+	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string, shownReading?: string, page?: LearnerPage, goalLine?: string,
+		/** The last message the screen showed, '' for none: refused under the write lock when another came since. */
+		after?: string) => Promise<string>;
 	snapshot: (conversationId: string) => Promise<Snapshot>;
 	/** Repeated snapshots of one conversation that read only new commits. Call
 	 * snapshot() one at a time, and close() when done. */

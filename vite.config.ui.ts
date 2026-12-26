@@ -93,6 +93,7 @@ export default defineConfig({
 				gauntlet: resolve(rootDir, 'src/ui/gauntlet.html'),
 				roomLab: resolve(rootDir, 'src/ui/room-lab.html'),
 				skillGraph: resolve(rootDir, 'src/ui/skill-graph.html'),
+				card: resolve(rootDir, 'src/ui/card.html'),
 			},
 		},
 	},

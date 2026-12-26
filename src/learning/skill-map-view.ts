@@ -69,10 +69,17 @@ export type MapView = {
 
 type LastAnswer = { roomId: string; submissionId: string };
 
+/** The standing answers in the order they were given. `standingChecks` keeps a map's chats in the order they were opened,
+ * so a late answer in a chat opened earlier sits before older ones there. Whatever shows "the latest answer" reads this;
+ * credit and the schedule keep the standing order. */
+function answersByTime(checks: readonly Check[]): Check[] {
+	return standingChecks(checks).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
 /** The last graded answer given in `conversationId`, by the id that chat holds, while no later answer in the room replaced
  * it. `checks` are the whole map's: a linked chat's answers go by their joined ids (skill-map-store.ts). */
 export function lastAnswerOf(checks: readonly Check[], conversationId: string, home: string): LastAnswer | undefined {
-	const standing = standingChecks(checks);
+	const standing = answersByTime(checks);
 	const prefix = `${conversationId}/`;
 	const own = (id: string) => conversationId === home ? !id.includes('/') && !id.startsWith('door:') : id.startsWith(prefix);
 	const last = standing.findLast((check) => check.kind !== 'placement' && own(check.submissionId));
@@ -156,6 +163,7 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 	const derived = deriveMap(map, checks, []);
 	const hereId = here && map.rooms.some((room) => room.id === here) ? here : derived.here;
 	const standing = standingChecks(checks);
+	const byTime = answersByTime(checks);
 	const helped = helpInForce(checks, (roomId) => map.rooms.some((room) => room.id === roomId));
 	const visited = new Set(derived.trail.map((visit) => visit.roomId));
 	const rooms = derived.rooms.map((room): RoomView => {
@@ -164,16 +172,16 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		// "Suggested later" is only for rooms with no answers yet: a room the learner already answered in is open to them (#392).
 		const state = room.cleared ? 'cleared' : room.open || visited.has(room.id) ? 'open' : fogged ? 'fogged' : 'later';
 		// "You had help here" stands until the learner answers on their own, and only help given after that brings it back.
-		const lastOwn = standing.findLastIndex((check) => check.roomId === room.id && markOf(check, helped(check)) === 'own');
-		const helpStands = room.helped && (lastOwn < 0 || standing.slice(lastOwn + 1)
+		const lastOwn = byTime.findLastIndex((check) => check.roomId === room.id && markOf(check, helped(check)) === 'own');
+		const helpStands = room.helped && (lastOwn < 0 || byTime.slice(lastOwn + 1)
 			.some((check) => check.helpRoomId === room.id || (check.roomId === room.id && helped(check))));
 		const shared = { id: room.id, goal: room.goal, state, here: hereId === room.id,
 			visited: visited.has(room.id), helped: helpStands, ...(room.helpWasReading ? { helpWasReading: true } : {}) } as const;
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
-		const answers = standing.filter((check) => check.roomId === room.id);
+		const answers = byTime.filter((check) => check.roomId === room.id);
 		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map((check) => markOf(check, helped(check))),
-			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers, helped) } : {}),
+			...(answers.length ? { lastTried: answers.at(-1)!.at, nextCheckAt: nextCheckAt(standing.filter((check) => check.roomId === room.id), helped) } : {}),
 			...(room.toClear && state !== 'cleared' ? { toClear: room.toClear } : {}),
 			...(pageRoomOf(map, room.id) ? { fromPage: true, ...(answers.at(-1)?.dontKnow ? { gaveUp: true } : {}) } : {}) };
 	});
@@ -377,7 +385,7 @@ function answerNews(latest: RoomView | undefined): MapNews | undefined {
  * An answer with no stored check has no line, and neither has a placement answer. `submissionId` is the answer's id as
  * `checks` hold it: over a whole map, a linked visit's answer goes by its joined id (skill-map-store.ts). */
 export function footLine(map: SkillMap, checks: readonly Check[], submissionId: string, now: number): string | undefined {
-	const standing = standingChecks(checks);
+	const standing = answersByTime(checks);
 	const check = standing.find((each) => each.submissionId === submissionId && each.kind !== 'placement');
 	const room = check && mapView(map, checks).rooms.find((each) => each.id === check.roomId);
 	// `mapView` gives a room one mark per standing answer in this same order, so the answer's place finds its own mark.
