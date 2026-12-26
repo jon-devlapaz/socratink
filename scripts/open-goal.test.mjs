@@ -6,7 +6,7 @@ import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { conversationListLimit, createSqliteConversationIndex } from '../src/server/conversation-index.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
-import { openGoal } from '../src/server/open-goal.ts';
+import { openGoal, openGoalSoon } from '../src/server/open-goal.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId } from '../src/server/session.ts';
 import { mountMapListRoute } from '../src/server/skill-map-route.ts';
@@ -173,6 +173,54 @@ describe('a goal from the learner\'s page whose question has not come yet', () =
 			assert.equal((await look()).id, many.at(-1)[0]);
 		});
 	});
+});
+
+// Failure case: one Home load read five whole chats at once and kept reading after its second was up. Each read holds one of
+// the five shared database connections, so an unrelated query waited 2 s after one load and 8 s after three.
+describe('the look at the database', () => {
+	/** Three chats need a read: two plain, then the goal, begun again since in two chats with maps that share its cut title. */
+	const long = 'Explain why water moves toward the side with more dissolved in it, and say what it does to a cell in ';
+	const chats = [[id, 1, goalChat(`${long}fresh water`)], [`${owner}:salt`, 2, goalChat(`${long}salt water`)], [`${owner}:sea`, 3, goalChat(`${long}sea water`)],
+		[`${owner}:p1`, 4, plain()], [`${owner}:p2`, 5, plain()]];
+	const everyRead = ['list', 'linkModes', 'drawnMaps', 'peek', 'peek', 'peek', 'latestMap', 'latestMap'];
+
+	/** Runs `run` with every reader the look has: `started` names each read as it starts, `most` is how many were ever in
+	 * flight together, and the read numbered `holdAt` waits for `release`. */
+	const watched = (holdAt, run) => stored(chats, async ({ store, index, peek }) => {
+		await store.saveMap(`${owner}:salt`, pageMap({ goal: `${long}salt water` }), at(2));
+		await store.saveMap(`${owner}:sea`, pageMap({ goal: `${long}sea water` }), at(3));
+		const seen = { started: [], now: 0, most: 0 };
+		let release;
+		const held = new Promise((done) => { release = done; });
+		const watch = (name, read) => async (...args) => {
+			const place = seen.started.push(name) - 1;
+			seen.most = Math.max(seen.most, seen.now += 1);
+			try { await (place === holdAt ? held : delay(5)); return await read(...args); } finally { seen.now -= 1; }
+		};
+		const maps = Object.fromEntries(['linkModes', 'drawnMaps', 'latestMap'].map((name) => [name, watch(name, store[name].bind(store))]));
+		const source = { index: { list: watch('list', index.list.bind(index)) }, peek: watch('peek', peek) };
+		await run({ seen, release, soon: () => openGoalSoon(source, maps, [owner], home) });
+	});
+
+	it('has one read in flight at a time, and still finds the goal', () => watched(undefined, async ({ seen, soon }) => {
+		assert.equal((await soon()).id, id);
+		assert.equal(seen.most, 1, 'reads in flight at once');
+		assert.deepEqual(seen.started, everyRead);
+	}));
+
+	it('stops at the first goal it finds', () => stored([[`${owner}:old`, 1, goalChat('Say what salt does')], [id, 2, goalChat()], [`${owner}:plain`, 3, plain()]],
+		async ({ look, peeked }) => {
+			assert.equal((await look()).id, id);
+			assert.deepEqual(peeked, [`${owner}:plain`, id]);
+		}));
+
+	it('starts no read once its time is up, whichever read was slow', () => Promise.all(everyRead.map((name, place) => watched(place, async ({ seen, release, soon }) => {
+		assert.equal(await soon(), undefined);
+		release();
+		await delay(100);
+		assert.deepEqual(seen.started, everyRead.slice(0, place + 1), `${name}, read ${place + 1}`);
+		assert.equal(seen.now, 0);
+	}))));
 });
 
 describe('GET /api/maps with ?open', () => {
