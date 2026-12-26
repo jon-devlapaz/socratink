@@ -420,6 +420,41 @@ describe('a practice visit to a room from the learner\'s page', () => {
 	});
 });
 
+// Failure case: the learner asks "can I see my page?" at the only written question. It is taken as the answer, the room ends,
+// and no answer is stored. Code does not judge attempts, so in doubt the question stays open, whatever word the message opens with.
+describe('a question the learner asks at a page room\'s written question', () => {
+	const home = `${owner}:home`;
+	const asides = ['can I see my page?', 'how do I look at my page?', 'may I look back?', 'is it ok to check my page first?', 'wait, does it matter which cell?',
+		'Hmm. Should I write a lot?', 'can I see my page?!', 'am I allowed to peek? 🙂'];
+	const answers = ['Is it because the salt holds the water?', 'Maybe the salt pulls it in?', 'How about the salt pulling the water in?',
+		'Water moves toward the salt side, right?', 'I think it swells, is that right?', 'Water crosses toward the salt.',
+		`${'The salt inside the cell draws the water across the membrane. '.repeat(5)}Does that cover all of it?`];
+
+	it('leaves it open in the page\'s own chat, and a guess put as a question still answers it', async () => {
+		const store = storeOf();
+		await store.saveMap(chat, pageMap());
+		const step = async (text) => (await roomNextStep(store, chat, asked(), { text })).kind;
+		for (const text of asides) assert.equal(await step(text), 'room-help', text);
+		for (const text of answers) assert.equal(await step(text), 'room-next', text);
+	});
+
+	it('does the same in a visit, on the first message and after help', async () => {
+		for (const mode of ['study', 'practice']) {
+			const store = storeOf();
+			await store.saveMap(home, pageMap());
+			const visit = `${owner}:${mode}`;
+			await store.linkMap(visit, home, 'page-1', new Date(), mode);
+			for (const [texts, first, next] of [[asides, 'room-help', 'room-help'], [answers, 'room-start', 'room-next']]) {
+				for (const text of texts) {
+					assert.equal((await roomOpeningStep(store, visit, { text })).kind, first, `${mode}: ${text}`);
+					const help = await roomOpeningStep(store, visit, { text: 'can I have a hint?' });
+					assert.equal((await roomNextStep(store, visit, talk([sent('h', { step: help })]), { text })).kind, next, `${mode}: ${text}`);
+				}
+			}
+		}
+	});
+});
+
 describe('a chat whose goal message kept no line', () => {
 	// The option off, a library room and a typed topic all keep no line.
 	it('gets no explain step, is asked for no guess, and reads no store', async () => {
