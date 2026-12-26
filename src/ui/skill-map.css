@@ -389,8 +389,9 @@
 	border: var(--line-focus) solid var(--ink);
 }
 
+/* Dots, 2px so they hold 3:1 when the screen softens them; the dashed ring of a named room carries as much ink. */
 [data-room='fogged'] .skill-map-node {
-	border: var(--line-mark) dotted var(--edge-firm);
+	border: var(--line-focus) dotted var(--edge-strong);
 }
 
 /* A room the learner answered in: solid ring and ink name, so progress shows before anything clears. */

@@ -617,7 +617,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 				</span>
 			</h1>
 			{!reading && <p className="discovery-lede">Start at {room.title}, or pick another room.</p>}
-			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { callOff(); setPicked(index); setBegin('idle'); }} />
+			{/* The key comes before the rooms: under them it fell below a laptop's fold (simulated learner, 2026-12-26). */}
 			{!reading && (
 				<div className="discovery-actions">
 					<InkKey key={`${away}:${start}`} pendingLabel="Opening…" successLabel="Opened"
@@ -629,6 +629,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
 			)}
+			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { callOff(); setPicked(index); setBegin('idle'); }} />
 		</section>
 	);
 }

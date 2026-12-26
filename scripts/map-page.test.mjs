@@ -94,7 +94,7 @@ test('the map card turns over to All rooms: every room in words, and a row picks
 		'Base caseName the case where a recursion stops, and say why it must exist',
 		'Recursive stepShrink a problem into a smaller case of the same problem',
 		'Write a recursion · GoalWrite and defend a recursive function for a new problem',
-		'4 more roomsNamed once a door to them opens.']);
+		'4 more roomsA room opens once you clear the rooms it needs. It gets its name once an open room leads to it.']);
 	await expect(rows.locator('.skill-map-goal')).toHaveText('GoalWrite and trace recursive functions');
 	// The room the page opened on is the chosen row; another row turns the card to that room's back (map page redesign,
 	// 2026-12-17). Focus goes to the room's name, so a screen reader says which room the card turned to (map page
@@ -503,6 +503,25 @@ test('Your words with no room yet shows what the learner wrote, open, and says w
 	await expect(sheet.getByText(room.entries[0].words)).toBeVisible();
 	await expect(sheet.locator('details.journal-other')).not.toHaveAttribute('open');
 	await expect(sheet.getByText(words.words)).toBeHidden();
+});
+
+// Simulated guests, 2026-12-26 (S084): on a map with nothing written yet, Your words said it was waiting for the map to
+// be drawn. It waits for the learner's words then; only with no map does it wait for the map.
+test('Your words with nothing written yet waits for words on a map, and for the map before there is one', async (t) => {
+	const { page } = await openApp(t);
+	let journal = { title: 'Recursion', rooms: [], other: [] };
+	await page.route('**/journal', (route) => route.fulfill({ json: { journal } }));
+	const open = async () => {
+		await page.locator('#menu-trigger').click();
+		await page.locator('#journal-trigger').click();
+	};
+	const summary = page.locator('#journal-dialog #journal-summary');
+	await open();
+	await expect(summary).toHaveText('Nothing here yet. What you write on your map for Recursion appears here.');
+	await closeSheet(page, '#journal-dialog');
+	journal = null;
+	await open();
+	await expect(summary).toHaveText('What you write appears here, room by room, once Socratink has drawn your map.');
 });
 
 /** A computed box-shadow as its layers, each with its inset flag and its x, y, blur and spread in px. */

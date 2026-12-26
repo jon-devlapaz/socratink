@@ -299,8 +299,9 @@ async function verifyHelpOrigin(browser, origin, session) {
 				await form.getByRole('button', { name: button, exact: true }).click();
 				const retry = page.getByRole('button', { name: 'Send again', exact: true });
 				await retry.waitFor();
+				// Send again is the refused press (lookup-failure.test.mjs), so the learner's own words go with Send, and carry no help.
 				if (edit) await page.locator('#message').fill(edit);
-				await retry.click();
+				await (edit ? page.getByRole('button', { name: 'Send message', exact: true }) : retry).click();
 				assert.deepEqual(sent[0], { kind: 'user', body, cardHelp });
 			} else {
 				await form.getByLabel('Your reason', { exact: true }).fill(answer);

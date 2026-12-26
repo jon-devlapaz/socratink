@@ -46,8 +46,8 @@ export function FeedbackDialog({
 	function edit(field: keyof typeof blank, value: string) {
 		setFields({ ...fields, [field]: value });
 		submission.current = undefined;
-		clearTimeout(retryTimer.current);
-		setStatus('idle');
+		// The service asked for the wait, so new words do not end it (#312).
+		setStatus((current) => (current === 'waiting' ? current : 'idle'));
 	}
 
 	async function send(event: FormEvent<HTMLFormElement>) {

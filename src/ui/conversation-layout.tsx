@@ -13,7 +13,7 @@ import { GoalNext, Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
-export function ConversationLayout({ history, active, questionActive, discovery }: TranscriptContent & { discovery?: ReactNode }) {
+export function ConversationLayout({ history, active, questionActive, room, discovery }: TranscriptContent & { discovery?: ReactNode }) {
 	const message = useRef<HTMLTextAreaElement>(null);
 
 	function startDraft(starter: string) {
@@ -28,13 +28,12 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 		<div className="conversation-layout">
 			<main id="main-content" className="stage" tabIndex={-1}>
 				<Intro />
-				{discovery}
 				<Card
 					role="region"
 					className="active-node gap-0 rounded-none border-0 bg-transparent py-0 shadow-none"
 					aria-label="Current step"
 				>
-					<h1 className="sr-only">Your conversation</h1>
+					<h1 id="conversation-title" className="sr-only" tabIndex={-1}>{room ? `Room: ${room}` : 'Your conversation'}</h1>
 					<Button
 						size="sm"
 						variant="ghost"
@@ -64,7 +63,6 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 						id="jump-latest"
 						type="button"
 						hidden
-						aria-label="Jump to latest"
 					>
 						<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
 							<path
@@ -75,9 +73,13 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 								strokeLinejoin="round"
 							/>
 						</svg>
-						Latest
+						{/* transcript.css shows one: before a room's first answer nothing is newer, there is only more below. */}
+						<span className="jump-latest-newest"><span className="sr-only">Jump to </span>Latest</span>
+						<span className="jump-latest-more">More below</span>
 					</Button>
 				</Card>
+				{/* After the step, so a guest with no turns left meets the sign-in card above the library (chat-gate.css). */}
+				{discovery}
 			</main>
 
 			<footer className="dock">

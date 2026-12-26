@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { expect, openApp, openTopic } from './home-browser.mjs';
 import { menuHarness } from './menu-browser-harness.mjs';
 import { startOverBrowser } from './start-over-browser.mjs';
 
@@ -91,6 +92,23 @@ test('a flag from a closed tab: the logo says what is safe in plain words, and G
 	[keep, go] = await colours();
 	assert.notEqual(go, keep, 'the draft will be deleted, so Go to Home keeps its red letters');
 	assert.match(await dialog.locator('[data-slot="dialog-description"]').innerText(), /^Your unsent text in this tab will be deleted\. .*Everything you sent is saved\. You can open it again from History\.$/);
+});
+
+// Swarm S070, 2026-12-26 (prod): a guest typed in a room, sent nothing and pressed Home. The dialog said "Everything you
+// sent is saved. You can open it again from History", and History then said "No conversations yet". Failure case: the
+// dialog promises History a conversation it will not list.
+test('in a room with nothing sent, the logo says the draft will be deleted and promises nothing in History', async (t) => {
+	const { page } = await openApp(t, { guest: true });
+	await openTopic(page, /calling itself/);
+	await page.getByRole('button', { name: 'Start at the beginning' }).click();
+	await expect(page.locator('#room-opening-question')).toBeVisible();
+	await page.locator('#message').fill('A draft, not sent.');
+	await page.locator('#home-trigger').click();
+	const dialog = page.locator('#start-over-dialog');
+	await expect(dialog.getByRole('heading')).toHaveText('Go to Home?');
+	await expect(dialog.locator('[data-slot="dialog-description"]')).toHaveText('Your unsent text in this tab will be deleted.');
+	await dialog.getByRole('button', { name: 'Keep this conversation', exact: true }).click();
+	await expect(page.locator('#message')).toHaveValue('A draft, not sent.');
 });
 
 test("on a card's map the logo goes back to Home and keeps the composer draft", async (t) => {

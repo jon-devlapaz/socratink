@@ -436,6 +436,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				registered={session?.user.kind === 'registered'}
 				tutorModels={session?.user.tutorModels}
 				sound={session?.sound}
+				onForget={session?.user.kind === 'guest' ? session.forgetGuest : undefined}
 				onClose={closeDialog}
 				onCloseFocus={() => settingsTrigger.current?.focus()}
 			/>
@@ -478,7 +479,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						<DialogTitle>{leaveFrom === 'home' ? 'Go to Home?' : 'Start a new topic?'}</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
-							{leaveFrom === 'home' ? 'Everything you sent is saved. You can open it again from History.' : 'Saved conversations are in History.'}
+							{leaveFrom === 'new-topic' ? 'Saved conversations are in History.'
+								: session?.hasReply() && 'Everything you sent is saved. You can open it again from History.'}
 						</DialogDescription>
 						{navigationError && <p role="alert">{conversationSwitchGuidance}</p>}
 						<div className="start-over-actions">

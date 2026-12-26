@@ -68,6 +68,7 @@ test('going back to another chat still switches to it', async (t) => {
 	await page.waitForFunction(() => !window.sameLoad);
 	await page.getByText(question).waitFor();
 	assert.deepEqual(await stored(), [other, other]);
+	assert.equal(await page.evaluate(() => document.activeElement.id), 'conversation-title', 'focus goes to the heading of the chat the learner opened');
 });
 
 test('a map of more rooms opens its room again as it always has', async (t) => {

@@ -313,6 +313,17 @@ body.questionnaire-active .stage {
 	padding-bottom: var(--space-3);
 }
 
+/* The padding makes the link tall enough to press; an inline link's padding moves no line. */
+#guest-turns-notice a {
+	padding-block: var(--space-3);
+	color: var(--ink);
+	text-underline-offset: 3px;
+}
+
+#guest-turns-notice a:focus-visible {
+	text-decoration: underline var(--line-focus) var(--accent);
+}
+
 /* An open card hides the composer, so its guest-turn line goes too (#185). */
 :is(html:has(.active-node .questionnaire), body.questionnaire-active) #guest-turns-notice {
 	display: none;

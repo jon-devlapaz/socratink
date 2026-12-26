@@ -10,9 +10,9 @@ import {
 import { tutorField } from '../tutor-pick.ts';
 import { appConfig } from '../../config/app.config.ts';
 import { unwindBackSteps } from './back-steps.ts';
-import { guestTurnLimit } from '../../config/guest-turns.ts';
+import { guestCardGrace, guestTurnLimit } from '../../config/guest-turns.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
-import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
+import { questionnaireAnswerPrefix, type CardAnswer, type CardHelpAction } from '../../questionnaire.ts';
 import { assistantTurnHasVisibleContent } from '../assistant-text.ts';
 import { applyToolStreamEvent, type DisplayedToolCall } from '../tool-state.ts';
 import {
@@ -62,13 +62,13 @@ export function isGuestCardOnlyError(state: ChatRequestState): boolean {
 	return state.kind === 'terminal' && state.outcome === 'not-admitted' && state.code === 'guest_card_only';
 }
 
-// A quiet line under the composer for the last few guest turns (#185). The
-// count comes from the server's header on each admitted turn, so a reload
-// shows nothing until the next turn. The sign-in prompt replaces it.
+// A quiet line above the composer for the last few guest turns (#185). The count
+// comes from the server's header as the page loads and on each admitted turn. The
+// page ends the line with a way to sign in (#393). The sign-in prompt replaces it.
 export function guestTurnsNotice(used: number | undefined, state: ChatRequestState): string {
 	if (used === undefined || isGuestTurnLimitError(state)) return '';
 	const left = guestTurnLimit - used;
-	if (left <= 0) return 'You’ve used your guest turns. Sign in to keep learning.';
+	if (left <= 0) return 'You’ve used your guest turns.';
 	if (left > 3) return '';
 	return left === 1 ? '1 guest turn left.' : `${left} guest turns left.`;
 }
@@ -77,7 +77,15 @@ export function guestTurnsNotice(used: number | undefined, state: ChatRequestSta
 // for sign-in before the learner writes it, not after (UX dogfood, Dec 4). An open card can
 // still be answered while the server admits card answers (#185).
 export function guestTurnsSpent(used: number | undefined, state: ChatRequestState): boolean {
-	return used !== undefined && used >= guestTurnLimit && (state.kind === 'idle' || state.kind === 'completed');
+	return used !== undefined && used >= guestTurnLimit && (state.kind === 'idle' || state.kind === 'completed'
+		|| (state.kind === 'terminal' && state.outcome !== 'not-admitted'));
+}
+
+// A last turn that failed is spent too, so the server would refuse its Send again. A card's
+// answer can go again while the server still admits card answers (#185).
+export function guestRetryRefused(used: number | undefined, state: ChatRequestState): boolean {
+	return used !== undefined && state.kind === 'terminal' && guestTurnsSpent(used, state)
+		&& !(used < guestTurnLimit + guestCardGrace && state.text.startsWith(questionnaireAnswerPrefix));
 }
 
 export function chatRequestControls(state: ChatRequestState): {
@@ -152,6 +160,7 @@ function saveConversationSelection(conversationId: string): boolean {
 }
 
 const chosenLoadKey = 'socratink-chosen-load';
+let openedByChoice = false;
 
 /** The next load of this tab opens a conversation the learner chose, here or in another tab. */
 function markChosenLoad() {
@@ -163,10 +172,16 @@ export function takeChosenLoad(): boolean {
 	try {
 		const chosen = sessionStorage.getItem(chosenLoadKey) !== null;
 		sessionStorage.removeItem(chosenLoadKey);
+		openedByChoice = chosen;
 		return chosen;
 	} catch {
 		return true;
 	}
+}
+
+/** Whether takeChosenLoad found the mark. With no session storage it cannot tell, so this says no: focus never moves on a guess. */
+export function conversationWasChosen(): boolean {
+	return openedByChoice;
 }
 
 export function switchChatConversation(conversationId: string, onReady: () => void) {
@@ -227,6 +242,16 @@ export function unsettledSubmissionFromHistory(
 	return undefined;
 }
 
+/** The latest message's reply, when it was stopped or failed. A reload keeps that outcome, as the tab that saw it end does (#303). */
+export function unfinishedReplyFromHistory(
+	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
+): ChatTurnError | undefined {
+	const latest = history.messages.findLast((message) => message.role === 'user' && message.submissionId);
+	const settlement = history.settlements.find((each) => each.submissionId === latest?.submissionId);
+	if (!settlement || settlement.outcome === 'completed') return undefined;
+	return new ChatTurnError({ submissionId: settlement.submissionId, failure: settlement.outcome, error: settlement.error });
+}
+
 export class ChatRequestCoordinator {
 	state: ChatRequestState = { kind: 'idle' };
 	guestTurnsUsed: number | undefined;
@@ -283,14 +308,22 @@ export class ChatRequestCoordinator {
 		return this.sendAndRead(pending, onAdmitted);
 	}
 
+	/** A stopped or failed reply holds nothing the server lacks, so a reply that another tab got replaces its notice.
+	 * Words the server refused are only here. */
+	get canRestore(): boolean {
+		return this.state.kind === 'idle' || (this.state.kind === 'terminal' && this.state.outcome !== 'not-admitted');
+	}
+
 	beginRestore(): void {
-		if (this.state.kind !== 'idle') throw new Error('A chat request is already active.');
+		if (!this.canRestore) throw new Error('A chat request is already active.');
+		this.pending = undefined;
 		this.state = { kind: 'restoring' };
 	}
 
-	finishRestore(): void {
+	finishRestore(unfinished?: { text: string; error: ChatTurnError }): void {
 		if (this.state.kind !== 'restoring') return;
-		this.state = { kind: 'idle' };
+		if (unfinished) this.errorAfterAdmission({ text: unfinished.text }, unfinished.error);
+		else this.state = { kind: 'idle' };
 	}
 
 	hydrate(text: string, submissionId: string): ChatRequestState {
@@ -443,7 +476,7 @@ export class ChatRequestCoordinator {
 		}
 	}
 
-	private errorAfterAdmission(pending: PendingRequest, error: unknown): ChatRequestState {
+	private errorAfterAdmission(pending: Pick<PendingRequest, 'text' | 'admission'>, error: unknown): ChatRequestState {
 		if (error instanceof ChatTurnError && error.failure === 'aborted') {
 			return this.terminalState(pending, 'aborted', 'You stopped this reply.');
 		}
@@ -474,7 +507,7 @@ export class ChatRequestCoordinator {
 	}
 
 	private terminalState(
-		pending: PendingRequest,
+		pending: Pick<PendingRequest, 'text'>,
 		outcome: 'aborted' | 'failed' | 'not-admitted',
 		detail: string,
 		code?: string,
@@ -486,7 +519,7 @@ export class ChatRequestCoordinator {
 	}
 
 	private recoveryState(
-		pending: PendingRequest,
+		pending: Pick<PendingRequest, 'text'>,
 		detail: string,
 		admission?: SubmissionReference,
 	): ChatRequestState {

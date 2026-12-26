@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Kbd } from '@/components/ui/kbd';
@@ -20,11 +21,13 @@ type QuestionnaireProps = {
 export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: QuestionnaireProps) {
 	const id = useId();
 	const section = useRef<HTMLFieldSetElement>(null);
+	const error = useRef<HTMLParagraphElement>(null);
 	const [answer, setAnswer] = useState<AnswerFields>(() => draft?.initial ?? { values: [], freeform: '' });
 	const [invalid, setInvalid] = useState(false);
 	const [skipped, setSkipped] = useState(false);
 	const item = definition.items[0]!;
 	const consent = definition.kind === 'reveal-consent';
+	const errorId = invalid ? `${id}-error` : undefined;
 	useEffect(() => { section.current?.focus({ preventScroll: true }); }, []);
 
 	function edit(next: AnswerFields) {
@@ -40,8 +43,10 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
 		const values = item.choices.map(choice => choice.value).filter(value => answer.values.includes(value));
 		const freeform = answer.freeform.trim();
 		if (item.required && values.length === 0 && !freeform) {
-			setInvalid(true);
+			// Painted before focus moves, so a screen reader hears why with the field. On a long card Submit is far below it (#306).
+			flushSync(() => setInvalid(true));
 			section.current?.querySelector<HTMLElement>('[data-choice-for], [data-freeform-for]')?.focus();
+			error.current?.scrollIntoView({ block: 'nearest' });
 			return;
 		}
 		onSubmit([{ name: item.name, values, ...(freeform && { freeform }), ...(skipped && { skipped }) }]);
@@ -86,7 +91,7 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
 			</Button>
 		);
 		const choiceId = `${id}-choice-${index}`;
-		const choiceProps = { id: choiceId, value: choice.value, 'data-choice-for': item.name };
+		const choiceProps = { id: choiceId, value: choice.value, 'data-choice-for': item.name, 'aria-describedby': errorId };
 		return (
 			<Label className="questionnaire-choice" key={choice.value} htmlFor={choiceId}>
 				{item.multiple
@@ -108,9 +113,12 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
 			onSubmit={submit} onKeyDown={handleKeyDown}>
 			<fieldset ref={section} className="questionnaire-item" data-item={item.name} data-skipped={skipped}
 				tabIndex={-1} aria-invalid={invalid || undefined}
-				aria-describedby={[item.description && `${id}-description`, `${id}-error`].filter(Boolean).join(' ')}>
+				aria-describedby={item.description ? `${id}-description` : undefined}>
 				<legend id={`${id}-prompt`}>{item.prompt}</legend>
 				{item.description && <p id={`${id}-description`} className="questionnaire-description">{item.description}</p>}
+				<p ref={error} id={`${id}-error`} className="questionnaire-error" aria-live="polite">
+					{invalid && 'Choose or enter an answer to continue.'}
+				</p>
 				{consent ? <div className="questionnaire-consent-actions">
 					<div className="questionnaire-choices">{choices}</div>
 				</div> : choices.length > 0 && (item.multiple
@@ -120,14 +128,11 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
 				{item.input && (
 					<div className="questionnaire-freeform-label">
 						<Label htmlFor={`${id}-freeform`}>{item.input.label}</Label>
-						<Textarea id={`${id}-freeform`} rows={2} name={`${item.name}__freeform`} data-freeform-for={item.name}
+						<Textarea id={`${id}-freeform`} rows={2} name={`${item.name}__freeform`} data-freeform-for={item.name} aria-describedby={errorId}
 							placeholder={item.input.placeholder} value={answer.freeform}
 							onChange={event => edit({ ...answer, freeform: event.target.value })} />
 					</div>
 				)}
-				<p id={`${id}-error`} className="questionnaire-error" aria-live="polite">
-					{invalid && 'Choose or enter an answer to continue.'}
-				</p>
 			</fieldset>
 			{!consent && <div className="questionnaire-actions">
 				{!item.required && <Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" onClick={() => {

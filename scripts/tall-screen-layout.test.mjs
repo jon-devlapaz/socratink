@@ -187,6 +187,8 @@ test('756x900: after a long reply the start of the step is in view, clear of the
 	}, { message: 'the learner’s answer starts just below the top fade' }).toBe(true);
 	await expect(page.locator('#active-turn > .turn').first()).toContainText(learnerText);
 	await expect(page.locator('#jump-latest')).toBeVisible();
+	// A reply is newer, so here the key is Latest. A room's opening says More below (room-opening-reload.test.mjs).
+	await expect(page.locator('#jump-latest')).toHaveAccessibleName(/^jump to latest$/i);
 	// Latest sits in the space reserved under the reply, never over its words (UX dogfood item 11).
 	const clearance = await page.evaluate(() => document.querySelector('#jump-latest').getBoundingClientRect().top
 		- document.querySelector('.active-scroll').getBoundingClientRect().bottom);

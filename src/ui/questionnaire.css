@@ -34,7 +34,7 @@
 	text-wrap: balance;
 }
 
-.questionnaire-item legend + :is(.questionnaire-choices, .questionnaire-consent-actions) {
+.questionnaire-item legend + .questionnaire-error + :is(.questionnaire-choices, .questionnaire-consent-actions) {
 	margin-top: var(--space-2);
 }
 
@@ -51,6 +51,8 @@
 
 .questionnaire-error {
 	color: var(--error);
+	/* With the reading area's 0.75rem scroll padding, this clears its 40px top fade. */
+	scroll-margin-top: 1.75rem;
 }
 
 .questionnaire-error:empty {
