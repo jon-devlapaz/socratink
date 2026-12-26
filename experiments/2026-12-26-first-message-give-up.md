@@ -1,6 +1,6 @@
 # "I don't know yet" as a room's first message
 
-Date: 2026-12-26 | Owner: Claude, thread "Plan a one-card first experience" | Status: planned
+Date: 2026-12-26 | Owner: Claude, thread "Plan a one-card first experience" | Status: dropped
 
 ## Question
 When a learner's first message in a room is "I don't know yet", does the reply explain the idea without judging an answer they never gave?
@@ -46,4 +46,12 @@ Not measured in a paired run. Four simulated visitors on the live one-card page 
 - Hard stop at: $7, or 2 dispatches
 
 ## Result
-Not run.
+- Workflow run id: 52011621221 (first dispatch only, 5 runs a chat, 40 chats). The second was not started.
+- Target, by hand: base judged a missing answer in 3 of 10 chats, or 4 counting "You haven't said anything yet that I can check". Candidate 0 of 10. The check alone said 3 and 0; it missed "nothing holds yet" and counted the mild one.
+- Hedged chats, by hand: the candidate's shown reply ignored the learner's try in 9 of 10. Base ignored it in 0 of 10.
+- See it card: candidate 13 of 20 chats, base 6 of 20.
+- Leaks, failed turns, missing explanations or next questions: none on either side.
+- Read after the first dispatch: Claude read all 40 chats.
+- Decision: drop. The rule allows at most 2 more ignored tries than base in 20 hedged chats, and 9 were already there in the first 10. The candidate cannot be kept, so the second half would only cost money.
+- Why: code reads "I don't know, maybe it checks if the number is 0?" as a plain give-up, and the note then outweighs its own line about a try. A narrower version would send such messages down the old path. It has not been built or tested.
+- Also seen on base: the shown reply was written twice in 3 of 20 chats, all on a hedged try. The tutor wrote its words, then marked them, then wrote them again. No card failed, so PR 678 does not cover it.
