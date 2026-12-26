@@ -47,7 +47,7 @@ async function stored(chats, run) {
 	const store = createSqliteSkillMapStore(':memory:');
 	const index = createSqliteConversationIndex(':memory:');
 	const peeked = [];
-	for (const [chat, minute] of chats) await index.recordAdmitted(chat, 'words', at(minute));
+	for (const [chat, minute, state] of chats) await index.recordAdmitted(chat, state?.submissions?.[0]?.text ?? 'words', at(minute));
 	const peek = async (chat) => {
 		peeked.push(chat);
 		const found = chats.find(([each]) => each === chat)?.[2];
@@ -110,9 +110,9 @@ describe('a goal from the learner\'s page whose question has not come yet', () =
 	});
 
 	it('is not offered from a visit to a room, a chat with a map, or another learner; a guest alias\'s chat is', () => stored(
-		[[`${owner}:visit`, 4, goalChat()], [`${owner}:mapped`, 3, goalChat()], ['stranger:one', 2, goalChat()], ['guest-page:one', 1, goalChat()]],
+		[[`${owner}:visit`, 4, goalChat()], [`${owner}:mapped`, 3, goalChat('Say what salt does')], ['stranger:one', 2, goalChat()], ['guest-page:one', 1, goalChat()]],
 		async ({ store, look }) => {
-			await store.saveMap(`${owner}:mapped`, pageMap(), at(0));
+			await store.saveMap(`${owner}:mapped`, pageMap({ goal: 'Say what salt does' }), at(0));
 			await store.linkMap(`${owner}:visit`, `${owner}:mapped`, 'page-1');
 			assert.equal(await look(), undefined);
 			assert.equal((await look([owner, 'guest-page'])).id, 'guest-page:one');
@@ -121,6 +121,35 @@ describe('a goal from the learner\'s page whose question has not come yet', () =
 	it('the newest goal is given, past newer plain chats and one that cannot be read', () => stored(
 		[[`${owner}:old`, 1, goalChat('Say what salt does')], [id, 2, goalChat()], [`${owner}:broken`, 3, new Error('unreadable')], [`${owner}:plain`, 4, plain()]],
 		async ({ look }) => assert.equal((await look()).id, id)));
+
+	it('a goal started again gives way to its newer chat once that one has its map, and to no other map', async () => {
+		// Failure case: the second chat was finished, and Home still said "Not finished yet" about the same goal.
+		const other = 'Say what salt does';
+		const again = [[`${owner}:older`, 1, goalChat(other)], [id, 2, goalChat()], [`${owner}:again`, 3, goalChat()]];
+		await stored(again, async ({ store, look }) => {
+			assert.equal((await look()).id, `${owner}:again`, 'the newer chat, while neither has a map');
+			await store.saveMap(`${owner}:again`, pageMap(), at(3));
+			assert.equal((await look()).goal, other, 'the other goal is still unfinished');
+		});
+		await stored([[id, 2, goalChat()], [`${owner}:again`, 3, goalChat()]], async ({ store, look }) => {
+			await store.saveMap(`${owner}:again`, pageMap(), at(3));
+			assert.equal(await look(), undefined);
+		});
+		await stored([[id, 2, goalChat()], [`${owner}:next`, 3, goalChat(other)]], async ({ store, look }) => {
+			await store.saveMap(`${owner}:next`, pageMap({ goal: other }), at(3));
+			assert.equal((await look()).id, id, 'a different goal finished since');
+		});
+		await stored([[`${owner}:before`, 1, goalChat()], [id, 2, goalChat()]], async ({ store, look }) => {
+			await store.saveMap(`${owner}:before`, pageMap(), at(1));
+			assert.equal((await look()).id, id, 'begun again after the map, and left');
+		});
+		// History's title is cut, so two long goals can share one: the whole goal decides.
+		const long = 'Explain why water moves toward the side with more dissolved in it, and say what it does to a cell in ';
+		await stored([[id, 2, goalChat(`${long}fresh water`)], [`${owner}:next`, 3, goalChat(`${long}salt water`)]], async ({ store, look }) => {
+			await store.saveMap(`${owner}:next`, pageMap({ goal: `${long}salt water` }), at(3));
+			assert.equal((await look()).id, id);
+		});
+	});
 
 	it('at most five chats are read', () => stored([[id, 0, goalChat()], ...Array.from({ length: 6 }, (_, each) => [`${owner}:p${each}`, each + 1, plain()])],
 		async ({ look, peeked }) => {
