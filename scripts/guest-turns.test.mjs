@@ -262,3 +262,10 @@ test('a Cancel that stops a reply gives its guest turn back, once (#124)', async
 		assert.equal((await post('', { kind: 'user', body: 'next' })).headers.get(guestTurnsHeader), '2');
 	});
 });
+
+// The other tests import these numbers, so they pass whatever the numbers are. A change here is a product
+// decision (each guest turn is unpaid model spend): change the number and this line together.
+test('the guest allowance is 20 turns, with 4 more to finish an open question card', () => {
+	assert.equal(guestTurnLimit, 20);
+	assert.equal(guestCardGrace, 4);
+});
