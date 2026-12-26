@@ -13,7 +13,7 @@ import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
-import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue, type Step, type StepInput } from '../../learning/step.ts';
+import { keepsRevealBack, nextStep, writtenDue, type Step, type StepInput } from '../../learning/step.ts';
 import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../room-start.ts';
@@ -259,18 +259,11 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				// The map as this conversation's learner has it now, resolved once for this send. Without it a first message
 				// could be graded as a lesson answer when a check is due, so that is refused like a failed due lookup.
-				const learnersMap = options.skillMap && await bounded(storeForConversation(options.skillMap, id, options.learnerIds));
-				const skillMap = learnersMap?.ok ? learnersMap.value : undefined;
-				// A written question or later check is on the learner's screen. Stored with no step, this message would leave it open,
-				// and the next one would be graded against it (#658). So a map that could not be read refuses the message.
-				const writtenOpen = options.curatedMaps === true && (openDueCheck(state) ?? openFixedQuestion(state)) !== undefined;
-				if (learnersMap && !learnersMap.ok && (state.submissions.length === 0 || writtenOpen)) throw new DueLookupError();
-				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
-					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined;
-				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
+				const skillMap = options.skillMap && await bounded(storeForConversation(options.skillMap, id, options.learnerIds));
+				if (options.skillMap && !skillMap && state.submissions.length === 0) throw new DueLookupError();
 				const step = state.submissions.length === 0 && skillMap
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)
-					: (inRoom?.ok ? inRoom.value : undefined)
+					: (skillMap && options.curatedMaps === true ? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text) })) : undefined)
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;
@@ -281,11 +274,10 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const found = typed && skillMap && await findGoalLine(typed, { id, store: skillMap, capMs: options.pickMs ?? pickMs, closing: closing.signal,
 					model: async (signal) => completeWith(await options.resolveModel(id, selection), options.trace && { store: options.trace, conversationId: id, operation: 'goal_pick' }, signal) });
 				const keyLine = line ?? found?.line;
-				// Only the world the tutor draws examples from: a failed read leaves it out of this message.
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
-						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
+						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use ? { use } : {}),
 						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
@@ -418,7 +410,7 @@ const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string, shownReading?: string, ownPage = false): Promise<Step | undefined> {
 	let checked = false;
 	let unseen = false;
-	const read = await bounded((async () => {
+	const step = await bounded((async () => {
 		const due = await dueCheckStep(store, id);
 		// A library room's visit that opened as study, before the room had a check to come, may be on a screen that showed no
 		// question. Left open until the check came due, its first message answers nothing the screen asked.
@@ -428,8 +420,6 @@ async function openingStep(store: SkillMapStore, id: string, text: string, curat
 	})());
 	if (!checked) throw new DueLookupError();
 	if (unseen) throw new OpeningChangedError();
-	// The schedule was read. A room opening that could not be read after it is refused below, when the screen showed a question.
-	const step = read.ok ? read.value : undefined;
 	// The screen and this request each read the schedule. When the check was answered elsewhere in between, or came
 	// due, the learner wrote to another question than the one that would be graded: admit nothing (PRODUCT.md, one question).
 	const asks = shownQuestion(step);
@@ -445,19 +435,15 @@ async function openingStep(store: SkillMapStore, id: string, text: string, curat
 async function recheckStep(store: SkillMapStore | undefined, id: string, state: Snapshot, input: StepInput): Promise<Step | undefined> {
 	const step = nextStep(state, input);
 	if (!step || !store || !beforeExplain(state)) return step;
-	const room = await bounded(store.linkedRoom(id, [userIdFromConversationId(id)!]));
-	return room.ok && !room.value ? undefined : step;
+	const own = await bounded(store.linkedRoom(id, [userIdFromConversationId(id)!]).then((room) => !room));
+	return own ? undefined : step;
 }
 
-/** What a bounded read came to. Finding nothing is an answer; a read that failed or was too slow is not. */
-type BoundedRead<T> = { ok: true; value: T } | { ok: false };
-
-/** A map read while the conversation is claimed. A slow or failed read says so, and the caller decides what the turn does without it. */
-async function bounded<T>(read: Promise<T>): Promise<BoundedRead<T>> {
+/** A map read while the conversation is claimed: a slow or failed read gives nothing, and the turn goes on without it. */
+async function bounded<T>(read: Promise<T | undefined>): Promise<T | undefined> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	const late = new Promise<BoundedRead<T>>((resolve) => { timer = setTimeout(() => resolve({ ok: false }), openingStepMs); });
-	const settled = read.then((value): BoundedRead<T> => ({ ok: true, value }), (): BoundedRead<T> => ({ ok: false }));
-	try { return await Promise.race([settled, late]); } finally { clearTimeout(timer); }
+	const late = new Promise<undefined>((resolve) => { timer = setTimeout(resolve, openingStepMs, undefined); });
+	try { return await Promise.race([read.catch(() => undefined), late]); } finally { clearTimeout(timer); }
 }
 
 /** A round of the last turn that the learner never saw, because it only asked a question again, leaves the
