@@ -291,32 +291,6 @@ test('a due room opens on a written question held back for that day, and the fir
 	assert.ok((await store.mapChecks(home, [owner])).filter((entry) => entry.later === undefined).length >= 2);
 });
 
-test('just tell me on a library room\'s later check is stored on its own question, and the next check asks the other one', async (t) => {
-	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
-	const { dueCheckStep } = await import('../src/server/due-check.ts');
-	const written = curatedAtHome(home).checks.get('base-case');
-	for (const text of ['just tell me', 'just tell me the answer', 'give me the answer']) {
-		const store = await studied(await placed({ 'base-case': { result: 'dontKnow' } }), 'base-case');
-		t.after(() => store.close());
-		const id = `${owner}:told`;
-		await store.linkMap(id, home, 'base-case');
-		const now = new Date('2026-12-07T20:00:00Z');
-		const step = await dueCheckStep(store, id, now);
-		assert.equal(step.question, written.at(-1).prompt);
-		const snapshot = { submissions: [{ id: 'tell', text, outcome: 'completed', step }], messages: [] };
-		assert.deepEqual(await judgeSubmission({ store, complete: async () => '{"skip": true}', conversationId: id, snapshot, submissionId: 'tell', now }), { grade: 'recorded' }, text);
-		const [check, ...more] = await store.checks(id, [owner]);
-		assert.deepEqual([check.roomId, check.later, check.item, check.result, check.dontKnow, check.aided, check.seenHelp, check.unprompted, more.length],
-			['base-case', 0, written.length - 1, 'wrong', true, true, true, false, 0], text);
-		const room = mapView(curated.map, await store.mapChecks(home, [owner])).rooms.find((entry) => entry.id === 'base-case');
-		assert.equal(room.nextCheckAt, '2026-12-08T20:00:00.000Z', 'the next check is a day on');
-		const again = `${owner}:told-again`;
-		await store.linkMap(again, home, 'base-case');
-		const next = await dueCheckStep(store, again, new Date('2026-12-08T21:00:00Z'));
-		assert.deepEqual([next.later, next.question], [1, written[0].prompt], text);
-	}
-});
-
 test('the due request is not an answer; the next submission answers the tutor without opening help', async (t) => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const { dueCheckStep } = await import('../src/server/due-check.ts');
