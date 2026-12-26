@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
-import { mapProgress, myMapsParts, readyToCheck, roomCount, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
+import { mapProgress, myMapsParts, readyToCheck, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
 import { fetchMapList, readLibrary, updateMap } from './client/skill-map.ts';
 import { layoutMap } from './skill-map-layout.ts';
@@ -135,7 +135,8 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 			)}
 			{!empty && (
 				<section className="maps-section" aria-labelledby="maps-shelf-title">
-					<h3 id="maps-shelf-title" className="maps-kicker">In use</h3>
+					{/* Alone on the page the shelf needs no name: the page's title is it. */}
+					<h3 id="maps-shelf-title" className={first || parts.addable.length || parts.archived.length ? 'maps-kicker' : 'maps-sr-only'}>In use</h3>
 					{/* Each map is the card its page opens on (map cards build, 2026-12-15): its cover and where the learner
 					 * stands on it, over a band with its name and field. The band leads in reading order, so a screen reader
 					 * names the map first; it sits at the card's foot. */}
@@ -178,7 +179,6 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 							<li key={entry.id} data-library={entry.id}>
 								<button type="button" className="maps-question" onClick={() => onEntry(entry.id)}>
 									<span className="maps-question-hook">{entry.hook}</span>
-									<span className="maps-quiet">{entry.course} · {roomCount(entry.rooms.length)}</span>
 									<span className="maps-band">
 										<span className="maps-title">{entry.topic}</span>
 										<span className="maps-field">{entry.field}</span>

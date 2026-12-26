@@ -1,16 +1,17 @@
 .chat-gate-card {
-	margin-block-start: var(--space-4);
-	padding: var(--space-5) var(--space-6);
+	margin-block-start: var(--space-8);
+	padding: var(--space-6);
 	border-block: var(--line-hair) solid var(--rule);
 	background: transparent;
 	text-align: center;
 }
 
 .chat-gate-message {
-	margin: 0 0 var(--space-4);
+	margin: 0 0 var(--space-5);
 	font-size: var(--text-base);
 	line-height: var(--leading-normal);
-	color: var(--muted);
+	color: var(--ink);
+	text-wrap: balance;
 }
 
 .chat-gate-actions {
@@ -36,7 +37,7 @@
 
 .chat-gate-google,
 .chat-gate-github {
-	background: var(--paper-2);
+	background: var(--paper);
 	color: var(--ink);
 	border: var(--line-hair) solid var(--rule);
 }

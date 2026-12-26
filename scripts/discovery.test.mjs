@@ -35,12 +35,12 @@ test('on a phone the library is a deck of flash cards over the composer, which s
 		await page.getByRole('button', { name: 'Next card' }).click();
 	}
 	assert.deepEqual(seen, [
-		['Computer science', '1 map', '7 rooms', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
-		['Psychology', '1 map', '7 rooms', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC\u00a0110'],
-		['Humanities', '1 map', '7 rooms', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
-		['Artificial intelligence', '2 maps', '8 rooms', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
+		['Computer science', 'How can a function solve a problem by calling itself?', 'Harvard CS50x'],
+		['Psychology', 'Why can a positive test still mean you are probably fine?', 'Yale PSYC\u00a0110'],
+		['Humanities', 'Is the right act the one that makes the most people happy?', 'Harvard Justice'],
+		['Artificial intelligence', '2 maps', 'What turns a language model into an agent that can do real work?', 'Stanford CS329Z']]);
 	// A paper card: the header's ink rule sits over the question, and cards peek out behind the front one.
-	assert.ok((await card.locator('.discovery-ideas').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
+	assert.ok((await card.locator('.discovery-card-head').boundingBox()).y < (await card.locator('.discovery-hook').boundingBox()).y);
 	// The last pile in the deck holds two maps: a press opens it onto a deck of its own cards, and the way back shuts it.
 	for (let n = 0; n < 3; n += 1) {
 		await page.getByRole('button', { name: 'Next card' }).click();
@@ -233,7 +233,7 @@ test('on a wide screen the library is one pile for each subject, side by side, a
 	const { page } = await openApp(t, { viewport: { width: 1440, height: 900 } });
 	const cards = page.locator('.discovery-card:visible');
 	await expect(cards).toHaveCount(4);
-	assert.deepEqual(await page.locator('.discovery-tab').allTextContents(), ['Computer science 1 map', 'Psychology 1 map', 'Humanities 1 map', 'Artificial intelligence 2 maps']);
+	assert.deepEqual(await page.locator('.discovery-tab').allTextContents(), ['Computer science', 'Psychology', 'Humanities', 'Artificial intelligence 2 maps']);
 	// Only a pile that holds more than one map draws cards under its top card.
 	assert.deepEqual(await page.locator('.discovery-cards > li').evaluateAll((all) => all.map((li) => getComputedStyle(li, '::before').content !== 'none')), [false, false, false, true]);
 	// Each tab stands on its own card's top edge, inside the card's width.
@@ -266,7 +266,7 @@ test('a pile that holds several maps opens onto its cards, and Back, Escape and 
 	await page.keyboard.press('Enter');
 	await expect(cards).toHaveCount(2);
 	assert.deepEqual(await cards.locator('.discovery-hook').allTextContents(), ['What turns a language model into an agent that can do real work?', 'What is a chatbot doing when it answers you?']);
-	await expect(page.locator('.discovery-pile-head .discovery-field')).toHaveText('Artificial intelligence');
+	await expect(page.getByRole('heading', { level: 2, name: 'Artificial intelligence' })).toHaveText('Artificial intelligence');
 	await expect(page.locator('.discovery-tab')).toHaveCount(0);
 	await expect(pile).toBeFocused();
 	// Escape shuts the pile and the keyboard is back on it.
@@ -316,16 +316,16 @@ test('the preview shows the map, and placement asks three questions on the card,
 		grade: (body) => body.roomId === 'call-stack' ? { status: 500, json: {} } : { json: { mark: marks[body.roomId] } } });
 	await openTopic(page, /How can a function solve a problem/);
 	await expect(page.getByRole('heading', { level: 1, name: 'How can a function solve a problem by calling itself?' })).toBeFocused();
-	await expect(page.getByText('Seven rooms. By the end you can write and trace recursive functions.')).toBeVisible();
+	await expect(page.getByText('By the end you can write and trace recursive functions.')).toBeVisible();
 	assert.equal(await page.getByRole('list', { name: 'The Recursion map' }).getByRole('listitem').count(), 7);
 	// Goal on top and the first room at the foot, the way the rail and the map page draw it.
 	assert.deepEqual(await page.locator('.discovery-room-title').allTextContents(), recursion.map.rooms.map((room) => room.title).reverse());
 	await expect(page.locator('.discovery-trail > li').first().locator('.discovery-mark')).toHaveAttribute('data-goal', 'true');
-	// Read top down, the goal comes first, so the goal row says so to a screen reader, and the foot row,
-	// the room "Start at the beginning" opens, says "Start here" (prod walk at phone width, 2026-12-19).
+	// Read top down, the goal comes first, so the goal row says so to a screen reader, and a line over the map says which
+	// end is first (prod walk at phone width, 2026-12-19). One key starts there: "Start at the beginning".
 	await expect(page.locator('.discovery-trail > li').first()).toContainText('Goal:');
-	await expect(page.locator('.discovery-trail .discovery-here')).toHaveCount(1);
-	await expect(page.locator('.discovery-trail > li').last().locator('.discovery-here')).toHaveText('Start here');
+	await expect(page.getByText('Seven rooms, starting from the bottom.')).toBeVisible();
+	await expect(page.locator('.discovery-trail .discovery-here')).toHaveCount(0);
 	await expect(page.getByText('Follows Harvard CS50x, Week 3: Algorithms')).toBeVisible();
 	await expect(page.locator('.dock')).toBeHidden();
 	await expect(page.getByText('Three short questions. A guess is a fine answer.')).toBeVisible();
@@ -528,11 +528,12 @@ test('"Start at the beginning" opens the first room at once: two presses from th
 	await expect(page.locator('#message')).toHaveValue('');
 });
 
-test('on a phone "Start here" is on the screen and opens the first room, and says so there when it does not', async (t) => {
+test('on a phone both ways to start are on the screen, and "Start at the beginning" opens the first room, and says so there when it does not', async (t) => {
 	const { page, context } = await openApp(t, { viewport: { width: 390, height: 664 } });
 	await openTopic(page, /How can a function solve a problem/);
-	const start = page.getByRole('button', { name: 'Start here' });
+	const start = page.getByRole('button', { name: 'Start at the beginning' });
 	await expect(start).toBeInViewport({ ratio: 1 });
+	await expect(page.getByRole('button', { name: 'Find where I stand' })).toBeInViewport({ ratio: 1 });
 	assert.ok((await start.boundingBox()).height >= 44);
 	let fail = true;
 	await context.route('**/*', (route, request) => fail && request.method() === 'POST' && request.url().includes('/map/link')
@@ -545,37 +546,35 @@ test('on a phone "Start here" is on the screen and opens the first room, and say
 });
 
 test('a room still opening is called off when the learner goes another way, and what they write meanwhile stays', async (t) => {
-	for (const key of ['Start here', 'Start at the beginning']) {
-		const { page, context } = await openApp(t, { viewport: { width: 390, height: 664 } });
-		await openTopic(page, /How can a function solve a problem/);
-		const waiting = [];
-		await context.route('**/*', async (route, request) => {
-			if (request.method() !== 'POST' || !request.url().includes('/map/link')) return route.fallback();
-			await new Promise((resolve) => { waiting.push(resolve); });
-			return route.fallback();
-		});
-		const answered = () => page.waitForResponse((response) => response.url().includes('/map/link'));
-		const here = page.url();
-		await page.getByRole('button', { name: key }).click();
-		await expect.poll(() => waiting.length).toBe(1);
-		await page.getByRole('button', { name: 'Find where I stand' }).click();
-		await page.getByRole('textbox', { name: 'Your answer' }).fill('It stops at zero.');
-		const first = answered();
-		waiting[0]();
-		await first;
-		await page.waitForTimeout(300);
-		await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveValue('It stops at zero.');
-		await page.getByRole('button', { name: 'Back' }).click();
-		await page.getByRole('button', { name: key }).click();
-		await expect.poll(() => waiting.length).toBe(2);
-		await page.goBack();
-		const second = answered();
-		waiting[1]();
-		await second;
-		await page.waitForTimeout(300);
-		await expect(page.getByRole('region', { name: 'Room: Base case' })).toHaveCount(0);
-		assert.equal(page.url(), here);
-	}
+	const { page, context } = await openApp(t, { viewport: { width: 390, height: 664 } });
+	await openTopic(page, /How can a function solve a problem/);
+	const waiting = [];
+	await context.route('**/*', async (route, request) => {
+		if (request.method() !== 'POST' || !request.url().includes('/map/link')) return route.fallback();
+		await new Promise((resolve) => { waiting.push(resolve); });
+		return route.fallback();
+	});
+	const answered = () => page.waitForResponse((response) => response.url().includes('/map/link'));
+	const here = page.url();
+	await page.getByRole('button', { name: 'Start at the beginning' }).click();
+	await expect.poll(() => waiting.length).toBe(1);
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	await page.getByRole('textbox', { name: 'Your answer' }).fill('It stops at zero.');
+	const first = answered();
+	waiting[0]();
+	await first;
+	await page.waitForTimeout(300);
+	await expect(page.getByRole('textbox', { name: 'Your answer' })).toHaveValue('It stops at zero.');
+	await page.getByRole('button', { name: 'Back' }).click();
+	await page.getByRole('button', { name: 'Start at the beginning' }).click();
+	await expect.poll(() => waiting.length).toBe(2);
+	await page.goBack();
+	const second = answered();
+	waiting[1]();
+	await second;
+	await page.waitForTimeout(300);
+	await expect(page.getByRole('region', { name: 'Room: Base case' })).toHaveCount(0);
+	assert.equal(page.url(), here);
 });
 
 test('opening another page from the menu calls off a room that is still opening', async (t) => {
@@ -591,7 +590,7 @@ test('opening another page from the menu calls off a room that is still opening'
 		return fail ? route.abort() : route.fallback();
 	});
 	const here = page.url();
-	const start = page.getByRole('button', { name: 'Start here' });
+	const start = page.getByRole('button', { name: 'Start at the beginning' });
 	const history = page.locator('#history-dialog');
 	for (const fail of [false, true]) {
 		await start.click();
@@ -677,15 +676,15 @@ for (const fails of [false, true]) {
 	});
 }
 
-test('the keyboard can see it is on "Start here"', async (t) => {
+test('the keyboard can see it is on "Start at the beginning"', async (t) => {
 	const { page } = await openApp(t);
 	await openTopic(page, /How can a function solve a problem/);
-	const title = page.locator('.discovery-trail > li').last().locator('.discovery-room-title');
-	await expect(title).toHaveCSS('text-decoration-line', 'none');
-	const start = page.getByRole('button', { name: 'Start here' });
+	const start = page.getByRole('button', { name: 'Start at the beginning' });
+	const look = () => start.evaluate((key) => { const { textDecorationLine, textDecorationThickness, outlineStyle, boxShadow, color } = getComputedStyle(key); return [textDecorationLine, textDecorationThickness, outlineStyle, boxShadow, color].join(' '); });
+	const before = await look();
 	for (let tabs = 0; tabs < 6 && !await start.evaluate((key) => key === document.activeElement); tabs += 1) await page.keyboard.press('Tab');
 	await expect(start).toBeFocused();
-	await expect(title).toHaveCSS('text-decoration-line', 'underline');
+	await expect.poll(look).not.toBe(before);
 });
 
 test('"Start at the beginning" keeps an answer the learner already gave to the first room', async (t) => {

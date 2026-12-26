@@ -7,7 +7,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 let server;
 let browser;
 let origin;
-const reason = 'Sign in to keep your maps and conversations across devices.';
+const reason = 'Your maps and conversations stay with you on any device.';
 const guestLabel = 'Keep going as a guest';
 const savedText = 'Why does 2 + 2 equal 4?';
 const unsentText = 'Is it because two pairs make four?';

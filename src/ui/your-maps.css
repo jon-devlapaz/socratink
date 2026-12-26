@@ -302,7 +302,7 @@
 /* A library map's question side: the question on ruled lines, as on the Home card and the map page. */
 .maps-question-hook {
 	--rule-step: 1.625rem;
-	margin: var(--space-3) var(--space-4) 0;
+	margin: var(--space-3) var(--space-4) var(--space-4);
 	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
 		var(--ink-wash) calc(var(--rule-step) - 1px), var(--ink-wash) var(--rule-step));
 	font: 400 var(--serif-xs) / var(--rule-step) var(--font-serif);

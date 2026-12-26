@@ -208,7 +208,7 @@ export function MenuActions({
 					onClick={onStartOver}
 				>
 					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 5.5v4h4" />
+						<path d="M12 5.5v13M5.5 12h13" />
 					</svg>
 					New topic
 				</Button>

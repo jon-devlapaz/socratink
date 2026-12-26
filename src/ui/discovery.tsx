@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { libraryPiles, pileCount } from '../learning/library-piles.ts';
-import { roomCount } from '../learning/skill-map-view.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
 import { mapUseLimit } from '../learning/map-use.ts';
@@ -455,24 +454,20 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 				{beginHome && !pile && (
 					<Button variant="ghost" className="discovery-quiet discovery-back" type="button" onClick={() => go('begin')}>{backIcon}Back to study</Button>
 				)}
+				{pile && <Button variant="ghost" className="discovery-quiet discovery-back" type="button" onClick={shutPile}>{backIcon}All subjects</Button>}
 				{/* Under the desk the deck's key rides on the heading's line: under the cards it fell below a phone's fold (phone dogfood, 2026-12-17). */}
 				{desk ? <div className="discovery-new-row"><h2 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-new">Start something new</h2>{deckRow}</div>
 					: <h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>}
-				{pile && (
-					<p className="discovery-pile-head">
-						<Button variant="ghost" className="discovery-quiet discovery-back" type="button" onClick={shutPile}>{backIcon}All subjects</Button>
-						<span className="discovery-field">{pile.field}</span>
-					</p>
-				)}
+				{pile && <h2 className="discovery-pile-head">{pile.field}</h2>}
 				<ul className="discovery-cards" aria-label={pile ? `${pile.field} questions` : 'Questions'} data-pile-open={pile ? '' : undefined}>
 					{shown.map((topic, index) => {
 						const front = topic.id === inFront.id;
 						const size = pile ? 1 : pileOf(topic).maps.length;
 						return (
 							<li key={topic.id} data-front={front || undefined} data-pile={pile ? undefined : size > 1 ? 'many' : 'one'}>
-								{!pile && <span className="discovery-tab" id={`discovery-tab-${topic.id}`}><span className="discovery-field">{topic.field}</span> <span className="discovery-tab-count">{pileCount(size)}</span></span>}
+								{!pile && <span className="discovery-tab" id={`discovery-tab-${topic.id}`}><span className="discovery-field">{topic.field}</span>{size > 1 && <> <span className="discovery-tab-count">{pileCount(size)}</span></>}</span>}
 								<button ref={front ? card : undefined} id={`discovery-topic-${topic.id}`} type="button" className="discovery-card"
-									aria-describedby={pile ? `discovery-ideas-${topic.id}` : `discovery-tab-${topic.id} discovery-ideas-${topic.id}`} data-tilt={index % 3}
+									aria-describedby={pile ? undefined : `discovery-tab-${topic.id}`} data-tilt={index % 3}
 									aria-expanded={size > 1 ? false : undefined}
 									onPointerDown={front ? down : undefined} onPointerMove={front ? move : undefined}
 									onPointerUp={front ? up : undefined} onPointerCancel={front ? up : undefined}
@@ -482,9 +477,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 										if (!dragged.current) { if (size > 1) setPile(topic.field, topic); else go('preview', topic); }
 										dragged.current = false;
 									}}>
-									<span className="discovery-card-head">
-										<span className="discovery-ideas" id={`discovery-ideas-${topic.id}`}>{roomCount(topic.rooms.length)}</span>
-									</span>
+									<span className="discovery-card-head" />
 									<span className="discovery-hook"><span className="discovery-hook-words" style={returning.current && front ? flowName(`question-${topic.id}`) : undefined}>{topic.hook}</span></span>
 									<span className="discovery-caption">{topic.course}</span>
 								</button>
@@ -504,19 +497,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			<section className="discovery discovery-preview" aria-labelledby="discovery-title">
 				{back}
 				<h1 id="discovery-title" ref={heading} tabIndex={-1} style={flowName(`question-${entry.id}`)}>{entry.hook}</h1>
-				<p className="discovery-lede">{counts[entry.rooms.length] ?? entry.rooms.length} rooms. By the end you can {lowerFirst(entry.goal)}.</p>
-				{/* Goal on top, so "Start here" is on the foot room, and opens it as "Start at the beginning" does: on a phone that key
-				  * is below the screen (phone dogfood, 2026-12-22). */}
-				<Trail entry={entry} answers={answers} start={0} starting={begin === 'starting'} onStart={() => { void startHere(); }} />
-				<p className="discovery-source">Follows {entry.source}</p>
-				<div className="discovery-use">
-					<p className="discovery-use-label">
-						<label htmlFor="discovery-use">Where will you use this?</label>{' '}
-						<span id="discovery-use-note">Optional. Socratink sets its examples there.</span>
-					</p>
-					<input id="discovery-use" name="use" type="text" autoComplete="off" placeholder="Your job, a class, a project"
-						maxLength={mapUseLimit} aria-describedby="discovery-use-note" value={use} onChange={(event) => setUse(event.target.value)} />
-				</div>
+				<p className="discovery-lede">By the end you can {lowerFirst(entry.goal)}.</p>
+				{/* What to do comes before what is inside: under the map the way on fell below a phone's fold (calm screens, 2026-12-25). */}
 				<div className="discovery-actions">
 					<Button className="discovery-primary" type="button" onClick={() => go(placed ? 'result' : 'place')}>
 						{placed ? 'See where I stand' : answers.length ? 'Carry on' : 'Find where I stand'}
@@ -544,6 +526,17 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 					)}
 					{begin === 'failed' && <p className="discovery-error" role="alert" ref={showWhole}>That did not start. Check your connection and try again.</p>}
 				</div>
+				<p className="discovery-note discovery-inside">{counts[entry.rooms.length] ?? entry.rooms.length} rooms, starting from the bottom.</p>
+				<Trail entry={entry} answers={answers} />
+				<div className="discovery-use">
+					<p className="discovery-use-label">
+						<label htmlFor="discovery-use">Where will you use this?</label>{' '}
+						<span id="discovery-use-note">Optional. Socratink sets its examples there.</span>
+					</p>
+					<input id="discovery-use" name="use" type="text" autoComplete="off" placeholder="Your job, a class, a project"
+						maxLength={mapUseLimit} aria-describedby="discovery-use-note" value={use} onChange={(event) => setUse(event.target.value)} />
+				</div>
+				<p className="discovery-source">Follows {entry.source}</p>
 			</section>
 		);
 	}
@@ -617,7 +610,6 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 				</span>
 			</h1>
 			{!reading && <p className="discovery-lede">Start at {room.title}, or pick another room.</p>}
-			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { callOff(); setPicked(index); setBegin('idle'); }} />
 			{!reading && (
 				<div className="discovery-actions">
 					<InkKey key={`${away}:${start}`} pendingLabel="Opening…" successLabel="Opened"
@@ -629,6 +621,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 					{begin === 'failed' && <p className="discovery-error" role="alert">That did not start. Check your connection and try again.</p>}
 				</div>
 			)}
+			<Trail entry={entry} answers={answers} start={reading ? undefined : start} onPick={reading ? undefined : (index) => { callOff(); setPicked(index); setBegin('idle'); }} />
 		</section>
 	);
 }
@@ -640,14 +633,12 @@ type TrailProps = {
 	entry: LibraryEntry; answers: readonly Answer[];
 	/** Result: the room the learner will begin in, and how to pick another. */
 	start?: number; onPick?: (index: number) => void;
-	/** Preview: the start room's row opens it. */
-	onStart?: () => void; starting?: boolean;
 };
 
 /** The map's rooms (the preview and the result; placement asks on a card and names no room), goal on top and the first room at the foot, as on the rail and the map page, so a
  * learner climbs the same way on every screen (map consolidation, 2026-12-11). One list for every screen,
  * so the map the learner previewed is the map that clears as they answer and the map they pick a room on. */
-function Trail({ entry, answers, start, onPick, onStart, starting }: TrailProps) {
+function Trail({ entry, answers, start, onPick }: TrailProps) {
 	const trail = (
 		<ol className="discovery-trail" aria-label={`The ${entry.topic} map`}>
 			{entry.rooms.map((room, index) => ({ room, index })).reverse().map(({ room, index }) => {
@@ -659,7 +650,7 @@ function Trail({ entry, answers, start, onPick, onStart, starting }: TrailProps)
 							<span className="discovery-room-line">
 								{room.goal && <span className="sr-only">Goal: </span>}
 								<span className="discovery-room-title">{room.title}</span>
-								{start === index && <span className="discovery-here">{starting ? 'Opening…' : 'Start here'}</span>}
+								{start === index && <span className="discovery-here">Start here</span>}
 							</span>
 							{answer && <span className="discovery-said">“{answer.said || 'I don’t know yet'}”</span>}
 							{answer?.mark === 'unchecked' && <span className="discovery-unchecked" aria-hidden="true">Not checked</span>}
@@ -677,9 +668,7 @@ function Trail({ entry, answers, start, onPick, onStart, starting }: TrailProps)
 									{content}
 								</label>
 							)
-							: onStart && start === index
-								? <button type="button" className="discovery-room discovery-pick" aria-busy={starting || undefined} aria-disabled={starting || undefined} onClick={onStart}>{content}</button>
-								: <div className="discovery-room" data-quiet={answer ? undefined : ''}>{content}</div>}
+							: <div className="discovery-room" data-quiet={answer ? undefined : ''}>{content}</div>}
 					</li>
 				);
 			})}
@@ -713,7 +702,7 @@ function Begin({ heading, library, onOpen, onAll }: { heading: RefObject<HTMLHea
 			<h1 id="discovery-title" ref={heading} tabIndex={-1}>
 				What would you like to <span className="begin-ink">understand?<svg viewBox="0 0 145 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 7Q51 1 143 5" /></svg></span>
 			</h1>
-			<p className="begin-line">Say it however it comes out.</p>
+			<p className="begin-line">Say it however it comes out. Socratink asks, you answer, and it teaches what you miss.</p>
 			{slot && createPortal(
 				<section className="begin-shelf" aria-labelledby="begin-shelf-title">
 					<div className="begin-shelf-head">
@@ -727,12 +716,10 @@ function Begin({ heading, library, onOpen, onAll }: { heading: RefObject<HTMLHea
 							<li key={topic.id}>
 								<button type="button" className="begin-book" aria-describedby={`begin-book-${topic.id}`}
 									style={{ '--cloth': cloths[index % cloths.length] } as CSSProperties} onClick={() => onOpen(topic)}>
-									{/* The cover's name is its title alone; the series line, art and subject are decoration. */}
+									{/* The cover's name is its title alone; the art is decoration. */}
 									<span className="begin-binding">
-										<span className="begin-series" aria-hidden="true">Socratink · {String(index + 1).padStart(2, '0')}</span>
 										<b>{topic.topic}</b>
 										<svg className="begin-engraving" viewBox="0 0 100 80" fill="none" aria-hidden="true">{engravings[topic.field] ?? typeLines}</svg>
-										<span className="begin-subject" aria-hidden="true">{topic.field}</span>
 									</span>
 								</button>
 								<span className="sr-only" id={`begin-book-${topic.id}`}>{topic.hook}</span>

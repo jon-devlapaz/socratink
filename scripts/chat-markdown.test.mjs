@@ -304,9 +304,17 @@ describe('splitQuestion', () => {
 		['an earlier question mark', 'Good! Why? Because x. So what next?', { lead: 'Good! Why? Because x.', question: 'So what next?' }],
 		['emphasis across sentences', '**Close. Which call returns first?**', { lead: '', question: 'Close. Which call returns first?' }],
 		['italic lead', '*Close.* Which call returns first?', { lead: '*Close.*', question: 'Which call returns first?' }],
+		['a short instruction after the question', 'Yes, that holds. What would happen without it? Say what you would see on the screen.',
+			{ lead: 'Yes, that holds.', question: 'What would happen without it? Say what you would see on the screen.' }],
+		['an instruction inside the bold', 'Close. **Which call returns first? Name it.**', { lead: 'Close.', question: 'Which call returns first? Name it.' }],
+		['a question put as an instruction', 'A smoke alarm sounds in 98% of real fires. Name the hit rate and the false-alarm rate.',
+			{ lead: 'A smoke alarm sounds in 98% of real fires.', question: 'Name the hit rate and the false-alarm rate.' }],
 		['an ellipsis', 'Hmm... what happens next?', { lead: '', question: 'Hmm... what happens next?' }],
 	];
 	for (const [name, text, expected] of cases) it(name, () => assert.deepEqual(splitQuestion(text), expected));
+	it('a question the tutor answers itself', () => assert.equal(splitQuestion('Why does it stop? Because the base case returns.'), undefined));
+	it('more than one sentence after the question', () => assert.equal(splitQuestion('Which one? Say why. It matters later.'), undefined));
+	it('an offer, which is not a question', () => assert.equal(splitQuestion('That was the last one. Tell me if you want more.'), undefined));
 	it('a paragraph that asks nothing', () => assert.equal(splitQuestion('Take your time. Think it through.'), undefined));
 });
 

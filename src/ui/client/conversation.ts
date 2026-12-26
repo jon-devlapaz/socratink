@@ -394,7 +394,7 @@ export class ChatRequestCoordinator {
 		}
 		return this.recoveryState(
 			pending,
-			'Your message may still be on its way. Reconnect before you send it again.',
+			'Your words are safe here. They may already have been sent, so reconnect before you send them again.',
 		);
 	}
 

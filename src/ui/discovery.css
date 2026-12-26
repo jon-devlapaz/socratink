@@ -563,30 +563,12 @@ li:first-child > .discovery-divider {
 		margin-bottom: var(--space-2);
 	}
 
-	/* Thumb zone: the map reads from the top, the decision waits at the floor, free paper between. */
-	.conversation-empty.discovery-on :is(.discovery-preview, .discovery-result) {
-		display: flex;
-		flex: 1 1 auto;
-		flex-direction: column;
-	}
-
-	:is(.discovery-preview, .discovery-result) .discovery-actions {
-		margin-top: auto;
-		padding-top: var(--space-6);
-	}
-
-	.discovery-preview .discovery-actions {
-		align-items: stretch;
-		padding-top: var(--space-4);
-	}
-
 	.discovery-actions .discovery-quiet {
 		align-self: center;
 		margin-inline-start: 0;
 	}
 
-	.discovery-note {
-		margin-top: var(--space-2);
+	.discovery-actions .discovery-note {
 		text-align: center;
 	}
 
@@ -996,5 +978,12 @@ html[data-flow]::view-transition-new(root) {
 @media (prefers-reduced-motion: reduce) {
 	html[data-flow] .discovery [style*='--flow-name'] {
 		view-transition-name: none;
+	}
+}
+
+/* A phone: the goal is on the map, one tap up, so the lesson and its question get the room (calm screens, 2026-12-25). */
+@media (max-width: 39.99rem) {
+	.room-opening:not(.room-opening-earlier) .room-opening-goal {
+		display: none;
 	}
 }

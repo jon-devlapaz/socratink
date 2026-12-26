@@ -778,17 +778,19 @@
 .skill-map-steps li[data-done] {
 	color: var(--ink);
 }
-/* A square tick box, so a step does not read as an answer's bubble (DESIGN: answers are round, filled when chosen). */
+/* A short dash until the rule is met, then a tick: it says how far, and is nothing to press (calm screens, 2026-12-25). */
 .skill-map-step-mark {
 	flex: none;
-	width: 11px;
-	height: 11px;
+	width: 10px;
+	height: 6px;
 	box-sizing: border-box;
-	border: var(--line-focus) solid var(--quiet);
+	border-bottom: var(--line-mark) solid var(--quiet);
+	translate: 0 -3px;
 }
 .skill-map-steps li[data-done] .skill-map-step-mark {
-	border-color: var(--ink);
-	background: var(--ink);
+	border-left: var(--line-mark) solid var(--ink); /* side-line: the short stroke of the tick, not a box edge */
+	border-bottom-color: var(--ink);
+	rotate: -45deg;
 }
 
 .skill-map-helped {

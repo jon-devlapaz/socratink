@@ -501,6 +501,9 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 	const after = comesAfter(map, room);
 	const marks = room.marks ?? [];
 	const said = journal && roomWords(journal, room.id);
+	const placed = marks.some((mark) => placementMarks.has(mark));
+	// One rule, said once, for a room with both.
+	const helpRule = placed ? 'First answers and answers with help do not count.' : 'Answers with help do not count.';
 	// The learner's own words show on the back; the link leads to more of them, or to sharing a cleared room. Before a
 	// due check the learner tries from memory, so their old words wait until after it.
 	const words = Boolean(onWords) && marks.length > 0 && said?.kind !== 'due'
@@ -517,6 +520,8 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 			<h3 tabIndex={-1}>{room.title}</h3>
 			{/* A page room is named by its goal, so a one-room map says it once unless the name is cut. */}
 			{!(loneRoom(map) && room.canDo === room.title) && <p className="skill-map-can">{room.canDo}</p>}
+			{/* The learner's words lead; what Socratink counts of them follows. */}
+			{said && <RoomWordsShown said={said} />}
 			{toClear && (
 				<div id="skill-map-to-clear" className="skill-map-clear">
 					{'steps' in toClear && <p className="skill-map-clear-label" id="skill-map-clear-label">To clear this room</p>}
@@ -535,16 +540,15 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 			)}
 			<div className="skill-map-lines">
 				{(marks.length > 0 || room.door === 'elsewhere') && <p>Answers: <span id="skill-map-answers">{marks.length ? evidenceCounts(marks, room.helpWasReading) : 'None here yet'}</span></p>}
-				{marks.some((mark) => placementMarks.has(mark)) && <p className="skill-map-quiet" id="skill-map-placement">Your first answers show where to start. They don't count.</p>}
+				{placed && !room.helped && <p className="skill-map-quiet" id="skill-map-placement">Your first answers show where to start. They don't count.</p>}
 				{marks.includes('picked') && <p className="skill-map-quiet" id="skill-map-picked">A right pick counts only with a sound reason.</p>}
 				{room.helped && (
 					<p className="skill-map-helped"><span className="skill-map-help" aria-hidden="true" />
-						{dayOne ? helpedToday : room.helpWasReading ? 'After the reading. Answers with help do not count.' : 'You had help here. Answers with help do not count.'}</p>
+						{dayOne ? helpedToday : room.helpWasReading ? `After the reading. ${helpRule}` : `You had help here. ${helpRule}`}</p>
 				)}
 				{room.nextCheckAt && !due && <p>Next check: <span id="skill-map-next-check">{checkTimeWords(room.nextCheckAt, Date.now())}, without help</span></p>}
 				{after && <p>Comes after {room.goal ? 'every other room' : roomNames(needs)}.</p>}
 			</div>
-			{said && <RoomWordsShown said={said} />}
 			{(room.door || words) && (
 				<div className="skill-map-back-foot">
 					{/* A door missed today says when it opens again, quietly: a stamp there read like a verdict. */}

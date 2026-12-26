@@ -253,7 +253,7 @@ test('each map on the shelf is a card that says where to work next, and the libr
 	const side = page.locator('#maps-library li[data-library="utilitarianism"] .maps-question');
 	await expect(side.locator('.maps-question-hook')).toHaveText(utilitarianism.hook);
 	await expect(side.locator('.maps-band > *')).toHaveText([utilitarianism.topic, utilitarianism.field]);
-	await expect(side.locator('.maps-quiet')).toHaveText(`${utilitarianism.course} · 7 rooms`);
+	await expect(side, 'the card holds its question and its name, nothing else').toHaveText(utilitarianism.hook + utilitarianism.topic + utilitarianism.field);
 	assert.match(await side.locator('.maps-question-hook').evaluate((hook) => getComputedStyle(hook).backgroundImage), /linear-gradient/, 'the question sits on ruled lines');
 	// Every card on the page is in view when the keyboard reaches it, and shows a ring.
 	for (const target of [card, ...(await questions.all())]) {

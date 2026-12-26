@@ -21,7 +21,7 @@ import type { DisplayedToolCall } from './tool-state.ts';
 export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string; own?: true } | undefined>(undefined);
 
 /** This conversation's map is one room from the learner's own page (loneRoom). Its ending shows "Open your map" without a
- * scroll on a phone: the key comes before the guest line, and `data-ending` tells the scroll to land on it.
+ * scroll on a phone: `data-ending` tells the scroll to land on it.
  * `data-page-room` marks its reply on the way, so the scroll leaves a learner who moved where they are. */
 export const PageRoom = createContext(false);
 
@@ -129,10 +129,9 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
 		{practice && role === 'Assistant' && text.trim() && <p className="turn-practice">Practice. Answers here don’t count.</p>}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
-		{!pageRoom && guestLine}
 		{roomDone && typeof openMap === 'function' && <p className="turn-map-link">
 			<Button type="button" variant="link" className="turn-map-open" id="room-done-map" onClick={openMap}>Open your map</Button></p>}
-		{pageRoom && guestLine}
+		{guestLine}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>;

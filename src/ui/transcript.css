@@ -591,4 +591,9 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 }
 
-.turn-room-guest a { color: var(--ink); text-underline-offset: 3px; }
+.turn-room-guest a {
+	/* A finger's height of press, with the line's own spacing kept. */
+	padding-block: var(--space-3);
+	color: var(--ink);
+	text-underline-offset: 3px;
+}

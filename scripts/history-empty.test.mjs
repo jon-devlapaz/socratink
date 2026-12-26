@@ -18,7 +18,7 @@ const { createElement, act } = await import('react');
 const { createRoot } = await import('react-dom/client');
 
 function assertEmpty(view) {
-	assert.equal(view.querySelector('h2')?.textContent, 'No conversations yet');
+	assert.equal(view.querySelector('h2')?.textContent, 'History');
 	assert.deepEqual([...view.querySelectorAll('[data-slot="dialog-description"]')].map((p) => p.textContent), ['Your conversations appear here after you send a message.']);
 	assertStart(view);
 }
@@ -88,7 +88,7 @@ test('History through the production caller and chat surface', async (t) => {
 					if (['loading', 'error', 'populated'].includes(scenario)) {
 						assert.equal(query('#history-start'), null);
 						assert.doesNotMatch(query('#history-dialog').textContent, /Your conversations appear here after you send a message/);
-						assert.notEqual(query('#history-dialog h2').textContent, 'No conversations yet');
+						assert.equal(query('#history-empty'), null);
 						assert.equal(query('#history-guest'), null);
 						if (scenario === 'loading') {
 							assert.equal(query('#history-status').textContent.trim(), 'Loading your conversations…');

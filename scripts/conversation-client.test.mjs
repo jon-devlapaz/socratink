@@ -263,7 +263,7 @@ test('send interruption before observed admission recovers without resend', asyn
 
 	assert.equal(state.kind, 'recovery');
 	assert.equal(state.admission, undefined);
-	assert.equal(state.detail, 'Your message may still be on its way. Reconnect before you send it again.', 'no raw error text');
+	assert.equal(state.detail, 'Your words are safe here. They may already have been sent, so reconnect before you send them again.', 'no raw error text');
 	assert.doesNotMatch(state.detail, /not admitted|was not admitted/i);
 	assert.throws(() => coordinator.start('hello'), /already active/);
 	assert.deepEqual(await coordinator.recheck(), { kind: 'recovery', text: 'hello', detail: 'Socratink still cannot tell if your message arrived. Reconnect later, or choose New topic in the menu.' });

@@ -146,7 +146,7 @@ function SettingsRows({ registered, tutorModels, sound }: Pick<SettingsProps, 'r
 		)}
 		<ul className="settings-rows" aria-label="Account">
 			<li>
-				<span className="settings-label">{registered ? 'Signed in' : 'Guest'}</span>
+				<span className="settings-label">{registered ? 'Signed in' : 'Sign in to keep your maps'}</span>
 				<Button asChild variant="secondary">
 					<a id="auth-link" className="settings-account" href={registered ? '/api/session/logout' : '/login.html'}
 						onClick={registered ? undefined : () => keepDraftsForSignIn('settings')}>
