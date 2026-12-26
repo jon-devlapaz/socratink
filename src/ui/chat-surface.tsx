@@ -15,6 +15,7 @@ import {
 	type ChatRequestState,
 	openChatConversation,
 	startNewChatConversation,
+	unfinishedReplyFromHistory,
 	unsettledSubmissionFromHistory,
 	watchChatConversationReset,
 	switchChatConversation,
@@ -326,6 +327,7 @@ export function mountChatSurface(options: Readonly<{
 				const reply = item.role === 'You' && current[index + 1]?.role === 'Assistant' ? current[index + 1] : undefined;
 				return <ActiveTurn key={`${earlier.length + index}-${item.role}`}
 					item={item}
+					latest={last}
 					inkFrom={reply?.text}
 					inkDrawn={deal && index + 1 === current.length - 1}
 					questionDraft={last ? questionDraft : undefined}
@@ -633,6 +635,11 @@ export function mountChatSurface(options: Readonly<{
 			const last = turns.at(-1);
 			if (last?.role === 'You' && last.text === state.text) turns = turns.slice(0, -1);
 		}
+		// Once the learner writes on, this step still says that its reply never finished.
+		const asked = turns.at(-1);
+		if (state.kind === 'terminal' && state.outcome !== 'not-admitted' && asked?.role === 'You') {
+			turns = [...turns.slice(0, -1), { ...asked, stopped: state.outcome }];
+		}
 		applyRequestControls(state);
 		await paint('hold');
 		if (moveFocus) focusAfterRequestStatePaint(state, elements);
@@ -652,7 +659,7 @@ export function mountChatSurface(options: Readonly<{
 	});
 
 	async function restoreConversation() {
-		if (requests.state.kind !== 'idle') return;
+		if (!requests.canRestore) return;
 		settledElsewhere = false;
 		let unsettled: ReturnType<typeof unsettledSubmissionFromHistory> | undefined;
 		requests.beginRestore();
@@ -663,12 +670,14 @@ export function mountChatSurface(options: Readonly<{
 			try {
 				const history = await conversation.history();
 				unsettled = unsettledSubmissionFromHistory(history);
-				const unsettledSubmissionId = unsettled?.submissionId;
-				const restoredHistory = unsettled
+				// A stopped or failed latest reply comes back as the tab that saw it end shows it: the notice and Send again, not its words.
+				const unfinished = unfinishedReplyFromHistory(history);
+				const openSubmissionId = unsettled?.submissionId ?? unfinished?.submissionId;
+				const restoredHistory = openSubmissionId
 					? {
 						...history,
 						messages: history.messages.filter(
-							(message) => message.submissionId !== unsettledSubmissionId || message.role === 'user',
+							(message) => message.submissionId !== openSubmissionId || message.role === 'user',
 						),
 					}
 					: history;
@@ -677,7 +686,10 @@ export function mountChatSurface(options: Readonly<{
 					liveReply = createLiveReply(unsettled.text, unsettled.cardHelp?.kind);
 					requestState = requests.hydrate(unsettled.text, unsettled.submissionId);
 				} else {
-					requests.finishRestore();
+					const asked = visible.at(-1);
+					const again = unfinished && asked?.role === 'You' ? { text: asked.text, error: unfinished } : undefined;
+					if (again) lastSendTyped = !asked?.cardHelp && !asked?.learnerKind;
+					requests.finishRestore(again);
 					requestState = requests.state;
 				}
 			} catch (error) {
