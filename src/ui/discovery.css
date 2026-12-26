@@ -3,8 +3,8 @@
  * Type: Inter 13, 15 and 16px, Newsreader 18, 21, 23 and 30px. Motion: opacity, blur and scale only;
  * the one authored moment is the trail inking in behind the learner as fog lifts. The path ahead is
  * dotted; the walked path is a fine ink line.
- * On a phone each screen past the library keeps its decision in the thumb zone: content from the
- * top, free paper in the middle, the action at the floor of the screen.
+ * On a phone the preview and placement keep their decision in the thumb zone: content from the top, free
+ * paper in the middle, the action at the floor. The result's key sits under its heading, over the rooms.
  * Button looks live in buttons.css; this file keeps layout. */
 
 .discovery,
@@ -344,7 +344,7 @@ li:first-child > .discovery-divider {
 	margin-top: 0;
 }
 
-/* The forward action sits close under the trail, never pinned to the floor of the page. */
+/* The forward action sits close under the preview's trail or the result's reason, never pinned to the floor of the page. */
 .discovery-actions {
 	display: flex;
 	flex-direction: column;
@@ -564,20 +564,20 @@ li:first-child > .discovery-divider {
 	}
 
 	/* Thumb zone: the map reads from the top, the decision waits at the floor, free paper between. */
-	.conversation-empty.discovery-on :is(.discovery-preview, .discovery-result) {
+	.conversation-empty.discovery-on .discovery-preview {
 		display: flex;
 		flex: 1 1 auto;
 		flex-direction: column;
 	}
 
-	:is(.discovery-preview, .discovery-result) .discovery-actions {
-		margin-top: auto;
-		padding-top: var(--space-6);
-	}
-
 	.discovery-preview .discovery-actions {
 		align-items: stretch;
+		margin-top: auto;
 		padding-top: var(--space-4);
+	}
+
+	.discovery-result .discovery-actions {
+		margin-top: var(--space-4);
 	}
 
 	.discovery-actions .discovery-quiet {
