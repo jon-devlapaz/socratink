@@ -619,6 +619,39 @@ test('opening another page from the menu calls off a room that is still opening'
 	await expect(page.getByRole('region', { name: 'Room: Base case' })).toBeVisible();
 });
 
+// Simulated learner, 1280x720 laptop, 2026-12-26: the Start with key was under the map, below the fold, with no sign of more.
+test('after placement the key to start is on the screen at every size, right after the reason for that room', async (t) => {
+	const { page } = await openApp(t, { viewport: { width: 390, height: 664 }, grade: (body) => ({ json: { mark: body.roomId === 'base-case' ? 'solid' : 'partly' } }) });
+	const textSize = (size) => page.evaluate((next) => { document.documentElement.dataset.typeSize = next; }, size);
+	await textSize('big');
+	await openTopic(page, /How can a function solve a problem/);
+	await page.getByRole('button', { name: 'Find where I stand' }).click();
+	const answer = page.getByRole('textbox', { name: 'Your answer' });
+	for (const said of ['It must check for the smallest case, n == 0, and stop there. Without that the calls never end.', '5! is 5 times 4!, the smaller problem.', 'It prints 3, then 2, then 1, and goes back up the same way.']) {
+		await answer.fill(said);
+		await answer.press('Control+Enter');
+	}
+	const key = page.getByRole('button', { name: 'Start with Recursive step' });
+	await expect(key).toBeVisible();
+	const away = [];
+	const look = async (when) => {
+		const [top, bottom, from, to] = await key.evaluate((button) => [button, button.closest('.conversation-layout')].map((each) => each.getBoundingClientRect()).flatMap((box) => [Math.round(box.top), Math.round(box.bottom)]));
+		if (top < from || bottom > to) away.push(`${when}: the key is at ${top} to ${bottom}px, the screen shows ${from} to ${to}px`);
+	};
+	await look('on landing');
+	for (const [width, height] of [[390, 664], [390, 844], [1280, 720], [1280, 800]]) for (const size of ['medium', 'big']) {
+		await page.setViewportSize({ width, height });
+		await textSize(size);
+		await page.locator('.conversation-layout').evaluate((layout) => layout.scrollTo({ top: 0, behavior: 'instant' }));
+		await look(`${width}x${height}, ${size} text`);
+	}
+	assert.deepEqual(away, []);
+	// The heading, its reason, the key, then the other rooms: the same order to read and to Tab through.
+	await expect(page.locator('.discovery-lede + .discovery-actions')).toContainText('Start with Recursive step');
+	await page.getByRole('heading', { level: 1 }).focus();
+	for (const next of [key, page.getByRole('radio', { name: /^Recursive step/ })]) { await page.keyboard.press('Tab'); await expect(next).toBeFocused(); }
+});
+
 test('the result page\'s start key is ready again after another page called it off', async (t) => {
 	const { page, context } = await openApp(t, { grade: () => ({ json: { mark: 'new' } }) });
 	await openTopic(page, /How can a function solve a problem/);
