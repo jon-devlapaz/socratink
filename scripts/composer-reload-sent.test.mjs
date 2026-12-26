@@ -199,7 +199,8 @@ test('a tab that left while its answer was on its way does not offer the sent an
 		history.later = later;
 		await page.goto(`${origin}/404.html`);
 		await page.goto(origin);
-		await ready(page);
+		// Earlier turns are folded away, so the newest message is the one on screen.
+		await page.getByText(later.at(-1) ?? sent).first().waitFor();
 		await page.waitForTimeout(300);
 		assert.equal(await composer(page).inputValue(), '', `${later.length} later messages`);
 		assert.equal(await page.evaluate((id) => sessionStorage.getItem(`socratink-chat-draft:${id}`), seen.id), null);
