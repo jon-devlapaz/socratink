@@ -167,8 +167,9 @@ test('in dark, the map\'s card and the shelf\'s cards lift off the page', async 
 	const map = await cardLift(page, '#skill-map-dialog .skill-map-card', '#skill-map-dialog');
 	assert.ok(map.face >= 1.25 && map.edge >= 1.5, `the map's card stands off the page (face ${map.face}:1, edge ${map.edge}:1)`);
 	await openShelf(page);
-	await expect(page.locator('#maps-list .maps-book')).toBeVisible();
 	for (const card of ['#maps-list .maps-book', '#maps-library .maps-question']) {
+		// The shelf reads the learner's maps and the library apart, so either can arrive last.
+		await expect(page.locator(card).first()).toBeVisible();
 		const lift = await cardLift(page, card, '#maps-dialog');
 		assert.ok(lift.face >= 1.25 && lift.edge >= 1.5, `${card} stands off the page (face ${lift.face}:1, edge ${lift.edge}:1)`);
 	}
