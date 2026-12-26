@@ -96,6 +96,19 @@ test('the ending says what a pass earned above the check time, never in practice
 	assert.equal(once({ dealt: true }).querySelector('.turn-room-earned'), null, 'a live ending waits for its grade');
 });
 
+// Swarm walk, 2026-12-26: a room's ending named the next check but not that the room was still to clear, so a learner could
+// leave thinking they were done. The status comes from the map (endingCheck), and is said once.
+test('the ending says a room is not cleared yet, until it is, and never beside what a pass earned', () => {
+	const words = (check, roomDone = true) => render({ title: 'Recursive step', at, guest: false, ...check }, roomDone).querySelector('.turn-room-check').textContent;
+	const open = /^Recursive step · Not cleared yet\. Check from memory (tomorrow|[A-Z][a-z]+day) at .+, on Home\.$/u;
+	assert.match(words({ uncleared: true }), open);
+	assert.match(words({ uncleared: true }, 'earlier'), open, 'a later reply keeps it');
+	assert.match(words({}), /^Recursive step · Check from memory /u, 'a cleared room');
+	const earned = 'Right on your own. 2 more checks like this clear this room.';
+	assert.match(words({ uncleared: true, earned }), /^Recursive step · Check from memory /u, 'the line above already says what is left');
+	assert.match(words({ uncleared: true, earned }, 'earlier'), open, 'that line is gone under a later reply');
+});
+
 test('own never overrides a named room', () => {
 	assert.equal(render({ title: 'Recursive step', at, guest: false, own: true }, true, 'Base case').querySelector('.turn-room-check'), null);
 });

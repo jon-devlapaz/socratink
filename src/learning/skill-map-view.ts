@@ -291,11 +291,12 @@ export function loneRoom(view: MapView): MapView['rooms'][number] | undefined {
 
 /** The room the learner is in and when its own check opens, for the line under a room's ending. `own`: the map is this
  * conversation's one-room map, so the line needs no room mark on the conversation. `graded`: the answer that ended this chat
- * has its grade (RailMap), so what this chat's latest answer earned can show, while it is the room's latest. */
-export function endingCheck(view: MapView | undefined, conversationId: string, graded = false): { title: string; at: string; lastTried?: string; own?: true; earned?: string } | undefined {
+ * has its grade (RailMap), so what this chat's latest answer earned can show, while it is the room's latest. `uncleared`: the
+ * room is still to clear, as the map holds it. */
+export function endingCheck(view: MapView | undefined, conversationId: string, graded = false): { title: string; at: string; uncleared?: true; lastTried?: string; own?: true; earned?: string } | undefined {
 	const room = view?.rooms.find((each) => each.here && each.title && each.nextCheckAt);
 	const earned = graded && room && view?.lastAnswer?.roomId === room.id ? earnedLine(room) : undefined;
-	return view && room && { title: room.title!, at: room.nextCheckAt!, ...(room.lastTried && { lastTried: room.lastTried }), ...(earned && { earned }),
+	return view && room && { title: room.title!, at: room.nextCheckAt!, ...(room.state !== 'cleared' && { uncleared: true as const }), ...(room.lastTried && { lastTried: room.lastTried }), ...(earned && { earned }),
 		...(view.id === conversationId && loneRoom(view) && { own: true as const }) };
 }
 
