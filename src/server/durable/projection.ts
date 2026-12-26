@@ -5,7 +5,7 @@ import type { InputData, ProductMessage, ProductTool, Snapshot } from './contrac
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, saysAgain, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
+import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, rewrites, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
@@ -46,10 +46,11 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		const tool = tools.get(slot.callId);
 		if (tool && slot.output) tool.output = slot.output;
 	}
+	const settled = new Set(snapshot.submissions.filter((entry) => entry.outcome).map((entry) => entry.id));
+	for (const message of snapshot.messages) if (settled.has(message.submissionId)) withoutRewrittenRound(message);
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
 	labelCardHelp(snapshot);
 	withoutCardBesideWrittenQuestion(snapshot, hintCards);
-	const settled = new Set(snapshot.submissions.filter((entry) => entry.outcome).map((entry) => entry.id));
 	for (const message of snapshot.messages) {
 		if (hintCards.has(message.submissionId)) continue;
 		if (message.role === 'assistant' && message.data?.questionnaire?.length) message.text = withoutQuestionBesideCard(message.text);
@@ -178,17 +179,33 @@ function appendResult(assistant: ProductMessage, message: Extract<Message, { rol
 	}
 }
 
+/** The texts one reply was written in, round by round. */
+const rounds = new WeakMap<ProductMessage, string[]>();
+
+/** A settled reply whose later round rewrote the earlier one shows the later one alone. Only once settled: the words that
+ * differ may come last, and a live reply only appends. */
+function withoutRewrittenRound(message: ProductMessage) {
+	const written = rounds.get(message) ?? [];
+	if (written.length < 2 || written.join('\n\n') !== message.text) return;
+	message.text = written.reduce((shown, next) => rewrites(shown, next) ? next : `${shown}\n\n${next}`);
+}
+
 /** Returns true when the round was hidden as a question asked again. */
 function appendAssistant(target: ProductMessage, message: AssistantMessage, silenced: boolean, complete = false): boolean {
 	const split = splitReasoning(messageText(message));
 	// A finished round that only asks again, after text that already ends on its question, asks twice (Opus, prod 2026-12-15).
 	const repeat = complete && endsOnQuestion(target.text) && !withoutQuestionBesideCard(split.text);
-	// Asked to go on after its mark, the tutor may write its whole reply again (prod, 2026-12-26). The tutor still reads both.
-	const text = silenced || repeat || saysAgain(target.text, split.text, !complete) ? '' : split.text;
+	// Asked to go on after its mark, the tutor may write its whole reply again (prod, 2026-12-26). The same text shows once,
+	// and stays back while it is written for as long as it is the same. The tutor still reads both.
+	const again = complete ? split.text.trim() === target.text.trim() : target.text.trim().startsWith(split.text.trim());
+	const text = silenced || repeat || again ? '' : split.text;
 	const inline = silenced ? [split.text, split.reasoning].filter(Boolean).join('\n\n') : split.reasoning;
 	const reasoning = [...message.content.flatMap((block) => block.type === 'thinking' && !block.redacted ? [block.thinking] : []), inline]
 		.filter(Boolean).join('\n\n');
-	if (text) target.text += `${target.text ? '\n\n' : ''}${text}`;
+	if (text) {
+		rounds.set(target, [...(target.text ? rounds.get(target) ?? [] : []), text]);
+		target.text += `${target.text ? '\n\n' : ''}${text}`;
+	}
 	if (reasoning) target.reasoning = `${target.reasoning ? `${target.reasoning}\n\n` : ''}${reasoning}`;
 	const route = messageRoute(message);
 	if (route) target.metadata = { socratink: route };

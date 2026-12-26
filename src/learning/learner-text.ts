@@ -140,28 +140,19 @@ export function endsOnQuestion(text: string): boolean {
 	return endingQuestion.test(instructionBeforeQuestion(learnerVisibleText(text)).trimEnd());
 }
 
-const spoken = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+(?:['’]\p{L}+)*|[-+−/<>=%]/gu) ?? [];
-const joining = new Set(['and', 'but', 'so', 'then', 'though', 'however', 'also', 'here', 'well']);
-const denials = (words: readonly string[]): number => words.filter((word) => /^(?:not?|never|cannot)$|n['’]t$/u.test(word)).length;
-
-/** True when `next` only says `shown` again: the same words in the same order, bar a turned phrase or a joining word.
- * Any new word, number or sign, or a "not" that came or went, may be a correction, so that text is not a repeat.
- * `writing`: `next` is still being written, so its last word may be half a word and does not count yet. */
-export function saysAgain(shown: string, next: string, writing = false): boolean {
-	const [before, after] = [spoken(shown), spoken(writing ? next.replace(/\S+$/u, '') : next)];
-	if (!before.length || !after.length) return writing && before.length > 0;
-	if (after.every((word, at) => word === before[at])) return true;
-	const left = new Map<string, number>();
-	for (const word of before) left.set(word, (left.get(word) ?? 0) + 1);
-	for (const word of after) {
-		const count = left.get(word) ?? 0;
-		if (!count && !joining.has(word)) return false;
-		left.set(word, count - 1);
-	}
-	const runs = (words: readonly string[]) => words.slice(2).map((word, at) => `${words[at]} ${words[at + 1]} ${word}`);
-	const known = new Set(runs(before));
-	const same = runs(after).filter((run) => known.has(run)).length;
-	return after.length >= 8 && same >= 0.7 * (after.length - 2) && denials(before.slice(0, after.length + 2)) <= denials(after);
+/** True when `next` is the whole of `shown` written again, give or take a turned phrase: nineteen of twenty words are the
+ * same, and every number. The next step of a worked example can differ in its numbers alone. Never a reason to drop `next`:
+ * the word or sign that differs may be the correction, so the later copy is the one to keep. */
+export function rewrites(shown: string, next: string): boolean {
+	const [before = [], after = []] = [shown, next].map((text): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+	const left = [...before];
+	const added = after.filter((word) => {
+		const at = left.indexOf(word);
+		if (at >= 0) left.splice(at, 1);
+		return at < 0;
+	});
+	const longest = Math.max(before.length, after.length);
+	return after.length >= 20 && longest - (after.length - added.length) <= longest / 20 && ![...added, ...left].some((word) => /\p{N}/u.test(word));
 }
 
 // Instructions a tutor tacks on after its question: "Explain your prediction.",
