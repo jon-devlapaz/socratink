@@ -586,6 +586,34 @@ function pageAfter(...answers) {
 	return mapView(pageMap(), checks, 'page-1');
 }
 
+/** A page room's answer on the learner's own, at a later check. */
+const own = { aided: false, unprompted: true };
+
+// Failure case: the first answer in a page room always has help, so "You had help here" stood after every pass, and on a
+// cleared room too. It goes once the learner answers on their own, and only help given after that brings it back.
+test('help stops standing once the learner answers on their own, and later help brings it back', () => {
+	const stands = (...answers) => pageAfter(...answers).rooms[0].helped;
+	assert.equal(stands({}), true, 'day one');
+	assert.equal(stands({}, own), false);
+	const cleared = pageAfter({}, own, own, own).rooms[0];
+	assert.deepEqual([cleared.state, cleared.helped], ['cleared', false]);
+	assert.equal(stands({}, { ...own, result: 'partial' }), true, 'partly right is not a pass');
+	assert.equal(stands({}, { ...own, result: 'wrong' }), true, 'nor is a miss');
+	assert.equal(stands({}, own, {}), true, 'a later answer with help');
+	assert.equal(stands({}, own, { result: 'wrong', dontKnow: true }), true, 'a later check given up to be told');
+	assert.equal(stands({}, own, { ...own, result: 'wrong' }), false, 'a later miss had no help');
+
+	const library = [{ roomId: 'base-case', aided: true }, { roomId: 'call-stack' }, { roomId: 'base-case' }];
+	const after = room(mapView(map, checksFor(library)), 'base-case');
+	assert.deepEqual([after.helped, evidenceSentence(after.marks)], [false, '2 answers: 1 on your own, 1 with help.'], 'the count keeps the help');
+	// Help on this room stored with an answer in another room.
+	const elsewhere = checksFor([...library, { roomId: 'call-stack' }]);
+	assert.equal(room(mapView(map, elsewhere), 'base-case').helped, false);
+	assert.equal(room(mapView(map, elsewhere.with(3, { ...elsewhere[3], helpRoomId: 'base-case' })), 'base-case').helped, true);
+	const read = room(mapView(map, checksFor(library).map((check) => check.aided ? { ...check, helpFrom: 'reading' } : check)), 'base-case');
+	assert.deepEqual([read.helped, evidenceSentence(read.marks, read.helpWasReading)], [false, '2 answers: 1 on your own, 1 after the reading.']);
+});
+
 // Failure case: a learner who answered right, or asked for the answer, on day one read only "with help", with no word of
 // what happens next.
 test('a page room\'s first helped answer and a give-up are news of the event', () => {

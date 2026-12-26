@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
+import { MapRail } from '../src/ui/map-rail.tsx';
+import { legendKeys } from '../src/ui/skill-map-layout.ts';
 import { RoomDetails, roomLabel } from '../src/ui/skill-map.tsx';
 import { pageMap } from './page-room-fixture.mjs';
 
@@ -128,6 +130,39 @@ test('a page room\'s day-one help line is the event, and the help rule moves to 
 	const before = ['You had help here. Answers with help do not count.', undefined];
 	assert.deepEqual(lines(day(2), {}), before, 'the check opens today');
 	assert.deepEqual(lines(day(2), {}, {}), before, 'a later check');
+});
+
+/** A page room after these answers, a day apart, the first with help as day one always is. */
+function pageAfter(...answers) {
+	const checks = answers.map((fields, turn) => {
+		const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free', ...fields },
+			{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(2026, 11, 1 + turn, 15).toISOString() });
+		assert.equal(made.ok, true, JSON.stringify(made.problems));
+		return made.value;
+	});
+	return mapView(pageMap(), checks, 'page-1');
+}
+const own = { aided: false, unprompted: true };
+
+// Failure case: a learner passed a later check on their own, and the card, the map and the rail still said they had help.
+test('after an answer on their own, no place on the map says the room had help, and later help brings it back', () => {
+	const places = (view) => {
+		const rail = new JSDOM(renderToStaticMarkup(createElement(MapRail, { map: view, onOpen() {} }))).window.document;
+		return [details(view, view.rooms[0]).querySelector('.skill-map-helped')?.textContent, /had help/u.test(roomLabel(view.rooms[0])),
+			legendKeys(view, new Set()).includes('help'), rail.querySelector('.skill-map-help') !== null];
+	};
+	const passed = pageAfter({}, own);
+	assert.deepEqual(places(passed), [undefined, false, false, false]);
+	assert.equal(details(passed, passed.rooms[0]).getElementById('skill-map-answers').textContent, '1 on your own, 1 with help', 'the count stays');
+	const told = pageAfter({}, own, { result: 'wrong', dontKnow: true });
+	assert.deepEqual(places(told), ['You had help here. Answers with help do not count.', true, true, true]);
+});
+
+// Failure case: on day one the learner had just written from memory with no hint, beside an empty box that said so.
+test('a page room\'s memory step says it is met at a later check; a library room\'s keeps its words', () => {
+	const steps = (view) => [...details(view, view.rooms[0]).querySelectorAll('#skill-map-to-clear li')].map((item) => item.textContent);
+	assert.deepEqual(steps(pageAfter({})), ['Right on your own, not yet', 'From memory at a later check, no hint, not yet', 'Right again on a later day, not yet']);
+	assert.deepEqual(steps(plain), ['Right on your own, not yet', 'Written from memory, no hint, not yet', 'Right again on a later day, not yet']);
 });
 
 test('a due opening stays in the room and asks for a request, not a fixed answer', async (t) => {
