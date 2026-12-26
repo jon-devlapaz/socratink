@@ -53,7 +53,7 @@ test('a file goes in the tray, shows in the writing field, stays through another
 	await page.locator('.tray-open').click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
 	await expect(tray).toBeVisible();
-	await expect(tray).toHaveAccessibleDescription('A page’s text goes to the tutor’s model to suggest goals. It joins the chat when you send.');
+	await expect(tray).toHaveAccessibleDescription('Your page’s words go to Socratink’s AI tutor, to suggest what to ask. They join the chat when you send.');
 	const choosing = page.waitForEvent('filechooser');
 	await tray.getByRole('button', { name: 'Choose a file' }).click();
 	await (await choosing).setFiles(chapter);
