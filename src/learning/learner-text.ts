@@ -140,21 +140,6 @@ export function endsOnQuestion(text: string): boolean {
 	return endingQuestion.test(instructionBeforeQuestion(learnerVisibleText(text)).trimEnd());
 }
 
-/** True when `next` is the whole of `shown` written again, give or take a turned phrase: nineteen of twenty words are the
- * same, and every number. The next step of a worked example can differ in its numbers alone. Never a reason to drop `next`:
- * the word or sign that differs may be the correction, so the later copy is the one to keep. */
-export function rewrites(shown: string, next: string): boolean {
-	const [before = [], after = []] = [shown, next].map((text): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
-	const left = [...before];
-	const added = after.filter((word) => {
-		const at = left.indexOf(word);
-		if (at >= 0) left.splice(at, 1);
-		return at < 0;
-	});
-	const longest = Math.max(before.length, after.length);
-	return after.length >= 20 && longest - (after.length - added.length) <= longest / 20 && ![...added, ...left].some((word) => /\p{N}/u.test(word));
-}
-
 // Instructions a tutor tacks on after its question: "Explain your prediction.",
 // "Show how you found it.", "Guessing is fine." The policy puts them before it.
 const instructionStart = /^[*_(]*(?:explain|show|tell|describe|walk|take|give|think|try|use|say|write|justify|include|name|predict|guess|answer|pick|choose|share|focus|look|start|consider|remember|keep|be|explica|muestra|di|describe|piensa|intenta|usa|justifica|elige|escribe|cuéntame|dime)\b/iu;
