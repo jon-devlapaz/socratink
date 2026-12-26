@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { deriveMap, drawMap, recordCheck } from '../src/learning/skill-map.ts';
+import { storeForConversation } from '../src/server/learner-ids.ts';
 import { createSkillMapStore, createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { startDisposablePostgres } from './durable-postgres-fixture.mjs';
 
@@ -127,6 +128,28 @@ for (const [name, open] of backends) {
 		assert.equal(await later('p1'), true);
 		assert.equal(await later('p2', []), false);
 		assert.equal((await store.checks(visit, [`no-ids-${name}`])).length, 1);
+		await store.close();
+	});
+
+	test(`${name}: a check that must be its room's first is stored once on its map, however many chats answer it together`, { skip }, async () => {
+		const store = open();
+		const owner = `first-${name}`;
+		const guest = `first-guest-${name}`;
+		const home = `${guest}:home`;
+		const visits = Array.from({ length: 5 }, (_, index) => `${owner}:tab-${index}`);
+		await store.saveMap(home, drawMap(input).value);
+		await store.saveMap(`${owner}:other`, drawMap(input).value);
+		for (const visit of visits) await store.linkMap(visit, home, 'base-case');
+		// The engine's store for one conversation passes the learner's ids and keeps the rest of the call.
+		const stores = await Promise.all([home, ...visits].map((chat) => storeForConversation(store, chat, async () => [owner, guest])));
+		const together = async (fields) => (await Promise.all([home, ...visits].map((chat, index) => stores[index].recordCheck(chat, { ...judgedCheck(), ...fields }, undefined, true))))
+			.filter(Boolean).length;
+		assert.equal(await together({}), 1);
+		assert.equal(await together({ submissionId: 'p2' }), 0, 'the room has its first');
+		assert.equal(await together({ submissionId: 'p3', roomId: 'call-stack' }), 1, 'another room has its own');
+		assert.equal(await store.recordCheck(`${owner}:other`, judgedCheck(), undefined, true), true, 'another map has its own');
+		assert.equal(await store.recordCheck(visits[0], { ...judgedCheck(), later: 0, submissionId: 'p4' }), true, 'the later check still stores');
+		assert.equal(await together({ submissionId: 'p5' }), 0, 'after a later check too');
 		await store.close();
 	});
 

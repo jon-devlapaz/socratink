@@ -194,4 +194,43 @@ describe('the one first answer of a page room', () => {
 		assert.deepEqual(await judgeSubmission({ store, complete: fakeModel().complete, conversationId: home, snapshot, submissionId: '4' }), { grade: 'skipped' });
 		assert.equal((await store.mapChecks(home, [owner])).length, 1);
 	});
+
+	// Outside review, 2026-12-25: two chats submitted before either grade finished, both read an empty map, and both answers were stored.
+	/** Answers a grade call with `reply` once `count` of them have started. */
+	function together(count, reply) {
+		let release;
+		const all = new Promise((resolve) => { release = resolve; });
+		let started = 0;
+		return async () => { if (++started === count) release(); await all; return reply; };
+	}
+	const paths = [['graded', answer, right], ['given up', 'idk man', skips]];
+
+	for (const [name, text, reply] of paths) {
+		it(`is one when two visits are ${name} at the same time, and both get a reply`, () => engineFixture({ judge: together(2, reply) }, async ({ options, prompts, settle }) => {
+			const store = createSqliteSkillMapStore(':memory:');
+			await store.saveMap(home, pageMap());
+			const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, learnerIds: async () => [owner, 'guest-page'] });
+			try {
+				const visits = [`${owner}:v1`, `${owner}:v2`];
+				for (const visit of visits) await openVisit(store, visit, home, 'page-1');
+				for (const visit of visits) await engine.submit(visit, text, undefined, undefined, undefined, question);
+				await settle();
+				assert.equal(prompts.length, 2, 'both grades started before either was stored');
+				for (const visit of visits) assert.ok((await engine.snapshot(visit)).messages.at(-1).text.endsWith(roomDoneLine));
+				assert.equal((await store.mapChecks(home, [owner])).length, 1);
+			} finally { await engine.close(); await store.close(); }
+		}));
+
+		it(`is one when a visit and the page's own chat are ${name} at the same time`, async (t) => {
+			const store = await visited(t);
+			const visit = `${owner}:v`;
+			const complete = together(2, reply);
+			const judged = await Promise.all([
+				[visit, pageSnapshot({ text, step: await roomOpeningStep(store, visit, { text }), reply: 'Yes.' }), '1'],
+				[home, pageSnapshot({ text: pageGoal, goalLine: pageLine }, { text: 'The water goes in.' }, { text: 'The salt.', step: roomAsk }, { text, step: explainStep, reply: 'Yes.' }), '4'],
+			].map(([conversationId, snapshot, submissionId]) => judgeSubmission({ store, complete, conversationId, snapshot, submissionId })));
+			assert.deepEqual(judged.map(({ grade }) => grade).sort(), ['recorded', 'skipped']);
+			assert.equal((await store.mapChecks(home, [owner])).length, 1);
+		});
+	}
 });

@@ -49,7 +49,7 @@ export function pageSnapshot(...turns) {
 }
 
 /** A fake provider for a whole engine. A request is a judge call when it is one message that starts 'You plan' or 'You
- * grade', so grade calls and tutor calls never take each other's reply. `judge(prompt)` answers it; undefined fails it.
+ * grade', so grade calls and tutor calls never take each other's reply. `judge(prompt)` answers it, at once or as a promise; undefined fails it.
  * The tutor takes its replies from `script` in order, then asks one plain question. A reply is its words, `{ fails: true }`,
  * `{ holds: words }` (it shows the words, or each of a list in turn, then waits to be stopped) or `{ calls: name, input }` (a tool call, after which the
  * tutor is asked again). A request for the page line of a typed goal is `pick(prompt)`'s to answer: the reply, undefined to fail
@@ -70,7 +70,7 @@ export async function engineFixture({ script = [], judge = () => undefined, pick
 		if (picking) picks.push(prompt);
 		else if (judging) prompts.push(prompt);
 		else requests.push(body);
-		const reply = picking ? await pick(prompt) : judging ? judge(prompt) : script.length ? script.shift() : 'What do you think happens next?';
+		const reply = picking ? await pick(prompt) : judging ? await judge(prompt) : script.length ? script.shift() : 'What do you think happens next?';
 		// A refused request is not sent again, so a failed reply fails at once.
 		if (reply === undefined || reply.fails) { response.writeHead(400, { 'content-type': 'application/json' }); response.end('{"error":{"message":"Refused."}}'); return; }
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
