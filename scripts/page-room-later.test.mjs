@@ -37,6 +37,8 @@ async function visitStep(store, id, now = nextDay, { mapHome = home, roomId = 'p
 }
 const judge = (store, model, conversationId, snapshot, submissionId, now = nextDay) =>
 	judgeSubmission({ store, complete: model.complete, conversationId, snapshot, submissionId, now });
+/** A grader that skips every message. */
+const skips = () => fakeModel({ grade: '{"skip": true}' });
 const answerTurn = (step, text = answer) => ({ text, step, reply: 'Yes, that is it.' });
 const holdsKey = (value) => JSON.stringify(value).includes(sentinel);
 function assertKeyed(model) {
@@ -141,7 +143,6 @@ describe('the later check of a room from the learner\'s page', () => {
 	const facts = (check) => [check.roomId, check.later, check.result, check.dontKnow, check.unprompted, check.aided, check.seenHelp, markOf(check, false)];
 	const toldFacts = ['page-1', 0, 'wrong', true, false, true, true, 'notYetHelped'];
 	const unhelpedFacts = ['page-1', 0, 'wrong', true, false, false, false, 'notYet'];
-	const skips = () => fakeModel({ grade: '{"skip": true}' });
 
 	it('just tell me on the later check is stored not known, with help, and ends it', async () => {
 		for (const text of ['just tell me', 'just tell me the answer', 'tell me the answer']) {
@@ -313,19 +314,25 @@ describe('the later check of a room from the learner\'s page', () => {
 });
 
 describe('a room of a drafted map', () => {
-	it('just tell me on a drafted room\'s due question is stored not known, with help, and the room is no longer due', async () => {
+	it('just tell me on a drafted room\'s due question stores nothing in either of two chats, and the room stays due', async () => {
 		const map = drawMap({ goal: 'Explain osmosis',
 			rooms: [{ id: 'membranes', title: 'Membranes', canDo: 'Say what a membrane lets through' }, { id: 'salt', title: 'Salt', canDo: 'Say which side is saltier' },
 				{ id: 'direction', title: 'Direction', canDo: 'Say which way water moves' }, { id: 'swelling', title: 'Swelling', canDo: 'Explain why a cell swells', goal: true }],
 			doors: [{ from: 'membranes', to: 'direction' }, { from: 'salt', to: 'direction' }, { from: 'direction', to: 'swelling' }] }).value;
 		const store = await answered({ map, roomId: 'membranes' });
-		const visit = `${owner}:later`;
-		const step = await visitStep(store, visit, nextDay, { roomId: 'membranes' });
-		assert.deepEqual(await judge(store, fakeModel(), visit, pageSnapshot(answerTurn(step, 'just tell me')), '1'), { grade: 'recorded' });
-		const [check, ...more] = await store.checks(visit, [owner]);
-		assert.deepEqual([check.roomId, 'later' in check, check.result, check.dontKnow, check.aided, check.seenHelp, check.unprompted, more.length], ['membranes', false, 'wrong', true, true, true, false, 0]);
+		const visits = [`${owner}:tab-1`, `${owner}:tab-2`];
+		const steps = [];
+		for (const visit of visits) steps.push(await visitStep(store, visit, nextDay, { roomId: 'membranes' }));
+		for (const [index, visit] of visits.entries()) {
+			assert.equal('later' in steps[index], false, 'a drafted room\'s check has no number to store one result under');
+			// "idk man" reaches the grader, which skips it; "just tell me" is skipped by code.
+			for (const text of ['just tell me', 'idk man']) {
+				assert.deepEqual(await judge(store, skips(), visit, pageSnapshot(answerTurn(steps[index], text)), '1'), { grade: 'skipped' }, text);
+			}
+			assert.deepEqual(await store.checks(visit, [owner]), []);
+		}
 		const [row] = await store.listMaps([owner], at(26).getTime());
-		assert.deepEqual(row.due, []);
+		assert.deepEqual(row.due.map((room) => room.id), ['membranes']);
 	});
 
 	it('a drafted room\'s due step is today\'s', async () => {

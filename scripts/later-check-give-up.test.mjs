@@ -31,16 +31,18 @@ async function dueRoom(t) {
 	const check = async (chat, at = now) => { await store.linkMap(chat, home, roomId); return dueCheckStep(store, chat, at); };
 	/** Sends one message in a fresh chat on the due check, to a grader that skips it. */
 	const say = async (chat, text, at = now) => {
+		let calls = 0;
 		const step = dueAnswerOrHelp(await check(chat, at), { text });
 		const snapshot = { submissions: [{ id: 'said', text, outcome: 'completed', step }], messages: [{ role: 'assistant', submissionId: 'said', text: 'Look at what each call does.' }] };
-		return { step, ...await judgeSubmission({ store, roomLab, complete: async () => '{"skip": true}', conversationId: chat, snapshot, submissionId: 'said', now: at }) };
+		const judged = await judgeSubmission({ store, roomLab, complete: async () => { calls += 1; return '{"skip": true}'; }, conversationId: chat, snapshot, submissionId: 'said', now: at });
+		return { step, calls, ...judged };
 	};
 	return { store, check, say };
 }
 const facts = (check) => [check.roomId, check.later, check.item, check.result, check.dontKnow, check.aided, check.seenHelp, check.unprompted];
 
 test('just tell me on a library room\'s later check is stored on its own question, and the next check asks the other one a day on', async (t) => {
-	for (const text of ['just tell me', 'just tell me the answer', 'give me the answer']) {
+	for (const text of ['just tell me', 'just tell me the answer', 'tell me the answer', 'give me the answer please', 'Tell me the answer, please.']) {
 		const { store, check, say } = await dueRoom(t);
 		const { step, grade } = await say(`${owner}:told`, text);
 		assert.deepEqual([step.kind, step.later, step.question], ['due-check', 0, written.at(-1).prompt]);
@@ -59,5 +61,17 @@ test('a skipped "idk man" on a library room\'s later check is stored with help o
 		if (hinted) assert.equal((await say(`${owner}:hinted`, 'hint please', new Date(now.getTime() - 60_000))).grade, 'skipped');
 		assert.equal((await say(`${owner}:idk`, 'idk man')).grade, 'recorded');
 		assert.deepEqual((await store.checks(`${owner}:idk`, [owner])).map(facts), [[roomId, 0, written.length - 1, 'wrong', true, hinted, hinted, false]]);
+	}
+});
+
+test('a message code skips that holds more than the request to be told stores nothing, and the check stays due', async (t) => {
+	for (const text of ['Tell me the answer after mine: no, n moves away from zero.', 'Can you explain without having to tell me the answer?']) {
+		const { store, check, say } = await dueRoom(t);
+		const { step, grade, calls } = await say(`${owner}:more`, text);
+		assert.deepEqual([step.kind, calls], ['due-check', 0], 'code skips it before the grader reads it');
+		assert.equal(grade, 'skipped', text);
+		assert.deepEqual(await store.checks(`${owner}:more`, [owner]), [], text);
+		const next = await check(`${owner}:more-again`);
+		assert.deepEqual([next.kind, next.later, next.question], ['due-check', 0, written.at(-1).prompt], text);
 	}
 });
