@@ -774,7 +774,7 @@ test('the offered check opens the oldest due room and waits for consent before l
 	assert.deepEqual(posts, []);
 	await page.getByRole('button', { name: 'Check this room' }).click();
 	await expect(page.locator('#skill-map-dialog')).toHaveCount(0);
-	assert.deepEqual(posts.find((post) => post.action === 'map/link')?.body, { from: home, roomId: 'recursive-step', resume: true });
+	assert.deepEqual(posts.find((post) => post.action === 'map/link')?.body, { from: home, roomId: 'recursive-step' });
 	await expect(page.getByRole('region', { name: 'Room: Recursive step' })).toHaveAttribute('aria-busy', 'false');
 	await expect(page.locator('.room-opening-question')).toHaveText(recursion.checks.get('recursive-step').at(-1).prompt);
 	await expect(page.locator('#message')).toHaveValue('');

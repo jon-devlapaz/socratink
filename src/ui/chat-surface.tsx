@@ -162,8 +162,8 @@ export function mountChatSurface(options: Readonly<{
 			.some((field) => field.value.trim() !== '');
 	}
 	/** Home keeps unsent words with a conversation the learner can come back to: one with turns (History), or an unanswered
-	 * room or check, which Home opens again (openRoomConversation). An unanswered drafted practice has no way back. */
-	const homeKeepsWork = () => turns.length > 0 || typeof opening === 'object';
+	 * room, which Continue opens again (openRoomConversation). An unanswered check or drafted practice has no way back. */
+	const homeKeepsWork = () => turns.length > 0 || (typeof opening === 'object' && opening.move !== 'due');
 	const unsentWork = mountUnsentWork(options.userId, () => Boolean(input.value.trim()) || hasCardWork());
 	const liveTools: DisplayedToolCall[] = [];
 	const quietToolIds = new Set<string>();

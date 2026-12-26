@@ -18,7 +18,7 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -231,21 +231,19 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
 		const now = Date.now();
-		// The room goes back to the conversation left open in it. A check goes back only to one with nothing sent (room-start.ts).
-		const started = await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id, undefined, true).catch(() => undefined);
+		// A due room is a check from memory: always a new conversation. Any other room goes back to the one left open in it.
+		const started = await linkSkillMap(next, listedMap?.id ?? session.conversationId, room.id, undefined, !dueRooms(view, now).includes(room)).catch(() => undefined);
 		if (!started || !wanted()) return false;
 		if (started.resume) return goBackTo(started.resume, view.rooms.length);
 		seedRoomPractice(next, view, room, now, started.opening);
 		return session.switchConversation(next);
 	};
-	/** Home desk's key: a check from memory on a room ready to check, as the map page starts one. A check nobody answered
-	 * yet comes back, with the words left in it; with none, a new one starts. */
+	/** Home desk's key: a check from memory on a room ready to check, in a new conversation, as the map page starts one. */
 	const checkRoom = async (room: DeskRoom, wanted: () => boolean) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
-		const started = await linkSkillMap(next, room.mapId, room.id, undefined, true).catch(() => undefined);
-		if (!started || !wanted()) return false;
-		if (started.resume) return session.switchConversation(started.resume);
+		try { await linkSkillMap(next, room.mapId, room.id); } catch { return false; }
+		if (!wanted()) return false;
 		seedDueCheck(next, room);
 		return session.switchConversation(next);
 	};
@@ -468,8 +466,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						<DialogTitle>{leaveFrom === 'home' ? 'Go to Home?' : 'Start a new topic?'}</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
-							{leaveFrom !== 'home' ? 'Saved conversations are in History.'
-								: `Everything you sent is saved. You can open ${session?.hasConversation() ? 'it again from History' : 'the room again from Home'}.`}
+							{leaveFrom === 'home' ? 'Everything you sent is saved. You can open it again from History.' : 'Saved conversations are in History.'}
 						</DialogDescription>
 						{navigationError && <p role="alert">{conversationSwitchGuidance}</p>}
 						<div className="start-over-actions">
