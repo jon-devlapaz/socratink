@@ -40,6 +40,7 @@ for (const [key, rooms] of [['Start the room', undefined], ['Start the check', [
 		await page.unroute('**/map/link');
 		await start.click();
 		await expect(roomShown(page)).toBeVisible();
+		await expect(page.locator('#conversation-title'), 'focus goes to the opened room').toBeFocused();
 	});
 }
 

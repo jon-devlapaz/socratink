@@ -160,6 +160,7 @@ function saveConversationSelection(conversationId: string): boolean {
 }
 
 const chosenLoadKey = 'socratink-chosen-load';
+let openedByChoice = false;
 
 /** The next load of this tab opens a conversation the learner chose, here or in another tab. */
 function markChosenLoad() {
@@ -171,10 +172,16 @@ export function takeChosenLoad(): boolean {
 	try {
 		const chosen = sessionStorage.getItem(chosenLoadKey) !== null;
 		sessionStorage.removeItem(chosenLoadKey);
+		openedByChoice = chosen;
 		return chosen;
 	} catch {
 		return true;
 	}
+}
+
+/** Whether takeChosenLoad found the mark. With no session storage it cannot tell, so this says no: focus never moves on a guess. */
+export function conversationWasChosen(): boolean {
+	return openedByChoice;
 }
 
 export function switchChatConversation(conversationId: string, onReady: () => void) {
