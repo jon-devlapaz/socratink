@@ -130,6 +130,19 @@ describe('a map read that fails while no written question is open', () => {
 			assert.equal((await send('It pushes back later.')).status, 202);
 		}));
 	}
+
+	// Failure case: the room's written questions ran out, and the page says that replies here are not graded. The chat alone
+	// says so, with no read. Yet with the learner lookup down the next message was stored with no step, so it was graded,
+	// and the map counted it as one more answer of the learner's own.
+	for (const [name, how] of Object.entries(failures)) {
+		it(`learner ${name} after the room ended: the chat goes on, and the message is still not graded`, () => room(async ({ send, sendWhile, submissions, record }) => {
+			for (const text of [...answers, 'A folder with no folders inside it.']) await send(text);
+			assert.equal(await sendWhile('learner', how, 'A leaf has no children, so the walk stops there.'), 202);
+			assert.equal((await send('And it gives back its own value.')).status, 202);
+			assert.deepEqual((await record()).map(([, , graded]) => graded), [[0], [1], [2], [], []], 'only the answers to the room\'s three questions are graded');
+			assert.deepEqual((await submissions()).map(({ step }) => step?.kind), ['room-start', 'room-next', 'room-next', 'room-over', 'room-over']);
+		}));
+	}
 });
 
 const said = (role, submissionId, ...parts) => ({ id: `${role}-${submissionId}`, role, display: 'visible', submissionId, parts });
