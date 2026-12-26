@@ -255,16 +255,17 @@ test('Practice and Continue on a room with an authored opening leave the answer 
 
 // Phone dogfood, 2026-12-17: a room opened on its lesson, the learner answered right, and only the map said later that
 // the answer was "with help". The room says the rule under the question, before the answer (PEDAGOGY.md rule 5).
+// It shows before the learner can have read a word, so it says why the mark comes, never that they read (swarm, 2026-12-26).
 test('a room that opens on its lesson or reading says that answers after it count as with help', async () => {
 	const { RoomOpening } = await import('../src/ui/room-opening.tsx');
 	const room = { roomTitle: 'Call stack', canDo: 'Trace the calls a recursion makes' };
 	const hint = (opening, props = {}) => new JSDOM(renderToStaticMarkup(createElement(RoomOpening, { room, opening, ...props })))
 		.window.document.querySelector('.room-opening-hint')?.textContent;
 	const question = 'What does f(2) print, and why?';
-	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'With help. You just saw the lesson. Later, try from memory.');
-	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'With help. You just saw the lesson. Later, try from memory.');
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'With help. Your answer is marked this way because the lesson comes first. Later, try without it.');
+	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'With help. Your answer is marked this way because the lesson comes first. Later, try without it.');
 	const reading = { title: 'Utilitarianism', author: 'J. S. Mill', section: 'Chapter 2', url: 'https://example.test/mill', minutes: 5 };
-	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'With help. You just read it. Later, try from memory.');
+	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'With help. Your answer is marked this way because the reading comes first. Later, try without it.');
 	assert.equal(hint({ ...room, move: 'ask', question }), undefined, 'a room that opens on its question had no help');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { earlier: true }), undefined, 'not again once it is an earlier step');
 });
@@ -284,16 +285,16 @@ test('a room opened for practice before its check says it is practice and when t
 	const check = { title: 'Call stack', at, guest: false };
 	const when = checkTimeWords(at, Date.now());
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check),
-		`Practice, with help. You just saw the lesson. Your check from memory still opens ${when}, on Home.`);
+		`Practice, with help. Your answer is marked this way because the lesson comes first. Your check from memory still opens ${when}, on Home.`);
 	// No lesson on screen: say only what is always true (audit thread, 2026-12-18: an answer here can count as unaided).
 	assert.equal(hint({ ...room, move: 'ask', question }, check), `Practice. Your check from memory still opens ${when}, on Home.`);
 	const soon = new Date(Date.now() + 5 * 3_600_000).toISOString();
 	assert.equal(hint({ ...room, move: 'ask', question }, { ...check, at: soon }),
 		`Practice. Your check from memory still opens ${checkTimeWords(soon, Date.now())}, on Home. Practicing now can make that check count as with help.`);
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, title: 'Base case' }),
-		'With help. You just saw the lesson. Later, try from memory.', 'another room\'s check is not this room\'s');
+		'With help. Your answer is marked this way because the lesson comes first. Later, try without it.', 'another room\'s check is not this room\'s');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, at: new Date(Date.now() - 60_000).toISOString() }),
-		'With help. You just saw the lesson. Later, try from memory.', 'a check already open is not ahead');
+		'With help. Your answer is marked this way because the lesson comes first. Later, try without it.', 'a check already open is not ahead');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check, { earlier: true }), undefined);
 });
 
@@ -337,7 +338,7 @@ test('the stored visit mode decides whether a room opening is practice', async (
 		'Practice. This won\'t move your check.', 'practice with no time for this room still says it is practice');
 	assert.equal(hint({ ...room, move: 'ask', question, mode: 'practice' }, undefined), 'Practice. This won\'t move your check.');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question, mode: 'study' }, check),
-		'With help. You just saw the lesson. Later, try from memory.', 'a study visit is never called practice');
+		'With help. Your answer is marked this way because the lesson comes first. Later, try without it.', 'a study visit is never called practice');
 	assert.equal(page({ ...room, move: 'ask', question, mode: 'practice' }, check, { said: 'It loops.' }).querySelector('.room-opening-said'), null,
 		'no old placement answer in practice');
 	assert.equal(page({ ...room, move: 'ask', question, mode: 'practice' }, check, { skipped: true }).querySelector('.room-opening-said'), null);
