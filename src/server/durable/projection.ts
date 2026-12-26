@@ -5,7 +5,7 @@ import type { InputData, ProductMessage, ProductTool, Snapshot } from './contrac
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
+import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, saysAgain, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
@@ -183,7 +183,8 @@ function appendAssistant(target: ProductMessage, message: AssistantMessage, sile
 	const split = splitReasoning(messageText(message));
 	// A finished round that only asks again, after text that already ends on its question, asks twice (Opus, prod 2026-12-15).
 	const repeat = complete && endsOnQuestion(target.text) && !withoutQuestionBesideCard(split.text);
-	const text = silenced || repeat ? '' : split.text;
+	// Asked to go on after its mark, the tutor may write its whole reply again (prod, 2026-12-26). The tutor still reads both.
+	const text = silenced || repeat || saysAgain(target.text, split.text, !complete) ? '' : split.text;
 	const inline = silenced ? [split.text, split.reasoning].filter(Boolean).join('\n\n') : split.reasoning;
 	const reasoning = [...message.content.flatMap((block) => block.type === 'thinking' && !block.redacted ? [block.thinking] : []), inline]
 		.filter(Boolean).join('\n\n');
