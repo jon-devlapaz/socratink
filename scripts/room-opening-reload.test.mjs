@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { expect } from 'playwright/test';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
@@ -142,6 +143,37 @@ test('393x659: a room taller than the view keeps its title in view, and Latest b
 	await page.waitForTimeout(400);
 	const latest = await place();
 	assert.ok(latest.question <= 0, `after Latest the question ends ${latest.question}px past the view`);
+});
+
+// Prod dogfood (2026-12-19): a room just opened said "Latest" while nothing in it was newer than what the learner was
+// reading. Before the first answer the key says what is true: there is more below. Failure cases: the key names
+// something newer; the key lies over the room's words; pressing it does not bring the last line into view.
+test('a room taller than the view says More below, beside its words and not over them, at each size, theme and text size', async (t) => {
+	const { page, origin } = await openRoom(t, { room: { ...longRoom, lesson: Array(4).fill(longRoom.lesson).join(' ') } });
+	await page.goto(origin);
+	await page.locator('#message').waitFor();
+	const key = page.locator('#jump-latest');
+	const hint = page.locator('.room-opening-hint');
+	for (const [width, height, theme, size] of [[390, 844, 'light', 'medium'], [500, 900, 'dark', 'big'], [1280, 800, 'light', 'big'], [1280, 800, 'dark', 'medium']]) {
+		const at = `${width}x${height} ${theme} ${size}`;
+		await page.setViewportSize({ width, height });
+		await page.evaluate(({ keys, mark, theme, size }) => {
+			localStorage.setItem(`socratink-room-start:${localStorage.getItem(keys.chatConversationStorageKey)}`, JSON.stringify(mark));
+			localStorage.setItem(keys.themeStorageKey, theme);
+			localStorage.setItem(keys.typeSizeStorageKey, size);
+		}, { keys: appConfig, theme, size, mark: { roomTitle: longRoom.roomTitle, canDo: longRoom.canDo } });
+		await page.reload();
+		await page.getByText(longRoom.question).waitFor();
+		await expect(key, at).toBeVisible();
+		await expect(key, at).toHaveAccessibleName('More below');
+		assert.equal((await key.innerText()).trim(), 'More below', at);
+		const overlap = await page.evaluate(() => document.querySelector('.active-scroll').getBoundingClientRect().bottom
+			- document.querySelector('#jump-latest').getBoundingClientRect().top);
+		assert.ok(overlap <= 0, `${at}: the key lies ${Math.round(overlap)}px over the room's words`);
+		await key.click();
+		await expect(key, at).toBeHidden();
+		await expect(hint, at).toBeInViewport({ ratio: 1 });
+	}
 });
 
 // Practice on a room from the learner's own page: its question already holds the whole goal, so the goal line above it
