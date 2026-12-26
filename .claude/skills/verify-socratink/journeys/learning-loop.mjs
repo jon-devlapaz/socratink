@@ -248,11 +248,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	// Day 2. Home leads with the due room; its check is answered from memory.
 	await tab.reload();
 	await tab.locator('#message').waitFor();
-	await openMenu();
-	await tab.getByRole('button', { name: 'New topic' }).click();
-	const confirm = tab.getByRole('button', { name: 'Start new topic' });
-	await tab.waitForTimeout(400);
-	if (await confirm.count() && await confirm.first().isVisible()) await confirm.first().click();
+	// A load with a check due opens on Home by itself (PR 679): the journey no longer has to leave the old chat.
 	const ready = tab.locator('.home-desk-card').first();
 	await ready.waitFor();
 	const readyText = await text(ready);
