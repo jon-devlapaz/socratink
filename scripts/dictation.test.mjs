@@ -412,6 +412,26 @@ test('a command at the end still submits once after the same phrase in the middl
 	}
 });
 
+test('a blank interim result after the command does not hold back the send', () => {
+	const harness = setup();
+	let sends = 0;
+	const controller = harness.mount({ onSendRequested: () => { sends += 1; } });
+	try {
+		harness.toggle.click();
+		const recognition = FakeRecognition.instances.at(-1);
+		recognition.emit('start');
+		const command = { text: 'Answer. Send message.', final: true };
+		recognition.result([command]);
+		recognition.result([command, { text: '', final: false }], 1);
+		recognition.emit('end');
+		assert.equal(harness.input.value, 'Answer.');
+		assert.equal(sends, 1);
+	} finally {
+		controller.destroy();
+		harness.restore();
+	}
+});
+
 test('matches only Send message in final command position', () => {
 	assert.equal(stripVoiceSendCommand('Answer. Send message!'), 'Answer.');
 	assert.equal(stripVoiceSendCommand('Answer. send, message'), 'Answer.');
