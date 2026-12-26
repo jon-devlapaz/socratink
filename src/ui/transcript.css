@@ -334,6 +334,16 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	display: none;
 }
 
+/* The key's name. A room's opening with no turn yet (pinCurrentStart in transcript-scroll.ts) has nothing newer. */
+.jump-latest-more,
+.active-node:has(#active-turn > .room-opening):not(:has(#active-turn > .turn)) .jump-latest-newest {
+	display: none;
+}
+
+.active-node:has(#active-turn > .room-opening):not(:has(#active-turn > .turn)) .jump-latest-more {
+	display: inline;
+}
+
 #active-turn.is-exiting {
 	opacity: 0;
 	transform: translateY(-12px);
