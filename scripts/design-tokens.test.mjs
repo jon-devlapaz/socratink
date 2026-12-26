@@ -119,6 +119,22 @@ test("a field's or tick's edge passes 3:1 on every paper", () => {
 		assert.throws(() => checkFieldEdge(`${tokens}\n${dark}\n`), /dark --edge-strong is not a strength of ink: transparent/);
 });
 
+/** The border a room's mark ends up with, for the one rule that sets it. */
+function markBorder(file, selector) {
+	const found = declarations(read(file)).filter(({ around, name }) => name === 'border' && around.length === 1 && around[0].replace(/\s+/g, ' ') === selector);
+	assert.equal(found.length, 1, `${file} ${selector}`);
+	return /^var\((--line-[\w-]+)\) (\w+) var\((--[\w-]+)\)$/.exec(found[0].value).slice(2);
+}
+
+// Simulated guests, 2026-12-26 (S092): the marks of rooms not open yet measured 1.65:1 to 2.29:1. WCAG 1.4.11 asks 3:1.
+test("an unopened room's mark takes the 3:1 edge, and an open room's differs by its stroke, not by strength alone", () => {
+	assert.deepEqual(markBorder('skill-map.css', '.skill-map-node'), ['dashed', '--edge-strong']);
+	assert.deepEqual(markBorder('skill-map.css', "[data-room='fogged'] .skill-map-node"), ['dotted', '--edge-strong']);
+	assert.deepEqual(markBorder('skill-map.css', "[data-room='open'] .skill-map-node"), ['solid', '--ink']);
+	assert.deepEqual(markBorder('map-rail.css', '.map-strip-pips > span'), ['dashed', '--edge-strong']);
+	assert.deepEqual(markBorder('map-rail.css', ".map-strip-pips > [data-room='open']"), ['solid', '--edge-strong']);
+});
+
 test('dark is the same list for a pinned theme and for the device', () => {
 	const pinned = tokens.split(':root[data-theme="dark"] {')[1].split('\n}')[0];
 	const device = tokens.split(':root:not([data-theme="light"]) {')[1].split('\n\t}')[0];
