@@ -110,7 +110,7 @@ function pageKeys(line: string | undefined, goals: readonly string[]): string[] 
 /** Every reply the learner could read in a room of a library map or of their own page that answered no written question
  * is help for that room's next checks, in a fresh chat too: a hint or another move that left the question open
  * (room-help), talk after the room ended (room-over, or no step when the send could not read the
- * map), any reply in a practice visit or in another visit to a page room that stores no check, any reply in a chat that opened on a later check, any reply in the chat of a page
+ * map), any reply in a practice visit or in any other visit to a page room, the feedback on its stored first answer included, any reply in a chat that opened on a later check, any reply in the chat of a page
  * goal (for other chats on the same goal words or on a sentence of the same page line), a line found for it or not. A reply
  * that Cancel stopped or that failed after it showed words counts the same. The engine calls this when a reply first
  * shows words, and again when it ends, before it waits on any grade (Astra's audit of PR 622, 2026-12-19: a hint in a typed topic's chat, then the same question in a fresh visit,
@@ -154,7 +154,8 @@ async function roomTalk(options: TalkOptions) {
 	if (roomId && (talk || linked)) {
 		const map = await store.latestMap(home, mapOwners(owner, home));
 		const mapIds = talkMaps(map, home, roomId);
-		// A visit to a page room that is not its later check is never graded, so every reply in it is talk.
+		// Every reply in a visit to a page room that is not its later check is help for that check. Such a visit can store the
+		// room's first answer (gradeSubmission), and the feedback on it is help too.
 		if (mapIds.length > 0 && (talk || pageRoomOf(map, roomId))) {
 			return { owner, mapIds: [...new Set([...mapIds, ...pageKeys(undefined, picked)])], roomId, asked: submission.text, reply: { ...helpIn(reply), known: knownWords(map, roomId, submission.step) } };
 		}

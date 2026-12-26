@@ -73,10 +73,15 @@ export function asksOwnQuestion(answer: string): boolean {
 const guess = /\b(?:because|since|i think|i guess|i believe|maybe|probably|so it)\b/u;
 const statementTag = /[,.;:\u2013\u2014-]\s*(?:right|correct|yes|no)\W*$/iu;
 
-/** A message that may be a question of the learner's own at a page room's one written question: it ends on a question mark, and
- * code sees no guess in it, whatever word it opens with. There a missed side question ends the room with no answer, so in
- * doubt the question stays open, the other way round from asksOwnQuestion. A learner whose "Is it the salt?" was a guess is
- * asked again and loses nothing: that room's first answer is stored with help in any case. A long message is an answer. */
+/** A message taken as a question of the learner's own at a page room's one written question. It reads the form of the message
+ * only, never whether it is a real attempt: the message ends on a question mark, is not long, and holds none of the words in
+ * `guess` or the forms beside it. So it is wrong both ways:
+ * - A side question that holds such a word is taken as the answer and spends the question: "Can I see my page because I
+ *   forgot the wording?", "Maybe I should look at my page first?", "I think I misunderstood the instructions. Can I see my page?"
+ * - A proposed answer put as a plain question is taken as a side question: "Does water move toward the salt?" The question
+ *   stays open and is asked again.
+ * A question spent with no answer stored is recovered by reopening the room from Home, which asks it again (room-start.ts
+ * pageOpening). How to tell the two apart better is a design decision still to be made. */
 export function mayAskOwnQuestion(answer: string): boolean {
 	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix) || !/\?[^\p{L}\p{N}]*$/u.test(answer)) return false;
 	const words = normalized(answer);
