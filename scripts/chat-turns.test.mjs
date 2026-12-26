@@ -567,7 +567,7 @@ test('skips marker-only assistant history rows after stripping', () => {
 		],
 	});
 
-	assert.deepEqual(turns, [{ role: 'You', text: 'hello' }]);
+	assert.deepEqual(turns, [{ role: 'You', text: 'hello', stopped: 'failed' }]);
 });
 
 test('strips internal assistant markers before history is shown', () => {
