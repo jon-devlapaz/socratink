@@ -324,6 +324,8 @@ test('a page room\'s written question is set apart as a question', () => {
 	const two = explainQuestion('Explain osmosis. Say what moves, and why');
 	assert.equal(apart(view(`Yes.\n\n${two}`)), two, 'a goal of two sentences stays whole');
 	assert.equal(apart(view(`Think of the salt.\n\n${written}`, { reveal: { kind: 'hint' } })), written, 'under a hint too: code wrote it, it is not the hint');
+	const before = `Write it from memory, in your own words: ${goal}.`;
+	assert.equal(apart(view(`Yes.\n\n${before}`)), before, 'a map stored before 2026-12-26 holds the older words');
 	assert.equal(apart(view(`Yes.\n\n${written}`, { asks: false })), undefined);
 });
 

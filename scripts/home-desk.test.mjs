@@ -109,7 +109,7 @@ test('a room whose check is still to come: the card says when it opens, and the 
 
 test('the not-due card shows the room\'s written question when the listing has one', () => {
 	const checkAt = new Date(2026, 11, 14, 20).toISOString();
-	const question = 'Write it from memory, in your own words: Explain why a cell swells in fresh water.';
+	const question = 'Give it your best try, in your own words: Explain why a cell swells in fresh water.';
 	const next = { id: 'page-1', title: 'Explain why a cell swells', canDo: 'Explain why a cell swells in fresh water', here: true, checkAt, question };
 	const document = render([map('Osmosis', { next, nextCheckAt: checkAt })]);
 	assert.deepEqual(texts(document, '.home-desk-question'), [question]);
