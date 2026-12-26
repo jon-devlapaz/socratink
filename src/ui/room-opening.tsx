@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { Button } from '@/components/ui/button';
-import { checkTimeWords, practiceSoon, practiceWarning } from '../learning/skill-map-view.ts';
+import { checkHint, checkTimeWords, practiceSoon, practiceWarning } from '../learning/skill-map-view.ts';
 import { RoomCheck } from './turn-view.tsx';
 import { goalLine } from '../learning/placement-view.ts';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
@@ -30,7 +30,7 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 		<p className="room-opening-room">{room.roomTitle}</p>
 		{opening.question ? <>
 			<p className="room-opening-question" id={earlier ? undefined : 'room-opening-question'}>{opening.question}</p>
-			{!earlier && <p className="room-opening-hint">Answer from memory, without help.</p>}
+			{!earlier && <p className="room-opening-hint">{checkHint(opening.helpedUntil, Date.now())}</p>}
 		</> : <p className="room-opening-question">{earlier ? 'Check from memory' : 'Send a message to start your check from memory.'}</p>}
 	</> : <>
 		<header className="room-opening-head">

@@ -112,7 +112,9 @@ type StartRoom = { id: string; title: string; canDo: string;
 
 /** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question.
  * `question` is the written question a curated room's check will open on (due-check.ts), set by the server; Home shows it instead. */
-export type DueRoom = { id: string; title: string; at: string; canDo?: string; question?: string };
+export type DueRoom = { id: string; title: string; at: string; canDo?: string; question?: string;
+	/** Help on record makes this room's check count as with help until then, as an ISO time: set by the server, on Home's first room only. */
+	helpedUntil?: string };
 
 /** A map's rooms and doors, without names or evidence: what a cover draws. */
 export type MapShape = { rooms: { id: string; state: RoomView['state']; goal: boolean; due: boolean }[]; doors: MapView['doors'] };
@@ -529,6 +531,15 @@ export function myMapsParts<Entry extends { id: string }>(maps: readonly MapList
  * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18). */
 export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < spacedClearMs;
 export const practiceWarning = 'Practicing now can make that check count as with help.';
+/** What a check says before it is answered, on Home's card and on the check itself. The help was given `spacedClearMs` before
+ * `helpedUntil`. A part of a minute counts as the next one, so the time is never too early. */
+export function checkHint(helpedUntil: string | undefined, now: number): string {
+	const until = Math.ceil(Date.parse(helpedUntil ?? '') / 60_000) * 60_000;
+	if (!helpedUntil || !(Date.parse(helpedUntil) > now)) return 'Answer from memory, without help.';
+	const [day, time] = checkTimeWords(new Date(until).toISOString(), now).split(' at ');
+	const helped = calendarDay(new Date(Date.parse(helpedUntil) - spacedClearMs)) === calendarDay(new Date(now)) ? 'today' : 'yesterday';
+	return `You asked about this room ${helped}, so this check will count as with help. It counts on your own after ${time}${day === 'today' ? '' : ` ${day}`}.`;
+}
 export function practiceLine(at: string, now: number): string {
 	return `Practice won't move your check or change your progress.${practiceSoon(at, now) ? ` ${practiceWarning}` : ''}`;
 }
