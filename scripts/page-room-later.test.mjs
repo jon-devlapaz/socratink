@@ -37,6 +37,8 @@ async function visitStep(store, id, now = nextDay, { mapHome = home, roomId = 'p
 }
 const judge = (store, model, conversationId, snapshot, submissionId, now = nextDay) =>
 	judgeSubmission({ store, complete: model.complete, conversationId, snapshot, submissionId, now });
+/** A grader that skips every message. */
+const skips = () => fakeModel({ grade: '{"skip": true}' });
 const answerTurn = (step, text = answer) => ({ text, step, reply: 'Yes, that is it.' });
 const holdsKey = (value) => JSON.stringify(value).includes(sentinel);
 function assertKeyed(model) {
@@ -137,6 +139,114 @@ describe('the later check of a room from the learner\'s page', () => {
 		assert.equal(writtenEnding(step), roomDoneLine);
 	});
 
+	/** The stored facts of a give-up: the check it answers, what it was, and whether it says it had help. */
+	const facts = (check) => [check.roomId, check.later, check.result, check.dontKnow, check.unprompted, check.aided, check.seenHelp, markOf(check, false)];
+	const toldFacts = ['page-1', 0, 'wrong', true, false, true, true, 'notYetHelped'];
+	const unhelpedFacts = ['page-1', 0, 'wrong', true, false, false, false, 'notYet'];
+
+	it('just tell me on the later check is stored not known, with help, and ends it', async () => {
+		for (const text of ['just tell me', 'just tell me the answer', 'tell me the answer']) {
+			const store = await answered();
+			const visit = `${owner}:later`;
+			const step = dueAnswerOrHelp(await visitStep(store, visit), { text });
+			assert.deepEqual(step, dueStep(0), text);
+			const model = fakeModel();
+			assert.deepEqual(await judge(store, model, visit, pageSnapshot(answerTurn(step, text)), '1'), { grade: 'recorded' }, text);
+			assert.equal(model.prompts.length, 0, 'code knows a plain request, with no model call');
+			assert.deepEqual((await store.checks(visit, [owner])).map(facts), [toldFacts], text);
+			assert.equal(writtenEnding(step), roomDoneLine);
+		}
+	});
+
+	it('a later check given up leaves Home and comes back a day later', async () => {
+		const store = await answered();
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit);
+		await judge(store, fakeModel(), visit, pageSnapshot(answerTurn(step, 'just tell me')), '1');
+		const [row] = await store.listMaps([owner], at(26).getTime());
+		assert.deepEqual([row.due, row.next?.checkAt], [[], at(49).toISOString()]);
+		assert.deepEqual(await visitStep(store, `${owner}:later-2`, at(50)), dueStep(1));
+	});
+
+	it('a give-up the grader skips is stored too, with help only when they asked to be told', async () => {
+		for (const [text, expected] of [['idk man', unhelpedFacts], ['I don\'t know', unhelpedFacts],
+			['tell me', toldFacts], ['give me the answer', toldFacts], ['just tell me please', toldFacts]]) {
+			const store = await answered();
+			const visit = `${owner}:later`;
+			const step = await visitStep(store, visit);
+			assert.deepEqual(await judge(store, skips(), visit, pageSnapshot(answerTurn(step, text)), '1'), { grade: 'recorded' }, text);
+			assert.deepEqual((await store.checks(visit, [owner])).map(facts), [expected], text);
+		}
+	});
+
+	it('a give-up after a hint on the later check is stored with help', async () => {
+		for (const text of ['idk man', 'just tell me']) {
+			const store = await answered();
+			const visit = `${owner}:later`;
+			const asksHint = { text: 'can I have a hint?' };
+			const hinted = { ...asksHint, step: dueAnswerOrHelp(await visitStep(store, visit), asksHint), reply: 'Think about the salt.' };
+			const step = await roomNextStep(store, visit, pageSnapshot(hinted), { text });
+			assert.deepEqual(step, dueStep(0), text);
+			assert.deepEqual(await judge(store, skips(), visit, pageSnapshot(hinted, answerTurn(step, text)), '2'), { grade: 'recorded' }, text);
+			assert.deepEqual((await store.checks(visit, [owner])).map(facts), [toldFacts], text);
+		}
+	});
+
+	it('a try that also says I don\'t know keeps its grade, and is not known without help when the grader skips it', async () => {
+		const text = 'Salt pulls water in, I don\'t know why';
+		for (const [model, expected] of [[fakeModel({ grade: { result: 'partial' } }), ['page-1', 0, 'partial', undefined, true, false, false, 'partly']], [skips(), unhelpedFacts]]) {
+			const store = await answered();
+			const visit = `${owner}:later`;
+			const step = await visitStep(store, visit);
+			assert.deepEqual(await judge(store, model, visit, pageSnapshot(answerTurn(step, text)), '1'), { grade: 'recorded' });
+			assert.equal(model.prompts.length, 1, 'the grader read it first');
+			assert.deepEqual((await store.checks(visit, [owner])).map(facts), [expected]);
+		}
+	});
+
+	it('a skipped message that is no give-up stores nothing, and neither does a give-up whose reply was lost', async () => {
+		const store = await answered();
+		const visit = `${owner}:later`;
+		const step = await visitStep(store, visit);
+		for (const text of ['tell me more', 'don\'t tell me yet', 'give me a second', 'Salt pulls it, tell me if I\'m right']) {
+			assert.deepEqual(await judge(store, skips(), visit, pageSnapshot(answerTurn(step, text)), '1'), { grade: 'skipped' }, text);
+		}
+		for (const outcome of ['failed', 'aborted']) {
+			assert.deepEqual(await judge(store, skips(), visit, pageSnapshot({ ...answerTurn(step, 'just tell me'), outcome }), '1'), {}, outcome);
+		}
+		assert.deepEqual(await store.checks(visit, [owner]), []);
+	});
+
+	it('a give-up and a wrong answer get the same next check, a day on, even after a month\'s gap', async () => {
+		for (const [text, model] of [['just tell me', fakeModel()], ['Water leaves the cell.', fakeModel({ grade: { result: 'wrong' } })]]) {
+			const store = await answered();
+			for (const [later, hours] of [[0, 24], [1, 192]]) {
+				await store.recordCheck(home, { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free',
+					submissionId: `own-${later}`, callId: `grade-own-${later}`, turn: 4 + later, at: at(hours).toISOString(), later });
+			}
+			const nextCheck = async () => Date.parse(mapView(pageMap(), await store.mapChecks(home, [owner])).rooms[0].nextCheckAt);
+			const dueAt = await nextCheck();
+			assert.ok(dueAt > at(192 + 24 * 8).getTime(), 'the gap had grown past a week');
+			const now = new Date(dueAt + 3_600_000);
+			const visit = `${owner}:later`;
+			const step = await visitStep(store, visit, now);
+			assert.deepEqual(await judge(store, model, visit, pageSnapshot(answerTurn(step, text)), '1', now), { grade: 'recorded' }, text);
+			assert.equal(await nextCheck(), now.getTime() + 24 * 3_600_000, text);
+		}
+	});
+
+	it('two tabs that give up one later check together store one result, and a second pass stores no more', async () => {
+		const store = await answered();
+		const visits = [`${owner}:tab-1`, `${owner}:tab-2`];
+		const states = [];
+		for (const visit of visits) states.push(pageSnapshot(answerTurn(await visitStep(store, visit), 'just tell me')));
+		const grades = await Promise.all(visits.map((visit, index) => judge(store, fakeModel(), visit, states[index], '1')));
+		assert.deepEqual(grades.map(({ grade }) => grade).sort(), ['recorded', 'skipped']);
+		const stored = grades.findIndex(({ grade }) => grade === 'recorded');
+		assert.deepEqual(await judgeSubmission({ store, complete: fakeModel().complete, conversationId: visits[stored], snapshot: states[stored], submissionId: '1', now: at(26), catchUp: true }), { grade: 'already' });
+		assert.deepEqual((await store.mapChecks(home, [owner])).map((check) => check.later), [undefined, 0]);
+	});
+
 	it('a grade that calls the later answer a placement stores nothing, and the check stays due', async () => {
 		for (const text of [answer, 'I don\'t know']) {
 			const store = await answered();
@@ -204,6 +314,27 @@ describe('the later check of a room from the learner\'s page', () => {
 });
 
 describe('a room of a drafted map', () => {
+	it('just tell me on a drafted room\'s due question stores nothing in either of two chats, and the room stays due', async () => {
+		const map = drawMap({ goal: 'Explain osmosis',
+			rooms: [{ id: 'membranes', title: 'Membranes', canDo: 'Say what a membrane lets through' }, { id: 'salt', title: 'Salt', canDo: 'Say which side is saltier' },
+				{ id: 'direction', title: 'Direction', canDo: 'Say which way water moves' }, { id: 'swelling', title: 'Swelling', canDo: 'Explain why a cell swells', goal: true }],
+			doors: [{ from: 'membranes', to: 'direction' }, { from: 'salt', to: 'direction' }, { from: 'direction', to: 'swelling' }] }).value;
+		const store = await answered({ map, roomId: 'membranes' });
+		const visits = [`${owner}:tab-1`, `${owner}:tab-2`];
+		const steps = [];
+		for (const visit of visits) steps.push(await visitStep(store, visit, nextDay, { roomId: 'membranes' }));
+		for (const [index, visit] of visits.entries()) {
+			assert.equal('later' in steps[index], false, 'a drafted room\'s check has no number to store one result under');
+			// "idk man" reaches the grader, which skips it; "just tell me" is skipped by code.
+			for (const text of ['just tell me', 'idk man']) {
+				assert.deepEqual(await judge(store, skips(), visit, pageSnapshot(answerTurn(steps[index], text)), '1'), { grade: 'skipped' }, text);
+			}
+			assert.deepEqual(await store.checks(visit, [owner]), []);
+		}
+		const [row] = await store.listMaps([owner], at(26).getTime());
+		assert.deepEqual(row.due.map((room) => room.id), ['membranes']);
+	});
+
 	it('a drafted room\'s due step is today\'s', async () => {
 		const canDo = 'Say what a membrane lets through';
 		const map = drawMap({
