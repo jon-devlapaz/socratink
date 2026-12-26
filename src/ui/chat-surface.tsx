@@ -25,6 +25,7 @@ import { checkTrayOwner } from './client/tray-owner.ts';
 import { pageGoals, takeGoal } from './client/page-goals.ts';
 import { onHome, tray } from './client/tray.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
+import { forgetGuest, watchForgottenGuest } from './client/forget-guest.ts';
 import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { homeScreenEvent } from './discovery.tsx';
@@ -401,6 +402,7 @@ export function mountChatSurface(options: Readonly<{
 	}
 
 	const sound = mountSoundCues();
+	watchForgottenGuest(options.userId);
 	watchChatConversationReset(() => {
 		cardDraft.clear();
 		draft.clear();
@@ -756,6 +758,14 @@ export function mountChatSurface(options: Readonly<{
 		},
 		switchConversation(id: string) {
 			return switchChatConversation(id, () => dictation.cancel());
+		},
+		/** A guest's work leaves this browser; the page loads again on a fresh Home. Throws when it could not. */
+		forgetGuest() {
+			return forgetGuest(options.userId, () => {
+				dictation.cancel();
+				cardDraft.clear();
+				draft.clear();
+			});
 		},
 		sound,
 	};

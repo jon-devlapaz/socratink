@@ -266,6 +266,25 @@ test('a guest cookie outlives the browser, and each visit starts its time again 
 	});
 });
 
+test('a guest who logs out leaves this browser: only the session cookie goes, and the next visit is a new guest', async () => {
+	await withAuthDb(async (authDb) => {
+		const app = new Hono();
+		mountSessionRoutes(app, { secret: testSecret, authDb });
+		const minted = await app.request(appConfig.sessionPath, { method: 'POST' });
+		const { userId } = await minted.json();
+		// The used guest turns are their own cookie. Clearing them here would make this a way round the limit.
+		const cookie = `${cookiePairFromResponse(minted)}; socratink-guest-turns=20.synthetic`;
+		const left = await app.request(`${appConfig.sessionPath}/logout`, { headers: { cookie } });
+		assert.equal(left.status, 302);
+		const cleared = left.headers.getSetCookie();
+		assert.equal(cleared.length, 1, 'no other cookie changes');
+		assert.match(cleared[0], new RegExp(`^${sessionCookieName}=; Max-Age=0; Path=/`));
+		const next = await (await app.request(appConfig.sessionPath, { method: 'POST' })).json();
+		assert.equal(next.kind, 'guest');
+		assert.notEqual(next.userId, userId);
+	});
+});
+
 test('a guest cookie outlasts the longest wait for a check from memory', () => {
 	const day = 24 * 60 * 60 * 1000;
 	const start = Date.UTC(2026, 0, 1);

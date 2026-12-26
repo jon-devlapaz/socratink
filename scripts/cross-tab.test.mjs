@@ -103,3 +103,132 @@ test('a tab told "Not sent" keeps its Send again notice when the other tab finis
 	assert.equal(await ui.tab2.getByRole('button', { name: 'Send again', exact: true }).count(), 1);
 	assert.ok(!(await ui.activeText(ui.tab1)).includes('Second from tab two'), 'tab one never shows tab two’s message');
 });
+
+/** Two tabs of one browser on a server that knows who the session cookie names. `held` is that cookie. */
+async function sharedComputer(t) {
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+	t.after(() => context.close());
+	const server = { held: { userId: 'guest-one', kind: 'guest' }, logout: 302, calls: [] };
+	await context.route('**/*', async (route) => {
+		const request = route.request();
+		const url = new URL(request.url());
+		if (url.origin !== origin) return route.abort();
+		if (url.pathname.startsWith('/api/') && (request.method() !== 'GET' || url.pathname.endsWith('/logout'))) server.calls.push(`${request.method()} ${url.pathname}`);
+		if (url.pathname === '/api/session/logout') {
+			if (server.logout !== 302) return route.fulfill({ status: server.logout, body: '' });
+			server.held = undefined;
+			return route.fulfill({ status: 302, headers: { location: '/login.html' } });
+		}
+		if (url.pathname === '/api/session') {
+			if (request.method() === 'POST') server.held ??= { userId: 'guest-two', kind: 'guest' };
+			return server.held ? route.fulfill({ json: { aliases: [], ...server.held } }) : route.fulfill({ status: 401, json: {} });
+		}
+		if (url.pathname === '/api/conversations') return route.fulfill({ json: { conversations: [] } });
+		if (url.pathname.endsWith('/map')) return route.fulfill({ json: { map: null, off: true } });
+		if (url.pathname.startsWith('/api/agents/chat/')) {
+			const id = decodeURIComponent(url.pathname.slice('/api/agents/chat/'.length));
+			return route.fulfill({ json: { v: 1, conversationId: id, settlements: [{ submissionId: 's1', outcome: 'completed' }],
+				messages: id.startsWith('guest-one:') ? [{ id: 'm1', role: 'user', display: 'visible', submissionId: 's1',
+					parts: [{ type: 'text', text: 'What the first person asked', state: 'done' }] }] : [] } });
+		}
+		if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 404, json: {} });
+		return route.continue();
+	});
+	const open = async () => {
+		const page = await context.newPage();
+		page.setDefaultTimeout(15_000);
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		t.after(() => assert.deepEqual(errors, []));
+		await page.goto(origin);
+		await page.locator('#message:enabled').waitFor();
+		return page;
+	};
+	const settings = async (page) => {
+		await page.locator('#settings-trigger').click();
+		await page.locator('#settings-dialog').waitFor();
+	};
+	return { server, open, settings };
+}
+
+const stored = (page) => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+
+test('a guest clears their work from a shared browser: it asks once, every tab starts fresh, and nothing on the server is deleted', async (t) => {
+	const { server, open, settings } = await sharedComputer(t);
+	const tab1 = await open();
+	const tab2 = await open();
+	for (const tab of [tab1, tab2]) await tab.getByText('What the first person asked', { exact: true }).first().waitFor();
+	await tab1.locator('#message').fill('half a thought');
+	await tab2.locator('#message').fill('another thought');
+	await tab1.evaluate(() => {
+		localStorage.setItem('socratink-room-start:guest-one:room', '{"roomTitle":"Tides","canDo":"","said":"mine"}');
+		localStorage.setItem('socratink-theme', 'dark');
+		localStorage.setItem('socratink-type-size', 'big');
+		localStorage.setItem('socratink-sound', 'on');
+		localStorage.setItem('socratink-card-draft:learner-x:card', '{"words":"another learner"}');
+	});
+	// Kept in the other tab alone, where the first tab cannot reach it.
+	await tab2.evaluate(() => sessionStorage.setItem('socratink-home-draft:guest-one', 'from Home'));
+
+	await settings(tab1);
+	const clear = tab1.locator('#forget-guest');
+	assert.equal(await clear.innerText(), 'Clear my work from this browser');
+	await clear.click();
+	assert.equal(await tab1.locator('#forget-guest-warning').innerText(), 'You can’t get it back. Sign in first to keep it.');
+	const keep = tab1.getByRole('button', { name: 'Keep my work', exact: true });
+	assert.equal(await keep.evaluate((key) => key === document.activeElement), true, 'the safe key has focus');
+	await keep.click();
+	assert.equal(await clear.evaluate((key) => key === document.activeElement), true, 'focus goes back to the key');
+	assert.deepEqual(server.calls, [], 'keeping it ends nothing');
+	assert.match(await stored(tab1), /guest-one/);
+
+	await clear.click();
+	await Promise.all([tab1.waitForEvent('load'), tab2.waitForEvent('load'), tab1.locator('#forget-guest-confirm').click()]);
+	for (const tab of [tab1, tab2]) {
+		await tab.locator('#message:enabled').waitFor();
+		assert.equal(await tab.locator('#message').inputValue(), '');
+		assert.equal(await tab.locator('body').evaluate((body) => body.classList.contains('conversation-empty')), true, 'a fresh Home');
+		assert.equal(await tab.getByText('What the first person asked').count(), 0);
+		assert.equal(await tab.locator('#settings-dialog').count(), 0);
+		const kept = await stored(tab);
+		assert.doesNotMatch(kept, /guest-one|half a thought|another thought|from Home/);
+		const [local] = JSON.parse(kept);
+		assert.match(local['socratink-chat-conversation-id'], /^guest-two:/);
+		assert.deepEqual(['theme', 'type-size', 'sound'].map((name) => local[`socratink-${name}`]), ['dark', 'big', 'on']);
+		assert.equal(local['socratink-card-draft:learner-x:card'], '{"words":"another learner"}');
+	}
+	assert.deepEqual(server.calls, ['GET /api/session/logout', 'POST /api/session'], 'the session ends, and nothing is deleted');
+});
+
+test('a clear that the server refuses keeps the work and says so', async (t) => {
+	const { server, open, settings } = await sharedComputer(t);
+	server.logout = 500;
+	const page = await open();
+	await page.locator('#message').fill('half a thought');
+	const before = await page.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
+	await settings(page);
+	await page.locator('#forget-guest').click();
+	await page.locator('#forget-guest-confirm').click();
+	assert.equal(await page.locator('#settings-dialog').getByRole('alert').innerText(), 'That did not clear. Check your connection and try again.');
+	assert.equal(await page.evaluate(() => localStorage.getItem('socratink-chat-conversation-id')), before);
+	assert.equal(await page.locator('#message').inputValue(), 'half a thought');
+	server.logout = 302;
+	await Promise.all([page.waitForEvent('load'), page.locator('#forget-guest-confirm').click()]);
+	await page.locator('#message:enabled').waitFor();
+	assert.doesNotMatch(await stored(page), /guest-one/);
+});
+
+test('a signed-in learner has no key to clear work, and a guest tab left from before the sign-in cannot sign them out', async (t) => {
+	const { server, open, settings } = await sharedComputer(t);
+	const page = await open();
+	await settings(page);
+	await page.locator('#forget-guest').click();
+	// They sign in from another tab, which keeps the guest's work in their account.
+	server.held = { userId: 'learner-x', aliases: ['guest-one'], kind: 'registered' };
+	await Promise.all([page.waitForEvent('load'), page.locator('#forget-guest-confirm').click()]);
+	await page.locator('#message:enabled').waitFor();
+	assert.deepEqual(server.calls, [], 'their session stays');
+	await settings(page);
+	await page.getByRole('link', { name: 'Sign out', exact: true }).waitFor();
+	assert.equal(await page.locator('#forget-guest').count(), 0);
+});
