@@ -301,9 +301,169 @@ test('removes interim words withdrawn by the speech service before the final sen
 	}
 });
 
+test('selected words survive a command with no replacement, and the original draft is sent once', () => {
+	const draft = 'I do not agree.';
+	for (const [start, end] of [[5, 8], [0, draft.length]]) {
+		const harness = setup();
+		const sent = [];
+		harness.input.value = draft;
+		harness.input.setSelectionRange(start, end);
+		const controller = harness.mount({ onSendRequested: () => { sent.push(harness.input.value); } });
+		try {
+			harness.toggle.click();
+			const recognition = FakeRecognition.instances.at(-1);
+			recognition.emit('start');
+			recognition.result([{ text: 'Send message', final: false }]);
+			assert.equal(harness.input.value, draft, 'an interim command is not a replacement');
+			recognition.result([{ text: 'Send message', final: true }]);
+			assert.equal(harness.input.value, draft);
+			recognition.emit('end');
+			assert.deepEqual(sent, [draft]);
+		} finally {
+			controller.destroy();
+			harness.restore();
+		}
+	}
+});
+
+test('selected words survive when recognition returns only blank text', () => {
+	const harness = setup();
+	const { controller, recognition } = startSession(harness, 'I do not agree.', 5, 8);
+	try {
+		recognition.emit('start');
+		recognition.result([{ text: ' ', final: true }]);
+		recognition.emit('end');
+		assert.equal(harness.input.value, 'I do not agree.');
+	} finally {
+		controller.destroy();
+		harness.restore();
+	}
+});
+
+test('a withdrawn interim replacement restores the selection, and a later one replaces it once', () => {
+	const harness = setup();
+	const { controller, recognition } = startSession(harness, 'I do not agree.', 5, 8);
+	try {
+		recognition.emit('start');
+		recognition.result([{ text: 'never', final: false }]);
+		assert.equal(harness.input.value, 'I do never agree.');
+		recognition.result([]);
+		assert.equal(harness.input.value, 'I do not agree.');
+		assert.deepEqual([harness.input.selectionStart, harness.input.selectionEnd], [5, 8]);
+		recognition.result([{ text: 'fully', final: true }]);
+		recognition.emit('end');
+		assert.equal(harness.input.value, 'I do fully agree.');
+	} finally {
+		controller.destroy();
+		harness.restore();
+	}
+});
+
+test('a command phrase followed by more speech stays in the text and is not sent', () => {
+	const command = { text: 'The button says send message', final: true };
+	for (const rest of [
+		[{ text: 'before you start.', final: true }],
+		[{ text: 'before', final: false }, { text: 'you start.', final: false }],
+	]) {
+		const harness = setup();
+		let sends = 0;
+		const controller = harness.mount({ onSendRequested: () => { sends += 1; } });
+		try {
+			harness.toggle.click();
+			const recognition = FakeRecognition.instances.at(-1);
+			recognition.emit('start');
+			recognition.result([command]);
+			recognition.result([command, ...rest], 1);
+			assert.equal(harness.input.value, 'The button says send message before you start.');
+			assert.equal(harness.settling.textContent, 'Transcribing');
+			recognition.emit('end');
+			assert.equal(sends, 0);
+			assert.equal(harness.announcement.textContent, 'Dictation stopped.');
+			assert.equal(harness.input.value, 'The button says send message before you start.');
+		} finally {
+			controller.destroy();
+			harness.restore();
+		}
+	}
+});
+
+test('a command at the end still submits once after the same phrase in the middle', () => {
+	const harness = setup();
+	const sent = [];
+	const controller = harness.mount({ onSendRequested: () => { sent.push(harness.input.value); } });
+	try {
+		harness.toggle.click();
+		const recognition = FakeRecognition.instances.at(-1);
+		recognition.emit('start');
+		const results = [
+			{ text: 'The button says send message', final: true },
+			{ text: 'before you start.', final: true },
+			{ text: 'Send message.', final: true },
+		];
+		results.forEach((_, index) => recognition.result(results.slice(0, index + 1), index));
+		assert.equal(harness.settling.textContent, 'Sending');
+		recognition.emit('end');
+		recognition.emit('end');
+		assert.deepEqual(sent, ['The button says send message before you start.']);
+		assert.equal(recognition.stopCalls, 1);
+	} finally {
+		controller.destroy();
+		harness.restore();
+	}
+});
+
+test('a blank interim result after the command does not hold back the send', () => {
+	const harness = setup();
+	let sends = 0;
+	const controller = harness.mount({ onSendRequested: () => { sends += 1; } });
+	try {
+		harness.toggle.click();
+		const recognition = FakeRecognition.instances.at(-1);
+		recognition.emit('start');
+		const command = { text: 'Answer. Send message.', final: true };
+		recognition.result([command]);
+		recognition.result([command, { text: '', final: false }], 1);
+		recognition.emit('end');
+		assert.equal(harness.input.value, 'Answer.');
+		assert.equal(sends, 1);
+	} finally {
+		controller.destroy();
+		harness.restore();
+	}
+});
+
+test('a repeated Send message is never sent as the words of the learner', () => {
+	const command = { text: 'Send message.', final: true };
+	for (const [spoken, sentText, announcement] of [
+		[[], [], 'Nothing to send.'],
+		[[{ text: 'It stops at the base case.', final: true }], ['It stops at the base case.'], 'Sending dictated message.'],
+	]) {
+		const harness = setup();
+		const sent = [];
+		const controller = harness.mount({ onSendRequested: () => { sent.push(harness.input.value); } });
+		try {
+			harness.toggle.click();
+			const recognition = FakeRecognition.instances.at(-1);
+			recognition.emit('start');
+			const results = [...spoken, command, command];
+			results.forEach((_, index) => recognition.result(results.slice(0, index + 1), index));
+			assert.equal(harness.input.value, sentText[0] ?? '');
+			recognition.emit('end');
+			assert.deepEqual(sent, sentText);
+			assert.equal(harness.announcement.textContent, announcement);
+			assert.equal(recognition.stopCalls, 1);
+		} finally {
+			controller.destroy();
+			harness.restore();
+		}
+	}
+});
+
 test('matches only Send message in final command position', () => {
 	assert.equal(stripVoiceSendCommand('Answer. Send message!'), 'Answer.');
 	assert.equal(stripVoiceSendCommand('Answer. send, message'), 'Answer.');
+	assert.equal(stripVoiceSendCommand('Answer. Send message. Send message, send message!'), 'Answer.');
+	assert.equal(stripVoiceSendCommand('It says send message here. Send message. Send message.'), 'It says send message here.');
 	assert.equal(stripVoiceSendCommand('Answer. Send the message'), undefined);
 	assert.equal(stripVoiceSendCommand('I will send message tomorrow'), undefined);
 	assert.equal(stripVoiceSendCommand('Send Socriting'), undefined);
