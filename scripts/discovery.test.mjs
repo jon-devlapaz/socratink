@@ -631,8 +631,8 @@ test('after placement the key to start is on the screen at every size, right aft
 		await answer.fill(said);
 		await answer.press('Control+Enter');
 	}
-	const key = page.getByRole('button', { name: 'Start with Recursive step' });
-	await expect(key).toBeVisible();
+	const key = page.locator('.discovery-result .ink-key');
+	await expect(key).toContainText('Start with Recursive step');
 	const away = [];
 	const look = async (when) => {
 		const [top, bottom, from, to] = await key.evaluate((button) => [button, button.closest('.conversation-layout')].map((each) => each.getBoundingClientRect()).flatMap((box) => [Math.round(box.top), Math.round(box.bottom)]));
@@ -644,6 +644,11 @@ test('after placement the key to start is on the screen at every size, right aft
 		await textSize(size);
 		await page.locator('.conversation-layout').evaluate((layout) => layout.scrollTo({ top: 0, behavior: 'instant' }));
 		await look(`${width}x${height}, ${size} text`);
+		// Down at the foot of the rooms, a learner who picks another one still sees the key that opens it.
+		await page.getByRole('radio', { name: /^Base case/ }).check();
+		await expect(key).toContainText('Start with Base case');
+		await look(`${width}x${height}, ${size} text, another room picked`);
+		await page.getByRole('radio', { name: /^Recursive step/ }).check();
 	}
 	assert.deepEqual(away, []);
 	// The heading, its reason, the key, then the other rooms: the same order to read and to Tab through.
