@@ -32,10 +32,10 @@ const text = (element, selector) => new JSDOM(`<body>${renderToStaticMarkup(elem
 
 test('the words say when the help was and when it stops counting', () => {
 	const hint = (until, now) => view.checkHint(until?.toISOString(), now.getTime());
-	assert.equal(hint(local(13, 15, 40), local(13, 9)), `You asked about this room today, so this check will count as with help. It counts on your own after 3:40${nbsp}PM.`);
-	assert.equal(hint(local(13, 15, 39, 1), local(13, 9)), `You asked about this room today, so this check will count as with help. It counts on your own after 3:40${nbsp}PM.`, 'never a minute early');
-	assert.equal(hint(local(13, 8), local(13, 7)), `You asked about this room yesterday, so this check will count as with help. It counts on your own after 8${nbsp}AM.`);
-	assert.equal(hint(local(14, 8), local(13, 21)), `You asked about this room today, so this check will count as with help. It counts on your own after 8${nbsp}AM tomorrow.`);
+	assert.equal(hint(local(13, 15, 40), local(13, 9)), `You worked on this room with the tutor today, so this check will count as with help. It counts on your own after 3:40${nbsp}PM.`);
+	assert.equal(hint(local(13, 15, 39, 1), local(13, 9)), `You worked on this room with the tutor today, so this check will count as with help. It counts on your own after 3:40${nbsp}PM.`, 'never a minute early');
+	assert.equal(hint(local(13, 8), local(13, 7)), `You worked on this room with the tutor yesterday, so this check will count as with help. It counts on your own after 8${nbsp}AM.`);
+	assert.equal(hint(local(14, 8), local(13, 21)), `You worked on this room with the tutor today, so this check will count as with help. It counts on your own after 8${nbsp}AM tomorrow.`);
 	for (const until of [undefined, local(13, 9), local(13, 8)]) assert.equal(hint(until, local(13, 9)), plain);
 });
 
