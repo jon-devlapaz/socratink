@@ -64,7 +64,6 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 						id="jump-latest"
 						type="button"
 						hidden
-						aria-label="Jump to latest"
 					>
 						<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
 							<path
@@ -75,7 +74,9 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 								strokeLinejoin="round"
 							/>
 						</svg>
-						Latest
+						{/* transcript.css shows one: before a room's first answer nothing is newer, there is only more below. */}
+						<span className="jump-latest-newest"><span className="sr-only">Jump to </span>Latest</span>
+						<span className="jump-latest-more">More below</span>
 					</Button>
 				</Card>
 			</main>
