@@ -7,6 +7,7 @@ import {
 	conversationBelongsToUser,
 	encodeSessionCookieValue,
 	generateSessionNonce,
+	guestSessionMaxAge,
 	isSessionUserId,
 	namespacedConversationId,
 	parseSessionCookieValue,
@@ -15,6 +16,7 @@ import {
 	sessionUsesSecureCookie,
 	userIdFromConversationId,
 } from '../src/config/session.ts';
+import { nextCheckAt } from '../src/learning/check-schedule.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import {
 	forbiddenChatError,
@@ -238,6 +240,55 @@ test('minted guest cookie carries a guest payload and reuses the session id', as
 		});
 		assert.equal(second.status, 200);
 		assert.equal((await second.json()).userId, first.userId);
+	});
+});
+
+test('a guest cookie outlives the browser, and each visit starts its time again without changing it', async () => {
+	await withAuthDb(async (authDb) => {
+		const app = new Hono();
+		mountSessionRoutes(app, { secret: testSecret, authDb });
+		const attributes = (response) => response.headers.getSetCookie().map((header) => header.split('; ').slice(1).sort());
+		const lasting = [['HttpOnly', `Max-Age=${guestSessionMaxAge}`, 'Path=/', 'SameSite=Lax']];
+
+		const minted = await app.request(appConfig.sessionPath, { method: 'POST' });
+		assert.deepEqual(attributes(minted), lasting);
+
+		// The request carries no lifetime, so this is also the visit of a guest whose cookie was set before there was one.
+		const cookie = cookiePairFromResponse(minted);
+		const visit = await app.request(appConfig.sessionPath, { headers: { cookie } });
+		assert.deepEqual(attributes(visit), lasting);
+		assert.equal(cookiePairFromResponse(visit), cookie, 'same guest, same nonce');
+
+		await authDb.createUser((await minted.json()).userId, 'guest@example.com');
+		const revoked = await app.request(appConfig.sessionPath, { headers: { cookie } });
+		assert.equal(revoked.status, 401);
+		assert.deepEqual(revoked.headers.getSetCookie(), [], 'a revoked guest cookie is not renewed');
+	});
+});
+
+test('a guest cookie outlasts the longest wait for a check from memory', () => {
+	const day = 24 * 60 * 60 * 1000;
+	const start = Date.UTC(2026, 0, 1);
+	const answers = [0, 2, 10, 45, 90].map((days) => ({ at: new Date(start + days * day).toISOString(), result: 'correct', aided: false,
+		kind: 'explain', response: 'free' }));
+	const waits = answers.map((answer, index) => Date.parse(nextCheckAt(answers.slice(0, index + 1))) - Date.parse(answer.at));
+	assert.equal(Math.max(...waits), 30 * day, 'the longest gap');
+	assert.ok(guestSessionMaxAge * 1000 >= Math.max(...waits) + 7 * day);
+});
+
+test('a registered cookie still ends with the browser and is not renewed', async () => {
+	await withAuthDb(async (authDb) => {
+		const app = new Hono();
+		mountSessionRoutes(app, { secret: testSecret, authDb });
+		app.post('/test/register', async (context) => {
+			await writeSessionCookie(context, 'user-a', testSecret, {}, 'registered');
+			return context.body(null, 204);
+		});
+		const signedIn = await app.request('/test/register', { method: 'POST' });
+		assert.doesNotMatch(signedIn.headers.getSetCookie()[0], /Max-Age|Expires/i);
+		const visit = await app.request(appConfig.sessionPath, { headers: { cookie: cookiePairFromResponse(signedIn) } });
+		assert.equal(visit.status, 200);
+		assert.deepEqual(visit.headers.getSetCookie(), []);
 	});
 });
 

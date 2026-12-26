@@ -3,7 +3,9 @@ import type { Context, Hono } from 'hono';
 import {
 	encodeSessionCookieValue,
 	generateSessionNonce,
+	guestSessionMaxAge,
 	parseSessionCookieValue,
+	registeredSessionMaxAge,
 	sessionCookieName,
 	sessionUsesSecureCookie,
 	type SessionCookie,
@@ -36,6 +38,9 @@ export function mountSessionRoutes(app: Hono, options: { secret: string; authDb:
 		if (!session) {
 			return context.json({ error: unauthorizedSessionError }, 401);
 		}
+		// Every page load reads the session, so each visit starts a guest's time again. The same cookie goes back, nonce
+		// included, and nothing is stored. A guest cookie from before the lifetime gains it here.
+		if (session.kind === 'guest') await sendSessionCookie(context, session, options.secret, process.env);
 		const aliases = await options.authDb.findAliases(session.userId);
 		return context.json({ userId: session.userId, aliases, kind: session.kind, ...choice() });
 	});
@@ -91,13 +96,23 @@ export async function writeSessionCookie(
 	kind: SessionCookieKind,
 ): Promise<void> {
 	const cookie: SessionCookie = { userId, kind, nonce: generateSessionNonce() };
+	await sendSessionCookie(context, cookie, secret, environment);
+	setSessionSlot(context, cookie);
+}
+
+async function sendSessionCookie(
+	context: Context,
+	cookie: SessionCookie,
+	secret: string,
+	environment: SessionEnvironment,
+): Promise<void> {
 	await setSignedCookie(context, sessionCookieName, encodeSessionCookieValue(cookie), secret, {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'Lax',
 		secure: sessionUsesSecureCookie(environment),
+		maxAge: cookie.kind === 'guest' ? guestSessionMaxAge : registeredSessionMaxAge,
 	});
-	setSessionSlot(context, cookie);
 }
 
 function clearSessionCookie(context: Context, environment: SessionEnvironment = {}): void {
