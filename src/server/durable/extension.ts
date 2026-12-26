@@ -9,6 +9,7 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
+import { learnerVisibleText } from '../../learning/learner-text.ts';
 import { owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
@@ -89,7 +90,7 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						&& corrections(earlier).some((body) => revealBodies.includes(body));
 					// Socratink shows the next question under this reply, so a failed card ends the turn as a working one does.
 					// Sent back, the tutor wrote its whole reply again (eval run 51911340202). A card the learner asked for help on is still owed.
-					const unneededCard = invalidQuestion && !input?.cardHelp && !hintSourceId && writtenEnding(step) !== undefined && replySoFar(entries).trim() !== '';
+					const unneededCard = invalidQuestion && !input?.cardHelp && !hintSourceId && writtenEnding(step) !== undefined && learnerVisibleText(replySoFar(entries)).trim() !== '';
 					const terminate = !owesFloor && (hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal || unneededCard);
 					// One line for the round: every call of it runs this hook.
 					if (terminate && call.id === calls.at(-1)?.id) logResent(entries, step);

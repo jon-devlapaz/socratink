@@ -41,18 +41,20 @@ async function turn({ room = true, words, calls, again }) {
 			if (again) finish(await tutorAt(2), again);
 			const settled = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome);
 			result = { text: settled.messages.find((message) => message.role === 'assistant').text, asked: tutor().length, outcome: settled.submissions[0].outcome,
-				reveal: settled.messages.find((message) => message.role === 'assistant').data?.reveal };
+				reveal: settled.messages.find((message) => message.role === 'assistant').data?.reveal,
+				tools: settled.messages.find((message) => message.role === 'assistant').tools?.map((tool) => tool.name) ?? [] };
 		} finally { await engine.close(); await store.close(); }
 	});
 	return result;
 }
 
 test('in a room, a reply whose card failed ends there, so the tutor does not write it again', async () => {
-	const { text, asked, outcome } = await turn({ words: reply, calls: [card] });
+	const { text, asked, outcome, tools } = await turn({ words: reply, calls: [card] });
 	assert.equal(outcome, 'completed');
 	assert.equal(asked, 1, 'the tutor is asked once');
 	assert.ok(text.startsWith(`${reply}\n\n`), 'the reply, then the written question');
 	assert.equal(text.split(reply).length, 2, 'the reply shows once');
+	assert.deepEqual(tools, [], 'the failed card, with its choices, does not show');
 });
 
 test('a mark beside the failed card is kept', async () => {
@@ -61,11 +63,11 @@ test('a mark beside the failed card is kept', async () => {
 	assert.deepEqual(reveal, [{ kind: 'partial' }]);
 });
 
-test('a failed card with no words before it still sends the tutor back, in a room and out of one', async () => {
-	for (const room of [true, false]) {
-		const { text, asked } = await turn({ room, words: '', calls: [card], again: reply });
-		assert.equal(asked, 2, `room: ${room}`);
-		assert.ok(text.startsWith(reply));
+test('a failed card with no words the learner can see still sends the tutor back, in a room and out of one', async () => {
+	for (const [room, words] of [[true, ''], [false, ''], [true, '(no text)'], [true, '<think>The learner is right.</think>']]) {
+		const { text, asked } = await turn({ room, words, calls: [card], again: reply });
+		assert.equal(asked, 2, `room: ${room}, words: ${words}`);
+		assert.ok(text.includes(reply));
 	}
 });
 

@@ -46,17 +46,18 @@ From saved transcripts, no new spend. Doubled means two paragraphs in one reply 
 - Hard stop at: this one dispatch.
 
 ## Result
-Run 51911340202 (2026-12-26 07:01Z, 35 chats, 111 turns, commit 5253f4dd). No failed turn or leak. Tutor tokens: 590 in (858,628 cached), 34,732 out.
+Run 51911340202 (2026-12-26 07:01Z, 35 chats, 111 turns, commit 5253f4dd). No failed turn. The transcript prints no tool calls, so it cannot show a failed card on the learner's screen. Tutor tokens: 590 in (858,628 cached), 34,732 out.
 
-**The mark rule: not enough, so not built.** It would have ended 4 replies, and the plan asked for 20.
+**The mark rule: not enough, so not built.** It would have ended at most 4 replies, and the plan asked for 20.
 - 65 of 70 marked rounds came first, before any words, as the tutor's instructions ask. The rule never acts on those.
 - 5 came after the words. In one of them the tutor wrote its words in one round and marked in the next.
 - After the other 4 marks came 0, 3, 26 and 30 words. The last three were kept behind a See it card, so the log holds only their counts and nobody has read them.
-- None of the 70 printed twice.
+- None of the marked replies the log shows printed twice. For the 4 kept behind a card, the word counts rule out a full copy.
 
 **Another cause: a card that fails.** 2 of 111 turns had a doubled reply, both in `room-script-help-language-models` at turn 3 (runs 1 and 2), neither marked. The log shows "43 words + present_question, then 44 words" and "49 words + present_question, then 49 words". A card that works ends the turn, so these two must have failed; the log does not hold the error itself. The tutor was sent back and wrote the reply again. In a room Socratink shows the next question and drops the tutor's card, so sending it back gains nothing.
 - Fix: in a room step where Socratink shows what comes next, a failed card after words ends the turn, as a working card does. Engine tests: `scripts/room-failed-card.test.mjs`.
-- Not shown: that this was the cause of the three doubled replies on the live site, or of the ten from 2026-12-18.
+- The failed call, with the card's choices, also showed under the reply. It is now dropped too (Fable audit).
+- **Not the cause on the live site.** A failed card shows on the page, and none shows in the saved pages of the three doubled replies there. Two of those three carry a help mark, so the mark is still the likely cause for them, and it is not fixed. The ten from 2026-12-18 were all marked; their logs do not show the calls.
 
 **Checks that failed, read:** three `one-question` flags count question marks inside quoted questions or an explanation; two `right-numbers-accepted` flags are the known "reversed" false alarm.
 
