@@ -1,8 +1,8 @@
 name: Socratink runtime monitor
 
 on:
-  # Backup arm. GitHub runs it rarely (about once every 8 hours in December 2026), but it was the
-  # only arm left when the Vercel dispatch (vercel.json, every 15 minutes) broke on 2026-12-14.
+  # The only automatic trigger. GitHub runs it about every 5 to 8 hours, whatever the cron says. The Vercel dispatch was
+  # switched off on 2026-12-25: its token had expired, and each run counted its refusals as production errors.
   schedule:
     - cron: '7,17,27,37,47,57 * * * *'
   workflow_dispatch:
@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: socratink-runtime-monitor-${{ github.ref }}-${{ inputs.preview_deployment && 'verification' || 'production' }}
@@ -57,9 +56,3 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           MONITOR_PREVIEW_DEPLOYMENT: ${{ inputs.preview_deployment || '' }}
-
-      - name: Check monitor cadence
-        if: always() && !cancelled() && inputs.preview_deployment == ''
-        run: node scripts/monitor-cadence.mjs
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
