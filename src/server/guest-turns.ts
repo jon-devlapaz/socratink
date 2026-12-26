@@ -4,6 +4,7 @@ import {
 	sessionUsesSecureCookie,
 	type SessionEnvironment,
 } from '../config/session.ts';
+import { appConfig } from '../config/app.config.ts';
 import { guestCardGrace, guestTurnLimit, guestTurnsHeader } from '../config/guest-turns.ts';
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
 import { readSession } from './session.ts';
@@ -51,11 +52,24 @@ function isCardSend(message: unknown): boolean {
 	return cardHelp !== undefined || (typeof body === 'string' && body.startsWith(questionnaireAnswerPrefix));
 }
 
+/** The conversation itself, not its map, journal, opening or events. */
+function isConversationPath(path: string): boolean {
+	return /^\/[^/]+$/.test(path.slice(appConfig.chatAgentPath.length));
+}
+
 export function guestTurnGateMiddleware(options: {
 	secret: string;
 	authDb: AuthDb;
 }): MiddlewareHandler {
 	return async (context, next) => {
+		if (context.req.method === 'GET') {
+			await next();
+			// The page reads its conversation as it loads, a new one too, so that answer carries the count (#393).
+			if (!isConversationPath(context.req.path)) return;
+			const reader = await readSession(context, options.secret, options.authDb);
+			if (reader?.kind === 'guest') context.header(guestTurnsHeader, String(await readGuestTurnCount(context, options.secret)));
+			return;
+		}
 		if (context.req.method !== 'POST') return next();
 		// A revision of an answer sends no tutor turn (journal-route.ts): it is never a guest turn and never refused as one.
 		if (context.req.path.endsWith('/journal/revisions')) return next();
