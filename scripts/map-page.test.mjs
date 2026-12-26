@@ -94,7 +94,7 @@ test('the map card turns over to All rooms: every room in words, and a row picks
 		'Base caseName the case where a recursion stops, and say why it must exist',
 		'Recursive stepShrink a problem into a smaller case of the same problem',
 		'Write a recursion · GoalWrite and defend a recursive function for a new problem',
-		'4 more roomsNamed once a door to them opens.']);
+		'4 more roomsA room opens once you clear the rooms it needs. It gets its name once an open room leads to it.']);
 	await expect(rows.locator('.skill-map-goal')).toHaveText('GoalWrite and trace recursive functions');
 	// The room the page opened on is the chosen row; another row turns the card to that room's back (map page redesign,
 	// 2026-12-17). Focus goes to the room's name, so a screen reader says which room the card turned to (map page
