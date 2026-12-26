@@ -469,6 +469,32 @@ test('a later check answered straight away is one attempt: what the learner writ
 	});
 });
 
+test('a later check left open after a hint: an answer whose learner lookup fails is not taken, and sent again it is that check (#658)', async () => {
+	let fail;
+	const reports = [];
+	await dueRoom(() => generous, async ({ engine, opening, say, graded }) => {
+		const shown = await opening();
+		const answer = 'It stops when it reaches the base case, where the function answers without calling itself.';
+		await say('Can I get a hint?');
+		for (const how of [async () => { throw new Error('auth down'); }, () => new Promise(() => {})]) {
+			fail = how;
+			assert.equal((await say(answer)).status, 503);
+			assert.equal(fail, undefined, 'the lookup was the one that failed');
+			assert.deepEqual((await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind), ['room-help'], 'nothing was stored');
+		}
+		assert.deepEqual(reports.filter((category) => category === 'due_lookup_failed'), ['due_lookup_failed', 'due_lookup_failed']);
+		assert.equal((await say(answer)).status, 202);
+		const { submissions } = await engine.snapshot(id);
+		assert.deepEqual(submissions.map((entry) => entry.step?.kind), ['room-help', 'due-check']);
+		assert.equal(submissions[1].step.question, shown.question);
+		assert.deepEqual((await graded()).map((check) => [check.submissionId, check.later, check.aided]), [[submissions[1].id, 0, true]], 'graded once, with help');
+	}, undefined, { report: (category) => reports.push(category), learnerIds: async (owner) => {
+		const how = fail;
+		fail = undefined;
+		return how ? how() : [owner];
+	} });
+});
+
 test('a later check whose reply fails keeps the answer and leaves the check open, and the retry is its one graded attempt', async () => {
 	// Alpha 1 retry: a send that was taken but whose reply failed whole. The learner's words stay in the record, nothing is
 	// graded (no result is better than a guessed one), the same question stays open, and the retry is graded once.

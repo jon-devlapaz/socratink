@@ -325,8 +325,8 @@ describe('the explain question of a goal from the learner\'s page', () => {
 	});
 
 	it('a message stored with no step after the ask leaves the question open', async () => {
-		// A known gap, the same as in a typed topic's chat: a slow learner lookup stores the answer with no step (engine.ts
-		// submit), so it is not graded and the next message is taken as the answer.
+		// The engine refuses an answer whose map lookup failed (#658, lookup-failure.test.mjs), so none is stored this way now.
+		// Answers stored before that stay as they are: not graded, and the next message is taken as the answer.
 		const state = asked([sent('stepless')]);
 		assert.deepEqual(openFixedQuestion(state), ask);
 		assert.equal((await roomNextStep(noReads, chat, state, plain)).kind, 'room-next');
