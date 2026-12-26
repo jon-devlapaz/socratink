@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { curatedLibrary } from '../src/learning/curated-maps.ts';
 import { appConfig } from '../src/config/app.config.ts';
-import { guestCardGrace, guestTurnLimit, guestTurnsHeader } from '../src/config/guest-turns.ts';
+import { guestCardGrace, guestTurnLimit } from '../src/config/guest-turns.ts';
 import { cardMarks, expect, front, libraryHeading, openApp, userId } from './home-browser.mjs';
 
 // Begin, a new guest's Home (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
@@ -129,13 +129,12 @@ async function guestChat(t, { used, questionnaire }) {
 	const frames = [{ type: 'conversation-reset', snapshot: snapshot([], []) }, { type: 'submission-settled', ...settled },
 		{ type: 'conversation-reset', snapshot: snapshot([], [settled]) }];
 	const chat = {
-		events: { contentType: 'text/event-stream', body: frames.map((frame, index) =>
-			`data: ${JSON.stringify({ ...frame, conversationId: id, position: { batch: 1, index } })}\n\n`).join('') },
-		...(questionnaire !== undefined && { history: { headers: { [guestTurnsHeader]: String(used) }, json: snapshot([{ role: 'assistant', display: 'visible', submissionId: 'asked', parts: [
+		events: frames.map((frame, index) => `data: ${JSON.stringify({ ...frame, conversationId: id, position: { batch: 1, index } })}\n\n`).join(''),
+		...(questionnaire !== undefined && { history: snapshot([{ role: 'assistant', display: 'visible', submissionId: 'asked', parts: [
 			{ type: 'text', text: 'What would you check?' },
 			...(questionnaire ? [{ type: 'data-questionnaire', data: { kind: 'question', submitLabel: 'Submit', items: [{ name: 'item', prompt: 'Which step?', required: true, multiple: false,
 				choices: [{ value: 'check', label: 'Check' }, { value: 'retry', label: 'Retry' }] }] } }] : []),
-		] }], []) } }),
+		] }], []) }),
 	};
 	const key = JSON.stringify(appConfig.chatConversationStorageKey);
 	const app = await openApp(t, { guest: true, guestTurns: used, library: false, chats: { [id]: chat },
@@ -189,9 +188,10 @@ test('a slow answer about sign-in does not hold back the conversation at the gue
 });
 
 test('after sign-in in another tab, the next read of the conversation opens this one', async (t) => {
-	const { page, id, chat, gate } = await guestChat(t, { used: guestTurnLimit, questionnaire: false });
+	const { page, context, id, chat, gate } = await guestChat(t, { used: guestTurnLimit, questionnaire: false });
 	await expect(gate).toBeVisible();
-	delete chat.history.headers;
+	// The server tells a registered learner no count.
+	await context.route((url) => decodeURIComponent(url.pathname) === `${appConfig.chatAgentPath}/${id}`, (route) => route.fulfill({ json: chat.history }));
 	await page.evaluate(([key, newValue]) => window.dispatchEvent(new StorageEvent('storage', { key, newValue })), [appConfig.chatTurnSettledKey, `${id}\u0000signed-in`]);
 	await expect(gate).toHaveCount(0);
 	await expect(page.locator('#message')).toBeEnabled();

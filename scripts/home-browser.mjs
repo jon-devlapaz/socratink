@@ -18,7 +18,7 @@ export const recursion = curatedFor('recursion');
  * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
  * `goals`: what the server answers when a page is added; those requests are in `asked`, not in `posts`.
  * `open`: an unfinished page goal the map list names, `{ id, goal, at }`; its chat holds the goal and one reply. `maps`: the learner's maps.
- * `chats`: what the server holds for a conversation, by id: `{ history, opening, map }`, each a whole answer.
+ * `chats`: what the server holds for a conversation, by id: `{ history, opening, map, events }`, each a whole answer.
  * `guestTurns`: how many turns the guest has used, as the server tells it on each read of a conversation and each send; sign-in is then set up.
  * `asked` lists the requests in the order they left. */
 export async function openApp(t, { motion = false, library = true, remembered = false, session = true, open, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
@@ -38,6 +38,7 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 	if (init) await context.addInitScript(init);
 	if (remembered) await context.addInitScript((key) => localStorage.setItem(key, '1'), appConfig.libraryStorageKey);
 	const asked = [];
+	const turnsUsed = (more = 0) => guestTurns === undefined ? {} : { [guestTurnsHeader]: String(guestTurns += more) };
 	const wait = (ms = 0) => new Promise((resolve) => { setTimeout(resolve, ms); });
 	await context.route('**/*', async (route) => {
 		const request = route.request();
@@ -74,10 +75,10 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 				return route.fulfill({ json: { linked: true } });
 			}
 			messages.push({ role: 'user', display: 'visible', submissionId: 'first', parts: [{ type: 'text', text: body.body }] });
-			return route.fulfill({ status: 202, json: { submissionId: 'first' }, headers: guestTurns === undefined ? {} : { [guestTurnsHeader]: String(++guestTurns) } });
+			return route.fulfill({ status: 202, json: { submissionId: 'first' }, headers: turnsUsed(1) });
 		}
 		const held = request.method() === 'GET' && chats[id]?.[action || 'history'];
-		if (held) return route.fulfill({ json: held });
+		if (held) return route.fulfill(action === 'events' ? { contentType: 'text/event-stream', body: held } : { json: held, headers: action ? {} : turnsUsed() });
 		// The server's opening for a begun room (room-start.ts): a half-there room finishes on its lesson.
 		if (action === 'opening') {
 			if (openingFails > 0 && linked.has(id)) { openingFails -= 1; return route.fulfill({ status: 500, json: {} }); }
@@ -94,7 +95,7 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 			{ role: 'assistant', display: 'visible', submissionId: 'goal', parts: [{ type: 'text', text: 'What do you think happens?', state: 'done' }] },
 		] } });
 		return route.fulfill({ json: { v: 1, conversationId: id, messages: [...messages], settlements: [...settlements] },
-			headers: guestTurns === undefined ? {} : { [guestTurnsHeader]: String(guestTurns) } });
+			headers: turnsUsed() });
 	});
 	const page = await context.newPage();
 	page.setDefaultTimeout(15_000);
