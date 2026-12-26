@@ -52,8 +52,9 @@ describe('runtime monitor dispatch', () => {
 	});
 });
 
-test('schedule is private and fits the current Hobby interval', async () => {
+// Its GitHub token expired on 2026-12-14. While scheduled, each refusal was a production error that kept the monitor red.
+test('the dispatch stays private and is not scheduled', async () => {
 	const config = JSON.parse(await readFile('vercel.json', 'utf8'));
 	assert.deepEqual(config.functions['api/runtime-monitor.ts'].experimentalTriggers, [{ type: 'schedule/v1beta' }]);
-	assert.deepEqual(config.schedules['runtime-monitor'], { schedule: '*/15 * * * *', jitter: 15, function: 'api/runtime-monitor' });
+	assert.equal(config.schedules['runtime-monitor'], undefined);
 });
