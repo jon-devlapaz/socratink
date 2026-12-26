@@ -110,7 +110,7 @@ for (const width of [390, 1280]) {
 	});
 }
 
-test('a completed sign-in returns the unsent message once', async t => {
+test('a completed sign-in returns the unsent message, and a later visit in the same tab keeps it', async t => {
 	const { page } = await fixture(t);
 	await page.route(`${origin}/api/auth/google/login`, route => route.fulfill({ status: 302, headers: { location: '/' } }));
 	await page.goto(origin);
@@ -122,10 +122,10 @@ test('a completed sign-in returns the unsent message once', async t => {
 	await expect(page).toHaveURL(`${origin}/`);
 	await expect(page.locator('#message')).toBeEnabled();
 	await expect(page.locator('#message')).toHaveValue(unsentText);
-	// A later visit that is not a return from sign-in keeps the existing new-page rule.
+	// The same tab opening the address again still holds the words (swarm S069, 2026-12-26).
 	await page.goto(origin);
 	await expect(page.locator('#message')).toBeEnabled();
-	await expect(page.locator('#message')).toHaveValue('');
+	await expect(page.locator('#message')).toHaveValue(unsentText);
 });
 
 // Phone audit PR 8 (2026-12-12): sign-in from a sheet lands back on that sheet, not on the bare chat.
