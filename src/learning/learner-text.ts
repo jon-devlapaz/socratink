@@ -225,7 +225,7 @@ function objectEnd(text: string, start: number): number {
 
 /** The fixed words Socratink shows when a room's written questions ran out (step.ts adds them under the last reply).
  * The test ended, not the tutor: the learner can go on in the room, and nothing after these words is graded. */
-export const roomDoneLine = 'That was the last written question. I\'m still here. Ask me about this room. Your replies here won\'t be graded.';
+export const roomDoneLine = 'That was the last written question for now. I\'m still here. Ask me about this room. Your replies here won\'t be graded.';
 
 /** Shown above a question the tutor asks after the written questions ran out, so it is not taken for a counted one. */
 export const practiceLabel = 'Practice · Not graded';

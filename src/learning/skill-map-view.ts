@@ -24,6 +24,7 @@ type RoomView = {
 	here: boolean;
 	/** On the learner's trail: a room they answered a question in. */
 	visited: boolean;
+	/** The learner had help here, and has not answered on their own since. */
 	helped: boolean;
 	/** Every help in the room was its assigned reading, so the map says "After the reading". */
 	helpWasReading?: boolean;
@@ -68,10 +69,17 @@ export type MapView = {
 
 type LastAnswer = { roomId: string; submissionId: string };
 
+/** The standing answers in the order they were given. `standingChecks` keeps a map's chats in the order they were opened,
+ * so a late answer in a chat opened earlier sits before older ones there. Whatever shows "the latest answer" reads this;
+ * credit and the schedule keep the standing order. */
+function answersByTime(checks: readonly Check[]): Check[] {
+	return standingChecks(checks).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
 /** The last graded answer given in `conversationId`, by the id that chat holds, while no later answer in the room replaced
  * it. `checks` are the whole map's: a linked chat's answers go by their joined ids (skill-map-store.ts). */
 export function lastAnswerOf(checks: readonly Check[], conversationId: string, home: string): LastAnswer | undefined {
-	const standing = standingChecks(checks);
+	const standing = answersByTime(checks);
 	const prefix = `${conversationId}/`;
 	const own = (id: string) => conversationId === home ? !id.includes('/') && !id.startsWith('door:') : id.startsWith(prefix);
 	const last = standing.findLast((check) => check.kind !== 'placement' && own(check.submissionId));
@@ -96,7 +104,9 @@ type StartRoom = { id: string; title: string; canDo: string;
 	checkAt?: string;
 	/** The one written question of a room from the learner's own page (`next` only), set by the server once the learner
 	 * has a stored check there; Home shows it, as practice and the later check ask it. */
-	question?: string };
+	question?: string;
+	/** What an unaided pass in a page room earned (`next` only), while its next check is still to come (earnedLine). */
+	earned?: string };
 
 /** `canDo` is what the room's check asks the learner to do, so Home can put it to them as a question.
  * `question` is the written question a curated room's check will open on (due-check.ts), set by the server; Home shows it instead. */
@@ -117,12 +127,14 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 	// A room the learner chose, or placement sent them to, can be one whose doors are not open yet: it is still theirs.
 	const workable = view.rooms.filter((room) => room.state === 'open' && room.title && room.canDo);
 	const next = view.rooms.find((room) => room.here && room.state !== 'cleared' && room.title && room.canDo) ?? workable[0];
+	const checkAt = next?.nextCheckAt && Date.parse(next.nextCheckAt) > now ? next.nextCheckAt : undefined;
+	const earned = next && checkAt && earnedLine(next);
 	const toCome = view.rooms.map((room) => room.nextCheckAt).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0];
 	return { cleared: view.clearedCount, rooms: view.rooms.length, due,
 		shape: { rooms: view.rooms.map((room) => ({ id: room.id, state: room.state, goal: room.goal, due: dueIds.has(room.id) })), doors: view.doors },
 		...(first && { start: { id: first.id, title: first.title!, canDo: first.canDo! } }),
 		...(next && { next: { id: next.id, title: next.title!, canDo: next.canDo!, ...(next.here && { here: true as const }),
-			...(next.nextCheckAt && Date.parse(next.nextCheckAt) > now && { checkAt: next.nextCheckAt }) } }), ...(toCome && { nextCheckAt: toCome }) };
+			...(checkAt && { checkAt }), ...(earned && { earned }) } }), ...(toCome && { nextCheckAt: toCome }) };
 }
 
 /** A learner's name for a map: long enough for a course name, short enough for one line on a phone. */
@@ -147,6 +159,7 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 	const derived = deriveMap(map, checks, []);
 	const hereId = here && map.rooms.some((room) => room.id === here) ? here : derived.here;
 	const standing = standingChecks(checks);
+	const byTime = answersByTime(checks);
 	const helped = helpInForce(checks, (roomId) => map.rooms.some((room) => room.id === roomId));
 	const visited = new Set(derived.trail.map((visit) => visit.roomId));
 	const rooms = derived.rooms.map((room): RoomView => {
@@ -154,13 +167,17 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		const fogged = room.fogged && !visited.has(room.id) && room.id !== hereId;
 		// "Suggested later" is only for rooms with no answers yet: a room the learner already answered in is open to them (#392).
 		const state = room.cleared ? 'cleared' : room.open || visited.has(room.id) ? 'open' : fogged ? 'fogged' : 'later';
+		// "You had help here" stands until the learner answers on their own, and only help given after that brings it back.
+		const lastOwn = byTime.findLastIndex((check) => check.roomId === room.id && markOf(check, helped(check)) === 'own');
+		const helpStands = room.helped && (lastOwn < 0 || byTime.slice(lastOwn + 1)
+			.some((check) => check.helpRoomId === room.id || (check.roomId === room.id && helped(check))));
 		const shared = { id: room.id, goal: room.goal, state, here: hereId === room.id,
-			visited: visited.has(room.id), helped: room.helped, ...(room.helpWasReading ? { helpWasReading: true } : {}) } as const;
+			visited: visited.has(room.id), helped: helpStands, ...(room.helpWasReading ? { helpWasReading: true } : {}) } as const;
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
-		const answers = standing.filter((check) => check.roomId === room.id);
+		const answers = byTime.filter((check) => check.roomId === room.id);
 		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map((check) => markOf(check, helped(check))),
-			...(answers.length ? { lastTried: answers.map((check) => check.at).sort().at(-1)!, nextCheckAt: nextCheckAt(answers, helped) } : {}),
+			...(answers.length ? { lastTried: answers.at(-1)!.at, nextCheckAt: nextCheckAt(standing.filter((check) => check.roomId === room.id), helped) } : {}),
 			...(room.toClear && state !== 'cleared' ? { toClear: room.toClear } : {}),
 			...(pageRoomOf(map, room.id) ? { fromPage: true, ...(answers.at(-1)?.dontKnow ? { gaveUp: true } : {}) } : {}) };
 	});
@@ -195,6 +212,19 @@ function markWord(mark: Mark, helpWasReading?: boolean): string {
 
 export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Written from memory, no hint',
 	laterDay: 'Right again on a later day', defend: 'Defended it', teach: 'Taught it back' };
+
+/** A step's words. A page room's first answer is written from memory and never counts, so its step says when it can be met. */
+export const stepWords = (step: ClearStep, fromPage?: true): string => fromPage && step === 'recall' ? 'From memory at a later check, no hint' : clearStepWords[step];
+
+/** What an unaided pass in a page room earned and how many more clear the room (toClearOf), for its ending and Home.
+ * Nothing unless the latest answer was the learner's own with no help standing, or while the number is not sure. */
+function earnedLine(room: RoomView): string | undefined {
+	if (!room.fromPage || room.helped || room.marks?.at(-1) !== 'own') return undefined;
+	if (room.state === 'cleared') return 'Right on your own. This room is cleared.';
+	const left = room.toClear && 'steps' in room.toClear ? room.toClear.answersLeft : undefined;
+	if (!left) return undefined;
+	return `Right on your own. ${left === 1 ? '1 more check like this clears' : `${left} more checks like this clear`} this room.`;
+}
 
 /** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.
  * A restore after a miss can take fewer answers, so more than one reads "up to". */
@@ -245,10 +275,12 @@ export function loneRoom(view: MapView): MapView['rooms'][number] | undefined {
 }
 
 /** The room the learner is in and when its own check opens, for the line under a room's ending. `own`: the map is this
- * conversation's one-room map, so the line needs no room mark on the conversation. */
-export function endingCheck(view: MapView | undefined, conversationId: string): { title: string; at: string; lastTried?: string; own?: true } | undefined {
+ * conversation's one-room map, so the line needs no room mark on the conversation. `graded`: the answer that ended this chat
+ * has its grade (RailMap), so what this chat's latest answer earned can show, while it is the room's latest. */
+export function endingCheck(view: MapView | undefined, conversationId: string, graded = false): { title: string; at: string; lastTried?: string; own?: true; earned?: string } | undefined {
 	const room = view?.rooms.find((each) => each.here && each.title && each.nextCheckAt);
-	return view && room && { title: room.title!, at: room.nextCheckAt!, ...(room.lastTried && { lastTried: room.lastTried }),
+	const earned = graded && room && view?.lastAnswer?.roomId === room.id ? earnedLine(room) : undefined;
+	return view && room && { title: room.title!, at: room.nextCheckAt!, ...(room.lastTried && { lastTried: room.lastTried }), ...(earned && { earned }),
 		...(view.id === conversationId && loneRoom(view) && { own: true as const }) };
 }
 
@@ -349,7 +381,7 @@ function answerNews(latest: RoomView | undefined): MapNews | undefined {
  * An answer with no stored check has no line, and neither has a placement answer. `submissionId` is the answer's id as
  * `checks` hold it: over a whole map, a linked visit's answer goes by its joined id (skill-map-store.ts). */
 export function footLine(map: SkillMap, checks: readonly Check[], submissionId: string, now: number): string | undefined {
-	const standing = standingChecks(checks);
+	const standing = answersByTime(checks);
 	const check = standing.find((each) => each.submissionId === submissionId && each.kind !== 'placement');
 	const room = check && mapView(map, checks).rooms.find((each) => each.id === check.roomId);
 	// `mapView` gives a room one mark per standing answer in this same order, so the answer's place finds its own mark.

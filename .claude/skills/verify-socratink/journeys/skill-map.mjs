@@ -234,9 +234,9 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(title, 'Walk a tree recursively', 'the goal room\'s short name, not the goal sentence');
 		assert.equal(checkedRooms, 1, 'only the answered, uncleared room is drawn as checked');
 		assert.equal(named[0], 'Walk a tree recursively, goal, unexplored, no answers here yet', 'the goal is first and named');
-		assert.ok(named.includes('Recursive case, you are here, open door, 4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet, had help'),
+		assert.ok(named.includes('Recursive case, you are here, open door, 4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet'),
 			named.join(' | '));
-		assert.ok(named.includes('The call stack, cleared, 5 answers: 4 on your own, 1 with help, had help'), named.join(' | '));
+		assert.ok(named.includes('The call stack, cleared, 5 answers: 4 on your own, 1 with help'), named.join(' | '));
 		assert.equal(unchecked, 'Tracing a recursion, open door, no answers here yet', 'a room with no answer shows no marks');
 		assert.ok(!/level/iu.test(pageText), 'no levels on the page until the grader is proven');
 		assert.ok(!pageText.includes('Socratink’s plan'), 'no note under the drawing (map page redesign, 2026-12-17)');
@@ -246,7 +246,9 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// 2026-12-14). The room's back opens on its name, then what is left, its answers and its help, one line each.
 		// Its check is still to come, so the key says practice and the check's own time stands by it (onboarding, 2026-12-18).
 		assert.match(key, /^Recursive case · You are herePractice nowCheck from memory (today|tomorrow) at \d{1,2}(?::\d{2})?\s[AP]M\. Practice won't move your check or change your progress\.( Practicing now can make that check count as with help\.)?$/u);
-		assert.match(details, /^Recursive case.*Answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet.*You had help here\. Answers with help do not count\./);
+		assert.match(details, /^Recursive case.*Answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet/);
+		// The latest answer in this room was on the learner's own, so the help line no longer stands. The count above keeps the help.
+		assert.doesNotMatch(details, /You had help here/);
 		assert.equal(marks, 0, 'no row of answer marks: the answers line says them');
 		assert.match(laterDetails, /Comes after Recursive case\./);
 		assert.equal(laterState, 'Suggested later');

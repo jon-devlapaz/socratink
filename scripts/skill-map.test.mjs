@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { deriveMap, drawMap, recordCheck } from '../src/learning/skill-map.ts';
+import { pageMap } from './page-room-fixture.mjs';
 
 const rooms = [
 	{ id: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops' },
@@ -504,6 +505,39 @@ describe('deriveMap: what is left to clear a room', () => {
 	it('a failed review without help starts the rules again, as it does the counting', () => {
 		const missed = [check('base-case', 1), check('base-case', 2), check('base-case', 3, { result: 'wrong' })];
 		assert.deepEqual(steps(toClear(missed)), ['own (not yet)', 'recall (not yet)', 'laterDay (not yet)']);
+	});
+
+	// Each answer to a page room is in its own chat, a day after the last; the first always has help.
+	const dayOne = { aided: true, unprompted: false };
+	const kinds = { own: {}, miss: { result: 'wrong' }, partly: { result: 'partial' }, helped: dayOne, told: { ...dayOne, result: 'wrong', dontKnow: true }, unsure: { result: 'wrong', dontKnow: true } };
+	const page = (...days) => deriveMap(pageMap(), [dayOne, ...days].map((fields, day) => ({ ...check('page-1', day, { kind: 'explain', ...fields }), turn: day * 1000 })), []).rooms[0];
+
+	it('a page room counts what is left from its first pass, before the later-day rule is met', () => {
+		const left = (...days) => page(...days).toClear?.answersLeft;
+		assert.equal(left(), undefined, 'day one');
+		assert.equal(left(kinds.own), 2);
+		assert.equal(left(kinds.own, kinds.own), 1);
+		assert.equal(page(kinds.own, kinds.own, kinds.own).cleared, true);
+		assert.equal(left(kinds.own, kinds.miss), undefined, 'a miss starts the rules again');
+		assert.equal(left(kinds.own, kinds.told), 2, 'a give-up undoes nothing');
+		assert.equal(left({ unprompted: false }), undefined, 'the memory rule is not met');
+		assert.equal(toClear([check('base-case', 1)]).answersLeft, undefined, 'a drafted or library room is as it was');
+	});
+
+	it('the count a page room shows is the number of answers on their own that clear it, after any answers', () => {
+		let seen = 0;
+		const walk = (days) => {
+			const { toClear: state } = page(...days);
+			if (state?.answersLeft !== undefined) {
+				let needed = 0;
+				while (!page(...days, ...Array(needed).fill(kinds.own)).cleared) needed += 1;
+				assert.equal(state.answersLeft, needed, JSON.stringify(days));
+				seen += 1;
+			}
+			if (days.length < 4) for (const kind of Object.values(kinds)) walk([...days, kind]);
+		};
+		walk([]);
+		assert.ok(seen > 100, `${seen} states show a count`);
 	});
 
 	it('a room with its answers, behind an uncleared door, waits on the rooms before it', () => {

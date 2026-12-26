@@ -184,7 +184,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		setLayer(page);
 	};
 	// The room the learner is in and when its own check opens, for the line under a room's ending (onboarding, 2026-12-18).
-	const ending = session && endingCheck(railMap?.view, session.conversationId);
+	const ending = session && endingCheck(railMap?.view, session.conversationId, railMap?.graded !== undefined && railMap.graded === content.endedBy);
 	const roomCheck = ending && { ...ending, guest: session.user.kind !== 'registered' };
 	const openMap = () => {
 		setListedMap(undefined);

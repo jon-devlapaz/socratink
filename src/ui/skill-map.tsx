@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { checkIsTomorrow, checkTimeWords, clearStepWords, dueRooms, evidenceCounts, evidenceSentence, helpedToday, loneRoom, mapNameLimit, mapSummary, mapTitle, names, placementMarks, practiceLine, startRoom, toClearLine, type MapView } from '../learning/skill-map-view.ts';
+import { checkIsTomorrow, checkTimeWords, dueRooms, evidenceCounts, evidenceSentence, helpedToday, loneRoom, mapNameLimit, mapSummary, mapTitle, names, placementMarks, practiceLine, startRoom, stepWords, toClearLine, type MapView } from '../learning/skill-map-view.ts';
 import { roomWords, type JournalView } from '../learning/journal-view.ts';
 import { fetchJournal, fetchSkillMap, updateMap } from './client/skill-map.ts';
 import { placeRooms, routeDoor } from './skill-map-layout.ts';
@@ -525,7 +525,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 							{toClear.steps.map(({ step, done }) => (
 								<li key={step} data-done={done || undefined}>
 									<span className="skill-map-step-mark" aria-hidden="true" />
-									{clearStepWords[step]}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
+									{stepWords(step, room.fromPage)}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
 								</li>
 							))}
 						</ul>

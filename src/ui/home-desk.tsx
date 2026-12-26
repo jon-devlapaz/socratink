@@ -4,6 +4,7 @@ import { InkKey } from './ink-key.tsx';
 import { useStillWanted } from './still-wanted.ts';
 import { MapCover } from './your-maps.tsx';
 import { checkQuestion, checkTimeWords, mapProgress, practiceLine, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
+import { pageRoomId } from '../learning/skill-map.ts';
 
 /** A room ready to check, with the map it belongs to (readyToCheck). */
 export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
@@ -45,6 +46,8 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 	const lead = first ? maps.find((map) => map.id === first.mapId) : latest;
 	// Back before the room's check opens: the key is practice, and the card says when the check is (onboarding, 2026-12-18).
 	const checkAt = !first && !latest.start ? latest.next?.checkAt : undefined;
+	// With no answer yet: the learner's own room is one they opened, and a page room is drawn only once its question is asked.
+	const begun = latest.next?.here || latest.next?.id === pageRoomId;
 	const openLead = lead && <Button variant="secondary" className="home-desk-open" type="button" onClick={() => onOpen(lead.id)}>Open the map</Button>;
 	const others = recent.filter((map) => map !== lead);
 	const openLeadRoom = async (open: (wanted: () => boolean) => Promise<boolean>) => {
@@ -89,14 +92,14 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 								{latest.next ? latest.next.question ?? checkQuestion(latest.next.canDo)
 									: latest.nextCheckAt ? nextCheckWords(latest.nextCheckAt, now) : 'Every room on this map is cleared.'}
 							</p>
-							{checkAt && <p className="home-desk-check">Check from memory {checkTimeWords(checkAt, now)}.</p>}
+							{checkAt && <p className="home-desk-check">{latest.next?.earned && `${latest.next.earned} `}Check from memory {checkTimeWords(checkAt, now)}.</p>}
 						</div>
 						<MapCover shape={latest.shape} className="home-desk-cover" />
 						<div className="home-desk-action">
 							{latest.next && (
 								<InkKey key={`${away}:${rowsPressed}`} pendingLabel="Opening…" successLabel="Opened"
 									onAction={() => openLeadRoom((wanted) => onContinue(latest, wanted))}>
-									{latest.start ? 'Start the room' : checkAt ? 'Practice now' : 'Continue'}
+									{latest.start && !begun ? 'Start the room' : checkAt ? 'Practice now' : 'Continue'}
 								</InkKey>
 							)}
 							{checkAt && <p className="home-desk-hint">{practiceLine(checkAt, now)}</p>}

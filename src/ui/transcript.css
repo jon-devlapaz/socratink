@@ -569,6 +569,7 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 /* A room's ending: when its own check from memory opens, then for a guest a quiet way to keep the map (onboarding,
  * 2026-12-18). Plain lines on the reply's inset, no key: the map key under them stays the way on. */
+.turn > .turn-room-earned,
 .turn > .turn-room-check,
 .turn > .turn-room-guest {
 	margin: var(--space-3) 0 0;

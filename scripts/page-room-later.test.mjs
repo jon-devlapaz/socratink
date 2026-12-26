@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
-import { checkQuestion, mapView, markOf } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, endingCheck, footLine, lastAnswerOf, mapView, markOf } from '../src/learning/skill-map-view.ts';
 import { writtenEnding } from '../src/learning/step.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { conversationOpening, dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion } from '../src/server/room-start.ts';
@@ -22,11 +22,11 @@ const at = (hours) => new Date(Date.UTC(2026, 11, 1, 9) + hours * 3_600_000);
 const nextDay = at(25);
 const dueStep = (later) => ({ kind: 'due-check', roomId: 'page-1', title: pageGoal, canDo: pageGoal, question, keyIdeas: [pageLine], later });
 
-/** The map at `mapHome`, with one right answer on `roomId` at hour 0. */
-async function answered({ mapHome = home, map = pageMap(), roomId = 'page-1' } = {}) {
+/** The map at `mapHome`, with one right answer on `roomId` at hour 0. `helped`: as the app stores the first answer to a page room. */
+async function answered({ mapHome = home, map = pageMap(), roomId = 'page-1', helped = false } = {}) {
 	const store = createSqliteSkillMapStore(':memory:');
 	await store.saveMap(mapHome, map, at(0));
-	await store.recordCheck(mapHome, { roomId, kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free',
+	await store.recordCheck(mapHome, { roomId, kind: 'explain', unprompted: !helped, aided: helped, seenHelp: helped, result: 'correct', response: 'free',
 		submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: at(0).toISOString() });
 	return store;
 }
@@ -73,7 +73,7 @@ describe('the later check of a room from the learner\'s page', () => {
 	});
 
 	it('Home\'s card asks the stored question before the check opens, and again after it, never the key', async () => {
-		const store = await answered();
+		const store = await answered({ helped: true });
 		const row = async (now) => {
 			const rows = await store.listMaps([owner], now.getTime());
 			assert.equal(holdsKey(rows), false);
@@ -88,6 +88,52 @@ describe('the later check of a room from the learner\'s page', () => {
 		const again = await row(at(26));
 		assert.equal(again.next.question, question);
 		assert.ok(Date.parse(again.next.checkAt) > at(26).getTime(), 'another check is to come');
+		assert.equal(again.next.earned, 'Right on your own. 2 more checks like this clear this room.');
+	});
+
+	it('a pass then a give-up: the help line is back, Home says nothing was earned, and the next check is a day on', async () => {
+		const store = await answered({ helped: true });
+		for (const [id, now, text] of [['later', nextDay, answer], ['later-2', at(50), 'just tell me']]) {
+			const visit = `${owner}:${id}`;
+			const step = await visitStep(store, visit, now);
+			assert.deepEqual(await judge(store, fakeModel(), visit, pageSnapshot(answerTurn(step, text)), '1', now), { grade: 'recorded' });
+			const [room] = mapView(pageMap(), await store.mapChecks(home, [owner])).rooms;
+			assert.equal(room.helped, id === 'later-2');
+			assert.equal(room.toClear.answersLeft, 2);
+		}
+		const [row] = await store.listMaps([owner], at(51).getTime());
+		assert.deepEqual([row.next.earned, row.next.checkAt], [undefined, at(74).toISOString()]);
+	});
+
+	// Failure case: Home said "Right on your own" an hour after a miss, because the miss was given in a visit opened before
+	// the one that passed, and the last answer was read in the order visits were opened.
+	it('a miss in a visit opened before the one that passed is the latest answer, on Home and in both chats', async () => {
+		const store = await answered({ helped: true });
+		const [first, second] = [`${owner}:first`, `${owner}:second`];
+		await visitStep(store, first, at(25));
+		await visitStep(store, second, at(26));
+		const reply = async (visit, now, text, model) => assert.deepEqual(await judge(store, model, visit,
+			pageSnapshot(answerTurn(await dueCheckStep(store, visit, now), text)), '1', now), { grade: 'recorded' });
+		const earned = async (now) => (await store.listMaps([owner], now.getTime()))[0].next.earned;
+		const ending = async (chat) => {
+			const checks = await store.mapChecks(home, [owner]);
+			return endingCheck({ ...mapView(pageMap(), checks, 'page-1'), lastAnswer: lastAnswerOf(checks, chat, home) }, chat, true).earned;
+		};
+		const words = 'Right on your own. 2 more checks like this clear this room.';
+		await reply(second, at(26), answer, fakeModel());
+		assert.deepEqual([await earned(at(27)), await ending(second)], [words, words]);
+		await reply(first, at(52), 'Water leaves the cell.', fakeModel({ grade: { result: 'wrong' } }));
+		const checks = await store.mapChecks(home, [owner]);
+		assert.deepEqual(checks.map((check) => check.at), [0, 52, 26].map((hours) => at(hours).toISOString()), 'stored in the order of their visits');
+		assert.equal(await earned(at(53)), undefined, 'nothing earned after a miss');
+		const [room] = mapView(pageMap(), checks).rooms;
+		assert.deepEqual([room.marks, room.helped], [['helped', 'own', 'notYet'], false]);
+		assert.deepEqual([await ending(first), await ending(second)], [undefined, undefined]);
+		assert.deepEqual(lastAnswerOf(checks, first, home), { roomId: 'page-1', submissionId: '1' });
+		assert.equal(lastAnswerOf(checks, second, home), undefined, 'the miss came after it');
+		// Each answer keeps its own mark at its foot.
+		assert.deepEqual(checks.map((check) => footLine(pageMap(), checks, check.submissionId, at(53).getTime()).split('.')[0]),
+			['Last answer: with help', 'Last answer: not there yet', 'Last answer: on your own']);
 	});
 
 	it('a page room with no stored check lists no question, for its owner or for a guest who signed in', async () => {
@@ -333,6 +379,31 @@ describe('a room of a drafted map', () => {
 		}
 		const [row] = await store.listMaps([owner], at(26).getTime());
 		assert.deepEqual(row.due.map((room) => room.id), ['membranes']);
+	});
+
+	it('the help line follows the latest answer by time, when an older chat is opened again', async () => {
+		const map = drawMap({ goal: 'Explain osmosis',
+			rooms: [{ id: 'membranes', title: 'Membranes', canDo: 'Say what a membrane lets through' }, { id: 'salt', title: 'Salt', canDo: 'Say which side is saltier' },
+				{ id: 'direction', title: 'Direction', canDo: 'Say which way water moves' }, { id: 'swelling', title: 'Swelling', canDo: 'Explain why a cell swells', goal: true }],
+			doors: [{ from: 'membranes', to: 'direction' }, { from: 'salt', to: 'direction' }, { from: 'direction', to: 'swelling' }] }).value;
+		const store = createSqliteSkillMapStore(':memory:');
+		await store.saveMap(home, map, at(0));
+		const [first, second] = [`${owner}:first`, `${owner}:second`];
+		const record = (chat, turn, hours, roomId, aided) => store.recordCheck(chat, { roomId, kind: 'explain', unprompted: !aided, aided, seenHelp: aided,
+			result: 'correct', response: 'free', submissionId: `s${turn}`, callId: `c${turn}`, turn, at: at(hours).toISOString() });
+		const helped = async () => mapView(map, await store.mapChecks(home, [owner])).rooms.find((room) => room.id === 'membranes').helped;
+		await openVisit(store, first, home, 'membranes', at(0));
+		await record(first, 1, 1, 'membranes', true);
+		assert.equal(await helped(), true);
+		await openVisit(store, second, home, 'membranes', at(26));
+		await record(second, 1, 26, 'salt', false);
+		await record(second, 2, 27, 'membranes', false);
+		assert.equal(await helped(), false, 'a pass on their own');
+		await record(first, 2, 28, 'membranes', true);
+		assert.equal(await helped(), true, 'help after the pass, in the older chat');
+		await record(first, 3, 60, 'salt', false);
+		await record(first, 9, 61, 'membranes', false);
+		assert.equal(await helped(), false, 'a pass after that help');
 	});
 
 	it('a drafted room\'s due step is today\'s', async () => {

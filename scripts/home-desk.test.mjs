@@ -67,6 +67,16 @@ test('nothing due: the latest map with a room open leads, with one key into that
 	assert.match(fresh.querySelector('.home-desk-action').textContent, /Start the room/, 'a map not begun yet starts its room');
 });
 
+// Failure case: a learner opened a room, left before answering, and Home offered to start it again.
+test('a room opened but not answered says Continue; a map never opened still says Start the room', () => {
+	const start = { id: 'a', title: 'Call stack', canDo: 'Trace the calls a recursion makes' };
+	const key = (next) => render([map('Recursion', { start, next })]).querySelector('.home-desk-action button').textContent;
+	assert.match(key({ ...start, here: true }), /Continue/, 'a library room the learner is in');
+	assert.match(key({ id: 'b', title: 'Base case', canDo: 'Name the stop', here: true }), /Continue/, 'also when it is not the first room');
+	assert.match(key({ ...start, id: 'page-1' }), /Continue/, 'a page room is drawn when its question is asked');
+	assert.match(key(start), /Start the room/);
+});
+
 test('nothing due and no room open: the card says when the next check opens, or that the map is cleared', () => {
 	const waiting = render([map('Waiting', { nextCheckAt: '2026-12-14T12:00:00.000Z' })]);
 	assert.equal(waiting.querySelector('h1').textContent, 'Nothing to check right now');
@@ -105,6 +115,21 @@ test('the not-due card shows the room\'s written question when the listing has o
 	assert.deepEqual(texts(document, '.home-desk-question'), [question]);
 	assert.equal(document.querySelector('h1').textContent, 'Practice before your check');
 	assert.match(document.querySelector('.home-desk-action').textContent, /Practice now/);
+});
+
+// Failure case: a learner passed a later check in a page room, and Home said only when the next one opens.
+test('the not-due card says what a pass earned before the check time, only for the map that leads', () => {
+	const checkAt = new Date(2026, 11, 14, 20).toISOString();
+	const page = (fields) => map('Osmosis', { rooms: 1, nextCheckAt: checkAt,
+		next: { id: 'page-1', title: 'Explain why a cell swells', canDo: 'Explain why a cell swells', here: true, checkAt, ...fields } });
+	for (const earned of ['Right on your own. 2 more checks like this clear this room.', 'Right on your own. 1 more check like this clears this room.']) {
+		assert.deepEqual(texts(render([page({ earned })]), '.home-desk-check'), [`${earned} Check from memory tomorrow at 8\u00a0PM.`]);
+		const due1 = map('Recursion', { due: [due('Base case', '2026-12-08T12:00:00.000Z')] });
+		assert.ok(!render([page({ earned }), due1]).body.textContent.includes('Right on your own'), 'a check that is due leads');
+		const newer = map('Recursion', { lastActiveAt: '2026-12-12T00:00:00.000Z', next: { id: 'a', title: 'Call stack', canDo: 'Trace the calls' } });
+		assert.ok(!render([page({ earned }), newer]).body.textContent.includes('Right on your own'), 'a newer map leads');
+	}
+	assert.deepEqual(texts(render([page({})]), '.home-desk-check'), ['Check from memory tomorrow at 8\u00a0PM.']);
 });
 
 // Dogfood, 2026-12-24: Home warned under its own main key that practice could spoil a check a day away. Practice is help

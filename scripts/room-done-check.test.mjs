@@ -9,7 +9,7 @@ import { ActiveTurn, PageRoom, RoomCheck } from '../src/ui/turn-view.tsx';
 // Onboarding, 2026-12-18: a room ended on "That was the last written question" and the map key, and nothing said when
 // the learner should come back. Under the ending, one line names the room's own check time; a guest is told the map
 // lives only in this browser session until they sign in.
-const item = { role: 'Assistant', text: 'Yes, that holds.\n\nThat was the last written question.', submissionId: 's1' };
+const item = { role: 'Assistant', text: 'Yes, that holds.\n\nThat was the last written question for now.', submissionId: 's1' };
 function render(check, roomDone = true, ...room) {
 	room = room.length ? room[0] : 'Recursive step';
 	const turn = createElement(ActiveTurn, { item, roomDone, room, onQuestionnaireSubmit() {} });
@@ -73,6 +73,27 @@ test('in a page room the map key comes before the guest line, and only there', (
 	assert.deepEqual(order(true), ['turn-room-check', 'turn-map-link', 'turn-room-guest']);
 	assert.deepEqual(order(true, true), ['turn-practice', 'turn-room-check', 'turn-map-link', 'turn-room-guest']);
 	assert.deepEqual(order(false), ['turn-room-check', 'turn-room-guest', 'turn-map-link']);
+});
+
+// Failure case: a learner passed a later check in their page's room, and the ending said only when the next one opens.
+test('the ending says what a pass earned above the check time, never in practice or before the grade', async () => {
+	const words = 'Right on your own. 2 more checks like this clear this room.';
+	const check = { title: 'Recursive step', at, guest: false, earned: words, lastTried: '2026-12-24T12:00:00.000Z' };
+	const ending = render(check, true);
+	assert.equal(ending.querySelector('.turn-room-earned')?.textContent, words);
+	assert.ok(ending.querySelector('.turn-room-earned + .turn-room-check + .turn-map-link'));
+	// Under a later reply the line would read as a verdict on what the learner just sent, which nothing grades.
+	const later = render(check, 'earlier');
+	assert.equal(later.querySelector('.turn-room-earned'), null, 'a later reply');
+	assert.ok(later.querySelector('.turn-room-check + .turn-map-link'), 'the time and the map key stay');
+	assert.equal(render({ ...check, earned: undefined }).querySelector('.turn-room-earned'), null);
+	assert.equal(render(check, true, 'Base case').querySelector('.turn-room-earned'), null, 'another room');
+	const once = (props) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
+		createElement(ActiveTurn, { item, roomDone: true, room: 'Recursive step', onQuestionnaireSubmit() {}, ...props })))).window.document;
+	const practice = once({ practice: true });
+	assert.ok(practice.querySelector('.turn-room-check'));
+	assert.equal(practice.querySelector('.turn-room-earned'), null, 'practice earns nothing');
+	assert.equal(once({ dealt: true }).querySelector('.turn-room-earned'), null, 'a live ending waits for its grade');
 });
 
 test('own never overrides a named room', () => {

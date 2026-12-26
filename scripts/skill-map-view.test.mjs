@@ -577,16 +577,44 @@ test('a room whose only help was its reading says "after the reading" in its cou
 	assert.deepEqual(mapNews(before, lesson), { roomId: 'call-stack', text: 'Last answer: with help' });
 });
 
-/** The view of a page room after these answers, a day apart, the first given with help as day one always is. */
+/** The view of a page room after these answers, each in its own chat and a day apart, the first given with help as day one always is. */
 function pageAfter(...answers) {
 	const checks = answers.map((fields, turn) => {
 		const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free', ...fields },
-			{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(Date.UTC(2026, 10, 30 + turn, 15)).toISOString() });
+			{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn: turn * 10, at: new Date(Date.UTC(2026, 10, 30 + turn, 15)).toISOString() });
 		assert.equal(made.ok, true, JSON.stringify(made.problems));
 		return made.value;
 	});
 	return mapView(pageMap(), checks, 'page-1');
 }
+
+/** A page room's answer on the learner's own, at a later check. */
+const own = { aided: false, unprompted: true };
+
+// Failure case: the first answer in a page room always has help, so "You had help here" stood after every pass, and on a
+// cleared room too. It goes once the learner answers on their own, and only help given after that brings it back.
+test('help stops standing once the learner answers on their own, and later help brings it back', () => {
+	const stands = (...answers) => pageAfter(...answers).rooms[0].helped;
+	assert.equal(stands({}), true, 'day one');
+	assert.equal(stands({}, own), false);
+	const cleared = pageAfter({}, own, own, own).rooms[0];
+	assert.deepEqual([cleared.state, cleared.helped], ['cleared', false]);
+	assert.equal(stands({}, { ...own, result: 'partial' }), true, 'partly right is not a pass');
+	assert.equal(stands({}, { ...own, result: 'wrong' }), true, 'nor is a miss');
+	assert.equal(stands({}, own, {}), true, 'a later answer with help');
+	assert.equal(stands({}, own, { result: 'wrong', dontKnow: true }), true, 'a later check given up to be told');
+	assert.equal(stands({}, own, { ...own, result: 'wrong' }), false, 'a later miss had no help');
+
+	const library = [{ roomId: 'base-case', aided: true }, ...Array(3).fill({ roomId: 'call-stack' }), { roomId: 'base-case' }];
+	const after = room(mapView(map, checksFor(library)), 'base-case');
+	assert.deepEqual([after.helped, evidenceSentence(after.marks)], [false, '2 answers: 1 on your own, 1 with help.'], 'the count keeps the help');
+	// Help on this room stored with an answer in another room.
+	const elsewhere = checksFor([...library, { roomId: 'call-stack' }]);
+	assert.equal(room(mapView(map, elsewhere), 'base-case').helped, false);
+	assert.equal(room(mapView(map, elsewhere.with(5, { ...elsewhere[5], helpRoomId: 'base-case' })), 'base-case').helped, true);
+	const read = room(mapView(map, checksFor(library).map((check) => check.aided ? { ...check, helpFrom: 'reading' } : check)), 'base-case');
+	assert.deepEqual([read.helped, evidenceSentence(read.marks, read.helpWasReading)], [false, '2 answers: 1 on your own, 1 after the reading.']);
+});
 
 // Failure case: a learner who answered right, or asked for the answer, on day one read only "with help", with no word of
 // what happens next.
@@ -609,6 +637,35 @@ test('only a page room is marked as one, and its view never holds the page line'
 		assert.ok(!('fromPage' in each) && !('gaveUp' in each), each.id);
 	}
 	assert.ok(!JSON.stringify(pageAfter({ result: 'wrong', dontKnow: true })).includes(pageLine));
+});
+
+const left2 = 'Right on your own. 2 more checks like this clear this room.';
+const left1 = 'Right on your own. 1 more check like this clears this room.';
+const told = { result: 'wrong', dontKnow: true };
+
+// Failure case: a learner passed a later check, and neither the ending nor Home said so, or said how much is left.
+test('Home gets what a pass in a page room earned, only while the latest answer is the learner\'s own', () => {
+	const next = (view, now = Date.parse(view.rooms[0].nextCheckAt) - 1) => listingOf(view, now).next;
+	assert.equal(next(pageAfter({}, own)).earned, left2);
+	assert.equal(next(pageAfter({}, own, own)).earned, left1);
+	for (const answers of [[{}], [{}, own, { ...own, result: 'wrong' }], [{}, own, { ...own, result: 'partial' }], [{}, own, {}], [{}, own, told]]) {
+		assert.equal('earned' in next(pageAfter(...answers)), false, JSON.stringify(answers));
+	}
+	assert.equal('earned' in next(pageAfter({}, { ...own, unprompted: false })), false, 'no sure number, no line');
+	const passed = pageAfter({}, own);
+	assert.equal('earned' in next(passed, Date.parse(passed.rooms[0].nextCheckAt)), false, 'the check is due');
+	assert.equal('earned' in listingOf(pageAfter(), 0).next, false, 'a fresh map');
+	assert.equal('earned' in listingOf(mapView(map, checksFor([{ roomId: 'base-case' }])), Date.UTC(2026, 10, 30, 13)).next, false, 'a library room');
+});
+
+test('a give-up after a pass brings the help line back, with no earned line, and the next check a day on', async () => {
+	const { endingCheck } = await import('../src/learning/skill-map-view.ts');
+	const view = { ...pageAfter({}, own, told), id: 'learner:chat', lastAnswer: { roomId: 'page-1', submissionId: 's2' } };
+	const [only] = view.rooms;
+	assert.equal(only.helped, true);
+	assert.equal(endingCheck(view, 'learner:chat', true).earned, undefined);
+	assert.equal(Date.parse(only.nextCheckAt) - Date.parse(only.lastTried), 24 * 3_600_000);
+	assert.equal(toClearLine(only.toClear), 'Up to 2 more right answers on your own clear it.');
 });
 
 test('a map with no answers yet names its first open room to start in, and stops once the learner answers', () => {
@@ -829,6 +886,24 @@ test('endingCheck marks the chat\'s own one-room map', async () => {
 	assert.equal(loneRoom(view), only);
 	assert.equal(loneRoom(larger), undefined);
 	assert.equal(drawMap({ goal: map.goal, rooms: map.rooms.slice(2), doors: [] }).ok, false, 'a drafted map never has fewer than four rooms');
+});
+
+test('endingCheck says what a pass earned only for this chat\'s own graded answer, while it is the room\'s latest', async () => {
+	const { endingCheck } = await import('../src/learning/skill-map-view.ts');
+	const lastAnswer = { roomId: 'page-1', submissionId: 's1' };
+	const earned = (view, graded = true) => endingCheck({ ...view, id: 'learner:chat' }, 'learner:chat', graded).earned;
+	const passed = pageAfter({}, own);
+	assert.equal(earned({ ...passed, lastAnswer }), left2);
+	assert.equal(earned({ ...pageAfter({}, own, own), lastAnswer }), left1);
+	assert.equal(earned({ ...pageAfter({}, own, own, own), lastAnswer }), 'Right on your own. This room is cleared.');
+	assert.equal(earned({ ...passed, lastAnswer }, false), undefined, 'not before the grade');
+	assert.equal(earned(passed), undefined, 'the latest answer came from another chat');
+	assert.equal(earned({ ...pageAfter({}), lastAnswer }), undefined, 'day one had help');
+	const library = mapView(map, checksFor([{ roomId: 'base-case' }]));
+	assert.equal(earned({ ...library, lastAnswer: { roomId: 'base-case', submissionId: 's0' } }), undefined, 'a library room');
+	// Help on the room stored after the pass: the help line stands, so nothing else may.
+	const helpedSince = { ...passed, rooms: [{ ...passed.rooms[0], helped: true }], lastAnswer };
+	assert.equal(earned(helpedSince), undefined);
 });
 
 test('a one-room map is titled by its room', () => {
