@@ -36,6 +36,11 @@ export class OpeningChangedError extends Error {
 	constructor() { super('This room\'s question changed while this page was open. Read the question now on your screen, then send your answer again.'); }
 }
 
+/** Another message reached the conversation after the screen that sent this one was read. */
+export class ConversationMovedError extends Error {
+	constructor() { super('This moved on in another tab, so nothing was sent.'); this.name = 'ConversationMovedError'; }
+}
+
 export class DurableBusyError extends Error {
 	constructor() { super('This conversation is busy.'); this.name = 'DurableBusyError'; }
 }
@@ -224,7 +229,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 		} catch (error) { await owner.stop(); active.delete(id); throw error; }
 	}
 	return {
-		async submit(id, text, selection, help, answer, shown, shownReading, page, goalLine) {
+		async submit(id, text, selection, help, answer, shown, shownReading, page, goalLine, after) {
 			const owner = await claim(id);
 			if (!owner) throw new DurableBusyError();
 			try {
@@ -235,6 +240,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 					run(id, owner, Number(pending.id) as SubmissionId);
 					throw new DurableBusyError();
 				}
+				if (after !== undefined && after !== (state.submissions.at(-1)?.id ?? '')) throw new ConversationMovedError();
 				// The same typed words right after a completed, visible reply usually mean the
 				// browser lost the first send's receipt (#257). Count it to learn whether that
 				// happens. Steering buttons repeat by design, and the browser retries a reply it

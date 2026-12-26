@@ -19,11 +19,10 @@ export const openCard = (userId: string) => cards(userId, 'POST');
 
 const chatOf = (card: OneCard) => createStreamClient({ url: `${appConfig.chatAgentPath}/${encodeURIComponent(card.id)}` });
 
-/** Sends the learner's words, or a press, to the card's conversation. The first message names the question it answers, so the
- * server refuses words written to another one. */
+/** Sends the learner's words, or a press, to the card's conversation. It names the last message this page read, and first the
+ * question too, so the server refuses words written for a card that has moved on. */
 export async function sendToCard(card: OneCard, body: string): Promise<void> {
-	const first = card.turns.length === 0 && card.unsent === undefined;
-	await chatOf(card).send({ message: { kind: 'user', body, ...(first ? { shown: card.question } : {}), ...tutorField() } });
+	await chatOf(card).send({ message: { kind: 'user', body, after: card.last, ...(card.last === '' ? { shown: card.question } : {}), ...tutorField() } });
 }
 
 const replyWaitMs = 90_000;
@@ -38,6 +37,9 @@ export async function replySettled(card: OneCard): Promise<boolean> {
 		return error instanceof ChatTurnError;
 	}
 }
+
+/** This page's learner is not the one signed in now, or no one is. */
+export const notTheirs = (error: unknown): boolean => error instanceof ChatApiError && (error.status === 401 || error.status === 403);
 
 /** Whether the server refused because a guest has used their turns. */
 export function needsSignIn(error: unknown): boolean {

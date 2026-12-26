@@ -1,4 +1,4 @@
-import { questionnaireFromReplyData, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
+import { formatQuestionnaireAnswers, questionnaireFromReplyData, type QuestionnaireDefinition } from '../questionnaire.ts';
 import { answerCards, answerRooms, withoutEnding } from './answer-card.ts';
 import { openFixedQuestion, showsConsentCard, writtenEnding, type StepState } from './step.ts';
 
@@ -13,20 +13,30 @@ export type CardTurn = { kind: 'answer' | 'help' | 'again'; words?: string; with
  * `open`: it waits for the learner. `replying`: a reply is on its way (`pending`). `choosing`: the reply is kept back until
  * the learner picks See it or Try once more (`choice`). `finished`: the question is answered or explained. */
 export type OneCard = { id: string; at: string; question: string; state: 'open' | 'replying' | 'choosing' | 'finished'; turns: CardTurn[];
+	/** The id of the last message in the conversation, '' for none: a send names it, so the server can refuse a stale one. */
+	last: string;
 	pending?: string; choice?: QuestionnaireDefinition;
 	/** The words of a last try whose reply failed or was stopped, for the writing field. */
-	unsent?: string };
+	unsent?: string;
+	/** The last reply failed or was stopped. */
+	failed?: true };
+
+/** Whether these words are a press of a key on the card that kept the reply back, and not something the learner typed. */
+const pressed = (choice: QuestionnaireDefinition | undefined, said: string): boolean => choice !== undefined
+	&& choice.items[0]!.choices.some(({ value }) => said === formatQuestionnaireAnswers(choice, [{ name: choice.items[0]!.name, values: [value] }]));
 
 /** The card of one practice conversation. Only turns on its own question are on it: Socratink shows the room's next written
  * question under a finished reply, and that one belongs to another card. */
 export function oneCard(id: string, at: string, question: string, state: StepState, roomId: string): OneCard {
 	const answers = answerCards(state, answerRooms(state, roomId), true);
-	const card: OneCard = { id, at, question, state: 'open', turns: [] };
+	const card: OneCard = { id, at, question, state: 'open', turns: [], last: state.submissions.at(-1)?.id ?? '' };
+	let offered: QuestionnaireDefinition | undefined;
 	for (const [index, { id: turn, outcome, step, text, tryOnceMore }] of state.submissions.entries()) {
 		const said = state.messages.find((each) => each.role === 'user' && each.submissionId === turn)?.text ?? text ?? '';
-		const words = said.startsWith(questionnaireAnswerPrefix) ? undefined : said;
+		const words = pressed(offered, said) ? undefined : said;
 		const last = index === state.submissions.length - 1;
 		if (outcome === 'failed' || outcome === 'aborted') {
+			if (last) card.failed = true;
 			if (last && words !== undefined) card.unsent = words;
 			continue;
 		}
@@ -35,6 +45,7 @@ export function oneCard(id: string, at: string, question: string, state: StepSta
 		if (!outcome) return { ...card, state: 'replying', pending: turn, turns: [...card.turns, turnSaid] };
 		const reply = state.messages.findLast((each) => each.role === 'assistant' && each.submissionId === turn);
 		const choice = showsConsentCard(reply) ? questionnaireFromReplyData(reply?.data) : undefined;
+		offered = choice;
 		const read = choice || !reply ? '' : withoutEnding(reply.text, writtenEnding(step));
 		card.turns.push({ ...turnSaid, ...(read ? { reply: read } : {}) });
 		if (choice && last) return { ...card, state: 'choosing', choice };

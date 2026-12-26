@@ -434,6 +434,8 @@ test('GET /api/maps lists only the session learner\'s maps and their guest alias
 	const list = (target, learner) => target.request(appConfig.mapsPath, { headers: learner ? { cookie: learner.cookie } : {} });
 	try {
 		const [learner, earlier, stranger] = [await guest(), await guest(), await guest()];
+		// The one-card trial's own map (one-card-route.ts), even one that is not archived: a visit from here could earn a check.
+		await store.saveMap(`${learner.userId}:one-card`, map, new Date(Date.UTC(2026, 11, 4)));
 		await store.saveMap(`${learner.userId}:mine`, map, new Date(Date.UTC(2026, 11, 1)));
 		await store.saveMap(`${earlier.userId}:before`, map, new Date(Date.UTC(2026, 11, 2)));
 		await store.saveMap(`${stranger.userId}:theirs`, map, new Date(Date.UTC(2026, 11, 3)));

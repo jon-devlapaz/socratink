@@ -1,27 +1,34 @@
+import type { OneCard } from '../../learning/one-card.ts';
 import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './browser-storage.ts';
 
 /** The half-written answer on one card of the one-card trial (card.html), kept in this browser until it is sent. It is keyed
  * by the card, whose id names its learner, and it holds the exact question it was written for, so words never come back on
- * another card, under another question or for another learner. */
-const key = (cardId: string) => `socratink-card-draft:${cardId}`;
+ * another card, under another question or for another learner. All tabs of this browser share the one draft. */
+type Written = Pick<OneCard, 'id' | 'question' | 'turns'>;
+const key = (card: Written) => `socratink-card-draft:${card.id}`;
 
-export function readCardDraft(cardId: string, question: string): string {
+/** The draft, or '' when there is none or the card already holds these words from a send after they were written: the receipt
+ * was lost, as when the page closed first. */
+export function readCardDraft(card: Written): string {
 	try {
-		const kept = JSON.parse(readBrowserStorage(key(cardId)).value ?? 'null') as { question?: unknown; words?: unknown } | null;
-		return kept?.question === question && typeof kept.words === 'string' ? kept.words : '';
-	} catch {
-		return '';
-	}
+		const kept = JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as { question?: unknown; words?: unknown; turns?: unknown } | null;
+		if (kept?.question !== card.question || typeof kept.words !== 'string' || typeof kept.turns !== 'number') return '';
+		if (!card.turns.slice(kept.turns).some((turn) => turn.words === kept.words)) return kept.words;
+		removeBrowserStorage(key(card));
+	} catch {}
+	return '';
 }
 
-/** False when the browser would not keep it, so the page never says it did. */
-export function writeCardDraft(cardId: string, question: string, words: string): boolean {
-	if (words) return writeBrowserStorage(key(cardId), JSON.stringify({ question, words }));
-	removeBrowserStorage(key(cardId));
+/** False when the browser would not keep it, so the page never says it did. No words is no draft. */
+export function writeCardDraft(card: Written, words: string): boolean {
+	if (words) return writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length }));
+	removeBrowserStorage(key(card));
 	return true;
 }
 
-/** Drops the draft once the server has `sent`. Words written since, as in another tab, stay. */
-export function sentCardDraft(cardId: string, question: string, sent: string): void {
-	if (readCardDraft(cardId, question).trim() === sent.trim()) writeCardDraft(cardId, question, '');
+/** Calls back with the draft when another tab changes it. */
+export function watchCardDraft(card: Written, onChange: (words: string) => void): () => void {
+	const listener = (event: StorageEvent) => { if (event.key === key(card)) onChange(readCardDraft(card)); };
+	window.addEventListener('storage', listener);
+	return () => window.removeEventListener('storage', listener);
 }

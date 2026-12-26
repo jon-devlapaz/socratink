@@ -1,5 +1,4 @@
 import type { Context, Hono } from 'hono';
-import { userIdFromConversationId } from '../config/session.ts';
 import { curatedById } from '../learning/curated-maps.ts';
 import { oneCard, type OneCard } from '../learning/one-card.ts';
 import type { Engine } from './durable/contract.ts';
@@ -14,6 +13,8 @@ import type { SkillMapStore } from './skill-map-store.ts';
 const topic = 'recursion';
 const roomId = 'base-case';
 const homeOf = (person: string) => `${person}:one-card`;
+/** A trial map: Your maps never lists it, and no ordinary visit starts on it (skill-map-route.ts). */
+export const isCardHome = (mapConversationId: string): boolean => mapConversationId.endsWith(':one-card');
 
 type Options = { store: SkillMapStore; engine: Pick<Engine, 'snapshot'>;
 	/** The session's learner, then the guest ids they took over at sign-in. */
@@ -23,10 +24,12 @@ export function mountOneCardRoute(app: Hono, { store, engine, sessionPeople, now
 	/** Every card of this learner, oldest first, from before sign-in too. */
 	async function cardsOf(people: readonly string[]): Promise<OneCard[]> {
 		const links = (await Promise.all(people.map((person) => store.mapLinks(homeOf(person), people)))).flat()
-			.filter((link) => people.includes(userIdFromConversationId(link.conversationId) ?? ''))
+			// Only the practice conversations this route made: any other visit to the map could earn a check, and is no card.
+			.filter((link) => link.mode === 'practice' && people.some((person) => link.conversationId.startsWith(`${homeOf(person)}-`)))
 			.sort((a, b) => a.at.localeCompare(b.at));
 		const cards = await Promise.all(links.map(async ({ conversationId, at }) => {
-			const [opening, snapshot] = await Promise.all([conversationOpening(store, conversationId, { snapshot: engine.snapshot, now }), engine.snapshot(conversationId)]);
+			const snapshot = await engine.snapshot(conversationId);
+			const opening = await conversationOpening(store, conversationId, { snapshot: async () => snapshot, now });
 			return opening?.question ? oneCard(conversationId, at, opening.question, snapshot, roomId) : undefined;
 		}));
 		return cards.filter((card) => card !== undefined);

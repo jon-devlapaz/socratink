@@ -6,8 +6,8 @@ import type { CardTurn, OneCard } from '../learning/one-card.ts';
 import { formatQuestionnaireAnswers } from '../questionnaire.ts';
 import wordmark from './brand-wordmark.png';
 import { Markdown } from './chat-markdown.tsx';
-import { readCardDraft, sentCardDraft, writeCardDraft } from './client/card-draft.ts';
-import { needsSignIn, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
+import { readCardDraft, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
+import { needsSignIn, notTheirs, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
 import { requireElement } from './dom.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
 import { readOrCreateSession } from './session.ts';
@@ -21,7 +21,7 @@ const dontKnow = 'I don’t know yet';
 const roomName = 'Base case';
 const offline = 'Socratink can’t be reached. Check your connection and try again.';
 const cardName = (cards: readonly OneCard[], card: OneCard) => `Card ${String(cards.indexOf(card) + 1).padStart(2, '0')}`;
-const dayOf = (at: string) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const dayOf = (at: string) => `Started ${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
 const helped = (card: OneCard) => card.turns.some((turn) => turn.withHelp);
 
 /** What is happening, in words, and the one key that helps. `retry` reads the cards again. */
@@ -63,10 +63,22 @@ function CardPage() {
 	/** The stored cards, read again. Undefined when they cannot be read. */
 	const refresh = useCallback(async (): Promise<OneCard[] | undefined> => {
 		if (!userId) return undefined;
-		const stored = await readCards(userId).catch(() => undefined);
-		if (stored) setCards(stored);
-		return stored;
-	}, [userId]);
+		try {
+			const stored = await readCards(userId);
+			setCards(stored);
+			return stored;
+		} catch (error) {
+			// Someone else signed in, or this learner signed out, since the page was read: nothing of theirs stays on the screen.
+			if (notTheirs(error)) {
+				setCards(undefined);
+				setUserId(undefined);
+				setDeskId(undefined);
+				setKept(undefined);
+				void start();
+			}
+			return undefined;
+		}
+	}, [userId, start]);
 
 	const unfinished = cards?.find((card) => card.state !== 'finished');
 	const replying = cards?.find((card) => card.state === 'replying');
@@ -82,15 +94,16 @@ function CardPage() {
 		const now = stored?.find((each) => each.id === card.id);
 		if (!stored) setNotice({ text: 'The reply can’t be read right now. Your answer is with Socratink. Check your connection.', retry: true });
 		else if (now?.state === 'replying') setNotice({ text: settled ? 'The reply is still on its way.' : 'The reply is taking longer than usual. You can wait here or come back later.', retry: true });
-		else if (now?.unsent !== undefined) setNotice({ text: 'The reply could not finish. Your words are still here. Send them again.' });
+		else if (now?.failed) setNotice({ text: now.unsent === undefined ? 'The reply could not finish. Write your answer again, or say you don’t know yet.' : 'The reply could not finish. Your words are still here. Send them again.' });
 	}, [refresh]);
-	useEffect(() => { if (replying && !notice) void follow(replying); }, [replying, notice, follow]);
+	useEffect(() => { if (replying && !notice?.retry) void follow(replying); }, [replying, notice, follow]);
 
 	// Back from another app or tab: the card may have moved on.
 	useEffect(() => {
 		const seen = () => { if (document.visibilityState === 'visible' && !sending && !following.current) void refresh(); };
 		document.addEventListener('visibilitychange', seen);
-		return () => document.removeEventListener('visibilitychange', seen);
+		addEventListener('focus', seen);
+		return () => { document.removeEventListener('visibilitychange', seen); removeEventListener('focus', seen); };
 	}, [refresh, sending]);
 
 	async function send(card: OneCard, body: string, words?: string) {
@@ -99,22 +112,21 @@ function CardPage() {
 		setSending({ cardId: card.id, ...(words === undefined ? {} : { words }) });
 		setDeskId(card.id);
 		try {
-			// Answered in another tab since: these words would go to a question that is not on this card.
-			const now = (await refresh())?.find((each) => each.id === card.id);
-			if (!now) return setNotice({ text: words === undefined ? offline : `${offline} Your words are still here.` });
-			if (now.state !== card.state || now.turns.length !== card.turns.length) {
-				return setNotice({ text: 'This card moved on in another tab, so nothing was sent.' });
-			}
 			await sendToCard(card, body);
-			if (words !== undefined) sentCardDraft(card.id, card.question, words);
 			if (!await refresh()) setNotice({ text: 'Your answer is sent. The reply can’t be read right now. Check your connection.', retry: true });
 		} catch (error) {
-			if (error instanceof ChatApiError) return setNotice(noticeFor(error, error.message));
-			// The connection broke on the way: only the stored card says whether the words arrived.
+			const refused = error instanceof ChatApiError;
+			if (refused && error.status !== 409) {
+				setNotice(noticeFor(error, error.message));
+				if (notTheirs(error) && !needsSignIn(error)) void refresh();
+				return;
+			}
+			// Refused as stale, or the connection broke on the way: only the stored card says whether these words arrived.
 			const now = (await refresh())?.find((each) => each.id === card.id);
-			if (!now) setNotice({ text: 'Socratink can’t tell if that arrived. Check your connection, then look again before you send it twice.', retry: true });
-			else if (now.turns.length === card.turns.length) setNotice({ text: 'That did not go through. Your words are still here. Try again.' });
-			else if (words !== undefined) sentCardDraft(card.id, card.question, words);
+			const arrived = now && now.last !== card.last && (words === undefined || now.unsent === words
+				|| now.turns.slice(card.turns.length).some((turn) => turn.words === words));
+			if (!now) setNotice({ text: 'Socratink can’t be reached, so it’s not clear if that arrived. Your words are still here.', retry: true });
+			else if (!arrived) setNotice({ text: refused || now.last !== card.last ? 'This card moved on in another tab, so nothing was sent.' : 'That did not go through. Your words are still here. Try again.' });
 		} finally {
 			setSending(undefined);
 		}
@@ -187,8 +199,11 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	const heading = useRef<HTMLHeadingElement>(null);
 	const latest = useRef<HTMLDivElement>(null);
 	const field = useRef<HTMLTextAreaElement>(null);
-	const [words, setWords] = useState(() => readCardDraft(card.id, card.question) || card.unsent || '');
-	const [draft, setDraft] = useState<'kept' | 'not-kept' | undefined>(() => readCardDraft(card.id, card.question) ? 'kept' : undefined);
+	/** The draft as this browser last kept it. */
+	const stored = useRef<string>(undefined);
+	stored.current ??= readCardDraft(card);
+	const [words, setWords] = useState(() => stored.current || card.unsent || '');
+	const [draft, setDraft] = useState<'kept' | 'not-kept' | undefined>(() => stored.current ? 'kept' : undefined);
 	const waiting = sending !== undefined || card.state === 'replying';
 	const writing = card.state === 'open' && !waiting && !settled;
 	const shown = useRef(card.turns.length);
@@ -200,11 +215,25 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	useEffect(() => {
 		if (card.unsent !== undefined) setWords((now) => now || card.unsent!);
 	}, [card.unsent]);
-	// The words the server has now are on the card, so the field empties for the next try.
+	// Words the server has now are on the card, so the field empties for the next try. Words it does not have stay.
 	useEffect(() => {
-		if (card.turns.length > shown.current) { setWords(''); setDraft(undefined); }
+		const since = card.turns.slice(shown.current);
 		shown.current = card.turns.length;
-	}, [card.turns.length]);
+		if (!since.length) return;
+		stored.current = readCardDraft(card);
+		if (!since.some((turn) => turn.words === words)) return;
+		setWords(stored.current);
+		setDraft(stored.current ? 'kept' : undefined);
+	}, [card, words]);
+	// One draft for this card in this browser: what another tab writes on it shows here too, so neither writes over the other unseen.
+	// Words on their way stay as they are: if they are refused, they go back in the draft.
+	const onWay = useRef<number>(undefined);
+	useEffect(() => watchCardDraft(card, (kept) => {
+		if (onWay.current !== undefined) return;
+		stored.current = kept;
+		setWords(kept);
+		setDraft(kept ? 'kept' : undefined);
+	}), [card]);
 	// The field grows with the answer, a ruled line at a time.
 	useLayoutEffect(() => {
 		const area = field.current;
@@ -220,15 +249,25 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	}, [replied]);
 
 	function write(next: string) {
-		setWords(next);
-		setDraft(!next ? undefined : writeCardDraft(card.id, card.question, next) ? 'kept' : 'not-kept');
+		// Another tab changed the draft and this one has not heard yet, as after sleep: keep both.
+		const other = readCardDraft(card);
+		const all = other && other !== stored.current ? `${next}\n\n${other}` : next;
+		const kept = writeCardDraft(card, all);
+		if (kept) stored.current = all;
+		setWords(all);
+		setDraft(!all ? undefined : kept ? 'kept' : 'not-kept');
 	}
+	useEffect(() => {
+		const from = onWay.current;
+		onWay.current = sending ? from ?? card.turns.length : undefined;
+		if (from !== undefined && !sending && words && !card.turns.slice(from).some((turn) => turn.words === words)) write(words);
+	});
 	const tooLong = learnerMessageLengthError(words);
 	const ready = writing && words.trim() !== '' && !tooLong;
 	const submit = () => { if (ready) onSend?.(words, words); };
 	const choice = card.state === 'choosing' && !waiting ? card.choice : undefined;
 	const press = (value: string) => choice && onSend?.(formatQuestionnaireAnswers(choice, [{ name: choice.items[0]!.name, values: [value] }]));
-	const lost = card.state === 'finished' ? readCardDraft(card.id, card.question) : '';
+	const lost = card.state === 'finished' && !waiting ? words : '';
 	const turns: CardTurn[] = sending?.words !== undefined && card.state !== 'replying' ? [...card.turns, { kind: sending.words === dontKnow ? 'help' : 'answer', words: sending.words }] : card.turns;
 	const status = sending && card.state !== 'replying' ? 'Sending' : card.state === 'replying' ? 'Reading your words' : '';
 
@@ -294,7 +333,7 @@ function Stack({ cards, kept, notice, opening, unfinished, onAnother }: { cards:
 					<a href={card.state === 'finished' ? `#card-${index + 1}` : '#'}>
 						<span className="one-card-meta"><span>{cardName(cards, card)}</span><span>{own && helped(card) && <span className="one-card-withhelp">With help · </span>}{card.state === 'finished' ? dayOf(card.at) : 'Not finished'}</span></span>
 						<span className="one-card-preview">{card.question}</span>
-						<span className="one-card-own">{own ?? (card.state === 'finished' ? 'You didn’t know yet, and Socratink explained it.' : 'No answer yet.')}</span>
+						<span className="one-card-own">{own ?? (card.state === 'finished' ? 'Socratink explained this one.' : 'No answer yet.')}</span>
 					</a>
 				</li>;
 			})}

@@ -4,8 +4,9 @@ import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { formatQuestionnaireAnswers } from '../src/questionnaire.ts';
-import { openEngine } from '../src/server/durable/engine.ts';
+import { ConversationMovedError, openEngine } from '../src/server/durable/engine.ts';
 import { mountOneCardRoute } from '../src/server/one-card-route.ts';
+import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { engineFixture } from './page-room-fixture.mjs';
@@ -24,9 +25,10 @@ function sitting(script, run) {
 		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true });
 		const app = new Hono();
 		mountOneCardRoute(app, { store, engine, sessionPeople: async (c) => (c.req.header('people') ?? learner).split(',') });
+		mountSkillMapRoute(app, store);
 		const ask = async (method, people = learner) => (await (await app.request(`/${encodeURIComponent(`${people.split(',')[0]}:one-card`)}/one-card`, { method, headers: { people } })).json()).cards;
 		const send = async (card, text) => { await engine.submit(card.id, text); await settle(); return (await ask('GET')).find((each) => each.id === card.id); };
-		try { await run({ store, engine, settle, prompts, send, open: (people) => ask('POST', people), read: (people) => ask('GET', people) }); }
+		try { await run({ app, store, engine, settle, prompts, send, open: (people) => ask('POST', people), read: (people) => ask('GET', people) }); }
 		finally { await engine.close(); await store.close(); }
 	});
 }
@@ -115,6 +117,37 @@ describe('one card', () => {
 			const [waiting] = await read();
 			assert.deepEqual([waiting.state, waiting.pending, waiting.turns], ['replying', submission, [{ kind: 'answer', words: 'It checks for zero.' }]]);
 			await engine.abort(card.id, submission);
+		}));
+
+	it('a visit to the trial map that this route did not make is no card, and an ordinary visit to it is refused', () =>
+		sitting(['That holds.'], async ({ app, store, open, read, send }) => {
+			const home = `${learner}:one-card`;
+			const [card] = await open();
+			await send(card, 'It checks for zero.');
+			for (const [id, mode] of [[`${learner}:study`, 'study'], [`${home}-9`, 'study'], [`${learner}:other`, 'practice']]) await store.linkMap(id, home, 'base-case', new Date(), mode);
+			assert.deepEqual((await read()).map((each) => each.id), [card.id], 'an answer on one of those could earn a check');
+			for (const from of [home, card.id]) {
+				const response = await app.request(`/${encodeURIComponent(`${learner}:fresh`)}/map/link`, { method: 'POST', body: JSON.stringify({ from, roomId: 'base-case' }), headers: { 'content-type': 'application/json' } });
+				assert.equal(response.status, 400, from);
+			}
+			assert.equal(await store.linkMode(`${learner}:fresh`, [learner]), undefined);
+		}));
+
+	it('words written before another tab answered are refused, not stored against the next question', () =>
+		sitting(['That holds.'], async ({ engine, open, send }) => {
+			const [card] = await open();
+			const done = await send(card, 'Another tab won.');
+			const stale = () => engine.submit(card.id, 'I check for zero.', undefined, undefined, undefined, card.question, undefined, undefined, undefined, card.last);
+			await assert.rejects(stale, ConversationMovedError);
+			const { submissions } = await engine.snapshot(card.id);
+			assert.deepEqual(submissions.map((each) => each.text), ['Another tab won.']);
+			assert.equal(done.last, submissions[0].id);
+		}));
+
+	it('an answer that begins like a key press is still the learner\'s words', () =>
+		sitting(['That holds.'], async ({ open, send }) => {
+			const [card] = await open();
+			assert.deepEqual((await send(card, 'Questionnaire answers: n == 0.')).turns, [{ kind: 'answer', words: 'Questionnaire answers: n == 0.', reply: 'That holds.' }]);
 		}));
 
 	it('cards belong to one learner, and follow a guest who signs in', () =>
