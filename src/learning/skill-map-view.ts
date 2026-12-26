@@ -357,17 +357,28 @@ export function footLine(map: SkillMap, checks: readonly Check[], submissionId: 
 	return mark && room?.nextCheckAt ? `Last answer: ${markWords[mark]}. Check from memory ${checkTimeWords(room.nextCheckAt, now)}, on Home.` : undefined;
 }
 
-/** The rail beside the conversation: the latest read of its map, and its news. */
-export type RailMap = { view: MapView; news?: MapNews };
+/** The rail beside the conversation: the latest read of its map, and its news. `graded` is the answer that ended this chat's
+ * room, once a read has shown its grade: from then on, this chat's last answer is that one or a newer one. */
+export type RailMap = { view: MapView; news?: MapNews; graded?: string };
+
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
 /** The rail after a read of the map: news of what changed since the read before, or, when no new mark
- * landed, the news it had. `endedBy` is the answer that ended this chat's room, once one did: with no news, its own
- * mark is the news, so a reload or a reopened chat still shows it (browser walk, 2026-12-25). */
+ * landed, the news it had. `endedBy` is the answer that ended this chat's room, once one did. The news then stands beside
+ * that ending, so it is only that answer's own mark, or a newer one from this chat (`lastAnswer`), on a reload and in a
+ * reopened chat too. An answer given in another conversation of the map is never its label (outside review, 2026-12-25). */
 export function railAfterRead(before: RailMap | undefined, found: MapView, endedBy?: string): RailMap {
-	const last = endedBy !== undefined && found.lastAnswer?.submissionId === endedBy ? found.lastAnswer : undefined;
-	const label = last && answerNews(found.rooms.find((room) => room.id === last.roomId));
-	if (before && (before.news || !label) && JSON.stringify(before.view) === JSON.stringify(found)) return before;
-	return { view: found, news: (before && (mapNews(before.view, found) ?? before.news)) ?? label };
+	const changed = before && mapNews(before.view, found);
+	if (endedBy === undefined) return before && same(before.view, found) ? before : { view: found, news: changed ?? before?.news };
+	const last = found.lastAnswer;
+	const graded = last?.submissionId === endedBy || before?.graded === endedBy;
+	const room = graded ? found.rooms.find((each) => each.id === last?.roomId) : undefined;
+	const cleared = room && [changed, before?.news].find((news) => news?.roomId === room.id && news.text === 'Cleared');
+	const label = cleared ?? answerNews(room);
+	// The same answer keeps the same news object (map-rail.tsx).
+	const news = same(before?.news, label) && before?.view.lastAnswer?.submissionId === last?.submissionId ? before?.news : label;
+	if (before && news === before.news && same(before.view, found) && (before.graded === endedBy) === graded) return before;
+	return { view: found, news, ...(graded && { graded: endedBy }) };
 }
 
 /** The rail once the learner sends another answer. News belongs to one answer, so the last answer's news comes
