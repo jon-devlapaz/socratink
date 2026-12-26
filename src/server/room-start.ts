@@ -5,7 +5,7 @@ import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { drawPageRoom, pageRoomId, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, mayAskOwnQuestion, offQuestion } from '../learning/skill-map-grader.ts';
-import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, typedRoom, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, roomOver, typedRoom, unopenedStart, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { libraryAt, mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store.ts';
@@ -222,13 +222,14 @@ async function pageAskStep(store: SkillMapStore, conversationId: string, state: 
 	return { kind: 'room-ask', roomId: page.roomId, roomTitle: page.title, ask: { question: page.question, keyIdeas: [page.line] } };
 }
 
-/** The room ended and the learner wrote again: the tutor is still told where it is, and the message is not graded. The chat
- * alone says so, so this holds when the map cannot be read (engine.ts submit). Asked only while no written question is open. */
-export function roomOverStep(state: StepState, input: StepInput): Step | undefined {
+/** The step the chat alone decides while no written question is open. No map is read for it, so it holds when the map cannot
+ * be read (engine.ts submit). The room ended and the learner wrote again: the tutor is still told where it is, and the message
+ * is not graded. Or no reply has opened a typed topic's room yet (step.ts unopenedStart): this message opens it. */
+export function stepWithoutMap(state: StepState, input: StepInput): Step | undefined {
 	const over = roomOver(state);
 	// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
 	const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
-	return over && !press ? { kind: 'room-over', roomTitle: over } : undefined;
+	return over && !press ? { kind: 'room-over', roomTitle: over } : unopenedStart(state);
 }
 
 /** After the first answer in a begun room: the learner answers the written question the last reply ended on.
@@ -242,7 +243,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	const due = openDueCheck(state);
 	if (due) return dueAnswerOrHelp(due, input);
 	const open = openFixedQuestion(state);
-	if (!open) return roomOverStep(state, input) ?? pageAskStep(store, conversationId, state, input);
+	if (!open) return stepWithoutMap(state, input) ?? pageAskStep(store, conversationId, state, input);
 	// The explain question of the learner's own page goal: its step holds the question and its key, so a slow map read can
 	// never leave the answer without a step. It is the only written question of the day.
 	const asked = state.submissions.findLast(({ step }) => step?.kind === 'room-ask')?.step;

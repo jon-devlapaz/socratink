@@ -16,7 +16,7 @@ import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
 import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue, type Step, type StepInput } from '../../learning/step.ts';
 import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
-import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, roomOverStep, shownQuestion } from '../room-start.ts';
+import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
@@ -272,7 +272,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
-					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? roomOverStep(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text) }) : undefined)
+					// A typed topic that no reply has opened still opens its room.
+					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text) }) : undefined)
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;

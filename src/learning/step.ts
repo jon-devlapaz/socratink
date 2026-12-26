@@ -9,6 +9,7 @@ import type { Reading } from './curated-maps.ts';
  * `due-check`: the session opens on a map room whose spaced check is due (decide.ts). The screen asks its question
  *   (`question`, the same words Home showed), so the learner's first message is the unaided answer.
  * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
+ *   A reply that failed or that Cancel stopped opened nothing, so the next message carries the step again (unopenedStart).
  * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there.
  * `room-next`: the learner answers a written question of the room that Socratink showed under the tutor's last reply (`next` of the step before, withWrittenEnding).
  *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`.
@@ -135,6 +136,16 @@ export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-star
 export function typedRoom(state: { submissions: readonly { step?: Step }[] }): string | undefined {
 	const start = state.submissions.find(({ step }) => step?.kind === 'curated-start' || step?.kind === 'room-ask')?.step;
 	return start?.kind === 'curated-start' || start?.kind === 'room-ask' ? start.roomId : undefined;
+}
+
+/** The start of a typed topic's chat, while no reply has opened its room. A reply that failed or that Cancel stopped asked
+ * nothing: the room's first written question never showed, so the next message opens the room again. With no step, that
+ * message left the chat on the library map with no written question, and no later message had a step either. */
+export function unopenedStart(state: StepState): Extract<Step, { kind: 'curated-start' }> | undefined {
+	const start = state.submissions[0]?.step;
+	// A start stored before it named its room and key is left as it was.
+	if (start?.kind !== 'curated-start' || !start.roomId || !start.keyIdeas) return undefined;
+	return state.submissions.every(({ step, outcome }) => step?.kind === 'curated-start' && outcome !== 'completed') ? start : undefined;
 }
 
 /** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
