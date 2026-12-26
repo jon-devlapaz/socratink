@@ -10,7 +10,10 @@ import type { SkillMap } from '../learning/skill-map.ts';
 import type { Engine } from './durable/contract.ts';
 import { logPlacement } from './logging.ts';
 import { conversationOpening } from './room-start.ts';
-import type { SkillMapStore } from './skill-map-store.ts';
+import type { LearnerIds } from './learner-ids.ts';
+import type { RoomLabStore } from './room-lab-store.ts';
+import { roomHelpUntil } from './skill-map-judge.ts';
+import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** The library and placement for curated maps (always on since 2026-12-08). Code owns placement: the
  * page asks each fixed question, and this route grades the answer and stores it as a placement check
@@ -30,6 +33,9 @@ type PlacementOptions = {
 	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete; model: string }>;
 	gradeWithinMs?: number;
 	snapshot?: Engine['snapshot'];
+	/** The room help the grades read, and every id of the learner it is kept under, so a check says when it will count as with help. */
+	roomLab?: RoomLabStore;
+	learnerIds?: LearnerIds;
 	now?: () => Date;
 };
 
@@ -45,7 +51,14 @@ export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 	 * A 404 put an error in the browser console on every Home load (final dogfood of the map cards, 2026-12-15). */
 	app.get('/:id/opening', async (c) => {
 		c.header('Cache-Control', 'no-store');
-		return c.json({ opening: await conversationOpening(store, c.req.param('id'), options) ?? null });
+		const id = c.req.param('id');
+		const { roomLab, learnerIds } = options;
+		const helpUntil = async (home: string, roomId: string) => {
+			const owner = userIdFromConversationId(id)!;
+			return roomHelpUntil({ roomLab, learnerIds: await learnerIds?.(owner) ?? [owner], map: await store.latestMap(home, mapOwners(owner, home)), home, roomId,
+				conversationId: id, now: options.now?.() });
+		};
+		return c.json({ opening: await conversationOpening(store, id, { ...options, ...(roomLab && { helpUntil }) }) ?? null });
 	});
 	app.post('/:id/placement', async (c) => {
 		c.header('Cache-Control', 'no-store');

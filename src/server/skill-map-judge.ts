@@ -15,7 +15,7 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
+import { helpEndsAt, noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
 import { noAttempt, roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
@@ -82,9 +82,23 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 
 /** The room's records under each map id and each id of the learner: a chat from guest days keeps its guest id after they sign in, so
  * help there and a check in a later chat are kept under different ids. */
-async function helpRecords(options: JudgeOptions, owner: string, mapIds: string[], roomId: string) {
+async function helpRecords(options: Pick<JudgeOptions, 'roomLab' | 'learnerIds'>, owner: string, mapIds: string[], roomId: string) {
 	const ids = [...new Set([owner, ...options.learnerIds ?? []])];
 	return (await Promise.all(ids.flatMap((id) => mapIds.map((mapId) => options.roomLab!.read(id, mapId, roomId))))).map(({ record }) => record);
+}
+
+/** When the help on record for a room stops counting for its check, as an ISO time: the same records and the same rule the
+ * grade reads (`taughtIn`), so what the learner is told before the check is what is stored after it. Undefined with no such
+ * help. The time is all that leaves here, never the help. A read that fails says nothing: Home and the check open all the same. */
+export async function roomHelpUntil(options: { roomLab?: RoomLabStore; learnerIds?: readonly string[]; map: SkillMap | undefined; home: string; roomId: string;
+	/** The check's own conversation, whose replies the grade reads in its transcript instead. */
+	conversationId?: string; now?: Date }): Promise<string | undefined> {
+	const owner = userIdFromConversationId(options.home);
+	if (!options.roomLab || !owner) return undefined;
+	const at = (options.now ?? new Date()).toISOString();
+	const records = await helpRecords(options, owner, talkMaps(options.map, options.home, options.roomId), options.roomId).catch(() => []);
+	const ends = records.flatMap((record) => helpEndsAt(record, options.conversationId ?? '', at) ?? []);
+	return ends.length ? new Date(Math.max(...ends)).toISOString() : undefined;
 }
 
 /** The map ids a room's help is noted and read under: the library map's own, or for a room from the learner's page its

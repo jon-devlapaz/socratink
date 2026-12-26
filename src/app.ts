@@ -38,9 +38,12 @@ const roomLab = createRoomLabStore(target);
 const revisions = createRevisionStore(target);
 const standIn = process.env.VERCEL_ENV !== 'production';
 // One-room maps from a goal on the learner's own page (page-room.ts), and Home's way back to a goal left before its map.
-// Off: one switch for both, so neither is on without the other.
-const pageRooms: boolean = false;
-const engine = await openEngine({ target, roomLab: standIn ? undefined : roomLab, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace });
+// One switch for both, so neither is on without the other. On since 2026-12-26 (Jon: "Yes, switch it on"); set it to
+// false to turn both off again.
+const pageRooms: boolean = true;
+// The room help the grades read. The map list and a check's opening read the same, so they never say what a grade will not do.
+const roomHelp = standIn ? undefined : roomLab;
+const engine = await openEngine({ target, roomLab: roomHelp, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace });
 const chat = new Hono();
 
 async function registeredLearner(context: Context) {
@@ -55,7 +58,7 @@ async function sessionPeople(context: Context): Promise<string[]> {
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine, sessionPeople);
 mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople, revisions);
 mountOneCardRoute(chat, { store: skillMap, engine, sessionPeople });
-mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, modelFor: async (id, tutor) => {
+mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, roomLab: roomHelp, learnerIds, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };
 } });
@@ -74,4 +77,4 @@ mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, standIn, aliasesOf: (o
 } });
 mountBrowserBridge(chat, engine, inference.selection);
 
-export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined);
+export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined, roomHelp);

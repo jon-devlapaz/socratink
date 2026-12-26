@@ -31,6 +31,11 @@ await journey('graded-answer', async ({ state, newLearner, record, shot }) => {
 	await store.recordCheck(id, made.value);
 	await store.close();
 	await tab.reload();
+	// A load with a check due opens on Home (PR 679), so the journey goes back to this chat from History first.
+	await tab.locator('#menu-trigger').click();
+	await tab.locator('#history-trigger').click();
+	await tab.locator('#history-list button').first().click();
+	await tab.locator('#history-dialog').waitFor({ state: 'detached' });
 	const dialog = tab.locator('#skill-map-dialog');
 	const details = async () => {
 		await dialog.locator('.skill-map-graph').waitFor();

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import { useStillWanted } from './still-wanted.ts';
 import { MapCover } from './your-maps.tsx';
-import { checkQuestion, checkTimeWords, mapProgress, practiceLine, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing, type OpenGoal } from '../learning/skill-map-view.ts';
+import { checkHint, checkQuestion, checkTimeWords, mapProgress, practiceLine, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing, type OpenGoal } from '../learning/skill-map-view.ts';
 import { pageRoomId } from '../learning/skill-map.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
 
@@ -94,7 +94,7 @@ export function HomeDesk({ maps, open, onOpenGoal, registered, now, onCheck, onC
 								Start the check
 							</InkKey>
 							{registered && lead?.library && openLead}
-							<p className="home-desk-hint">Answer from memory, without help.</p>
+							<p className="home-desk-hint">{checkHint(first.helpedUntil, now)}</p>
 						</div>
 					</article>
 				) : goal ? (

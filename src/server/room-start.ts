@@ -102,12 +102,16 @@ async function pageOpening(store: SkillMapStore, conversationId: string, home: s
 
 /** `mode`: what the visit was stored as when it opened (visit-mode.ts), so the page can say that practice changes nothing.
  * Absent for a visit stored before modes existed. */
-export type ConversationOpening = (RoomOpening | { move: 'due'; roomTitle: string; question?: string }) & { mode?: VisitMode };
+export type ConversationOpening = (RoomOpening | { move: 'due'; roomTitle: string; question?: string;
+	/** Help on record makes this check count as with help until then, as an ISO time (checkHint). */
+	helpedUntil?: string }) & { mode?: VisitMode };
 
 /** Before the first request, use the same decision as the engine. Afterwards the stored step,
  * not today's schedule, says what opened the conversation. Never send the tutor's answer key. */
 export async function conversationOpening(store: SkillMapStore, conversationId: string,
-	options: { snapshot?: Engine['snapshot']; now?: () => Date } = {}): Promise<ConversationOpening | undefined> {
+	options: { snapshot?: Engine['snapshot']; now?: () => Date;
+		/** Reads when the help on record for a room of the map at `home` stops counting (roomHelpUntil). */
+		helpUntil?: (home: string, roomId: string) => Promise<string | undefined> } = {}): Promise<ConversationOpening | undefined> {
 	const owner = userIdFromConversationId(conversationId);
 	const roomId = owner && await store.linkedRoom(conversationId, [owner]);
 	if (!owner || !roomId) return undefined;
@@ -116,7 +120,10 @@ export async function conversationOpening(store: SkillMapStore, conversationId: 
 	const stored = await store.linkMode(conversationId, [owner]);
 	const mode = stored ? { mode: stored } : {};
 	const due = step?.kind === 'room-help' && step.due ? step.due : step;
-	if (due?.kind === 'due-check') return { move: 'due', roomTitle: due.title, ...(due.question ? { question: due.question } : {}), ...mode };
+	if (due?.kind === 'due-check') {
+		const helpedUntil = await options.helpUntil?.(await store.mapHome(conversationId, [owner]), roomId);
+		return { move: 'due', roomTitle: due.title, ...(due.question ? { question: due.question } : {}), ...(helpedUntil ? { helpedUntil } : {}), ...mode };
+	}
 	const start = step?.kind === 'room-help' ? step.start : step;
 	const opening = start?.kind === 'room-start' ? publicOpening(start) : await roomOpening(store, conversationId);
 	if (!opening) return undefined;

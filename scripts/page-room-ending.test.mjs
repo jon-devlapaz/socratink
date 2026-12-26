@@ -16,7 +16,7 @@ const feedback = 'That holds. Fewer water molecules are free to cross back, whic
 
 /** The app on a phone. `messages` is the settled chat it opens on. `grade()` lets the map say when the check opens, as the
  * judge does after the reply. A sent message is answered by `stream(text)`, the reply so far, then `settle(text)`. */
-async function openChat(t, { kind, map = pageMap(), messages, graded = true, held, lastAnswer, marks = ['helped'] }) {
+async function openChat(t, { kind, map = pageMap(), messages, graded = true, held, lastAnswer, marks = ['first'] }) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -198,7 +198,7 @@ test('a message after the ending keeps the check line, the map key and the label
 		const at = await measure(page);
 		assert.ok(at.key <= at.view.bottom, `${when}: the key ends at ${at.key}, the view at ${at.view.bottom}`);
 		assert.equal(await page.locator('#room-done-map').count(), 1, when);
-		assert.equal(await label.textContent(), 'Answered with help. Comes back tomorrow.', when);
+		assert.equal(await label.textContent(), 'First answer saved. Comes back tomorrow.', when);
 	};
 	await label.waitFor({ state: 'attached' });
 	await seen('a reopened chat');
@@ -218,7 +218,7 @@ test('a message after the ending keeps the check line, the map key and the label
 // The line a pass earns adds to the ending on a phone. Failure case: it pushes "Open your map" behind the answer box.
 for (const kind of ['guest', 'registered']) {
 	test(`the ending of a passed later check says what it earned and still shows the map key (${kind})`, async (t) => {
-		const { page } = await openChat(t, { kind, messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's1' }, marks: ['helped', 'own'] });
+		const { page } = await openChat(t, { kind, messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's1' }, marks: ['first', 'own'] });
 		const earned = page.locator('.turn-room-earned');
 		await earned.waitFor({ state: 'attached' });
 		assert.equal(await earned.textContent(), 'Right on your own. 2 more checks like this clear this room.');
@@ -231,7 +231,7 @@ for (const kind of ['guest', 'registered']) {
 
 // Browser review, 2026-12-25: after a passed check, a wrong ungraded message got "Right on your own." right under its reply.
 test('what a pass earned is never said under a later reply', async (t) => {
-	const { page, stream, settle } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's1' }, marks: ['helped', 'own'] });
+	const { page, stream, settle } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's1' }, marks: ['first', 'own'] });
 	const earned = page.locator('.turn-room-earned');
 	await earned.waitFor({ state: 'attached' });
 	await page.locator('#message:enabled').fill('the wall pushes bananas');
@@ -248,7 +248,7 @@ test('what a pass earned is never said under a later reply', async (t) => {
 });
 
 test('a pass from another chat earns this chat\'s ending no line', async (t) => {
-	const { page } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's0' }, marks: ['helped', 'own'] });
+	const { page } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's0' }, marks: ['first', 'own'] });
 	await page.locator('.turn-room-check').waitFor({ state: 'attached' });
 	await page.waitForTimeout(400);
 	assert.equal(await page.locator('.turn-room-earned').count(), 0);

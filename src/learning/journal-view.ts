@@ -1,7 +1,7 @@
 import type { AnswerCard } from './answer-card.ts';
 import { helpedFor } from './help.ts';
 import { helpInForce, ownWords, spacedClearMs, standingChecks, type Check } from './skill-map.ts';
-import { mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
+import { firstAnswerOf, mapTitle, markOf, type MapView, type Mark } from './skill-map-view.ts';
 
 /** The learner's journal (#395 stage 1): everything they wrote on a map, room by room, with a margin
  * note code writes from the stored checks. No model writes a note and nothing new is stored: the words
@@ -65,8 +65,9 @@ export function journalView(view: MapView, checks: readonly Check[], words: read
 			const inRoom = standing.filter((check) => check.roomId === room.id && spoken.has(check.submissionId));
 			if (!inRoom.length) return [];
 			const byId = new Map(inRoom.map((check) => [check.submissionId, check]));
+			const first = room.fromPage ? firstAnswerOf(standing.filter((check) => check.roomId === room.id)) : undefined;
 			const entries = words.filter((each) => byId.has(each.submissionId))
-				.map((each) => entryOf(each, byId.get(each.submissionId)!, inRoom, own, helped));
+				.map((each) => entryOf(each, byId.get(each.submissionId)!, inRoom, own, helped, first));
 			const growth = growthOf(inRoom, own, (check) => entries.find((entry) => entry.submissionId === check.submissionId)!);
 			const share = room.state === 'cleared' ? shareOf(inRoom, spoken, own) : undefined;
 			if (due.has(room.id)) return [{ id: room.id, title: room.title, goal: room.goal, entries: [], due: true, held: entries.length }];
@@ -85,14 +86,14 @@ function isDue(room: { nextCheckAt?: string }, now: number): boolean {
 
 type Verdict = (check: Check) => boolean;
 
-function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[], own: Verdict, helped: Verdict): JournalEntry {
+function entryOf(words: LearnerWords, check: Check, inRoom: readonly Check[], own: Verdict, helped: Verdict, first?: Check): JournalEntry {
 	// "I don't know" is honest, and it never lowers a level (#290 decision 3): it gets no mark against it.
 	// A placement is stamped when the map is drawn, not when the learner wrote: it carries no time.
 	const at = check.kind === 'placement' ? {} : { at: check.at };
 	if (check.dontKnow) return { ...words, ...at };
 	const fixed = check.confidence === 'sure' && check.result === 'wrong'
 		? inRoom.find((later) => later.turn > check.turn && later.result === 'correct' && own(later)) : undefined;
-	const note: JournalNote = { mark: markOf(check, helped(check)),
+	const note: JournalNote = { mark: check === first ? 'first' : markOf(check, helped(check)),
 		...(check.result !== 'correct' && check.misconception ? { missing: check.misconception } : {}),
 		...(fixed ? { fixedAt: fixed.at } : {}) };
 	return { ...words, ...at, note };

@@ -107,9 +107,9 @@ test('room details list what is left to clear the room, each rule marked done or
 		'the goal room shows no checklist until it is open');
 });
 
-// Failure case: the rail says "Answered with help. Comes back tomorrow." and the map page, one tap away, says only that the
+// Failure case: the rail says "First answer saved. Comes back tomorrow." and the map page, one tap away, says only that the
 // answer does not count.
-test('a page room\'s day-one help line is the event, and the help rule moves to To clear', (t) => {
+test('a page room\'s day-one line is the event, and its rule moves to To clear', (t) => {
 	const day = (n) => new Date(2026, 11, n, 15);
 	const lines = (now, ...answers) => {
 		t.mock.method(Date, 'now', () => now.getTime());
@@ -122,17 +122,16 @@ test('a page room\'s day-one help line is the event, and the help rule moves to 
 		const view = mapView(pageMap(), checks, 'page-1');
 		const doc = details(view, view.rooms[0]);
 		assert.ok(!/Answers with help do not count/u.test(details(view, { ...view.rooms[0], helped: false }).body.textContent), 'no help rule in a room with no help');
-		return [doc.querySelector('.skill-map-helped').textContent, doc.querySelector('#skill-map-to-clear .skill-map-quiet')?.textContent];
+		return [doc.querySelector('.skill-map-first, .skill-map-helped').textContent, doc.querySelector('#skill-map-to-clear .skill-map-quiet')?.textContent];
 	};
 	for (const answer of [{}, { result: 'partial' }, { result: 'wrong' }, { result: 'wrong', dontKnow: true }]) {
-		assert.deepEqual(lines(day(1), answer), ['Answered with help. Comes back tomorrow.', 'Answers with help do not count.'], JSON.stringify(answer));
+		assert.deepEqual(lines(day(1), answer), ['First answer saved. Comes back tomorrow.', 'Your first answer does not count. Checks from memory do.'], JSON.stringify(answer));
 	}
-	const before = ['You had help here. Answers with help do not count.', undefined];
-	assert.deepEqual(lines(day(2), {}), before, 'the check opens today');
-	assert.deepEqual(lines(day(2), {}, {}), before, 'a later check');
+	assert.deepEqual(lines(day(2), {}), ['Your first answer does not count. Checks from memory do.', undefined], 'the check opens today');
+	assert.deepEqual(lines(day(2), {}, {}), ['You had help here. Answers with help do not count.', undefined], 'a later check with help');
 });
 
-/** A page room after these answers, each in its own chat and a day apart, the first with help as day one always is. */
+/** A page room after these answers, each in its own chat and a day apart, the first stored as helped, as day one always is. */
 function pageAfter(...answers) {
 	const checks = answers.map((fields, turn) => {
 		const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free', ...fields },
@@ -153,7 +152,7 @@ test('after an answer on their own, no place on the map says the room had help, 
 	};
 	const passed = pageAfter({}, own);
 	assert.deepEqual(places(passed), [undefined, false, false, false]);
-	assert.equal(details(passed, passed.rooms[0]).getElementById('skill-map-answers').textContent, '1 on your own, 1 with help', 'the count stays');
+	assert.equal(details(passed, passed.rooms[0]).getElementById('skill-map-answers').textContent, '1 on your own, 1 first answer', 'the count stays');
 	const told = pageAfter({}, own, { result: 'wrong', dontKnow: true });
 	assert.deepEqual(places(told), ['You had help here. Answers with help do not count.', true, true, true]);
 	const left = (view) => details(view, view.rooms[0]).querySelector('#skill-map-to-clear .skill-map-quiet')?.textContent;

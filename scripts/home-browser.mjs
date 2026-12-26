@@ -17,9 +17,10 @@ export const recursion = curatedFor('recursion');
  * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
  * `goals`: what the server answers when a page is added; those requests are in `asked`, not in `posts`.
  * `open`: an unfinished page goal the map list names, `{ id, goal, at }`; its chat holds the goal and one reply. `maps`: the learner's maps.
+ * `chats`: what the server holds for a conversation, by id: `{ history, opening, map }`, each a whole answer.
  * `asked` lists the requests in the order they left. */
 export async function openApp(t, { motion = false, library = true, remembered = false, session = true, open, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
-	late = {}, fresh = false, guest = fresh, mapsFail = false, maps, invite, path = '/', scriptFails = false, goals = () => ({ json: { goals: [] } }), grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
+	late = {}, fresh = false, guest = fresh, mapsFail = false, maps, chats = {}, invite, path = '/', scriptFails = false, goals = () => ({ json: { goals: [] } }), grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -72,6 +73,8 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 			messages.push({ role: 'user', display: 'visible', submissionId: 'first', parts: [{ type: 'text', text: body.body }] });
 			return route.fulfill({ status: 202, json: { submissionId: 'first' } });
 		}
+		const held = request.method() === 'GET' && chats[id]?.[action || 'history'];
+		if (held) return route.fulfill({ json: held });
 		// The server's opening for a begun room (room-start.ts): a half-there room finishes on its lesson.
 		if (action === 'opening') {
 			if (openingFails > 0 && linked.has(id)) { openingFails -= 1; return route.fulfill({ status: 500, json: {} }); }
