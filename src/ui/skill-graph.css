@@ -1,44 +1,6 @@
 @import './styles.css';
 @import './menu.css';
 
-/* These are src/ui/tokens.css's names and values. Delete this block once that file is on main. */
-:root {
-	--space-1: 0.25rem;
-	--space-2: 0.5rem;
-	--space-3: 0.75rem;
-	--space-4: 1rem;
-	--space-5: 1.25rem;
-	--space-6: 1.5rem;
-	--space-8: 2rem;
-	--space-10: 2.5rem;
-	--space-12: 3rem;
-	--space-16: 4rem;
-	--gutter: var(--space-4);
-	--page: 72rem;
-	--tap: 44px;
-	--text-sm: 0.875rem;
-	--text-control: 0.9375rem;
-	--text-base: 1rem;
-	--serif-xs: 1.125rem;
-	--serif-md: 1.5rem;
-	--serif-xl: 2rem;
-	--leading-tight: 1.15;
-	--leading-snug: 1.3;
-	--leading-normal: 1.5;
-	--edge: color-mix(in srgb, var(--ink) 20%, transparent);
-	--edge-strong: color-mix(in srgb, var(--ink) 55%, transparent);
-	--line-hair: 1px;
-	--line-mark: 1.5px;
-	--line-focus: 2px;
-}
-
-@media (min-width: 40rem) {
-	:root {
-		--gutter: var(--space-8);
-		--serif-xl: 2.25rem;
-	}
-}
-
 /* The skill graph: ivory paper, teal, and room between ideas. Teal is reserved for due rooms and focus elsewhere; on
  * this page alone it means explained (Jon, 2026-12-25), and the live map's pins stay off it. */
 html,
