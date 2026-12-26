@@ -717,7 +717,10 @@ test('the reply that ends a room offers the map, and no other reply does', () =>
 	assert.equal(offersHint([you('one'), tutor('What?'), you('two'), tutor(ended)]), false, 'no question waits, so no Hint');
 	const asks = withWrittenEnding('Yes.', { ...lastStep, next: { question: 'Why are tokens pieces?', keyIdeas: [] } });
 	assert.equal(roomEnded([you('an answer'), tutor(asks)]), false, 'a written question follows');
-	assert.equal(roomEnded([you('an answer'), tutor(ended), you('one more thing')]), false, 'the learner went on');
+	assert.equal(roomEnded([you('an answer'), tutor(ended), you('one more thing')]), true, 'the learner went on, and the room is still done');
+	assert.equal(roomEnded([you('an answer'), tutor(ended), you('thanks'), tutor('You are welcome.')]), true, 'after the next reply too');
 	assert.equal(roomEnded([you('an answer'), tutor('', { questionnaire: {} })]), false, 'a reply kept behind a card shows no ending');
 	assert.equal(roomEnded([]), false);
+	assert.equal(displayedAssistantTurn({ text: ended, submissionId: 's9' }).submissionId, 's9', 'the ending keeps the id of its answer, for its label');
+	assert.equal(displayedAssistantTurn({ text: 'Yes.', submissionId: 's9' }).submissionId, undefined);
 });

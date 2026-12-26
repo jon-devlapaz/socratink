@@ -45,7 +45,8 @@ function stuck({ script = [], grades = [] }, run) {
 			await settle();
 			return (await engine.snapshot(chat)).messages.find((message) => message.role === 'assistant' && message.submissionId === id)?.text;
 		};
-		try { await run({ engine, store, prompts, requests, start, send, checks: () => store.mapChecks(home, [owner]) }); }
+		const read = async (chat) => (await (await app.request(`/${encodeURIComponent(chat)}/map`)).json()).map;
+		try { await run({ engine, store, prompts, requests, start, send, read, checks: () => store.mapChecks(home, [owner]) }); }
 		finally { await engine.close(); await store.close(); }
 	});
 }
@@ -114,6 +115,17 @@ describe('a page room with no stored answer, opened from Home', () => {
 			submissionId: '4', callId: 'grade-4', turn: 3, at: new Date().toISOString() });
 		assert.equal(await send(chat, answer, opening.question), `Yes.\n\n${roomDoneLine}`);
 		assert.equal((await checks()).length, 1);
+	}));
+
+	it('the map read names the chat\'s own last answer, so a reopened chat can show its label', () => stuck({ script: ['Yes.'] }, async ({ start, send, read, engine }) => {
+		assert.equal('lastAnswer' in await read(home), false);
+		const { chat, opening } = await start('label');
+		await send(chat, answer, opening.question);
+		const [{ id }] = (await engine.snapshot(chat)).submissions;
+		assert.deepEqual((await read(chat)).lastAnswer, { roomId: 'page-1', submissionId: id });
+		await send(chat, 'thanks');
+		assert.deepEqual((await read(chat)).lastAnswer, { roomId: 'page-1', submissionId: id });
+		assert.equal('lastAnswer' in await read(home), false, 'the page\'s own chat gave no answer');
 	}));
 
 	it('the tutor is not told that this is practice', () => {

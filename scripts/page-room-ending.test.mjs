@@ -16,7 +16,7 @@ const feedback = 'That holds. Fewer water molecules are free to cross back, whic
 
 /** The app on a phone. `messages` is the settled chat it opens on. `grade()` lets the map say when the check opens, as the
  * judge does after the reply. A sent message is answered by `stream(text)`, the reply so far, then `settle(text)`. */
-async function openChat(t, { kind, map = pageMap(), messages, graded = true, held }) {
+async function openChat(t, { kind, map = pageMap(), messages, graded = true, held, lastAnswer }) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -39,7 +39,7 @@ async function openChat(t, { kind, map = pageMap(), messages, graded = true, hel
 			await held;
 			const view = mapView(map, []);
 			const rooms = view.rooms.map((room, index) => index ? { ...room, here: false } : { ...room, here: true, ...(graded && { nextCheckAt: at, lastTried: new Date().toISOString().slice(0, 16) }) });
-			return route.fulfill({ json: { map: { ...view, id, rooms } } });
+			return route.fulfill({ json: { map: { ...view, id, rooms: lastAnswer ? rooms.map((room) => ({ ...room, marks: ['helped'], visited: true, helped: true })) : rooms, ...(lastAnswer && { lastAnswer }) } } });
 		}
 		const snapshot = { v: 1, conversationId: id, settlements, messages };
 		if (route.request().method() === 'POST' && !rest.length) {
@@ -186,6 +186,33 @@ test('the check line lands the ending again for a learner who has not moved', as
 	await page.waitForTimeout(200);
 	const at = await measure(page);
 	assert.ok(at.key <= at.view.bottom, `the key ends at ${at.key}, the view at ${at.view.bottom}`);
+});
+
+// One-room browser walk, 2026-12-25: "thanks" after the ending took the check time and "Open your map" off the screen.
+test('a message after the ending keeps the check line, the map key and the label on the screen', async (t) => {
+	const { page, stream, settle } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's1' } });
+	const label = page.locator('.map-strip-news');
+	const seen = async (when) => {
+		await page.locator('.turn-room-check').waitFor({ state: 'attached' });
+		await page.waitForTimeout(200);
+		const at = await measure(page);
+		assert.ok(at.key <= at.view.bottom, `${when}: the key ends at ${at.key}, the view at ${at.view.bottom}`);
+		assert.equal(await page.locator('#room-done-map').count(), 1, when);
+		assert.equal(await label.textContent(), 'Answered with help. Comes back tomorrow.', when);
+	};
+	await label.waitFor({ state: 'attached' });
+	await seen('a reopened chat');
+	await page.locator('#message:enabled').fill('thanks');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await stream('You are welcome.');
+	assert.equal(await page.locator('#room-done-map').count(), 1, 'while the reply runs');
+	assert.equal(await label.count(), 1, 'the label too');
+	await settle('You are welcome.');
+	await page.getByText('You are welcome.').waitFor();
+	await seen('after the reply');
+	await page.reload();
+	await label.waitFor({ state: 'attached' });
+	await seen('after a reload');
 });
 
 /** Sends an answer that, with the reply streamed so far, is well taller than the view. */
