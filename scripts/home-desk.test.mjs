@@ -10,8 +10,8 @@ const map = (id, fields = {}) => ({ id, title: id, cleared: 0, rooms: 2, due: []
 const due = (id, at, canDo) => ({ id, title: id, at, ...(canDo && { canDo }) });
 const now = Date.UTC(2026, 11, 13, 12);
 
-function render(maps) {
-	const html = renderToStaticMarkup(createElement(HomeDesk, { maps, now, onCheck: async () => true, onContinue: async () => true, onOpen() {}, onAllMaps() {} }));
+function render(maps, more = {}) {
+	const html = renderToStaticMarkup(createElement(HomeDesk, { maps, now, onCheck: async () => true, onContinue: async () => true, onOpen() {}, onAllMaps() {}, ...more }));
 	return new JSDOM(`<body>${html}</body>`).window.document;
 }
 const texts = (document, selector) => [...document.querySelectorAll(selector)].map((element) => element.textContent);
@@ -146,4 +146,47 @@ test('a one-room map and a map of more rooms warn under Practice now only when t
 		assert.deepEqual(hint(rooms, 26), [line], `${rooms} rooms`);
 		assert.deepEqual(hint(rooms, 5), [warned], `${rooms} rooms`);
 	}
+});
+
+// Failure case: a learner left a goal from their page before its written question, so it had no map, and Home showed nothing.
+const open = { id: 'learner:goal', goal: 'Explain why water moves toward the side with more dissolved in it', at: '2026-12-12T09:00:00.000Z' };
+const goalRow = (document) => texts(document, '.home-desk-goal .home-desk-row > span');
+
+test('an unfinished page goal is the top card for a learner with no maps, in their own words, with one key back', () => {
+	const document = render([], { open });
+	assert.equal(document.querySelector('h1').textContent, 'Pick up where you left off');
+	assert.equal(document.querySelector('.home-desk-eyebrow').textContent, 'From your page');
+	assert.equal(document.querySelector('.home-desk-room').textContent, open.goal);
+	assert.deepEqual(texts(document, '.home-desk-action button .ink-key-label'), ['Continue']);
+	assert.equal(document.querySelectorAll('.home-desk-card').length, 1);
+	assert.equal(document.querySelector('.home-desk-goal'), null, 'the goal shows once');
+	assert.equal(document.querySelector('.home-desk-maps'), null);
+});
+
+test('a goal newer than the last stored answer on the map leads, and the map moves below without its earned line', () => {
+	const checkAt = new Date(2026, 11, 14, 20).toISOString();
+	const earned = map('Osmosis', { lastActiveAt: '2026-12-11T00:00:00.000Z', nextCheckAt: checkAt, next: { id: 'page-1', title: 'Why a cell swells', canDo: 'Explain why a cell swells',
+		here: true, checkAt, earned: 'Right on your own. 2 more checks like this clear this room.' } });
+	const document = render([earned], { open });
+	assert.equal(document.querySelector('h1').textContent, 'Pick up where you left off');
+	assert.equal(document.querySelector('.home-desk-room').textContent, open.goal);
+	assert.ok(!document.body.textContent.includes('Right on your own'), 'the earned line belongs to a map that leads');
+	assert.equal(document.querySelector('.home-desk-check'), null);
+	assert.deepEqual(texts(document, '.home-desk-map-title'), ['Osmosis']);
+	assert.equal(document.querySelector('#home-desk-maps').textContent, 'Maps you started', 'not the words on the key below it');
+	assert.deepEqual(texts(render([earned]), '.home-desk-check'), ['Right on your own. 2 more checks like this clear this room. Check from memory tomorrow at 8\u00a0PM.']);
+});
+
+test('a check that is due stays on top, and so does a map answered after the goal: the goal is one row under it', () => {
+	const next = { id: 'a', title: 'Call stack', canDo: 'Trace the calls' };
+	const rooms = [due('Base case', '2026-12-08T12:00:00.000Z'), due('Counts', '2026-12-09T12:00:00.000Z')];
+	for (const [maps, title] of [[[map('Recursion', { due: rooms })], 'Base case'], [[map('Recursion', { next, lastActiveAt: '2026-12-12T10:00:00.000Z' })], 'Call stack']]) {
+		const document = render(maps, { open });
+		assert.equal(document.querySelector('.home-desk-room').textContent, title);
+		assert.equal(document.querySelector('h1').textContent, render(maps).querySelector('h1').textContent, 'the heading is the card\'s');
+		assert.deepEqual(texts(document, '#home-desk-goal'), ['Not finished yet']);
+		assert.deepEqual(goalRow(document), [open.goal, 'From your page']);
+	}
+	assert.deepEqual(texts(render([map('Recursion', { due: rooms }), map('Older')], { open }), '#home-desk-maps'), ['Your other maps'], 'a map leads, so the others are other maps');
+	assert.equal(render([map('Recursion', { due: rooms })]).querySelector('.home-desk-goal'), null, 'no goal, no row');
 });

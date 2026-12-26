@@ -50,6 +50,12 @@
 	box-shadow: var(--shadow-sheet);
 }
 
+/* A goal with no map yet has no cover: its words take the whole card. */
+.home-desk-card:not(:has(.home-desk-cover)) {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: 'text' 'action';
+}
+
 .home-desk-card-text {
 	grid-area: text;
 	min-width: 0;

@@ -3,8 +3,9 @@ import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
 import { useStillWanted } from './still-wanted.ts';
 import { MapCover } from './your-maps.tsx';
-import { checkQuestion, checkTimeWords, mapProgress, practiceLine, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing } from '../learning/skill-map-view.ts';
+import { checkQuestion, checkTimeWords, mapProgress, practiceLine, nextCheckWords, readyToCheck, readySince, type DueRoom, type MapListing, type OpenGoal } from '../learning/skill-map-view.ts';
 import { pageRoomId } from '../learning/skill-map.ts';
+import { conversationSwitchGuidance } from './client/conversation.ts';
 
 /** A room ready to check, with the map it belongs to (readyToCheck). */
 export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
@@ -12,12 +13,16 @@ export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
 /** Home for a learner who already has maps: a desk (Home desk, Jon 2026-12-13). The room that has waited longest
  * for its check is one card on top, asked as a question, with one key to start the check. Two more waiting rooms
  * sit beside it and start their checks the same way. Nothing due: the map last worked on that has a room open
- * takes the top card, with one key into that room. Other maps follow as covers; the lead map is not shown twice.
+ * takes the top card, with one key into that room. A goal from the learner's page left before its map was made takes it
+ * instead when it is newer than the last stored answer on that map, else it is one row under the card. Other maps follow as covers; the lead map is not shown twice.
  * The library stays below as "Start something new" (discovery.tsx). The heading names the next step, not the
  * backlog: the count shows once, on "See all" (UX review, 2026-12-13). */
-export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, onAllMaps, away }: {
-	/** The learner's maps in use, archived maps already left out. Never empty. */
+export function HomeDesk({ maps, open, onOpenGoal, registered, now, onCheck, onContinue, onOpen, onAllMaps, away }: {
+	/** The learner's maps in use, archived maps already left out. Empty only with `open`. */
 	maps: readonly MapListing[];
+	/** The page goal left unfinished before its map was made, and the way back to its chat: false when it did not open. */
+	open?: OpenGoal;
+	onOpenGoal?: (id: string) => boolean;
 	registered?: boolean;
 	now: number;
 	/** Starts a check from memory on the room in a new conversation, while it is still `wanted`. False when it did not start. */
@@ -33,6 +38,7 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 }) {
 	const [opening, setOpening] = useState<string>();
 	const [failed, setFailed] = useState(false);
+	const [goalFailed, setGoalFailed] = useState(false);
 	const { stillWanted } = useStillWanted(away);
 	/** Counts the rows pressed: each one calls off the lead card's key, which then comes back ready. */
 	const [rowsPressed, setRowsPressed] = useState(0);
@@ -42,12 +48,15 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 	const waiting = ready.slice(1, 3);
 	const recent = [...maps].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
 	// Nothing due: the latest map with a room open, so the top card always has somewhere to go when any map does.
-	const latest = recent.find((map) => map.next) ?? recent[0]!;
-	const lead = first ? maps.find((map) => map.id === first.mapId) : latest;
+	const latest = recent.find((map) => map.next) ?? recent[0];
+	// A map's time is that of its last stored answer (or of its making): practice, or a room opened and left, does not move it.
+	// So this is "newer than the last stored answer on that map", not "the last thing the learner did".
+	const goal = !first && open && (!latest || open.at > latest.lastActiveAt) ? open : undefined;
+	const lead = first ? maps.find((map) => map.id === first.mapId) : goal ? undefined : latest;
 	// Back before the room's check opens: the key is practice, and the card says when the check is (onboarding, 2026-12-18).
-	const checkAt = !first && !latest.start ? latest.next?.checkAt : undefined;
+	const checkAt = !first && !goal && !latest?.start ? latest?.next?.checkAt : undefined;
 	// With no answer yet: the learner's own room is one they opened, and a page room is drawn only once its question is asked.
-	const begun = latest.next?.here || latest.next?.id === pageRoomId;
+	const begun = latest?.next?.here || latest?.next?.id === pageRoomId;
 	const openLead = lead && <Button variant="secondary" className="home-desk-open" type="button" onClick={() => onOpen(lead.id)}>Open the map</Button>;
 	const others = recent.filter((map) => map !== lead);
 	const openLeadRoom = async (open: (wanted: () => boolean) => Promise<boolean>) => {
@@ -62,9 +71,16 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 		const wanted = stillWanted();
 		if (!await onCheck(room, wanted).catch(() => false) && wanted()) { setOpening(undefined); setFailed(true); }
 	};
+	const openGoalRow = (id: string) => {
+		// A check still opening is called off, so it cannot take the learner out of the chat they chose.
+		stillWanted();
+		setOpening(undefined);
+		setRowsPressed((before) => before + 1);
+		setGoalFailed(!onOpenGoal?.(id));
+	};
 	return (
 		<div className="home-desk">
-			<h1 className="home-desk-title">{first ? 'Ready to check' : checkAt ? 'Practice before your check' : latest.next ? 'Pick up where you left off' : 'Nothing to check right now'}</h1>
+			<h1 className="home-desk-title">{first ? 'Ready to check' : checkAt ? 'Practice before your check' : goal || latest?.next ? 'Pick up where you left off' : 'Nothing to check right now'}</h1>
 			<div className="home-desk-top">
 				{first ? (
 					<article className="home-desk-card" aria-labelledby="home-desk-room">
@@ -83,7 +99,20 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 							<p className="home-desk-hint">Answer from memory, without help.</p>
 						</div>
 					</article>
-				) : (
+				) : goal ? (
+					<article className="home-desk-card" aria-labelledby="home-desk-room">
+						<div className="home-desk-card-text">
+							<p className="home-desk-eyebrow">From your page</p>
+							<h2 className="home-desk-room" id="home-desk-room">{goal.goal}</h2>
+						</div>
+						<div className="home-desk-action">
+							<InkKey key={`${away}:${rowsPressed}`} pendingLabel="Opening…" successLabel="Opened"
+								onAction={() => openLeadRoom(async () => onOpenGoal?.(goal.id) ?? false)}>
+								Continue
+							</InkKey>
+						</div>
+					</article>
+				) : latest && (
 					<article className="home-desk-card" aria-labelledby="home-desk-room">
 						<div className="home-desk-card-text">
 							<p className="home-desk-eyebrow">{latest.title} · {mapProgress(latest)}</p>
@@ -131,10 +160,24 @@ export function HomeDesk({ maps, registered, now, onCheck, onContinue, onOpen, o
 						)}
 					</section>
 				)}
+				{open && !goal && (
+					<section className="home-desk-waiting home-desk-goal" aria-labelledby="home-desk-goal">
+						<h2 className="home-desk-label" id="home-desk-goal">Not finished yet</h2>
+						<ul>
+							<li>
+								<button type="button" className="home-desk-row" onClick={() => openGoalRow(open.id)}>
+									<span className="home-desk-row-title">{open.goal}</span>
+									<span className="home-desk-row-map">From your page</span>
+								</button>
+							</li>
+						</ul>
+						{goalFailed && <p className="home-desk-error" role="alert">{conversationSwitchGuidance}</p>}
+					</section>
+				)}
 			</div>
 			{others.length > 0 && (
 				<section className="home-desk-maps" aria-labelledby="home-desk-maps">
-					<h2 className="home-desk-label" id="home-desk-maps">Your other maps</h2>
+					<h2 className="home-desk-label" id="home-desk-maps">{goal ? 'Maps you started' : 'Your other maps'}</h2>
 					<ul>
 						{others.slice(0, 3).map((map) => (
 							<li key={map.id}>
