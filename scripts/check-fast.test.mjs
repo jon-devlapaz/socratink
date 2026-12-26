@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { plan, runPlan, shard } from './check-fast.mjs';
+import { partOf, plan, runPlan, shard } from './check-fast.mjs';
 
 test('plan keeps every stage of the real check script, with the build alone between its two groups', () => {
 	const check = JSON.parse(readFileSync('package.json', 'utf8')).scripts.check;
@@ -50,4 +50,12 @@ test('shard keeps the plain stage when nothing is unlisted, and refuses a shard 
 	const groups = plan('pnpm build && pnpm test:unlisted');
 	assert.deepEqual(shard(groups, 1, 2, [], {})[2], ['test:unlisted']);
 	assert.throws(() => shard(groups, 3, 2, [], {}), /shard/);
+});
+
+test('a run with no shard named still runs every unlisted file as its own stage', () => {
+	const groups = plan('pnpm types && pnpm build && pnpm test:unlisted && pnpm test:quick');
+	const [index, count] = partOf(['node', 'scripts/check-fast.mjs']).split('/').map(Number);
+	assert.deepEqual(shard(groups, index, count, ['scripts/a.test.mjs', 'scripts/b.test.mjs'], {}), [['types'], ['build'],
+		['test:quick', 'test:unlisted scripts/a.test.mjs', 'test:unlisted scripts/b.test.mjs']]);
+	assert.equal(partOf(['node', 'scripts/check-fast.mjs', '--shard=2/3']), '2/3');
 });

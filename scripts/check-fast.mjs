@@ -45,6 +45,9 @@ export function shard(groups, index, count, unlistedFiles, weights = WEIGHTS) {
 	return [index === 1 ? before : [], build, loads[index - 1].stages];
 }
 
+/** The shard to run. A plain local run is the only shard, so its unlisted files also run several at a time, not in a row. */
+export const partOf = (args) => args.find((arg) => arg.startsWith('--shard='))?.slice('--shard='.length) ?? '1/1';
+
 export async function runPlan(groups, run, width = WIDTH) {
 	const failed = [];
 	for (const group of groups) {
@@ -74,15 +77,12 @@ const runStage = (name) => new Promise((done) => {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const started = Date.now();
 	const groups = plan(JSON.parse(readFileSync('package.json', 'utf8')).scripts.check);
-	const part = process.argv.find((arg) => arg.startsWith('--shard='))?.slice('--shard='.length);
-	let mine = groups;
-	if (part) {
-		const listed = spawnSync(process.execPath, ['scripts/unlisted-tests.mjs', '--list'], { encoding: 'utf8' });
-		if (listed.status !== 0) throw new Error(`Could not list the unlisted tests.\n${listed.stderr}`);
-		const [index, count] = part.split('/').map(Number);
-		mine = shard(groups, index, count, listed.stdout.split('\n').filter(Boolean));
-		console.log(`Shard ${part}: ${mine.flat().join(', ')}`);
-	}
+	const part = partOf(process.argv);
+	const listed = spawnSync(process.execPath, ['scripts/unlisted-tests.mjs', '--list'], { encoding: 'utf8' });
+	if (listed.status !== 0) throw new Error(`Could not list the unlisted tests.\n${listed.stderr}`);
+	const [index, count] = part.split('/').map(Number);
+	const mine = shard(groups, index, count, listed.stdout.split('\n').filter(Boolean));
+	console.log(`Shard ${part}: ${mine.flat().join(', ')}`);
 	const failed = await runPlan(mine, runStage);
 	const seconds = Math.round((Date.now() - started) / 1000);
 	if (failed.length) {

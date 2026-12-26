@@ -13,3 +13,4 @@ Rules:
 - Skip lockfiles, generated files, and anything `pnpm check` already checks.
 - Style and naming are Nits. Report five at most. Do not fix Nits in a new commit unless asked.
 - One review round, then one fix round. On a second review, look only at what changed.
+- If a second finding is the same kind as the first, stop patching examples. Fix the cause once, with a test that covers the whole kind. If anything Important is left after the second review, bring Jon the design choice instead of starting a third round.
