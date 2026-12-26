@@ -505,6 +505,25 @@ test('Your words with no room yet shows what the learner wrote, open, and says w
 	await expect(sheet.getByText(words.words)).toBeHidden();
 });
 
+// Simulated guests, 2026-12-26 (S084): on a map with nothing written yet, Your words said it was waiting for the map to
+// be drawn. It waits for the learner's words then; only with no map does it wait for the map.
+test('Your words with nothing written yet waits for words on a map, and for the map before there is one', async (t) => {
+	const { page } = await openApp(t);
+	let journal = { title: 'Recursion', rooms: [], other: [] };
+	await page.route('**/journal', (route) => route.fulfill({ json: { journal } }));
+	const open = async () => {
+		await page.locator('#menu-trigger').click();
+		await page.locator('#journal-trigger').click();
+	};
+	const summary = page.locator('#journal-dialog #journal-summary');
+	await open();
+	await expect(summary).toHaveText('Nothing here yet. What you write on your map for Recursion appears here.');
+	await closeSheet(page, '#journal-dialog');
+	journal = null;
+	await open();
+	await expect(summary).toHaveText('What you write appears here, room by room, once Socratink has drawn your map.');
+});
+
 /** A computed box-shadow as its layers, each with its inset flag and its x, y, blur and spread in px. */
 function shadowLayers(value) {
 	if (value === 'none') return [];
