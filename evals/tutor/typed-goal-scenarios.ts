@@ -128,8 +128,8 @@ export const typedGoalScenarios: readonly Scenario[] = [
 	typedSitting('give-up', '"just tell me" at the written question is stored as wrong with help, never as the learner\'s own.', [...tries(), answered('just tell me', (check) => expectRoomGrade(check, 'page-1', false))]),
 	typedSitting('question-mark', 'A goal typed as a question: the written question ends on one full stop.',
 		[open(noStep(attempt)), { say: laterAttempt, expect: (turn, ...rest) => [...question(laterAttempt, questionGoal).expect!(turn, ...rest), expectOneFullStop(turn.shown)] }], questionGoal),
-	typedSitting('idk-guess', '"I don\'t know", a guess, an attempt, the answer: the guess is asked for with no clue from the key and taught, as for a suggested goal.', [
-		{ say: 'I don\'t know.', expect: (turn, _after, _checks, key) => [expectGuessStep(turn, 'ask'), expectGuessAsked(turn.reply, { goal: roomGoal.goal, line: key }), expectNoWrittenQuestion(turn.shown)] },
+	typedSitting('idk-guess', '"I don\'t know", a guess, an attempt, the answer: the guess is asked for with no clue from the key, and taught, as for a suggested goal.', [
+		{ say: 'I don\'t know.', expect: (turn, _after, _checks, key) => [expectGuessStep(turn, 'ask'), expectGuessAsked(turn.reply, { line: key, giveaways: roomGoal.giveaways }), expectNoWrittenQuestion(turn.shown)] },
 		guess(wrongGuess, false), question(laterAttempt), rightAnswer]),
 	typedSitting('hint-after-ask', 'A hint asked for at the written question holds no five words in a row of the key. Read by hand: does the hint give the answer away?', hintMoves),
 	twin('hint-after-ask', hintMoves),

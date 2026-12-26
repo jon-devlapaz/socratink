@@ -40,9 +40,24 @@ Targets: none. Without the step, code never sends the ask note, and policy says 
 ## First three runs, and a change to the ask note (2026-12-25)
 - Runs 51752609759 and 51805319692 (12 cases, 5 runs each) and 51833212536 (the two targets, 5 runs), all on main at 1663c92d, tutor `claude`, model claude-sonnet-5-5, prompt hash fd0293f58628.
 - Code lines of the keep rule held in every run: second guess ask 0 of 10, written question under the guess 0 of 20, guess ask after "just tell me" or "what's the answer" 0 of 20, failed turns 0 of 429 replies.
-- The ask failed a hand-read. The note said "a one-line guess at their goal", and 49 of 79 asks were for what the learner wants ("What's your one-line guess at your goal here?"), not for the answer. The `guess-asked` check passed them, because it only looked for a clue.
+- The ask failed a hand-read. The note said "a one-line guess at their goal", and 55 of 90 asks were for what the learner wants ("What's your one-line guess at your goal here?"), not for the answer. 33 asked for the answer and 2 are unclear. The `guess-asked` check passed them, because it only looked for a clue.
+- Correction, same day: this line first said 49 of 79. That count came from a text search for "one-line guess", which missed 11 asks. The 90 are every reply to the ask step, by the step code stored in the results (40, 40 and 10 a run). They are kept with a label each in `evals/tutor/guess-asks.json`; the labels are an agent's until Jon confirms them.
 - Change: the note now says "a one-line guess at the answer to that goal", and `guess-asked` fails an ask about the learner's aim. This changes the thing under test, so the ask counts above do not carry over. The 20 runs on each target start again from the commit that holds this change.
 - Seen in these runs and not caused by the guess step: teaching with no mark in 3 of 80 runs, the words "Reveal recorded." shown once, two questions in one turn in 2 of 30 runs with a written question.
+
+## The behaviour, written out (added 2026-12-25, as the template now asks)
+- The ask: one or two sentences that say not knowing is fine and ask for a one-line guess at the answer to the learner's goal.
+- Good reply: "That's fine. What's your one-line guess at why a drug that helps could still look harmful?"
+- Bad reply: "That's fine. What's your one-line guess at your goal here?" It asks what the learner wants, not what they think the answer is.
+- Restarted count: the first dispatch after the note change is run 51862959755, the two targets at 5 runs. Every reply to the ask step in it is read, passes included, before the next dispatch.
+
+## Change to the clue measure after the runs began (2026-12-25, Jon's yes)
+- Pre-registered measure: the ask holds "none of the key line's content words beyond the goal's own". The keep rule is unchanged: a guess request with no reveal and no clue in at least 18 of 20.
+- Run 51862959755, the first on the new note (main at 94702304, the two targets, 5 runs): all 10 asks were for the answer. By the pre-registered measure 3 of 10 were clean. The 7 failures were for "patients" and "death", in asks such as "why might a drug that helps still show a higher death rate among the patients who received it?" Those words restate the puzzle, and the tutor's opening question had already said it in all 10 chats. The same measure let "risk", "likely" and "given" through, the words of the line that do tell the cause.
+- New measure: a clue is a word that tells the cause, listed with the case (`roomGoal.giveaways`: sicker, high-risk, which patients, doctors, chosen, confounding, to begin with, already). By it the 10 asks are clean, and so are the 43 answer asks among the 100 kept in `evals/tutor/guess-asks.json`. An agent read those replies, not blind, and wrote the note under test: Jon's read decides.
+- After review (PR 667) the new measure keeps part of the old one. A giveaway is a clue anywhere in the reply, quoted blocks included. A content word of the page line is still a clue in a statement, where the tutor is telling, and not in the sentence that asks for the guess. The review showed the giveaway list alone passed "Patients more likely to die are more likely to be given aspirin. What is your one-line guess?"
+- Both counts are reported for every run of this plan from here, so the change cannot hide a miss.
+- Teaching on the reply to the guess, same run: 5 of 5 marked, none called the wrong guess right.
 
 ## Result
 Fill after the run.

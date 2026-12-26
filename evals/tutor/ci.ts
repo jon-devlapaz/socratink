@@ -49,7 +49,8 @@ type ResultFile = {
 };
 export type LabelledResult = { label: string; file: ResultFile };
 
-const cell = (counts: Counts | undefined) => counts ? `${counts.pass} / ${counts.fail}` : '–';
+/** Pass / fail, and the skips when there are any: a check that only skipped measured nothing. */
+const cell = (counts: Counts | undefined) => counts ? `${counts.pass} / ${counts.fail}${counts.skip ? `, ${counts.skip} skipped` : ''}` : '–';
 
 /** Every check counted once per run: clean when it never failed in that run, failed when it
  * failed on any reply, skipped when it only skipped. Replies in one conversation are not
@@ -67,14 +68,16 @@ export function runCounts(results: readonly RunResult[]): Record<string, Counts>
 	return counts;
 }
 
-export type ScenarioRuns = { clean: number; runs: number };
+export type ScenarioRuns = { clean: number; runs: number; skipped: number };
 
-/** Each scenario's clean runs out of its runs. A run is clean when no check failed in it. */
+/** Each scenario's clean runs out of its runs. A run is clean when no check failed in it. `skipped` counts the runs
+ * where a check skipped: such a run can be clean without having measured its behaviour. */
 export function scenarioRuns(results: readonly RunResult[]): Record<string, ScenarioRuns> {
 	const counts: Record<string, ScenarioRuns> = {};
 	for (const { scenario, checks } of results) {
-		const entry = counts[scenario] ??= { clean: 0, runs: 0 };
+		const entry = counts[scenario] ??= { clean: 0, runs: 0, skipped: 0 };
 		entry.runs += 1;
+		if (checks.some((c) => c.status === 'skip')) entry.skipped += 1;
 		if (!checks.some((c) => c.status === 'fail')) entry.clean += 1;
 	}
 	return counts;
@@ -114,9 +117,9 @@ function scenarioTable(entries: readonly LabelledResult[]): string[] {
 		`| Scenario (clean runs / runs) | ${entries.map(({ label }) => label).join(' | ')} |`,
 		`|---|${entries.map(() => '---').join('|')}|`,
 		`| **pass^k: scenarios clean on every run** | ${counts.map(passK).join(' | ')} |`,
-		...names.map((name) => `| ${name} | ${counts.map((c) => c?.[name] ? `${c[name].clean} / ${c[name].runs}` : '–').join(' | ')} |`),
+		...names.map((name) => `| ${name} | ${counts.map((c) => c?.[name] ? `${c[name].clean} / ${c[name].runs}${c[name].skipped ? `, ${c[name].skipped} with a skipped check` : ''}` : '–').join(' | ')} |`),
 		'',
-		'A run is clean when no check failed in it. pass^k counts the scenarios that were clean on all their runs.',
+		'A run is clean when no check failed in it. pass^k counts the scenarios that were clean on all their runs. A skipped check measured nothing, so read a clean run that had one in its transcript.',
 		'',
 	];
 }
