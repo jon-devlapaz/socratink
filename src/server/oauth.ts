@@ -2,12 +2,10 @@ import type { Context, Hono } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import { appConfig } from '../config/app.config.ts';
 import type { AuthConfig } from '../config/auth.ts';
-import { sessionUsesSecureCookie } from '../config/session.ts';
+import { oauthStateCookieName, sessionUsesSecureCookie } from '../config/session.ts';
 import type { AuthDb } from './auth-db.ts';
 import { clearGuestTurns } from './guest-turns.ts';
 import { readSession, writeSessionCookie } from './session.ts';
-
-const oauthStateCookieName = 'socratink-oauth-state';
 
 type OAuthProvider = 'google' | 'github';
 

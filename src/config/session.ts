@@ -2,6 +2,8 @@ import { isHostedEnvironment, type HostedEnvironment } from './hosted.ts';
 import { appConfig } from './app.config.ts';
 
 export const sessionCookieName = 'socratink-session';
+/** Held from the start of a sign-in until its callback answers, 10 minutes at most. */
+export const oauthStateCookieName = 'socratink-oauth-state';
 
 export type SessionEnvironment = HostedEnvironment & Readonly<{
 	SESSION_SECRET?: string;
@@ -27,6 +29,14 @@ export function isSessionUserId(value: unknown): value is string {
 }
 
 export type SessionCookieKind = 'guest' | 'registered';
+
+/** How long the browser keeps each kind of session cookie, in seconds; undefined ends it with the browser.
+ * A guest has no other way back to their maps, so the cookie must outlast the longest gap before a check (30 days,
+ * check-schedule.ts) with two weeks to spare; each visit starts the time again. On a shared computer the next person can
+ * open that guest's work until then, unless the guest clears it in Settings (forget-guest.ts). A signed-in learner loses nothing by signing in again, and the server cannot yet
+ * end their session early (#255), so theirs still ends with the browser. */
+export const guestSessionMaxAge = 45 * 24 * 60 * 60;
+export const registeredSessionMaxAge: number | undefined = undefined;
 
 export type SessionCookie = Readonly<{
 	userId: string;
