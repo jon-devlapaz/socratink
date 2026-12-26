@@ -39,7 +39,7 @@ import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
  * - A chat that works toward a goal from the learner's own page (page-room.ts) draws no map here and grades one answer,
  *   the one to the explain question code showed. It counts as helped: the replies before it talked the goal through.
  *   So does the room's first answer in a visit from Home, when that chat stored none.
- *   Giving that question up (gaveUp), or the question of a later check, is stored wrong when the grader skips it, so its
+ *   Giving that question up (gaveUp), or the question of a numbered later check, is stored wrong when the grader skips it, so its
  *   next check from memory still comes. A later check given up counts as helped only when they asked to be told, or had help before.
  * Learner text goes only to the conversation's own model. */
 
@@ -399,8 +399,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		return { grade: 'failed', problems: graded.problems };
 	}
 	if ('skipped' in graded) {
-		const explained = due?.target.roomId ?? firstRoom ?? (sitting && submission.step?.kind === 'room-next' ? written?.roomId : undefined);
+		// A drafted room's check has no number, so two chats could each store a give-up: it stores none.
+		const explained = (dueAsked?.later === undefined ? undefined : dueAsked.roomId) ?? firstRoom ?? (sitting && submission.step?.kind === 'room-next' ? written?.roomId : undefined);
 		if (!explained || !gaveUp(submission.text, noAttempt({ text: submission.text }))) return { grade: 'skipped' };
+		// No model read this message (attempts 0). It gives a later check up only when it is nothing but the request to be told.
+		if (due && graded.attempts === 0 && !bareRequest.test(submission.text.replaceAll(',', ' '))) return { grade: 'skipped' };
 		// Day one of a page goal is always with help. A later check is helped only by what they asked for here or saw before it.
 		const helped = !due || asksForAnswer(submission.text) || bareRequest.test(submission.text) || dueHelped || await taughtIn(explained);
 		const given = recordCheck({ roomId: explained, kind: 'explain', unprompted: false, aided: helped, result: 'wrong', response: 'free', dontKnow: true },
