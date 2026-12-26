@@ -44,6 +44,8 @@ export type DisplayedTurn = {
 	page?: string;
 	/** That page's own id (LearnerPage). */
 	pageId?: string;
+	/** The reply to this turn, or this reply, was stopped or failed. Set on the last turn its message shows (#303). */
+	stopped?: 'aborted' | 'failed';
 };
 
 export function displayedAssistantTurn(input: {
@@ -234,6 +236,9 @@ export function visibleTurnsFromHistory(
 	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
 ): DisplayedTurn[] {
 	const visible: DisplayedTurn[] = [];
+	const lastShown = new Map<string | undefined, DisplayedTurn>();
+	const stopped = new Map(history.settlements.flatMap(({ submissionId, outcome }) =>
+		outcome === 'completed' ? [] : [[submissionId, outcome] as const]));
 	const supersededSubmissionIds = supersededFailedSubmissionIds(history);
 	for (const message of history.messages) {
 		if (message.submissionId && supersededSubmissionIds.has(message.submissionId)) continue;
@@ -242,6 +247,7 @@ export function visibleTurnsFromHistory(
 			if (!text) continue;
 			visible.push({ ...displayedLearnerTurn(text, visible.at(-1)?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer),
 				...(message.metadata?.page && { page: message.metadata.page.name, pageId: message.metadata.page.id }) });
+			lastShown.set(message.submissionId, visible.at(-1)!);
 			continue;
 		}
 		const turn = displayedAssistantTurn({
@@ -250,9 +256,16 @@ export function visibleTurnsFromHistory(
 			submissionId: message.submissionId,
 			reveal: revealFromParts(message.parts),
 			modelRoute: modelRouteLabel(message.metadata),
-			tools: toolsFromParts(message.parts),
+			// A call its reply left unfinished runs no more, and has nothing to show.
+			tools: toolsFromParts(message.parts).filter((call) => call.state !== 'running' || !stopped.has(message.submissionId ?? '')),
 		});
-		if (turn) visible.push(turn);
+		if (!turn) continue;
+		visible.push(turn);
+		lastShown.set(message.submissionId, turn);
+	}
+	for (const [submissionId, outcome] of stopped) {
+		const turn = lastShown.get(submissionId);
+		if (turn) turn.stopped = outcome;
 	}
 	return visible;
 }

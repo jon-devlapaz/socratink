@@ -269,6 +269,22 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	margin-block-start: var(--space-1);
 }
 
+/* Socratink's note on a reply that never finished: at the left in ink, so it is not read as the learner's words. */
+.reply-stopped {
+	margin: 0;
+	color: var(--ink);
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
+	line-height: var(--leading-normal);
+}
+
+.turn + .reply-stopped {
+	margin-top: var(--space-2);
+}
+
+.reply-stopped + .turn {
+	margin-top: var(--space-5);
+}
+
 #active-turn {
 	padding: var(--space-2) var(--conversation-text-inset) var(--space-5);
 }

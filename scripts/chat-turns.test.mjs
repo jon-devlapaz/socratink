@@ -421,10 +421,36 @@ test('preserves a non-adjacent failed same-text attempt across another exchange'
 	});
 
 	assert.deepEqual(turns, [
-		{ role: 'You', text: 'same learner work' },
+		{ role: 'You', text: 'same learner work', stopped: 'failed' },
 		{ role: 'You', text: 'different learner work' },
 		{ role: 'Assistant', text: 'unrelated reply' },
 		{ role: 'You', text: 'same learner work' },
+	]);
+});
+
+// A learner who came back could take half an explanation for the whole one, and a question whose card never came said
+// "present_question · running" (#303).
+test('a stopped or failed reply says so, and a call it left unfinished is gone', () => {
+	const say = (submissionId, role, ...parts) => ({ submissionId, role, display: 'visible', parts });
+	const words = (text) => ({ type: 'text', text });
+	const running = { type: 'dynamic-tool', toolName: 'present_question', toolCallId: 'call', state: 'input-available', input: {} };
+	const turns = visibleTurnsFromHistory({
+		settlements: [
+			{ submissionId: 'whole', outcome: 'completed' }, { submissionId: 'half', outcome: 'aborted' },
+			{ submissionId: 'card', outcome: 'failed' }, { submissionId: 'later', outcome: 'completed' },
+		],
+		messages: [
+			say('whole', 'user', words('What is a loop?')), say('whole', 'assistant', words('It repeats.')),
+			say('half', 'user', words('What is recursion?')), say('half', 'assistant', words('Start by picturing a ball.'), running),
+			say('card', 'user', words('Ask me something')), say('card', 'assistant', running),
+			say('later', 'user', words('And a base case?')), say('later', 'assistant', words('It stops the calls.')),
+		],
+	});
+	assert.deepEqual(turns, [
+		{ role: 'You', text: 'What is a loop?' }, { role: 'Assistant', text: 'It repeats.' },
+		{ role: 'You', text: 'What is recursion?' }, { role: 'Assistant', text: 'Start by picturing a ball.', stopped: 'aborted' },
+		{ role: 'You', text: 'Ask me something', stopped: 'failed' },
+		{ role: 'You', text: 'And a base case?' }, { role: 'Assistant', text: 'It stops the calls.' },
 	]);
 });
 
@@ -541,7 +567,7 @@ test('skips marker-only assistant history rows after stripping', () => {
 		],
 	});
 
-	assert.deepEqual(turns, [{ role: 'You', text: 'hello' }]);
+	assert.deepEqual(turns, [{ role: 'You', text: 'hello', stopped: 'failed' }]);
 });
 
 test('strips internal assistant markers before history is shown', () => {
