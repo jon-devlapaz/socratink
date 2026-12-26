@@ -89,6 +89,10 @@ export function lastAnswerOf(checks: readonly Check[], conversationId: string, h
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
 	shape: MapShape; start?: StartRoom; next?: StartRoom; nextCheckAt?: string; archived?: true; library?: string };
 
+/** A chat on a goal from the learner's page whose written question has not come yet, so no map stands for it. `goal` is
+ * the learner's own words and `at` when they last sent a message there. The page line, the grading key, is never here. */
+export type OpenGoal = { id: string; goal: string; at: string };
+
 type StartRoom = { id: string; title: string; canDo: string;
 	/** The learner is in this room (`next` only), so the shelf's card can say "You are here". */
 	here?: true;

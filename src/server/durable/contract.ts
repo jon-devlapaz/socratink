@@ -107,3 +107,6 @@ export type Engine = {
 	abort: (conversationId: string, submissionId: string) => Promise<boolean>;
 	close: () => Promise<void>;
 };
+/** The engine as it is opened, with the read that only looks. `snapshot` starts an unfinished reply again; `peek` gives
+ * the stored chat as it is: it never recovers a message, never calls a model and writes nothing. */
+export type OpenedEngine = Engine & { peek: Engine['snapshot'] };

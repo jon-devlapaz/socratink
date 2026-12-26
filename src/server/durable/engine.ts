@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type EntryRecord, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type Engine, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
+import { inputKind, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type OpenedEngine, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { findGoalLine, typedGoal } from './goal-pick.ts';
@@ -46,7 +46,7 @@ type Owner = { storage: OwnedStorage; harness: Harness; root: Conversation; mode
 	setSubmission: (submissionId: string) => void;
 	stop: () => Promise<void>; done?: Promise<void>; interrupted: boolean };
 
-export async function openEngine(options: EngineOptions): Promise<Engine> {
+export async function openEngine(options: EngineOptions): Promise<OpenedEngine> {
 	const manager = createDurableStorage(options.target);
 	const active = new Map<string, Owner>();
 	const opening = new Map<string, Promise<Owner | undefined>>();
@@ -300,6 +300,7 @@ export async function openEngine(options: EngineOptions): Promise<Engine> {
 			const follower = follow(id);
 			try { return await follower.snapshot(); } finally { await follower.close(); }
 		},
+		peek: snapshot,
 		follow,
 		async abort(id, submissionId) {
 			// Cancel through this submission only: a later one, such as a reply another
