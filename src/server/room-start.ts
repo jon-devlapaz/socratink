@@ -222,6 +222,15 @@ async function pageAskStep(store: SkillMapStore, conversationId: string, state: 
 	return { kind: 'room-ask', roomId: page.roomId, roomTitle: page.title, ask: { question: page.question, keyIdeas: [page.line] } };
 }
 
+/** The room ended and the learner wrote again: the tutor is still told where it is, and the message is not graded. The chat
+ * alone says so, so this holds when the map cannot be read (engine.ts submit). Asked only while no written question is open. */
+export function roomOverStep(state: StepState, input: StepInput): Step | undefined {
+	const over = roomOver(state);
+	// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
+	const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
+	return over && !press ? { kind: 'room-over', roomTitle: over } : undefined;
+}
+
 /** After the first answer in a begun room: the learner answers the written question the last reply ended on.
  * The tutor judges it against that question's key ideas and ends on the room's next written question, if one
  * is left. A request for help leaves the question open (room-help). "I don't know" or "just tell me" spends it: the tutor explains, and the next question shows. */
@@ -233,13 +242,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	const due = openDueCheck(state);
 	if (due) return dueAnswerOrHelp(due, input);
 	const open = openFixedQuestion(state);
-	if (!open) {
-		// The room ended and the learner wrote again: the tutor is still told where it is.
-		const over = roomOver(state);
-		// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
-		const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
-		return over && !press ? { kind: 'room-over', roomTitle: over } : pageAskStep(store, conversationId, state, input);
-	}
+	if (!open) return roomOverStep(state, input) ?? pageAskStep(store, conversationId, state, input);
 	// The explain question of the learner's own page goal: its step holds the question and its key, so a slow map read can
 	// never leave the answer without a step. It is the only written question of the day.
 	const asked = state.submissions.findLast(({ step }) => step?.kind === 'room-ask')?.step;
