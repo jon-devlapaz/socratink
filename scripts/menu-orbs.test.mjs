@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { expect } from 'playwright/test';
 import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor } from '../src/learning/curated-maps.ts';
@@ -147,6 +148,34 @@ test('the feedback fields show focus', async (t) => {
 	await page.locator('#feedback-trigger').click();
 	await page.locator('#feedback-form').waitFor();
 	for (const name of ['message', 'name']) await showsFocus(page, page.locator(`#feedback-form [name="${name}"]`), `feedback ${name}`);
+});
+
+test('editing feedback while the service asks for a wait keeps the wait, then sends the edited words once (#312)', async (t) => {
+	const page = await openApp(t, { feedback: true });
+	const sent = [];
+	await page.route('**/api/feedback', (route) => {
+		sent.push(route.request().postDataJSON());
+		return sent.length === 1 ? route.fulfill({ status: 503, headers: { 'Retry-After': '6' } })
+			: route.fulfill({ status: 202, json: { id: 'accepted' } });
+	});
+	await openMenu(page);
+	await page.locator('#feedback-trigger').click();
+	const message = page.locator('#feedback-form [name="message"]');
+	const send = page.locator('#feedback-send');
+	const status = page.locator('#feedback-status');
+	const wait = 'Feedback could not be sent. Try again in a moment.';
+	await message.fill('The map did not open.');
+	await send.click();
+	await expect(status).toHaveText(wait);
+	await message.fill('The map did not open on my phone.');
+	assert.equal(await status.innerText(), wait, 'the wait still shows after an edit');
+	assert.equal(await send.isDisabled(), true, 'the send key still waits after an edit');
+	await expect(send).toBeEnabled({ timeout: 15_000 });
+	assert.equal(await message.inputValue(), 'The map did not open on my phone.');
+	await send.click();
+	await expect(status).toHaveText('Thanks. Your feedback was sent.');
+	assert.deepEqual(sent.map((body) => body.message), ['The map did not open.', 'The map did not open on my phone.']);
+	assert.notEqual(sent[0].submission_id, sent[1].submission_id, 'edited words are a new report');
 });
 
 test('keyboard focus on an orb is the 2px teal ring around its face, not an underline', async (t) => {
