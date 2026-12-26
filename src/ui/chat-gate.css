@@ -6,6 +6,12 @@
 	text-align: center;
 }
 
+/* Home hides the current step (intro.css). A guest with no turns left sees the sign-in card there too (#393). */
+.conversation-empty .active-node:has(.chat-gate-card) {
+	display: flex;
+	flex: none;
+}
+
 .chat-gate-message {
 	margin: 0 0 var(--space-4);
 	font-size: var(--text-base);

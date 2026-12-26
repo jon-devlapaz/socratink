@@ -873,7 +873,7 @@ test('endingCheck marks the chat\'s own one-room map', async () => {
 	const view = { ...mapView(page, [answer.value]), id: 'learner:chat' };
 	const only = view.rooms[0];
 	assert.ok(only.nextCheckAt);
-	const check = { title: only.title, at: only.nextCheckAt, lastTried: '2026-12-24T12:00:00.000Z' };
+	const check = { title: only.title, at: only.nextCheckAt, uncleared: true, lastTried: '2026-12-24T12:00:00.000Z' };
 	assert.deepEqual(endingCheck(view, 'learner:chat'), { ...check, own: true });
 	assert.deepEqual(endingCheck(view, 'learner:other'), check, 'another chat on this map is not its own');
 	assert.equal(endingCheck({ ...mapView(page, []), id: 'learner:chat' }, 'learner:chat'), undefined, 'no stored check, no time');
@@ -903,6 +903,26 @@ test('endingCheck says what a pass earned only for this chat\'s own graded answe
 	// Help on the room stored after the pass: the help line stands, so nothing else may.
 	const helpedSince = { ...passed, rooms: [{ ...passed.rooms[0], helped: true }], lastAnswer };
 	assert.equal(earned(helpedSince), undefined);
+});
+
+// Failure case: a learner left a room's ending thinking the room was done, or a cleared room says it is not.
+test('endingCheck says whether the room is still to clear, from the map', async () => {
+	const { endingCheck } = await import('../src/learning/skill-map-view.ts');
+	const uncleared = (view) => endingCheck(view, 'learner:chat').uncleared;
+	const base = { roomId: 'base-case' };
+	for (const answers of [[base], [{ ...base, result: 'wrong' }], [{ ...base, aided: true }]]) {
+		assert.equal(uncleared(mapView(map, checksFor(answers), 'base-case')), true, JSON.stringify(answers));
+	}
+	assert.equal(uncleared(pageAfter({})), true, 'a page room\'s first answer');
+	assert.equal(uncleared(pageAfter({}, own)), true);
+	const passed = pageAfter({}, own, own, own);
+	assert.equal(passed.rooms[0].state, 'cleared');
+	assert.ok(endingCheck(passed, 'learner:chat').at, 'a cleared room still has a check to come');
+	assert.equal(uncleared(passed), undefined);
+	const steps = Array(5).fill(base);
+	const library = mapView(map, checksFor(steps), 'base-case');
+	assert.equal(room(library, 'base-case').state, 'cleared');
+	assert.equal(uncleared(library), undefined);
 });
 
 test('a one-room map is titled by its room', () => {

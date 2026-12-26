@@ -475,8 +475,10 @@
 	color: var(--tutor-help);
 }
 
-/* Red pencil: the card that ends the conversation. Going Home with nothing here to delete is a plain key. */
-#start-over-confirm:not([data-plain]) {
+/* Red pencil: the card that ends the conversation, or clears a guest's work. Going Home with nothing here to delete is a
+ * plain key. */
+#start-over-confirm:not([data-plain]),
+#forget-guest-confirm {
 	color: var(--key-red);
 }
 

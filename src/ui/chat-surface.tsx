@@ -1,20 +1,23 @@
 import { ChatApiError, type WireReply } from '../config/chat-wire.ts';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { AuthGateCard } from './chat-gate.tsx';
+import { AuthGateCard, type GateReason } from './chat-gate.tsx';
 import './chat-gate.css';
 import { loadAuthProviders, type AuthProviders } from './session.ts';
 import {
 	ChatRequestCoordinator,
 	conversationSwitchGuidance,
+	conversationWasChosen,
 	chatRequestControls,
 	guestTurnsNotice,
+	guestRetryRefused,
 	guestTurnsSpent,
 	isGuestCardOnlyError,
 	isGuestTurnLimitError,
 	type ChatRequestState,
 	openChatConversation,
 	startNewChatConversation,
+	unfinishedReplyFromHistory,
 	unsettledSubmissionFromHistory,
 	watchChatConversationReset,
 	switchChatConversation,
@@ -23,9 +26,10 @@ import {
 } from './client/conversation.ts';
 import { checkTrayOwner } from './client/tray-owner.ts';
 import { pageGoals, takeGoal } from './client/page-goals.ts';
+import { forgetGuest, watchForgottenGuest } from './client/forget-guest.ts';
 import { onHome, tray } from './client/tray.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
-import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft } from './client/chat-draft.ts';
+import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft, keepDraftsForSignIn } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { homeScreenEvent } from './discovery.tsx';
 import { RoomOpening } from './room-opening.tsx';
@@ -81,7 +85,9 @@ type SendSource =
 
 export type TranscriptContent = { history: ReactNode; active: ReactNode; questionActive: boolean;
 	/** The answer whose reply ended this chat's room, once one did. */
-	endedBy?: string };
+	endedBy?: string;
+	/** The room on screen, which the screen's heading names. */
+	room?: string };
 
 export function mountChatSurface(options: Readonly<{
 	userId: string;
@@ -133,6 +139,8 @@ export function mountChatSurface(options: Readonly<{
 	/** Set by appendAssistantReply for the one paint that shows the reply that just landed (transcript.css deal). */
 	let dealReply = false;
 	const roomWaitMs = 1500;
+	/** How long a guest with no turns left waits for the sign-in ways before the conversation shows without them. */
+	const gateWaitMs = 1000;
 	/** Set while the opening is being read, so a first message waits for the question it will be checked against. */
 	let openingLoad: Promise<void> | undefined;
 	let openingRefused = false;
@@ -176,6 +184,8 @@ export function mountChatSurface(options: Readonly<{
 	});
 	let trailOpen = false;
 	let hasEntered = false;
+	/** The learner opened this conversation, and it has not shown yet. */
+	let arriving = conversationWasChosen();
 	let turns: DisplayedTurn[] = [];
 	let requestState: ChatRequestState = requests.state;
 	const transcript = attachTranscriptScroll(card);
@@ -221,7 +231,7 @@ export function mountChatSurface(options: Readonly<{
 			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn">
 				<RoomFoot after landed={endingLanded} room={roomShown()?.roomTitle} practice={typeof opening === 'object' && opening.mode === 'practice'} /></div>}
 		</>;
-		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId }));
+		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle }));
 	}
 
 	function paintLiveText() {
@@ -229,15 +239,32 @@ export function mountChatSurface(options: Readonly<{
 		if (requestState.kind === 'waiting') transcript.grow(renderTranscript);
 	}
 
-	let cachedProviders: AuthProviders | undefined;
-	async function gateProviders(): Promise<AuthProviders> {
-		cachedProviders ??= await loadAuthProviders();
-		return cachedProviders;
+	let providersAnswer: Promise<AuthProviders> | undefined;
+	function gateProviders(): Promise<AuthProviders> {
+		return providersAnswer ??= loadAuthProviders();
 	}
 
-	async function guestGate(): Promise<ReactNode> {
-		const providers = await gateProviders();
-		return providers.google || providers.github ? <AuthGateCard providers={providers} /> : null;
+	let guestNoticeWords = '';
+	/** Unchanged words keep their link, so a repaint never drops its focus. */
+	function showGuestNotice(words: string) {
+		if (words === guestNoticeWords) return;
+		guestNoticeWords = words;
+		const link = document.createElement('a');
+		link.href = '/login.html';
+		link.textContent = 'Sign in';
+		link.addEventListener('click', () => keepDraftsForSignIn());
+		guestNotice.replaceChildren(...(words ? [`${words} `, link, ' to keep learning.'] : []));
+	}
+
+	async function guestGate(reason: GateReason): Promise<ReactNode> {
+		const answer = gateProviders();
+		const providers = await Promise.race([answer, new Promise<undefined>((resolve) => window.setTimeout(resolve, gateWaitMs))]);
+		// A slow answer never holds the conversation back: it shows now, and the card joins it when the answer comes.
+		if (!providers) {
+			void answer.then(() => paint('hold'));
+			return null;
+		}
+		return providers.google || providers.github ? <AuthGateCard providers={providers} reason={reason} /> : null;
 	}
 
 	async function requestStateElement(
@@ -250,11 +277,12 @@ export function mountChatSurface(options: Readonly<{
 				return <AuthGateCard providers={providers} reason={reason} />;
 			}
 		}
-		return <RequestStateTurn state={state} onAction={async () => {
+		return <RequestStateTurn state={state} onAction={guestRetryRefused(requests.guestTurnsUsed, state) ? undefined : async () => {
 			if (state.kind === 'recovery') {
 				await reconnect();
 			} else {
-				const text = state.outcome === 'not-admitted' ? input.value.trim() || state.text : state.text;
+				// Words in the composer replace a refused message the learner typed, never a refused press.
+				const text = state.outcome === 'not-admitted' && lastSendTyped ? input.value.trim() || state.text : state.text;
 				await sendMessage(text, { kind: 'retry', attempt: state });
 			}
 		}} />;
@@ -285,6 +313,16 @@ export function mountChatSurface(options: Readonly<{
 		messages.hidden = !trailOpen;
 	}
 
+	/** Opening a room loads the page again, so focus fell to the page's top and nothing said where the learner was
+	 * (simulated keyboard learner, 2026-12-26). As on Home's screens, it goes to the heading, once: when the
+	 * conversation and its opening have been read, and only while nothing else holds it. */
+	function arriveAtHeading(kind: PaintKind, empty: boolean) {
+		if (kind !== 'restore') arriving = false;
+		if (!arriving || requestState.kind === 'restoring' || (opening === undefined && !roomWaited)) return;
+		arriving = false;
+		if (!empty && (!document.activeElement || document.activeElement === document.body)) elements.heading.focus({ preventScroll: true });
+	}
+
 	async function paint(kind: PaintKind, landing: 'start' | 'live-edge' = 'start') {
 		const version = ++paintVersion;
 		const render = async () => {
@@ -295,11 +333,13 @@ export function mountChatSurface(options: Readonly<{
 				activeTurn.classList.remove('is-exiting');
 			}
 			const spent = guestTurnsSpent(requests.guestTurnsUsed, requestState) && !current.at(-1)?.questionnaire;
-			const nextStatus = requestState.kind === 'recovery' || requestState.kind === 'terminal'
-				? await requestStateElement(requestState) : spent ? await guestGate() : null;
+			const state = requestState;
+			const gate = spent && (state.kind !== 'terminal' || guestRetryRefused(requests.guestTurnsUsed, state))
+				? await guestGate(state.kind === 'terminal' && state.outcome === 'failed' ? 'reply-failed' : 'typed') : null;
+			const nextStatus = gate ?? (state.kind === 'recovery' || state.kind === 'terminal' ? await requestStateElement(state) : null);
 			if (version !== paintVersion) return;
 			status = nextStatus;
-			guestNotice.textContent = spent && nextStatus ? '' : guestTurnsNotice(requests.guestTurnsUsed, requestState);
+			showGuestNotice(gate ? '' : guestTurnsNotice(requests.guestTurnsUsed, requestState));
 			questionActive = Boolean(current.at(-1)?.questionnaire) && !cardLocked(requestState);
 			const draftIds = questionsWithDrafts(turns);
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;
@@ -326,6 +366,7 @@ export function mountChatSurface(options: Readonly<{
 				const reply = item.role === 'You' && current[index + 1]?.role === 'Assistant' ? current[index + 1] : undefined;
 				return <ActiveTurn key={`${earlier.length + index}-${item.role}`}
 					item={item}
+					latest={last}
 					inkFrom={reply?.text}
 					inkDrawn={deal && index + 1 === current.length - 1}
 					questionDraft={last ? questionDraft : undefined}
@@ -358,6 +399,7 @@ export function mountChatSurface(options: Readonly<{
 			const empty = nothingSaidYet && !room;
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
+			arriveAtHeading(kind, empty);
 			syncSendButton();
 			// A blank Home takes back words left in Home's composer when a room or a goal's chat was opened from it (chat-draft.ts).
 			if (empty && !input.value) {
@@ -401,6 +443,7 @@ export function mountChatSurface(options: Readonly<{
 	}
 
 	const sound = mountSoundCues();
+	watchForgottenGuest(options.userId);
 	watchChatConversationReset(() => {
 		cardDraft.clear();
 		draft.clear();
@@ -633,6 +676,11 @@ export function mountChatSurface(options: Readonly<{
 			const last = turns.at(-1);
 			if (last?.role === 'You' && last.text === state.text) turns = turns.slice(0, -1);
 		}
+		// Once the learner writes on, this step still says that its reply never finished.
+		const asked = turns.at(-1);
+		if (state.kind === 'terminal' && state.outcome !== 'not-admitted' && asked?.role === 'You') {
+			turns = [...turns.slice(0, -1), { ...asked, stopped: state.outcome }];
+		}
 		applyRequestControls(state);
 		await paint('hold');
 		if (moveFocus) focusAfterRequestStatePaint(state, elements);
@@ -652,7 +700,7 @@ export function mountChatSurface(options: Readonly<{
 	});
 
 	async function restoreConversation() {
-		if (requests.state.kind !== 'idle') return;
+		if (!requests.canRestore) return;
 		settledElsewhere = false;
 		let unsettled: ReturnType<typeof unsettledSubmissionFromHistory> | undefined;
 		requests.beginRestore();
@@ -661,14 +709,16 @@ export function mountChatSurface(options: Readonly<{
 		try {
 			let visible: DisplayedTurn[] = [];
 			try {
-				const history = await conversation.history();
+				const history = await conversation.history({ onGuestTurns: (used) => { requests.guestTurnsUsed = used; } });
 				unsettled = unsettledSubmissionFromHistory(history);
-				const unsettledSubmissionId = unsettled?.submissionId;
-				const restoredHistory = unsettled
+				// A stopped or failed latest reply comes back as the tab that saw it end shows it: the notice and Send again, not its words.
+				const unfinished = unfinishedReplyFromHistory(history);
+				const openSubmissionId = unsettled?.submissionId ?? unfinished?.submissionId;
+				const restoredHistory = openSubmissionId
 					? {
 						...history,
 						messages: history.messages.filter(
-							(message) => message.submissionId !== unsettledSubmissionId || message.role === 'user',
+							(message) => message.submissionId !== openSubmissionId || message.role === 'user',
 						),
 					}
 					: history;
@@ -677,7 +727,10 @@ export function mountChatSurface(options: Readonly<{
 					liveReply = createLiveReply(unsettled.text, unsettled.cardHelp?.kind);
 					requestState = requests.hydrate(unsettled.text, unsettled.submissionId);
 				} else {
-					requests.finishRestore();
+					const asked = visible.at(-1);
+					const again = unfinished && asked?.role === 'You' ? { text: asked.text, error: unfinished } : undefined;
+					if (again) lastSendTyped = !asked?.cardHelp && !asked?.learnerKind;
+					requests.finishRestore(again);
 					requestState = requests.state;
 				}
 			} catch (error) {
@@ -722,6 +775,11 @@ export function mountChatSurface(options: Readonly<{
 		hasConversation() {
 			return turns.length > 0 || requestState.kind !== 'idle';
 		},
+		/** The tutor has replied here, so what the learner sent is saved and History lists it. An unsent draft, or a
+		 * first send that was refused, is not there. */
+		hasReply() {
+			return turns.some((turn) => turn.role === 'Assistant');
+		},
 		/** A room begun from the library is on screen, answered or not. */
 		showsRoom() {
 			return Boolean(roomShown());
@@ -757,6 +815,14 @@ export function mountChatSurface(options: Readonly<{
 		switchConversation(id: string) {
 			return switchChatConversation(id, () => dictation.cancel());
 		},
+		/** A guest's work leaves this browser; the page loads again on a fresh Home. Throws when it could not. */
+		forgetGuest() {
+			return forgetGuest(options.userId, () => {
+				dictation.cancel();
+				cardDraft.clear();
+				draft.clear();
+			});
+		},
 		sound,
 	};
 }
@@ -790,6 +856,7 @@ function queryChatSurface() {
 		button: requireElement<HTMLButtonElement>('.composer-send button[type="submit"]', form),
 		lockup,
 		card: requireElement<HTMLElement>('.active-node'),
+		heading: requireElement<HTMLElement>('#conversation-title'),
 		activeTurn: requireElement<HTMLElement>('#active-turn'),
 		trailToggle: requireElement<HTMLButtonElement>('#trail-toggle'),
 		trailLabel: requireElement<HTMLElement>('#trail-toggle-label'),

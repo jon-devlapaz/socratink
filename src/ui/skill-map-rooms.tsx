@@ -51,7 +51,9 @@ export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; se
 								<span className="skill-map-node" aria-hidden="true" />
 								<span className="skill-map-row-text">
 									<span className="skill-map-row-name">{hidden} more {hidden === 1 ? 'room' : 'rooms'}</span>
-									<span className="skill-map-row-can">Named once a door to {hidden === 1 ? 'it' : 'them'} opens.</span>
+									{/* deriveMap's two rules (skill-map.ts): a room opens once every room it needs is cleared, and fog lifts
+									 * from a room once a room that leads to it is open. A soft door only suggests an order, so not "every room before it". */}
+									<span className="skill-map-row-can">A room opens once you clear the rooms it needs. It gets its name once an open room leads to it.</span>
 								</span>
 							</li>
 						)}

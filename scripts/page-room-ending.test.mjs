@@ -194,6 +194,7 @@ test('a message after the ending keeps the check line, the map key and the label
 	const label = page.locator('.map-strip-news');
 	const seen = async (when) => {
 		await page.locator('.turn-room-check').waitFor({ state: 'attached' });
+		assert.match(await page.locator('.turn-room-check').textContent(), / · Not cleared yet\. Check from memory tomorrow at .+, on Home\.$/u, when);
 		await page.waitForTimeout(200);
 		const at = await measure(page);
 		assert.ok(at.key <= at.view.bottom, `${when}: the key ends at ${at.key}, the view at ${at.view.bottom}`);

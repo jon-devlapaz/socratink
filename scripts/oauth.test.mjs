@@ -163,6 +163,21 @@ async function withMockFetch(routes, run) {
 
 const googleTokenRoute = () => ({ access_token: 'test-access-token' });
 
+test('a guest cookie is not renewed while a sign-in is under way, so another tab cannot put it back over the account', async () => {
+	await withAuthDb(async (authDb) => {
+		const app = createCallbackApp(authDb);
+		const guest = await mintGuest(app);
+		const visit = (cookies) => app.request('/api/session', { headers: { Cookie: cookies } });
+		assert.equal((await visit(guest.cookies)).headers.getSetCookie().length, 1, 'an ordinary visit renews it');
+		// The browser sends the sign-in's state cookie from every tab until the callback has answered.
+		const { cookies } = await startLogin(app, 'google', guest.cookies);
+		const during = await visit(cookies);
+		assert.equal(during.status, 200);
+		assert.equal((await during.json()).userId, guest.userId);
+		assert.deepEqual(during.headers.getSetCookie(), []);
+	});
+});
+
 test('Google callback creates a new user from the guest session and keeps the session id', async () => {
 	await withAuthDb(async (authDb) => {
 		const rekeys = [];

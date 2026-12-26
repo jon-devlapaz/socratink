@@ -321,8 +321,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 				await expect(page.locator('#message')).toBeDisabled();
 				await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
 				assert.equal(await page.locator('.chat-gate-message').innerText(), source === 'composer'
-					? 'You’ve used your guest turns. Sign in to save your conversation and keep learning.'
-					: 'You’ve used your guest turns, so your last answer wasn’t sent. Sign in to save your conversation and try it again.');
+					? 'You’ve used your guest turns. Sign in to keep learning and to see your History on any device.'
+					: 'You’ve used your guest turns, so your last answer wasn’t sent. Sign in to try it again and to see your History on any device.');
 				await expect(page.locator('.chat-gate-card a')).toHaveCount(2);
 				if (width === 390 && source === 'question') await assertAccessible(page, 'Guest sign-in prompt');
 				await expect(page.locator('#active-turn .you, #messages .you')).toHaveCount(0);
@@ -349,10 +349,12 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(origin);
 			const notice = page.locator('#guest-turns-notice');
-			await expect(notice).toBeEmpty();
+			// The page knows the count as it loads, and the line leads to sign-in (#393).
+			await expect(notice).toHaveText(width === 390 ? '2 guest turns left. Sign in to keep learning.' : '1 guest turn left. Sign in to keep learning.');
+			await expect(notice.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login.html');
 			await send(page, 'A guest question');
 			await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
-			await expect(notice).toHaveText(width === 390 ? '1 guest turn left.' : 'You’ve used your guest turns. Sign in to keep learning.');
+			await expect(notice).toHaveText(width === 390 ? '1 guest turn left. Sign in to keep learning.' : 'You’ve used your guest turns. Sign in to keep learning.');
 			await expect(notice).toBeVisible();
 			// With no turns left, typed text would be refused, so it cannot be written.
 			if (width === 390) await expect(page.locator('#message')).toBeEnabled();
@@ -373,13 +375,17 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await send(page, 'A guest question');
 		await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
 		await page.locator('.chat-gate-card').waitFor();
-		assert.equal(await page.locator('.chat-gate-message').innerText(), 'You’ve used your guest turns. Sign in to save your conversation and keep learning.');
+		assert.equal(await page.locator('.chat-gate-message').innerText(), 'You’ve used your guest turns. Sign in to keep learning and to see your History on any device.');
 		await expect(page.locator('#guest-turns-notice')).toBeEmpty();
 		await expect(page.locator('#message')).toBeDisabled();
 		await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
 		await page.locator('#chat').evaluate(form => form.requestSubmit());
 		assert.deepEqual(fixture.sent, ['A guest question']);
 		await assertAccessible(page, 'Guest turns spent');
+		await page.reload();
+		await page.locator('.chat-gate-card').waitFor();
+		await expect(page.locator('#active-turn').getByText('Fresh reply', { exact: true })).toBeVisible();
+		await expect(page.locator('#message')).toBeDisabled();
 	});
 
 	await check('404-recovery-page', async (page) => {
@@ -944,6 +950,7 @@ function createServices(origin, session) {
 				return json({ submissionId }, 202, fixture.guestTurns === undefined ? {} : { 'X-Socratink-Guest-Turns': String(fixture.guestTurns++) });
 			}
 			if (!url.pathname.endsWith('/events')) {
+				const used = fixture.guestTurns === undefined ? {} : { 'X-Socratink-Guest-Turns': String(fixture.guestTurns - 1) };
 				if (fixture.mode === 'guest-limit' || fixture.card) return json({ messages: [{
 					role: 'assistant', display: 'visible', submissionId: 'guest-card', parts: [
 						{ type: 'text', text: 'What would you check?' },
@@ -952,8 +959,8 @@ function createServices(origin, session) {
 							choices: [{ value: 'check', label: 'Check', shortcut: 'c' }, { value: 'retry', label: 'Retry' }],
 						}] } }] : []),
 					],
-				}], settlements: [] });
-				return json({ messages: completed ? [{ role: 'assistant', display: 'visible', submissionId, parts: [{ type: 'text', text: 'Fresh reply' }] }] : [], settlements: [] });
+				}], settlements: [] }, 200, used);
+				return json({ messages: completed ? [{ role: 'assistant', display: 'visible', submissionId, parts: [{ type: 'text', text: 'Fresh reply' }] }] : [], settlements: [] }, 200, used);
 			}
 			reads += 1;
 			if (fixture.mode === 'recovery' && reads === 1) return json({ error: { type: 'interrupted', message: 'Read interrupted.' } }, 400);
