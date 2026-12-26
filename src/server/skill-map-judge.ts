@@ -230,9 +230,12 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	if (linked && await store.linkMode(conversationId, [owner]) === 'practice') return { grade: 'practice' };
 	// A page room has one written question. Outside its later check, a visit is graded only on the answer to that question while
 	// the room has no stored answer (room-start.ts pageOpening): any other message there answers the tutor's own, which has no key.
+	// The page's own chat asks the same question, so an answer there stores nothing once a visit's answer is stored.
 	const kind = submission.step?.kind;
-	if (linked && previousMap && pageRoomOf(previousMap) && !dueAsked && ((kind !== 'room-start' && kind !== 'room-next')
-		|| (await store.mapChecks(home, mapOwners(owner, home))).some((check) => check.submissionId !== `${conversationId}/${submissionId}`))) return { grade: 'skipped' };
+	const firstAnswer = linked && previousMap !== undefined && pageRoomOf(previousMap) !== undefined && !dueAsked;
+	if (firstAnswer && kind !== 'room-start' && kind !== 'room-next') return { grade: 'skipped' };
+	if ((firstAnswer || (sitting && kind === 'room-next')) && (await store.mapChecks(home, mapOwners(owner, home)))
+		.some((check) => check.submissionId !== (linked ? `${conversationId}/${submissionId}` : submissionId))) return { grade: 'skipped' };
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
 	// checks, noted before any grading (noteRoomHelp).
 	if (submission.step?.kind === 'room-over') return { grade: 'skipped' };
@@ -312,7 +315,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	let afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
 	// An answer that follows a help turn is never the learner's own work, whatever that help was (unsure counts as helped).
 	const openingAsked = opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question,
-		seenHelp: helpTurns > 0 || partial || opening.move !== 'ask' || opening.reading !== undefined || opening.firstAnswer === true };
+		seenHelp: helpTurns > 0 || partial || opening.move !== 'ask' || opening.reading !== undefined };
 	// After such turns later in the room, the question is the written one that stayed open, not the words of the last
 	// reply. With no help turn between, the help is what the reply that showed the question held.
 	const asker = snapshot.submissions[asked];
@@ -330,6 +333,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: openingAsked);
 	if (!question) return {};
+	// The first answer to a page room is always stored with help (PEDAGOGY.md rule 5), whatever turns came before it.
+	if (firstAnswer) question = { ...question, seenHelp: true };
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
 	const writtenRoom = (replied || stayedOpen) && submission.step?.kind === 'room-next' ? await store.linkedRoom(conversationId, [owner]) ?? typedRoom(snapshot) : undefined;
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
@@ -344,7 +349,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A message code knows is no answer (a hint press, "can you explain?") is never graded, so nothing is waited for. Nor is
 	// a first try in a page goal's chat.
 	let waitedMs: number | undefined;
-	if (fromReply && !sitting && !marked && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
+	if (fromReply && !sitting && !firstAnswer && !marked && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
 		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
 		&& confirmationDecides(replied!.text)) {
 		const started = Date.now();
@@ -365,8 +370,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const linkedGoal = roomOfLink ? previousMap.rooms.find((room) => room.id === roomOfLink) : undefined;
 	const target = due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written
 		?? (linkedGoal && { roomId: linkedGoal.id, keyIdeas: [linkedGoal.canDo] });
-	const firstAnswer = opening?.firstAnswer === true;
-	const helpRoom = due?.target.roomId ?? (afterHelpOnly || firstAnswer ? opening?.roomId : stayedOpen || sitting ? written?.roomId : undefined);
+	const firstRoom = firstAnswer ? (opening ?? written)?.roomId : undefined;
+	const helpRoom = due?.target.roomId ?? (firstRoom ?? (afterHelpOnly ? opening?.roomId : stayedOpen || sitting ? written?.roomId : undefined));
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
@@ -379,7 +384,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		return { grade: 'failed', problems: graded.problems };
 	}
 	if ('skipped' in graded) {
-		const explained = firstAnswer ? opening?.roomId : sitting && submission.step?.kind === 'room-next' ? written?.roomId : undefined;
+		const explained = firstRoom ?? (sitting && submission.step?.kind === 'room-next' ? written?.roomId : undefined);
 		if (!explained || !gaveUp(submission.text, noAttempt({ text: submission.text }))) return { grade: 'skipped' };
 		const given = recordCheck({ roomId: explained, kind: 'explain', unprompted: false, aided: true, result: 'wrong', response: 'free', dontKnow: true },
 			{ map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo), submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), seenHelp: true });

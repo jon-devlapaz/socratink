@@ -210,6 +210,8 @@ async function pageAskStep(store: SkillMapStore, conversationId: string, state: 
 	}
 	const page = pageRoomOf(map);
 	if (!page || map?.goal !== goal.goal) return undefined;
+	// The reply that asked the question here failed or was stopped, and the learner answered it in a visit from Home since.
+	if ((await store.mapChecks(conversationId, [owner])).length) return { kind: 'room-over', roomTitle: page.title };
 	return { kind: 'room-ask', roomId: page.roomId, roomTitle: page.title, ask: { question: page.question, keyIdeas: [page.line] } };
 }
 
