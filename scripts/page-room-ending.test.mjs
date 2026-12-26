@@ -229,6 +229,24 @@ for (const kind of ['guest', 'registered']) {
 	});
 }
 
+// Browser review, 2026-12-25: after a passed check, a wrong ungraded message got "Right on your own." right under its reply.
+test('what a pass earned is never said under a later reply', async (t) => {
+	const { page, stream, settle } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's1' }, marks: ['helped', 'own'] });
+	const earned = page.locator('.turn-room-earned');
+	await earned.waitFor({ state: 'attached' });
+	await page.locator('#message:enabled').fill('the wall pushes bananas');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await stream('Take it one step at a time.');
+	assert.equal(await earned.count(), 0, 'while the reply runs');
+	await settle('Take it one step at a time.');
+	await page.locator('.turn-room-check').waitFor({ state: 'attached' });
+	assert.equal(await earned.count(), 0, 'after the reply');
+	await page.reload();
+	await page.locator('.turn-room-check').waitFor({ state: 'attached' });
+	assert.equal(await earned.count(), 0, 'after a reload');
+	assert.equal(await page.locator('#room-done-map').count(), 1, 'the map key stays');
+});
+
 test('a pass from another chat earns this chat\'s ending no line', async (t) => {
 	const { page } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's0' }, marks: ['helped', 'own'] });
 	await page.locator('.turn-room-check').waitFor({ state: 'attached' });

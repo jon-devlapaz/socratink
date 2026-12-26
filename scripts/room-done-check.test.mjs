@@ -79,11 +79,13 @@ test('in a page room the map key comes before the guest line, and only there', (
 test('the ending says what a pass earned above the check time, never in practice or before the grade', async () => {
 	const words = 'Right on your own. 2 more checks like this clear this room.';
 	const check = { title: 'Recursive step', at, guest: false, earned: words, lastTried: '2026-12-24T12:00:00.000Z' };
-	for (const done of [true, 'earlier']) {
-		const document = render(check, done);
-		assert.equal(document.querySelector('.turn-room-earned')?.textContent, words);
-		assert.ok(document.querySelector('.turn-room-earned + .turn-room-check + .turn-map-link'));
-	}
+	const ending = render(check, true);
+	assert.equal(ending.querySelector('.turn-room-earned')?.textContent, words);
+	assert.ok(ending.querySelector('.turn-room-earned + .turn-room-check + .turn-map-link'));
+	// Under a later reply the line would read as a verdict on what the learner just sent, which nothing grades.
+	const later = render(check, 'earlier');
+	assert.equal(later.querySelector('.turn-room-earned'), null, 'a later reply');
+	assert.ok(later.querySelector('.turn-room-check + .turn-map-link'), 'the time and the map key stay');
 	assert.equal(render({ ...check, earned: undefined }).querySelector('.turn-room-earned'), null);
 	assert.equal(render(check, true, 'Base case').querySelector('.turn-room-earned'), null, 'another room');
 	const once = (props) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
