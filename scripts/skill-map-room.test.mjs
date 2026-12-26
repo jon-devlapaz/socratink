@@ -132,11 +132,11 @@ test('a page room\'s day-one help line is the event, and the help rule moves to 
 	assert.deepEqual(lines(day(2), {}, {}), before, 'a later check');
 });
 
-/** A page room after these answers, a day apart, the first with help as day one always is. */
+/** A page room after these answers, each in its own chat and a day apart, the first with help as day one always is. */
 function pageAfter(...answers) {
 	const checks = answers.map((fields, turn) => {
 		const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free', ...fields },
-			{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(2026, 11, 1 + turn, 15).toISOString() });
+			{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn: turn * 10, at: new Date(2026, 11, 1 + turn, 15).toISOString() });
 		assert.equal(made.ok, true, JSON.stringify(made.problems));
 		return made.value;
 	});

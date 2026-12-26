@@ -575,11 +575,11 @@ test('a room whose only help was its reading says "after the reading" in its cou
 	assert.deepEqual(mapNews(before, lesson), { roomId: 'call-stack', text: 'Last answer: with help' });
 });
 
-/** The view of a page room after these answers, a day apart, the first given with help as day one always is. */
+/** The view of a page room after these answers, each in its own chat and a day apart, the first given with help as day one always is. */
 function pageAfter(...answers) {
 	const checks = answers.map((fields, turn) => {
 		const made = recordCheck({ roomId: 'page-1', kind: 'explain', unprompted: false, aided: true, result: 'correct', response: 'free', ...fields },
-			{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn, at: new Date(Date.UTC(2026, 10, 30 + turn, 15)).toISOString() });
+			{ map: pageMap(), checks: [], reveals: [], submissionId: `s${turn}`, callId: `c${turn}`, turn: turn * 10, at: new Date(Date.UTC(2026, 10, 30 + turn, 15)).toISOString() });
 		assert.equal(made.ok, true, JSON.stringify(made.problems));
 		return made.value;
 	});
@@ -603,13 +603,13 @@ test('help stops standing once the learner answers on their own, and later help 
 	assert.equal(stands({}, own, { result: 'wrong', dontKnow: true }), true, 'a later check given up to be told');
 	assert.equal(stands({}, own, { ...own, result: 'wrong' }), false, 'a later miss had no help');
 
-	const library = [{ roomId: 'base-case', aided: true }, { roomId: 'call-stack' }, { roomId: 'base-case' }];
+	const library = [{ roomId: 'base-case', aided: true }, ...Array(3).fill({ roomId: 'call-stack' }), { roomId: 'base-case' }];
 	const after = room(mapView(map, checksFor(library)), 'base-case');
 	assert.deepEqual([after.helped, evidenceSentence(after.marks)], [false, '2 answers: 1 on your own, 1 with help.'], 'the count keeps the help');
 	// Help on this room stored with an answer in another room.
 	const elsewhere = checksFor([...library, { roomId: 'call-stack' }]);
 	assert.equal(room(mapView(map, elsewhere), 'base-case').helped, false);
-	assert.equal(room(mapView(map, elsewhere.with(3, { ...elsewhere[3], helpRoomId: 'base-case' })), 'base-case').helped, true);
+	assert.equal(room(mapView(map, elsewhere.with(5, { ...elsewhere[5], helpRoomId: 'base-case' })), 'base-case').helped, true);
 	const read = room(mapView(map, checksFor(library).map((check) => check.aided ? { ...check, helpFrom: 'reading' } : check)), 'base-case');
 	assert.deepEqual([read.helped, evidenceSentence(read.marks, read.helpWasReading)], [false, '2 answers: 1 on your own, 1 after the reading.']);
 });
