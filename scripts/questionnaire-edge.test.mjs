@@ -17,7 +17,7 @@ const definition = questionnaireFromPresentQuestion({ prompt, choices, reasoning
 const userId = 'guest-questionnaire-edge';
 const out = '.cache/questionnaire-edge';
 
-async function openScanner(t) {
+async function openScanner(t, { card = definition, viewport = { width: 375, height: 667 }, typeSize = 'medium' } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -27,9 +27,10 @@ async function openScanner(t) {
 	browser = await webkit.launch();
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	const context = await browser.newContext({
-		viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true,
+		viewport, isMobile: true, hasTouch: true,
 		colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block',
 	});
+	await context.addInitScript(([key, size]) => localStorage.setItem(key, size), [appConfig.typeSizeStorageKey, typeSize]);
 	const writes = [];
 	await context.route('**/*', route => {
 		const request = route.request();
@@ -47,7 +48,7 @@ async function openScanner(t) {
 				{ role: 'user', display: 'visible', submissionId: 'scanner-question',
 					parts: [{ type: 'text', text: 'Help me understand conditional probability.' }] },
 				{ role: 'assistant', display: 'visible', submissionId: 'scanner-question', parts: [
-					{ type: 'text', text: setup }, { type: 'data-questionnaire', data: definition },
+					{ type: 'text', text: setup }, { type: 'data-questionnaire', data: card },
 				] },
 			],
 		} });
@@ -190,3 +191,44 @@ test('375 × 667 WebKit: the scanner question shows overflow without dimming or 
 	await expect.poll(async () => (await geometry(actions)).max).toBe(0);
 	await expect(cue).toBeHidden();
 });
+
+// #306: on a long card the reason sat under the last choice, far below the choice an empty Submit moves focus to.
+const longChoices = Array.from({ length: 8 }, (_, index) =>
+	`Choice ${index + 1}: count only the tiles that the scanner flagged and the inspection team then opened by hand to look for a crack.`);
+for (const [name, card, firstField] of [
+	['eight long choices', questionnaireFromPresentQuestion({ prompt, choices: longChoices, reasoning: true }), 'radio'],
+	['a written answer alone', questionnaireFromPresentQuestion({ prompt, choices: [], reasoning: true }), 'textbox'],
+]) {
+	test(`320 × 568 WebKit, Big text: an empty Submit says why beside the field it moves to (${name})`, { timeout: 60_000 }, async t => {
+		const { page, writes } = await openScanner(t, { card, viewport: { width: 320, height: 568 }, typeSize: 'big' });
+		const reason = 'Choose or enter an answer to continue.';
+		const form = page.getByRole('form', { name: 'Questions', exact: true });
+		const first = form.getByRole(firstField).first();
+		const field = form.getByRole('textbox', { name: 'Your reasoning' });
+		await first.waitFor();
+		await page.evaluate(() => document.fonts.ready.then(() => {}));
+		await expect(first).toHaveAccessibleDescription('');
+		for (const attempt of ['first', 'second']) {
+			await form.getByRole('button', { name: 'Submit', exact: true }).focus();
+			await page.keyboard.press('Enter');
+			await expect(first, `${attempt} empty Submit moves to the first field`).toBeFocused();
+			await expect(first).toHaveAccessibleDescription(reason);
+			await expect(field).toHaveAccessibleDescription(reason);
+			const seen = await form.getByText(reason, { exact: true }).evaluate(error => {
+				const view = error.closest('.active-scroll');
+				const fade = parseFloat(getComputedStyle(view).getPropertyValue('--scroll-fade-t')) || 0;
+				const box = view.getBoundingClientRect();
+				return { top: box.top + fade, bottom: Math.min(box.bottom, innerHeight),
+					error: error.getBoundingClientRect().toJSON(), field: document.activeElement.getBoundingClientRect().toJSON() };
+			});
+			assert.ok(seen.error.height > 0 && seen.error.top >= seen.top - 1 && seen.error.bottom <= seen.bottom,
+				`${attempt} empty Submit: the reason is in view, below the fade: ${JSON.stringify(seen)}`);
+			assert.ok(seen.field.top >= seen.error.bottom && seen.field.top < seen.bottom, `${attempt} empty Submit: the field is under it: ${JSON.stringify(seen)}`);
+		}
+		assert.deepEqual(writes, [], 'an empty Submit sends nothing');
+		if (firstField === 'radio') await first.click();
+		else await first.fill(reasoning);
+		await expect(form.getByText(reason, { exact: true })).toHaveCount(0);
+		await expect(first).toHaveAccessibleDescription('');
+	});
+}
