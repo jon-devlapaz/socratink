@@ -191,6 +191,12 @@
 	resize: none;
 }
 
+/* An ink line, as in the tray's field: a tap puts the caret here too. */
+.questionnaire-freeform-label textarea:focus-visible {
+	outline: var(--line-focus) solid var(--ink);
+	outline-offset: -1px;
+}
+
 .questionnaire-actions {
 	display: flex;
 	flex-wrap: wrap;

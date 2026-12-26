@@ -744,8 +744,8 @@
 
 /* As in the writing field on Begin: an ink line, since a tap puts the caret there too. */
 .tray-words:focus-visible {
-	border-color: var(--edge-strong);
-	outline: none;
+	outline: var(--line-focus) solid var(--ink);
+	outline-offset: -1px;
 }
 
 .tray-part {

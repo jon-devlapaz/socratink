@@ -126,3 +126,21 @@ export const front = (page) => page.locator('.discovery-cards > li[data-front] .
 
 /** The placement card's head: one mark per question, its grade once landed, else the question asked now or open. */
 export const cardMarks = (page) => page.locator('.discovery-sheet-marks .discovery-mark').evaluateAll((all) => all.map((mark) => mark.dataset.mark ?? (mark.dataset.here ? 'here' : 'open')));
+
+const edges = (field) => field.evaluate((element) => {
+	const { borderTopColor, outlineStyle, outlineWidth, outlineColor } = getComputedStyle(element);
+	return { border: borderTopColor, outline: outlineStyle === 'none' ? 'none' : `${outlineWidth} ${outlineStyle} ${outlineColor}` };
+});
+
+/** A typed field draws a 2px ink line while it has focus, light and dark, and keeps its resting border under it. */
+export async function showsFocus(page, field, name) {
+	for (const [colorScheme, ink] of [['light', 'rgb(16, 15, 15)'], ['dark', 'rgb(206, 205, 195)']]) {
+		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+		await field.evaluate((element) => element.blur());
+		const rest = await edges(field);
+		assert.equal(rest.outline, 'none', `${name}, ${colorScheme}: no line at rest`);
+		await field.focus();
+		await expect(field).toBeFocused();
+		assert.deepEqual(await edges(field), { border: rest.border, outline: `2px solid ${ink}` }, `${name}, ${colorScheme}`);
+	}
+}
