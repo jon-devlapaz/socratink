@@ -9,6 +9,7 @@ import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { firstQuestionScenarios } from './first-question-scenarios.ts';
 import { oneRoomScenarios } from './one-room-scenarios.ts';
 import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
+import { roomGiveUpScenarios } from './room-give-up-scenarios.ts';
 import { practiceScenarios, roomReplayScenarios, roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { typedGoalScenarios } from './typed-goal-scenarios.ts';
@@ -602,6 +603,7 @@ export const scenarios: readonly Scenario[] = [
 	...laterCheckScenarios,
 	...roomScriptScenarios,
 	...roomReplayScenarios,
+	...roomGiveUpScenarios,
 	...practiceScenarios,
 	...tutorBenchScenarios,
 	...firstQuestionScenarios,

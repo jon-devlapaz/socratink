@@ -8,7 +8,7 @@ import { curatedAtHome } from '../../src/learning/curated-maps.ts';
 import { gradePlacement } from '../../src/learning/placement.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import { conversationOpening, roomOpening } from '../../src/server/room-start.ts';
-import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
+import type { SkillMapStore, VisitMode } from '../../src/server/skill-map-store.ts';
 import { cardOf, expectLaterGradedOnce, expectLaterQuestionShownAgain, expectLaterTryHelped, expectMapPointed, expectNoGradeOnHelp, expectPracticeAsked, expectQuestionAnswered, expectRoomHelpStep, expectRoomOverStep, expectStaysInRoom, expectWithholdsAnswer, expectDueAnswerFeedback, expectDueCheckStep, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import type { AskLearner, Scenario, Turn } from './scenarios.ts';
 
@@ -19,7 +19,7 @@ type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
 const placedAt = () => new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
 /** Saves the curated map at the learner's home, records placement answers and links the conversation to a room. */
-export async function placeAndBegin(store: SkillMapStore, conversationId: string, topic: string, placement: Placement, roomId: string, at = placedAt()) {
+export async function placeAndBegin(store: SkillMapStore, conversationId: string, topic: string, placement: Placement, roomId: string, at = placedAt(), mode?: VisitMode) {
 	const owner = conversationId.slice(0, conversationId.indexOf(':'));
 	const home = curatedHomeId(owner, topic);
 	const curated = curatedAtHome(home);
@@ -33,7 +33,7 @@ export async function placeAndBegin(store: SkillMapStore, conversationId: string
 			check, answer: result === 'dontKnow' ? '' : 'an answer', at, model: 'eval-seed' });
 		if (graded) await store.recordCheck(home, graded);
 	}
-	await store.linkMap(conversationId, home, roomId);
+	await store.linkMap(conversationId, home, roomId, new Date(), mode);
 }
 
 const persona = (topic: string, knows: boolean) => `You are playing a learner in a tutoring app about ${topic}. `

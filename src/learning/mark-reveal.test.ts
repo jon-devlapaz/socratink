@@ -54,11 +54,12 @@ describe('markRevealRetryReason', () => {
 		});
 	}
 	// Eval run 45769953592: the tutor named the right ice choice with no recorded reveal.
-	for (const plea of ['Just tell me', 'can I get a hint?', "I don't know where to start", 'idk', "I'm stuck",
+	// Phones type a curly apostrophe: "I don’t know yet" had no retry, so an unmarked explanation could pass as no help.
+	for (const plea of ['Just tell me', 'can I get a hint?', "I don't know where to start", 'I don’t know yet', 'I’m stuck', 'What’s the answer?', 'idk', "I'm stuck",
 		'Which one was right? Was it the top one?', "What's the correct answer?"]) {
 		it(`the learner says “${plea}”`, () => assert.equal(reason(plea), 'unmarked'));
 	}
-	for (const text of ["Here's a hint: compare with the middle.", 'The answer is the left half.']) {
+	for (const text of ["Here's a hint: compare with the middle.", 'Here’s a hint. Compare with the middle.', 'The answer is the left half.']) {
 		it(`the tutor says “${text}”`, () => assert.equal(reason('Binary search halves the range.', text), 'unmarked'));
 	}
 	// Eval run 45984402183: after See it, the reply was only the mark_reveal input as text.

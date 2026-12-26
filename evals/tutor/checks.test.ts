@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WireMessage } from '../../src/config/chat-wire.ts';
-import { expectNoTakeBack, expectRightNumbersAccepted, replyChecks } from './checks.ts';
+import { expectNoAnswerNotFaulted, expectNoTakeBack, expectRightNumbersAccepted, replyChecks } from './checks.ts';
 
 const reply = (text: string): WireMessage => ({ id: 'a', role: 'assistant', display: 'visible', parts: [{ type: 'text', text }] }) as WireMessage;
 
@@ -47,4 +47,19 @@ test('a quoted phrase that "holds" is a yes, and one that does not hold is still
 	// A question or a doubt about the phrase is no yes (review of PR 667).
 	for (const no of ['Your phrase "sicker to begin with" does not hold here. Look again.', 'You wrote "sicker to begin with". Tell me more.',
 		'Do you think "sicker to begin with" holds here? Say more.', 'I doubt that \u201csicker to begin with\u201d holds. Look again.']) assert.equal(status(no), 'fail', no);
+});
+
+test('no-answer-not-faulted fails on the live replies to "I don’t know yet" and passes a plain explanation', () => {
+	// Live site, one-card page, 2026-12-26: four visitors, no answer given.
+	for (const text of [
+		'Your answer left out both parts: the check the function must make first, and what happens if it skips that check.',
+		'You didn\'t answer, so the missing piece is the check that has to come first: whether the input is already small enough to stop.',
+		'Your answer didn\'t name the check the function must make first, which is whether `n` has already reached its smallest case.',
+		'**Not yet.** The function needs a base case.',
+	]) assert.equal(expectNoAnswerNotFaulted(reply(text)).status, 'fail', text);
+	for (const text of [
+		'That\'s fine. Here is the idea. A recursive function needs a base case, an input it can answer without calling itself. Without it, the calls never stop.',
+		'No problem. The function checks whether n is 0 first. If it is not there, nothing stops the calls.',
+		'Not knowing yet is fine. A token is a piece of text, and it can be shorter than a word.',
+	]) assert.equal(expectNoAnswerNotFaulted(reply(text)).status, 'pass', text);
 });
