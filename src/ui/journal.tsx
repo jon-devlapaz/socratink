@@ -67,7 +67,9 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 			<DialogDescription className="skill-map-note" id="journal-summary">
 				{state.kind === 'loading' ? 'Loading your words…'
 					: state.kind === 'error' ? 'Your words could not load. Check your connection and try again.'
-						: state.kind === 'none' || empty ? 'What you write appears here, room by room, once Socratink has drawn your map.'
+						: state.kind === 'none' ? 'What you write appears here, room by room, once Socratink has drawn your map.'
+							: empty ? roomId ? 'What you write in this room appears here once Socratink has read it.'
+								: `Nothing here yet. What you write on your map for ${journal!.title} appears here.`
 							: one ? `Your words in this room, on your map for ${journal!.title}.`
 								: loose ? `What you wrote on your map for ${journal!.title}. It shows room by room once Socratink has read it.`
 									: `Everything you wrote on your map for ${journal!.title}, room by room.`}
