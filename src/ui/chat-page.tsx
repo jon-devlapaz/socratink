@@ -158,7 +158,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			if (found !== 'off') setMapsOn(true);
 			rememberMapStrip(session.conversationId, Boolean(found && found !== 'off'));
 			if (found && found !== 'off' && map === 'none') setMapSeen(mapKnown(found.id, session.conversationId, mapWasSeen));
-			if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found));
+			if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found, content.endedBy));
 			if (found) setMap(found === 'off' ? 'off' : 'shown');
 		}, () => {});
 		void look();
@@ -167,12 +167,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			active = false;
 			again.forEach(clearTimeout);
 		};
-	}, [session, content.history, map]);
+	}, [session, content.history, content.endedBy, map]);
 	// Start over locks once an answer is sent (here, or in another tab and restored here). News belongs to one
 	// answer, so the last answer's news leaves the rail until the new answer's grade lands.
 	useEffect(() => {
-		if (startOverDisabled) setRailMap(railAfterSend);
-	}, [startOverDisabled]);
+		if (startOverDisabled) setRailMap((before) => railAfterSend(before, content.endedBy));
+	}, [startOverDisabled, content.endedBy]);
 	const openMenu = () => {
 		if (!session) return;
 		skipMenuFocus.current = false;

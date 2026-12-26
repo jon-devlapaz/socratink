@@ -60,7 +60,7 @@ export function displayedAssistantTurn(input: {
 		role: 'Assistant',
 		text: learnerVisibleText(input.text),
 		...(input.questionnaire ? { questionnaire: input.questionnaire } : {}),
-		...(input.questionnaire && input.submissionId ? { submissionId: input.submissionId } : {}),
+		...((input.questionnaire || endsRoom(input.text)) && input.submissionId ? { submissionId: input.submissionId } : {}),
 		...(input.reveal ? { reveal: input.reveal } : {}),
 		...(input.modelRoute ? { modelRoute: input.modelRoute } : {}),
 		...(tools.length ? { tools } : {}),
@@ -119,10 +119,14 @@ export function offersHint(turns: readonly DisplayedTurn[]): boolean {
 	return answers.length >= 2;
 }
 
-/** The last reply ended a room: its written questions ran out, so the way on is the map (dogfood 2026-12-15, finding 5). */
+/** The reply that ended this chat's room: its written questions ran out, so the way on is the map (dogfood 2026-12-15,
+ * finding 5). It stays the ending when the learner writes again (browser walk, 2026-12-25). */
+export function roomEnding(turns: readonly DisplayedTurn[]): DisplayedTurn | undefined {
+	return turns.findLast((turn) => turn.role === 'Assistant' && !turn.questionnaire && endsRoom(turn.text));
+}
+
 export function roomEnded(turns: readonly DisplayedTurn[]): boolean {
-	const last = turns.at(-1);
-	return last?.role === 'Assistant' && !last.questionnaire && endsRoom(last.text);
+	return roomEnding(turns) !== undefined;
 }
 
 type SentAnswer = { answer: string; item?: QuestionnaireItem };

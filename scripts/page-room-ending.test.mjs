@@ -39,7 +39,7 @@ async function openChat(t, { kind, map = pageMap(), messages, graded = true, hel
 			await held;
 			const view = mapView(map, []);
 			const rooms = view.rooms.map((room, index) => index ? { ...room, here: false } : { ...room, here: true, ...(graded && { nextCheckAt: at, lastTried: new Date().toISOString().slice(0, 16) }) });
-			return route.fulfill({ json: { map: { ...view, id, rooms: lastAnswer ? rooms.map((room) => ({ ...room, marks: ['helped'], visited: true, helped: true })) : rooms, ...(lastAnswer && { lastAnswer }) } } });
+			return route.fulfill({ json: { map: { ...view, id, rooms: lastAnswer ? rooms.map((room) => ({ ...room, marks: ['helped'], visited: true, helped: true })) : rooms }, ...(lastAnswer && { lastAnswer }) } });
 		}
 		const snapshot = { v: 1, conversationId: id, settlements, messages };
 		if (route.request().method() === 'POST' && !rest.length) {

@@ -45,7 +45,7 @@ function stuck({ script = [], grades = [] }, run) {
 			await settle();
 			return (await engine.snapshot(chat)).messages.find((message) => message.role === 'assistant' && message.submissionId === id)?.text;
 		};
-		const read = async (chat) => (await (await app.request(`/${encodeURIComponent(chat)}/map`)).json()).map;
+		const read = async (chat) => (await (await app.request(`/${encodeURIComponent(chat)}/map`)).json());
 		try { await run({ engine, store, prompts, requests, start, send, read, checks: () => store.mapChecks(home, [owner]) }); }
 		finally { await engine.close(); await store.close(); }
 	});
