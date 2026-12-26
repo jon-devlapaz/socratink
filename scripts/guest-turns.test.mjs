@@ -55,6 +55,8 @@ test('guest turn gate allows registered users without turn cap', async () => {
 			assert.equal(turnRes.status, 200);
 			assert.equal(turnRes.headers.get(guestTurnsHeader), null);
 		}
+		const read = await app.request(`${appConfig.chatAgentPath}/${userId}:turn-0`, { headers: { Cookie: sessionCookie } });
+		assert.equal(read.headers.get(guestTurnsHeader), null, 'a registered learner has no count to read');
 	});
 });
 
@@ -138,12 +140,30 @@ test('guest quota counts only admitted turns and survives raw downstream respons
 		assert.equal(blocked.status, 403);
 		assert.deepEqual(await blocked.json(), { error: guestCardOnlyError });
 		assert.equal(handled, guestTurnLimit + 3, 'quota rejection happens before downstream admission');
-		for (const [method, suffix] of [['GET', ''], ['POST', '/abort']]) {
+		// Only the read of the conversation itself tells the count (#393); nothing here writes it.
+		for (const [method, suffix, used] of [['GET', '', String(guestTurnLimit)], ['GET', '/map', null], ['GET', '/events', null], ['POST', '/abort', null]]) {
 			const response = await app.request(path + suffix, { method, headers: { cookie } });
 			assert.equal(response.status, 202);
-			assert.equal(response.headers.get(guestTurnsHeader), null);
+			assert.equal(response.headers.get(guestTurnsHeader), used, `${method} ${suffix}`);
 			assert.equal(response.headers.getSetCookie().some((value) => value.startsWith('socratink-guest-turns=')), false);
 		}
+	});
+});
+
+test('a guest page learns the used turns as it loads, also for a new conversation (#393)', async () => {
+	await withAuthDb(async (authDb) => {
+		const app = new Hono();
+		mountSessionRoutes(app, { secret: testSecret, authDb });
+		app.use(`${appConfig.chatAgentPath}/*`, guestTurnGateMiddleware({ secret: testSecret, authDb }));
+		app.post(`${appConfig.chatAgentPath}/*`, (context) => context.json({ submissionId: '1' }, 202));
+		app.get(`${appConfig.chatAgentPath}/*`, (context) => context.json({ error: { type: 'not_found' } }, 404));
+		const session = await app.request(appConfig.sessionPath, { method: 'POST' });
+		const { userId } = await session.json();
+		let cookie = cookiePairFromResponse(session);
+		const read = async () => (await app.request(`${appConfig.chatAgentPath}/${encodeURIComponent(`${userId}:new`)}`, { headers: { cookie } })).headers.get(guestTurnsHeader);
+		assert.equal(await read(), '0');
+		cookie = mergeCookies(await app.request(`${appConfig.chatAgentPath}/${userId}:first`, { method: 'POST', headers: { cookie } }), cookie);
+		assert.equal(await read(), '1');
 	});
 });
 

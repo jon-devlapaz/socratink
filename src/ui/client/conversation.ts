@@ -10,9 +10,9 @@ import {
 import { tutorField } from '../tutor-pick.ts';
 import { appConfig } from '../../config/app.config.ts';
 import { unwindBackSteps } from './back-steps.ts';
-import { guestTurnLimit } from '../../config/guest-turns.ts';
+import { guestCardGrace, guestTurnLimit } from '../../config/guest-turns.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
-import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
+import { questionnaireAnswerPrefix, type CardAnswer, type CardHelpAction } from '../../questionnaire.ts';
 import { assistantTurnHasVisibleContent } from '../assistant-text.ts';
 import { applyToolStreamEvent, type DisplayedToolCall } from '../tool-state.ts';
 import {
@@ -62,13 +62,13 @@ export function isGuestCardOnlyError(state: ChatRequestState): boolean {
 	return state.kind === 'terminal' && state.outcome === 'not-admitted' && state.code === 'guest_card_only';
 }
 
-// A quiet line under the composer for the last few guest turns (#185). The
-// count comes from the server's header on each admitted turn, so a reload
-// shows nothing until the next turn. The sign-in prompt replaces it.
+// A quiet line above the composer for the last few guest turns (#185). The count
+// comes from the server's header as the page loads and on each admitted turn. The
+// page ends the line with a way to sign in (#393). The sign-in prompt replaces it.
 export function guestTurnsNotice(used: number | undefined, state: ChatRequestState): string {
 	if (used === undefined || isGuestTurnLimitError(state)) return '';
 	const left = guestTurnLimit - used;
-	if (left <= 0) return 'You’ve used your guest turns. Sign in to keep learning.';
+	if (left <= 0) return 'You’ve used your guest turns.';
 	if (left > 3) return '';
 	return left === 1 ? '1 guest turn left.' : `${left} guest turns left.`;
 }
@@ -77,7 +77,15 @@ export function guestTurnsNotice(used: number | undefined, state: ChatRequestSta
 // for sign-in before the learner writes it, not after (UX dogfood, Dec 4). An open card can
 // still be answered while the server admits card answers (#185).
 export function guestTurnsSpent(used: number | undefined, state: ChatRequestState): boolean {
-	return used !== undefined && used >= guestTurnLimit && (state.kind === 'idle' || state.kind === 'completed');
+	return used !== undefined && used >= guestTurnLimit && (state.kind === 'idle' || state.kind === 'completed'
+		|| (state.kind === 'terminal' && state.outcome !== 'not-admitted'));
+}
+
+// A last turn that failed is spent too, so the server would refuse its Send again. A card's
+// answer can go again while the server still admits card answers (#185).
+export function guestRetryRefused(used: number | undefined, state: ChatRequestState): boolean {
+	return used !== undefined && state.kind === 'terminal' && guestTurnsSpent(used, state)
+		&& !(used < guestTurnLimit + guestCardGrace && state.text.startsWith(questionnaireAnswerPrefix));
 }
 
 export function chatRequestControls(state: ChatRequestState): {
