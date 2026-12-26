@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ChatApiError, ChatTurnError } from '../src/config/chat-wire.ts';
 import { learnerMessageLengthError } from '../src/config/chat-message.ts';
-import { guestTurnLimit } from '../src/config/guest-turns.ts';
+import { guestTurnLimit, guestTurnsHeader } from '../src/config/guest-turns.ts';
 import { ChatRequestCoordinator, chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, guestTurnsSpent, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
+import { createStreamClient } from '../src/ui/client/conversation-stream.ts';
 
 describe('learnerMessageLengthError', () => {
 	for (const length of [16_000, 16_001]) {
@@ -33,7 +34,7 @@ describe('chatRequestControls', () => {
 // A guest sees how many turns are left before the sign-in wall (#185).
 describe('guestTurnsNotice', () => {
 	const idle = { kind: 'idle' };
-	const usedUp = 'You’ve used your guest turns. Sign in to keep learning.';
+	const usedUp = 'You’ve used your guest turns.';
 	for (const [name, used, state, expected] of [
 		['not a guest, or no turn yet', undefined, idle, ''],
 		['many turns left', guestTurnLimit - 4, idle, ''],
@@ -44,6 +45,27 @@ describe('guestTurnsNotice', () => {
 		['the sign-in prompt already shows', guestTurnLimit, { kind: 'terminal', text: 'Hello', outcome: 'not-admitted', code: 'guest_turn_limit', detail: 'Limit.' }, ''],
 	]) {
 		it(name, () => assert.equal(guestTurnsNotice(used, state), expected));
+	}
+});
+
+// The page learns the count as it loads, so a reload or a new topic at the limit shows sign-in before any send (#393).
+describe('history tells the used guest turns', () => {
+	const snapshot = { v: 1, conversationId: 'c', messages: [], settlements: [] };
+	for (const [name, status, header, expected] of [
+		['a saved conversation', 200, '20', [20]],
+		['a new conversation the server does not hold', 404, '20', [20]],
+		['a registered learner', 200, undefined, []],
+		['a header that is no count', 200, 'many', []],
+	]) {
+		it(name, async (t) => {
+			t.mock.method(globalThis, 'fetch', async () => Response.json(status === 200 ? snapshot : { error: { type: 'not_found' } },
+				{ status, headers: header ? { [guestTurnsHeader]: header } : {} }));
+			const heard = [];
+			const read = createStreamClient({ url: '/conversation' }).history({ onGuestTurns: (used) => heard.push(used) });
+			if (status === 200) assert.deepEqual(await read, snapshot);
+			else await assert.rejects(read, ChatApiError);
+			assert.deepEqual(heard, expected);
+		});
 	}
 });
 

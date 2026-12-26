@@ -62,13 +62,13 @@ export function isGuestCardOnlyError(state: ChatRequestState): boolean {
 	return state.kind === 'terminal' && state.outcome === 'not-admitted' && state.code === 'guest_card_only';
 }
 
-// A quiet line under the composer for the last few guest turns (#185). The
-// count comes from the server's header on each admitted turn, so a reload
-// shows nothing until the next turn. The sign-in prompt replaces it.
+// A quiet line above the composer for the last few guest turns (#185). The count
+// comes from the server's header as the page loads and on each admitted turn. The
+// page ends the line with a way to sign in (#393). The sign-in prompt replaces it.
 export function guestTurnsNotice(used: number | undefined, state: ChatRequestState): string {
 	if (used === undefined || isGuestTurnLimitError(state)) return '';
 	const left = guestTurnLimit - used;
-	if (left <= 0) return 'You’ve used your guest turns. Sign in to keep learning.';
+	if (left <= 0) return 'You’ve used your guest turns.';
 	if (left > 3) return '';
 	return left === 1 ? '1 guest turn left.' : `${left} guest turns left.`;
 }

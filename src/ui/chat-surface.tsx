@@ -25,7 +25,7 @@ import { checkTrayOwner } from './client/tray-owner.ts';
 import { pageGoals, takeGoal } from './client/page-goals.ts';
 import { onHome, tray } from './client/tray.ts';
 import { unwindBackSteps } from './client/back-steps.ts';
-import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft } from './client/chat-draft.ts';
+import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft, keepDraftsForSignIn } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { homeScreenEvent } from './discovery.tsx';
 import { RoomOpening } from './room-opening.tsx';
@@ -235,6 +235,18 @@ export function mountChatSurface(options: Readonly<{
 		return cachedProviders;
 	}
 
+	let guestNoticeWords = '';
+	/** Unchanged words keep their link, so a repaint never drops its focus. */
+	function showGuestNotice(words: string) {
+		if (words === guestNoticeWords) return;
+		guestNoticeWords = words;
+		const link = document.createElement('a');
+		link.href = '/login.html';
+		link.textContent = 'Sign in';
+		link.addEventListener('click', () => keepDraftsForSignIn());
+		guestNotice.replaceChildren(...(words ? [`${words} `, link, ' to keep learning.'] : []));
+	}
+
 	async function guestGate(): Promise<ReactNode> {
 		const providers = await gateProviders();
 		return providers.google || providers.github ? <AuthGateCard providers={providers} /> : null;
@@ -299,7 +311,7 @@ export function mountChatSurface(options: Readonly<{
 				? await requestStateElement(requestState) : spent ? await guestGate() : null;
 			if (version !== paintVersion) return;
 			status = nextStatus;
-			guestNotice.textContent = spent && nextStatus ? '' : guestTurnsNotice(requests.guestTurnsUsed, requestState);
+			showGuestNotice(spent && nextStatus ? '' : guestTurnsNotice(requests.guestTurnsUsed, requestState));
 			questionActive = Boolean(current.at(-1)?.questionnaire) && !cardLocked(requestState);
 			const draftIds = questionsWithDrafts(turns);
 			const questionDraft = questionActive ? cardDraft.forQuestion(draftIds.current) : undefined;
@@ -661,7 +673,7 @@ export function mountChatSurface(options: Readonly<{
 		try {
 			let visible: DisplayedTurn[] = [];
 			try {
-				const history = await conversation.history();
+				const history = await conversation.history({ onGuestTurns: (used) => { requests.guestTurnsUsed = used; } });
 				unsettled = unsettledSubmissionFromHistory(history);
 				const unsettledSubmissionId = unsettled?.submissionId;
 				const restoredHistory = unsettled
