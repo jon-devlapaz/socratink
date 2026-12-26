@@ -1,9 +1,10 @@
-import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
+import { deleteCookie, getCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import type { Context, Hono } from 'hono';
 import {
 	encodeSessionCookieValue,
 	generateSessionNonce,
 	guestSessionMaxAge,
+	oauthStateCookieName,
 	parseSessionCookieValue,
 	registeredSessionMaxAge,
 	sessionCookieName,
@@ -39,8 +40,9 @@ export function mountSessionRoutes(app: Hono, options: { secret: string; authDb:
 			return context.json({ error: unauthorizedSessionError }, 401);
 		}
 		// Every page load reads the session, so each visit starts a guest's time again. The same cookie goes back, nonce
-		// included, and nothing is stored. A guest cookie from before the lifetime gains it here.
-		if (session.kind === 'guest') await sendSessionCookie(context, session, options.secret, process.env);
+		// included, and nothing is stored. A guest cookie from before the lifetime gains it here. Not while a sign-in is under
+		// way: an answer to another tab, landing after the callback's, would put the guest back over the account.
+		if (session.kind === 'guest' && !getCookie(context, oauthStateCookieName)) await sendSessionCookie(context, session, options.secret, process.env);
 		const aliases = await options.authDb.findAliases(session.userId);
 		return context.json({ userId: session.userId, aliases, kind: session.kind, ...choice() });
 	});
