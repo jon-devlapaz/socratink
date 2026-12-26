@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
+import { chunk, finish, finishTool, fixture, until } from '../../scripts/durable-engine-fixture.mjs';
 import { engineFixture, pageGoal, pageLine, pageText } from '../../scripts/page-room-fixture.mjs';
 import { runEval, transcriptLines, type ScenarioResult } from './run.ts';
 
@@ -45,4 +46,22 @@ test('a suggested goal keeps its line and reports no pick, with its own wait to 
 	assert.deepEqual([asked, turn.goalKept, turn.pickedLine, turn.pick], [0, true, undefined, undefined]);
 	assert.equal(typeof turn.firstWordsMs, 'number');
 	assert.equal(log.includes('page line:'), false);
+});
+
+// Failure case: the tutor marks its reply, is asked to go on, and writes it again. The transcript shows one joined reply, so a
+// paid run cannot tell where the mark fell: whether a turn ended there would drop a copy or the explanation (2026-12-26).
+test('a turn reports each reply the tutor sent, in order, and the log says where its mark fell', async () => {
+	let result: ScenarioResult | undefined;
+	await fixture(async ({ responses, options }: { responses: Parameters<typeof finish>[0][]; options: globalThis.Pick<Parameters<typeof runEval>[0], 'resolveModel'> }) => {
+		const running = runEval({ resolveModel: options.resolveModel, turnTimeoutMs: 20_000, scenarios: [{ name: 'marked', summary: '', maxTurns: 1,
+			next: () => ({ text: 'A list with one number.' }), expect: () => [] }] });
+		await until(async () => responses.length, (count: number) => count === 1);
+		chunk(responses[0], { content: 'Not quite, the empty list is simpler.' });
+		finishTool(responses[0], 'mark_reveal', { kind: 'partial' });
+		await until(async () => responses.length, (count: number) => count === 2);
+		finish(responses[1], 'It returns zero.');
+		[result] = await running;
+	});
+	assert.deepEqual(result!.turns[0]!.rounds, [{ text: 'Not quite, the empty list is simpler.', tools: ['mark_reveal'] }, { text: 'It returns zero.', tools: [] }]);
+	assert.ok(transcriptLines(result!).includes('  1 tutor wrote: 7 words + mark_reveal, then 3 words'), transcriptLines(result!).join('\n'));
 });

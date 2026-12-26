@@ -9,8 +9,9 @@ import type { Engine, EngineOptions, ModelConfig, Snapshot, TurnTokens } from '.
 import { openEngine } from '../../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
 import { operatorComplete } from '../../src/server/durable/provider.ts';
+import type { AssistantMessage } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
-import { writtenEnding } from '../../src/learning/step.ts';
+import { wordCount, writtenEnding } from '../../src/learning/step.ts';
 import { project } from '../../src/server/durable/browser-projection.ts';
 import { cardOf, replyChecks, revealsOf, skipped, textOf, type CheckName, type CheckResult } from './checks.ts';
 import { chatText, examPrompt, type AskLearner, type Scenario, type Turn } from './scenarios.ts';
@@ -25,7 +26,8 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 	providerStatus: (conversationId: string, submissionId: string) => Promise<number | undefined>,
 	providerErrors: () => string[], ask: AskLearner, drain: () => Promise<void>,
 	judgedFor: (conversationId: string, submissionId: string) => string | undefined = () => undefined,
-	pickFor: (conversationId: string, submissionId: string) => Turn['pick'] = () => undefined): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
+	pickFor: (conversationId: string, submissionId: string) => Turn['pick'] = () => undefined,
+	roundsFor: (conversationId: string, submissionId: string) => Turn['rounds'] = () => undefined): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
 	const turns: Turn[] = [];
 	const before = scenario.exam ? await ask(examPrompt(scenario.exam)) : undefined;
 	while (turns.length < (scenario.maxTurns ?? 6)) {
@@ -55,9 +57,10 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 			seen.length ? `request errors: ${seen.join(' | ')}` : undefined, `after ${Date.now() - started} ms`].filter(Boolean).join(' ');
 		const judged = judgedFor(conversationId, submissionId);
 		const pick = pickFor(conversationId, submissionId);
+		const rounds = roundsFor(conversationId, submissionId);
 		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}),
 			...(submission?.step?.kind === 'room-guess' ? { guessMove: submission.step.move } : {}), ...(submission?.goalLine ? { goalKept: true as const } : {}),
-			...(pick ? { pick } : {}), ...(submission?.pick && submission.goalLine ? { pickedLine: submission.goalLine } : {}), ...(firstWordsMs === undefined ? {} : { firstWordsMs }), ...(judged ? { judged } : {}),
+			...(pick ? { pick } : {}), ...(submission?.pick && submission.goalLine ? { pickedLine: submission.goalLine } : {}), ...(firstWordsMs === undefined ? {} : { firstWordsMs }), ...(judged ? { judged } : {}), ...(rounds ? { rounds } : {}),
 			...(outcome === 'completed' && writtenEnding(submission?.step) ? { shown: writtenEnding(submission?.step)! } : {}) });
 		if (outcome !== 'completed') break;
 	}
@@ -112,6 +115,17 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	// What the judge did with each message (a grade stored, skipped or failed): a missing grade is then readable in the log.
 	const judgedTurns = new Map<string, string>();
 	const picks = new Map<string, NonNullable<Turn['pick']>>();
+	const rounds = new Map<string, NonNullable<Turn['rounds']>>();
+	// The engine writes each model call here as it ends (trace-calls.ts). Only the tutor's own replies are kept.
+	const tutorCalls = new Set<string>();
+	const trace: EngineOptions['trace'] = { recordInvite: async () => {}, close: async () => {}, record: async ({ name, spanId, conversationId, submissionId, attributes }) => {
+		if (name === 'gen_ai.start' && attributes['socratink.operation'] === 'tutor') tutorCalls.add(spanId);
+		if (name !== 'gen_ai.end' || !tutorCalls.has(spanId)) return;
+		const content = (attributes['gen_ai.output.messages'] as { content: AssistantMessage['content'] }[]).flatMap((message) => message.content);
+		const key = `${conversationId}:${submissionId}`;
+		rounds.set(key, [...rounds.get(key) ?? [], { text: content.flatMap((block) => block.type === 'text' ? [block.text] : []).join(''),
+			tools: content.flatMap((block) => block.type === 'toolCall' ? [block.name] : []) }]);
+	} };
 	const keys = new Set<string>();
 	const watch = watchRequestFailures(keys);
 	const open = (file: string, maps?: Pick<EngineOptions, 'skillMap' | 'curatedMaps' | 'pageRooms'>) => openEngine({ target: { kind: 'sqlite', filename: join(directory, file) },
@@ -119,7 +133,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 			const config = await options.resolveModel(...args);
 			if (config.apiKey) keys.add(config.apiKey);
 			return config;
-		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, pageRooms: maps?.pageRooms,
+		}, keepAlive: (promise) => work.push(promise), trace, skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, pageRooms: maps?.pageRooms,
 		logJudged: (record) => { judgedTurns.set(`${record.conversationId}:${record.submissionId}`, JSON.stringify(record.judged)); options.logJudged?.(record); },
 		logPick: ({ conversationId, submissionId, outcome, latencyMs }) => { picks.set(`${conversationId}:${submissionId}`, { outcome, ms: latencyMs }); },
 		logTurn: (turn) => {
@@ -162,7 +176,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
 					outcome = await runScenario((scenario.setup && (scenario.pageRooms ? pageEngine : mapEngine)) || engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
-						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`), (conversation, submission) => picks.get(`${conversation}:${submission}`));
+						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`), (conversation, submission) => picks.get(`${conversation}:${submission}`),
+						(conversation, submission) => rounds.get(`${conversation}:${submission}`));
 				} catch (error) {
 					outcome = { turns: [], checks: [{ check: 'scenario-ran', status: 'fail', detail: error instanceof Error ? error.message : String(error) }] };
 				}
@@ -246,6 +261,8 @@ export function transcriptLines(result: Pick<ScenarioResult, 'turns'>): string[]
 			...(card ? block(`${at + 1} card (${card.kind}):`, [item?.prompt, ...(item?.choices.map((choice) => `- ${choice.label}`) ?? [])].filter(Boolean).join('\n')) : []),
 			// The reply text above already ends on these words; this names them as code's, not the tutor's.
 			...(turn.shown ? block(`${at + 1} shown by Socratink under the reply:`, turn.shown) : []),
+			// Where a mark fell in the reply: a word count for each time the tutor wrote, never words the learner did not see.
+			...(turn.rounds?.some((round) => round.tools.length) ? [`  ${at + 1} tutor wrote: ${turn.rounds.map((round) => [`${wordCount(round.text)} words`, ...round.tools].join(' + ')).join(', then ')}`] : []),
 			// How the look for the goal's page line ended, never the line: it is the key. The results file holds it.
 			...(turn.pick ? [`  ${at + 1} page line: ${turn.pick.outcome} after ${turn.pick.ms} ms; first words after ${turn.firstWordsMs ?? '(none)'} ms`] : []),
 			...(turn.judged ? [`  ${at + 1} judge: ${turn.judged}`] : []),

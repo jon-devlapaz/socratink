@@ -81,12 +81,13 @@ export function withoutCardBesideWrittenQuestion(snapshot: Snapshot, hintCards: 
 		const ending = submission.outcome === 'completed' && !hintCards.has(submission.id) ? writtenEnding(submission.step) : undefined;
 		if (!ending) continue;
 		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
+		// A failed call goes too: it shows the card's choices, which can hold the written question's answer.
+		if (reply?.tools) reply.tools = reply.tools.filter((tool) => tool.name !== presentQuestionToolName);
 		const card = reply && questionnaireFromReplyData(reply.data);
 		if (!reply?.data || card?.kind !== 'question') continue;
 		const partOfEnding = card.items.map((item) => item.prompt).filter((prompt) => squeezed(ending).includes(squeezed(prompt)));
 		reply.text = [reply.text.trimEnd(), ...partOfEnding].filter(Boolean).join('\n\n');
 		delete reply.data.questionnaire;
-		reply.tools = reply.tools?.filter((tool) => tool.name !== presentQuestionToolName);
 	}
 }
 
