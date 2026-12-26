@@ -13,7 +13,7 @@ import { GoalNext, Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
-export function ConversationLayout({ history, active, questionActive, discovery }: TranscriptContent & { discovery?: ReactNode }) {
+export function ConversationLayout({ history, active, questionActive, room, discovery }: TranscriptContent & { discovery?: ReactNode }) {
 	const message = useRef<HTMLTextAreaElement>(null);
 
 	function startDraft(starter: string) {
@@ -33,7 +33,7 @@ export function ConversationLayout({ history, active, questionActive, discovery 
 					className="active-node gap-0 rounded-none border-0 bg-transparent py-0 shadow-none"
 					aria-label="Current step"
 				>
-					<h1 className="sr-only">Your conversation</h1>
+					<h1 id="conversation-title" className="sr-only" tabIndex={-1}>{room ? `Room: ${room}` : 'Your conversation'}</h1>
 					<Button
 						size="sm"
 						variant="ghost"

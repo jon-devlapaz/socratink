@@ -7,6 +7,7 @@ import { loadAuthProviders, type AuthProviders } from './session.ts';
 import {
 	ChatRequestCoordinator,
 	conversationSwitchGuidance,
+	conversationWasChosen,
 	chatRequestControls,
 	guestTurnsNotice,
 	guestRetryRefused,
@@ -84,7 +85,9 @@ type SendSource =
 
 export type TranscriptContent = { history: ReactNode; active: ReactNode; questionActive: boolean;
 	/** The answer whose reply ended this chat's room, once one did. */
-	endedBy?: string };
+	endedBy?: string;
+	/** The room on screen, which the screen's heading names. */
+	room?: string };
 
 export function mountChatSurface(options: Readonly<{
 	userId: string;
@@ -181,6 +184,8 @@ export function mountChatSurface(options: Readonly<{
 	});
 	let trailOpen = false;
 	let hasEntered = false;
+	/** The learner opened this conversation, and it has not shown yet. */
+	let arriving = conversationWasChosen();
 	let turns: DisplayedTurn[] = [];
 	let requestState: ChatRequestState = requests.state;
 	const transcript = attachTranscriptScroll(card);
@@ -226,7 +231,7 @@ export function mountChatSurface(options: Readonly<{
 			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn">
 				<RoomFoot after landed={endingLanded} room={roomShown()?.roomTitle} practice={typeof opening === 'object' && opening.mode === 'practice'} /></div>}
 		</>;
-		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId }));
+		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle }));
 	}
 
 	function paintLiveText() {
@@ -308,6 +313,16 @@ export function mountChatSurface(options: Readonly<{
 		messages.hidden = !trailOpen;
 	}
 
+	/** Opening a room loads the page again, so focus fell to the page's top and nothing said where the learner was
+	 * (simulated keyboard learner, 2026-12-26). As on Home's screens, it goes to the heading, once: when the
+	 * conversation and its opening have been read, and only while nothing else holds it. */
+	function arriveAtHeading(kind: PaintKind, empty: boolean) {
+		if (kind !== 'restore') arriving = false;
+		if (!arriving || requestState.kind === 'restoring' || (opening === undefined && !roomWaited)) return;
+		arriving = false;
+		if (!empty && (!document.activeElement || document.activeElement === document.body)) elements.heading.focus({ preventScroll: true });
+	}
+
 	async function paint(kind: PaintKind, landing: 'start' | 'live-edge' = 'start') {
 		const version = ++paintVersion;
 		const render = async () => {
@@ -384,6 +399,7 @@ export function mountChatSurface(options: Readonly<{
 			const empty = nothingSaidYet && !room;
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
+			arriveAtHeading(kind, empty);
 			syncSendButton();
 			// A blank Home takes back words left in Home's composer when a room or a goal's chat was opened from it (chat-draft.ts).
 			if (empty && !input.value) {
@@ -835,6 +851,7 @@ function queryChatSurface() {
 		button: requireElement<HTMLButtonElement>('.composer-send button[type="submit"]', form),
 		lockup,
 		card: requireElement<HTMLElement>('.active-node'),
+		heading: requireElement<HTMLElement>('#conversation-title'),
 		activeTurn: requireElement<HTMLElement>('#active-turn'),
 		trailToggle: requireElement<HTMLButtonElement>('#trail-toggle'),
 		trailLabel: requireElement<HTMLElement>('#trail-toggle-label'),
