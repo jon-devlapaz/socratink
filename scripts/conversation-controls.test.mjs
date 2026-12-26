@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { unfinishedReplyFromHistory } from '../src/ui/client/conversation.ts';
 import { ChatApiError, ChatTurnError } from '../src/config/chat-wire.ts';
 import { learnerMessageLengthError } from '../src/config/chat-message.ts';
 import { guestTurnLimit } from '../src/config/guest-turns.ts';
-import { ChatRequestCoordinator, chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, guestTurnsSpent, unfinishedReplyFromHistory, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
+import { ChatRequestCoordinator, chatRequestControls, chatTurnErrorMessage, guestTurnsNotice, guestTurnsSpent, unsettledSubmissionFromHistory } from '../src/ui/client/conversation.ts';
 
 describe('learnerMessageLengthError', () => {
 	for (const length of [16_000, 16_001]) {

@@ -90,20 +90,6 @@ test('an idle tab shows a turn another tab finished, without a reload (#177)', a
 	assert.equal(await ui.tab2.evaluate(() => document.activeElement?.id), 'message', 'typing focus is kept');
 });
 
-test('a tab told "Not sent" keeps its Send again notice when the other tab finishes', async (t) => {
-	const ui = await twoTabs(t);
-	ui.hold();
-	await ui.send(ui.tab1, 'First from tab one');
-	await ui.tab1.locator('#active-turn .turn.pending').waitFor();
-	await ui.send(ui.tab2, 'Second from tab two');
-	await ui.tab2.getByRole('button', { name: 'Send again', exact: true }).waitFor();
-	ui.release();
-	await ui.tab1.locator('#active-turn .turn.assistant').waitFor();
-	await ui.tab1.waitForTimeout(500);
-	assert.equal(await ui.tab2.getByRole('button', { name: 'Send again', exact: true }).count(), 1);
-	assert.ok(!(await ui.activeText(ui.tab1)).includes('Second from tab two'), 'tab one never shows tab two’s message');
-});
-
 // Failure cases (#303): after a reload half an explanation reads as a finished answer, a question whose card never came
 // says it is running, or a retry in one tab leaves the other offering to ask again.
 test('a stopped reply still says so after a reload, and one retry finishes it in both tabs', async (t) => {
@@ -151,4 +137,18 @@ test('a stopped step keeps its notice when the learner writes something else', a
 	await ui.tab1.locator('#trail-toggle').click();
 	assert.match(await ui.tab1.locator('#messages .history-step').innerText(), /What is recursion\s+You stopped this reply\./);
 	assert.equal(await ui.tab1.getByRole('button', { name: 'Send again', exact: true }).count(), 0);
+});
+
+test('a tab told "Not sent" keeps its Send again notice when the other tab finishes', async (t) => {
+	const ui = await twoTabs(t);
+	ui.hold();
+	await ui.send(ui.tab1, 'First from tab one');
+	await ui.tab1.locator('#active-turn .turn.pending').waitFor();
+	await ui.send(ui.tab2, 'Second from tab two');
+	await ui.tab2.getByRole('button', { name: 'Send again', exact: true }).waitFor();
+	ui.release();
+	await ui.tab1.locator('#active-turn .turn.assistant').waitFor();
+	await ui.tab1.waitForTimeout(500);
+	assert.equal(await ui.tab2.getByRole('button', { name: 'Send again', exact: true }).count(), 1);
+	assert.ok(!(await ui.activeText(ui.tab1)).includes('Second from tab two'), 'tab one never shows tab two’s message');
 });
