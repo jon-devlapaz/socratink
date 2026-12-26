@@ -67,6 +67,16 @@ test('nothing due: the latest map with a room open leads, with one key into that
 	assert.match(fresh.querySelector('.home-desk-action').textContent, /Start the room/, 'a map not begun yet starts its room');
 });
 
+// Failure case: a learner opened a room, left before answering, and Home offered to start it again.
+test('a room opened but not answered says Continue; a map never opened still says Start the room', () => {
+	const start = { id: 'a', title: 'Call stack', canDo: 'Trace the calls a recursion makes' };
+	const key = (next) => render([map('Recursion', { start, next })]).querySelector('.home-desk-action button').textContent;
+	assert.match(key({ ...start, here: true }), /Continue/, 'a library room the learner is in');
+	assert.match(key({ id: 'b', title: 'Base case', canDo: 'Name the stop', here: true }), /Continue/, 'also when it is not the first room');
+	assert.match(key({ ...start, id: 'page-1' }), /Continue/, 'a page room is drawn when its question is asked');
+	assert.match(key(start), /Start the room/);
+});
+
 test('nothing due and no room open: the card says when the next check opens, or that the map is cleared', () => {
 	const waiting = render([map('Waiting', { nextCheckAt: '2026-12-14T12:00:00.000Z' })]);
 	assert.equal(waiting.querySelector('h1').textContent, 'Nothing to check right now');
