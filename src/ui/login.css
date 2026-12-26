@@ -9,6 +9,14 @@ html:has(.login-page),
 	background: var(--login-desk);
 }
 
+/* The app's page never scrolls; this one does, so a short screen still reaches every key (as not-found.css). */
+html:has(.login-page),
+body.login-page {
+	height: auto;
+	overflow: auto;
+	overscroll-behavior: auto;
+}
+
 .login-page::before {
 	content: '';
 	position: fixed;
