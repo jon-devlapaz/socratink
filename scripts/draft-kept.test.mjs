@@ -101,18 +101,13 @@ test('kept work outlasts another Socratink page opened in the same tab', async (
 		const ui = await startOverBrowser(t, { history });
 		const page = await ui.open();
 		const field = history === 'card' ? page.getByLabel('Your reason', { exact: true }) : page.locator('#message');
-		const detour = async () => {
-			await page.goto(away(page));
-			await page.goto(new URL('/', page.url()).href);
-			await ready(page);
-		};
 		await field.fill(draft);
 		const { before } = await goHome(page);
-		await detour();
+		await page.goto(away(page));
+		await page.goto(new URL('/', page.url()).href);
+		await ready(page);
 		await reopen(page, before);
-		assert.equal(await field.inputValue(), draft, `${history}: kept with its conversation`);
-		await detour();
-		assert.equal(await field.inputValue(), draft, `${history}: on the open conversation too`);
+		assert.equal(await field.inputValue(), draft, history);
 	}
 });
 

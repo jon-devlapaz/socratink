@@ -2,8 +2,8 @@ import * as v from 'valibot';
 import { dueRooms, practiceOpener, practiceOpenerFor, type MapListing, type MapView } from '../../learning/skill-map-view.ts';
 
 const signInReturnKey = 'socratink-sign-in-return';
-/** Set while this tab is away from Socratink's page. Chrome opens a duplicated tab as a back or forward step too, but it
- * copies the storage of a page still open, so its copy has no mark. */
+/** Set while this tab is away from Socratink's chat page. A duplicated tab, or a window opened from the page, copies the
+ * storage of a page still open, so its copy has no mark. */
 const leftPageKey = 'socratink-left-page';
 
 /** The sheet a learner signed in from, which opens again on the return (phone audit PR 8). */
@@ -20,12 +20,13 @@ export function keepDraftsForSignIn(sheet?: SignInSheet) {
 
 let returnedToDrafts: boolean | undefined;
 let returnSheet: SignInSheet | undefined;
+/** This tab left the chat page and came back, by any road, so its storage is its own and not a copy. */
+let leftPage = false;
 // A reload, Back or Forward, or the return from sign-in, is the same tab coming back. Read once per page.
 function returnsToDrafts() {
 	if (returnedToDrafts !== undefined) return returnedToDrafts;
 	const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 	let signInReturn = false;
-	let leftPage = false;
 	try {
 		leftPage = sessionStorage.getItem(leftPageKey) !== null;
 		sessionStorage.removeItem(leftPageKey);
@@ -68,9 +69,9 @@ function openTabDraft(key: string, copiedKeyPrefix?: string) {
 		} catch {
 		}
 	} else {
-		// A new tab can inherit its opener's drafts for inactive lessons, too.
 		save('');
-		if (copiedKeyPrefix) {
+		// A new tab can inherit its opener's drafts for inactive lessons, too. A tab that came back holds its own: Home said they stay.
+		if (copiedKeyPrefix && !leftPage) {
 			try {
 				for (const other of Object.keys(sessionStorage)) {
 					if (other.startsWith(copiedKeyPrefix)) sessionStorage.removeItem(other);

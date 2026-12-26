@@ -117,8 +117,8 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 	});
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
 	// `use`, optional, is where the learner said they will use the map: kept on the map for every room's tutor.
-	// `resume: true` (Home's Continue, Practice) asks for the room's open conversation first: the reply names it
-	// (`resume`) and `:id` stays unused. A check from memory never asks, so it always starts a new conversation.
+	// `resume: true` (Home's Continue and Start the check, Practice) asks for the room's open conversation first: the reply
+	// names it (`resume`) and `:id` stays unused. A check from memory goes back only to a check with nothing sent in it.
 	// `opening` says the room shows a written opening (room-start.ts), so the page writes nothing in the answer box.
 	app.post('/:id/map/link', async (c) => {
 		c.header('Cache-Control', 'no-store');
