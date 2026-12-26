@@ -80,12 +80,13 @@ for (const [name, engine] of Object.entries(engines)) {
 
 for (const width of [390, 500]) {
 	test(`${width}, Big text: on a new learner's Home, beside its + key, a refused microphone says so in full`, async t => {
-		const { page } = await openApp(t, { guest: true, viewport: { width, height: 900 }, init: () => {
+		const { page } = await openApp(t, { fresh: true, viewport: { width, height: 900 }, init: () => {
 			window.SpeechRecognition = class extends EventTarget {
 				start() { this.dispatchEvent(Object.assign(new Event('error'), { error: 'not-allowed' })); }
 				abort() {}
 			};
 		} });
+		await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
 		await page.evaluate(() => { document.documentElement.dataset.typeSize = 'big'; });
 		await expect(page.locator('.tray-open')).toBeVisible();
 		await page.locator('#dictation-toggle').click();
