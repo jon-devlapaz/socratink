@@ -12,9 +12,9 @@ export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
 
 /** Home for a learner who already has maps: a desk (Home desk, Jon 2026-12-13). The room that has waited longest
  * for its check is one card on top, asked as a question, with one key to start the check. Two more waiting rooms
- * sit beside it and start their checks the same way. Nothing due: the map last worked on that has a room open
- * takes the top card, with one key into that room. A goal from the learner's page left before its map was made takes it
- * instead when it is newer than the last stored answer on that map, else it is one row under the card. Other maps follow as covers; the lead map is not shown twice.
+ * sit beside it and start their checks the same way. Nothing due: a goal from the learner's page left before its map was
+ * made takes the top card (Jon, 2026-12-25), else the map last worked on that has a room open, with one key into that room.
+ * Under a check that is due, the goal is one row. Other maps follow as covers; the lead map is not shown twice.
  * The library stays below as "Start something new" (discovery.tsx). The heading names the next step, not the
  * backlog: the count shows once, on "See all" (UX review, 2026-12-13). */
 export function HomeDesk({ maps, open, onOpenGoal, registered, now, onCheck, onContinue, onOpen, onAllMaps, away }: {
@@ -49,9 +49,7 @@ export function HomeDesk({ maps, open, onOpenGoal, registered, now, onCheck, onC
 	const recent = [...maps].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
 	// Nothing due: the latest map with a room open, so the top card always has somewhere to go when any map does.
 	const latest = recent.find((map) => map.next) ?? recent[0];
-	// A map's time is that of its last stored answer (or of its making): practice, or a room opened and left, does not move it.
-	// So this is "newer than the last stored answer on that map", not "the last thing the learner did".
-	const goal = !first && open && (!latest || open.at > latest.lastActiveAt) ? open : undefined;
+	const goal = first ? undefined : open;
 	const lead = first ? maps.find((map) => map.id === first.mapId) : goal ? undefined : latest;
 	// Back before the room's check opens: the key is practice, and the card says when the check is (onboarding, 2026-12-18).
 	const checkAt = !first && !goal && !latest?.start ? latest?.next?.checkAt : undefined;
