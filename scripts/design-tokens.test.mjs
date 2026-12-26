@@ -7,16 +7,55 @@ const ui = new URL('../src/ui/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, ui), 'utf8');
 const tokens = read('tokens.css');
 
-/** Every `--name: value` in the rule that starts at `opener`. */
-function rule(opener) {
-	const start = tokens.indexOf(opener);
-	assert.notEqual(start, -1, `tokens.css has no rule "${opener}"`);
-	const body = tokens.slice(start + opener.length, tokens.indexOf('\n}', start)).replace(/\/\*[\s\S]*?\*\//g, '');
-	return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+/** Every declaration in a stylesheet with the selectors and @-rules around it. The last one in a rule needs no semicolon. */
+function declarations(css) {
+	const found = [];
+	const around = [];
+	let text = '';
+	for (const [part] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/"[^"]*"|'[^']*'|[{};]|[^{};"']+/g)) {
+		if (!/^[{};]$/.test(part)) { text += part; continue; }
+		const [, name, value] = /^\s*([\w-]+)\s*:\s*([\s\S]+?)\s*$/.exec(text) ?? [];
+		if (part === '{') around.push(text.trim().replace(/\s+/g, ' '));
+		else if (name && around.length) found.push({ around: [...around], name, value });
+		if (part === '}') around.pop();
+		text = '';
+	}
+	return found;
 }
 
-const light = rule('/* Light. */\n:root {');
-const themes = { light, dark: { ...light, ...rule(':root[data-theme="dark"] {') } };
+const ATTRIBUTE = /:not\(\[data-([\w-]+)=["'](\w+)["']\]\)|\[data-([\w-]+)=["'](\w+)["']\]/g;
+
+/** How specific a tokens.css rule is on this screen, or 0 when it does not apply. A rule this cannot read fails the test. */
+function applies(selector, screen) {
+	const media = /^@media \((.+)\)$/.exec(selector)?.[1];
+	if (media === 'prefers-color-scheme: dark') return Number(screen.device === 'dark');
+	if (media === 'pointer: coarse') return 0;
+	if (/^min-width: [\d.]+rem$/.test(media ?? '')) return Number(screen.width >= Number.parseFloat(media.slice(11)) * 16);
+	assert.match(selector.replace(ATTRIBUTE, ''), /^:root$/, `tokens.css has a rule this test cannot read: ${selector}`);
+	const attributes = [...selector.matchAll(ATTRIBUTE)];
+	return attributes.every(([, no, not, yes, value]) => (no ? screen[no] !== not : screen[yes] === value)) ? 1 + attributes.length : 0;
+}
+
+/** The value each token ends up with on a screen, as the browser picks it: the more specific rule, then the later one. */
+function cascade(css, { width = 1280, ...rest } = {}) {
+	const won = {};
+	for (const { around, name, value } of declarations(css)) {
+		assert.doesNotMatch(value, /!important/, name);
+		const weights = around.map((selector) => applies(selector, { width, ...rest }));
+		if (weights.includes(0)) continue;
+		const weight = weights.at(-1);
+		if (weight >= (won[name]?.weight ?? 0)) won[name] = { weight, value };
+	}
+	return Object.fromEntries(Object.entries(won).map(([name, { value }]) => [name, value]));
+}
+
+/** Every way a learner gets a theme: the device's, or one pinned in Settings against it. */
+const everyTheme = (css) => ({
+	light: cascade(css), dark: cascade(css, { theme: 'dark' }),
+	"the device's dark": cascade(css, { device: 'dark' }), 'light on a dark device': cascade(css, { theme: 'light', device: 'dark' }),
+});
+const { light, dark } = everyTheme(tokens);
+const themes = { light, dark };
 
 /** A token's hex, through any alias. */
 function hex(theme, name) {
@@ -48,10 +87,11 @@ const textColours = ['--ink', '--muted', '--quiet', '--accent', '--tutor-help', 
 test('every text colour passes WCAG AA on every paper, light and dark', () => {
 	const low = [];
 	const check = (scheme, text, under) => {
-		const ratio = contrast(hex(themes[scheme], text), hex(themes[scheme], under));
+		const ratio = contrast(hex(all[scheme], text), hex(all[scheme], under));
 		if (ratio < 4.5) low.push(`${scheme} ${text} on ${under}: ${ratio.toFixed(2)}`);
 	};
-	for (const scheme of Object.keys(themes)) {
+	const all = everyTheme(tokens);
+	for (const scheme of Object.keys(all)) {
 		for (const text of textColours)
 			for (const paper of papers) check(scheme, text, paper);
 		check(scheme, '--ink-label', '--ink-face');
@@ -61,14 +101,22 @@ test('every text colour passes WCAG AA on every paper, light and dark', () => {
 	assert.deepEqual(low, []);
 });
 
-test("a field's or tick's edge passes 3:1 on every paper", () => {
-	const percent = Number(/--edge-strong: color-mix\(in srgb, var\(--ink\) (\d+)%, transparent\)/.exec(tokens)?.[1]) / 100;
-	for (const [scheme, theme] of Object.entries(themes))
+function checkFieldEdge(css) {
+	for (const [scheme, theme] of Object.entries(everyTheme(css))) {
+		const percent = Number(/^color-mix\(in srgb, var\(--ink\) (\d+)%, transparent\)$/.exec(theme['--edge-strong'])?.[1]) / 100;
+		assert.ok(percent > 0, `${scheme} --edge-strong is not a strength of ink: ${theme['--edge-strong']}`);
 		for (const paper of papers) {
 			const under = hex(theme, paper);
 			const ratio = contrast(over(hex(theme, '--ink'), under, percent), under);
 			assert.ok(ratio >= 3, `${scheme} --edge-strong on ${paper}: ${ratio.toFixed(2)}`);
 		}
+	}
+}
+
+test("a field's or tick's edge passes 3:1 on every paper", () => {
+	checkFieldEdge(tokens);
+	for (const dark of [':root[data-theme="dark"] { --edge-strong: transparent; }', '@media (prefers-color-scheme: dark) { :root { --edge-strong: transparent } }'])
+		assert.throws(() => checkFieldEdge(`${tokens}\n${dark}\n`), /dark --edge-strong is not a strength of ink: transparent/);
 });
 
 test('dark is the same list for a pinned theme and for the device', () => {
@@ -91,8 +139,8 @@ const nudge = (value) => [...value.matchAll(LENGTH)].every(([, n, unit]) => Numb
 
 /** What a declaration sets by hand that a token should set, or undefined. */
 function offScale(name, value) {
-	if (name.startsWith('--')) return undefined;
 	if (!/mask/.test(name) && /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(|(?<![\w-])(?:black|white)(?![\w-])/i.test(value.replace(/url\([^)]*\)/g, ''))) return 'a raw colour';
+	if (name.startsWith('--')) return undefined;
 	if (name === 'font-size' && /\d(?:rem|px)/.test(value) && !value.startsWith('max(16px,')) return 'a raw text size';
 	if (name === 'font' && /\d(?:rem|px)/.test(value.split('/')[0])) return 'a raw text size';
 	if (name === 'line-height' && /\d/.test(value) && value !== '1' && value !== '0') return 'a raw line height';
@@ -114,7 +162,7 @@ function problems(file, text) {
 	const bare = text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
 	const lineOf = (index) => bare.slice(0, index).split('\n').length - 1;
 	const found = [];
-	for (const match of bare.matchAll(/(?<=[;{}]\s*)(-{0,2}[a-z][\w-]*)\s*:\s*([^;{}]+)(?=;)/g)) {
+	for (const match of bare.matchAll(/(?<=[;{}]\s*)(-{0,2}[a-z][\w-]*)\s*:\s*([^;{}]+)(?=[;}])/g)) {
 		const what = offScale(match[1], match[2].trim());
 		if (what && !kept(lineOf(match.index))) found.push(`${file}:${lineOf(match.index) + 1} ${what}: ${match[1]}: ${match[2].trim().replace(/\s+/g, ' ')}`);
 	}
@@ -130,6 +178,16 @@ test('it names each kind of hand-set value, and an off-scale: comment keeps one'
 	assert.deepEqual(problems('a.css', bad).map((line) => /\d (a [^:]+):/.exec(line)?.[1]),
 		['a raw colour', 'a raw text size', 'a raw line height', 'a raw gap', 'a raw line width', 'a raw shadow', 'a breakpoint of its own']);
 	assert.deepEqual(problems('a.css', '.a {\n\t/* off-scale: the drawing. */\n\tpadding: 7px;\n\tmargin: 2px 0 var(--space-2);\n\tbox-shadow: 0 4px 0 -1px var(--paper-2);\n}\n'), []);
+	assert.deepEqual(problems('a.css', '.a {\n\t--mine: #123456;\n\tcolor: var(--mine);\n}\n'), ['a.css:2 a raw colour: --mine: #123456']);
+	assert.deepEqual(problems('a.css', '.a {\n\tmargin: 0;\n\tpadding: 27px\n}\n'), ['a.css:3 a raw gap: padding: 27px']);
+});
+
+/** Tokens another stylesheet sets again for the whole page, where they would win over tokens.css. */
+const reset = (css) => declarations(css).filter(({ around, name }) => name in light && /^(?::root|html)(?:[[:][^\s]*)?$/.test(around.at(-1))).map(({ name }) => name);
+
+test('no other stylesheet sets a token again for the whole page', () => {
+	assert.deepEqual(reset(':root[data-theme="dark"] {\n\t--edge-strong: transparent\n}\n.a {\n\t--ink: var(--here);\n}\n'), ['--edge-strong']);
+	assert.deepEqual(readdirSync(ui).filter((name) => name.endsWith('.css') && name !== 'tokens.css').flatMap((file) => reset(read(file))), []);
 });
 
 test('no stylesheet but tokens.css sets a colour, text size, line height, gap, line, shadow or breakpoint by hand', () => {
@@ -147,10 +205,52 @@ test('every token named in a stylesheet exists, and every token is used', () => 
 	assert.deepEqual([...used].filter((name) => /^--(?:space|text|serif|leading|tracking|radius|line|edge|shadow)-/.test(name) && !set.has(name)), [], 'unknown tokens');
 });
 
-test("DESIGN.md's colour table gives the colours and the lowest contrast in tokens.css", () => {
-	const rows = [...readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8')
-		.matchAll(/^\| `(--[\w-]+)` \| `(#\w+)` \| ([\d.]+) \| `(#\w+)` \| ([\d.]+) \|/gm)];
+const design = readFileSync(new URL('../DESIGN.md', import.meta.url), 'utf8');
+
+/** A token's size in px on a screen this wide, worked out as the browser would. */
+function pixels(css, name, screen) {
+	const theme = cascade(css, screen);
+	let sum = theme[name];
+	while (/var\(/.test(sum)) sum = sum.replace(/var\((--[\w-]+)\)/g, (_, inner) => theme[inner]);
+	sum = sum.replace(/([\d.]+)(rem|px|vw)/g, (_, n, unit) => Number(n) * { rem: 16, px: 1, vw: screen.width / 100 }[unit]).replace(/calc\(/g, '(');
+	assert.match(sum, /^(?:max\(|clamp\(|[\d\s.+*(),-])+$/, `${name} is not a size: ${theme[name]}`);
+	return Math.round(new Function('max', 'clamp', `return ${sum}`)(Math.max, (low, n, high) => Math.min(Math.max(low, n), high)) * 100) / 100;
+}
+
+/** DESIGN.md's space and type tables name every step of those scales once, and its sentences give the rest: `--radius-sm` (6px). */
+function checkScales(css, docs) {
+	const theme = cascade(css);
+	const rows = [...docs.matchAll(/^\| `(--(?:space|text|serif)-[\w-]+)` \| (\d+)px(?:, (\d+)px from tablet)?/gm)];
+	const ranged = [...docs.matchAll(/^\| `(--(?:space|text|serif)-[\w-]+)` \| (\d+) to (\d+)px/gm)];
+	assert.deepEqual([...rows, ...ranged].map(([, name]) => name).sort(), Object.keys(theme).filter((name) => /^--(?:space|text|serif)-/.test(name)).sort(), 'the steps DESIGN.md lists');
+	for (const [, name, phone, tablet] of rows)
+		assert.deepEqual([pixels(css, name, { width: 390 }), pixels(css, name, { width: 640 })], [Number(phone), Number(tablet ?? phone)], `${name} on a phone and a tablet`);
+	for (const [, name, low, high] of ranged)
+		assert.deepEqual([pixels(css, name, { width: 320 }), pixels(css, name, { width: 1920 })], [Number(low), Number(high)], `${name} at its ends`);
+	const said = [...docs.matchAll(/`(--[\w-]+)`\s\(([\d.]+)(px|%)?[,)]/g)];
+	assert.deepEqual(said.map(([, name]) => name).sort(), ['--column', '--edge', '--edge-firm', '--edge-strong', '--leading-normal', '--leading-reading', '--leading-snug', '--leading-tight', '--radius-card', '--radius-sm', '--rule'], 'the values DESIGN.md gives in a sentence');
+	for (const [, name, value, unit = ''] of said)
+		assert.equal(theme[name], unit === '%' ? `color-mix(in srgb, var(--ink) ${value}%, transparent)` : value + unit, name);
+}
+
+test("DESIGN.md's scales are the ones in tokens.css", () => {
+	checkScales(tokens, design);
+	assert.throws(() => checkScales(tokens.replace('--space-5: 1.25rem;', '--space-5: 7rem;'), design), /--space-5 on a phone/);
+	assert.throws(() => checkScales(tokens.replace('--radius-sm: 6px;', '--radius-sm: 9px;'), design), /--radius-sm/);
+});
+
+test('a label stays at 12px or more at every text size setting', () => {
+	for (const size of ['small', 'medium', 'big'])
+		assert.equal(pixels(tokens, '--text-label', { width: 390, 'type-size': size }), size === 'big' ? 14.64 : 12, size);
+	const shrinks = readdirSync(ui).filter((name) => name.endsWith('.css') && name !== 'tokens.css' && /var\(--text-xs\)\s*\*/.test(read(name)));
+	assert.deepEqual(shrinks, [], 'a label that scales takes --text-label');
+});
+
+/** The colour table has one row for each text colour, with its values and lowest contrast. */
+function checkColourTable(docs) {
+	const rows = [...docs.matchAll(/^\| `(--[\w-]+)` \| `(#\w+)` \| ([\d.]+) \| `(#\w+)` \| ([\d.]+) \|/gm)];
 	assert.equal(rows.length, textColours.length);
+	assert.deepEqual(rows.map(([, name]) => name).sort(), [...textColours].sort(), 'the colours DESIGN.md lists');
 	for (const [, name, ...said] of rows) {
 		const real = Object.values(themes).flatMap((theme) => {
 			const lowest = Math.min(...papers.map((paper) => contrast(hex(theme, name), hex(theme, paper))));
@@ -158,4 +258,10 @@ test("DESIGN.md's colour table gives the colours and the lowest contrast in toke
 		});
 		assert.deepEqual(said, real, name);
 	}
+}
+
+test("DESIGN.md's colour table gives the colours and the lowest contrast in tokens.css", () => {
+	checkColourTable(design);
+	const ink = /^\| `--ink` .*$/m.exec(design)[0];
+	assert.throws(() => checkColourTable(design.replace(/^\| `--quiet` .*$/m, () => ink)), /the colours DESIGN\.md lists/);
 });
