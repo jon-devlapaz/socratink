@@ -13,7 +13,7 @@ import {
 	splitCurrentTurns,
 	visibleTurnsFromHistory,
 } from '../src/ui/chat-turns.ts';
-import { learnerVisibleText } from '../src/learning/learner-text.ts';
+import { explainQuestion, learnerVisibleText } from '../src/learning/learner-text.ts';
 import { withWrittenEnding } from '../src/learning/step.ts';
 import { formatSteeringMessage } from '../src/ui/steering.ts';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
@@ -694,6 +694,14 @@ test('Hint waits for an attempt on a free-text question', () => {
 	assert.equal(offersHint(steered.map((turn) => turn.text.startsWith('[') ? { ...turn, learnerKind: 'steering' } : turn)),
 		false, 'a steering control is not an attempt');
 	assert.equal(hintRequestText, 'Can I get a hint?');
+	// One-room browser walk, 2026-12-25: a page room's written question ends in a full stop, so it had no Hint.
+	const written = explainQuestion('Explain why water moves toward the side with more dissolved in it');
+	assert.ok(written.endsWith('.'), 'stored maps hold these words');
+	const asks = tutor(`Look at the salt again.\n\n${written}`);
+	assert.equal(offersHint([...opened, you('the salt'), asks]), true, 'a written question from memory');
+	assert.equal(offersHint([you('here is my page'), asks]), false, 'the learner has not tried yet');
+	assert.equal(offersHint([...opened, you('the salt'), { ...asks, reveal: { kind: 'hint' } }]), false, 'help was just given');
+	assert.equal(offersHint([...opened, you('the salt'), tutor(`${written}\n\nTake your time.`)]), false, 'the reply ends on other words');
 });
 
 // Critique fix 2: a Hint press on a free-text question showed as the learner's own words.

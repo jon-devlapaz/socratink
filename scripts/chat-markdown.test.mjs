@@ -6,6 +6,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
+import { explainQuestion } from '../src/learning/learner-text.ts';
 import { Markdown, OpenSkillMap } from '../src/ui/chat-markdown.tsx';
 
 // Failures: malformed block detection makes no progress; copy buttons cancel
@@ -308,6 +309,22 @@ describe('splitQuestion', () => {
 	];
 	for (const [name, text, expected] of cases) it(name, () => assert.deepEqual(splitQuestion(text), expected));
 	it('a paragraph that asks nothing', () => assert.equal(splitQuestion('Take your time. Think it through.'), undefined));
+});
+
+// One-room browser walk, 2026-12-25: a page room's written question ends in a full stop, so the one graded question looked
+// like plain chat.
+test('a page room\'s written question is set apart as a question', () => {
+	const goal = 'Explain why water moves toward the side with more dissolved in it';
+	const view = (text, props) => new JSDOM(renderToStaticMarkup(createElement(Markdown, { text, asks: true, ...props }))).window.document;
+	const apart = (document) => document.querySelector('.turn-question')?.textContent;
+	const written = explainQuestion(goal);
+	const asked = view(`Look at the salt again.\n\n${written}`);
+	assert.equal(apart(asked), written);
+	assert.deepEqual([...asked.querySelectorAll('p:not(.turn-question)')].map((p) => p.textContent), ['Look at the salt again.']);
+	const two = explainQuestion('Explain osmosis. Say what moves, and why');
+	assert.equal(apart(view(`Yes.\n\n${two}`)), two, 'a goal of two sentences stays whole');
+	assert.equal(apart(view(`Think of the salt.\n\n${written}`, { reveal: { kind: 'hint' } })), written, 'under a hint too: code wrote it, it is not the hint');
+	assert.equal(apart(view(`Yes.\n\n${written}`, { asks: false })), undefined);
 });
 
 test('a reply that asks sets its question apart, and other replies stay as written', () => {
