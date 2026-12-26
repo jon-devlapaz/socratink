@@ -150,6 +150,25 @@ describe('one card', () => {
 			assert.deepEqual((await send(card, 'Questionnaire answers: n == 0.')).turns, [{ kind: 'answer', words: 'Questionnaire answers: n == 0.', reply: 'That holds.' }]);
 		}));
 
+	it('a question that comes back on a later card is marked with help when Socratink already wrote about it, also from before sign-in', () =>
+		sitting(['A base case is the input the function answers without calling itself.', 'That holds.', 'That holds.', 'That holds.', 'That holds.'], async ({ engine, settle, open, read, send }) => {
+			await send((await open())[0], 'I don’t know yet');
+			const people = `registered,${learner}`;
+			const signedIn = (await open(people)).at(-1);
+			assert.equal(signedIn.question, countdown, 'the new account starts at the first question');
+			await engine.submit(signedIn.id, 'It checks for zero.');
+			await settle();
+			assert.equal((await read(people)).at(-1).turns[0].withHelp, true, 'the explanation is one card away');
+			let card;
+			for (let tries = 0; tries < 3; tries += 1) {
+				card = (await open()).at(-1);
+				if (card.question === countdown) break;
+				assert.equal((await send(card, 'My own try.')).turns[0].withHelp, undefined, 'a first try at a new question is their own');
+			}
+			assert.equal(card.question, countdown);
+			assert.equal((await send(card, 'It checks for zero.')).turns[0].withHelp, true);
+		}));
+
 	it('cards belong to one learner, and follow a guest who signs in', () =>
 		sitting(['That holds.'], async ({ open, read, send }) => {
 			const [card] = await open();

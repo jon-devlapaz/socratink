@@ -3,7 +3,7 @@ import { answerCards, answerRooms, withoutEnding } from './answer-card.ts';
 import { openFixedQuestion, showsConsentCard, writtenEnding, type StepState } from './step.ts';
 
 /** One turn on a card, as the learner saw it. `answer`: their own try at the question, `withHelp` when words of help on this
- * question were on the screen before it. `help`: they asked, chose how to go on, or said they do not know, and the reply
+ * question were on the screen before it, on this card or an earlier one (withEarlierHelp). `help`: they asked, chose how to go on, or said they do not know, and the reply
  * helped. `again`: they pressed Try once more, and the reply only invites another try. `words` are theirs, exactly; a press
  * of a key has none. */
 export type CardTurn = { kind: 'answer' | 'help' | 'again'; words?: string; withHelp?: true; reply?: string };
@@ -53,4 +53,17 @@ export function oneCard(id: string, at: string, question: string, state: StepSta
 		if (openFixedQuestion({ ...state, submissions: upTo })?.question !== question) return { ...card, state: 'finished' };
 	}
 	return card;
+}
+
+/** The cards, oldest first, with help marked across them: the same question comes back on a later card, and what Socratink
+ * wrote on the earlier one is a tap away. Practice is not graded, so code cannot tell a correction from a plain "that
+ * holds": any reply on the question counts as help, because help must never pass for the learner's own work. */
+export function withEarlierHelp(cards: readonly OneCard[]): OneCard[] {
+	const helped = new Set<string>();
+	return cards.map((card) => {
+		const turns = helped.has(card.question)
+			? card.turns.map((turn) => turn.kind === 'answer' ? { ...turn, withHelp: true as const } : turn) : card.turns;
+		if (turns.some((turn) => turn.reply && turn.kind !== 'again')) helped.add(card.question);
+		return { ...card, turns };
+	});
 }

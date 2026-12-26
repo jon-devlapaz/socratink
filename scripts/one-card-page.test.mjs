@@ -30,7 +30,7 @@ async function desk(t, cards) {
 		if (route.request().method() !== 'POST') return route.abort();
 		api.sent.push(route.request().postDataJSON());
 		const refused = await api.onSend?.();
-		return refused === 'lost' ? route.abort() : refused ? json(refused, refused.error.type === 'moved_on' ? 409 : 403) : json({ submissionId: '1' }, 202);
+		return refused === 'lost' ? route.abort() : refused ? json(refused, { moved_on: 409, gateway: 504 }[refused.error.type] ?? 403) : json({ submissionId: '1' }, 202);
 	});
 	const open = async (hash = '') => {
 		const page = await context.newPage();
@@ -156,6 +156,16 @@ test('a lost send is not taken for received because another tab answered', async
 	assert.ok(await page.getByText('I check for zero.').isVisible());
 	await page.reload();
 	assert.ok(await (await open('#card-1')).getByText('I check for zero.').isVisible(), 'still there after a reload');
+});
+
+test('an answer stored behind a server error is not offered for sending again', async (t) => {
+	const { api, open } = await desk(t, [card(1, first)]);
+	const page = await open();
+	await field(page).fill('Whether n is zero.');
+	api.onSend = () => { api.cards = [card(1, first, answered('Whether n is zero.'))]; return { error: { type: 'gateway', message: 'Timed out.' } }; };
+	await press(page, 'Send');
+	await page.getByRole('button', { name: 'Keep card' }).waitFor({ timeout: 5000 });
+	assert.equal(await page.getByText('Not sent').count(), 0);
 });
 
 test('an answer the server has is not shown again as not sent, when the page closed before the receipt', async (t) => {

@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono';
 import { curatedById } from '../learning/curated-maps.ts';
-import { oneCard, type OneCard } from '../learning/one-card.ts';
+import { oneCard, withEarlierHelp, type OneCard } from '../learning/one-card.ts';
 import type { Engine } from './durable/contract.ts';
 import { conversationOpening } from './room-start.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
@@ -32,7 +32,7 @@ export function mountOneCardRoute(app: Hono, { store, engine, sessionPeople, now
 			const opening = await conversationOpening(store, conversationId, { snapshot: async () => snapshot, now });
 			return opening?.question ? oneCard(conversationId, at, opening.question, snapshot, roomId) : undefined;
 		}));
-		return cards.filter((card) => card !== undefined);
+		return withEarlierHelp(cards.filter((card) => card !== undefined));
 	}
 
 	/** `GET <chat path>/:id/one-card`: the learner's cards. */

@@ -115,18 +115,18 @@ function CardPage() {
 			await sendToCard(card, body);
 			if (!await refresh()) setNotice({ text: 'Your answer is sent. The reply can’t be read right now. Check your connection.', retry: true });
 		} catch (error) {
-			const refused = error instanceof ChatApiError;
-			if (refused && error.status !== 409) {
+			const stale = error instanceof ChatApiError && error.status === 409;
+			if (error instanceof ChatApiError && !stale && error.status < 500) {
 				setNotice(noticeFor(error, error.message));
 				if (notTheirs(error) && !needsSignIn(error)) void refresh();
 				return;
 			}
-			// Refused as stale, or the connection broke on the way: only the stored card says whether these words arrived.
+			// Refused as stale, or the connection or the server broke on the way: only the stored card says whether these words arrived.
 			const now = (await refresh())?.find((each) => each.id === card.id);
 			const arrived = now && now.last !== card.last && (words === undefined || now.unsent === words
 				|| now.turns.slice(card.turns.length).some((turn) => turn.words === words));
 			if (!now) setNotice({ text: 'Socratink can’t be reached, so it’s not clear if that arrived. Your words are still here.', retry: true });
-			else if (!arrived) setNotice({ text: refused || now.last !== card.last ? 'This card moved on in another tab, so nothing was sent.' : 'That did not go through. Your words are still here. Try again.' });
+			else if (!arrived) setNotice({ text: stale || now.last !== card.last ? 'This card moved on in another tab, so nothing was sent.' : 'That did not go through. Your words are still here. Try again.' });
 		} finally {
 			setSending(undefined);
 		}
