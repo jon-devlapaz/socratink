@@ -189,12 +189,14 @@ describe('the page, when the server refuses an answer in a room', () => {
 		const { page, posts, refused, take, field, notSent } = await refusingPage(t, [said('user', 'one', words(answers[0])), said('assistant', 'one', words(authored[0].prompt)),
 			said('user', 'two', words('It stops there.')), said('assistant', 'two', last)]);
 		const half = 'It would never';
-		await field.fill(half);
+		// A card hides the composer until its press is refused.
+		if (last.type === 'text') await field.fill(half);
 		if (choose) await page.locator('#active-turn').getByRole('radio', { name: choose }).click();
 		await page.locator('#active-turn').getByRole('button', { name: press, exact: true }).click();
 		await expect(notSent).toBeVisible();
 		assert.equal(refused.length, 1);
 		assert.deepEqual({ ...refused[0], ...body }, refused[0], 'the press was refused');
+		if (last.type !== 'text') await field.fill(half);
 		await expect(field).toHaveValue(half);
 		take();
 		await notSent.getByRole('button', { name: 'Send again' }).click();
