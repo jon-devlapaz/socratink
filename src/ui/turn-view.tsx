@@ -18,8 +18,8 @@ import type { DisplayedToolCall } from './tool-state.ts';
 /** The room the learner is in, and when its own check from memory opens: a room's ending says it under the map key
  * (onboarding, 2026-12-18). `guest` adds a quiet way to keep the map, which lives only in this browser.
  * `own`: the conversation has no room mark, and this is the one room of the map it drew (endingCheck). `earned`: what this
- * chat's pass earned, said above the time. */
-export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string; own?: true; earned?: string } | undefined>(undefined);
+ * chat's pass earned, said above the time. `uncleared`: the map holds the room as still to clear. */
+export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; uncleared?: true; lastTried?: string; own?: true; earned?: string } | undefined>(undefined);
 
 /** This conversation's map is one room from the learner's own page (loneRoom). Its ending shows "Open your map" without a
  * scroll on a phone: the key comes before the guest line, and `data-ending` tells the scroll to land on it.
@@ -170,7 +170,8 @@ export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps
 		<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> Until then it is only in this browser, and clearing cookies loses it.</p>;
 	return <>
 		{!after && !practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
-		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
+		{/* Said once: what a pass earned, above, already says how much is left to clear the room. */}
+		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · {checkAt.uncleared && (after || practice || !checkAt.earned) && 'Not cleared yet. '}Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
 		{!pageRoom && guestLine}
 		{typeof openMap === 'function' && <p className="turn-map-link">
 			<Button type="button" variant="link" className="turn-map-open" id="room-done-map" onClick={openMap}>Open your map</Button></p>}
