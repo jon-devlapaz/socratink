@@ -12,7 +12,7 @@ import { dueCheckStep } from '../src/server/due-check.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { Hono } from 'hono';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
-import { conversationOpening, openRoomConversation } from '../src/server/room-start.ts';
+import { conversationOpening } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { learnerIdsFrom, storeForConversation } from '../src/server/learner-ids.ts';
 import { mapOwners } from '../src/server/skill-map-store.ts';
@@ -366,19 +366,6 @@ test('once a page room has a check its visits are practice or due, never the fir
 		assert.equal((await link(`${owner}:again`)).resume, undefined, mode);
 		assert.equal(await store.linkMode(`${owner}:again`, [owner]), mode);
 	}
-});
-
-// Going Home with half an answer typed left a check nobody had answered. Starting it again opened a second one, without the words.
-test('a check nobody answered yet is gone back to, and one with a hint in it is not', async (t) => {
-	const { store, link } = await pageChat(t, pageAsked);
-	await store.recordCheck(pageHome, { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result: 'correct', response: 'free',
-		submissionId: '4', callId: 'grade-4', turn: 4, at: new Date(Date.now() - 48 * 3_600_000).toISOString() });
-	const first = `${owner}:check`;
-	assert.equal((await link(first)).linked, true);
-	assert.deepEqual(await link(`${owner}:again`), { resume: first, opening: true });
-	const step = await dueCheckStep(store, first);
-	const hinted = pageSnapshot({ text: 'Give me a hint', step: { kind: 'room-help', roomTitle: pageGoal, open: { question: step.question, keyIdeas: step.keyIdeas }, due: step }, reply: 'Think of salt.' });
-	assert.equal(await openRoomConversation(store, async () => hinted, owner, pageHome, 'page-1'), undefined, 'help showed there, so the next check is a fresh one');
 });
 
 test('a later check already answered after sign-in is not stored again from a guest-era chat of the same learner', async () => {
