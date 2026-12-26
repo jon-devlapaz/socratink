@@ -70,6 +70,19 @@ export function asksOwnQuestion(answer: string): boolean {
 	return words.split(' ').length <= 40 && interrogative.test(words) && !attempt.test(words) && !hedgedAnswer.test(words);
 }
 
+const guess = /\b(?:because|since|i think|i guess|i believe|maybe|probably|so it)\b/u;
+const statementTag = /[,.;:\u2013\u2014-]\s*(?:right|correct|yes|no)\W*$/iu;
+
+/** A message that may be a question of the learner's own at a page room's one written question: it ends on a question mark, and
+ * code sees no guess in it, whatever word it opens with. There a missed side question ends the room with no answer, so in
+ * doubt the question stays open, the other way round from asksOwnQuestion. A learner whose "Is it the salt?" was a guess is
+ * asked again and loses nothing: that room's first answer is stored with help in any case. A long message is an answer. */
+export function mayAskOwnQuestion(answer: string): boolean {
+	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix) || !/\?[^\p{L}\p{N}]*$/u.test(answer)) return false;
+	const words = normalized(answer);
+	return words.split(' ').length <= 40 && !guess.test(words) && !hedgedAnswer.test(words) && !statementTag.test(answer);
+}
+
 const aboutGrade = /\b(?:(?:my (?:last |previous |earlier |first )?answer|i) (?:was|is) (?:right|correct|fine|ok|wrong)|(?:was|is) my (?:last |previous |earlier )?answer (?:right|correct|wrong)|you (?:marked|graded) (?:it|that|me|mine|my)(?: as)?(?: wrong| incorrect)?|(?:why|how come) (?:did|do) you (?:mark|grade|say)(?: (?:it|that|me|mine))?(?: as)?(?: wrong| incorrect)?|mark(?:ed)? (?:me|it|that|mine) (?:as )?(?:wrong|incorrect)|why not)\b/u;
 const otherTopic = /\b(?:(?:switch|change) (?:the )?(?:topic|subject)|talk about something else|(?:a )?(?:different|another|new) (?:topic|subject))\b/u;
 /** The only words an off-question message may hold besides its grade or topic phrase. Anything else may be an answer. */
