@@ -180,7 +180,7 @@ test('a room taller than the view says More below, beside its words and not over
 // would say the goal twice. The server's `page` mark hides it, on the first visit and after a reload. A library room keeps it.
 test('a practice visit to a room from the learner\'s page shows its question and no goal line, after a reload too', async (t) => {
 	const goal = 'Explain why a cell swells in fresh water';
-	const asks = `Write it from memory, in your own words: ${goal}.`;
+	const asks = `Give it your best try, in your own words: ${goal}.`;
 	for (const [room, goalLines] of [[{ roomTitle: goal, canDo: goal, move: 'ask', question: asks, page: true, mode: 'practice' }, 0],
 		[{ roomTitle, canDo: opening.canDo, move: 'ask', question, mode: 'practice' }, 1]]) {
 		const { page, origin } = await openRoom(t, { viewport: { width: 390, height: 844 }, room });
