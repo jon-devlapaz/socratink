@@ -546,7 +546,10 @@ try {
 		{ role: 'Assistant', text: scaffoldText, reveal: scaffoldReveal },
 	], 'help labels survive a history read');
 
-	if (process.env.REVEAL_BROWSER === '1') {
+	// The browser checks run unless REVEAL_BROWSER=0. They were opt-in, so the plain command passed in 2 s while CI's
+	// run of the same script failed: 6 red PR runs in two weeks were in this part (CI history, 2026-12-26).
+	const browserChecks = process.env.REVEAL_BROWSER !== '0';
+	if (browserChecks) {
 		providerScript = [
 			...scriptedProviderTurns.slice(0, 2),
 			{ expectedMessages: [baselineUnknown], text: baselineHint, finishReason: 'stop' },
@@ -563,7 +566,7 @@ try {
 			baselineChoice, baselineReason, baselineHint, comparisonChoice, comparisonReason, revisedChoice, revisedReason });
 	}
 	console.log(
-		`smoke passed: health, SPA fallback, unknown API 404s, session 401/403, ${assetPaths.length} assets, present_question retry, mark_reveal, card help, reveal correction, learning exchange, restart persistence`,
+		`smoke passed: health, SPA fallback, unknown API 404s, session 401/403, ${assetPaths.length} assets, present_question retry, mark_reveal, card help, reveal correction, learning exchange, restart persistence, ${browserChecks ? 'browser checks' : 'NO browser checks (REVEAL_BROWSER=0): CI runs them'}`,
 	);
 } catch (error) {
 	if (stderr) process.stderr.write(`\nSocratink server stderr:\n${stderr}`);
