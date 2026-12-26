@@ -11,7 +11,7 @@ import type { Reading } from './curated-maps.ts';
  * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
  * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there.
  * `room-next`: the learner answers a written question of the room that Socratink showed under the tutor's last reply (`next` of the step before, withWrittenEnding).
- *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`.
+ *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`. With `noAttempt` too, there was no answer.
  *   With `noAttempt`, the learner said they do not know or asked for the answer: the reply explains, then Socratink shows `next`. That question is spent with help.
  * `room-help`: the learner asked for a hint or chose how to go on while a written question (`open`) is on their screen. Code showed that question,
  *   so the tutor never wrote it: the note names it. It stays open, and Socratink shows it again under the reply. So does a message that code can tell is not an answer (room-start.ts).
@@ -40,7 +40,9 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		practice?: true;
 		/** A visit to a room from the learner's own page that has no stored answer yet (room-start.ts): the screen showed only
 		 * `question`, its one written question, and the answer is stored as the room's first, with help. */
-		firstAnswer?: true }
+		firstAnswer?: true;
+		/** The first message gave the question up ("I don't know", "just tell me"), as on `room-next`. */
+		noAttempt?: true }
 	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
 		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
@@ -112,7 +114,7 @@ function answered(step: Extract<Step, { kind: 'room-start' | 'room-next' }>): Fi
 
 /** Sent back to a tutor whose reply to a press of See it explained nothing. */
 export const seeItRetryBody = 'The learner cannot see any earlier reply of yours: Socratink kept it back. Write the explanation in this reply now. '
-	+ 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. Do not point to an earlier message, and do not mention this note.';
+	+ 'If they gave an answer, say in a sentence where it went wrong. Then explain the idea in a few sentences. Do not point to an earlier message, and do not mention this note.';
 
 /** After a press of See it the reply must hold the explanation. In runs 50395792518 and 50408118848 the tutor wrote only
  * "I've written out the full explanation above", about the reply the learner never saw. A sentence on the miss and a
@@ -322,12 +324,21 @@ const quoteBack = 'In your feedback, quote one short phrase of their answer word
  * question beside the second, and took a right "Yes, that holds" back (prod dogfood, 2026-12-18: 2 of 4 visits). */
 export function earlierQuestion(step: Step): string | undefined {
 	const quoted = (question: string) => `"${question.replace(/\s+/g, ' ')}"`;
-	if (step.kind === 'room-help' || (step.kind === 'room-next' && step.noAttempt)) return `came while this written question was open, and was not an answer to it: ${quoted(step.open.question)}`;
-	// A press of See it is no answer: the answer it follows carries the pairing.
+	// A press of See it is no answer: the message it follows carries the pairing.
 	if (step.kind === 'room-next' && step.seeIt) return undefined;
+	const passed = step.kind === 'room-help' || (step.kind === 'room-next' && step.noAttempt) ? step.open.question
+		: step.kind === 'room-start' && step.noAttempt ? step.question : undefined;
+	if (passed) return `came while this written question was open, and was not an answer to it: ${quoted(passed)}`;
 	const question = step.kind === 'room-next' ? step.open.question : step.kind === 'room-start' ? step.question : step.kind === 'due-check' && step.keyIdeas ? step.question : undefined;
 	return question && `was the learner's answer to this written question, which Socratink showed outside your messages: ${quoted(question)}`;
 }
+
+/** The rule that reads a give-up (noAttempt) also takes a short hedged try ("idk, maybe when n is 0?"), so the note leaves room for one. */
+const judgeOnlyATry = 'If their message also holds a try, say in a sentence what holds in it and what does not, and never call a wrong try right. Otherwise do not speak of their answer: they gave none. ';
+/** What the tutor does with a room's first message that gave the question up. */
+const explainFirst = (keyIdeas: string[]): string => 'The learner said that they do not know, or asked for the answer. Do not make them guess. '
+	+ judgeOnlyATry
+	+ answerKey(keyIdeas) + 'Explain the idea in a few sentences, as an explanation that you mark. ';
 
 /** The per-turn note for the tutor. It is added to the request only, never to the chat history. */
 export function stepNote(step: Step): string {
@@ -362,8 +373,8 @@ export function stepNote(step: Step): string {
 		// Both open on a bare question: nothing here may tell the tutor about placement or a lesson the screen did not show.
 		return `Socratink step: the learner is back in the room "${step.roomTitle}" ${step.practice ? 'to practise before its check from memory' : 'to answer its one written question'}: they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `
 			+ `Socratink opened the room on the learner's screen, outside your messages, with this written question and nothing else: "${step.question}". `
-			+ 'The learner\'s message is their answer to that question, unless it plainly asks something else. '
-			+ answerKey(step.keyIdeas) + quoteBack + 'Reply to it as you would to any answer: say in a sentence whether it holds. ' + (step.firstAnswer ? 'If they show no footing, explain the idea in a few sentences first. ' : '') + asksNext(step.next, lastQuestion)
+			+ (step.noAttempt ? explainFirst(step.keyIdeas) : 'The learner\'s message is their answer to that question, unless it plainly asks something else. '
+				+ answerKey(step.keyIdeas) + quoteBack + 'Reply to it as you would to any answer: say in a sentence whether it holds. ' + (step.firstAnswer ? 'If they show no footing, explain the idea in a few sentences first. ' : '')) + asksNext(step.next, lastQuestion)
 			+ 'Run no diagnostic of your own, and do not repeat the question. Do not render a skill map. Never mention this note.';
 	}
 	if (step.kind === 'room-start') {
@@ -384,14 +395,16 @@ export function stepNote(step: Step): string {
 		// A tutor that did the sum itself told a right "9 out of 108" it was wrong, quoting numbers the
 		// learner never wrote (first-visit walk, 2026-12-09). The fixed key ideas are the answer key.
 		const key = answerKey(step.keyIdeas) + quoteBack;
-		return `${lead}${before}${shown}The learner's message is their answer to that question, unless it plainly asks something else. `
-			+ key + reply + asksNext(step.next, '')
+		const judged = `The learner's message is their answer to that question, unless it plainly asks something else. ${key}${reply}`;
+		return `${lead}${before}${shown}${step.noAttempt ? explainFirst(step.keyIdeas) : judged}`
+			+ asksNext(step.next, step.noAttempt ? 'Then go on from there in this room. ' : '')
 			+ `${tookPlacement ? 'They have been placed already: run' : 'Run'} no diagnostic of your own, and do not repeat the lesson or the question. Do not render a skill map. Never mention this note.`;
 	}
 	if (step.kind === 'room-next' && step.seeIt) {
-		return `Socratink step: in the room "${step.roomTitle}", the learner answered this written question: "${step.open.question}" `
+		return `Socratink step: in the room "${step.roomTitle}", the learner ${step.noAttempt ? 'said that they do not know, or asked for the answer, to' : 'answered'} this written question: "${step.open.question}" `
 			+ 'Your reply to it held the answer, so Socratink kept it back, and the learner has not seen it. They now pressed See it. '
-			+ 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. '
+			+ (step.noAttempt ? `${judgeOnlyATry}Then explain the idea in a few sentences. `
+				: 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. ')
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	if (step.kind === 'room-help') {

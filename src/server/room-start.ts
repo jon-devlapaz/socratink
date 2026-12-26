@@ -192,7 +192,7 @@ export async function roomOpeningStep(store: SkillMapStore, conversationId: stri
 	const start = await roomStartStep(store, conversationId, shownReading);
 	if (start?.kind !== 'room-start') return start;
 	const page = await store.linkedRoom(conversationId, [userIdFromConversationId(conversationId)!]) === pageRoomId;
-	if (!leavesOpen(input, page)) return start;
+	if (!leavesOpen(input, page)) return noAttempt(input) ? { ...start, noAttempt: true } : start;
 	return { kind: 'room-help', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, start };
 }
 
@@ -228,7 +228,7 @@ async function pageAskStep(store: SkillMapStore, conversationId: string, state: 
 export async function roomNextStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
 	// A press of See it answers no question: the reply it shows explains, then asks the written question the kept reply ended on.
 	const kept = input.seeIt ? keptRoomStep(state) : undefined;
-	if (kept) return { kind: 'room-next', roomTitle: kept.roomTitle, open: openFixedQuestion(state)!, ...(kept.next ? { next: kept.next } : {}), seeIt: true };
+	if (kept) return { kind: 'room-next', roomTitle: kept.roomTitle, open: openFixedQuestion(state)!, ...(kept.next ? { next: kept.next } : {}), ...(kept.noAttempt ? { noAttempt: true as const } : {}), seeIt: true };
 	// A later check stays the open question until one answer to it completes.
 	const due = openDueCheck(state);
 	if (due) return dueAnswerOrHelp(due, input);
