@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { curatedLibrary } from '../src/learning/curated-maps.ts';
+import { appConfig } from '../src/config/app.config.ts';
+import { guestCardGrace, guestTurnLimit } from '../src/config/guest-turns.ts';
 import { cardMarks, expect, front, libraryHeading, openApp, userId } from './home-browser.mjs';
 
 // Begin, a new guest's Home (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
@@ -98,6 +100,102 @@ test('a returning guest whose map list fails gets the cards, not Begin: an unkno
 test('a returning guest with no maps lands on Begin', async (t) => {
 	const { page } = await openApp(t, { guest: true, late: { maps: 1 } });
 	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
+});
+
+// New topic with no turns left opened Home with a live composer, and the first message was refused (#393).
+for (const [name, options, heading] of [
+	['Begin', { late: { maps: 1 } }, (page) => page.getByRole('heading', { name: 'What would you like to understand?' })],
+	['the cards', { mapsFail: true }, libraryHeading],
+	['Home without the library', { library: false }, (page) => page.getByRole('heading', { name: 'What do you want to learn?' })],
+]) {
+	test(`a guest with no turns left meets the sign-in card on ${name}, before writing anything`, async (t) => {
+		const { page, posts } = await openApp(t, { guest: true, guestTurns: guestTurnLimit, ...options });
+		await expect(heading(page)).toBeVisible();
+		const gate = page.locator('.chat-gate-card');
+		await expect(gate).toBeInViewport({ ratio: 1 });
+		await expect(gate.getByRole('link')).toHaveCount(2);
+		await expect(page.locator('#message')).toBeDisabled();
+		await expect(page.locator('#guest-turns-notice')).toBeEmpty();
+		assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+		assert.deepEqual(posts, []);
+	});
+}
+
+/** A guest's open chat at the limit. Every reply in it fails. */
+async function guestChat(t, { used, questionnaire }) {
+	const id = `${userId}:guest-limit`;
+	const settled = { submissionId: 'first', outcome: 'failed' };
+	const snapshot = (messages, settlements) => ({ v: 1, conversationId: id, messages, settlements });
+	const frames = [{ type: 'conversation-reset', snapshot: snapshot([], []) }, { type: 'submission-settled', ...settled },
+		{ type: 'conversation-reset', snapshot: snapshot([], [settled]) }];
+	const chat = {
+		events: frames.map((frame, index) => `data: ${JSON.stringify({ ...frame, conversationId: id, position: { batch: 1, index } })}\n\n`).join(''),
+		...(questionnaire !== undefined && { history: snapshot([{ role: 'assistant', display: 'visible', submissionId: 'asked', parts: [
+			{ type: 'text', text: 'What would you check?' },
+			...(questionnaire ? [{ type: 'data-questionnaire', data: { kind: 'question', submitLabel: 'Submit', items: [{ name: 'item', prompt: 'Which step?', required: true, multiple: false,
+				choices: [{ value: 'check', label: 'Check' }, { value: 'retry', label: 'Retry' }] }] } }] : []),
+		] }], []) }),
+	};
+	const key = JSON.stringify(appConfig.chatConversationStorageKey);
+	const app = await openApp(t, { guest: true, guestTurns: used, library: false, chats: { [id]: chat },
+		init: { content: `if (location.protocol === 'http:') localStorage.setItem(${key}, ${JSON.stringify(id)});` } });
+	return { ...app, id, chat, gate: app.page.locator('.chat-gate-card'), again: app.page.getByRole('button', { name: 'Send again', exact: true }) };
+}
+
+// Send again stood beside "You've used your guest turns", the field was open, and the server refused both (#393).
+test('when the last guest turn fails, sign-in shows and no Send again that would be refused, also after a reload', async (t) => {
+	const { page, gate, again } = await guestChat(t, { used: guestTurnLimit - 1 });
+	await page.locator('#message').fill('My last answer');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	for (const load of ['live', 'reload']) {
+		if (load === 'reload') await page.reload();
+		await expect(gate).toContainText('Socratink could not reply, and you’ve used your guest turns. Sign in to try it again');
+		await expect(page.locator('#active-turn .you')).toContainText('My last answer');
+		await expect(again).toHaveCount(0);
+		await expect(page.locator('#message')).toBeDisabled();
+		await expect(page.locator('#guest-turns-notice')).toBeEmpty();
+	}
+});
+
+for (const [name, used, retries] of [['can go again while the grace lasts', guestTurnLimit, true], ['ends on sign-in after the last of the grace', guestTurnLimit + guestCardGrace - 1, false]]) {
+	test(`a card answer that failed past the guest limit ${name} (#185)`, async (t) => {
+		const { page, posts, gate, again } = await guestChat(t, { used, questionnaire: true });
+		await page.getByRole('button', { name: 'Hint', exact: true }).click();
+		await expect(retries ? again : gate).toBeVisible();
+		await expect(retries ? gate : again).toHaveCount(0);
+		await expect(page.locator('#message')).toBeDisabled();
+		if (!retries) return;
+		await again.click();
+		await expect.poll(() => posts.length).toBe(2);
+		assert.equal(posts[1].body.body, posts[0].body.body);
+	});
+}
+
+test('a slow answer about sign-in does not hold back the conversation at the guest limit', async (t) => {
+	const { page, context, gate } = await guestChat(t, { used: guestTurnLimit, questionnaire: false });
+	await expect(gate).toBeVisible();
+	let answer;
+	const answered = new Promise((resolve) => { answer = resolve; });
+	await context.route(`**${appConfig.authProvidersPath}`, async (route) => { await answered; await route.fulfill({ json: { google: true, github: true } }); });
+	await page.reload();
+	await expect(page.getByText('What would you check?', { exact: true })).toBeVisible();
+	await expect(page.locator('#message')).toBeDisabled();
+	await expect(page.locator('#guest-turns-notice').getByRole('link', { name: 'Sign in' })).toBeVisible();
+	await expect(gate).toHaveCount(0);
+	answer();
+	await expect(gate).toBeVisible();
+	await expect(page.locator('#guest-turns-notice')).toBeEmpty();
+});
+
+test('after sign-in in another tab, the next read of the conversation opens this one', async (t) => {
+	const { page, context, id, chat, gate } = await guestChat(t, { used: guestTurnLimit, questionnaire: false });
+	await expect(gate).toBeVisible();
+	// The server tells a registered learner no count.
+	await context.route((url) => decodeURIComponent(url.pathname) === `${appConfig.chatAgentPath}/${id}`, (route) => route.fulfill({ json: chat.history }));
+	await page.evaluate(([key, newValue]) => window.dispatchEvent(new StorageEvent('storage', { key, newValue })), [appConfig.chatTurnSettledKey, `${id}\u0000signed-in`]);
+	await expect(gate).toHaveCount(0);
+	await expect(page.locator('#message')).toBeEnabled();
+	await expect(page.locator('#guest-turns-notice')).toBeEmpty();
 });
 
 test('an unfinished placement answer survives See all, its pile and Back to study', async (t) => {

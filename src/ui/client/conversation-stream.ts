@@ -14,12 +14,6 @@ const lastRetryMs = 5_000;
 export function createStreamClient(options: { url: string; headers?: Headers }) {
 	const { url } = options;
 	const headers = () => (typeof options.headers === 'function' ? options.headers() : options.headers) ?? {};
-	const json = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-		const response = await fetch(`${url}${path}`, { ...init, cache: 'no-store',
-			headers: { ...headers(), ...(init.body ? { 'content-type': 'application/json' } : {}) } });
-		if (!response.ok) throw await apiError(response);
-		return response.json() as Promise<T>;
-	};
 
 	// Only a guest's counted or refunded turn carries the count (#185).
 	const guestPost = async <T extends object>(target: string, body: unknown, signal?: AbortSignal): Promise<T & { guestTurns?: number }> => {
@@ -27,8 +21,8 @@ export function createStreamClient(options: { url: string; headers?: Headers }) 
 			headers: { ...headers(), 'content-type': 'application/json' } });
 		if (!response.ok) throw await apiError(response);
 		const result = await response.json() as T;
-		const guestTurns = Number(response.headers.get(guestTurnsHeader) ?? NaN);
-		return Number.isInteger(guestTurns) && guestTurns >= 0 ? { ...result, guestTurns } : result;
+		const guestTurns = guestTurnsOf(response);
+		return guestTurns === undefined ? result : { ...result, guestTurns };
 	};
 
 	return {
@@ -40,8 +34,14 @@ export function createStreamClient(options: { url: string; headers?: Headers }) 
 		abort({ submissionId, signal }: { submissionId: string; signal?: AbortSignal }) {
 			return guestPost<{ aborted: boolean }>(`${url}/abort`, { submissionId }, signal);
 		},
-		history({ signal }: { signal?: AbortSignal } = {}) {
-			return json<WireSnapshot>('', { signal });
+		/** `onGuestTurns` hears how many turns a guest has used, also when the conversation cannot be read (#393). A read
+		 * with no count is not a guest's, as after sign-in in another tab, so it hears undefined. */
+		async history({ signal, onGuestTurns }: { signal?: AbortSignal; onGuestTurns?: (used: number | undefined) => void } = {}): Promise<WireSnapshot> {
+			const response = await fetch(url, { signal, cache: 'no-store', headers: headers() });
+			const guestTurns = guestTurnsOf(response);
+			if (guestTurns !== undefined || response.ok) onGuestTurns?.(guestTurns);
+			if (!response.ok) throw await apiError(response);
+			return response.json() as Promise<WireSnapshot>;
 		},
 		async read(target: WireAdmission | string, { signal, onEvent }: ReadOptions = {}): Promise<WireReply> {
 			const submissionId = typeof target === 'string' ? target : target.submissionId;
@@ -89,6 +89,11 @@ export function createStreamClient(options: { url: string; headers?: Headers }) 
 }
 
 export type StreamClient = ReturnType<typeof createStreamClient>;
+
+function guestTurnsOf(response: Response): number | undefined {
+	const used = Number(response.headers.get(guestTurnsHeader) ?? NaN);
+	return Number.isInteger(used) && used >= 0 ? used : undefined;
+}
 
 async function apiError(response: Response): Promise<ChatApiError> {
 	const text = await response.text();
