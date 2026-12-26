@@ -87,15 +87,15 @@ export function lineHitsBox(a: Point, b: Point, box: Box, pad = 0): boolean {
 	return Math.max(0, enterX, enterY) < Math.min(1, leaveX, leaveY);
 }
 
-/** Places the graph: a few tries from different starts, and more if a line still runs through a name. The one with the
- * fewest such lines wins, then the calmest. */
-export function layoutGraph(nodes: readonly GraphNode[], names: ReadonlyMap<string, Size>, width: number, height: number): Map<string, Spot> {
+/** Places the graph: a few tries from different starts, and more while anything still touches a name. The one with the
+ * fewest such faults wins, then the calmest. Undefined when no try leaves every name clear: there is no room for a graph. */
+export function layoutGraph(nodes: readonly GraphNode[], names: ReadonlyMap<string, Size>, width: number, height: number): Map<string, Spot> | undefined {
 	let best = settle(nodes, names, width, height, 1);
-	for (let seed = 2; seed <= 5 || (best.struck > 0 && seed <= 24); seed += 1) {
+	for (let seed = 2; seed <= 5 || (best.faults > 0 && seed <= 24); seed += 1) {
 		const next = settle(nodes, names, width, height, seed);
-		if (next.struck < best.struck || (next.struck === best.struck && next.clutter < best.clutter)) best = next;
+		if (next.faults < best.faults || (next.faults === best.faults && next.clutter < best.clutter)) best = next;
 	}
-	return best.spots;
+	return best.faults === 0 ? best.spots : undefined;
 }
 
 /** One try, in two steps. First each idea gets a column, right of everything it leans on, and the columns are shuffled
@@ -207,12 +207,17 @@ function settle(nodes: readonly GraphNode[], names: ReadonlyMap<string, Size>, w
 		}
 	}
 	return {
-		struck: links.reduce((sum, [from, to]) => sum + boxes.filter((box) => lineHitsBox(spots[from]!, spots[to]!, box, 2)).length, 0),
+		/** Names touched by a line, another name or another idea's dot. */
+		faults: boxes.reduce((sum, box, at) => sum
+			+ links.filter(([from, to]) => lineHitsBox(spots[from]!, spots[to]!, box, 2)).length
+			+ boxes.filter((other, there) => there > at && meet(box, other, 6)).length
+			+ spots.filter((spot, there) => there !== at && meet(box, around(spot, 12), 0)).length, 0),
 		clutter: spots.reduce((sum, _, at) => sum + clutter(at), 0),
 		spots: new Map(nodes.map((node, at) => [node.id, spots[at]!])),
 	};
 }
 
+const meet = (a: Box, b: Box, by: number) => a.left - by < b.right && a.right + by > b.left && a.top - by < b.bottom && a.bottom + by > b.top;
 const around = (point: Point, by: number): Box => ({ left: point.x - by, top: point.y - by, right: point.x + by, bottom: point.y + by });
 
 /** A height for each idea, 0 to 1, that leaves few lines crossing: move one idea at a time to a free slot in its column,

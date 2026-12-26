@@ -7,10 +7,11 @@ import './skill-graph.css';
 
 /** The skill graph (Jon, 2026-12-25): ideas as nodes, filled as the student explains them, with their own words a press
  * away. A design on sample data; it reads no learner's record and does not replace the live map. */
+const graph = requireElement<HTMLElement>('#graph');
 const map = requireElement<HTMLElement>('#map');
 const list = requireElement<HTMLOListElement>('#ideas');
 const links = requireElement<SVGSVGElement>('#links');
-const phone = window.matchMedia('(max-width: 47.99rem)');
+const narrow = window.matchMedia('(max-width: 47.99rem)');
 const svgName = 'http://www.w3.org/2000/svg';
 
 const stateWords: Record<Idea['state'], string> = { explained: 'explained', started: 'in progress', untouched: 'not started' };
@@ -31,6 +32,7 @@ function drawIdea(idea: Idea): Drawn {
 	press.className = 'graph-press';
 	press.setAttribute('aria-expanded', 'false');
 	press.setAttribute('aria-controls', `words-${idea.id}`);
+	press.setAttribute('aria-describedby', `leans-${idea.id}`);
 
 	const dot = document.createElementNS(svgName, 'svg');
 	dot.setAttribute('class', 'graph-dot');
@@ -50,9 +52,15 @@ function drawIdea(idea: Idea): Drawn {
 	words.className = 'graph-words';
 	words.id = `words-${idea.id}`;
 	words.hidden = true;
-	words.textContent = idea.words ? `“${idea.words}”` : 'You haven’t explained this yet.';
+	words.textContent = idea.words ? `“${idea.words}”` : 'Not explained yet.';
 
-	item.append(press, words);
+	// The lines are a picture, so a screen reader is told what each one says.
+	const leans = document.createElement('span');
+	leans.className = 'sr-only';
+	leans.id = `leans-${idea.id}`;
+	leans.textContent = idea.leansOn.length ? `Leans on ${idea.leansOn.map((id) => ideas.find((other) => other.id === id)!.name).join(' and ')}.` : 'Leans on no other idea.';
+
+	item.append(press, leans, words);
 	return { idea, item, press, dot, name, words };
 }
 
@@ -61,6 +69,8 @@ const byId = new Map(drawn.map((each) => [each.idea.id, each]));
 const lines = path.flatMap((idea) => idea.leansOn.map((from) => {
 	const line = document.createElementNS(svgName, 'path');
 	line.setAttribute('class', 'graph-link');
+	line.dataset.from = from;
+	line.dataset.to = idea.id;
 	line.toggleAttribute('data-held', idea.state === 'explained' && byId.get(from)!.idea.state === 'explained');
 	return { from, to: idea.id, line };
 }));
@@ -74,19 +84,34 @@ function choose(id: string | null) {
 		words.hidden = idea.id !== id;
 	}
 	for (const { from, to, line } of lines) line.toggleAttribute('data-near', from === id || to === id);
+	if (id) byId.get(id)!.words.scrollIntoView({ block: 'nearest' });
 }
 
-/** The width and height the ideas were last placed for, so opening an explanation never moves them. */
+/** The screen and text size the ideas were last placed for, so opening an explanation never moves them. */
 let placedFor = '';
+const sizeNow = () => {
+	const { clientWidth, clientHeight } = document.documentElement;
+	return `${clientWidth}x${clientHeight} at ${getComputedStyle(document.documentElement).fontSize}`;
+};
+
+/** The graph is drawn only where it can be read whole: its explanation line is on the screen, and nothing touches a
+ * name. A phone, a short window and very large text get the path. */
+function graphSpots() {
+	if (narrow.matches) return undefined;
+	graph.dataset.view = 'graph';
+	const foot = map.getBoundingClientRect().bottom + window.scrollY + parseFloat(getComputedStyle(map).marginBottom);
+	if (foot > document.documentElement.clientHeight) return undefined;
+	const names = new Map(drawn.map(({ idea, name }): [string, Size] => [idea.id, { width: name.offsetWidth, height: name.offsetHeight }]));
+	return layoutGraph(ideas, names, map.clientWidth, map.clientHeight);
+}
 
 function place() {
-	const { clientWidth: width, clientHeight: height } = map;
-	const key = phone.matches ? 'path' : `${width}x${height}`;
-	if (key === placedFor) return;
-	placedFor = key;
-	if (phone.matches) return;
-	const names = new Map(drawn.map(({ idea, name }): [string, Size] => [idea.id, { width: name.offsetWidth, height: name.offsetHeight }]));
-	for (const [id, spot] of layoutGraph(ideas, names, width, height)) {
+	const size = sizeNow();
+	if (size === placedFor) return;
+	placedFor = size;
+	const spots = graphSpots();
+	graph.dataset.view = spots ? 'graph' : 'path';
+	for (const [id, spot] of spots ?? []) {
 		const { item } = byId.get(id)!;
 		item.style.setProperty('--x', `${spot.x}px`);
 		item.style.setProperty('--y', `${spot.y}px`);
@@ -106,7 +131,7 @@ function drawLinks() {
 		const b = centre(to);
 		const fromGap = radiusOf(from) + 4;
 		const toGap = radiusOf(to) + 4;
-		line.setAttribute('d', phone.matches
+		line.setAttribute('d', graph.dataset.view === 'path'
 			? pathLine(a, b, step.get(to)! - step.get(from)! - 1, a.x - 4, fromGap, toGap)
 			: graphLine(a, b, fromGap, toGap));
 	}
@@ -117,13 +142,16 @@ function draw() {
 	drawLinks();
 }
 
-/** Placing takes a moment, so a window being dragged wider is placed once it rests. The phone's path follows at
- * once, and so does the turn from one drawing to the other. */
+/** Placing takes a moment, so a window being dragged keeps its drawing until it rests. A narrow one is always the path,
+ * which follows at once. */
 let resting = 0;
 function resized() {
 	window.clearTimeout(resting);
-	if (phone.matches || placedFor === 'path') draw();
-	else resting = window.setTimeout(draw, 120);
+	if (narrow.matches || sizeNow() === placedFor) draw();
+	else {
+		drawLinks();
+		resting = window.setTimeout(draw, 120);
+	}
 }
 
 async function start() {
@@ -145,6 +173,7 @@ async function start() {
 	draw();
 	map.dataset.ready = '';
 	new ResizeObserver(resized).observe(map);
+	window.addEventListener('resize', resized);
 }
 
 void start();

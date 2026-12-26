@@ -23,6 +23,7 @@ body.graph-page {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	flex-wrap: wrap;
 }
 
 .graph-sample {
@@ -37,6 +38,7 @@ body.graph-page {
 .graph-title {
 	margin: 0;
 	font: italic 400 var(--serif-xl) / var(--leading-tight) var(--font-serif);
+	overflow-wrap: anywhere;
 	text-wrap: balance;
 }
 
@@ -64,7 +66,7 @@ body.graph-page {
 
 .graph-link {
 	fill: none;
-	stroke: var(--edge);
+	stroke: var(--edge-firm);
 	stroke-width: var(--line-hair);
 	transition: stroke 160ms var(--ease-out);
 }
@@ -147,6 +149,7 @@ body.graph-page {
 
 .graph-words {
 	margin: 0;
+	scroll-margin-bottom: var(--space-4);
 	font: italic 400 var(--serif-xs) / var(--leading-snug) var(--font-serif);
 	animation: graph-words 200ms var(--ease-out);
 }
@@ -165,108 +168,98 @@ body.graph-page {
 	}
 }
 
-/* off-scale: the path runs up to 48rem, because a narrower graph has no room to keep its lines off its names. */
-@media (max-width: 47.99rem) {
-	.graph-wide {
-		display: none;
-	}
-
-	/* One line is kept free under every name, so reading an explanation moves nothing. */
-	.graph-idea {
-		min-height: 5rem;
-		padding-left: var(--space-12);
-	}
-
-	.graph-press {
-		gap: var(--space-4);
-		min-height: var(--tap);
-		padding-right: var(--space-3);
-	}
-
-	.graph-name {
-		font-size: var(--text-base);
-		overflow-wrap: anywhere;
-		text-align: start;
-		white-space: normal;
-	}
-
-	.graph-words {
-		/* off-scale: 24px is the drawn node, so the words start under the name. */
-		margin: calc(-1 * var(--space-1)) 0 var(--space-4) calc(24px + var(--space-4));
-	}
+/* The page draws the path wherever the whole graph would not fit (skill-graph-page.ts). */
+.graph[data-view='path'] .graph-wide {
+	display: none;
 }
 
-/* off-scale: the graph starts where the path ends. */
-@media (min-width: 48rem) {
-	.graph-narrow {
-		display: none;
-	}
+/* One line is kept free under every name, so reading an explanation moves nothing. */
+.graph[data-view='path'] .graph-idea {
+	min-height: 5rem;
+	padding-left: var(--space-12);
+}
 
-	.graph-lead {
-		max-width: none;
-	}
+.graph[data-view='path'] .graph-press {
+	gap: var(--space-4);
+	min-height: var(--tap);
+	padding: var(--space-1) var(--space-3) var(--space-1) 0;
+}
 
-	/* The explanation has its own line at the foot of the page, so it never covers the graph. */
-	.graph-map {
-		flex: 1;
-		/* A narrower graph is taller, so its names keep the room they need. */
-		min-height: clamp(25rem, 52rem - 42vw, 40rem);
-		max-height: 40rem;
-		margin-bottom: calc(var(--space-16) + var(--space-8));
-	}
+.graph[data-view='path'] .graph-name {
+	font-size: var(--text-base);
+	overflow-wrap: anywhere;
+	text-align: start;
+	white-space: normal;
+}
 
-	.graph-press {
-		position: absolute;
-		top: calc(var(--y) - 24px);
-		left: var(--x);
-		flex-direction: column;
-		gap: var(--space-1);
-		padding: var(--space-3) var(--space-2) var(--space-1);
-		translate: -50% 0;
-	}
+.graph[data-view='path'] .graph-words {
+	/* off-scale: 24px is the drawn node, so the words start under the name. */
+	margin: calc(-1 * var(--space-1)) 0 var(--space-4) calc(24px + var(--space-4));
+}
 
-	[data-side='above'] .graph-press {
-		top: auto;
-		bottom: calc(100% - var(--y) - 24px);
-		flex-direction: column-reverse;
-		padding: var(--space-1) var(--space-2) var(--space-3);
-	}
+.graph[data-view='graph'] .graph-narrow {
+	display: none;
+}
 
-	[data-side='right'] .graph-press,
-	[data-side='left'] .graph-press {
-		top: calc(var(--y) - var(--tap) / 2);
-		flex-direction: row;
-		height: var(--tap);
-		padding: 0 var(--space-2) 0 var(--space-3);
-		translate: -24px 0;
-	}
+.graph[data-view='graph'] .graph-lead {
+	max-width: none;
+}
 
-	[data-side='left'] .graph-press {
-		right: calc(100% - var(--x) - 24px);
-		left: auto;
-		flex-direction: row-reverse;
-		padding: 0 var(--space-3) 0 var(--space-2);
-		translate: 0 0;
-	}
+/* The explanation has its own line at the foot of the page, so it never covers the graph. */
+.graph[data-view='graph'] .graph-map {
+	flex: 1;
+	/* A narrower graph is taller, so its names keep the room they need. */
+	min-height: clamp(20rem, 52rem - 42vw, 40rem);
+	max-height: 40rem;
+	margin-bottom: calc(var(--space-16) + var(--space-3));
+}
 
-	/* A bigger map may have no clear way past a name. The line then goes behind it. */
-	.graph-name {
-		background: var(--paper);
-	}
+.graph[data-view='graph'] .graph-press {
+	position: absolute;
+	top: calc(var(--y) - 24px);
+	left: var(--x);
+	flex-direction: column;
+	gap: var(--space-1);
+	padding: var(--space-3) var(--space-2) var(--space-1);
+	translate: -50% 0;
+}
 
-	.graph-words {
-		position: absolute;
-		top: calc(100% + var(--space-10));
-		right: 0;
-		left: 0;
-		font-size: var(--serif-md);
-		text-align: center;
-		text-wrap: balance;
-	}
+.graph[data-view='graph'] [data-side='above'] .graph-press {
+	top: auto;
+	bottom: calc(100% - var(--y) - 24px);
+	flex-direction: column-reverse;
+	padding: var(--space-1) var(--space-2) var(--space-3);
+}
 
-	.graph-map:not([data-ready]) {
-		visibility: hidden;
-	}
+.graph[data-view='graph'] [data-side='right'] .graph-press,
+.graph[data-view='graph'] [data-side='left'] .graph-press {
+	top: calc(var(--y) - var(--tap) / 2);
+	flex-direction: row;
+	height: var(--tap);
+	padding: 0 var(--space-2) 0 var(--space-3);
+	translate: -24px 0;
+}
+
+.graph[data-view='graph'] [data-side='left'] .graph-press {
+	right: calc(100% - var(--x) - 24px);
+	left: auto;
+	flex-direction: row-reverse;
+	padding: 0 var(--space-3) 0 var(--space-2);
+	translate: 0 0;
+}
+
+.graph[data-view='graph'] .graph-words {
+	position: absolute;
+	top: calc(100% + var(--space-10));
+	right: 0;
+	left: 0;
+	font-size: var(--serif-md);
+	text-align: center;
+	text-wrap: balance;
+}
+
+.graph-map:not([data-ready]) {
+	visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
