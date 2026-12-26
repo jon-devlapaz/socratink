@@ -229,6 +229,27 @@ test('the providers stack one per row with one-line labels, and no privacy text 
 	await expect(page.getByText(/keeps only your email|stored and reviewed|privacy/i)).toHaveCount(0);
 });
 
+// Learner journey: a guest signs in on a phone held sideways. Failure case (PR 661 review): the card is taller than the
+// screen and the page is locked, so the guest link and even GitHub cannot be reached.
+test('on a short screen every control on sign-in can be scrolled to', async t => {
+	const browser = await chromium.launch();
+	t.after(() => browser.close());
+	for (const theme of ['light', 'dark']) {
+		const { page } = await fixture(t, browser, theme);
+		for (const [width, height] of [[568, 320], [844, 390]]) {
+			await page.setViewportSize({ width, height });
+			await page.mouse.move(width / 2, height / 2);
+			// A wheel, not scrollIntoView: a script can scroll a page that a learner cannot.
+			for (const [way, dy] of [['bottom', 2000], ['top', -2000]]) {
+				await page.mouse.wheel(0, dy);
+				const names = way === 'bottom' ? ['Continue with GitHub', 'Keep going as a guest'] : ['Socratink home'];
+				for (const name of names) await expect(page.getByRole(name.startsWith('Continue') ? 'button' : 'link', { name }), `${theme} ${width}x${height}: ${name}`).toBeInViewport({ ratio: 1 });
+			}
+			assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}x${height}: nothing runs off the side`);
+		}
+	}
+});
+
 // Learner journey: a learner presses Continue and waits for the provider's page. The press gets a sign in the
 // guest link's place while that page loads. Failure case: nothing on the page answers the press.
 test('with one provider, a press says that provider is opening, in the guest link\'s place', async t => {

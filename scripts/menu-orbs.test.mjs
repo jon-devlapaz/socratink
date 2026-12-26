@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
+import { showsFocus } from './home-browser.mjs';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
 // The menu's orbs in a real browser. Expensive pass item 4 (2026-12-14): on a phone the fifth orb (Your words) sat
@@ -138,6 +139,14 @@ test('six orbs, with Feedback built in, sit three over three on a phone and in o
 		assert.deepEqual(rows.map((row) => row.length), width === 1440 ? [6] : [3, 3], `rows at ${width}px: ${JSON.stringify(rows.map((row) => row.map((orb) => orb.name)))}`);
 		await closeMenu(page);
 	}
+});
+
+test('the feedback fields show focus', async (t) => {
+	const page = await openApp(t, { feedback: true });
+	await openMenu(page);
+	await page.locator('#feedback-trigger').click();
+	await page.locator('#feedback-form').waitFor();
+	for (const name of ['message', 'name']) await showsFocus(page, page.locator(`#feedback-form [name="${name}"]`), `feedback ${name}`);
 });
 
 test('keyboard focus on an orb is the 2px teal ring around its face, not an underline', async (t) => {

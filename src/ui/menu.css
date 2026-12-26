@@ -3,8 +3,8 @@
 	top: 0;
 	left: 50%;
 	z-index: 21;
-	width: 44px;
-	height: 44px;
+	width: var(--tap);
+	height: var(--tap);
 	padding: 0;
 	border: 0;
 	background: transparent;
@@ -65,29 +65,25 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	inset: 0 0 auto;
 	z-index: 4;
 	padding-top: env(safe-area-inset-top, 0px);
-	border-bottom: 1px solid var(--rule);
+	border-bottom: var(--line-hair) solid var(--rule);
 	background: var(--paper);
 }
 
 .app-header-row {
 	display: flex;
 	align-items: center;
-	max-width: 72rem;
+	max-width: var(--page);
 	height: var(--header-row-height);
 	margin-inline: auto;
 	/* Landscape on a notched phone: keep the brand and Settings out from under the notch. */
-	padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
-}
-
-@media (min-width: 640px) {
-	.app-header-row { padding-inline: max(2rem, env(safe-area-inset-left)) max(2rem, env(safe-area-inset-right)); }
+	padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
 }
 
 .brand-lockup {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.625rem;
-	min-height: 44px;
+	gap: var(--space-2);
+	min-height: var(--tap);
 	padding: 0;
 	border: 0;
 	color: var(--ink);
@@ -154,8 +150,8 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	position: relative;
 	display: inline-grid;
 	place-items: center;
-	width: 44px;
-	height: 44px;
+	width: var(--tap);
+	height: var(--tap);
 	margin-left: auto;
 	padding: 0;
 	border: 0;
@@ -212,7 +208,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	max-height: 100dvh;
 	overflow: auto;
 	padding: env(safe-area-inset-top, 0px) 0 0;
-	border-bottom: 1px solid var(--rule);
+	border-bottom: var(--line-hair) solid var(--rule);
 	background: var(--paper);
 }
 
@@ -235,15 +231,15 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	flex-wrap: wrap;
 	justify-content: center;
 	align-items: flex-start;
-	gap: 1.35rem 1.15rem;
+	gap: var(--space-5) var(--space-5);
 	width: fit-content;
 	max-width: calc(100% - 2rem);
-	margin: 1.6rem auto 0.4rem;
-	padding: 0.4rem 0 0.2rem;
+	margin: var(--space-6) auto var(--space-2);
+	padding: var(--space-2) 0 0.2rem;
 }
 
 /* Six orbs (Feedback built in) on a phone: two even rows of three, not four over two. */
-@media (max-width: 34.15rem) {
+@media (max-width: 39.99rem) {
 	.menu-orbs:has(> :nth-child(6 of :not([hidden]))) {
 		max-width: min(calc(3 * 4.4rem + 2 * 0.85rem), calc(100% - 2rem));
 	}
@@ -254,9 +250,9 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.4rem;
+	gap: var(--space-2);
 	width: 4.4rem;
-	min-height: 44px;
+	min-height: var(--tap);
 	height: auto;
 	padding: 0;
 	border: 0;
@@ -265,9 +261,9 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	background: transparent;
 	box-shadow: none;
 	cursor: pointer;
-	font-size: 0.64rem;
+	font-size: var(--text-xs);
 	font-weight: inherit; /* a link orb (Gauntlet) reads like the buttons, which inherit (styles.css), not the Button's medium */
-	line-height: 1.2;
+	line-height: var(--leading-tight);
 	text-align: center;
 	text-decoration: none;
 	/* A long label wraps under its face rather than running past it. */
@@ -279,7 +275,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 
 /* Keyboard focus on an orb: a key's 2px teal line, drawn around its round face (DESIGN.md), not an underline. */
 .menu-orbs > :is(a, button):focus-visible > svg {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 3px;
 }
 
@@ -305,7 +301,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	display: block;
 	width: 1.7rem;
 	height: 1.7rem;
-	padding: 0.85rem;
+	padding: var(--space-3);
 	box-sizing: content-box;
 	color: var(--ink);
 }
@@ -316,8 +312,8 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	background: transparent;
 	position: relative;
 	flex: none;
-	width: 44px;
-	height: 44px;
+	width: var(--tap);
+	height: var(--tap);
 	margin: auto auto 0.15rem;
 	touch-action: none;
 	cursor: grab;
@@ -340,22 +336,23 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	transform: scale(calc((100vw - 26px) / 100vw));
 }
 
-@media (max-width: 560px) {
+@media (max-width: 39.99rem) {
 	.menu-handle {
-		margin: 0.5rem auto 0.15rem;
+		margin: var(--space-2) auto 0.15rem;
 	}
 	.menu-orbs {
-		column-gap: clamp(0.5rem, 2.5vw, 0.85rem);
+		column-gap: clamp(var(--space-2), 2.5vw, var(--space-3));
 	}
 
 }
 
 /* A phone from 22.25rem (356px) up: up to five orbs share one row, evenly spaced, each narrowing from 4.4rem toward
  * its face (3.6rem) so the fifth never sits alone under four (expensive pass item 4). Six (with Feedback) keep two
- * rows of three; under 22.25rem five sit three over two. In rem, so a large browser font keeps the wrapping rows. */
-@media (min-width: 22.25rem) and (max-width: 560px) {
+ * rows of three; under 22.25rem five sit three over two. In rem, so a large browser font keeps the wrapping rows. off-scale: the width where five orbs stop fitting. */
+@media (min-width: 22.25rem) and (max-width: 39.99rem) {
 	.menu-orbs:not(:has(> :nth-child(6 of :not([hidden])))) {
 		flex-wrap: nowrap;
+		column-gap: var(--space-1);
 		width: calc(100% - 2rem);
 	}
 
@@ -409,8 +406,8 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	max-width: calc(100% - 1rem);
 	max-height: calc(100dvh - 2rem);
 	overflow-y: auto;
-	padding: clamp(0.5rem, 4vw, 1.75rem);
-	border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+	padding: clamp(var(--space-2), 4vw, var(--space-6));
+	border: var(--line-hair) solid var(--edge);
 	border-radius: var(--radius-card);
 	background: var(--paper);
 	color: var(--ink);
@@ -422,13 +419,13 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	overflow-wrap: normal;
-	gap: 0.8rem;
+	gap: var(--space-3);
 }
 
 #start-over-dialog h2 {
 	margin: 0;
 	font-family: var(--font-serif);
-	font-size: 1.65rem;
+	font-size: var(--serif-lg);
 	font-weight: 400;
 }
 
@@ -440,9 +437,9 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 #start-over-dialog .start-over-actions button {
 	max-width: 100%;
 	min-width: 0;
-	min-height: 44px;
+	min-height: var(--tap);
 	height: auto;
-	padding-block: 0.6rem;
+	padding-block: var(--space-2);
 	white-space: normal;
 	overflow-wrap: normal;
 }
@@ -453,25 +450,11 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
 	min-width: 0;
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-	gap: 0.5rem;
+	gap: var(--space-2);
 }
 
 /* The page behind the menu, Settings and Start over is washed with ink, not blacked out: in light
    the cream stays warm (ink at 20%, where shadcn's black at 50% turned it grey-brown). Dark keeps black. */
-:root {
-	--scrim: color-mix(in srgb, var(--ink) 20%, transparent);
-}
-
-:root[data-theme='dark'] {
-	--scrim: rgb(0 0 0 / 0.5);
-}
-
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme='light']) {
-		--scrim: rgb(0 0 0 / 0.5);
-	}
-}
-
 :is([data-slot='sheet-overlay'], [data-slot='dialog-overlay']) {
 	background: var(--scrim);
 }
