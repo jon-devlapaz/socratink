@@ -8,7 +8,7 @@
 .map-rail {
 	position: absolute;
 	top: calc(100% + 2rem);
-	left: max(2rem, calc((100% - 72rem) / 2 + 2rem));
+	left: max(var(--gutter), calc((100% - var(--page)) / 2 + var(--gutter)));
 	width: 13.5rem;
 	max-height: calc(100dvh - var(--stage-top) - var(--dock-closed) - 2rem);
 	overflow-y: auto;
@@ -17,7 +17,7 @@
 	background: transparent;
 	color: var(--muted);
 	font: inherit;
-	font-size: 0.875rem;
+	font-size: var(--text-sm);
 	text-align: left;
 	cursor: pointer;
 	/* The press wash reaches a little past the words (below), so its corners round there. */
@@ -49,12 +49,12 @@
  * The strip is the cell. The rail is a column with no edge, so its wash reaches half a rem past its words. */
 .map-rail:active,
 .map-strip:active {
-	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+	background-color: var(--ink-wash);
 	transition-duration: 0ms;
 }
 
 .map-rail:active {
-	box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--ink) 7%, transparent);
+	box-shadow: 0 0 0 0.5rem var(--ink-wash);
 }
 
 /* Map news is ink; teal only when the news is a room ready to check. */
@@ -72,8 +72,8 @@
 
 .map-rail-ready {
 	display: block;
-	margin: -0.75rem 0 1.25rem;
-	font-size: 0.75rem;
+	margin: calc(-1 * var(--space-3)) 0 var(--space-5);
+	font-size: var(--text-xs);
 }
 
 .map-strip-ready {
@@ -88,11 +88,11 @@
 
 .map-rail-title {
 	display: block;
-	margin-bottom: 1.25rem;
+	margin-bottom: var(--space-5);
 	color: var(--ink);
 	font-family: var(--font-serif);
-	font-size: 1.25rem;
-	line-height: 1.2;
+	font-size: var(--serif-sm);
+	line-height: var(--leading-tight);
 	text-decoration-thickness: 1px;
 	text-underline-offset: 0.2em;
 }
@@ -121,10 +121,10 @@
 	position: relative;
 	display: flex;
 	align-items: flex-start;
-	gap: 0.75rem;
+	gap: var(--space-3);
 	min-height: 15px;
-	padding-bottom: 0.9rem;
-	line-height: 1.3;
+	padding-bottom: var(--space-4);
+	line-height: var(--leading-snug);
 }
 
 /* The way between rooms: faint, and ink once the learner has walked it. A cleared room draws its
@@ -136,7 +136,7 @@
 	top: 16px;
 	bottom: 2px;
 	/* side-line: the path between rooms, not a box edge */
-	border-left: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent);
+	border-left: var(--line-mark) solid var(--edge);
 	transition: border-color 300ms var(--ease-out);
 }
 
@@ -189,7 +189,7 @@
 
 .map-rail-news {
 	display: block;
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 }
 
 /* Below the rail's width, a strip under the header: where you are, the latest change, a pip per room. */
@@ -204,25 +204,21 @@
 	.map-strip {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
+		gap: var(--space-3);
 		width: 100%;
-		max-width: 72rem;
-		min-height: 2.75rem;
+		max-width: var(--page);
+		min-height: var(--tap);
 		margin-inline: auto;
-		padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+		padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left));
 		border: 0;
-		border-top: 1px solid var(--rule);
+		border-top: var(--line-hair) solid var(--rule);
 		background: transparent;
 		color: var(--muted);
 		font: inherit;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		text-align: left;
 		cursor: pointer;
 	}
-}
-
-@media (min-width: 640px) and (max-width: 69.99rem) {
-	.map-strip { padding-inline: max(2rem, env(safe-area-inset-left)) max(2rem, env(safe-area-inset-right)); }
 }
 
 .map-strip:focus-visible {
@@ -237,7 +233,7 @@
 .map-strip-text {
 	display: flex;
 	flex: 1 1 auto;
-	gap: 0.6rem;
+	gap: var(--space-2);
 	min-width: 0;
 	overflow: hidden;
 	white-space: nowrap;
@@ -259,20 +255,20 @@
 .map-strip-text[data-event] {
 	flex-wrap: wrap;
 	row-gap: 0;
-	line-height: 1.3;
+	line-height: var(--leading-snug);
 }
 
 .map-strip-text[data-event] .map-strip-news {
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 }
 
 .map-strip-pips {
 	display: flex;
 	flex: none;
-	gap: 4px;
+	gap: var(--space-1);
 }
 
-/* On a narrow phone, keep the full notice rather than truncate it beside ten pips. */
+/* off-scale: the width where ten pips stop fitting. On a narrow phone, keep the full notice rather than truncate it beside ten pips. */
 @media (max-width: 24rem) {
 	.map-strip-text:is(:has([data-due]), [data-event]) + .map-strip-pips { display: none; }
 }
@@ -282,7 +278,7 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+	border: var(--line-hair) solid var(--edge-firm);
 	transition: background-color 300ms var(--ease-out), border-color 300ms var(--ease-out);
 }
 
@@ -292,27 +288,27 @@
 }
 
 .map-strip-pips > [data-room='open'] {
-	border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+	border: var(--line-mark) solid var(--edge-strong);
 }
 
 .map-strip-pips > [data-checked] {
-	border: 1.5px solid var(--ink);
+	border: var(--line-mark) solid var(--ink);
 }
 
 /* The goal's pip, last on the strip: an oxblood ring, as the map draws it. */
 .map-strip-pips > [data-goal]:not([data-here], [data-room='cleared']) {
-	border: 1.5px solid var(--goal);
+	border: var(--line-mark) solid var(--goal);
 }
 
 .map-strip-pips > [data-here] {
-	border: 1.5px solid var(--here);
+	border: var(--line-mark) solid var(--here);
 	background: radial-gradient(circle, var(--here) 0 1.5px, transparent 2px);
 }
 
 .map-strip-more {
 	flex: none;
 	color: var(--muted);
-	font-size: 1.1rem;
+	font-size: var(--text-reading);
 	line-height: 1;
 }
 

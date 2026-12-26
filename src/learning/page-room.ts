@@ -12,12 +12,13 @@ type Sent = StepState['submissions'][number];
  * the goal from here, so it cannot start a line of its own there and pass for the key. The message itself stays as sent. */
 export function goalMessage(state: { submissions: StepState['submissions'] }): { goal: string; line: string } | undefined {
 	const first = state.submissions.find(({ outcome }) => outcome === 'completed');
-	return first?.text !== undefined && first.goalLine ? { goal: first.text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim(), line: first.goalLine } : undefined;
+	return first?.text !== undefined && first.goalLine ? { goal: goalWords(first.text), line: first.goalLine } : undefined;
 }
+export const goalWords = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
 
 /** The longest goal, in characters, that a one-room map takes (skill-map.ts drawPageRoom). */
-const maxGoalText = 200;
-const squeezed = (text: string) => text.replace(/\s+/gu, ' ').trim();
+export const maxGoalText = 200;
+export const squeezed = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
 /** The page line to store with this message, if its words are a goal that rests on one. The browser's line counts only when
  * the page in the same request holds it. The words of a stopped or failed message sent again keep that message's line, as

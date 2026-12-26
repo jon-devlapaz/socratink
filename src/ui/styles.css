@@ -1,4 +1,5 @@
 @import "./components.css";
+@import "./tokens.css";
 
 @font-face {
 	font-family: "Inter";
@@ -25,60 +26,6 @@
 }
 
 :root {
-	/* One shape scale (phone audit, 2026-12-12): small parts, cards and sheets, keys and chips. Circles use 50%. */
-	--radius-sm: 6px;
-	--radius-card: 12px;
-	--radius-pill: 999px;
-	--paper: #fffcf0;
-	--paper-2: #f2f0e9;
-	/* A map card's face (the map page, Your maps). In dark it sits a step lighter than the desk, so the card lifts off
-	 * it with no shadow to help: #1c1b1a read flat at 1.11:1 (Astra, map cards jam 2026-12-14). */
-	--deck-face: var(--paper);
-	--ui: #e6e4d9;
-	--ink: #100f0f;
-	--muted: #575653;
-	--quiet: #686762;
-	--accent: #1f7a72;
-	--tutor-help: #82571f;
-	/* Map pins (Jon 2026-12-14, Astra's map mockups: "i love those colors"). Each names one place wherever a map is
-	 * drawn, never an answer's grade: cobalt the room the learner is in, moss a room they have cleared (ground they
-	 * hold, earned without help), oxblood the goal (where the map is going). */
-	--here: #395895;
-	--cleared: #385b3d;
-	--goal: #853c46;
-	/* A gauntlet room beaten by all five listeners (gauntlet.ts isGold). */
-	--gold: #ad8301;
-	--error: color-mix(in srgb, #d14d41 90%, var(--ink));
-	--font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-	--font-serif: "Newsreader", ui-serif, Georgia, serif;
-	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-	--rule: color-mix(in srgb, var(--ink) 10%, transparent);
-	--wash: transparent;
-	--path-hover: color-mix(in srgb, var(--ui) 65%, var(--paper));
-	--chip: var(--paper-2);
-	--chip-strong: var(--paper);
-	--mark-fill: var(--ink);
-	--wordmark-filter: none;
-	--panel-shadow: none;
-	--card: transparent;
-	color-scheme: light;
-	--grain-opacity: 0.38;
-	--grain-blend: multiply;
-	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-	--shadow-border: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
-	/* Strong ease-out (Emil Kowalski's UI curve): the built-in keyword is too weak. */
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-	--press: cubic-bezier(0.2, 0, 0, 1);
-	--drawer: cubic-bezier(0.32, 0.72, 0, 1);
-	/* Kinetik's pop spring (stiffness 420, damping 24) sampled over 500ms. */
-	--spring-pop: linear(0, 0.071, 0.237, 0.44, 0.64, 0.811, 0.941, 1.03, 1.081, 1.101, 1.101, 1.087, 1.068, 1.046, 1.027, 1.012, 1.001, 0.994, 0.99, 0.989, 0.99, 0.992, 0.994, 0.996, 0.998, 1);
-	--drawer-ms: 300ms;
-	--dock-closed: 7.25rem;
-	--header-row-height: 3.5rem;
-	--stage-top: calc(env(safe-area-inset-top, 0px) + var(--header-row-height) + 0.6rem);
-	--grab-bar-width: 36px;
-	--grab-bar-height: 3px;
-	--peek-bar-top: 0.55rem;
 	font-family: var(--font-sans);
 	color: var(--ink);
 	background: var(--paper);
@@ -147,7 +94,7 @@ a,
 button,
 input:not([type="radio"]):not([type="checkbox"]),
 a:not(.turn-markdown a) {
-	min-height: 44px;
+	min-height: var(--tap);
 }
 
 :focus-visible {
@@ -273,7 +220,7 @@ p {
 	flex-direction: column;
 	align-items: center;
 	overflow: hidden;
-	padding: max(var(--stage-top), 6vh) max(1.5rem, env(safe-area-inset-right)) calc(var(--dock-closed) + var(--composer-grow, 0px) + 1.25rem) max(1.5rem, env(safe-area-inset-left));
+	padding: max(var(--stage-top), 6vh) max(var(--space-6), env(safe-area-inset-right)) calc(var(--dock-closed) + var(--composer-grow, 0px) + var(--space-5)) max(var(--space-6), env(safe-area-inset-left));
 	/* Only the composer side eases. The top snaps: easing it slid the question 40px down as a conversation
 	 * left Home or the map strip arrived (phone audit, 2026-12-12). */
 	transition-property: padding-bottom;
@@ -323,7 +270,7 @@ p {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding: 0 max(1.5rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom));
+	padding: 0 max(var(--space-6), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom));
 	background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--paper) 78%, transparent) 28%);
 	transition-property: transform, opacity, visibility;
 	transition-duration: 300ms, 240ms, 240ms;
@@ -343,27 +290,27 @@ p {
 
 html:has(.active-node .questionnaire) .stage,
 body.questionnaire-active .stage {
-	padding-bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + var(--storage-notice-height, 0px));
+	padding-bottom: calc(max(var(--space-6), env(safe-area-inset-bottom)) + var(--storage-notice-height, 0px));
 }
 
 .composer-shell {
 	position: relative;
-	width: min(580px, 100%);
+	width: min(var(--column), 100%);
 }
 
 #storage-notice,
 #guest-turns-notice,
 #composer-over {
-	margin: 0 1.25rem;
+	margin: 0 var(--space-5);
 	color: var(--muted);
-	font-size: 0.875rem;
-	line-height: 1.5;
+	font-size: var(--text-sm);
+	line-height: var(--leading-normal);
 }
 
 #storage-notice:not(:empty),
 #guest-turns-notice:not(:empty),
 #composer-over:not(:empty) {
-	padding-bottom: 0.75rem;
+	padding-bottom: var(--space-3);
 }
 
 /* An open card hides the composer, so its guest-turn line goes too (#185). */
@@ -378,11 +325,11 @@ body.questionnaire-active .stage {
 	z-index: 1;
 	width: 100%;
 	overflow: hidden;
-	border: var(--composer-border-width) solid color-mix(in srgb, var(--ink) 12%, transparent);
+	border: var(--composer-border-width) solid var(--rule);
 	border-radius: var(--radius-sm);
 	background: var(--paper);
 	/* The writing card under the question card (transcript.css): the same paper, a softer lift. */
-	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 12px 28px -16px color-mix(in srgb, black 22%, transparent);
+	box-shadow: var(--shadow-sheet);
 }
 
 #message {
@@ -392,15 +339,15 @@ body.questionnaire-active .stage {
 	field-sizing: content;
 	max-height: min(40dvh, 18rem);
 	overflow-y: auto;
-	-webkit-mask-image: linear-gradient(to bottom, black calc(100% - 3.5rem), transparent calc(100% - 3rem));
-	mask-image: linear-gradient(to bottom, black calc(100% - 3.5rem), transparent calc(100% - 3rem));
+	-webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--tap) - var(--space-3)), transparent calc(100% - var(--space-12)));
+	mask-image: linear-gradient(to bottom, black calc(100% - var(--tap) - var(--space-3)), transparent calc(100% - var(--space-12)));
 	resize: none;
 	border: 0;
-	padding: 0.85rem var(--composer-text-inset) 3.5rem;
+	padding: var(--space-3) var(--composer-text-inset) calc(var(--tap) + var(--space-3));
 	color: var(--ink);
 	background: transparent;
-	font-size: 1rem;
-	line-height: 1.5;
+	font-size: var(--text-base);
+	line-height: var(--leading-normal);
 	outline: none;
 }
 
@@ -416,19 +363,19 @@ body.questionnaire-active .stage {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.75rem;
+	gap: var(--space-3);
 }
 
 .composer-send {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
+	gap: var(--space-3);
 	margin-left: auto;
 }
 
 .composer-hint {
 	color: var(--quiet);
-	font-size: 0.67rem;
+	font-size: var(--text-xs);
 	opacity: 0;
 	filter: blur(6px);
 	scale: 0.85;
@@ -469,7 +416,7 @@ body.questionnaire-active .stage {
 .composer-send button[type='submit'] span {
 	display: block;
 	color: inherit;
-	font-size: 1rem;
+	font-size: var(--text-base);
 	transform: translateY(1px);
 	transition: filter 220ms var(--ease-out), scale 300ms var(--spring-pop);
 }
@@ -493,11 +440,11 @@ body.questionnaire-active .stage {
 	inset-block-start: max(0.5rem, env(safe-area-inset-top));
 	inset-inline-start: max(0.5rem, env(safe-area-inset-left));
 	z-index: 22;
-	padding: 0.5rem 0.75rem;
+	padding: var(--space-2) var(--space-3);
 	border-radius: var(--radius-sm);
 	background: var(--paper);
 	color: var(--ink);
-	font: 1rem var(--font-sans);
+	font: var(--text-base) var(--font-sans);
 }
 
 .skip-link:not(:focus) {
@@ -520,13 +467,13 @@ body.questionnaire-active .stage {
 	}
 }
 
-@media (max-width: 560px) {
+@media (max-width: 39.99rem) {
 	.stage {
-		padding-inline: 1rem;
+		padding-inline: var(--space-4);
 	}
 
 	.dock {
-		padding-inline: 1rem;
+		padding-inline: var(--space-4);
 	}
 
 	.composer-hint {
@@ -535,7 +482,7 @@ body.questionnaire-active .stage {
 
 	html:has(.active-node .questionnaire) .stage,
 	body.questionnaire-active .stage {
-		padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--storage-notice-height, 0px));
+		padding-bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + var(--storage-notice-height, 0px));
 	}
 }
 
@@ -550,12 +497,12 @@ body.questionnaire-active .stage {
 
 @media (max-height: 720px) {
 	.stage {
-		padding-bottom: calc(var(--dock-closed) + var(--composer-grow, 0px) + 0.75rem);
+		padding-bottom: calc(var(--dock-closed) + var(--composer-grow, 0px) + var(--space-3));
 	}
 
 	html:has(.active-node .questionnaire) .stage,
 	body.questionnaire-active .stage {
-		padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--storage-notice-height, 0px));
+		padding-bottom: calc(max(var(--space-4), env(safe-area-inset-bottom)) + var(--storage-notice-height, 0px));
 	}
 }
 
@@ -587,7 +534,7 @@ body.questionnaire-active .stage {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
-	gap: 1rem;
+	gap: var(--space-4);
 }
 
 .sheet-head > h2 {
@@ -596,9 +543,9 @@ body.questionnaire-active .stage {
 	margin: 0;
 	padding-block: var(--sheet-title-pad);
 	font-family: var(--font-serif);
-	font-size: 1.65rem;
+	font-size: var(--serif-lg);
 	font-weight: 400;
-	line-height: 1.2;
+	line-height: var(--leading-tight);
 	/* A name of one long word breaks inside the title's own column: as a flex item it kept its whole width and
 	 * pushed the sheet's keys onto a row of their own (break-ui, 2026-12-17: an 80 character map name). */
 	min-width: 0;
@@ -610,21 +557,21 @@ body.questionnaire-active .stage {
 	flex: none;
 	max-width: 100%;
 	margin-inline-start: auto;
-	min-height: 44px;
+	min-height: var(--tap);
 	height: auto;
-	padding-block: 0.6rem;
+	padding-block: var(--space-2);
 	white-space: normal;
 }
 
 :is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog) .sheet-head {
-	padding-bottom: 0.75rem;
-	border-bottom: 1px solid var(--rule);
+	padding-bottom: var(--space-3);
+	border-bottom: var(--line-hair) solid var(--rule);
 }
 
-@media (min-width: 48rem) {
+@media (min-width: 40rem) {
 	/* [role] outranks each sheet's own padding, which loads after this file. */
 	[role='dialog']:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog) {
-		padding-top: max(1.25rem, env(safe-area-inset-top), 6vh);
+		padding-top: max(var(--space-5), env(safe-area-inset-top), 6vh);
 	}
 }
 
@@ -648,47 +595,5 @@ body.questionnaire-active .stage {
 		opacity: 1;
 		transform: none;
 		filter: none;
-	}
-}
-
-:root[data-theme="dark"] {
-	--paper: #100f0f;
-	--grain-opacity: 0.5;
-	--grain-blend: overlay;
-	--paper-2: #1c1b1a;
-	--deck-face: #292825;
-	--ui: #282726;
-	--ink: #cecdc3;
-	--muted: #aaa69e;
-	--quiet: #8f8c85;
-	--accent: #3aa99f;
-	--tutor-help: #dfb477;
-	--here: #afc4f1;
-	--cleared: #afcba2;
-	--goal: #e4a5a8;
-	--gold: #d0a215;
-	--wordmark-filter: invert(1);
-	color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) {
-		--paper: #100f0f;
-	--grain-opacity: 0.5;
-	--grain-blend: overlay;
-		--paper-2: #1c1b1a;
-		--deck-face: #292825;
-		--ui: #282726;
-		--ink: #cecdc3;
-		--muted: #aaa69e;
-		--quiet: #8f8c85;
-		--accent: #3aa99f;
-		--tutor-help: #dfb477;
-		--here: #afc4f1;
-		--cleared: #afcba2;
-		--goal: #e4a5a8;
-		--gold: #d0a215;
-				--wordmark-filter: invert(1);
-		color-scheme: dark;
 	}
 }

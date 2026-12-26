@@ -24,7 +24,8 @@ export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; che
 async function runScenario(engine: Engine, scenario: Scenario, conversationId: string, turnTimeoutMs: number,
 	providerStatus: (conversationId: string, submissionId: string) => Promise<number | undefined>,
 	providerErrors: () => string[], ask: AskLearner, drain: () => Promise<void>,
-	judgedFor: (conversationId: string, submissionId: string) => string | undefined = () => undefined): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
+	judgedFor: (conversationId: string, submissionId: string) => string | undefined = () => undefined,
+	pickFor: (conversationId: string, submissionId: string) => Turn['pick'] = () => undefined): Promise<Omit<ScenarioResult, 'scenario' | 'run'>> {
 	const turns: Turn[] = [];
 	const before = scenario.exam ? await ask(examPrompt(scenario.exam)) : undefined;
 	while (turns.length < (scenario.maxTurns ?? 6)) {
@@ -34,20 +35,29 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 		providerErrors();
 		const started = Date.now();
 		const submissionId = await engine.submit(conversationId, text, undefined, cardHelp, undefined, undefined, undefined, page, goalLine);
-		const state = await settled(engine, conversationId, submissionId, turnTimeoutMs);
+		// From the send to the first words or card on the learner's screen, the look for a page line included (goal-pick.ts).
+		let firstWordsMs: number | undefined;
+		const replyIn = (from: Snapshot) => project(conversationId, from).messages.find((m) => m.submissionId === submissionId && m.role === 'assistant');
+		const state = await settled(engine, conversationId, submissionId, turnTimeoutMs, undefined, (seen) => {
+			if (firstWordsMs !== undefined) return;
+			const shown = replyIn(seen);
+			if (textOf(shown).trim() || cardOf(shown)) firstWordsMs = Date.now() - started;
+		});
 		// The map and grade calls run after the reply, off its path. A real learner reads and types for
 		// seconds, so they end before the next message; wait for them so the next turn sees what they stored.
 		await drain();
 		const submission = state.submissions.find((s) => s.id === submissionId);
 		const outcome = submission?.outcome ?? 'timeout';
-		const reply = project(conversationId, state).messages.find((m) => m.submissionId === submissionId && m.role === 'assistant');
+		const reply = replyIn(state);
 		const status = outcome === 'completed' ? undefined : await providerStatus(conversationId, submissionId);
 		const seen = outcome === 'completed' ? [] : [...new Set(providerErrors())];
 		const error = outcome === 'completed' ? '' : [submission?.error, status ? `provider status ${status}` : undefined,
 			seen.length ? `request errors: ${seen.join(' | ')}` : undefined, `after ${Date.now() - started} ms`].filter(Boolean).join(' ');
 		const judged = judgedFor(conversationId, submissionId);
+		const pick = pickFor(conversationId, submissionId);
 		turns.push({ ...flags, learner: text, outcome, reply, ...(error ? { error } : {}), ...(submission?.step ? { codeStep: submission.step.kind } : {}),
-			...(submission?.step?.kind === 'room-guess' ? { guessMove: submission.step.move } : {}), ...(submission?.goalLine ? { goalKept: true as const } : {}), ...(judged ? { judged } : {}),
+			...(submission?.step?.kind === 'room-guess' ? { guessMove: submission.step.move } : {}), ...(submission?.goalLine ? { goalKept: true as const } : {}),
+			...(pick ? { pick } : {}), ...(submission?.pick && submission.goalLine ? { pickedLine: submission.goalLine } : {}), ...(firstWordsMs === undefined ? {} : { firstWordsMs }), ...(judged ? { judged } : {}),
 			...(outcome === 'completed' && writtenEnding(submission?.step) ? { shown: writtenEnding(submission?.step)! } : {}) });
 		if (outcome !== 'completed') break;
 	}
@@ -74,10 +84,11 @@ async function runScenario(engine: Engine, scenario: Scenario, conversationId: s
 /** Waits for a turn's outcome. The wait starts at 5ms and doubles to 250ms, so a fake tutor's turn is
  * seen at once and a live turn is still read only every 250ms. */
 export async function settled(engine: Engine, conversationId: string, submissionId: string, timeoutMs: number,
-	wait: (ms: number) => Promise<unknown> = delay): Promise<Snapshot> {
+	wait: (ms: number) => Promise<unknown> = delay, seen: (state: Snapshot) => void = () => {}): Promise<Snapshot> {
 	const until = Date.now() + timeoutMs;
 	for (let ms = 5; ; ms = Math.min(ms * 2, 250)) {
 		const state = await engine.snapshot(conversationId);
+		seen(state);
 		if (state.submissions.find((s) => s.id === submissionId)?.outcome || Date.now() > until) return state;
 		await wait(ms);
 	}
@@ -100,6 +111,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	const statuses = new Map<string, number>();
 	// What the judge did with each message (a grade stored, skipped or failed): a missing grade is then readable in the log.
 	const judgedTurns = new Map<string, string>();
+	const picks = new Map<string, NonNullable<Turn['pick']>>();
 	const keys = new Set<string>();
 	const watch = watchRequestFailures(keys);
 	const open = (file: string, maps?: Pick<EngineOptions, 'skillMap' | 'curatedMaps' | 'pageRooms'>) => openEngine({ target: { kind: 'sqlite', filename: join(directory, file) },
@@ -109,6 +121,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 			return config;
 		}, keepAlive: (promise) => work.push(promise), skillMap: maps?.skillMap ?? options.skillMap, curatedMaps: maps?.curatedMaps, pageRooms: maps?.pageRooms,
 		logJudged: (record) => { judgedTurns.set(`${record.conversationId}:${record.submissionId}`, JSON.stringify(record.judged)); options.logJudged?.(record); },
+		logPick: ({ conversationId, submissionId, outcome, latencyMs }) => { picks.set(`${conversationId}:${submissionId}`, { outcome, ms: latencyMs }); },
 		logTurn: (turn) => {
 			if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus);
 			if (turn.tokens) options.onTokens?.(turn.tokens);
@@ -149,7 +162,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
 					outcome = await runScenario((scenario.setup && (scenario.pageRooms ? pageEngine : mapEngine)) || engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
-						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`));
+						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`), (conversation, submission) => picks.get(`${conversation}:${submission}`));
 				} catch (error) {
 					outcome = { turns: [], checks: [{ check: 'scenario-ran', status: 'fail', detail: error instanceof Error ? error.message : String(error) }] };
 				}
@@ -233,6 +246,8 @@ export function transcriptLines(result: Pick<ScenarioResult, 'turns'>): string[]
 			...(card ? block(`${at + 1} card (${card.kind}):`, [item?.prompt, ...(item?.choices.map((choice) => `- ${choice.label}`) ?? [])].filter(Boolean).join('\n')) : []),
 			// The reply text above already ends on these words; this names them as code's, not the tutor's.
 			...(turn.shown ? block(`${at + 1} shown by Socratink under the reply:`, turn.shown) : []),
+			// How the look for the goal's page line ended, never the line: it is the key. The results file holds it.
+			...(turn.pick ? [`  ${at + 1} page line: ${turn.pick.outcome} after ${turn.pick.ms} ms; first words after ${turn.firstWordsMs ?? '(none)'} ms`] : []),
 			...(turn.judged ? [`  ${at + 1} judge: ${turn.judged}`] : []),
 		];
 	});

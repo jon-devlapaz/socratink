@@ -6,8 +6,8 @@
 	width: min(30rem, calc(100% - 2rem));
 	max-height: calc(100dvh - 2rem);
 	overflow: auto;
-	padding: clamp(1rem, 4vw, 1.75rem);
-	border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+	padding: clamp(var(--space-4), 4vw, var(--space-6));
+	border: var(--line-hair) solid var(--edge);
 	border-radius: var(--radius-card);
 	background: var(--paper);
 	color: var(--ink);
@@ -17,7 +17,7 @@
 
 #feedback-form {
 	display: grid;
-	gap: 0.8rem;
+	gap: var(--space-3);
 }
 
 #feedback-form h2,
@@ -27,7 +27,7 @@
 
 #feedback-form h2 {
 	font-family: var(--font-serif);
-	font-size: 1.65rem;
+	font-size: var(--serif-lg);
 	font-weight: 400;
 }
 
@@ -38,7 +38,7 @@
 
 #feedback-form label:not([hidden]) {
 	display: grid;
-	gap: 0.3rem;
+	gap: var(--space-1);
 }
 
 #feedback-form input,
@@ -47,10 +47,16 @@
 	min-width: 0;
 	font: inherit;
 	color: var(--ink);
-	border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+	border: var(--line-hair) solid var(--edge-strong);
 	border-radius: var(--radius-sm);
 	background: var(--paper);
-	padding: 0.5rem 0.7rem;
+	padding: var(--space-2) var(--space-3);
+}
+
+/* An ink line, as in the tray's field: a tap puts the caret here too. */
+#feedback-form :is(input, textarea):focus-visible {
+	outline: var(--line-focus) solid var(--ink);
+	outline-offset: -1px;
 }
 
 #feedback-form textarea {
@@ -65,7 +71,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-end;
-	gap: 0.5rem;
+	gap: var(--space-2);
 }
 
 /* Buttons take their look from buttons.css. */

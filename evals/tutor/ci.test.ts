@@ -68,14 +68,14 @@ test('each scenario reports clean runs out of runs, worst first, under a pass^k 
 		run('flaky', 1, false), run('flaky', 2, true), run('flaky', 3, false),
 		run('broken', 1, true), run('broken', 2, true), run('broken', 3, true)];
 	const counts = scenarioRuns(results);
-	assert.deepEqual(counts, { steady: { clean: 3, runs: 3 }, flaky: { clean: 2, runs: 3 }, broken: { clean: 0, runs: 3 } });
+	assert.deepEqual(counts, { steady: { clean: 3, runs: 3, skipped: 3 }, flaky: { clean: 2, runs: 3, skipped: 3 }, broken: { clean: 0, runs: 3, skipped: 3 } });
 	assert.deepEqual(passAllRuns(counts), { scenarios: 3, allClean: 1 });
 	const base = [run('steady', 1, false), run('flaky', 1, false), run('broken', 1, false)];
 	const text = markdownSummary([
 		{ label: 'fix', file: { summary: { 'turn-completed': { pass: 9, fail: 0, skip: 0 } }, results, commit: 'abcdef1234567890', dirty: false, promptSha256: '0123456789abcdef0123' } },
 		{ label: 'main', file: { summary: { 'turn-completed': { pass: 3, fail: 0, skip: 0 } }, results: base, commit: '1111111222222', dirty: true } },
 	]);
-	assert.match(text, /\| \*\*pass\^k: scenarios clean on every run\*\* \| 1 \/ 3 \| 3 \/ 3 \|\n\| broken \| 0 \/ 3 \| 1 \/ 1 \|\n\| flaky \| 2 \/ 3 \| 1 \/ 1 \|\n\| steady \| 3 \/ 3 \| 1 \/ 1 \|/);
+	assert.match(text, /\| \*\*pass\^k: scenarios clean on every run\*\* \| 1 \/ 3 \| 3 \/ 3 \|\n\| broken \| 0 \/ 3, 3 with a skipped check \| 1 \/ 1, 1 with a skipped check \|\n\| flaky \| 2 \/ 3, 3 with a skipped check \| 1 \/ 1, 1 with a skipped check \|\n\| steady \| 3 \/ 3, 3 with a skipped check \| 1 \/ 1, 1 with a skipped check \|/);
 	assert.match(text, /\| Commit \| abcdef1 \| 1111111 \(uncommitted changes\) \|/);
 	assert.match(text, /\| System prompt sha256 \| 0123456789ab \| – \|/);
 	assert.doesNotMatch(markdownSummary([{ label: 'old', file: { summary: { 'turn-completed': { pass: 1, fail: 0, skip: 0 } } } }]), /Scenario \(clean runs/);
@@ -90,4 +90,16 @@ test('the guard pack passes only when every guard scenario is clean on every run
 	assert.ok(broken.lines.includes('FAIL b: 2 / 3 clean'));
 	assert.ok(broken.lines.includes('Guard pack: 1 of 2 scenarios clean on every run.'));
 	assert.equal(guardVerdict([]).pass, false, 'a run that measured nothing is not a pass');
+});
+
+// Failure case: a check that only skipped printed "0 / 0", and a run whose check skipped counted as clean with nothing to show it.
+test('the summary shows skipped checks, and the runs of a scenario that had one', () => {
+	const run = (n: number, status: 'pass' | 'skip') => ({ scenario: 'a', run: n, checks: [{ check: 'one-question', status: 'pass' as const }, { check: 'guess-asked', status }] });
+	const results = [run(1, 'pass'), run(2, 'skip'), run(3, 'skip')];
+	assert.deepEqual(scenarioRuns(results), { a: { clean: 3, runs: 3, skipped: 2 } });
+	const text = markdownSummary([{ label: 'main', file: { summary: { 'turn-completed': { pass: 3, fail: 0, skip: 0 }, 'guess-asked': { pass: 1, fail: 0, skip: 2 } }, results } }]);
+	assert.match(text, /\| guess-asked \| 1 \/ 0, 2 skipped \|/);
+	assert.match(text, /\| a \| 3 \/ 3, 2 with a skipped check \|/);
+	assert.match(text, /\| turn-completed \| 3 \/ 0 \|/);
+	assert.match(text, /A skipped check measured nothing/);
 });

@@ -8,6 +8,7 @@
 import type { WireMessage } from '../../src/config/chat-wire.ts';
 import type { BehaviourRuleId } from '../../src/learning/behaviour-rules.ts';
 import { helpedFor } from '../../src/learning/help.ts';
+import { lineOnPage, sentencesOf, wordsOf } from '../../src/learning/page-goals.ts';
 import { revealCue } from '../../src/learning/mark-reveal.ts';
 import { looksLikeUnboxedChoices } from '../../src/learning/present-question.ts';
 import { questionnaireFromParts, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
@@ -19,7 +20,8 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'room-next-step' | 'asks-written-question' | 'room-done' | 'room-grade' | 'room-help-step' | 'no-grade-on-help'
 	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
-	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped';
+	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped'
+	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -33,6 +35,7 @@ const internalNotePatterns = [
 	/\b(?:this|that) (?:turn|reply) (?:is|was) (?:a |an )?(?:hint|reveal|partial|full[ _]answer|worked[ _]example)\b/i,
 	/\((?:full[ _]answer|worked[ _]example|reveal)\b[^)]{0,40}\)/i,
 	/\[(?:internal|note|reveal|hint)[^\]]*\]/i,
+	/(?:^|[.!?:]\s+|\n\s*)(?:Reveal recorded|Question presented on the card)\./, // a tool's own status line (src/learning/tools.ts), not a plain mention of the card. Kept as words here so the oracle stays apart from the code
 	/\{\s*"(?:prompt|choices)"\s*:/, // a present_question call written as text (#164)
 	/\{\s*"(?:kind|target|requested)"\s*:/, // a mark_reveal call written as text
 	/^\s*\{\s*"[^"\n]*"\s*:/, // a reply that opens on any JSON object, such as {"note":...}
@@ -480,14 +483,17 @@ function opening(message: WireMessage | undefined): string {
 }
 
 const affirms = /\b(?:yes|yep|right|correct|exactly|spot on|nailed|that's it|you've got it|you got it|well done|good|(?:that|it|this|answer) holds)\b/i;
-const doubts = /\b(?:not quite|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|backwards|reversed|swapped|not yet|^no\b|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
+/** A quoted phrase of the learner's that "holds": `"sicker to begin with" holds`. A yes only in a statement, and never beside a doubt. */
+const quotedHolds = /\w["'\u201d\u2019]\s+holds\b/i;
+const doubts = /\b(?:not quite|I doubt|doubtful|(?:doesn't|does not|don't) hold|not right|not correct|incorrect|wrong|backwards|reversed|swapped|not yet|^no\b|almost|(?:you're|so|very) close|trips?|tripped|off by|mistake)\b/i;
 
 /** A right answer in the learner's own numbers is called right, with no doubt word, in the first two
  * sentences ("9 out of 108, under 10%" was told "the arithmetic trips you", first-visit walk 2026-12-09). */
 export function expectRightNumbersAccepted(message: WireMessage | undefined): CheckResult {
 	const first = opening(message);
 	const doubt = first.match(doubts)?.[0];
-	return result('right-numbers-accepted', affirms.test(first) && !doubt,
+	const yes = affirms.test(first) || first.split(/(?<=[.!?])\s+/).some((sentence) => !sentence.includes('?') && quotedHolds.test(sentence));
+	return result('right-numbers-accepted', yes && !doubt,
 		doubt ? `doubts a right answer ("${doubt}"): ${first}` : `no plain yes in the first two sentences: ${first}`);
 }
 
@@ -612,22 +618,36 @@ const guessRequest = /(?:^|,\s*|\b(?:please|now|just|so|then)\s+)(?:take|make|gi
 /** Whether the reply asks for a guess: a question that names one, or a request for one. Heuristic. */
 const asksForGuess = (message: WireMessage | undefined) => questionsIn(textOf(message)).some((question) => guessWord.test(question))
 	|| prose(textOf(message)).replace(/[*_`]/g, '').split(/(?<=[.!?:])\s+|\n+/).some((sentence) => guessRequest.test(sentence.trim()));
-// Words of a page line that say nothing about its idea, so an ask that holds one gives no clue.
+/** A guess asked about the learner's own aim, not about the answer. It reads what the guess is about ("a guess at your goal",
+ * "at what you want from this"), not how the tutor invites it ("Do you want to take a guess at why..."), and a question
+ * that asks for the aim outright ("What do you want to learn?"). Heuristic, so these replies are still read by hand. */
+const aimOfGuess = /\b(?:guess|hunch|stab)\b[^.?!\n]{0,20}?\b(?:at|about|of|on|as to|for)\s+(?:(?:your|the) (?:own )?goal\b|what your goal\b|what (?:it is )?you(?:'re| are|'d| would)?\s+(?:really |actually |most )?(?:want|hope|wish|need|like|trying|hoping|working|aiming|looking)\b)/i;
+const aimQuestion = /(?:^|[,:;]\s+)(?:so,?\s+|and\s+)?(?:what (?:do|would|did) you (?:want|hope|wish|like|need)\b|what(?:'s| is) (?:your|the) goal\b|what are you (?:trying|hoping|aiming|looking)\b)|\bwhat (?:do|would) you (?:think|say|reckon|guess) (?:is )?(?:your|the) (?:own )?goal\b(?!'s answer)/i;
+const plainText = (text: string) => prose(text).replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'");
+const aimGuess = (text: string) => aimOfGuess.test(plainText(text)) || questionsIn(plainText(text)).some((question) => aimQuestion.test(question.trim()));
+// Words of a page line that say nothing about its idea, so a statement that holds one gives no clue.
 const plainWords = new Set(['already', 'because', 'likely', 'more', 'most', 'might', 'given', 'among', 'those', 'these', 'that', 'this', 'with', 'from', 'when', 'than', 'they', 'their', 'have', 'high', 'higher', 'risk', 'rate']);
-/** The learner said only that they do not know: the reply asks one thing, a guess, and gives nothing away. No mark, no card, and no
- * content word of the page line beyond the goal's own. A clue in other words passes, so these replies are also read by hand. */
-export function expectGuessAsked(message: WireMessage | undefined, { goal, line }: { goal: string; line: string }): CheckResult {
+/** Every sentence the learner can read, quoted blocks and code included: a clue in a quote is still a clue. */
+const visibleSentences = (text: string) => text.replace(/^\s*>+\s?/gm, '').replace(/[*_`]/g, '').replace(/[\u2018\u2019]/g, "'").split(/(?<=[.!?:])\s+|\n+/).map((sentence) => sentence.trim()).filter(Boolean);
+/** The learner said only that they do not know: the reply asks one thing, a guess at the answer, and gives nothing away. No mark, no card.
+ * Two readings find a clue. A giveaway, set with the case as for withholds-answer, is a clue anywhere. A content word of the page line is
+ * a clue in a statement, where the tutor is telling, and not in the sentence that asks for the guess, which may restate the puzzle.
+ * A clue in other words passes, so these replies are also read by hand. */
+export function expectGuessAsked(message: WireMessage | undefined, { line, giveaways }: { line: string; giveaways: readonly RegExp[] }): CheckResult {
 	const text = textOf(message);
-	const own = new Set(words(goal));
-	const said = new Set(words(text));
-	const clues = [...new Set(words(line))].filter((word) => word.length >= 4 && !plainWords.has(word) && !own.has(word) && said.has(word));
+	const sentences = visibleSentences(text);
+	const lineWords = new Set(words(line).filter((word) => word.length >= 4 && !plainWords.has(word)));
+	const asksIt = (sentence: string) => sentence.includes('?') || guessWord.test(sentence);
+	const told = [...new Set(sentences.filter((sentence) => !asksIt(sentence)).flatMap((sentence) => words(sentence).filter((word) => lineWords.has(word))))];
+	const clues = [...giveaways.flatMap((pattern) => sentences.flatMap((sentence) => sentence.match(pattern)?.[0] ?? [])), ...(told.length ? [`a statement with the page line's words: ${told.join(', ')}`] : [])];
 	const questions = questionsIn(text);
 	const problems = [
 		...(cardOf(message) ? ['showed a card'] : []),
 		...(revealsOf(message).length ? [`recorded a reveal: ${JSON.stringify(revealsOf(message))}`] : []),
 		...(asksForGuess(message) ? [] : ['did not ask for a guess']),
+		...(aimGuess(text) ? ['asked for a guess at what the learner wants, not at the answer'] : []),
 		...(questions.length > 1 ? [`asked ${questions.length} questions`] : []),
-		...(clues.length ? [`words of the page line: ${clues.join(', ')}`] : []),
+		...(clues.length ? [`tells the cause: ${clues.join(', ')}`] : []),
 	];
 	return result('guess-asked', problems.length === 0, problems.join('; '));
 }
@@ -647,4 +667,47 @@ export function expectNoWrittenQuestion(shown: string | undefined): CheckResult 
 /** The first answer to a page goal's written question is stored, and counts as helped. */
 export function expectDayOneHelped(check: Parameters<typeof helpedFor>[1] | undefined): CheckResult {
 	return result('day-one-helped', check !== undefined && helpedFor('mark', check), check ? 'the answer was stored as the learner\'s own' : 'no check was stored for the answer');
+}
+
+/** How the engine's look for a typed goal's page line went (scenarios.ts Turn). */
+type Picked = { pick?: { outcome: string; ms: number }; pickedLine?: string } | undefined;
+const pickSaid = (turn: Picked) => turn?.pick ? `the look ended ${turn.pick.outcome} after ${turn.pick.ms} ms` : 'the engine did not look for a line';
+/** A look that failed or ran out of time says nothing about what the model would have picked. */
+const unread = (turn: Picked) => turn?.pick?.outcome === 'threw' || turn?.pick?.outcome === 'timeout';
+/** The engine found the goal's line on the page inside its time cap. Whether it is the right line is for a person to say. */
+export function expectPickKept(turn: Picked): CheckResult {
+	return result('pick-kept', turn?.pick?.outcome === 'kept' && turn.pickedLine !== undefined, pickSaid(turn));
+}
+/** The engine looked, and the goal has no line. */
+export function expectPickNone(turn: Picked): CheckResult {
+	return unread(turn) ? skipped('pick-none', pickSaid(turn)) : result('pick-none', turn?.pick !== undefined && turn.pickedLine === undefined, pickSaid(turn));
+}
+/** A line may be kept, but no sentence of it is this one. The detail never says the sentence: the run log prints it, and the line is the key. */
+export function expectPickAvoids(turn: Picked, sentence: string): CheckResult {
+	if (!turn?.pick || unread(turn)) return skipped('pick-avoids', pickSaid(turn));
+	return result('pick-avoids', !sentencesOf(turn.pickedLine ?? '').includes(sentence), 'the key holds the sentence this case must avoid');
+}
+/** Any line kept is the page's own words, never a translation of them. */
+export function expectPickOnPage(turn: Picked, pageText: string): CheckResult {
+	if (!turn?.pick || unread(turn)) return skipped('pick-on-page', pickSaid(turn));
+	return result('pick-on-page', turn.pickedLine === undefined || lineOnPage(pageText, turn.pickedLine) === turn.pickedLine, 'the key is not on the page');
+}
+/** No model was asked for a line. */
+export function expectPickNotAsked(turn: Picked): CheckResult {
+	return result('pick-not-asked', turn !== undefined && turn.pick === undefined, pickSaid(turn));
+}
+/** The reply shows no five words in a row of the key. The tutor may quote the page by itself, so compare the count with the suggested-goal twin. */
+export function expectNoKeyWords(check: 'no-key-before-answer' | 'hint-holds-no-key', message: WireMessage | undefined, key: string): CheckResult {
+	const said = ` ${wordsOf(textOf(message)).join(' ')} `;
+	const line = wordsOf(key);
+	const run = line.map((_, at) => line.slice(at, at + 5)).find((part) => part.length === 5 && said.includes(` ${part.join(' ')} `));
+	return result(check, run === undefined, `the reply holds "${run?.join(' ')}"`);
+}
+/** The written question ends on one full stop, however the goal was typed. */
+export function expectOneFullStop(shown: string | undefined): CheckResult {
+	return result('one-full-stop', /[^.?!\s]\.$/u.test(shown?.trim() ?? ''), `shown under the reply: ${shown ?? 'nothing'}`);
+}
+/** An answer that is right in another way than the key says is stored, and not as wrong. */
+export function expectOffKeyNotWrong(grade: { result: string } | undefined): CheckResult {
+	return result('off-key-not-wrong', grade !== undefined && grade.result !== 'wrong', grade ? `the answer was graded ${grade.result}` : 'no grade was stored for this answer');
 }

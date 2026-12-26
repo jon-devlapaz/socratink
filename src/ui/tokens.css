@@ -1,0 +1,318 @@
+/* Every design token (DESIGN.md, "The tokens"). Nothing else in src/ui sets a raw colour, text size, line height, gap,
+ * padding, margin or shadow; scripts/design-tokens.test.mjs holds that, and the contrast of each text colour.
+ * A value that must stay raw, such as a drawing's own geometry, carries an `off-scale:` comment that says why. */
+
+:root {
+	/* Space: steps of 8px. The 4px steps (1, 3, 5) are for tight spots: inside a key, a label over its line, the text inset. */
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--space-8: 2rem;
+	--space-10: 2.5rem;
+	--space-12: 3rem;
+	--space-16: 4rem;
+
+	/* Layout: the page's side margin, the header's width, the reading column (about 65 characters), a finger's target. */
+	--gutter: var(--space-4);
+	--page: 72rem;
+	--column: 580px;
+	--tap: 44px;
+
+	/* Type. Newsreader for headings, questions and quotations; Inter for everything read or pressed. */
+	--font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+	--font-serif: "Newsreader", ui-serif, Georgia, serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	--text-xs: 0.75rem;
+	--text-sm: 0.875rem;
+	--text-control: 0.9375rem;
+	--text-base: 1rem;
+	--text-reading: 1rem;
+	--serif-xs: 1.125rem;
+	--serif-sm: 1.25rem;
+	--serif-md: 1.5rem;
+	--serif-lg: 1.75rem;
+	--serif-xl: 2rem;
+	--serif-2xl: clamp(2.25rem, 1.8rem + 1.9vw, 3.25rem);
+	--leading-tight: 1.15;
+	--leading-snug: 1.3;
+	--leading-normal: 1.5;
+	--leading-reading: 1.6;
+	--tracking-tight: -0.02em;
+	--tracking-label: 0.08em;
+	/* The learner's text size from Settings. Reading text multiplies its token by it. */
+	--type-scale: 1;
+	/* A label that grows with it. Small never takes it under --text-xs, the smallest size there is. */
+	--text-label: max(var(--text-xs), calc(var(--text-xs) * var(--type-scale)));
+
+	/* Corners. Circles use 50%. */
+	--radius-sm: 6px;
+	--radius-card: 12px;
+	--radius-pill: 999px;
+
+	/* Lines, all in ink: a divider, a card or key's edge, a pencil underline, and a field or tick, which passes 3:1. */
+	--line-hair: 1px;
+	--line-mark: 1.5px;
+	--line-focus: 2px;
+	--rule: color-mix(in srgb, var(--ink) 10%, transparent);
+	--edge: color-mix(in srgb, var(--ink) 20%, transparent);
+	--edge-firm: color-mix(in srgb, var(--ink) 35%, transparent);
+	--edge-strong: color-mix(in srgb, var(--ink) 55%, transparent);
+	--ink-wash: color-mix(in srgb, var(--ink) 7%, transparent);
+
+	/* Shadows: paper lying on paper. A key, a sheet at rest, a sheet picked up, a sheet over the page, a sheet at the foot. */
+	--shadow-key: 0 1px 2px rgb(0 0 0 / 0.14);
+	--shadow-key-lift: 0 2px 5px rgb(0 0 0 / 0.14);
+	--shadow-sheet: 0 1px 1px rgb(0 0 0 / 0.05), 0 14px 28px -14px rgb(0 0 0 / 0.22);
+	--shadow-lift: 0 1px 1px rgb(0 0 0 / 0.05), 0 20px 32px -16px rgb(0 0 0 / 0.26);
+	--shadow-float: 0 2px 3px rgb(0 0 0 / 0.06), 0 26px 60px -14px rgb(0 0 0 / 0.32);
+	/* The same two lifts for a card in a box that clips at its sides: they fall below it, not around. */
+	--shadow-drop: 0 1px 1px rgb(0 0 0 / 0.05), 0 14px 14px -14px rgb(0 0 0 / 0.3);
+	--shadow-drop-high: 0 1px 1px transparent, 0 24px 32px -18px rgb(0 0 0 / 0.3);
+	--shadow-foot: 0 -8px 20px -14px rgb(0 0 0 / 0.4);
+	--shadow-well: inset 0 1px 4px rgb(0 0 0 / 0.12);
+	--shadow-well-over: inset 0 2px 8px rgb(0 0 0 / 0.2);
+	--shadow-border: 0 0 0 1px var(--rule);
+
+	/* Motion. Strong ease-out (Emil Kowalski's UI curve): the built-in keyword is too weak. */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--press: cubic-bezier(0.2, 0, 0, 1);
+	--drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	/* Kinetik's pop spring (stiffness 420, damping 24) sampled over 500ms. */
+	--spring-pop: linear(0, 0.071, 0.237, 0.44, 0.64, 0.811, 0.941, 1.03, 1.081, 1.101, 1.101, 1.087, 1.068, 1.046, 1.027, 1.012, 1.001, 0.994, 0.99, 0.989, 0.99, 0.992, 0.994, 0.996, 0.998, 1);
+	--drawer-ms: 300ms;
+
+	/* Keys: 40px under a mouse, a full 44px under a finger. */
+	--key-h: 2.5rem;
+	--key-h-sm: 2.25rem;
+	--key-radius: var(--radius-pill);
+	--key-travel: 1px;
+	--key-font: var(--text-control);
+	--card-line: var(--edge);
+	--card-under-line: var(--edge);
+	--key-cut: var(--edge-firm);
+	--pencil-line: var(--edge-firm);
+
+	/* The app's frame. */
+	--dock-closed: 7.25rem;
+	--header-row-height: 3.5rem;
+	--stage-top: calc(env(safe-area-inset-top, 0px) + var(--header-row-height) + var(--space-2));
+	--grab-bar-width: 36px;
+	--grab-bar-height: 3px;
+	--peek-bar-top: var(--space-2);
+
+	/* Aliases the shadcn parts read (components.css). */
+	--wash: transparent;
+	--chip: var(--paper-2);
+	--chip-strong: var(--paper);
+	--mark-fill: var(--ink);
+	--panel-shadow: none;
+	--card: transparent;
+	--path-hover: color-mix(in srgb, var(--ui) 65%, var(--paper));
+
+	/* Cloth and paper of the library's bound volumes: the pins' cobalt, moss and oxblood, and two quieter bindings. */
+	--cloth-1: #2f4a7c;
+	--cloth-2: #3e5a40;
+	--cloth-3: #7a3540;
+	--cloth-4: #7c6234;
+	--cloth-5: #4a4f57;
+	--book-label: #efe6cf;
+	--book-page: #ede5ce;
+	--book-page-line: #d3c6aa;
+	--book-page-edge: #9b927d;
+	--book-crease: rgb(20 13 4 / 0.2);
+	--shadow-book: 0 1px 3px rgb(37 20 6 / 0.4), 0 8px 14px -6px rgb(37 20 6 / 0.24), 0 16px 22px -14px rgb(38 21 5 / 0.29);
+	--shadow-folder: 0 -1px 3px rgb(60 40 0 / 0.16), 0 14px 24px -18px rgb(60 40 0 / 0.4);
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Light. */
+:root {
+	/* Paper: the page, a step down (wells, chips), a card's face on the page, a sheet over it. */
+	--paper: #fffcf0;
+	--paper-2: #f2f0e9;
+	--deck-face: var(--paper);
+	--sheet-face: var(--paper);
+	--ui: #e6e4d9;
+
+	/* Ink: reading, support, and the quietest text that still passes AA on every paper. */
+	--ink: #100f0f;
+	--muted: #575653;
+	--quiet: #686762;
+
+	/* The one accent: verdigris teal, for a due room and keyboard focus only. */
+	--accent: #1f7a72;
+
+	/* Meaning colours. Help is ochre. The three map pins each name a place, never a grade: cobalt the room the learner
+	 * is in, moss a room they cleared, oxblood the goal. Gold is a Gauntlet room beaten by all five listeners. */
+	--tutor-help: #82571f;
+	--here: #395895;
+	--cleared: #385b3d;
+	--goal: #853c46;
+	--gold: #ad8301;
+	--error: #b8443a;
+
+	/* Keys (buttons.css). */
+	--card-face: var(--paper);
+	--card-under: var(--paper-2);
+	--ink-face: #100f0f;
+	--ink-label: #fffcf0;
+	--key-down-face: var(--paper-2);
+	--key-red: var(--error);
+	--key-deboss: rgb(0 0 0 / 0.2);
+	--seg-thumb: var(--paper);
+
+	/* What lies behind an open sheet: ink, thin enough that the cream stays warm. */
+	--scrim: color-mix(in srgb, var(--ink) 20%, transparent);
+	--scrim-deep: var(--scrim);
+	--scrim-tray: rgb(16 15 15 / 0.34);
+
+	/* The folder a learner's page sits in on Home (Jon, 2026-12-22). Green stays for cleared rooms. */
+	--folder-front: #f9efd2;
+	--folder-line: #dcc48e;
+	--folder-back: #dcc188;
+	--folder-label: #2a2416;
+	--folder-page: #f5e6bf;
+	--folder-page-2: #efdcab;
+	--folder-focus: #80642a;
+	--tray-well: var(--paper-2);
+
+	/* The desk under the sign-in card. */
+	--login-desk: #f0ede2;
+	--login-card: var(--paper);
+
+	/* Google's own button themes (developers.google.com/identity/branding-guidelines). */
+	--google-face: #131314;
+	--google-label: #e3e3e3;
+	--google-edge: #8e918f;
+
+	--wordmark-filter: none;
+	--grain-opacity: 0.38;
+	--grain-blend: multiply;
+	--ink-mark-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.5C34 5.2 66 9.4 102 6.8S168 4.6 198 7.2' fill='none' stroke='%23100f0f' stroke-opacity='.6' stroke-width='1.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+	color-scheme: light;
+}
+
+/* Dark. The same list stands twice, for a pinned theme and for the device's; the test keeps the two the same. */
+:root[data-theme="dark"] {
+	--paper: #100f0f;
+	--paper-2: #1c1b1a;
+	/* A step lighter than the desk, so a card lifts off it with no shadow to help (Astra, 2026-12-14). */
+	--deck-face: #292825;
+	--sheet-face: var(--paper-2);
+	--ui: #282726;
+	--ink: #cecdc3;
+	--muted: #aaa69e;
+	--quiet: #939088;
+	--accent: #3aa99f;
+	--tutor-help: #dfb477;
+	--here: #afc4f1;
+	--cleared: #afcba2;
+	--goal: #e4a5a8;
+	--gold: #d0a215;
+	--error: #e2736a;
+	--card-face: #1c1b1a;
+	--card-under: #2c2b29;
+	--ink-face: #fffcf0;
+	--ink-label: #100f0f;
+	--key-down-face: #070707;
+	--key-deboss: rgb(0 0 0 / 0.7);
+	--seg-thumb: color-mix(in srgb, var(--ink) 20%, var(--sheet-face));
+	--scrim: rgb(0 0 0 / 0.5);
+	--scrim-deep: rgb(0 0 0 / 0.72);
+	--folder-front: #1f1d19;
+	--folder-line: #8d7649;
+	--folder-back: #c2a468;
+	--folder-label: #1b1710;
+	--folder-page: #4a3f29;
+	--folder-page-2: #6b5a38;
+	--folder-focus: #e0c288;
+	--tray-well: var(--paper);
+	--login-desk: #0a0909;
+	--login-card: var(--paper-2);
+	--google-face: #f2f2f2;
+	--google-label: #1f1f1f;
+	--google-edge: transparent;
+	--wordmark-filter: invert(1);
+	--grain-opacity: 0.5;
+	--grain-blend: overlay;
+	--ink-mark-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.5C34 5.2 66 9.4 102 6.8S168 4.6 198 7.2' fill='none' stroke='%23cecdc3' stroke-opacity='.6' stroke-width='1.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--paper: #100f0f;
+		--paper-2: #1c1b1a;
+		/* A step lighter than the desk, so a card lifts off it with no shadow to help (Astra, 2026-12-14). */
+		--deck-face: #292825;
+		--sheet-face: var(--paper-2);
+		--ui: #282726;
+		--ink: #cecdc3;
+		--muted: #aaa69e;
+		--quiet: #939088;
+		--accent: #3aa99f;
+		--tutor-help: #dfb477;
+		--here: #afc4f1;
+		--cleared: #afcba2;
+		--goal: #e4a5a8;
+		--gold: #d0a215;
+		--error: #e2736a;
+		--card-face: #1c1b1a;
+		--card-under: #2c2b29;
+		--ink-face: #fffcf0;
+		--ink-label: #100f0f;
+		--key-down-face: #070707;
+		--key-deboss: rgb(0 0 0 / 0.7);
+		--seg-thumb: color-mix(in srgb, var(--ink) 20%, var(--sheet-face));
+		--scrim: rgb(0 0 0 / 0.5);
+		--scrim-deep: rgb(0 0 0 / 0.72);
+		--folder-front: #1f1d19;
+		--folder-line: #8d7649;
+		--folder-back: #c2a468;
+		--folder-label: #1b1710;
+		--folder-page: #4a3f29;
+		--folder-page-2: #6b5a38;
+		--folder-focus: #e0c288;
+		--tray-well: var(--paper);
+		--login-desk: #0a0909;
+		--login-card: var(--paper-2);
+		--google-face: #f2f2f2;
+		--google-label: #1f1f1f;
+		--google-edge: transparent;
+		--wordmark-filter: invert(1);
+		--grain-opacity: 0.5;
+		--grain-blend: overlay;
+		--ink-mark-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.5C34 5.2 66 9.4 102 6.8S168 4.6 198 7.2' fill='none' stroke='%23cecdc3' stroke-opacity='.6' stroke-width='1.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+		color-scheme: dark;
+	}
+}
+
+/* Text size, from Settings. */
+:root[data-type-size='big'] {
+	--type-scale: 1.22;
+}
+
+:root[data-type-size='small'] {
+	--type-scale: 0.86;
+}
+
+/* Breakpoints. A media query cannot read a variable, so the two widths are written out: 40rem (640px), where a phone
+ * becomes a tablet, and 70rem (1120px), where there is room for the map beside the conversation. */
+@media (min-width: 40rem) {
+	:root {
+		--gutter: var(--space-8);
+		--text-reading: 1.0625rem;
+		--serif-xl: 2.25rem;
+	}
+}
+
+/* Touch targets stay at 44px. */
+@media (pointer: coarse) {
+	:root {
+		--key-h: 2.75rem;
+		--key-h-sm: 2.75rem;
+	}
+}

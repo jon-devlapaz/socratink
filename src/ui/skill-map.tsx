@@ -390,7 +390,7 @@ function MapGraph({ map, selected, onSelect }: { map: MapView; selected?: string
 			<ol aria-label="Rooms, goal first">
 				{places.map((place) => {
 					const room = byId.get(place.id)!;
-					const style = { gridRow: place.row + 1, '--x': place.x, '--n': place.count, '--gutter': place.count === 3 ? '16px' : '8px' } as CSSProperties;
+					const style = { gridRow: place.row + 1, '--x': place.x, '--n': place.count, '--door-gap': place.count === 3 ? '16px' : '8px' } as CSSProperties;
 					return (
 						<li key={room.id} className="skill-map-room" data-id={room.id} data-row={place.row} data-place={place.side} data-dense={place.count >= 4 || undefined} data-room={room.state}
 							data-here={room.here || undefined} data-checked={(room.visited && room.state !== 'cleared') || undefined}
