@@ -14,46 +14,46 @@ body.not-found-page {
 	flex-direction: column;
 	align-items: flex-start;
 	justify-content: center;
-	padding: 4rem max(1.75rem, calc((100vw - 36rem) / 2), env(safe-area-inset-right)) 4rem
-		max(1.75rem, calc((100vw - 36rem) / 2), env(safe-area-inset-left));
+	padding: var(--space-16) max(var(--gutter), calc((100vw - var(--column)) / 2), env(safe-area-inset-right)) var(--space-16)
+		max(var(--gutter), calc((100vw - var(--column)) / 2), env(safe-area-inset-left));
 }
 
 .not-found-wordmark {
 	width: auto;
 	height: 1.1rem;
-	margin-bottom: 4rem;
+	margin-bottom: var(--space-16);
 	filter: var(--wordmark-filter);
 }
 
 .not-found-code {
-	margin: 0 0 1rem;
+	margin: 0 0 var(--space-4);
 	color: var(--muted);
-	font-size: 0.8125rem;
-	letter-spacing: 0.12em;
+	font-size: var(--text-sm);
+	letter-spacing: var(--tracking-label);
 }
 
 .not-found h1 {
 	margin: 0;
 	font-family: var(--font-serif);
-	font-size: clamp(2rem, 7vw, 3rem);
+	font-size: var(--serif-2xl);
 	font-weight: 400;
-	letter-spacing: -0.03em;
-	line-height: 1.15;
+	letter-spacing: var(--tracking-tight);
+	line-height: var(--leading-tight);
 }
 
 .not-found nav {
 	display: flex;
-	gap: 2rem;
-	margin-top: 1.5rem;
+	gap: var(--space-8);
+	margin-top: var(--space-6);
 }
 
 .not-found a {
 	padding-inline: 0;
-	min-width: 44px;
+	min-width: var(--tap);
 	justify-content: flex-start;
 	text-decoration-line: underline;
 	display: inline-flex;
-	min-height: 2.75rem;
+	min-height: var(--tap);
 	align-items: center;
 	color: var(--ink);
 	text-decoration-thickness: 1px;

@@ -5,62 +5,6 @@
  * a cut line; selected stays pressed down.
  * Spec: /mnt/project-files/home-redesign-2026-12-09/buttons-paper/fable/SPEC.md. Component files keep layout only. */
 
-:root {
-	--key-h: 2.5rem;
-	--key-h-sm: 2.25rem;
-	--key-radius: var(--radius-pill);
-	--key-travel: 1px;
-	--key-font: 0.9375rem;
-	--card-face: var(--paper);
-	--card-line: color-mix(in srgb, var(--ink) 22%, transparent);
-	--card-under: var(--paper-2);
-	--card-under-line: color-mix(in srgb, var(--ink) 26%, transparent);
-	--ink-face: #100f0f;
-	--ink-label: #fffcf0;
-	--key-cast: color-mix(in srgb, black 34%, transparent);
-	--key-cut: color-mix(in srgb, var(--ink) 34%, transparent);
-	--key-deboss: color-mix(in srgb, black 20%, transparent);
-	--key-down-face: var(--paper-2);
-	--pencil-line: color-mix(in srgb, var(--ink) 30%, transparent);
-	--key-red: #b8443a;
-	/* Solid ink (Jon 2026-12-15: the raised ring and sheet read as a poker chip): the forward key is one flat face
-	 * of ink lying on the paper, a soft shadow at rest, and a press moves it 1px down. */
-	--key-soft: rgb(0 0 0 / 0.14);
-}
-
-/* Dark: the card is a little lighter than the desk; ink turns to the light paper, so the forward action stays crisp. */
-:root[data-theme="dark"] {
-	--card-face: #1c1b1a;
-	--card-under: #2c2b29;
-	--ink-face: #fffcf0;
-	--ink-label: #100f0f;
-	--key-cast: color-mix(in srgb, black 90%, transparent);
-	--key-deboss: color-mix(in srgb, black 70%, transparent);
-	--key-down-face: #070707;
-	--key-red: #e0685c;
-}
-
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme="light"]) {
-		--card-face: #1c1b1a;
-		--card-under: #2c2b29;
-		--ink-face: #fffcf0;
-		--ink-label: #100f0f;
-		--key-cast: color-mix(in srgb, black 90%, transparent);
-		--key-deboss: color-mix(in srgb, black 70%, transparent);
-		--key-down-face: #070707;
-		--key-red: #e0685c;
-	}
-}
-
-/* Touch targets stay at 44px. */
-@media (pointer: coarse) {
-	:root {
-		--key-h: 2.75rem;
-		--key-h-sm: 2.75rem;
-	}
-}
-
 /* Every key's shadows. A card key and the menu orbs set none (one stamp per screen). */
 :where(
 	.turn-hint,
@@ -102,8 +46,8 @@
 	.menu-orbs > a > svg,
 	.menu-orbs > button > svg
 ) {
-	--key-rest: 0 1px 2px var(--key-soft);
-	--key-lift: 0 2px 5px var(--key-soft);
+	--key-rest: var(--shadow-key);
+	--key-lift: var(--shadow-key-lift);
 	--key-down: 0 0 0 transparent;
 }
 
@@ -146,12 +90,12 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 0.5rem;
+	gap: var(--space-2);
 	min-width: var(--key-h);
 	height: var(--key-h);
 	min-height: 0;
-	padding: 0 1.125rem;
-	border: 1px solid var(--card-line);
+	padding: 0 var(--space-4);
+	border: var(--line-hair) solid var(--card-line);
 	border-radius: var(--key-radius);
 	color: var(--ink);
 	background: var(--card-face);
@@ -182,16 +126,16 @@
 	.maps-manage {
 	height: var(--key-h-sm);
 	min-width: var(--key-h-sm);
-	padding-inline: 0.75rem;
-	font-size: 0.8125rem;
+	padding-inline: var(--space-3);
+	font-size: var(--text-sm);
 }
 
 /* Icon only: a square key. Send and a listening mic are ink; cancel and the idle mic are pencil icons. */
 	.dictation-toggle:not([hidden]),
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'] {
-	width: 44px;
-	height: 44px;
+	width: var(--tap);
+	height: var(--tap);
 	padding: 0;
 }
 
@@ -244,8 +188,8 @@
 	--key-lift: none;
 	--key-down: none;
 	--key-travel: 1px;
-	padding-inline: 1.125rem;
-	border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+	padding-inline: var(--space-4);
+	border-color: var(--edge-firm);
 	color: var(--ink);
 	background: var(--card-face);
 	box-shadow: var(--key-rest);
@@ -461,7 +405,7 @@
 )[aria-pressed='true'] {
 	translate: 0 var(--key-travel);
 	background: var(--key-down-face);
-	box-shadow: inset 0 1px 2px var(--key-deboss), 0 1px 0 var(--card-under-line);
+	box-shadow: inset 0 1px 2px var(--key-deboss), 0 1px 0 var(--card-under-line); /* off-scale: a pressed key's dent. */
 }
 
 /* Off: a cut line, the card not cut out yet. */
@@ -503,7 +447,7 @@
 	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 ):disabled {
-	border: 1px dashed var(--key-cut);
+	border: var(--line-hair) dashed var(--key-cut);
 	color: var(--quiet);
 	background: transparent;
 	box-shadow: none;
@@ -575,7 +519,7 @@
 	.composer-send button[type='submit'],
 	.chat-gate-btn
 ):focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 3px;
 }
 
@@ -631,7 +575,7 @@
 	--key-lift: none;
 	--key-down: none;
 	--key-travel: 1px;
-	border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+	border: var(--line-hair) solid var(--edge-firm);
 	border-radius: var(--key-radius);
 	background: var(--card-face);
 	box-shadow: var(--key-rest);
@@ -709,13 +653,13 @@
 	align-self: flex-start;
 	align-items: center;
 	max-width: 100%;
-	min-height: 44px;
-	padding: 4px 0;
+	min-height: var(--tap);
+	padding: var(--space-1) 0;
 	border: 0;
 	background: none;
 	color: var(--paper);
 	font-family: var(--font-sans);
-	font-size: calc(0.9375rem * var(--type-scale, 1));
+	font-size: calc(var(--text-base) * var(--type-scale, 1));
 	font-weight: 500;
 	letter-spacing: -0.005em;
 	cursor: pointer;
@@ -756,9 +700,9 @@
 	transition: translate 100ms var(--ease-out), box-shadow 100ms var(--ease-out);
 	display: inline-flex;
 	align-items: center;
-	gap: 0.625rem;
+	gap: var(--space-2);
 	min-height: 36px;
-	padding: 0.25rem 1rem 0.25rem 1.25rem;
+	padding: var(--space-1) var(--space-4) var(--space-1) var(--space-5);
 	border-radius: var(--radius-pill);
 	background: var(--ink);
 	box-shadow: var(--key-rest);
@@ -789,7 +733,7 @@
 }
 
 .ink-key:focus-visible .ink-key-body {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 4px;
 }
 

@@ -16,8 +16,8 @@
 	display: flex;
 	justify-content: center;
 	flex-wrap: wrap;
-	gap: 2.5rem 2rem;
-	margin: 3rem 0 0;
+	gap: var(--space-10) var(--space-8);
+	margin: var(--space-12) 0 0;
 	padding: 0;
 	list-style: none;
 	text-align: start;
@@ -37,9 +37,9 @@
 	left: 0.875rem;
 	display: flex;
 	align-items: baseline;
-	gap: 0.5rem;
-	padding: 0.3125rem 0.75rem 0.375rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+	gap: var(--space-2);
+	padding: var(--space-1) var(--space-3) var(--space-2);
+	border: var(--line-hair) solid var(--rule);
 	border-bottom: 0;
 	border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 	background: var(--paper-2);
@@ -53,12 +53,12 @@
 
 .discovery-tab-count {
 	color: var(--muted);
-	font-size: calc(0.6875rem * var(--type-scale, 1));
+	font-size: var(--text-label);
 }
 
 /* Shut piles leave room above each card for its tab. */
 .discovery-cards:not([data-pile-open]) > li {
-	margin-top: 1.5rem;
+	margin-top: var(--space-6);
 }
 
 /* An open pile: the way back to the subjects and the subject's name, on the cards' edge. */
@@ -66,8 +66,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	gap: 1rem;
-	margin: 2rem 0 0;
+	gap: var(--space-4);
+	margin: var(--space-8) 0 0;
 }
 
 /* The way back sits on the row's line here, without the room it keeps under it on a map's own screens. */
@@ -77,7 +77,7 @@
 }
 
 .discovery-pile-head + .discovery-cards {
-	margin-top: 1.5rem;
+	margin-top: var(--space-6);
 }
 
 /* An opened pile's cards arrive once, a short way up; with Reduce Motion they only fade in. */
@@ -108,7 +108,7 @@
 .discovery-cards > li[data-pile='many']::before {
 	position: absolute;
 	inset: 0;
-	border: 1px solid var(--rule);
+	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-sm);
 	background: var(--paper-2);
 	content: '';
@@ -116,12 +116,12 @@
 	translate: 6px 6px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 40rem) {
 	.discovery-cards > li[data-pile='many']::after {
 		position: absolute;
 		inset: 0;
 		z-index: -1;
-		border: 1px solid var(--rule);
+		border: var(--line-hair) solid var(--rule);
 		border-radius: var(--radius-sm);
 		background: var(--paper-2);
 		content: '';
@@ -137,12 +137,12 @@
 	flex-direction: column;
 	box-sizing: border-box;
 	min-height: 14rem;
-	padding: 1.125rem 1.375rem 1rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	padding: var(--space-4) var(--space-6) var(--space-4);
+	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-sm);
 	color: var(--ink);
 	background: var(--paper);
-	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 14px 28px -14px color-mix(in srgb, black 22%, transparent);
+	box-shadow: var(--shadow-sheet);
 	font: inherit;
 	text-align: start;
 	cursor: pointer;
@@ -162,7 +162,7 @@
 @media (hover: hover) and (pointer: fine) {
 	.discovery-card:hover {
 		translate: 0 -3px;
-		box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 20px 32px -16px color-mix(in srgb, black 26%, transparent);
+		box-shadow: var(--shadow-lift);
 	}
 }
 
@@ -172,7 +172,7 @@
 
 /* Keyboard focus: the 2px teal line every key draws (buttons.css), round at the card's corners. */
 .discovery-card:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 3px;
 }
 
@@ -187,24 +187,24 @@
 	display: flex;
 	align-items: baseline;
 	justify-content: flex-end;
-	gap: 1rem;
-	padding-bottom: 0.625rem;
-	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+	gap: var(--space-4);
+	padding-bottom: var(--space-3);
+	border-bottom: var(--line-mark) solid var(--edge-strong);
 }
 
 .discovery-field {
 	color: var(--muted);
-	font-size: calc(0.6875rem * var(--type-scale, 1));
+	font-size: var(--text-label);
 	font-weight: 500;
-	line-height: 1.4;
-	letter-spacing: 0.09em;
+	line-height: var(--leading-normal);
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 }
 
 .discovery-ideas {
 	flex: none;
 	color: var(--quiet);
-	font-size: calc(0.75rem * var(--type-scale, 1));
+	font-size: var(--text-label);
 }
 
 /* The question sits on the card's ruled lines, one rule under each line of type. */
@@ -212,45 +212,45 @@
 	--rule-step: calc(2rem * var(--type-scale, 1));
 	display: block;
 	min-height: calc(var(--rule-step) * 4);
-	margin-top: 0.75rem;
+	margin-top: var(--space-3);
 	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
-		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
-	font: 400 calc(1.5rem * var(--type-scale, 1)) / var(--rule-step) var(--font-serif);
+		var(--ink-wash) calc(var(--rule-step) - 1px), var(--ink-wash) var(--rule-step));
+	font: 400 calc(var(--serif-md) * var(--type-scale, 1)) / var(--rule-step) var(--font-serif);
 	letter-spacing: -0.01em;
 	text-wrap: balance;
 }
 
 .discovery-caption {
 	margin-top: auto;
-	padding-top: 0.875rem;
+	padding-top: var(--space-3);
 	color: var(--quiet);
-	font-size: calc(0.75rem * var(--type-scale, 1));
-	line-height: 1.4;
+	font-size: var(--text-label);
+	line-height: var(--leading-normal);
 }
 
 .discovery-deck-row {
 	display: none;
 	align-items: center;
 	justify-content: center;
-	gap: 1rem;
-	margin-top: 2rem;
+	gap: var(--space-4);
+	margin-top: var(--space-8);
 }
 
 .discovery-deck-row > .discovery-quiet {
-	height: 2.75rem;
+	height: var(--tap);
 	min-height: 0;
 	margin-inline-start: 0;
 }
 
 .discovery-footnote {
-	margin: 2.75rem 0 0;
+	margin: var(--space-12) 0 0;
 	color: var(--quiet);
-	font-size: calc(0.875rem * var(--type-scale, 1));
-	line-height: 1.6;
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
+	line-height: var(--leading-reading);
 }
 
 /* Between a phone and a wide screen, four cards in a row would not fit: two rows of two, not three and one. */
-@media (min-width: 640px) and (max-width: 1119.98px) {
+@media (min-width: 40rem) and (max-width: 69.99rem) {
 	.discovery-cards {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 21rem));
@@ -259,14 +259,14 @@
 }
 
 /* A phone: one deck. The front card is the only one shown; two paper cards peek out behind it. */
-@media (max-width: 639.98px) {
+@media (max-width: 39.99rem) {
 	.discovery-library h1 {
-		font-size: calc(1.625rem * var(--type-scale, 1));
+		font-size: calc(var(--serif-lg) * var(--type-scale, 1));
 	}
 
 	.discovery-cards {
 		display: grid;
-		margin: 2rem 0.25rem 0;
+		margin: var(--space-8) var(--space-1) 0;
 	}
 
 	.discovery-cards > li:not([data-front]) {
@@ -276,7 +276,7 @@
 	.discovery-cards > li::after {
 		position: absolute;
 		inset: 0;
-		border: 1px solid var(--rule);
+		border: var(--line-hair) solid var(--rule);
 		border-radius: var(--radius-sm);
 		background: var(--paper-2);
 		content: '';
@@ -289,7 +289,7 @@
 		position: absolute;
 		inset: 0;
 		z-index: 1;
-		border: 1px solid var(--rule);
+		border: var(--line-hair) solid var(--rule);
 		border-radius: var(--radius-sm);
 		background: var(--paper);
 		content: '';
@@ -313,13 +313,13 @@
 	}
 
 	.discovery-library .discovery-footnote {
-		margin-top: 1.75rem;
+		margin-top: var(--space-8);
 	}
 }
 
 .discovery-pager {
 	display: flex;
-	gap: 6px;
+	gap: var(--space-1);
 }
 
 .discovery-pager i {
@@ -340,15 +340,15 @@
 	position: relative;
 	display: block;
 	width: 100%;
-	height: 2.75rem;
-	padding: 0.875rem 0 0;
+	height: var(--tap);
+	padding: var(--space-3) 0 0;
 	border: 0;
 	color: var(--quiet);
 	background: transparent;
 	font: inherit;
-	font-size: calc(0.8125rem * var(--type-scale, 1));
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 	text-align: center;
-	margin-bottom: 0.25rem;
+	margin-bottom: var(--space-1);
 	cursor: pointer;
 	touch-action: none;
 	-webkit-tap-highlight-color: transparent;
@@ -397,7 +397,7 @@
 body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .dock {
 	position: fixed;
 	background: var(--paper);
-	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
+	box-shadow: 0 -1px 0 var(--rule), var(--shadow-foot);
 	/* Home's first paint shows the drawer already shut: no slide on load. */
 	transition: none;
 }
@@ -413,7 +413,7 @@ body.home-drawer-moved.conversation-empty.discovery-on:not(.discovery-deep, .dis
 /* While a finger holds the handle, the tray is the finger (home-drawer.tsx): no easing. */
 body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .dock[data-dragging] {
 	background: var(--paper);
-	box-shadow: 0 -1px 0 var(--rule), 0 -18px 32px -24px color-mix(in srgb, black 22%, transparent);
+	box-shadow: 0 -1px 0 var(--rule), var(--shadow-foot);
 	transition: none;
 }
 
@@ -443,7 +443,7 @@ body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin):not(
 
 /* Room for the last line to rest above the bar and its fade, with air (1.25rem) between. */
 body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .stage {
-	padding-bottom: calc(2.75rem + 1.25rem + 1.25rem + env(safe-area-inset-bottom, 0px));
+	padding-bottom: calc(var(--space-12) + var(--space-5) + var(--space-5) + env(safe-area-inset-bottom, 0px));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -478,9 +478,9 @@ button .discovery-here {
 
 /* A phone: all but the foot room are read, not pressed, so they sit a little closer, and "Start at the beginning"
  * stays on a 390x844 screen with a seven-room map (phone dogfood, 2026-12-17). */
-@media (max-width: 639.98px) {
+@media (max-width: 39.99rem) {
 	.discovery-preview .discovery-trail {
-		margin-top: 1.25rem;
+		margin-top: var(--space-5);
 	}
 
 	.discovery-preview .discovery-room {

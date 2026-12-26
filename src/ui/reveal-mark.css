@@ -1,12 +1,12 @@
 /* Help is marked by its ochre label alone: no bar down the side (DESIGN.md). */
 .reveal-copy > .reveal-mark {
 	display: block;
-	margin: 0 0 0.25rem;
+	margin: 0 0 var(--space-1);
 	color: var(--tutor-help);
 	font-family: var(--font-sans);
-	font-size: calc(0.78rem * var(--type-scale, 1));
+	font-size: var(--text-label);
 	font-weight: 550;
-	line-height: 1.4;
+	line-height: var(--leading-normal);
 }
 
 .reveal-copy > .reveal-mark + * {

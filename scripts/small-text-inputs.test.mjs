@@ -102,6 +102,35 @@ test('at Small text, the Home composer and the topic field stay 16px or more', {
 	assertNoZoom(await typedFields(page), 'topic preview');
 });
 
+/** Every element on screen that holds words of its own and computes under 12px. A screen reader's words are not on screen. */
+function tinyText(page) {
+	return page.evaluate(() => [...document.querySelectorAll('body *')]
+		.filter((element) => [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()))
+		.filter((element) => element.checkVisibility({ visibilityProperty: true }) && element.getBoundingClientRect().width > 1)
+		.map((element) => ({ text: element.textContent.trim().slice(0, 30), px: Number.parseFloat(getComputedStyle(element).fontSize) }))
+		.filter(({ px }) => px < 11.99));
+}
+
+// DESIGN.md: nothing is smaller than 12px. Failure case (PR 661 review): Small shrank the 12px labels to 10.32px,
+// among them the one that says the tutor gave a hint or the answer.
+test('labels stay 12px or more at every text size, and Medium and Big keep theirs', { timeout: 60_000 }, async (t) => {
+	const page = await openApp(t);
+	const label = page.locator('.discovery-field:visible').first();
+	for (const [size, px] of [['small', 12], ['medium', 12], ['big', 14.64]]) {
+		await page.evaluate((next) => { document.documentElement.dataset.typeSize = next; }, size);
+		assert.equal(await label.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize).toFixed(2)), px.toFixed(2), `${size}: a card's label`);
+		// The help label (reveal-mark.css) in a reply's place, without a scripted conversation.
+		const help = await page.evaluate(() => {
+			const copy = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'reveal-copy', innerHTML: '<span class="reveal-mark">Hint</span>' }));
+			const { fontSize } = getComputedStyle(copy.firstChild);
+			copy.remove();
+			return Number.parseFloat(fontSize).toFixed(2);
+		});
+		assert.equal(help, px.toFixed(2), `${size}: the help label`);
+		assert.deepEqual(await tinyText(page), [], `${size}: words under 12px on Home`);
+	}
+});
+
 test('every page lets the layout reach the phone edges, so the notch insets apply', async () => {
 	for (const name of ['index', 'login', '404', 'gauntlet']) {
 		const html = await readFile(new URL(`../src/ui/${name}.html`, import.meta.url), 'utf8');

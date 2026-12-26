@@ -8,7 +8,7 @@
 	width: min(60rem, 100%);
 	margin: 0 auto;
 	/* Yohaku: the desk keeps the first-visit heading's air under the header rule. */
-	padding: 1.75rem 0 0;
+	padding: var(--space-6) 0 0;
 	text-align: start;
 	animation: home-desk-in 200ms var(--ease-out) both;
 }
@@ -29,8 +29,8 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
 	align-items: start;
-	gap: 1.5rem 2rem;
-	margin-top: 1.75rem;
+	gap: var(--space-6) var(--space-8);
+	margin-top: var(--space-8);
 }
 
 .home-desk-top:not(:has(.home-desk-waiting)) {
@@ -42,12 +42,12 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 5.5rem;
 	grid-template-areas: 'text cover' 'action action';
-	gap: 1rem 1.25rem;
-	padding: 1.25rem 1.375rem 1.25rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	gap: var(--space-4) var(--space-5);
+	padding: var(--space-5) var(--space-6) var(--space-5);
+	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-sm);
 	background: var(--paper);
-	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 14px 28px -14px color-mix(in srgb, black 22%, transparent);
+	box-shadow: var(--shadow-sheet);
 }
 
 .home-desk-card-text {
@@ -57,37 +57,37 @@
 
 .home-desk-eyebrow {
 	margin: 0;
-	padding-bottom: 0.625rem;
-	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+	padding-bottom: var(--space-3);
+	border-bottom: var(--line-mark) solid var(--edge-strong);
 	color: var(--muted);
-	font-size: calc(0.6875rem * var(--type-scale, 1));
+	font-size: var(--text-label);
 	font-weight: 500;
-	line-height: 1.4;
-	letter-spacing: 0.09em;
+	line-height: var(--leading-normal);
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	overflow-wrap: anywhere;
 }
 
 .home-desk-room {
-	margin: 0.875rem 0 0;
-	font: 400 calc(1.75rem * var(--type-scale, 1)) / 1.15 var(--font-serif);
-	letter-spacing: -0.015em;
+	margin: var(--space-4) 0 0;
+	font: 400 calc(var(--serif-lg) * var(--type-scale, 1)) / var(--leading-tight) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
 	overflow-wrap: anywhere;
 	text-wrap: balance;
 }
 
 .home-desk-question {
-	margin: 0.75rem 0 0;
+	margin: var(--space-3) 0 0;
 	color: var(--ink);
-	font: 400 calc(1.125rem * var(--type-scale, 1)) / 1.45 var(--font-serif);
+	font: 400 calc(var(--serif-xs) * var(--type-scale, 1)) / var(--leading-normal) var(--font-serif);
 	text-wrap: pretty;
 }
 
 /* When the room's own check opens: a plain line under the question, so practice before it is not taken for it. */
 .home-desk-check {
-	margin: 0.5rem 0 0;
+	margin: var(--space-2) 0 0;
 	color: var(--muted);
-	font-size: calc(0.875rem * var(--type-scale, 1));
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 	text-wrap: balance;
 }
 
@@ -107,37 +107,37 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.5rem 1rem;
+	gap: var(--space-2) var(--space-4);
 }
 
 .home-desk-hint {
 	margin: 0;
 	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 }
 
 .home-desk-label {
 	margin: 0;
 	color: var(--muted);
-	font-size: calc(0.875rem * var(--type-scale, 1));
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 	font-weight: 500;
-	line-height: 1.4;
+	line-height: var(--leading-normal);
 }
 
 .home-desk-waiting ul,
 .home-desk-maps ul {
-	margin: 0.625rem 0 0;
+	margin: var(--space-2) 0 0;
 	padding: 0;
 	list-style: none;
 }
 
 /* A row's box nests outside the column so its title starts on the label line, not 4px in. */
 .home-desk-waiting ul {
-	margin-inline: -0.25rem;
+	margin-inline: calc(-1 * var(--space-1));
 }
 
 .home-desk-waiting li + li {
-	border-top: 1px solid var(--rule);
+	border-top: var(--line-hair) solid var(--rule);
 }
 
 .home-desk-row {
@@ -145,7 +145,7 @@
 	flex-direction: column;
 	gap: 0.125rem;
 	width: 100%;
-	padding: 0.75rem 0.25rem;
+	padding: var(--space-3) var(--space-1);
 	border: 0;
 	border-radius: var(--radius-sm);
 	color: var(--ink);
@@ -159,7 +159,7 @@
 
 /* A press shows a held wash, as a native list cell does (discovery.css); it fades over 150ms on release. */
 .home-desk-row:active:enabled {
-	background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+	background-color: var(--ink-wash);
 	transition-duration: 0ms;
 }
 
@@ -172,43 +172,43 @@
 }
 
 .home-desk-error {
-	margin: 0.5rem 0 0;
+	margin: var(--space-2) 0 0;
 	color: var(--error);
-	font-size: calc(0.875rem * var(--type-scale, 1));
-	line-height: 1.5;
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
+	line-height: var(--leading-normal);
 }
 
 .home-desk-row-title {
-	font: 400 calc(1.0625rem * var(--type-scale, 1)) / 1.3 var(--font-serif);
+	font: 400 calc(var(--serif-xs) * var(--type-scale, 1)) / var(--leading-snug) var(--font-serif);
 	overflow-wrap: anywhere;
 }
 
 .home-desk-row-map,
 .home-desk-map-progress {
 	color: var(--quiet);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 	overflow-wrap: anywhere;
 }
 
 .home-desk-maps {
-	margin-top: 2.25rem;
+	margin-top: var(--space-10);
 }
 
 .home-desk-maps ul {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 1rem;
+	gap: var(--space-4);
 }
 
 .home-desk-map {
 	display: grid;
 	grid-template-columns: 3.5rem minmax(0, 1fr);
 	align-items: center;
-	gap: 0.875rem;
+	gap: var(--space-4);
 	width: 100%;
 	height: 100%;
-	padding: 0.75rem;
-	border: 1px solid var(--rule);
+	padding: var(--space-3);
+	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-card);
 	color: var(--ink);
 	background: var(--paper);
@@ -227,19 +227,19 @@
 
 .home-desk-map-title {
 	font-weight: 500;
-	line-height: 1.3;
+	line-height: var(--leading-snug);
 	overflow-wrap: anywhere;
 }
 
 .home-desk-map-due {
 	color: var(--accent);
-	font-size: calc(0.8125rem * var(--type-scale, 1));
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 	font-weight: 500;
 }
 
 .home-desk-maps > .discovery-quiet,
 .home-desk-waiting > .discovery-quiet {
-	margin-top: 0.5rem;
+	margin-top: var(--space-2);
 }
 
 .home-desk-map:active {
@@ -248,7 +248,7 @@
 
 @media (hover: hover) and (pointer: fine) {
 	.home-desk-map:hover {
-		border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+		border-color: var(--edge-firm);
 	}
 
 	.home-desk-row:hover:enabled .home-desk-row-title {
@@ -260,38 +260,38 @@
 
 .home-desk-row:focus-visible,
 .home-desk-map:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 2px;
 }
 
 /* The library under the desk: a section heading, not the page's question. */
 .discovery-library[data-desk] .discovery-new {
-	margin: 3.5rem 0 0;
+	margin: var(--space-16) 0 0;
 	color: var(--muted);
-	font: 500 calc(0.875rem * var(--type-scale, 1)) / 1.4 var(--font-sans);
+	font: 500 calc(var(--text-sm) * var(--type-scale, 1)) / var(--leading-normal) var(--font-sans);
 	text-align: start;
 	outline: none;
 }
 
 .discovery-library[data-desk] .discovery-cards {
-	margin-top: 1.5rem;
+	margin-top: var(--space-6);
 }
 
 /* One frame line (gridlines pass, Dec 13): on a phone the desk sits on the page's 16px margin, as the header
  * and the library do. From 640px up, the desk, "Start something new" and the library
  * row start on the header's edge (72rem, 2rem in), so the brand, the card and the first library card share it. */
-@media (min-width: 640px) {
+@media (min-width: 40rem) {
 	.home-desk,
 	.discovery-library[data-desk] .discovery-new,
 	.discovery-library[data-desk] .discovery-cards {
 		box-sizing: border-box;
-		width: min(72rem, 100%);
+		width: min(var(--page), 100%);
 		margin-inline: auto;
-		padding-inline: 2rem;
+		padding-inline: var(--space-8);
 	}
 
 	.home-desk {
-		padding-top: 3.5rem;
+		padding-top: var(--space-12);
 	}
 
 	.discovery-library[data-desk] .discovery-cards {
@@ -299,31 +299,31 @@
 	}
 }
 
-@media (max-width: 1119.98px) {
+@media (max-width: 69.99rem) {
 	.home-desk-top {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.home-desk-maps ul {
 		grid-template-columns: minmax(0, 1fr);
-		gap: 0.625rem;
+		gap: var(--space-2);
 	}
 }
 
 /* A phone: maps as rows with the cover on the left. The ink key keeps its own width: stretched across the card it
  * read as a fat bar beside its droplet (Jon, 2026-12-14). */
-@media (max-width: 639.98px) {
+@media (max-width: 39.99rem) {
 	.discovery .home-desk-title {
-		font-size: calc(1.625rem * var(--type-scale, 1));
+		font-size: calc(var(--serif-md) * var(--type-scale, 1));
 	}
 
 	.home-desk-card {
 		grid-template-columns: minmax(0, 1fr) 3.75rem;
-		padding: 1.125rem 1.125rem 1rem;
+		padding: var(--space-4) var(--space-4) var(--space-4);
 	}
 
 	.home-desk-room {
-		font-size: calc(1.5rem * var(--type-scale, 1));
+		font-size: calc(var(--serif-md) * var(--type-scale, 1));
 	}
 
 	.home-desk-map {
@@ -336,8 +336,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0 1rem;
-		margin-top: 2.75rem;
+		gap: 0 var(--space-4);
+		margin-top: var(--space-12);
 	}
 
 	.discovery-library[data-desk] .discovery-new {

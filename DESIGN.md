@@ -52,8 +52,9 @@ it feel? What might break their concentration?
 connect a note to a phrase or find a saved thought. Show a proposed departure
 from the reference side by side with v1 before adopting it.
 
-**Implement carefully.** Follow the [design system](DESIGN-SYSTEM.md) for
-current colours, type, layout, controls and motion. If a better experience
+**Implement carefully.** Use [the tokens](#the-tokens) below for every size,
+colour and gap, and follow the [design system](DESIGN-SYSTEM.md) for controls,
+writing and motion. If a better experience
 calls for a different convention, show why and propose the change explicitly.
 Keep accessibility, the learner’s work, [teaching rules](PEDAGOGY.md) and
 [honest evidence of learning](NORTH-STAR.md) intact. Existing checks still apply.
@@ -143,3 +144,120 @@ Check large text, keyboard navigation, both themes and reduced motion.
 - What could disappear? What small kindness would make this feel like Socratink?
 
 **Make difficult thinking feel inviting. Make understanding feel extraordinary.**
+
+## The tokens
+
+Every value lives in [`src/ui/tokens.css`](src/ui/tokens.css), and nothing else
+in `src/ui` sets one by hand. [A test](scripts/design-tokens.test.mjs) holds
+that, checks each text colour's contrast and compares the colour table below
+with the file. A value that belongs to a drawing, such as a ruled line's step,
+stays raw with an `off-scale:` comment that says why.
+
+What stays the same on every screen: ivory paper, serif headings with the
+stressed word in italic, one teal accent, plain pill keys and generous empty
+space. No mascots, emoji or gradients. Hard-edged ruled lines and a list fading
+at its scroll edge are drawn with CSS gradients and stay.
+
+### Space
+
+Steps of 8px. The 4px steps are for tight spots: inside a key, a label over
+its line, the text inset. Up to 3px may line ink up by eye.
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `--space-1` | 4px | tight: icon to word |
+| `--space-2` | 8px | a label and its field |
+| `--space-3` | 12px | tight: rows, chip padding |
+| `--space-4` | 16px | paragraphs, card padding on a phone |
+| `--space-5` | 20px | tight: the text inset inside a card |
+| `--space-6` | 24px | card padding, groups |
+| `--space-8` | 32px | parts of a page |
+| `--space-10` | 40px | above a heading |
+| `--space-12` | 48px | sections |
+| `--space-16` | 64px | open paper |
+
+Group with space first, then a hairline, then a card. When a page feels tight,
+take something away before you shrink a gap.
+
+### Type
+
+Newsreader for headings, questions and quotations. Inter for everything read
+or pressed. The learner's text size in Settings multiplies reading text.
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `--serif-2xl` | 36 to 52px, with the screen | the one title on an opening page |
+| `--serif-xl` | 32px, 36px from tablet | page headings on a wide screen, a sheet's title |
+| `--serif-lg` | 28px | page headings on a phone, the tutor's question on a wide screen |
+| `--serif-md` | 24px | the question on a phone, card titles |
+| `--serif-sm` | 20px | sheet and section titles |
+| `--serif-xs` | 18px | room names, quotations |
+| `--text-reading` | 16px, 17px from tablet | lessons, replies, the learner's words |
+| `--text-base` | 16px | fields and lists; smaller makes iPhone zoom |
+| `--text-control` | 15px | keys only |
+| `--text-sm` | 14px | support |
+| `--text-xs` | 12px | labels; nothing is smaller |
+| `--text-label` | 12px | labels that grow with the learner's text size; Small leaves them at 12px |
+
+Line height is `--leading-tight` (1.15) for titles, `--leading-snug` (1.3) for
+questions, `--leading-normal` (1.5) for short text and `--leading-reading`
+(1.6) for long reading. Small capitals take `--tracking-label`. A line of
+reading stays near 65 characters: that is what `--column` (580px) is for.
+
+### Colour
+
+Ratios are the lowest on any paper the colour can sit on. AA asks for 4.5.
+
+| Token | Light | Ratio | Dark | Ratio | Meaning |
+| --- | --- | --- | --- | --- | --- |
+| `--ink` | `#100f0f` | 16.7 | `#cecdc3` | 9.2 | reading |
+| `--muted` | `#575653` | 6.4 | `#aaa69e` | 6.0 | support |
+| `--quiet` | `#686762` | 4.9 | `#939088` | 4.6 | the quietest text allowed |
+| `--accent` | `#1f7a72` | 4.5 | `#3aa99f` | 5.1 | teal: due, and keyboard focus |
+| `--here` | `#395895` | 6.1 | `#afc4f1` | 8.4 | map pin: where you are |
+| `--cleared` | `#385b3d` | 6.7 | `#afcba2` | 8.3 | map pin: cleared |
+| `--goal` | `#853c46` | 6.7 | `#e4a5a8` | 7.1 | map pin: the goal |
+| `--tutor-help` | `#82571f` | 5.5 | `#dfb477` | 7.6 | ochre: help was given |
+| `--error` | `#b8443a` | 4.6 | `#e2736a` | 4.8 | an error |
+
+The papers are `--paper` (`#fffcf0`, `#100f0f` in dark), `--paper-2` for wells
+and chips, `--deck-face` for a card and `--sheet-face` for a sheet over the page.
+
+### Corners, lines and shadows
+
+`--radius-sm` (6px) for small parts, `--radius-card` (12px) for cards and
+sheets, `--radius-pill` for keys and chips.
+
+Lines are ink at four strengths: `--rule` (10%) divides, `--edge` (20%) edges a
+card, `--edge-firm` (35%) edges a key, and `--edge-strong` (55%, at least 3:1)
+edges a form field, a radio or a tick. The writing sheet keeps a hairline: it is
+paper with words asking for an answer, so its edge is not its only cue.
+
+Shadows are paper lying on paper, never glow: `--shadow-key` for a key,
+`--shadow-sheet` for a card at rest, `--shadow-lift` for one picked up,
+`--shadow-float` for a sheet over the page and `--shadow-foot` for one at the
+foot. In dark mode a lighter paper does the lifting.
+
+### Breakpoints
+
+Set by the room there is, not by the device. A phone held sideways gets the
+tablet layout.
+
+| | Width | Margin | Layout |
+| --- | --- | --- | --- |
+| Phone | under 40rem (640px) | 16px | one pane; the next action near the thumb |
+| Tablet | 40rem to 70rem | 32px | one pane, centred in its column |
+| Desktop | from 70rem (1120px) | 32px | the map beside the conversation |
+
+These follow Material 3's [canonical layouts](https://m3.material.io/foundations/layout/canonical-layouts/overview)
+and Apple's [layout guidance](https://developer.apple.com/design/human-interface-guidelines/layout):
+
+- **The library is a feed.** One card at a time on a phone, a row of them as the page widens.
+- **A conversation has a supporting pane.** The map is a strip above it on phone and tablet, and a rail
+  beside it on a desktop. The reading line never stretches to fill the screen.
+- **Your maps is a list and its detail.** The list opens a map over it, one pane at every width.
+- **The same things can be done at every width.** Only their place changes.
+- **What matters most comes first and starts on one edge.** Text, card and first key share it.
+- **The way forward shows without scrolling** at 390 by 844 and 1280 by 800.
+- **Targets are 44px** (`--tap`) under a finger. Keys are 40px under a mouse.
+- **Larger text grows the row.** It never clips.

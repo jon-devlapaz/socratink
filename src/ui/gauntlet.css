@@ -15,27 +15,27 @@ body.gauntlet-page {
 	min-height: 100dvh;
 	color: var(--ink);
 	background: var(--paper);
-	font: 16px/1.6 var(--font-sans);
+	font: var(--text-base) / var(--leading-reading) var(--font-sans);
 }
 
 .gauntlet {
 	display: flex;
 	min-height: 100dvh;
-	max-width: 36rem;
+	max-width: calc(var(--column) + 2 * var(--gutter));
 	flex-direction: column;
-	gap: 1.5rem;
+	gap: var(--space-6);
 	margin: 0 auto;
-	padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) 1.25rem calc(env(safe-area-inset-bottom, 0px) + 2.5rem);
+	padding: calc(env(safe-area-inset-top, 0px) + var(--space-5)) var(--gutter) calc(env(safe-area-inset-bottom, 0px) + var(--space-10));
 }
 
 .gauntlet-head {
 	display: flex;
 	flex-wrap: wrap;
-	min-height: 44px;
+	min-height: var(--tap);
 	align-items: center;
 	justify-content: space-between;
-	gap: 1rem;
-	font-size: 0.8125rem;
+	gap: var(--space-4);
+	font-size: var(--text-sm);
 }
 
 .gauntlet-quiet {
@@ -47,7 +47,7 @@ body.gauntlet-page {
 .gauntlet-head-end {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
+	gap: var(--space-3);
 }
 
 /* Voice is a pencil key (buttons.css). Its state reads as a word, so it needs no hint. */
@@ -60,7 +60,7 @@ body.gauntlet-page {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.5rem;
+	gap: var(--space-2);
 }
 
 .gauntlet-stone {
@@ -69,11 +69,11 @@ body.gauntlet-page {
 	flex: none;
 	/* free-shape: a hand-drawn stone, not a box. */
 	border-radius: 47% 53% 44% 56% / 56% 44% 56% 44%;
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
+	box-shadow: inset 0 0 0 1px var(--edge);
 }
 
 .gauntlet-stone.is-now {
-	background: color-mix(in srgb, var(--ink) 40%, transparent);
+	background: var(--edge-firm);
 	box-shadow: none;
 }
 
@@ -106,25 +106,25 @@ body.gauntlet-page {
 	flex-direction: column;
 	align-items: center;
 	justify-content: flex-start;
-	gap: 1.75rem;
-	padding-block: max(0.75rem, calc(50svh - 18rem)) 0.75rem;
+	gap: var(--space-8);
+	padding-block: max(var(--space-3), calc(50svh - 18rem)) var(--space-3); /* off-scale: sits the question near the middle of a tall screen. */
 	text-align: center;
 }
 
 /* The listener: the header's stone for the listener now, drawn larger in flat ink with no light on it. It speaks by
  * darkening and holds still. */
 .gauntlet-orb {
-	width: 2.75rem;
+	width: var(--tap);
 	aspect-ratio: 12 / 11;
 	flex: none;
 	/* free-shape: a hand-drawn stone, not a box. */
 	border-radius: 47% 53% 44% 56% / 56% 44% 56% 44%;
-	background: color-mix(in srgb, var(--ink) 40%, transparent);
+	background: var(--edge-firm);
 	transition: background-color 200ms var(--ease-out);
 }
 
 .gauntlet-orb.is-speaking {
-	background: color-mix(in srgb, var(--ink) 75%, transparent);
+	background: var(--muted);
 }
 
 /* A part that appears arrives as a discovery question does: a fast fade out of a slight blur (ease-out, 200ms). */
@@ -162,22 +162,22 @@ body.gauntlet-page {
 }
 
 .gauntlet-who {
-	margin: 0 0 0.5rem;
+	margin: 0 0 var(--space-2);
 	color: var(--muted);
-	font-size: 0.75rem;
-	letter-spacing: 0.06em;
+	font-size: var(--text-xs);
+	letter-spacing: var(--tracking-label);
 }
 
 .gauntlet-q {
 	margin: 0;
-	font: 400 clamp(1.25rem, 4.6vw, 1.5rem) / 1.4 var(--font-serif);
+	font: 400 var(--serif-md) / var(--leading-snug) var(--font-serif);
 	text-wrap: balance;
 }
 
 .gauntlet-small {
-	margin: 0.6rem 0 0;
+	margin: var(--space-2) 0 0;
 	color: var(--muted);
-	font-size: 0.8125rem;
+	font-size: var(--text-sm);
 }
 
 .gauntlet-panel,
@@ -185,7 +185,7 @@ body.gauntlet-page {
 	display: flex;
 	align-self: stretch;
 	flex-direction: column;
-	gap: 0.5rem;
+	gap: var(--space-2);
 	text-align: left;
 }
 
@@ -198,64 +198,64 @@ body.gauntlet-page {
 
 .gauntlet-verdict {
 	margin: 0;
-	font: 400 1.25rem / 1.3 var(--font-serif);
+	font: 400 var(--serif-sm) / var(--leading-snug) var(--font-serif);
 }
 
 .gauntlet-verdict.is-pass {
-	padding: 1rem 1.125rem;
+	padding: var(--space-4) var(--space-4);
 	border-radius: var(--radius-card);
-	background: color-mix(in srgb, var(--ink) 6%, transparent);
+	background: var(--ink-wash);
 }
 
 .gauntlet-teach {
-	padding-top: 0.75rem;
-	border-top: 2px solid color-mix(in srgb, var(--tutor-help) 55%, transparent);
+	padding-top: var(--space-3);
+	border-top: var(--line-focus) solid color-mix(in srgb, var(--tutor-help) 55%, transparent);
 }
 
 .gauntlet-teach p {
-	margin: 0.25rem 0 0;
+	margin: var(--space-1) 0 0;
 }
 
 .gauntlet-teach .gauntlet-teach-label {
 	margin: 0;
 	color: var(--tutor-help);
 	font-family: var(--font-sans);
-	font-size: 0.78rem;
+	font-size: var(--text-xs);
 	font-weight: 550;
-	line-height: 1.4;
+	line-height: var(--leading-normal);
 }
 
 .gauntlet-end-row {
 	display: flex;
 	align-items: center;
-	gap: 0.875rem;
+	gap: var(--space-4);
 	margin: 0;
-	padding: 0.75rem 0;
-	border-top: 1px solid var(--rule);
+	padding: var(--space-3) 0;
+	border-top: var(--line-hair) solid var(--rule);
 }
 
 .gauntlet-controls {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.75rem;
+	gap: var(--space-3);
 }
 
 .gauntlet-answer {
 	display: flex;
 	align-self: stretch;
 	flex-direction: column;
-	gap: 0.5rem;
+	gap: var(--space-2);
 }
 
 .gauntlet-answer textarea {
 	min-height: 3.5rem;
-	padding: 0.75rem 0.875rem;
-	border: 1px solid var(--rule);
+	padding: var(--space-3) var(--space-3);
+	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-card);
 	color: var(--ink);
 	background: var(--paper);
-	font: 16px/1.5 var(--font-sans);
+	font: var(--text-base) / var(--leading-normal) var(--font-sans);
 	resize: vertical;
 }
 
@@ -263,7 +263,7 @@ body.gauntlet-page {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
-	gap: 0.5rem;
+	gap: var(--space-2);
 }
 
 
@@ -271,7 +271,7 @@ body.gauntlet-page {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
-	gap: 0.625rem;
+	gap: var(--space-2);
 }
 
 
@@ -281,7 +281,7 @@ body.gauntlet-page {
 
 .gauntlet-answer textarea:focus-visible {
 	outline: none;
-	border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+	border-color: var(--edge-firm);
 }
 
 /* While it is checked, the answer stays in view, dimmed and locked, as a placement answer does (discovery.css). */

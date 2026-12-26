@@ -11,7 +11,7 @@
 	box-shadow: none;
 	margin: 0;
 	/* No bottom padding: the pinned room key sits on the screen's last pixels, and the page keeps the space instead. */
-	padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem 0;
+	padding: max(var(--space-5), env(safe-area-inset-top)) var(--space-5) 0;
 	border: 0;
 	background: var(--paper);
 	color: var(--ink);
@@ -27,12 +27,12 @@
 	display: flex;
 	flex-direction: column;
 	align-self: flex-start;
-	gap: 0.75rem;
-	width: min(100%, 580px);
+	gap: var(--space-3);
+	width: min(var(--column), 100%);
 	min-width: 0;
 	/* At least the screen's height, so the room's key rests on the screen's foot however short the card's face. */
 	min-height: 100%;
-	padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+	padding-bottom: max(var(--space-5), env(safe-area-inset-bottom));
 }
 
 .skill-map-page > .skill-map-bar {
@@ -45,13 +45,13 @@
 }
 
 /* On a wide screen the key follows the card, not the screen's foot, which can sit a hand's width below it. */
-@media (min-width: 48rem) {
+@media (min-width: 40rem) {
 	.skill-map-page {
 		min-height: 0;
 	}
 
 	.skill-map-page > .skill-map-bar {
-		margin-top: 0.5rem;
+		margin-top: var(--space-2);
 	}
 }
 
@@ -68,13 +68,13 @@
 /* A text action on the column's left edge: the way to every map, quiet until it is wanted. */
 .skill-map-all {
 	align-self: flex-start;
-	min-height: 44px;
+	min-height: var(--tap);
 	padding: 0;
 	border: 0;
 	background: transparent;
 	color: var(--muted);
 	font: inherit;
-	font-size: 0.875rem;
+	font-size: var(--text-sm);
 	text-decoration-line: underline;
 	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
 	text-decoration-thickness: 1px;
@@ -85,7 +85,7 @@
 }
 
 .skill-map-all:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 2px;
 	border-radius: var(--radius-sm);
 	color: var(--ink);
@@ -108,30 +108,30 @@
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	padding: 1rem 1rem 0.875rem;
-	border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+	padding: var(--space-4) var(--space-4) var(--space-3);
+	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-sm);
 	background: var(--map-face);
-	box-shadow: 0 1px 1px color-mix(in srgb, black 5%, transparent), 0 14px 28px -14px color-mix(in srgb, black 22%, transparent);
+	box-shadow: var(--shadow-sheet);
 }
 
 .skill-map-band {
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: 1rem;
+	gap: var(--space-4);
 	margin: 0;
-	padding-bottom: 0.625rem;
-	border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent);
+	padding-bottom: var(--space-3);
+	border-bottom: var(--line-mark) solid var(--edge-strong);
 }
 
 .skill-map-field {
 	min-width: 0;
 	color: var(--muted);
-	font-size: 0.6875rem;
+	font-size: var(--text-xs);
 	font-weight: 500;
-	line-height: 1.4;
-	letter-spacing: 0.09em;
+	line-height: var(--leading-normal);
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 }
 
@@ -139,16 +139,16 @@
  * finger, the band's own height to the eye, and in the same place on both faces. */
 .skill-map-size {
 	flex: none;
-	min-width: 44px;
-	min-height: 44px;
-	margin: -15px -0.375rem -15px auto;
-	padding: 0 0.375rem;
+	min-width: var(--tap);
+	min-height: var(--tap);
+	margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-1)) calc(-1 * var(--space-4)) auto;
+	padding: 0 var(--space-2);
 	border: 0;
 	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--muted);
 	font: inherit;
-	font-size: 0.8125rem;
+	font-size: var(--text-sm);
 	text-decoration-line: underline;
 	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
 	text-decoration-thickness: 1px;
@@ -164,7 +164,7 @@
 }
 
 .skill-map-size:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	color: var(--ink);
 	text-decoration-color: currentColor;
 }
@@ -179,22 +179,22 @@
 /* One rule under each line of type, as on the Home card, a size down: the drawing is this card's subject. */
 .skill-map-question {
 	--rule-step: 1.625rem;
-	margin: 0.625rem 0 0;
+	margin: var(--space-2) 0 0;
 	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
-		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
-	font: 400 1.125rem / var(--rule-step) var(--font-serif);
+		var(--ink-wash) calc(var(--rule-step) - 1px), var(--ink-wash) var(--rule-step));
+	font: 400 var(--serif-xs) / var(--rule-step) var(--font-serif);
 	letter-spacing: -0.005em;
 	text-wrap: balance;
 }
 
 .skill-map-card > .skill-map-note {
-	font-size: 0.85rem;
+	font-size: var(--text-sm);
 }
 
 /* The drawing reaches 8px into the card's margin, so names in a crowded row keep their letters; they stay clear of
  * the card's edge by the 3px of paper each name keeps. */
 .skill-map-card > .skill-map-graph {
-	margin-inline: -0.5rem;
+	margin-inline: calc(-1 * var(--space-2));
 }
 
 /* The map (map cards build, 2026-12-14): rows from the goal down, each as tall as its tallest name, with a strip
@@ -203,7 +203,7 @@
 .skill-map-graph {
 	position: relative;
 	flex: none;
-	margin-block: 1.25rem 0.75rem;
+	margin-block: var(--space-5) var(--space-3);
 	container-type: inline-size;
 }
 
@@ -244,7 +244,7 @@
 	position: relative;
 	display: grid;
 	grid-template-columns: 100%;
-	row-gap: 12px;
+	row-gap: var(--space-3);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -261,36 +261,36 @@
 /* Three or more rooms in a row: each centred in its share of the width, its name under its stone. */
 .skill-map-room[data-place='below'] {
 	margin-inline-start: calc(var(--x) * 1cqw);
-	max-width: calc(100cqw / var(--n) - var(--gutter));
+	max-width: calc(100cqw / var(--n) - var(--door-gap));
 	translate: -50% 0;
 }
 
 /* One room in a row sits in the middle with its name to the right; two sit at 40% and 60% with their names facing
  * out. The stone's centre lands on its point: the key's 8px edge and half the stone, 14px, come before it. */
 .skill-map-room[data-place='right'] {
-	margin-inline-start: calc(var(--x) * 1cqw - 22px);
-	max-width: calc((100 - var(--x)) * 1cqw + 22px);
+	margin-inline-start: calc(var(--x) * 1cqw - var(--tap) / 2);
+	max-width: calc((100 - var(--x)) * 1cqw + var(--tap) / 2);
 }
 
 .skill-map-room[data-place='left'] {
 	justify-self: end;
-	margin-inline-end: calc((100 - var(--x)) * 1cqw - 22px);
-	max-width: calc(var(--x) * 1cqw + 22px);
+	margin-inline-end: calc((100 - var(--x)) * 1cqw - var(--tap) / 2);
+	max-width: calc(var(--x) * 1cqw + var(--tap) / 2);
 }
 
 /* An unexplored room has no key: its stone sits where a key's stone would. */
 .skill-map-room > .skill-map-node {
-	margin: 8px;
+	margin: var(--space-2);
 }
 
 .skill-map-node-button {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 6px;
-	min-width: 44px;
+	gap: var(--space-1);
+	min-width: var(--tap);
 	max-width: 100%;
-	padding: 8px 4px 4px;
+	padding: var(--space-2) var(--space-1) var(--space-1);
 	border: 0;
 	border-radius: var(--radius-card);
 	background: transparent;
@@ -310,14 +310,14 @@
 
 /* Four or more rooms in a row share a phone's width in narrow columns: names a size down, so fewer words break. */
 .skill-map-room[data-dense] .skill-map-label {
-	font-size: 0.85rem;
+	font-size: var(--text-sm);
 }
 
 .skill-map-room:is([data-place='left'], [data-place='right']) .skill-map-node-button {
 	flex-direction: row;
 	align-items: flex-start;
-	gap: 8px;
-	padding: 8px;
+	gap: var(--space-2);
+	padding: var(--space-2);
 }
 
 .skill-map-room[data-place='left'] .skill-map-node-button {
@@ -325,7 +325,7 @@
 }
 
 .skill-map-node-button:focus-visible {
-	outline: 3px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 2px;
 }
 
@@ -336,7 +336,7 @@
 	width: 28px;
 	height: 28px;
 	border-radius: 50%;
-	border: 1.5px dashed color-mix(in srgb, var(--ink) 50%, transparent);
+	border: var(--line-mark) dashed var(--edge-strong);
 	background: var(--map-face, var(--paper));
 	transition: transform 160ms var(--press);
 }
@@ -353,7 +353,7 @@
  * padding and border, so the pick moves nothing. */
 .skill-map-node-button[aria-pressed='true'] .skill-map-name {
 	padding-bottom: 1px;
-	border-bottom: 2px solid var(--ink);
+	border-bottom: var(--line-focus) solid var(--ink);
 	margin-bottom: -3px;
 }
 
@@ -386,16 +386,16 @@
 }
 
 [data-room='open'] .skill-map-node {
-	border: 2px solid var(--ink);
+	border: var(--line-focus) solid var(--ink);
 }
 
 [data-room='fogged'] .skill-map-node {
-	border: 1.5px dotted color-mix(in srgb, var(--ink) 35%, transparent);
+	border: var(--line-mark) dotted var(--edge-firm);
 }
 
 /* A room the learner answered in: solid ring and ink name, so progress shows before anything clears. */
 [data-room='later'][data-checked] .skill-map-node {
-	border: 1.5px solid var(--ink);
+	border: var(--line-mark) solid var(--ink);
 }
 
 [data-room='later'][data-checked] .skill-map-label {
@@ -406,7 +406,7 @@
  * room keeps its moss stone and check; due keeps its teal ring and help its ochre dot. */
 [data-room='open'][data-here] .skill-map-node,
 [data-room='later'][data-here] .skill-map-node {
-	border: 2px solid var(--here);
+	border: var(--line-focus) solid var(--here);
 }
 
 [data-room='open'][data-here] .skill-map-node::after,
@@ -445,13 +445,13 @@
 	align-items: center;
 	min-width: 0;
 	max-width: 100%;
-	font-size: 0.9rem;
-	line-height: 1.25;
+	font-size: var(--text-sm);
+	line-height: var(--leading-snug);
 	text-align: center;
 	text-wrap: balance;
 	overflow-wrap: anywhere;
 	/* A door into a room runs behind that room's own name, never through it. */
-	padding: 0 0.3rem;
+	padding: 0 var(--space-1);
 	border-radius: var(--radius-sm);
 	background: var(--map-face);
 }
@@ -459,7 +459,7 @@
 /* A name beside its stone: its first line level with the stone's middle, reading away from it. */
 .skill-map-room:is([data-place='left'], [data-place='right']) .skill-map-label {
 	align-items: flex-start;
-	margin-top: 5px;
+	margin-top: var(--space-1);
 	padding: 0;
 	text-align: start;
 }
@@ -507,7 +507,7 @@
 .skill-map-here {
 	margin-top: 3px;
 	color: var(--muted);
-	font-size: 0.8rem;
+	font-size: var(--text-xs);
 	font-weight: 400;
 	white-space: nowrap;
 }
@@ -539,7 +539,7 @@
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	padding-top: 0.875rem;
+	padding-top: var(--space-3);
 }
 
 .skill-map-details p,
@@ -548,34 +548,34 @@
 }
 
 .skill-map-details h3 {
-	font: 400 1.625rem / 1.15 var(--font-serif);
-	letter-spacing: -0.015em;
+	font: 400 var(--serif-md) / var(--leading-tight) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
 	overflow-wrap: anywhere;
 	text-wrap: balance;
 }
 
 .skill-map-details p.skill-map-can {
 	--rule-step: 1.75rem;
-	margin-top: 0.5rem;
+	margin-top: var(--space-2);
 	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
-		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
-	font: 400 1.0625rem / var(--rule-step) var(--font-serif);
-	color: color-mix(in srgb, var(--ink) 88%, transparent);
+		var(--ink-wash) calc(var(--rule-step) - 1px), var(--ink-wash) var(--rule-step));
+	font: 400 var(--serif-xs) / var(--rule-step) var(--font-serif);
+	color: var(--ink);
 }
 
 .skill-map-clear {
 	display: grid;
-	gap: 0.5rem;
-	margin-top: 1.125rem;
+	gap: var(--space-2);
+	margin-top: var(--space-4);
 }
 
 .skill-map-lines {
 	display: grid;
-	gap: 0.375rem;
-	margin-top: 1rem;
+	gap: var(--space-1);
+	margin-top: var(--space-4);
 	color: var(--muted);
-	font-size: 0.875rem;
-	line-height: 1.45;
+	font-size: var(--text-sm);
+	line-height: var(--leading-normal);
 }
 
 .skill-map-lines:empty {
@@ -583,7 +583,7 @@
 }
 
 .skill-map-lines .skill-map-help {
-	margin-inline-end: 0.5rem;
+	margin-inline-end: var(--space-2);
 	vertical-align: 0.05em;
 }
 
@@ -592,24 +592,24 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.5rem 1rem;
-	margin-top: 1rem;
+	gap: var(--space-2) var(--space-4);
+	margin-top: var(--space-4);
 }
 
 /* The door's result, stamped on the room's back in ink at a slight angle: a mark on the card, not a key. */
 /* A door missed today, said quietly with when it opens again (map page dogfood, 2026-12-17). */
 .skill-map-door-line {
 	color: var(--muted);
-	font-size: 0.875rem;
+	font-size: var(--text-sm);
 }
 
 /* The steps' heading, in the band's small type. */
 .skill-map-clear-label {
 	margin: 0;
 	color: var(--muted);
-	font-size: 0.6875rem;
+	font-size: var(--text-xs);
 	font-weight: 600;
-	letter-spacing: 0.08em;
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 }
 
@@ -619,14 +619,14 @@
 }
 
 .skill-map-stamp {
-	padding: 0.25rem 0.625rem;
-	border: 1.5px solid color-mix(in srgb, var(--ink) 70%, transparent);
+	padding: var(--space-1) var(--space-3);
+	border: var(--line-mark) solid currentcolor;
 	border-radius: var(--radius-sm);
-	color: color-mix(in srgb, var(--ink) 82%, transparent);
-	font-size: 0.6875rem;
+	color: var(--muted);
+	font-size: var(--text-xs);
 	font-weight: 600;
-	line-height: 1.4;
-	letter-spacing: 0.12em;
+	line-height: var(--leading-normal);
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 	rotate: -2deg;
 }
@@ -635,10 +635,10 @@
 .skill-map-kicker {
 	min-width: 0;
 	color: var(--muted);
-	font-size: 0.6875rem;
+	font-size: var(--text-xs);
 	font-weight: 500;
-	line-height: 1.4;
-	letter-spacing: 0.09em;
+	line-height: var(--leading-normal);
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 }
 
@@ -672,23 +672,23 @@
 	display: flex;
 	flex-direction: column;
 	align-items: stretch;
-	gap: 0.25rem;
+	gap: var(--space-1);
 	width: 100%;
 }
 
 .skill-map-actions > .maps-primary {
 	min-height: 48px;
 	height: auto;
-	padding: 0.625rem 1rem;
+	padding: var(--space-3) var(--space-4);
 	white-space: normal;
-	line-height: 1.25;
+	line-height: var(--leading-snug);
 	text-align: center;
 	justify-content: center;
 }
 
 .skill-map-actions > .maps-manage {
 	align-self: center;
-	min-height: 44px;
+	min-height: var(--tap);
 }
 
 /* A cleared room's page says Cleared in moss; the goal's page gives its title in oxblood. Keys stay ink. */
@@ -712,9 +712,9 @@
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: 0.5rem;
-	padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
-	border-top: 1px solid var(--rule);
+	gap: var(--space-2);
+	padding-block: var(--space-3) max(var(--space-3), env(safe-area-inset-bottom));
+	border-top: var(--line-hair) solid var(--rule);
 	background: var(--paper);
 }
 
@@ -734,8 +734,8 @@
 .skill-map-bar > p {
 	max-width: 100%;
 	margin: 0;
-	font-size: 0.85rem;
-	line-height: 1.4;
+	font-size: var(--text-sm);
+	line-height: var(--leading-normal);
 }
 
 /* The room line stays one line, so the key keeps its height: a long name ends in an ellipsis, its state never. */
@@ -764,7 +764,7 @@
 .skill-map-steps {
 	flex-basis: 100%;
 	display: grid;
-	gap: 0.3rem;
+	gap: var(--space-1);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -772,7 +772,7 @@
 .skill-map-steps li {
 	display: flex;
 	align-items: center;
-	gap: 0.5rem;
+	gap: var(--space-2);
 	color: var(--muted);
 }
 .skill-map-steps li[data-done] {
@@ -784,7 +784,7 @@
 	width: 11px;
 	height: 11px;
 	box-sizing: border-box;
-	border: 2px solid var(--quiet);
+	border: var(--line-focus) solid var(--quiet);
 }
 .skill-map-steps li[data-done] .skill-map-step-mark {
 	border-color: var(--ink);
@@ -802,22 +802,22 @@
 .skill-map-said {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-	gap: 1rem;
-	margin-top: 1.125rem;
+	gap: var(--space-4);
+	margin-top: var(--space-4);
 }
 
 .skill-map-said figure {
 	display: flex;
 	flex-direction: column;
-	gap: 0.25rem;
+	gap: var(--space-1);
 	margin: 0;
 }
 
 .skill-map-said figcaption {
 	color: var(--muted);
-	font-size: 0.6875rem;
+	font-size: var(--text-xs);
 	font-weight: 600;
-	letter-spacing: 0.08em;
+	letter-spacing: var(--tracking-label);
 	text-transform: uppercase;
 }
 
@@ -825,8 +825,8 @@
 	--rule-step: 1.625rem;
 	margin: 0;
 	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
-		color-mix(in srgb, var(--ink) 9%, transparent) calc(var(--rule-step) - 1px), color-mix(in srgb, var(--ink) 9%, transparent) var(--rule-step));
-	font-size: 0.9375rem;
+		var(--ink-wash) calc(var(--rule-step) - 1px), var(--ink-wash) var(--rule-step));
+	font-size: var(--text-base);
 	line-height: var(--rule-step);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -834,8 +834,8 @@
 
 
 #skill-map-words-due {
-	margin-top: 1rem;
-	font-size: 0.875rem;
+	margin-top: var(--space-4);
+	font-size: var(--text-sm);
 }
 
 
@@ -889,10 +889,10 @@
 	flex: none;
 	display: grid;
 	place-items: center;
-	width: 44px;
-	height: 44px;
+	width: var(--tap);
+	height: var(--tap);
 	margin-inline-start: auto;
-	margin-inline-end: -0.5rem;
+	margin-inline-end: calc(-1 * var(--space-2));
 	padding: 0;
 	border: 0;
 	border-radius: 50%;
@@ -919,7 +919,7 @@
 }
 
 .skill-map-more:focus-visible {
-	outline: 2px solid var(--accent);
+	outline: var(--line-focus) solid var(--accent);
 	color: var(--ink);
 }
 
@@ -938,9 +938,9 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.25rem 1.25rem;
-	padding-bottom: 0.5rem;
-	border-bottom: 1px solid var(--rule);
+	gap: var(--space-1) var(--space-5);
+	padding-bottom: var(--space-2);
+	border-bottom: var(--line-hair) solid var(--rule);
 	animation: skill-map-tools-in 160ms var(--ease-out) both;
 }
 
@@ -948,7 +948,7 @@
 .skill-map-tool-row .maps-manage {
 	padding-inline: 0;
 	border-inline-width: 0;
-	font-size: 0.875rem;
+	font-size: var(--text-sm);
 	/* One weight and one underline with the links beside them (Your words, Your maps): the quiet pencil. */
 	font-weight: inherit;
 	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
