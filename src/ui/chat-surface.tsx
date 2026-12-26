@@ -161,9 +161,6 @@ export function mountChatSurface(options: Readonly<{
 		return [...question.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[type="text"], textarea')]
 			.some((field) => field.value.trim() !== '');
 	}
-	/** Home keeps unsent words with a conversation the learner can come back to: one with turns (History), or an unanswered
-	 * room, which Continue opens again (openRoomConversation). An unanswered check or drafted practice has no way back. */
-	const homeKeepsWork = () => turns.length > 0 || (typeof opening === 'object' && opening.move !== 'due');
 	const unsentWork = mountUnsentWork(options.userId, () => Boolean(input.value.trim()) || hasCardWork());
 	const liveTools: DisplayedToolCall[] = [];
 	const quietToolIds = new Set<string>();
@@ -735,9 +732,8 @@ export function mountChatSurface(options: Readonly<{
 		dispose: unsentWork.dispose,
 		startOverDescription(unsentOnly = false) {
 			const affected: string[] = [];
-			const fate = unsentOnly && homeKeepsWork() ? ' stays with this conversation while this tab is open.' : ' in this tab will be deleted.';
-			if (input.value.trim()) affected.push(`Your unsent text${fate}`);
-			if (hasCardWork()) affected.push(`Your question-card work${fate}`);
+			if (input.value.trim()) affected.push('Your unsent text in this tab will be deleted.');
+			if (hasCardWork()) affected.push('Your question-card work in this tab will be deleted.');
 			const elsewhere = unsentWork.elsewhere();
 			if (elsewhere === 'present') affected.push(unsentOnly ? 'Text you did not send in your other Socratink tabs will be deleted.' : 'Unsent work in your other open tabs will be deleted.');
 			// A flag this old may be a tab the phone closed, so Home says it as an "if" (phone dogfood, 2026-12-17).
@@ -746,17 +742,14 @@ export function mountChatSurface(options: Readonly<{
 			if (turns.length && !unsentOnly) affected.push('This conversation will close in your open tabs.');
 			return affected.length ? affected.join(' ') : undefined;
 		},
-		/** Going Home deletes unsent work that is known to be there: red letters are for that, not for a "could". */
+		/** Leaving deletes unsent work that is known to be there: red letters are for that, not for a "could". */
 		leaveDeletesWork() {
-			return (!homeKeepsWork() && (Boolean(input.value.trim()) || hasCardWork())) || unsentWork.elsewhere() === 'present';
+			return Boolean(input.value.trim()) || hasCardWork() || unsentWork.elsewhere() === 'present';
 		},
-		/** Leaves for a new, empty conversation. The logo (`home`) keeps unsent words where they can be found again. */
-		startOver(home = false) {
-			const keeps = home && homeKeepsWork();
+		startOver() {
 			return startNewChatConversation(options.userId, () => {
 				unsentWork.clearStale();
 				dictation.cancel();
-				if (keeps) return;
 				cardDraft.clear();
 				draft.clear();
 			});

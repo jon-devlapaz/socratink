@@ -288,8 +288,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	};
 	const restoreFocus = () => menuTrigger.current?.focus();
 	/** New topic and the logo both leave this conversation for a new, empty one: Home. The conversation stays in
-	 * History. New topic asks first whenever something would close; the logo asks only when there is unsent work
-	 * (Jon 2026-12-13), and says whether it stays with the conversation or goes. On a blank Home there is nothing to leave. */
+	 * History. New topic asks first whenever something would close; the logo asks only when unsent work would be
+	 * lost (Jon 2026-12-13). On a blank Home there is nothing to leave. */
 	const leaveConversation = (from: 'home' | 'new-topic') => {
 		if (!session) return;
 		setLeaveFrom(from);
@@ -299,7 +299,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		// on a blank Home there is nothing to start over.
 		if (!description) {
 			const leaves = session.showsRoom() || (from === 'home' && session.hasConversation());
-			if (leaves && !session.startOver(from === 'home')) {
+			if (leaves && !session.startOver()) {
 				setStartOverDescription('');
 				setNavigationError(true);
 				openDialog('start-over');
@@ -474,7 +474,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 								Keep this conversation
 							</Button>
 							<Button variant="secondary" id="start-over-confirm" data-plain={leavePlain || undefined} onClick={() => {
-								if (!session?.startOver(leaveFrom === 'home')) setNavigationError(true);
+								if (!session?.startOver()) setNavigationError(true);
 							}}>
 								{leaveFrom === 'home' ? 'Go to Home' : 'Start new topic'}
 							</Button>

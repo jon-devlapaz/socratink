@@ -69,8 +69,7 @@ test('with unsent text the logo asks first, and Keep keeps the draft', async (t)
 // Phone dogfood 2026-12-17: a tab the phone had closed left its unsent-work flag, so the logo asked with an empty
 // writing field. The words were "Unsent work in other open tabs could be deleted", and Go to Home was red, as a
 // delete is. Failure cases: the dialog does not say what is safe; Go to Home is red when nothing here is deleted;
-// Go to Home is red for the learner's own draft, which stays with its conversation (2026-12-25), and not for a sure loss in
-// another tab.
+// Go to Home is not red when the learner's own draft will be deleted.
 test('a flag from a closed tab: the logo says what is safe in plain words, and Go to Home is red only for a sure loss', async (t) => {
 	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
@@ -90,16 +89,8 @@ test('a flag from a closed tab: the logo says what is safe in plain words, and G
 	await page.locator('#home-trigger').click();
 	await dialog.waitFor();
 	[keep, go] = await colours();
-	assert.equal(go, keep, 'the draft stays with its conversation, so Go to Home is a plain key');
-	assert.match(await dialog.locator('[data-slot="dialog-description"]').innerText(), /^Your unsent text stays with this conversation while this tab is open\. .*Everything you sent is saved\. You can open it again from History\.$/);
-	await dialog.getByRole('button', { name: 'Keep this conversation', exact: true }).click();
-	await dialog.waitFor({ state: 'detached' });
-	const other = await ui.open();
-	await other.locator('#message').fill('Another tab, not sent.');
-	await page.locator('#home-trigger').click();
-	await dialog.waitFor();
-	[keep, go] = await colours();
-	assert.notEqual(go, keep, 'the other tab\'s words will be deleted, so Go to Home keeps its red letters');
+	assert.notEqual(go, keep, 'the draft will be deleted, so Go to Home keeps its red letters');
+	assert.match(await dialog.locator('[data-slot="dialog-description"]').innerText(), /^Your unsent text in this tab will be deleted\. .*Everything you sent is saved\. You can open it again from History\.$/);
 });
 
 test("on a card's map the logo goes back to Home and keeps the composer draft", async (t) => {
