@@ -436,6 +436,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				registered={session?.user.kind === 'registered'}
 				tutorModels={session?.user.tutorModels}
 				sound={session?.sound}
+				onForget={session?.user.kind === 'guest' ? session.forgetGuest : undefined}
 				onClose={closeDialog}
 				onCloseFocus={() => settingsTrigger.current?.focus()}
 			/>

@@ -168,6 +168,33 @@
 	min-height: var(--tap);
 }
 
+/* The one key here with a sentence on it, so it wraps at a large text size. */
+#forget-guest {
+	max-width: 100%;
+	height: auto;
+	min-height: var(--key-h);
+	white-space: normal;
+	text-align: start;
+}
+
+/* A guest's "Clear my work": the question takes the row's whole width, words over keys. */
+.settings-forget {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	gap: var(--space-3);
+	padding-block: var(--space-2);
+}
+
+.settings-forget p {
+	margin: 0;
+	color: var(--muted);
+}
+
+.settings-forget .settings-forget-failed {
+	color: var(--error);
+}
+
 /* Text size, after the designs.here Segmented control: a paper well and a
  * card thumb (3px corners, like the keys in buttons.css) that slides to the pick. Taps stay at 44px. */
 .segmented {

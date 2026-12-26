@@ -15,12 +15,14 @@ type SettingsProps = {
 	/** Tutor "a" and "b" model ids when the server offers both; the pick shows only after ?models=1. */
 	tutorModels?: readonly [string, string];
 	sound?: ReturnType<typeof mountSoundCues>;
+	/** Clears a guest's work from this browser. Only a guest has it. */
+	onForget?: () => Promise<void>;
 	onClose: () => void;
 	onCloseFocus: () => void;
 };
 
 /** Every setting in one place: a sheet from the bottom on a phone, a card in the middle on a wide screen. */
-export function SettingsDialog({ open, registered, tutorModels, sound, onClose, onCloseFocus }: SettingsProps) {
+export function SettingsDialog({ open, registered, tutorModels, sound, onForget, onClose, onCloseFocus }: SettingsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent
@@ -43,7 +45,7 @@ export function SettingsDialog({ open, registered, tutorModels, sound, onClose, 
 					</Button>
 				</div>
 				<DialogDescription className="sr-only">Appearance, text size, sound and your account.</DialogDescription>
-				<SettingsRows registered={registered} tutorModels={tutorModels} sound={sound} />
+				<SettingsRows registered={registered} tutorModels={tutorModels} sound={sound} onForget={onForget} />
 			</DialogContent>
 		</Dialog>
 	);
@@ -106,7 +108,7 @@ function DrawerGrab({ onClose }: { onClose: () => void }) {
 	);
 }
 
-function SettingsRows({ registered, tutorModels, sound }: Pick<SettingsProps, 'registered' | 'tutorModels' | 'sound'>) {
+function SettingsRows({ registered, tutorModels, sound, onForget }: Pick<SettingsProps, 'registered' | 'tutorModels' | 'sound' | 'onForget'>) {
 	const [soundOn, setSoundOn] = useState(sound?.enabled ?? false);
 	return (
 		<div className="settings-groups">
@@ -154,7 +156,39 @@ function SettingsRows({ registered, tutorModels, sound }: Pick<SettingsProps, 'r
 					</a>
 				</Button>
 			</li>
+			{onForget && <li><ForgetGuest onForget={onForget} /></li>}
 		</ul>
+		</div>
+	);
+}
+
+/** A guest's work stays in this browser for weeks (guestSessionMaxAge), so on a shared computer they need a way to take it
+ * with them. It asks once, in place. */
+function ForgetGuest({ onForget }: { onForget: () => Promise<void> }) {
+	/** `kept`: the learner looked and kept it, so the key they pressed has focus again. */
+	const [step, setStep] = useState<'closed' | 'asking' | 'clearing' | 'failed' | 'kept'>('closed');
+	if (step === 'closed' || step === 'kept') return (
+		<Button id="forget-guest" type="button" variant="ghost" className="maps-manage" autoFocus={step === 'kept'} onClick={() => setStep('asking')}>
+			Clear my work from this browser
+		</Button>
+	);
+	const clearing = step === 'clearing';
+	return (
+		<div className="settings-forget" role="group" aria-labelledby="forget-guest-warning">
+			<p id="forget-guest-warning">You can’t get it back. Sign in first to keep it.</p>
+			{step === 'failed' && <p className="settings-forget-failed" role="alert">That did not clear. Check your connection and try again.</p>}
+			<div className="start-over-actions">
+				<Button type="button" variant="secondary" autoFocus aria-describedby="forget-guest-warning" onClick={() => { if (!clearing) setStep('kept'); }}>
+					Keep my work
+				</Button>
+				<Button id="forget-guest-confirm" type="button" variant="secondary" aria-busy={clearing} onClick={() => {
+					if (clearing) return;
+					setStep('clearing');
+					onForget().catch(() => setStep('failed'));
+				}}>
+					Clear my work
+				</Button>
+			</div>
 		</div>
 	);
 }

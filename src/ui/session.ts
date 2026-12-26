@@ -62,6 +62,22 @@ async function createSession(): Promise<SessionUser> {
 	return session;
 }
 
+/** Ends this guest's session in this browser and starts a new guest's, whose id it returns. The server keeps the work, and
+ * the guest turns used stay used. Undefined when the browser no longer holds this guest, as after a sign-in in another tab:
+ * then nothing ends. Throws when the session could not end. */
+export async function replaceGuestSession(userId: string): Promise<string | undefined> {
+	const held = await readSession();
+	if (held === undefined) throw new Error('The session could not be read.');
+	if (held && (held.kind !== 'guest' || held.userId !== userId)) return undefined;
+	const ended = await fetch(`${appConfig.sessionPath}/logout`, { cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
+	// The route answers with a redirect to the sign-in page, which a script need not follow.
+	if (ended.type !== 'opaqueredirect') throw new Error('The session did not end.');
+	const next = await createSession();
+	// Another tab's read, answered in between, can put the old cookie back.
+	if (next.userId === userId) throw new Error('The session did not end.');
+	return next.userId;
+}
+
 export type AuthProviders = {
 	google: boolean;
 	github: boolean;

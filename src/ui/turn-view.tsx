@@ -16,7 +16,7 @@ import { ToolList } from './tool-card.tsx';
 import type { DisplayedToolCall } from './tool-state.ts';
 
 /** The room the learner is in, and when its own check from memory opens: a room's ending says it under the map key
- * (onboarding, 2026-12-18). `guest` adds a quiet way to keep the map, which lives only in this browser session.
+ * (onboarding, 2026-12-18). `guest` adds a quiet way to keep the map, which lives only in this browser.
  * `own`: the conversation has no room mark, and this is the one room of the map it drew (endingCheck). `earned`: what this
  * chat's pass earned, said above the time. */
 export const RoomCheck = createContext<{ title: string; at: string; guest: boolean; lastTried?: string; own?: true; earned?: string } | undefined>(undefined);
@@ -159,7 +159,7 @@ export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps
 	const graded = practice || triedWhenLanded === undefined || (roomCheck?.lastTried ?? '') !== triedWhenLanded;
 	const checkAt = roomCheck && (roomCheck.title === room || (room === undefined && roomCheck.own)) && graded && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
 	const guestLine = checkAt?.guest && <p className="turn-room-guest">
-		<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> You may lose it when this browser session ends.</p>;
+		<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> Until then it is only in this browser, and clearing cookies loses it.</p>;
 	return <>
 		{!after && !practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}

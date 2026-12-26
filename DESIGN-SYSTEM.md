@@ -34,7 +34,7 @@ ink. Oxblood (`#853c46`; `#e4a5a8`) rings the goal and letters its name, with th
 word “Goal” under it. None of the three marks an answer.
 Never mark a row, box or quote with a bar down one side; `pnpm check:shape`
 holds this. Use red for an
-error, and red letters on the card that ends a conversation.
+error, and red letters on the card that ends a conversation or clears a guest's work.
 Round every corner from one scale: `--radius-sm` (6px) for small parts,
 `--radius-card` (12px) for cards and sheets, and `--radius-pill` for keys and
 chips. Circles stay round. `pnpm check:shape` holds both rules.
