@@ -13,6 +13,7 @@ import { admitSignedSession } from './chat-access.ts';
 import type { Engine } from './durable/contract.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
+import { isCardHome } from './one-card-route.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
@@ -28,7 +29,7 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		if (session instanceof Response) return session;
 		const aliases = await options.authDb.findAliases(session.userId);
 		c.header('Cache-Control', 'no-store');
-		return c.json({ maps: await store.listMaps([session.userId, ...aliases]) });
+		return c.json({ maps: (await store.listMaps([session.userId, ...aliases])).filter((map) => !isCardHome(map.id)) });
 	});
 	/** `PATCH /api/maps/:id`: rename (`title`, '' for the map's own title) or archive (`archived`) one of the
 	 * learner's maps. Archiving hides a map from the main list and deletes nothing. */
@@ -138,7 +139,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		}
 		const home = await store.mapHome(from, mapOwners(owner, from));
 		// The map a link leads to must be this learner's too: a link to a map someone else owns now grants nothing (Astra, PR 630).
-		const map = conversationBelongsToUser(home, owner, await aliasesOf(owner)) ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
+		const map = !isCardHome(home) && conversationBelongsToUser(home, owner, await aliasesOf(owner)) ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
 		if (!map?.rooms.some((room) => room.id === roomId)) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
