@@ -713,7 +713,7 @@ function Begin({ heading, library, onOpen, onAll }: { heading: RefObject<HTMLHea
 			<h1 id="discovery-title" ref={heading} tabIndex={-1}>
 				What would you like to <span className="begin-ink">understand?<svg viewBox="0 0 145 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 7Q51 1 143 5" /></svg></span>
 			</h1>
-			<p className="begin-line">Say it however it comes out.</p>
+			<p className="begin-line">Say it however it comes out. Socratink asks, you answer, and it teaches what you miss.</p>
 			{slot && createPortal(
 				<section className="begin-shelf" aria-labelledby="begin-shelf-title">
 					<div className="begin-shelf-head">
