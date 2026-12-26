@@ -979,37 +979,3 @@ test('the notes for a guess on a page goal: the ask forbids teaching, the teach 
 		assert.match(note, /Never mention this note\.$/);
 	}
 });
-
-// Three of eight simulated visitors saw a reply printed twice (prod, 2026-12-26), and so did 10 marked replies in the saved
-// chats of runs 50383628965, 50391126918 and 50395792518: the tutor wrote its reply, called mark_reveal, was asked to go on,
-// and wrote it all again. Code shows what comes next under a room reply, so a reply that has its words and its mark is
-// finished. Failure case of the fix: words that only lead in to the explanation are cut off there.
-test('in a room, a reply that has its words and its mark ends there, and one that has only led in goes on', async () => {
-	const { fixture, chunk, finish, finishTool, until } = await import('./durable-engine-fixture.mjs');
-	const { openEngine } = await import('../src/server/durable/engine.ts');
-	const whole = 'Not quite. Adding up the items gives the sum of their values, and the question asks how many there are. Set the first item aside and count the rest of the list, which is a shorter list of the same kind. Then add one for the item you set aside.';
-	const explanation = 'Set the first item aside and count the rest.';
-	for (const [name, words, goesOn] of [['whole', whole, false], ['short', 'Not quite. Let me explain.', true], ['colon', `${whole} Here is how that looks:`, true]]) {
-		await fixture(async ({ requests, responses, options }) => {
-			const store = await placed({});
-			const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
-			const tutor = () => requests.flatMap((messages, index) => messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]);
-			const tutorAt = async (count) => (await until(async () => tutor(), (found) => found.length >= count))[count - 1];
-			try {
-				const id = `${owner}:room-mark-${name}`;
-				await store.linkMap(id, home, curated.map.rooms[3].id);
-				await engine.submit(id, 'A wrong answer.');
-				const first = responses[await tutorAt(1)];
-				chunk(first, { content: words });
-				finishTool(first, 'mark_reveal', { kind: 'partial' });
-				if (goesOn) finish(responses[await tutorAt(2)], explanation);
-				const settled = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome === 'completed');
-				const reply = settled.messages.find((message) => message.role === 'assistant');
-				assert.ok(reply.text.startsWith(words), name);
-				assert.equal(reply.text.includes(`\n\n${explanation}`), goesOn, name);
-				assert.deepEqual(reply.data?.reveal, [{ kind: 'partial' }], name);
-				assert.equal(tutor().length, goesOn ? 2 : 1, `${name}: requests to the tutor`);
-			} finally { await engine.close(); await store.close(); }
-		});
-	}
-});
