@@ -24,6 +24,7 @@ type RoomView = {
 	here: boolean;
 	/** On the learner's trail: a room they answered a question in. */
 	visited: boolean;
+	/** The learner had help here, and has not answered on their own since. */
 	helped: boolean;
 	/** Every help in the room was its assigned reading, so the map says "After the reading". */
 	helpWasReading?: boolean;
@@ -154,8 +155,12 @@ export function mapView(map: SkillMap, checks: readonly Check[], here?: string):
 		const fogged = room.fogged && !visited.has(room.id) && room.id !== hereId;
 		// "Suggested later" is only for rooms with no answers yet: a room the learner already answered in is open to them (#392).
 		const state = room.cleared ? 'cleared' : room.open || visited.has(room.id) ? 'open' : fogged ? 'fogged' : 'later';
+		// "You had help here" stands until the learner answers on their own, and only help given after that brings it back.
+		const lastOwn = standing.findLastIndex((check) => check.roomId === room.id && markOf(check, helped(check)) === 'own');
+		const helpStands = room.helped && (lastOwn < 0 || standing.slice(lastOwn + 1)
+			.some((check) => check.helpRoomId === room.id || (check.roomId === room.id && helped(check))));
 		const shared = { id: room.id, goal: room.goal, state, here: hereId === room.id,
-			visited: visited.has(room.id), helped: room.helped, ...(room.helpWasReading ? { helpWasReading: true } : {}) } as const;
+			visited: visited.has(room.id), helped: helpStands, ...(room.helpWasReading ? { helpWasReading: true } : {}) } as const;
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
 		const answers = standing.filter((check) => check.roomId === room.id);
@@ -195,6 +200,9 @@ function markWord(mark: Mark, helpWasReading?: boolean): string {
 
 export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Written from memory, no hint',
 	laterDay: 'Right again on a later day', defend: 'Defended it', teach: 'Taught it back' };
+
+/** A step's words. A page room's first answer is written from memory and never counts, so its step says when it can be met. */
+export const stepWords = (step: ClearStep, fromPage?: true): string => fromPage && step === 'recall' ? 'From memory at a later check, no hint' : clearStepWords[step];
 
 /** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.
  * A restore after a miss can take fewer answers, so more than one reads "up to". */
