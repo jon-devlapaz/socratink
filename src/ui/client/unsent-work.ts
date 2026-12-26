@@ -1,7 +1,23 @@
 import { randomId } from './random-id.ts';
 
+const flagPrefix = (userId: string) => `socratink-unsent-work:${userId}:`;
+/** A flag older than this may be a crashed or a frozen tab. */
+const flagFreshMs = 120_000;
+
+/** Whether another open tab holds unsent work now, read before this page has a flag of its own. */
+export function workInAnotherTab(userId: string): boolean {
+	try {
+		return Object.keys(localStorage).filter((key) => key.startsWith(flagPrefix(userId))).some((key) => {
+			const flag = JSON.parse(localStorage.getItem(key) ?? 'null') as { hasWork?: unknown; updatedAt?: unknown } | null;
+			return flag?.hasWork === true && typeof flag.updatedAt === 'number' && Date.now() - flag.updatedAt <= flagFreshMs;
+		});
+	} catch {
+		return true;
+	}
+}
+
 export function mountUnsentWork(userId: string, hasWork: () => boolean) {
-	const prefix = `socratink-unsent-work:${userId}:`;
+	const prefix = flagPrefix(userId);
 	const key = prefix + randomId();
 	let available = true;
 	let disposed = false;
@@ -52,7 +68,7 @@ export function mountUnsentWork(userId: string, hasWork: () => boolean) {
 				localStorage.removeItem(other);
 				continue;
 			}
-			if (Date.now() - flag.updatedAt > 120_000) {
+			if (Date.now() - flag.updatedAt > flagFreshMs) {
 				if (removeExpired || !flag.hasWork) localStorage.removeItem(other);
 				else if (result === 'empty') result = 'unknown';
 				continue;

@@ -70,6 +70,15 @@ test('with nothing due the chat comes back, as before', async (t) => {
 	await isChat(page);
 });
 
+test('a map list that does not answer holds the chat back two seconds, no more', async (t) => {
+	const { page } = await onYesterday(t);
+	await page.route('**/api/maps*', () => {});
+	const began = Date.now();
+	await page.reload();
+	await isChat(page);
+	assert.ok(Date.now() - began < 5_000);
+});
+
 test('words not sent keep the chat', async (t) => {
 	const { page, due } = await onYesterday(t);
 	const words = 'Half an answer';

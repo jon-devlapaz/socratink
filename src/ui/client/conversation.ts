@@ -151,9 +151,28 @@ function saveConversationSelection(conversationId: string): boolean {
 	return readBrowserStorage(appConfig.chatConversationStorageKey).value === conversationId;
 }
 
+const chosenLoadKey = 'socratink-chosen-load';
+
+/** The next load of this tab opens a conversation the learner chose, here or in another tab. */
+function markChosenLoad() {
+	try { sessionStorage.setItem(chosenLoadKey, '1'); } catch {}
+}
+
+/** Whether this load opens a conversation the learner chose, read once. With no session storage it cannot tell, so it says yes. */
+export function takeChosenLoad(): boolean {
+	try {
+		const chosen = sessionStorage.getItem(chosenLoadKey) !== null;
+		sessionStorage.removeItem(chosenLoadKey);
+		return chosen;
+	} catch {
+		return true;
+	}
+}
+
 export function switchChatConversation(conversationId: string, onReady: () => void) {
 	if (!saveConversationSelection(conversationId)) return false;
 	writeBrowserStorage(appConfig.chatConversationResetKey, conversationId);
+	markChosenLoad();
 	onReady();
 	unwindBackSteps(() => location.reload());
 	return true;
@@ -166,6 +185,7 @@ export function watchChatConversationReset(onReset: () => void, onFailure: () =>
 			onFailure();
 			return;
 		}
+		markChosenLoad();
 		onReset();
 	};
 	window.addEventListener('storage', listener);
