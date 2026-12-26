@@ -478,7 +478,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						<DialogTitle>{leaveFrom === 'home' ? 'Go to Home?' : 'Start a new topic?'}</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
-							{leaveFrom === 'home' ? 'Everything you sent is saved. You can open it again from History.' : 'Saved conversations are in History.'}
+							{leaveFrom === 'new-topic' ? 'Saved conversations are in History.'
+								: session?.hasReply() && 'Everything you sent is saved. You can open it again from History.'}
 						</DialogDescription>
 						{navigationError && <p role="alert">{conversationSwitchGuidance}</p>}
 						<div className="start-over-actions">
