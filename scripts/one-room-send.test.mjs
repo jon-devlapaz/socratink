@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { describe, it, mock } from 'node:test';
 import { Hono } from 'hono';
 import { maxGoalLineLength } from '../src/config/chat-wire.ts';
+import { curatedFor } from '../src/learning/curated-maps.ts';
 import { helpedFor } from '../src/learning/help.ts';
 import { explainQuestion, learnerVisibleText, roomDoneLine } from '../src/learning/learner-text.ts';
 import { markRevealRetryBodies } from '../src/learning/mark-reveal.ts';
@@ -489,22 +490,47 @@ describe('a visit opened from Home before the explain answer and left open until
 		await run({ ...tools, opening });
 	});
 
-	for (const [name, text] of [['an answer', explained], ['a request for a hint', 'can I have a hint?']]) {
-		it(`${name} sent by a screen that showed no question is not taken`, () => leftOpen(async ({ engine, send, checks, prompts }) => {
-			await assert.rejects(send(text, { chat }), OpeningChangedError);
-			assert.deepEqual((await engine.snapshot(chat)).submissions, []);
+	// Review of the branch, 2026-12-25: the answer written on day one was sent two days later under the same words, was stored as
+	// the later check and earned "on your own". The browser sends the question its screen shows.
+	for (const [name, text, kind] of [['an answer', explained, 'room-start'], ['a request for a hint', 'can I have a hint?', 'room-help']]) {
+		it(`${name} sent from that screen gets a reply and is never the later check`, () => leftOpen(async ({ engine, send, checks, prompts, opening }) => {
+			await send(text, { chat, shown: (await opening()).question });
+			const { submissions, messages } = await engine.snapshot(chat);
+			assert.deepEqual(submissions.map(({ step, outcome }) => [step.kind, outcome]), [[kind, 'completed']]);
+			assert.ok(messages.at(-1).text);
+			await send(explained, { chat });
 			assert.deepEqual(prompts, [], 'nothing is graded');
 			assert.equal((await checks()).length, 1, 'the later check is still to come');
 		}));
 	}
 
-	it('the page then shows the question, and the answer to it is the later check', () => leftOpen(async ({ engine, send, checks, opening }) => {
-		await assert.rejects(send(explained, { chat }), OpeningChangedError);
+	it('in a library room, a message sent by a screen that showed no question is not taken as the later check', () => sitting({}, async ({ engine, store, send, checks, prompts }) => {
+		const start = new Date(Date.now() - 2 * day);
+		await store.saveMap(id, curatedFor('recursion').map, start);
+		assert.deepEqual(await openVisit(store, chat, id, 'base-case', start), { linked: true, mode: 'study' });
+		await store.recordCheck(id, { roomId: 'base-case', kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free',
+			submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: start.toISOString() });
+		for (const text of [explained, 'can I have a hint?']) await assert.rejects(send(text, { chat }), OpeningChangedError);
+		assert.deepEqual((await engine.snapshot(chat)).submissions, []);
+		assert.deepEqual(prompts, []);
+		assert.equal((await checks()).length, 1);
+	}));
+
+	it('a visit stored with no mode is not the later check either', () => leftOpen(async ({ store, send, checks }) => {
+		const old = `${owner}:no-mode`;
+		await store.linkMap(old, id, 'page-1', new Date(Date.now() - 2 * day));
+		await send(explained, { chat: old, shown: question });
+		assert.equal((await checks()).length, 1);
+	}));
+
+	it('a reload shows the same screen, and the later check is a visit of its own', () => leftOpen(async ({ engine, store, send, checks, opening }) => {
 		const now = await opening();
-		assert.deepEqual([now.move, now.question], ['due', question]);
-		const answer = await send(explained, { chat, shown: now.question });
-		assert.deepEqual((await engine.snapshot(chat)).submissions.map(({ step }) => step.kind), ['due-check']);
-		assert.deepEqual((await checks()).slice(1).map((check) => [check.submissionId, check.later, check.result]), [[`${chat}/${answer}`, 0, 'correct']]);
+		assert.deepEqual([now.move, now.mode, now.question], ['ask', 'study', question]);
+		const later = `${owner}:later`;
+		assert.deepEqual(await openVisit(store, later, id, 'page-1'), { linked: true, mode: 'due' });
+		const answer = await send(explained, { chat: later, shown: question });
+		assert.deepEqual((await engine.snapshot(later)).submissions.map(({ step }) => step.kind), ['due-check']);
+		assert.deepEqual((await checks()).slice(1).map((check) => [check.submissionId, check.later, check.result]), [[`${later}/${answer}`, 0, 'correct']]);
 	}));
 });
 
