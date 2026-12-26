@@ -77,6 +77,10 @@ const lines = path.flatMap((idea) => idea.leansOn.map((from) => {
 
 let chosen: string | null = null;
 
+const showChosen = () => {
+	if (chosen) byId.get(chosen)!.words.scrollIntoView({ block: 'nearest' });
+};
+
 function choose(id: string | null) {
 	chosen = id;
 	for (const { idea, press, words } of drawn) {
@@ -84,7 +88,7 @@ function choose(id: string | null) {
 		words.hidden = idea.id !== id;
 	}
 	for (const { from, to, line } of lines) line.toggleAttribute('data-near', from === id || to === id);
-	if (id) byId.get(id)!.words.scrollIntoView({ block: 'nearest' });
+	showChosen();
 }
 
 /** The screen and text size the ideas were last placed for, so opening an explanation never moves them. */
@@ -109,6 +113,7 @@ function place() {
 	const size = sizeNow();
 	if (size === placedFor) return;
 	placedFor = size;
+	const was = graph.dataset.view;
 	const spots = graphSpots();
 	graph.dataset.view = spots ? 'graph' : 'path';
 	for (const [id, spot] of spots ?? []) {
@@ -117,6 +122,8 @@ function place() {
 		item.style.setProperty('--y', `${spot.y}px`);
 		item.dataset.side = spot.side;
 	}
+	// Only when the drawing itself changes: a phone's address bar resizes the screen in the middle of a scroll.
+	if (graph.dataset.view !== was) showChosen();
 }
 
 function drawLinks() {
@@ -172,7 +179,8 @@ async function start() {
 	await document.fonts.ready;
 	draw();
 	map.dataset.ready = '';
-	new ResizeObserver(resized).observe(map);
+	// A frame later: drawing can resize the map, which an observer must not do while it reports.
+	new ResizeObserver(() => requestAnimationFrame(resized)).observe(map);
 	window.addEventListener('resize', resized);
 }
 

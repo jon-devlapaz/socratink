@@ -150,6 +150,7 @@ body.graph-page {
 .graph-words {
 	margin: 0;
 	scroll-margin-bottom: var(--space-4);
+	overflow-wrap: anywhere;
 	font: italic 400 var(--serif-xs) / var(--leading-snug) var(--font-serif);
 	animation: graph-words 200ms var(--ease-out);
 }

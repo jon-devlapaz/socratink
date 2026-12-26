@@ -140,9 +140,11 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [844, 390], 
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		assert.ok(await page.locator('.graph-name').evaluateAll((names) => names.every((name) => name.getBoundingClientRect().right <= innerWidth)));
 		assert.deepEqual(await clashes(page), []);
-		const last = page.getByRole('button', { name: /^Cell division,/ });
-		await last.click();
-		assert.ok(await onScreen(page.locator('.graph-words:visible')));
+		for (const idea of ideas) {
+			await page.getByRole('button', { name: new RegExp(`^${idea.name},`) }).click();
+			assert.ok(await onScreen(page.locator('.graph-words:visible')), `${idea.name} is explained on the screen`);
+			assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${idea.name}'s words stay on the screen`);
+		}
 	});
 }
 
@@ -155,11 +157,13 @@ test('a screen reader hears what each idea leans on', async (t) => {
 
 test('a resized window changes between the path and the graph, and leaves no line behind', async (t) => {
 	const page = await open(t, 390, 844);
+	await page.getByRole('button', { name: /^Natural selection,/ }).click();
 	for (const [width, height, drawn] of [[1280, 800, 'graph'], [390, 844, 'path'], [1024, 768, 'graph'], [1024, 500, 'path']]) {
 		await page.setViewportSize({ width, height });
 		await page.waitForFunction((wanted) => document.querySelector('#graph').dataset.view === wanted, drawn);
 		await page.waitForTimeout(200);
 		assert.deepEqual(await looseLinks(page), []);
 		assert.deepEqual(await clashes(page), []);
+		assert.ok(await onScreen(page.locator('.graph-words:visible')), `the open explanation is still on the screen at ${width} by ${height}`);
 	}
 });
