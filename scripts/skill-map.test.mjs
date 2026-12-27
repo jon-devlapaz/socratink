@@ -341,6 +341,8 @@ describe('deriveMap: level evidence', () => {
 		const state = room(deriveMap(map(), [...reached, corrected], []), 'base-case');
 		assert.equal(state.level, 2, 'the turn-3 answer now reads as a miss at level 3');
 		assert.equal(state.openMisconception, 'Expects recursion to stop by itself');
+		const late = { ...reached[1], callId: 'call-late', result: 'wrong', at: new Date(Date.UTC(2026, 11, 20)).toISOString() };
+		assert.equal(room(deriveMap(map(), [...reached, late], []), 'base-case').level, 3, 'graded again days later, it still comes before the turn-3 answer');
 	});
 
 	it('level 5 needs level 4 plus a correct defend and a correct teach_back', () => {
@@ -421,6 +423,32 @@ describe('deriveMap: room states', () => {
 		// Audit of this change, 2026-12-27: the map went from 4 of 4 cleared back to 2 on one miss in the first room.
 		const missed = deriveMap(map(), [...early, ...rest, check('base-case', 20, { result: 'wrong' })], []);
 		assert.deepEqual(missed.rooms.filter((each) => !each.cleared).map((each) => each.id), ['base-case'], 'a later miss in one room un-clears only that room');
+	});
+
+	// Astra's audit of PR 719, 2026-12-27: the four faults below, each from a run of real answers.
+	it('an ordinary room answered early stays cleared when a room before it is missed later', () => {
+		const checks = [...independent('recursive-step', 1, { early: true }), ...independent('base-case', 4), ...independent('call-stack', 7),
+			check('base-case', 10, { result: 'wrong' })];
+		assert.deepEqual(deriveMap(map(), checks, []).rooms.filter((each) => each.cleared).map((each) => each.id), ['call-stack', 'recursive-step']);
+	});
+
+	it('a room that loses its own clear waits on the rooms before it again', () => {
+		const before = [...independent('recursive-step', 1, { early: true }), ...independent('base-case', 4), ...independent('call-stack', 7),
+			check('base-case', 10, { result: 'wrong' }), check('recursive-step', 11, { result: 'wrong', early: true }), check('recursive-step', 12, { early: true })];
+		const waiting = room(deriveMap(map(), before, []), 'recursive-step');
+		assert.deepEqual([waiting.level, waiting.open, waiting.cleared], [4, false, false], 'it keeps the level and not the clear');
+		assert.equal(room(deriveMap(map(), [...before, check('base-case', 13)], []), 'recursive-step').cleared, true, 'and clears once they do');
+	});
+
+	it('a clear is judged in the order the answers were given, not the order the chats were opened', () => {
+		// Each room in its own chat, as the store joins them: a chat opened earlier keeps the lower turns, whenever it is answered.
+		const chat = (id, index, days, fields = {}) => days.map((day) => check(id, index * 1000 + day, { at: new Date(Date.UTC(2026, 10, day)).toISOString(), ...fields }));
+		const all = [...chat('write-recursion', 0, [1, 2, 3, 4], { early: true }), ...chat('base-case', 1, [5, 6, 7, 8]),
+			...chat('call-stack', 2, [9, 10, 11, 12]), ...chat('recursive-step', 3, [13, 14, 15, 16])];
+		assert.equal(deriveMap(map(), all, []).clearedCount, 4);
+		const missed = deriveMap(map(), [...all, ...chat('base-case', 1, [17], { result: 'wrong' })], []);
+		assert.deepEqual(missed.rooms.filter((each) => !each.cleared).map((each) => each.id), ['base-case']);
+		assert.equal(missed.here, 'recursive-step', 'where the learner is stays with the chat opened last');
 	});
 
 	it('a room cleared while open stays cleared when a re-draw adds a door to it', () => {
@@ -543,6 +571,9 @@ describe('deriveMap: what is left to clear a room', () => {
 
 	it('the goal room names the same rules as any other room', () => {
 		assert.deepEqual(steps(toClear([], 'write-recursion')), ['own (not yet)', 'recall (not yet)', 'laterDay (not yet)']);
-		assert.equal(toClear([1, 2, 3, 4].map((turn) => check('write-recursion', turn, { early: true })), 'write-recursion').waitsOnDoors, true);
+		const early = (count) => toClear(Array.from({ length: count }, (_, at) => check('write-recursion', at + 1, { early: true })), 'write-recursion');
+		assert.equal(early(4).waitsOnDoors, true);
+		assert.deepEqual([early(3).answersLeft, early(3).waitsOnDoors], [1, true], 'one more answer does not clear it alone');
+		assert.equal(early(1).waitsOnDoors, true);
 	});
 });

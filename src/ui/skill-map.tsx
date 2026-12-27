@@ -508,7 +508,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 	// Until the goal room opens or the learner answers there, "Comes after" says what comes first.
 	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
 	// "Answers with help do not count" is the rule under every list; the help line says it where it matters.
-	const clearLine = toClear && toClearLine(toClear);
+	const clearLine = toClear && !after && toClearLine(toClear); // "Comes after" already says which rooms come first
 	// A page room's first answer never counts, whoever helped, so until one does the card says that rule. On day one its
 	// line says what comes next, as the rail does, and the rule moves to the list.
 	const firstStands = marks.includes('first') && !marks.includes('own') && !room.helped;

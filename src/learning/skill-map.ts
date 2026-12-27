@@ -213,8 +213,8 @@ export type ClearStep = 'own' | 'recall' | 'laterDay' | 'defend' | 'teach';
 /** What is left before a room clears, from the same rules that clear it, so the learner sees how far along
  * they are without a 0 to 5 score. `answersLeft`: with every step met, each right answer on their own raises
  * the room one step, so this many clear it. In a page room it comes with the first counted answer from memory: each later
- * check is a day after the last, so the later-day rule is met on the way. `waitsOnDoors`: the room has its answers and clears once the rooms
- * before it clear; every other room comes before the goal room. */
+ * check is a day after the last, so the later-day rule is met on the way. `waitsOnDoors`: the rooms before it must clear
+ * too, whatever answers it has; every other room comes before the goal room. */
 export type ToClear = { steps: { step: ClearStep; done: boolean }[]; answersLeft?: number; waitsOnDoors?: true };
 
 type RoomState = {
@@ -242,7 +242,8 @@ type Progress = {
 	levelBeforeMiss?: Level;
 	/** The failed review that set levelBeforeMiss: a restore past 3 needs a recall at least laterDayMs after it. */
 	missedAt?: Check;
-	/** Was cleared once, so a re-draw that adds a door, or a miss in another room, keeps it cleared. Its own miss still lowers its level. */
+	/** Was cleared once, so a re-draw that adds a door, or a miss in another room, keeps it cleared.
+	 * Its own miss ends that, and it waits on the rooms before it again. */
 	earnedClear?: boolean;
 	helped: boolean;
 	/** Help that was not an assigned reading: a reveal, a hint, a lesson or a grader judgment. */
@@ -275,9 +276,15 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		.filter((check) => progress.has(check.roomId));
 	const help = helpOnRooms(reveals, effective);
 	for (const check of effective) {
-		const room = progress.get(check.roomId)!;
 		if (!trail.some((visit) => visit.roomId === check.roomId)) trail.push({ roomId: check.roomId, early: check.early });
 		here = check.roomId;
+	}
+	// Credit follows the clock: a chat opened earlier keeps its lower turns, so by turn a miss there today would come before
+	// last week's answers in a newer chat. Which help reached an answer still goes by turn. A correction keeps its answer's place.
+	const given = new Map<string, number>();
+	for (const check of checks) if (!given.has(answerKey(check))) given.set(answerKey(check), Date.parse(check.at));
+	for (const check of [...effective].sort((a, b) => given.get(answerKey(a))! - given.get(answerKey(b))!)) {
+		const room = progress.get(check.roomId)!;
 		const helped = helpedFor('roomCredit', check);
 		if (helped) {
 			room.helped = true;
@@ -288,7 +295,8 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		const counts = unhelped && ownWords(check);
 		if (counts) room.lastChecked = check.at;
 		step(room, check, counts, unhelped);
-		if (!check.early && isCleared(room, map)) room.earnedClear = true;
+		if (!isCleared(room, map)) room.earnedClear = false;
+		else if (!check.early) room.earnedClear = true;
 		// A room answered early clears when the rooms before it do. From then on a miss elsewhere does not take that back.
 		for (const { id } of map.rooms) if (cleared(id)) progress.get(id)!.earnedClear = true;
 	}
@@ -384,11 +392,11 @@ function roomState(room: Room, progress: Progress, cleared: boolean, open: boole
 		...(progress.lastChecked ? { lastChecked: progress.lastChecked } : {}),
 		...(progress.misconception ? { openMisconception: progress.misconception } : {}),
 		confidentError: progress.confidentError,
-		...(cleared ? {} : { toClear: toClearOf(room, progress, map) }) };
+		...(cleared ? {} : { toClear: toClearOf(room, progress, map, open) }) };
 }
 
 /** The gates of `supportedByCorrect`, one step each, on the answers that count since the last miss. */
-function toClearOf({ id }: Room, room: Progress, map: SkillMap): ToClear {
+function toClearOf({ id }: Room, room: Progress, map: SkillMap, open: boolean): ToClear {
 	const has = (kind: Check['kind']) => room.counted.some((check) => check.kind === kind);
 	const steps: { step: ClearStep; done: boolean }[] = [
 		{ step: 'own', done: room.counted.length > 0 },
@@ -396,18 +404,21 @@ function toClearOf({ id }: Room, room: Progress, map: SkillMap): ToClear {
 		{ step: 'laterDay', done: room.counted.length >= 2 && spaced(room.counted) },
 		...(map.targetLevel === 5 ? [{ step: 'defend' as const, done: has('defend') }, { step: 'teach' as const, done: has('teach_back') }] : []),
 	];
+	const waits = open ? {} : { waitsOnDoors: true as const };
 	if (!steps.every((each) => each.done)) {
 		const counts = pageRoomOf(map, id) && steps[0]!.done && steps[1]!.done;
-		return counts ? { steps, answersLeft: Math.max(map.targetLevel - room.level, 2 - room.counted.length) } : { steps };
+		return { steps, ...(counts && { answersLeft: Math.max(map.targetLevel - room.level, 2 - room.counted.length) }), ...waits };
 	}
-	return room.level < map.targetLevel ? { steps, answersLeft: map.targetLevel - room.level } : { steps, waitsOnDoors: true };
+	return { steps, ...(room.level < map.targetLevel && { answersLeft: map.targetLevel - room.level }), ...waits };
 }
+
+const answerKey = (check: Pick<Check, 'submissionId' | 'roomId'>): string => JSON.stringify([check.submissionId, check.roomId]);
 
 /** The checks that stand: a later judgment of the same submission and room replaces the earlier one. */
 export function latestJudgments(checks: readonly Check[]): Check[] {
 	const latest = new Map<string, Check>();
 	for (const check of checks) {
-		const key = JSON.stringify([check.submissionId, check.roomId]);
+		const key = answerKey(check);
 		latest.delete(key);
 		latest.set(key, check);
 	}
