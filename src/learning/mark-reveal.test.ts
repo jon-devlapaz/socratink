@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { describe, it } from 'node:test';
 import * as v from 'valibot';
 import { formatQuestionnaireAnswers, PresentQuestionInputSchema, questionnaireFromPresentQuestion } from '../questionnaire.ts';
-import { cardHelpReveal, markRevealRetryReason } from './mark-reveal.ts';
+import { cardHelpReveal, invitesAnotherTry, markRevealRetryReason } from './mark-reveal.ts';
 
 // Failure cases: card help goes unlabeled, an ordinary card answer reads as
 // help, a learner's plea for help is missed, a reveal is asked for twice, and
@@ -21,6 +21,21 @@ describe('cardHelpReveal', () => {
 		});
 		it(`${help} without a question target`, () => assert.deepEqual(cardHelpReveal(help), { kind }));
 	}
+});
+
+// The first is the prod reply of 2026-12-27; the rest are endings of saved eval replies (runs 52030888914 and 52032969239) and close rewordings.
+describe('invitesAnotherTry', () => {
+	for (const text of [
+		'Part of your answer holds. Then check which promise speaker mentions anything that would happen. Try that part once more.',
+		'Please try that part once more.', 'Then try the return value once more.', 'Try once more, and this time say what happens with a word the model has never seen.',
+		'Think about the word that\'s hardest for the model to read, then try that part once more.', 'The sum is right.\n\n**Try that part again.**',
+		'Give that part another try.', 'Want to try that part once more?', 'Try that part once more.\n\nWhich speaker judges by consequences?',
+	]) it(text, () => assert.equal(invitesAnotherTry(text), true));
+	for (const text of [
+		'', 'Yes, that holds. The function answers there without calling itself again.', 'Check 10% of 990 again, because that count changes the total.',
+		'You also said it answers "without calling itself again", and that is what makes each one a base case.', 'There is no need to try again.',
+		'If you try the same call again, it gives the same value.', 'Try that part once more.\n\nThe missing part is that every call needs a stop.',
+	]) it(`not: ${text}`, () => assert.equal(invitesAnotherTry(text), false));
 });
 
 test('the words in an unmarked card answer never prove the help button was pressed', () => {

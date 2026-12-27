@@ -20,6 +20,14 @@ export function cardHelpReveal(help: QuestionnaireHelp, target?: string): Reveal
 const helpRequest = /\b(?:hints?|clue|just tell me|tell me the answer|give me the answer|what(?:['’]s| is) the answer|i (?:don['’]?t|do not) know|idk|no idea|i['’]?m stuck|i am stuck|explain (?:it|this|that)|show me how|which (?:one|choice|option|answer) (?:is|was) (?:right|correct)|what(?:['’]s| is| was) the (?:right|correct) (?:one|choice|option|answer))\b/i;
 export const revealCue = /\b(?:here['’]?s a hint|hint:|the (?:answer|key idea|trick) is|worked example|here['’]?s how (?:it|this) works)/i;
 
+const anotherTry = /(?:^|[.!?:;,)\n]\s*|\b(?:and|then|now|please|so|just|let['’]?s|(?:can|could) you|you (?:can|could)|(?:like|want) you to|want to)\s+)[*_"“]*try\b[^.?!\n]*\b(?:once more|one more time|again)\b|\b(?:have|take|give)\b[^.?!\n]*\b(?:another|one more) (?:try|go|shot)\b/i;
+
+/** True when a reply, as the learner reads it, ends by inviting them to try again: "Try that part once more." A question written after it does not hide it. */
+export function invitesAnotherTry(replyText: string): boolean {
+	const last = replyText.split(/\n[ \t]*\n/u).findLast((part) => part.trim() && (anotherTry.test(part) || !/\?\W*$/u.test(part)));
+	return last !== undefined && anotherTry.test(last);
+}
+
 export function markRevealRetryReason(input: {
 	readonly revealed: boolean;
 	readonly learnerText: string;

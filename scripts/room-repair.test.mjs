@@ -201,7 +201,7 @@ const inApp = (play) => fixture(async ({ requests, responses, options }) => {
 	const settled = (index) => until(() => engine.snapshot(id), (value) => value.submissions[index]?.outcome);
 	try {
 		await store.linkMap(id, home, roomId);
-		await play({ engine, id, tutorAt, settled, asked: (count) => JSON.stringify(requests[tutorTurns()[count - 1]]) });
+		await play({ engine, store, id, tutorAt, settled, asked: (count) => JSON.stringify(requests[tutorTurns()[count - 1]]) });
 	} finally { await engine.close(); await store.close(); }
 });
 const lastReply = (snapshot) => snapshot.messages.filter((message) => message.role === 'assistant').at(-1)?.text;
@@ -284,3 +284,30 @@ test('a reply is read for notes wherever the tutor holds an answer against a key
 	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open: { question: 'Explain reinforcement.', keyIdeas: ['It increases the learner\'s behavior.'] } }), true);
 	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'room-help', roomTitle: 'R', open }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
 });
+
+// Prod, 2026-12-27: the reply to a miss on the last question said "Try that part once more" and the tutor never marked it as a hint,
+// so the room ended under those words.
+test('in the app, a reply that asks for another try keeps the question open though the tutor marked nothing, on the last question too', () => inApp(async ({ engine, store, id, tutorAt, settled }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finish(await tutorAt(1), 'Yes, that holds.');
+	assert.ok(lastReply(await settled(0)).endsWith(second.question), 'a right answer still moves on');
+	await engine.submit(id, 'A right answer.');
+	finish(await tutorAt(2), 'Yes, that holds.');
+	await settled(1);
+	await engine.submit(id, 'The top folder, because the search starts there.');
+	finish(await tutorAt(3), 'The search does start there. Look at where it can stop. Try that part once more.');
+	const missed = await settled(2);
+	assert.equal(lastReply(missed), `The search does start there. Look at where it can stop. Try that part once more.\n\n${third.question}`);
+	assert.equal(roomOver(missed), undefined);
+	assert.deepEqual(missed.messages.at(-1).data.reveal, [{ kind: 'hint' }], 'the learner sees it labelled as a hint');
+	await engine.submit(id, 'An empty folder, or the file itself.');
+	finish(await tutorAt(4), 'Yes, that holds now. Try that part once more.');
+	const over = await settled(3);
+	assert.equal(over.submissions[3].step.repair, 'used');
+	assert.ok(lastReply(over).endsWith(roomDoneLine), 'there is no third try, whatever the reply says');
+	// REVIEW.md: credit marked "on your own" after tutor help is always a fault.
+	await judgeSubmission({ store, conversationId: id, snapshot: over, submissionId: over.submissions[3].id,
+		complete: async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }) });
+	const repaired = (await store.checks(id, [owner])).find((check) => check.submissionId === over.submissions[3].id);
+	assert.deepEqual([repaired.result, repaired.aided, repaired.item], ['correct', true, 2]);
+}));
