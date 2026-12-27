@@ -384,6 +384,28 @@ test('a grade that never comes is waited for only so long, and the confirmation 
 	assert.equal(check.seenHelp, true, 'with no grade for the answer before, its reply counts as help');
 });
 
+// Failure cases (Astra's audit of PR 718, 2026-12-27): the grader reads the answer before to tell the learner's own idea
+// from new help. After a worked example the idea in it was the tutor's, and a corrected grade was still read as right.
+test('the grader reads the answer before only when it stands as right and was given without help', async () => {
+	const nextPrompt = async (grade, correct) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const model = fakeModel(placed, JSON.stringify({ roomId: 'call-stack', kind: 'explain', unprompted: true, aided: false, result: 'correct', ...grade }));
+		await judge(store, model, snapshot(opener, diagnostic), '2');
+		const trace = ['f(1) calls f(0), and at zero it returns.', 'Correct. At zero it returns. What makes this recursion stop?'];
+		await judge(store, model, snapshot(opener, diagnostic, goOn, trace), '4');
+		const [first] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
+		assert.equal(first.result, 'correct');
+		if (correct) await store.recordCheck(id, { ...first, callId: 'corrected', result: correct });
+		await judge(store, model, snapshot(opener, diagnostic, goOn, trace, ['At zero it returns.', 'Yes. Next?']), '5');
+		await store.close();
+		return model.prompts.at(-1);
+	};
+	const shown = /answer to an earlier question[^\n]*\n"""\nf\(1\) calls f\(0\)/u;
+	assert.match(await nextPrompt({}), shown, 'right and given alone: its ideas are the learner\'s');
+	assert.doesNotMatch(await nextPrompt({ aided: true }), shown, 'right after a worked example: its ideas may be the tutor\'s');
+	assert.doesNotMatch(await nextPrompt({}, 'partial'), shown, 'the later grade of the same answer replaces the first');
+});
+
 test('a late grade that is wrong keeps the reply counted as help, and a message code knows is no answer is not waited for', async () => {
 	const confirm = `Yes. ${'You named the input where the function answers without calling itself again. '.repeat(5)}\n\nWhat does factorial(2) return?`;
 	const wrong = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' });
