@@ -342,9 +342,9 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const askerHelped = () => !askerReply || sawHelp({ text: askerReply.text, revealed: revealed(askerReply),
 		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') });
 	// A typed topic's chat that sent its topic again (step.ts unopenedStart): every message before the opening that asked this
-	// question carried the start too, and its reply failed or was stopped. What such a reply had shown stays on the screen, above
-	// the question. A hint marked there, or an explanation at length, is help for the answer to it (Astra's audit of PR 707: the
-	// right answer after a hint and Stop was stored as the learner's own work).
+	// question carried the start too, and its reply failed or was stopped. The learner read what such a reply showed while it
+	// ran. A hint marked there, or an explanation at length, is help for the answer to the question (Astra's audit of PR 707:
+	// the right answer after a hint and Stop was stored as the learner's own work).
 	const lostOpeningHelped = asker?.step?.kind === 'curated-start' && snapshot.submissions.slice(0, asked).some((lost) => sawHelp(helpIn(replyTo(lost.id))));
 	const stayedOpen = (helpTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
 		? { text: submission.step.open.question, seenHelp: sitting || helpTurns > 0 || partial || lostOpeningHelped || askerHelped() } : undefined;

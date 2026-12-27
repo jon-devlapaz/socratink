@@ -209,8 +209,8 @@ test('after a lost opening, only a message that names the topic again opens the 
 }));
 
 // Failure case (Astra's audit of PR 707): the room opened on the second try, and the grade read only the reply that opened
-// it. A hint that the stopped opening before it had shown, still on the screen above the question, was forgotten, so the
-// right answer after it was stored as the learner's own work.
+// it. A hint that the stopped opening before it had shown while it ran was forgotten, so the right answer after it was
+// stored as the learner's own work.
 const hint = [{ calls: 'mark_reveal', input: { kind: 'hint' } }, { holds: 'Think of zero: what would make the countdown stop there?' }];
 for (const [name, lost, helped] of [['a marked hint', hint, true], ['no help', [{ holds: 'Let us' }], false]]) {
 	test(`the answer after a stopped opening that showed ${name} is stored ${helped ? 'as an answer after help' : 'as the learner\'s own work'}`, () => engineFixture({ script: [...lost, 'Let us start.', 'Yes.', 'Yes.'], judge: () => correct }, async ({ options, settle }) => {
@@ -230,7 +230,7 @@ for (const [name, lost, helped] of [['a marked hint', hint, true], ['no help', [
 			assert.deepEqual(submissions.map(({ step, outcome }) => [step?.kind, outcome]),
 				[['curated-start', 'aborted'], ['curated-start', 'completed'], ['room-next', 'completed'], ['room-next', 'completed']]);
 			const [stopped, opened] = submissions.map((entry) => messages.find((message) => message.role === 'assistant' && message.submissionId === entry.id));
-			assert.equal(stopped.text, lost.at(-1).holds, 'what the stopped opening showed stays on the screen');
+			assert.equal(stopped.text, lost.at(-1).holds, 'the stopped opening keeps the words it showed');
 			assert.ok(opened.text.endsWith(firstQuestion), 'under it, the room opens on its written question');
 			assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId, item, seenHelp }) => [submissionId, item, seenHelp]),
 				[[submissions[2].id, 0, helped], [submissions[3].id, 1, false]], 'help before the room opened is help on its first question, and not on the one after');
