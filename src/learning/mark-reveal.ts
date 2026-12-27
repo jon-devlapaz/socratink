@@ -76,9 +76,12 @@ const asking = /^(?:(?:please|just|ok|okay|so|and|then|but|now|actually|well|idk
 /** Any other sign that the learner holds back, or is not sure. */
 const holdsBack = /\b(?:no|nope|nah|not|never|nothing|(?:do|did|wo|would|should)n'?t|without|avoid|stop|wait|hold|hang on|scratch|forget|cancel|nevermind|rather|instead|later|yet|until|unless|let me|try|changed my mind|hints?|clues?|spoil\w*|myself|on my own|(?:figure|work) (?:it|this|that) out|tell me (?:if|whether))\b/i;
 /** A request that hangs on something, or asks about their own answer: "if I'm wrong", "am I right". */
-const depends = /\b(?:if|whether|when|once|after|before|only|am i|is (?:it|this|that|my)|right|correct|the (?:full )?answer (?:is|was))\b/i;
+const depends = /\b(?:if|whether|when|once|after|before|only|am i|is (?:it|this|that|my)|right|correct|the (?:full )?answer (?:is|was|choices|options|format))\b/i;
 /** "Just tell me" does not name what to tell, so it is clear only with nothing beside it but these. */
 const besideTellMe = /^(?:(?:please|ok|okay|so|and|but|well|sorry|honestly|idk|thanks|i give up|i'?m (?:stuck|lost)|i can'?t do (?:it|this))(?:\s+|$))*$/i;
+
+/** What may be left of "I don't know ..." beside it: the answer itself, or how to do it. "Which step I got wrong" is another thing to tell. */
+const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:this|it))|(?:how|where|what) to (?:do|start|begin|answer|solve)(?: (?:this|that|it))?)(?: at all)?)?$/i;
 
 /** What the learner's words say about being shown the answer. `yes`: a clear request, and nothing beside it that holds back.
  * `unsure`: any no, any wish for only a hint, or a request code cannot read as clear. `unsaid`: neither. */
@@ -87,19 +90,19 @@ function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
 		.map((clause) => clause.trim().replace(/\s+/gu, ' ').replace(/ please$/iu, '')).filter(Boolean)
 		.map((clause) => {
 			const rest = clause.replace(notKnowing, '');
-			return { notKnown: rest !== clause, rest: rest === clause ? rest : rest.replace(/(?:^|\s)yet$/iu, '') };
+			return { unknowing: rest !== clause, rest: rest === clause ? rest : rest.replace(/(?:^|\s)yet$/iu, '') };
 		});
 	const requests = clauses.map(({ rest }) => answerRequest.exec(rest));
-	if (clauses.some(({ notKnown, rest }, index) => {
+	if (clauses.some(({ unknowing, rest }, index) => {
 		const request = requests[index];
-		if (notKnown && unsureOfAsking.test(rest)) return true;
+		if (unknowing && unsureOfAsking.test(rest)) return true;
 		return request ? !asking.test(rest.slice(0, request.index)) || holdsBack.test(rest.slice(request.index)) : holdsBack.test(rest);
 	})) return 'unsure';
 	const asked = requests.filter((request) => request !== null);
 	if (!asked.length) return 'unsaid';
 	if (clauses.some(({ rest }) => depends.test(rest))) return 'unsure';
 	const named = asked.some((request) => /\banswer$/iu.test(request[0]));
-	return named || clauses.every(({ notKnown, rest }, index) => notKnown || requests[index] || besideTellMe.test(rest)) ? 'yes' : 'unsure';
+	return named || clauses.every(({ unknowing, rest }, index) => requests[index] || (unknowing && notKnown.test(rest)) || besideTellMe.test(rest)) ? 'yes' : 'unsure';
 }
 
 /** Whether the answer may show without a See it card. When the learner's words leave it unsure, Socratink asks first (Jon,

@@ -6,11 +6,11 @@ import type { CardTurn, OneCard } from '../learning/one-card.ts';
 import { formatQuestionnaireAnswers } from '../questionnaire.ts';
 import wordmark from './brand-wordmark.png';
 import { Markdown } from './chat-markdown.tsx';
-import { erasedOnWay, readCardDraft, sendingDraft, sentDraft, unsentWords, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
+import { readCardDraft, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
 import { needsSignIn, notTheirs, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
 import { requireElement } from './dom.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
-import { readOrCreateSession, readSession } from './session.ts';
+import { readOrCreateSession } from './session.ts';
 import { watchSystemAppearance } from './theme.ts';
 import { offerTutorPick } from './tutor-pick.ts';
 import './card.css';
@@ -27,14 +27,7 @@ const helped = (card: OneCard) => card.turns.some((turn) => turn.withHelp);
 /** What is happening, in words, and the one key that helps. `retry` reads the cards again. */
 type Notice = { text: string; retry?: true; signIn?: true };
 
-/** One learner's visit. When someone else signs in, or this learner signs out, a new visit takes its place, so nothing of
- * theirs stays on the screen and an answer still on its way to them lands on a page that is gone. */
 function CardPage() {
-	const [visit, setVisit] = useState(0);
-	return <Visit key={visit} onGone={() => setVisit(visit + 1)} />;
-}
-
-function Visit({ onGone }: { onGone: () => void }) {
 	const [userId, setUserId] = useState<string>();
 	const [cards, setCards] = useState<OneCard[]>();
 	const [notice, setNotice] = useState<Notice>();
@@ -46,14 +39,11 @@ function Visit({ onGone }: { onGone: () => void }) {
 	const [kept, setKept] = useState<string>();
 	const [place, setPlace] = useState(() => location.hash);
 	const following = useRef<string>(undefined);
-	/** The learner this visit began for, known before their cards are. */
-	const learner = useRef<string>(undefined);
 
 	const start = useCallback(async () => {
 		setNotice(undefined);
 		const session = await readOrCreateSession();
 		if (!session) return setNotice({ text: offline, retry: true });
-		learner.current = session.userId;
 		offerTutorPick(session.tutorModels);
 		try {
 			const stored = await readCards(session.userId);
@@ -78,10 +68,17 @@ function Visit({ onGone }: { onGone: () => void }) {
 			setCards(stored);
 			return stored;
 		} catch (error) {
-			if (notTheirs(error)) onGone();
+			// Someone else signed in, or this learner signed out, since the page was read: nothing of theirs stays on the screen.
+			if (notTheirs(error)) {
+				setCards(undefined);
+				setUserId(undefined);
+				setDeskId(undefined);
+				setKept(undefined);
+				void start();
+			}
 			return undefined;
 		}
-	}, [userId, onGone]);
+	}, [userId, start]);
 
 	const unfinished = cards?.find((card) => card.state !== 'finished');
 	const replying = cards?.find((card) => card.state === 'replying');
@@ -101,31 +98,6 @@ function Visit({ onGone }: { onGone: () => void }) {
 	}, [refresh]);
 	useEffect(() => { if (replying && !notice?.retry) void follow(replying); }, [replying, notice, follow]);
 
-	/** Back from another app or tab: someone else may be signed in, whatever this page is waiting for. While that cannot be
-	 * told, nothing of this learner shows. A quick answer hides nothing, so the screen does not flash. */
-	const [unsure, setUnsure] = useState(false);
-	const asking = useRef(0);
-	/** One second from the first check without an answer. Coming back again does not start it over. */
-	const deadline = useRef<number>(undefined);
-	const whose = useCallback(async () => {
-		const from = learner.current;
-		if (document.visibilityState !== 'visible' || !from) return;
-		const ask = ++asking.current;
-		deadline.current ??= window.setTimeout(() => setUnsure(true), 1000);
-		const held = await readSession();
-		if (ask !== asking.current) return;
-		clearTimeout(deadline.current);
-		deadline.current = undefined;
-		if (held !== undefined && held?.userId !== from) onGone();
-		else setUnsure(held === undefined);
-	}, [onGone]);
-	useEffect(() => {
-		const seen = () => { void whose(); };
-		document.addEventListener('visibilitychange', seen);
-		addEventListener('focus', seen);
-		return () => { document.removeEventListener('visibilitychange', seen); removeEventListener('focus', seen); };
-	}, [whose]);
-
 	// Back from another app or tab: the card may have moved on.
 	useEffect(() => {
 		const seen = () => { if (document.visibilityState === 'visible' && !sending && !following.current) void refresh(); };
@@ -140,8 +112,7 @@ function Visit({ onGone }: { onGone: () => void }) {
 		setSending({ cardId: card.id, ...(words === undefined ? {} : { words }) });
 		setDeskId(card.id);
 		try {
-			const id = await sendToCard(card, body);
-			if (words !== undefined) sentDraft(card, words, id);
+			await sendToCard(card, body);
 			if (!await refresh()) setNotice({ text: 'Your answer is sent. The reply can’t be read right now. Check your connection.', retry: true });
 		} catch (error) {
 			const stale = error instanceof ChatApiError && error.status === 409;
@@ -203,26 +174,18 @@ function Visit({ onGone }: { onGone: () => void }) {
 		}}>Look again</button>}
 	</div>;
 
-	return <>
-		{unsure && <main className="one-card-shell">
-			<div className="one-card-notice" role="alert">
-				<p>Socratink can’t tell who is signed in, so your card is hidden. Check your connection.</p>
-				<button className="gauntlet-button" type="button" onClick={() => void whose()}>Look again</button>
-			</div>
-		</main>}
-		<main className="one-card-shell" hidden={unsure}>
-			<header className="one-card-head">
-				<a className="brand-lockup" href="/"><span className="brand-mark" aria-hidden="true" /><img className="brand-name" src={wordmark} alt="" /><span className="sr-only">Socratink home</span></a>
-				{cards && (desk ? others > 0 && <a className="discovery-quiet" href="#cards">My cards · {others}</a>
-					: read && <a className="discovery-quiet" href="#cards">Back to my cards</a>)}
-			</header>
-			{!cards ? line ?? <p className="one-card-wait" role="status">Opening your card</p>
-				: desk ? <Card key={desk.id} card={desk} name={cardName(cards, desk)} notice={line}
-					sending={sending?.cardId === desk.id ? sending : undefined} onSend={(body, words) => void send(desk, body, words)} onKeep={() => void keep(desk)} />
-				: read && read.state === 'finished' ? <Card key={read.id} card={read} name={cardName(cards, read)} notice={line} settled />
-				: <Stack cards={cards} kept={cards.find((card) => card.id === kept)} notice={line} opening={opening} unfinished={unfinished} onAnother={() => void another()} />}
-		</main>
-	</>;
+	return <main className="one-card-shell">
+		<header className="one-card-head">
+			<a className="brand-lockup" href="/"><span className="brand-mark" aria-hidden="true" /><img className="brand-name" src={wordmark} alt="" /><span className="sr-only">Socratink home</span></a>
+			{cards && (desk ? others > 0 && <a className="discovery-quiet" href="#cards">My cards · {others}</a>
+				: read && <a className="discovery-quiet" href="#cards">Back to my cards</a>)}
+		</header>
+		{!cards ? line ?? <p className="one-card-wait" role="status">Opening your card</p>
+			: desk ? <Card key={desk.id} card={desk} name={cardName(cards, desk)} notice={line}
+				sending={sending?.cardId === desk.id ? sending : undefined} onSend={(body, words) => void send(desk, body, words)} onKeep={() => void keep(desk)} />
+			: read && read.state === 'finished' ? <Card key={read.id} card={read} name={cardName(cards, read)} notice={line} settled />
+			: <Stack cards={cards} kept={cards.find((card) => card.id === kept)} notice={line} opening={opening} unfinished={unfinished} onAnother={() => void another()} />}
+	</main>;
 }
 
 function noticeFor(error: unknown, otherwise: string): Notice {
@@ -239,7 +202,7 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	/** The draft as this browser last kept it. */
 	const stored = useRef<string>(undefined);
 	stored.current ??= readCardDraft(card);
-	const [words, setWords] = useState(() => stored.current || unsentWords(card));
+	const [words, setWords] = useState(() => stored.current || card.unsent || '');
 	const [draft, setDraft] = useState<'kept' | 'not-kept' | undefined>(() => stored.current ? 'kept' : undefined);
 	const waiting = sending !== undefined || card.state === 'replying';
 	const writing = card.state === 'open' && !waiting && !settled;
@@ -250,8 +213,8 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 	// A failed reply gives the words back.
 	useEffect(() => {
-		setWords((now) => now || unsentWords(card));
-	}, [card.last, card.unsent]);
+		if (card.unsent !== undefined) setWords((now) => now || card.unsent!);
+	}, [card.unsent]);
 	// Words the server has now are on the card, so the field empties for the next try. Words it does not have stay.
 	useEffect(() => {
 		const since = card.turns.slice(shown.current);
@@ -297,19 +260,11 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	useEffect(() => {
 		const from = onWay.current;
 		onWay.current = sending ? from ?? card.turns.length : undefined;
-		if (from === undefined || sending || !words || card.turns.slice(from).some((turn) => turn.words === words)) return;
-		if (!erasedOnWay(card)) return write(words);
-		stored.current = '';
-		setWords('');
-		setDraft(undefined);
+		if (from !== undefined && !sending && words && !card.turns.slice(from).some((turn) => turn.words === words)) write(words);
 	});
 	const tooLong = learnerMessageLengthError(words);
 	const ready = writing && words.trim() !== '' && !tooLong;
-	const submit = () => {
-		if (!ready) return;
-		sendingDraft(card, words);
-		onSend?.(words, words);
-	};
+	const submit = () => { if (ready) onSend?.(words, words); };
 	const choice = card.state === 'choosing' && !waiting ? card.choice : undefined;
 	const press = (value: string) => choice && onSend?.(formatQuestionnaireAnswers(choice, [{ name: choice.items[0]!.name, values: [value] }]));
 	const lost = card.state === 'finished' && !waiting ? words : '';
