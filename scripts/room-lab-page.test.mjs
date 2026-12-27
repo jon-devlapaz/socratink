@@ -63,7 +63,7 @@ function model() {
 
 async function lab(t, { width, height, colorScheme }, session) {
 	const app = new Hono();
-	const registered = session?.kind === 'registered';
+	const registered = session?.registered ?? session?.kind === 'registered';
 	mountRoomLabRoute(app, { store: { ...store, write: async (...args) => { const race = net.race; net.race = undefined; await race?.(); return store.write(...args); } }, maps: session?.maps, standIn: !session, registered: async () => registered, modelFor: async () => model() });
 	if (session) {
 		mountSkillMapRoute(app, session.maps, undefined, { store, learner: async () => registered ? session.userId : undefined });
@@ -587,12 +587,12 @@ test('a learner’s missed answers leave the screen once someone else is signed 
 	await missBoth(page);
 	session.userId = 'bob-393';
 	await back();
-	await expect(page.getByText('Someone else is signed in now')).toBeVisible();
+	await expect(page.getByText('opened from another account')).toBeVisible();
 	await expect(page.getByText('Alice private one')).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Look again' })).toBeHidden();
 	// The note about a slow answer must not take this one's place later.
 	await page.waitForTimeout(1200);
-	await expect(page.getByText('Someone else is signed in now')).toBeVisible();
+	await expect(page.getByText('opened from another account')).toBeVisible();
 	// It opens beside this tab, which keeps what its writer had not sent.
 	const [bobs] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('link', { name: 'Open the room as yourself' }).click()]);
 	await expect(bobs.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
@@ -774,7 +774,7 @@ test('unsent words to the tutor wait for their owner while she is signed out or 
 	session.signedOut = false;
 	session.userId = 'bob-406';
 	await back();
-	await expect(page.getByText('Someone else is signed in now')).toBeVisible();
+	await expect(page.getByText('opened from another account')).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Sign in' })).toBeHidden();
 	session.userId = 'alice-406';
 	await back();
@@ -837,4 +837,41 @@ test('trying a message again never adds to what another tab stored while the tut
 	await page.getByRole('button', { name: 'Try again' }).click();
 	await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 	assert.deepEqual(await said(), ['Today']);
+});
+
+test('unsent words wait on a page that was opened as a guest, too', async (t) => {
+	const session = { maps: createSqliteSkillMapStore(':memory:'), userId: 'guest-410', kind: 'guest' };
+	t.after(() => session.maps.close());
+	session.registered = true;
+	const { page } = await lab(t, { width: 410, height: 844 }, session);
+	await page.goto(`${origin}/room-lab.html`);
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await missBoth(page);
+	await page.getByRole('button', { name: 'Go to the tutor' }).click();
+	const box = page.locator('#message');
+	await box.fill('Not sent yet');
+	const back = () => page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+	session.signedOut = true;
+	await back();
+	await expect(page.getByText('You’re signed out')).toBeVisible();
+	session.signedOut = false;
+	await back();
+	await expect(box).toHaveValue('Not sent yet');
+});
+
+test('a message to a session that has ended is never offered for the next day’s session', async (t) => {
+	const { page, box, said } = await atTheDesk(t, 411);
+	const at = ['alice-411', room.mapId, room.roomId];
+	const stored = async (change) => { const { record, version } = await store.read(...at); await store.write(...at, { ...record, ...change(record) }, version); };
+	// The next day, another tab is at the door.
+	await stored(() => ({ door: [] }));
+	await answer(page, 'About yesterday’s question');
+	await expect(page.locator('.turn.error')).toContainText('This session has ended, so your last message can’t be answered here.');
+	await expect(page.locator('.turn.you')).toHaveText(['About yesterday’s question']);
+	await expect(box).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Back to the room' }).click();
+	await expect(page.locator('#room-state')).toContainText('1 of 2');
+	await expect(page.locator('#door-answer')).toHaveValue('');
+	assert.deepEqual(await said(), []);
 });

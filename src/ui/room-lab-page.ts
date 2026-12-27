@@ -75,7 +75,7 @@ async function start() {
 	/** Why the page is hidden, and the one key that helps. The two links open their own tab, since leaving this one would lose the words. */
 	const reasons = {
 		'look-again': 'Socratink can’t tell who is signed in, so this page is hidden. Check your connection.',
-		'open-mine': 'Someone else is signed in now, so this page is hidden. Anything unsent here waits for its writer.',
+		'open-mine': 'This page was opened from another account, so it is hidden. Anything unsent here waits for its writer.',
 		'sign-back-in': 'You’re signed out, so this page is hidden. Sign in, then come back here to go on.',
 	};
 	let writingAt: Element | null = null;
@@ -101,11 +101,7 @@ async function start() {
 		const held = await readSession();
 		if (ask !== asked) return;
 		if (held === undefined) return hide('look-again');
-		if (held?.userId !== user.userId) {
-			// A guest who signed in gets the room as themselves. The address after # names the guest's map.
-			if (user.kind === 'guest') return location.replace(location.pathname + location.search);
-			return hide(held ? 'open-mine' : 'sign-back-in');
-		}
+		if (held?.userId !== user.userId) return hide(held ? 'open-mine' : 'sign-back-in');
 		clearTimeout(hideLate);
 		hideLate = undefined;
 		unhide();
@@ -338,6 +334,7 @@ async function start() {
 		// What the server holds, plus a message of the learner's that is on its way there.
 		let sending: string | undefined;
 		const held = () => state.teach ?? { turns: [], worked: [] };
+		const attempt = state.tries.length;
 		const turns = () => sending !== undefined && held().turns.at(-1)?.who !== 'learner' ? [...held().turns, { who: 'learner' as const, text: sending }] : held().turns;
 		next();
 		setMode('desk');
@@ -382,6 +379,13 @@ async function start() {
 			// The server did not keep the message: refused, or another tab wrote first. The words go back in the box to send again.
 			const refused = sending === undefined ? undefined : reply?.error?.message
 				?? (answered && !held().turns.some(({ who, text }) => who === 'learner' && text === sending) ? 'Another tab wrote here first. Your words are still in the box.' : undefined);
+			if (answered && refused && (!state.teach || state.door !== undefined || state.tries.length !== attempt)) {
+				// A later try has begun, so there is no session to send this to. It stays on the page, never in a box that sends.
+				waiting.className = 'turn error';
+				waiting.replaceChildren(el('p', '', 'This session has ended, so your last message can’t be answered here.'));
+				compose(false);
+				return next(button('Back to the room', true, home));
+			}
 			if (refused) {
 				const words = sending;
 				sending = undefined;
