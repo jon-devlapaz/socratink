@@ -839,7 +839,7 @@ test('a reveal after the learner asks for the answer is recorded as requested, e
 	const background = [];
 	const engine = await openEngine({ ...options, keepAlive: (work) => background.push(work) });
 	try {
-		await engine.submit('learner:asked', 'Why do the seasons change? Just tell me the answer.');
+		await engine.submit('learner:asked', 'Just tell me the answer.');
 		await until(async () => responses.length, (count) => count === 1);
 		chunk(responses[0], { tool_calls: [{ index: 0, id: 'reveal_1', type: 'function',
 			function: { name: 'mark_reveal', arguments: JSON.stringify({ kind: 'full_answer' }) } }] });

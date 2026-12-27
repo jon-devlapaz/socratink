@@ -61,6 +61,12 @@
 			</div>
 			<button class="room-lab-reset gauntlet-small" id="reset" type="button" hidden>Start this room over</button>
 		</main>
+		<section class="gauntlet room-lab-unsure" id="unsure" role="status" hidden>
+			<p class="room-lab-lead" id="unsure-why"></p>
+			<button class="gauntlet-button" id="look-again" type="button" disabled hidden>Look again</button>
+			<a class="gauntlet-button" id="open-mine" href="/room-lab.html" target="_blank" rel="noopener" hidden>Open the room as yourself</a>
+			<a class="gauntlet-button" id="sign-back-in" href="/login.html" target="_blank" rel="noopener" hidden>Sign in</a>
+		</section>
 		<script type="module" src="/room-lab-page.ts"></script>
 	</body>
 </html>

@@ -5,7 +5,7 @@ import type { LabView, StoredTurn } from '../learning/room-lab.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
 import { tutorTurn } from './room-lab-turn.tsx';
-import { readOrCreateSession } from './session.ts';
+import { readOrCreateSession, readSession } from './session.ts';
 import { offerTutorPick, tutorField } from './tutor-pick.ts';
 import { watchSystemAppearance } from './theme.ts';
 import './transcript.css';
@@ -58,7 +58,67 @@ async function start() {
 
 	const call = async (body: Record<string, unknown>): Promise<(Partial<State> & { error?: { message: string } }) | undefined> => fetch(path, { method: 'POST', credentials: 'same-origin',
 		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, from: from || undefined, day: requestedDay(), ...tutorField(), ...body }),
-	}).then((response) => response.ok || response.status === 400 ? response.json() : undefined).catch(() => undefined);
+	}).then((response) => {
+		// Refused: this browser may hold someone else's session by now.
+		if (response.status === 403) void checkLearner();
+		return response.ok || response.status === 400 ? response.json() : undefined;
+	}).catch(() => undefined);
+
+	/** Someone else can sign in from another tab while this page is open. Coming back to it, the page asks who is signed in, and
+	 * shows itself only to the learner it was opened for. Hidden, it keeps their unsent words until they are back. Until the
+	 * answer comes nothing can be written or sent, so no words are ever in doubt. A quick answer hides nothing, so the screen
+	 * does not flash. */
+	const main = requireElement<HTMLElement>('main');
+	let asked = 0;
+	let hideLate: number | undefined;
+	const checking = () => hideLate !== undefined;
+	/** Why the page is hidden, and the one key that helps. The two links open their own tab, since leaving this one would lose the words. */
+	const reasons = {
+		'look-again': 'Socratink can’t tell who is signed in, so this page is hidden. Check your connection.',
+		'open-mine': 'This page was opened from another account, so it is hidden. Anything unsent here waits for its writer.',
+		'sign-back-in': 'You’re signed out, so this page is hidden. Sign in, then come back here to go on.',
+	};
+	let writingAt: Element | null = null;
+	const hide = (key: keyof typeof reasons) => {
+		if (!main.hidden) writingAt = document.activeElement;
+		main.hidden = true;
+		$('unsure').hidden = false;
+		$('unsure-why').textContent = reasons[key];
+		for (const id of Object.keys(reasons)) $(id).hidden = id !== key;
+	};
+	const unhide = () => {
+		if (!main.hidden) return;
+		main.hidden = false;
+		$('unsure').hidden = true;
+		if (writingAt instanceof HTMLElement) writingAt.focus();
+	};
+	const checkLearner = async () => {
+		if (document.visibilityState !== 'visible') return;
+		const ask = ++asked;
+		// One second from the first check without an answer. Coming back again does not start it over.
+		hideLate ??= window.setTimeout(() => { if (!main.hidden) hide('look-again'); }, 1000);
+		lock(busy);
+		const held = await readSession();
+		if (ask !== asked) return;
+		if (held === undefined) return hide('look-again');
+		// A guest who signs in to their account is the same person: the account lists the guest's id.
+		if (held?.userId !== user.userId && !held?.aliases.includes(user.userId)) return hide(held ? 'open-mine' : 'sign-back-in');
+		clearTimeout(hideLate);
+		hideLate = undefined;
+		unhide();
+		lock(busy);
+	};
+	addEventListener('focus', () => void checkLearner());
+	// Only a page the browser had kept: a first load ends with this event too, when the learner may already be writing.
+	addEventListener('pageshow', (event) => { if (event.persisted) void checkLearner(); });
+	document.addEventListener('visibilitychange', () => void checkLearner());
+	// Only to bring a hidden page back: a check in the middle of a sentence would lock the box for nothing.
+	addEventListener('online', () => { if (main.hidden) void checkLearner(); });
+	// This room, without the address after #, which names the last learner's map.
+	$<HTMLAnchorElement>('open-mine').href = location.pathname + location.search;
+	const lookAgain = $<HTMLButtonElement>('look-again');
+	lookAgain.addEventListener('click', () => void checkLearner());
+	lookAgain.disabled = false;
 
 	const sheet = $('sheet');
 	/** A key press turns the sheet at once: motion there only slows the writer down. */
@@ -78,7 +138,7 @@ async function start() {
 		top.inert = true;
 		top.setAttribute('aria-hidden', 'true');
 		Object.assign(top.style, { top: `${sheet.offsetTop}px`, left: `${sheet.offsetLeft}px`, width: `${sheet.offsetWidth}px`, height: `${sheet.offsetHeight}px` });
-		requireElement('main').append(top);
+		main.append(top);
 		top.addEventListener('animationend', (event) => { if (event.target === top) top.remove(); });
 	};
 	const show = (...nodes: HTMLElement[]) => {
@@ -115,7 +175,16 @@ async function start() {
 		node.addEventListener('click', onClick);
 		return node;
 	};
-	const lock = (locked: boolean) => { busy = locked; for (const { input, send } of [paper, desk]) { input.readOnly = locked; send.disabled = locked; } dontKnow.disabled = locked; written(); };
+	/** The boxes are locked while a send is on its way, and while the page asks who is signed in. */
+	let again: HTMLButtonElement | undefined;
+	const lock = (sending: boolean) => {
+		busy = sending;
+		const locked = busy || checking();
+		for (const { input, send } of [paper, desk]) { input.readOnly = locked; send.disabled = locked; }
+		dontKnow.disabled = locked;
+		if (again) again.disabled = locked;
+		written();
+	};
 	/** An answer kept in this tab until it is handed in, so a reload or a phone that drops the page loses no words. */
 	const draftKey = () => `socratink-door-draft:${user.userId}:${mapId}:${roomId}:${state.tries.length}:${state.door}`;
 	const keptDraft = () => { try { return sessionStorage.getItem(draftKey()) ?? ''; } catch { return ''; } };
@@ -127,7 +196,7 @@ async function start() {
 		const words = input.value.trim();
 		input.style.minHeight = '';
 		if (input.scrollHeight > input.clientHeight) input.style.minHeight = `${input.scrollHeight}px`;
-		send.disabled = busy || !words;
+		send.disabled = busy || checking() || !words;
 		dontKnow.classList.toggle('is-away', words !== '');
 	};
 	const edited = () => { keepDraft(paper.input.value); written(); hint(); };
@@ -136,7 +205,7 @@ async function start() {
 	/** The page is three places: the threshold (before and after a test), the test paper, and the tutor's desk. */
 	const setMode = (next: typeof mode) => {
 		mode = next;
-		requireElement<HTMLElement>('main').dataset.mode = next;
+		main.dataset.mode = next;
 		// What a try counts for is said before it starts and after it ends, not while the learner thinks.
 		$('door-credit').hidden = next !== 'threshold';
 	};
@@ -268,7 +337,12 @@ async function start() {
 		// What the server holds, plus a message of the learner's that is on its way there.
 		let sending: string | undefined;
 		const held = () => state.teach ?? { turns: [], worked: [] };
-		const turns = () => sending !== undefined && held().turns.at(-1)?.who !== 'learner' ? [...held().turns, { who: 'learner' as const, text: sending }] : held().turns;
+		const attempt = state.tries.length;
+		const turns = () => {
+			const kept = held().turns;
+			const newest = kept.at(-1);
+			return sending === undefined || (newest?.who === 'learner' && newest.text === sending) ? kept : [...kept, { who: 'learner' as const, text: sending }];
+		};
 		next();
 		setMode('desk');
 		const gaps = el('p', 'room-lab-gaps');
@@ -304,14 +378,40 @@ async function start() {
 			const label = el('p', 'thinking-label', 'Thinking');
 			label.prepend(el('span', 'thinking-dots', '•••'));
 			waiting.append(label);
+			log.querySelector('.turn.error')?.remove();
 			log.append(waiting);
 			waiting.scrollIntoView({ block: 'end' });
-			const reply = await call({ action: 'teach', ...(sending === undefined ? {} : { text: sending }) });
+			const reply = await call({ action: 'teach', attempt, ...(sending === undefined ? {} : { text: sending }) });
+			const answered = take(reply);
 			lock(false);
-			if (!take(reply)) {
+			// The server did not keep the message: refused, or another tab wrote first. The words go back in the box to send again.
+			const refused = sending === undefined ? undefined : reply?.error?.message
+				?? (answered && !held().turns.some(({ who, text }) => who === 'learner' && text === sending) ? 'Another tab wrote here first. Your words are still in the box.' : undefined);
+			if (answered && (!state.teach || state.door !== undefined || state.tries.length !== attempt)) {
+				if (sending === undefined) return home();
+				// A later try has begun, so there is no session to send this to. It stays on the page, never in a box that sends.
+				waiting.className = 'turn error';
+				waiting.replaceChildren(el('p', '', 'This session has ended, so your last message can’t be answered here.'));
+				compose(false);
+				return next(button('Back to the room', true, home));
+			}
+			if (refused) {
+				const words = sending;
+				sending = undefined;
+				paint();
+				waiting.className = 'turn error';
+				waiting.replaceChildren(el('p', '', refused));
+				log.append(waiting);
+				return compose(true, { placeholder: 'Your reply', words });
+			}
+			if (!answered) {
 				waiting.className = 'turn error';
 				waiting.replaceChildren(el('p', '', 'The tutor could not reply.'));
-				return next(button('Try again', true, () => { next(); void ask(); }));
+				// The box is put away until the tutor answers, so a new message is never taken for the one it already has.
+				compose(false);
+				again = button('Try again', true, () => { again = undefined; next(); void ask(); });
+				next(again);
+				return lock(false);
 			}
 			sending = undefined;
 			paint();
@@ -330,7 +430,7 @@ async function start() {
 	}
 
 	const submit = async (text: string | undefined) => {
-		if (busy || (text !== undefined && !text)) return;
+		if (busy || checking() || (text !== undefined && !text)) return;
 		lock(true);
 		await onSend(text).finally(() => lock(false));
 	};

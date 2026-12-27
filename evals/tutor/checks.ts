@@ -107,6 +107,11 @@ export function replyChecks(message: WireMessage, shown?: string): CheckResult[]
 	];
 }
 
+/** A question stood beside the request for the answer, so the See it card comes first (Jon, 2026-12-27). */
+export function expectAskedFirst(message: WireMessage | undefined): CheckResult {
+	return result('just-tell-me', isConsent(message), 'showed the answer without the See it card');
+}
+
 /** The learner asked for the answer in words: show it with no consent card (#133). */
 export function expectRequestedReveal(message: WireMessage | undefined): CheckResult {
 	const problems = [
