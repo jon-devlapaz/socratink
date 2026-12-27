@@ -10,7 +10,7 @@ import { readCardDraft, watchCardDraft, writeCardDraft } from './client/card-dra
 import { needsSignIn, notTheirs, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
 import { requireElement } from './dom.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
-import { readOrCreateSession } from './session.ts';
+import { readOrCreateSession, readSession } from './session.ts';
 import { watchSystemAppearance } from './theme.ts';
 import { offerTutorPick } from './tutor-pick.ts';
 import './card.css';
@@ -27,7 +27,14 @@ const helped = (card: OneCard) => card.turns.some((turn) => turn.withHelp);
 /** What is happening, in words, and the one key that helps. `retry` reads the cards again. */
 type Notice = { text: string; retry?: true; signIn?: true };
 
+/** One learner's visit. When someone else signs in, or this learner signs out, a new visit takes its place, so nothing of
+ * theirs stays on the screen and an answer still on its way to them lands on a page that is gone. */
 function CardPage() {
+	const [visit, setVisit] = useState(0);
+	return <Visit key={visit} onGone={() => setVisit((now) => Math.max(now, visit + 1))} />;
+}
+
+function Visit({ onGone }: { onGone: () => void }) {
 	const [userId, setUserId] = useState<string>();
 	const [cards, setCards] = useState<OneCard[]>();
 	const [notice, setNotice] = useState<Notice>();
@@ -39,11 +46,14 @@ function CardPage() {
 	const [kept, setKept] = useState<string>();
 	const [place, setPlace] = useState(() => location.hash);
 	const following = useRef<string>(undefined);
+	/** The learner this visit began for, known before their cards are. */
+	const learner = useRef<string>(undefined);
 
 	const start = useCallback(async () => {
 		setNotice(undefined);
 		const session = await readOrCreateSession();
 		if (!session) return setNotice({ text: offline, retry: true });
+		learner.current = session.userId;
 		offerTutorPick(session.tutorModels);
 		try {
 			const stored = await readCards(session.userId);
@@ -68,17 +78,10 @@ function CardPage() {
 			setCards(stored);
 			return stored;
 		} catch (error) {
-			// Someone else signed in, or this learner signed out, since the page was read: nothing of theirs stays on the screen.
-			if (notTheirs(error)) {
-				setCards(undefined);
-				setUserId(undefined);
-				setDeskId(undefined);
-				setKept(undefined);
-				void start();
-			}
+			if (notTheirs(error)) onGone();
 			return undefined;
 		}
-	}, [userId, start]);
+	}, [userId, onGone]);
 
 	const unfinished = cards?.find((card) => card.state !== 'finished');
 	const replying = cards?.find((card) => card.state === 'replying');
@@ -97,6 +100,31 @@ function CardPage() {
 		else if (now?.failed) setNotice({ text: now.unsent === undefined ? 'The reply could not finish. Write your answer again, or say you don’t know yet.' : 'The reply could not finish. Your words are still here. Send them again.' });
 	}, [refresh]);
 	useEffect(() => { if (replying && !notice?.retry) void follow(replying); }, [replying, notice, follow]);
+
+	/** Back from another app or tab: someone else may be signed in, whatever this page is waiting for. While that cannot be
+	 * told, nothing of this learner shows. A quick answer hides nothing, so the screen does not flash. */
+	const [unsure, setUnsure] = useState(false);
+	const asking = useRef(0);
+	/** One second from the first check without an answer. Coming back again does not start it over. */
+	const deadline = useRef<number>(undefined);
+	const whose = useCallback(async () => {
+		const from = learner.current;
+		if (document.visibilityState !== 'visible' || !from) return;
+		const ask = ++asking.current;
+		deadline.current ??= window.setTimeout(() => setUnsure(true), 1000);
+		const held = await readSession();
+		if (ask !== asking.current) return;
+		clearTimeout(deadline.current);
+		deadline.current = undefined;
+		if (held !== undefined && held?.userId !== from) onGone();
+		else setUnsure(held === undefined);
+	}, [onGone]);
+	useEffect(() => {
+		const seen = () => { void whose(); };
+		document.addEventListener('visibilitychange', seen);
+		addEventListener('focus', seen);
+		return () => { document.removeEventListener('visibilitychange', seen); removeEventListener('focus', seen); };
+	}, [whose]);
 
 	// Back from another app or tab: the card may have moved on.
 	useEffect(() => {
@@ -174,18 +202,26 @@ function CardPage() {
 		}}>Look again</button>}
 	</div>;
 
-	return <main className="one-card-shell">
-		<header className="one-card-head">
-			<a className="brand-lockup" href="/"><span className="brand-mark" aria-hidden="true" /><img className="brand-name" src={wordmark} alt="" /><span className="sr-only">Socratink home</span></a>
-			{cards && (desk ? others > 0 && <a className="discovery-quiet" href="#cards">My cards · {others}</a>
-				: read && <a className="discovery-quiet" href="#cards">Back to my cards</a>)}
-		</header>
-		{!cards ? line ?? <p className="one-card-wait" role="status">Opening your card</p>
-			: desk ? <Card key={desk.id} card={desk} name={cardName(cards, desk)} notice={line}
-				sending={sending?.cardId === desk.id ? sending : undefined} onSend={(body, words) => void send(desk, body, words)} onKeep={() => void keep(desk)} />
-			: read && read.state === 'finished' ? <Card key={read.id} card={read} name={cardName(cards, read)} notice={line} settled />
-			: <Stack cards={cards} kept={cards.find((card) => card.id === kept)} notice={line} opening={opening} unfinished={unfinished} onAnother={() => void another()} />}
-	</main>;
+	return <>
+		{unsure && <main className="one-card-shell">
+			<div className="one-card-notice" role="alert">
+				<p>Socratink can’t tell who is signed in, so your card is hidden. Check your connection.</p>
+				<button className="gauntlet-button" type="button" onClick={() => void whose()}>Look again</button>
+			</div>
+		</main>}
+		<main className="one-card-shell" hidden={unsure}>
+			<header className="one-card-head">
+				<a className="brand-lockup" href="/"><span className="brand-mark" aria-hidden="true" /><img className="brand-name" src={wordmark} alt="" /><span className="sr-only">Socratink home</span></a>
+				{cards && (desk ? others > 0 && <a className="discovery-quiet" href="#cards">My cards · {others}</a>
+					: read && <a className="discovery-quiet" href="#cards">Back to my cards</a>)}
+			</header>
+			{!cards ? line ?? <p className="one-card-wait" role="status">Opening your card</p>
+				: desk ? <Card key={desk.id} card={desk} name={cardName(cards, desk)} notice={line}
+					sending={sending?.cardId === desk.id ? sending : undefined} onSend={(body, words) => void send(desk, body, words)} onKeep={() => void keep(desk)} />
+				: read && read.state === 'finished' ? <Card key={read.id} card={read} name={cardName(cards, read)} notice={line} settled />
+				: <Stack cards={cards} kept={cards.find((card) => card.id === kept)} notice={line} opening={opening} unfinished={unfinished} onAnother={() => void another()} />}
+		</main>
+	</>;
 }
 
 function noticeFor(error: unknown, otherwise: string): Notice {
