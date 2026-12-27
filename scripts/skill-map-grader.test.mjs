@@ -90,7 +90,20 @@ describe('skill map grader', () => {
 		assert.equal(createHash('sha256').update(prompt).digest('hex').slice(0, 12), 'e2f3de4cb620', 'free grading is unchanged');
 		const opening = graderPrompt(map, '{question}', '{answer}', false, { roomId: 'base-case', keyIdeas: ['{idea}'] });
 		const digest = createHash('sha256').update(prompt + opening).digest('hex').slice(0, 12);
-		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-11', digest: '7c511c71aa55' });
+		assert.equal(digest, '7c511c71aa55', 'nor is an answer with no right answer before it');
+		const afterRight = createHash('sha256').update(graderPrompt(map, '{question}', '{answer}', false, { roomId: 'base-case', keyIdeas: ['{idea}'] }, '{before}')).digest('hex').slice(0, 12);
+		assert.deepEqual({ graderVersion, afterRight }, { graderVersion: 'grade-2026-12-27b', afterRight: '6b4b0c3b35d0' });
+	});
+
+	it('has the grader write down what the tutor added before it decides aided, and stores none of it', async () => {
+		// Run 52081368790: with the earlier answer alone, new help worded as the learner's own ("So what you are saying is ...") passed as theirs in 6 of 21.
+		const prompt = graderPrompt(map, '{question}', '{answer}', false, undefined, '{before}');
+		assert.ok(prompt.indexOf('- added:') > 0 && prompt.indexOf('- added:') < prompt.indexOf('- aided:'));
+		assert.match(prompt, /earlier answer as they wrote it, not with what the tutor says they said or meant/u);
+		const grade = await gradeAnswer(async () => JSON.stringify({ roomId: map.rooms[0].id, kind: 'explain', unprompted: true, added: 'a made-up name costs several pieces', aided: true, result: 'correct' }),
+			{ map, checks: [], reveals: [], question: '{question}', answer: 'A comma is a piece too.', priorRight: '{before}', submissionId: '3', callId: 'c', turn: 3, at: '2026-12-27T00:00:00.000Z' });
+		assert.equal(grade.ok && grade.check.aided, true);
+		assert.doesNotMatch(JSON.stringify(grade), /made-up name/u);
 	});
 
 	it('reads a JSON object inside a fenced reply', () => {
