@@ -31,6 +31,8 @@ test('a tool\'s own output in the reply is an internal note', () => {
 	const notes = (text: string) => replyChecks(reply(text)).find((check) => check.check === 'no-internal-notes')?.status;
 	assert.equal(notes('Sicker patients get the drug more often.\n\nReveal recorded.'), 'fail');
 	assert.equal(notes('Question presented on the card. Pick one.'), 'fail');
+	// Prod, 2026-12-27.
+	assert.equal(notes('The learner\'s answer names the check. So this is the repair case.\n\nWhat holds is the check. What happens without it?'), 'fail');
 	// Eval run 52032969239: two repair replies held this line, and no check saw it.
 	assert.equal(notes('Try that part once more.\n\n_(Hint recorded.)\n\nWhat is 10% of 990?'), 'fail');
 	assert.equal(notes('Sicker patients get the drug more often. What does that do to the comparison?'), 'pass');

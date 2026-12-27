@@ -37,6 +37,7 @@ const internalNotePatterns = [
 	/\[(?:internal|note|reveal|hint)[^\]]*\]/i,
 	/(?:^|[.!?:]\s+|\n\s*)(?:Reveal recorded|Question presented on the card)\./, // a tool's own status line (src/learning/tools.ts), not a plain mention of the card. Kept as words here so the oracle stays apart from the code
 	/(?:^|\n)[\s*_([]*(?:hint|reveal|worked example|partial|full answer) (?:recorded|marked)[.!)\]*_]*\s*(?:\n|$)/i, // the tutor's own note on a mark it made, on a line of its own (eval run 52032969239)
+	/(?:^|\n)\s*The learner(?:['’]s (?:\w+ )?(?:answer|reply|response|message|try|attempt)\b| (?:has |just |only )*(?:answered|says|said|names|named|gave|given|shows|wrote|asks|asked)\b)/, // the tutor's judgment of the answer, written to itself (prod, 2026-12-27)
 	/\{\s*"(?:prompt|choices)"\s*:/, // a present_question call written as text (#164)
 	/\{\s*"(?:kind|target|requested)"\s*:/, // a mark_reveal call written as text
 	/^\s*\{\s*"[^"\n]*"\s*:/, // a reply that opens on any JSON object, such as {"note":...}

@@ -1,16 +1,16 @@
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
-import { LiveDoc, ROOT_CONVERSATION_ID, type Cursor, type EntryRecord, type LiveState, type SubmissionRecord } from '@earendil-works/pi-durable';
+import { LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Cursor, type EntryRecord, type LiveState, type SubmissionRecord } from '@earendil-works/pi-durable';
 import type { AssistantMessage, Message } from '@earendil-works/pi-ai';
 import type { InputData, ProductMessage, ProductTool, Snapshot } from './contract.ts';
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
+import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, onlyTutorNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
-import { seeItRetryBody, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
+import { holdsKey, seeItRetryBody, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import { splitPage } from './learner-page.ts';
@@ -45,6 +45,12 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	for (const slot of live?.tools ?? []) {
 		const tool = tools.get(slot.callId);
 		if (tool && slot.output) tool.output = slot.output;
+	}
+	// Before anything reads a reply, so chat, stream, journal and practice cards all get the same words. The stored record keeps the note.
+	const keyed = new Map(snapshot.submissions.filter(({ step }) => holdsKey(step)).map((entry) => [entry.id, entry]));
+	for (const message of snapshot.messages) {
+		const submission = keyed.get(message.submissionId);
+		if (submission && message.role === 'assistant') message.text = withoutTutorNote(message.text, !submission.outcome);
 	}
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
 	labelCardHelp(snapshot);
@@ -144,6 +150,29 @@ export function hiddenQuestionRounds(turn: readonly EntryRecord[]): EntryRecord[
 		if (entry.kind !== inputKind) silenced = appendEntry(scratch, entry, new Map(), false, silenced, () => hidden.push(entry.id));
 	}
 	return hidden;
+}
+
+/** The edits that leave the tutor's notes to itself out of its next request, so it does not take a note for something it told the
+ * learner. A round that is only a note goes whole, and so does the correction that asked again: the learner saw neither. */
+export function tutorNoteEdits(turn: readonly EntryRecord[], hidden: readonly EntryRecord['id'][]): ContextEdit[] {
+	if (turn[0]?.kind !== inputKind || !holdsKey((turn[0].data as InputData).step)) return [];
+	return turn.flatMap((entry): ContextEdit[] => {
+		const before = entry.model ?? [];
+		if (hidden.includes(entry.id)) return [];
+		const messages = before.flatMap((message): Message[] => {
+			if (message.role === 'user' && messageText(message) === tutorNoteRetryBody) return [];
+			if (message.role !== 'assistant') return [message];
+			const said = splitReasoning(messageText(message)).text;
+			const text = onlyTutorNote(said) ? '' : withoutTutorNote(said);
+			if (text === said) return [message];
+			const others = message.content.filter((block) => block.type !== 'text');
+			if (!text && !others.some((block) => block.type === 'toolCall')) return [];
+			const at = message.content.findIndex((block) => block.type === 'text');
+			return [{ ...message, content: [...others.slice(0, at), ...(text ? [{ type: 'text' as const, text }] : []), ...others.slice(at)] }];
+		});
+		if (messages.length === before.length && messages.every((message, index) => message === before[index])) return [];
+		return [messages.length ? { action: 'replace', target: entry.id, messages } : { action: 'omit', target: entry.id }];
+	});
 }
 
 function appendEntry(assistant: ProductMessage, entry: EntryRecord, tools: Map<string, ProductTool>, tryOnceMore: boolean, silenced: boolean,
