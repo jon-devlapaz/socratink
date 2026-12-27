@@ -399,6 +399,11 @@ export function mountChatSurface(options: Readonly<{
 			const empty = nothingSaidYet && !room;
 			if (document.body.classList.contains('conversation-empty') !== empty) snapStageBottom();
 			document.body.classList.toggle('conversation-empty', empty);
+			// As the page loads, the composer's place is not known until the conversation is read: at the foot of a chat, or up
+			// in Home. A chat opened later keeps the composer it has.
+			const unread = requestState.kind === 'restoring' && current.length === 0 && !room;
+			pageRead ||= !unread;
+			document.body.classList.toggle('conversation-unread', !pageRead);
 			arriveAtHeading(kind, empty);
 			syncSendButton();
 			// A blank Home takes back words left in Home's composer when a room or a goal's chat was opened from it (chat-draft.ts).
@@ -837,6 +842,9 @@ function isQuietToolStreamEvent(
 	}
 	return Boolean(event.toolCallId && quietToolIds.has(event.toolCallId));
 }
+
+/** This page has shown a conversation, or found that there is none. */
+let pageRead = false;
 
 /** Home and a conversation keep the composer at different heights. Switching between them snaps the stage's
  * bottom, so a reopened room paints where it stays: the ease meant for a growing composer slid the conversation

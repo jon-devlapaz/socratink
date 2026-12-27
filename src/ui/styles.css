@@ -276,6 +276,14 @@ p {
 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1), var(--ease-out), var(--ease-out);
 }
 
+/* The composer waits until the conversation is read (chat-surface.tsx): at the foot first, it then jumped up into Home.
+ * It takes no words until then anyway. A read that hangs gives it back after 10 s, as Home's own wait does. */
+body.conversation-unread .dock {
+	visibility: hidden;
+	transition: none;
+	animation: library-wait-ends 0s 10s forwards;
+}
+
 :is(html:has(.active-node .questionnaire), body.questionnaire-active) .dock:has(#storage-notice:empty) {
 	transform: translateY(calc(100% + 1rem));
 	opacity: 0;
