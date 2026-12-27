@@ -15,10 +15,13 @@ import { openGoalSoon, type OpenGoalSource } from './open-goal.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { roomHelpUntil } from './skill-map-judge.ts';
-import { isCardHome } from './one-card-route.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
+
+/** A map left by the one-card trial (/card.html, 26 to 27 December 2026). Its cards stay stored as practice, but Your maps never
+ * lists it and no ordinary visit starts on it, since that could earn a check. */
+const isCardHome = (mapConversationId: string): boolean => mapConversationId.endsWith(':one-card');
 
 /** `GET /api/maps`: every map the signed-in learner and their guest aliases own (saved maps,
  * slice A). The owner comes from the session only, as in History. 404 while skill maps are off.
@@ -39,7 +42,7 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		const [maps, open] = await Promise.all([store.listMaps(owners),
 			options.goals && onScreen && conversationBelongsToUser(onScreen, session.userId, aliases) ? openGoalSoon(options.goals, store, owners, onScreen) : undefined]);
 		const listed = maps.filter((map) => !isCardHome(map.id));
-		// Home's card stands for the check that has waited longest: only that one says whether it will count.
+		// Home's line stands for the check that has waited longest: only that one says whether it will count.
 		const first = readyToCheck(listed)[0];
 		const helpedUntil = first && options.roomLab && await roomHelpUntil({ roomLab: options.roomLab, learnerIds: owners, map: await store.latestMap(first.mapId, owners), home: first.mapId, roomId: first.id });
 		const due = helpedUntil && listed.find((map) => map.id === first.mapId)?.due.find((room) => room.id === first.id);

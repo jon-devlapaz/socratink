@@ -19,7 +19,7 @@ import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { mountMapListRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
-import { HomeDesk } from '../src/ui/home-desk.tsx';
+import { HomeNext } from '../src/ui/home-next.tsx';
 import { RoomOpening } from '../src/ui/room-opening.tsx';
 import { fakeModel, pageSnapshot } from './page-room-fixture.mjs';
 
@@ -39,17 +39,17 @@ test('the words say when the help was and when it stops counting', () => {
 	for (const until of [undefined, local(13, 9), local(13, 8)]) assert.equal(hint(until, local(13, 9)), plain);
 });
 
-test('Home\'s card and the check say it in place of "without help", and Home\'s key still starts the check', () => {
+test('Home says it under the check that is ready, and the check says it in place of "without help"', () => {
 	const now = Date.now();
 	const helpedUntil = new Date(now + 3_600_000).toISOString();
 	const warned = view.checkHint(helpedUntil, now);
 	assert.notEqual(warned, plain);
 	const shape = { rooms: [{ id: 'a', state: 'open', goal: true, due: true }], doors: [] };
-	const desk = (more) => createElement(HomeDesk, { now, onCheck: async () => true, onContinue: async () => true, onOpen() {}, onAllMaps() {},
+	const homeLine = (more) => createElement(HomeNext, { now, onCheck: async () => true, onContinue: async () => true, onOpenGoal: () => true,
 		maps: [{ id: 'm', title: 'Recursion', cleared: 0, rooms: 1, lastActiveAt: '2026-12-01T00:00:00.000Z', shape, due: [{ id: 'a', title: 'Base case', at: '2026-12-01T00:00:00.000Z', ...more }] }] });
-	assert.equal(text(desk({ helpedUntil }), '.home-desk-hint'), warned);
-	assert.match(text(desk({ helpedUntil }), '.home-desk-action'), /Start the check/);
-	assert.equal(text(desk({}), '.home-desk-hint'), plain);
+	assert.equal(text(homeLine({ helpedUntil }), '.home-next-note'), warned);
+	assert.match(text(homeLine({ helpedUntil }), 'button'), /^Ready to check: Base case/);
+	assert.equal(text(homeLine({}), '.home-next-note'), undefined, 'the check itself asks for memory');
 	const check = (more) => createElement(RoomOpening, { room: { roomTitle: 'Base case' }, opening: { move: 'due', roomTitle: 'Base case', question: 'When does it stop?', mode: 'due', ...more } });
 	assert.equal(text(check({ helpedUntil }), '.room-opening-hint'), warned);
 	assert.equal(text(check({}), '.room-opening-hint'), plain);

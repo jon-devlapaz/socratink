@@ -13,7 +13,7 @@ export const home = `${userId}:curated-recursion`;
 export const recursion = curatedFor('recursion');
 
 /** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time.
- * `late`: how long the page's script, the session, the library or the map list takes to arrive, as on a slow phone.
+ * `late`: how long the page's script, the session, the library, the map list or a conversation takes to arrive, as on a slow phone.
  * `fresh`: the browser holds no session yet, so the first read is refused and Home mints a guest.
  * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
  * `goals`: what the server answers when a page is added; those requests are in `asked`, not in `posts`.
@@ -77,6 +77,7 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 			messages.push({ role: 'user', display: 'visible', submissionId: 'first', parts: [{ type: 'text', text: body.body }] });
 			return route.fulfill({ status: 202, json: { submissionId: 'first' }, headers: turnsUsed(1) });
 		}
+		if (request.method() === 'GET' && !action) await wait(late.history);
 		const held = request.method() === 'GET' && chats[id]?.[action || 'history'];
 		if (held) return route.fulfill(action === 'events' ? { contentType: 'text/event-stream', body: held } : { json: held, headers: action ? {} : turnsUsed() });
 		// The server's opening for a begun room (room-start.ts): a half-there room finishes on its lesson.
@@ -115,14 +116,14 @@ export const watchHome = () => {
 		const layout = document.querySelector('.conversation-layout');
 		const styled = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() !== '';
 		if (styled && layout && getComputedStyle(layout).visibility === 'visible') {
-			if (document.body.classList.contains('discovery-on')) window.homeSeen.stageTops.push(document.querySelector('.stage').offsetTop);
+			if (document.querySelector('.discovery')?.checkVisibility()) window.homeSeen.stageTops.push(document.querySelector('.stage').offsetTop);
 			else if (document.querySelector('.intro')?.checkVisibility()) window.homeSeen.plain = true;
 		}
 		requestAnimationFrame(look);
 	};
 	requestAnimationFrame(look);
 };
-/** Home's writing box: the first thing on Home, or under the desk of a learner who has maps. */
+/** Home's heading, the first thing on Home for every learner. */
 export const homeHeading = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
 
 /** The books on Home's shelf, by their titles. */

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { checkQuestion, checkTimeWords, practiceLine, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, checkTimeWords, practiceLine, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -435,7 +435,7 @@ test('GET /api/maps lists only the session learner\'s maps and their guest alias
 	const list = (target, learner) => target.request(appConfig.mapsPath, { headers: learner ? { cookie: learner.cookie } : {} });
 	try {
 		const [learner, earlier, stranger] = [await guest(), await guest(), await guest()];
-		// The one-card trial's own map (one-card-route.ts), even one that is not archived: a visit from here could earn a check.
+		// A map left by the one-card trial (skill-map-route.ts), even one that is not archived: a visit from here could earn a check.
 		await store.saveMap(`${learner.userId}:one-card`, map, new Date(Date.UTC(2026, 11, 4)));
 		await store.saveMap(`${learner.userId}:mine`, map, new Date(Date.UTC(2026, 11, 1)));
 		await store.saveMap(`${earlier.userId}:before`, map, new Date(Date.UTC(2026, 11, 2)));
@@ -480,6 +480,26 @@ test('after sign-in, Practice this room works on a map drawn as a guest, and onl
 		const view = (await (await appFor([guest]).request(`/${encodeURIComponent(practice)}/map`)).json()).map;
 		assert.equal(view?.goal, 'Write recursive functions', 'the practice conversation shows the guest map');
 		assert.equal(room(view, 'base-case').visited, true, 'with the answer given as a guest');
+	} finally {
+		await store.close();
+	}
+});
+
+// /card.html is gone, but its learners' maps stay stored. An ordinary visit to one could earn a check from practice.
+test('no visit starts on a map left by the one-card trial', async () => {
+	const learner = 'learner-card';
+	const [trial, visit] = [`${learner}:one-card`, `${learner}:fresh`];
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountSkillMapRoute(app, store);
+	const link = (from) => app.request(`/${encodeURIComponent(visit)}/map/link`, { method: 'POST', body: JSON.stringify({ from, roomId: 'base-case' }),
+		headers: { 'Content-Type': 'application/json' } });
+	try {
+		for (const home of [trial, `${learner}:mine`]) await store.saveMap(home, map);
+		await store.linkMap(`${trial}-1`, trial, 'base-case', new Date(), 'practice');
+		for (const from of [trial, `${trial}-1`]) assert.equal((await link(from)).status, 400, from);
+		assert.equal(await store.linkMode(visit, [learner]), undefined);
+		assert.equal((await link(`${learner}:mine`)).status, 200, 'the same visit to an ordinary map starts');
 	} finally {
 		await store.close();
 	}
@@ -715,17 +735,13 @@ test('a check time is said in the learner\'s own calendar: today, tomorrow, a we
 	assert.equal(checkTimeWords(at(28, 9), now), 'Dec 28 at 9\u00a0AM', 'a week or more: the date');
 });
 
-test('Home desk words: the card asks what the room checks, says how long it has waited, and when the next check opens', () => {
+test('a check asks what its room checks, and the next one says when it opens', () => {
 	assert.equal(checkQuestion('Name the case where a recursion stops, and say why it must exist'),
 		'Can you name the case where a recursion stops, and say why it must exist?');
 	assert.equal(checkQuestion('Explain why a loop ends.'), 'Can you explain why a loop ends?', 'no stop before the question mark');
 	// Noon UTC stays on the same calendar day from UTC-11 to UTC+11, so the test holds in any CI time zone.
 	const noon = (day) => Date.UTC(2026, 11, day, 12);
 	const at = (day) => new Date(noon(day)).toISOString();
-	assert.equal(readySince(at(13), noon(13)), 'Ready today');
-	assert.equal(readySince(at(12), noon(13)), 'Ready since yesterday');
-	assert.equal(readySince(at(8), noon(13)), 'Ready since Tuesday', 'Dec 8, 2026 is a Tuesday');
-	assert.equal(readySince(at(3), noon(13)), 'Ready since Dec 3', 'a week or more: the date');
 	assert.equal(nextCheckWords(at(13), noon(13)), 'Your next check opens later today.');
 	assert.equal(nextCheckWords(at(14), noon(13)), 'Your next check opens tomorrow.');
 	assert.equal(nextCheckWords(at(16), noon(13)), 'Your next check opens on Wednesday.', 'Dec 16, 2026 is a Wednesday');
@@ -814,9 +830,11 @@ test('a room shows what is left to clear it as the rules that clear it, never a 
 	assert.equal(room(cleared, 'base-case').toClear, undefined, 'a cleared room says Cleared, not a checklist');
 	assert.equal(toClearLine({ steps: [], answersLeft: 1 }), '1 more right answer on your own clears it.');
 	assert.equal(toClearLine({ steps: [], answersLeft: 2 }), 'Up to 2 more right answers on your own clear it.');
-	assert.equal(toClearLine({ steps: [], waitsOnDoors: true }), 'Clears once the rooms before it are cleared.');
-	assert.equal(toClearLine({ finals: { right: 0, of: 5 } }), 'Clears on a final check: one right answer for each of the 5 rooms.');
-	assert.equal(toClearLine({ finals: { right: 2, of: 5 } }), 'Final check: 2 of 5 rooms right.');
+	const met = [{ step: 'own', done: true }];
+	assert.equal(toClearLine({ steps: met, waitsOnDoors: true }), 'Clears once the rooms before it are cleared.');
+	assert.equal(toClearLine({ steps: met, answersLeft: 1, waitsOnDoors: true }), 'Needs 1 more right answer on your own, and the rooms before it cleared.');
+	assert.equal(toClearLine({ steps: met, answersLeft: 2, waitsOnDoors: true }), 'Needs up to 2 more right answers on your own, and the rooms before it cleared.');
+	assert.equal(toClearLine({ steps: [{ step: 'own', done: false }], waitsOnDoors: true }), 'Needs the rooms before it cleared too.');
 });
 
 // Audit 2026-12-15: after help, the next right answer in the room did not count to clear it, yet its mark said

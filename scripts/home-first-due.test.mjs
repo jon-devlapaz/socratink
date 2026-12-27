@@ -29,15 +29,14 @@ async function onYesterday(t, held = { history: history() }) {
 	await expect(app.page.getByText(asked)).toBeVisible();
 	return { ...app, held, due: () => { maps[0] = row(true); } };
 }
-const card = (page) => page.locator('.home-desk-card');
+const next = (page) => page.getByRole('region', { name: 'Your next step' });
 const isHome = async (page) => {
-	await expect(card(page)).toContainText('Base case');
-	await expect(page.getByRole('button', { name: 'Start the check' })).toBeVisible();
+	await expect(next(page).getByRole('button', { name: 'Ready to check: Base case' })).toBeVisible();
 	await expect(page.getByText(asked)).toHaveCount(0);
 };
 const isChat = async (page) => {
 	await expect(page.getByText(asked)).toBeVisible();
-	await expect(card(page)).toBeHidden();
+	await expect(next(page)).toBeHidden();
 };
 
 test('a fresh load with a check due shows Home, a reload or a new tab, and sends nothing', async (t) => {
