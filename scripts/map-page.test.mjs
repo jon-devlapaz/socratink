@@ -437,12 +437,12 @@ test('Manage map is one quiet key in the head, and its row lines up with the col
 		range.selectNodeContents(rename);
 		const probe = row.appendChild(Object.assign(document.createElement('button'), { className: 'skill-map-all', textContent: 'Your words' }));
 		const edge = row.closest('.skill-map-page').getBoundingClientRect().left;
-		const sizes = [getComputedStyle(rename).fontSize, getComputedStyle(probe).fontSize];
+		const sizes = [rename, probe].map((link) => { const { fontSize, fontWeight, textUnderlineOffset } = getComputedStyle(link); return `${fontSize}, weight ${fontWeight}, underline ${textUnderlineOffset} down`; });
 		probe.remove();
 		return { text: range.getBoundingClientRect().left, edge, sizes };
 	});
 	assert.ok(Math.abs(placed.text - placed.edge) < 0.5, `Rename starts on the column's edge (${placed.text} and ${placed.edge})`);
-	assert.equal(placed.sizes[0], placed.sizes[1], 'at the links\' size');
+	assert.equal(placed.sizes[0], placed.sizes[1], 'at the links\' size, weight and underline');
 });
 
 test('a due room says Ready to check on its key over the drawing and on the band of its back, and its words link names the room\'s words', async (t) => {

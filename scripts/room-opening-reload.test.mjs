@@ -104,6 +104,28 @@ test('a learner reloads a room they just began, and the room stays still as its 
 	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the room's title moved after its first frame (title top ${moves.join('>')}; ${layouts.join(' | ')})`);
 });
 
+// Phone dogfood, 2026-12-17: the opening added its own inset inside the step's, so its words started 20px further in
+// than every later tutor line.
+test('a room\'s name, can-do line and lesson start on the same edge as every later tutor line', async (t) => {
+	const { page, origin } = await openRoom(t, { viewport: { width: 390, height: 844 } });
+	await page.goto(origin);
+	await page.locator('#message').waitFor();
+	await page.evaluate(({ key, mark }) => localStorage.setItem(`socratink-room-start:${localStorage.getItem(key)}`, JSON.stringify(mark)),
+		{ key: appConfig.chatConversationStorageKey, mark: { roomTitle, canDo: opening.canDo } });
+	await page.reload();
+	await page.getByText(question).waitFor();
+	const starts = await page.evaluate(() => {
+		document.querySelector('#active-turn').append(Object.assign(document.createElement('div'),
+			{ className: 'turn assistant', innerHTML: '<div class="turn-markdown"><p>A later line</p></div>' }));
+		return ['.room-opening-room', '.room-opening-goal', '.room-opening-lesson', '.turn.assistant p'].map((line) => {
+			const range = document.createRange();
+			range.selectNodeContents(document.querySelector(`#active-turn ${line}`));
+			return { line, left: Math.round(range.getClientRects()[0].left) };
+		});
+	});
+	assert.deepEqual(starts.filter(({ left }) => Math.abs(left - starts.at(-1).left) > 1), [], JSON.stringify(starts));
+});
+
 // Expensive audit 1b (2026-12-14): in Safari on an iPhone 15 (393x659) a room's opening, with the learner's own
 // words and a full lesson, was 194px taller than the view. Its question waited under the writing field, and nothing
 // said it was there. Jon's pick: the lesson stays first and Latest offers the question. Failure cases: the opening is

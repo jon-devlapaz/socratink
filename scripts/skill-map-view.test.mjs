@@ -8,6 +8,7 @@ import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId, writeSessionCookie } from '../src/server/session.ts';
+import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { mountMapListRoute, mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { pageLine, pageMap } from './page-room-fixture.mjs';
@@ -932,4 +933,17 @@ test('a one-room map is titled by its room', () => {
 	assert.equal(mapTitle(view), view.rooms[0].title);
 	assert.equal(mapTitle({ ...view, title: 'Cells' }), 'Cells', 'the learner\'s own name wins');
 	assert.equal(mapTitle(mapView(map, [])), 'Write a recursion', 'a map of more rooms keeps its goal room\'s name');
+});
+
+test('a map says "through the door" only for a pass of its own: a pass on another saved copy says it was elsewhere', async (t) => {
+	const { map } = curatedFor('utilitarianism');
+	const [store, lab] = [createSqliteSkillMapStore(':memory:'), createSqliteRoomLabStore(':memory:')];
+	t.after(async () => { await store.close(); await lab.close(); });
+	const [mine, other] = ['learner:curated-utilitarianism', 'learner:typed'];
+	for (const id of [mine, other]) await store.saveMap(id, map);
+	await lab.write('learner', 'utilitarianism', 'consequences', { tries: [{ day: '2026-12-16', passed: true, gaps: [] }], home: other }, 0);
+	const app = new Hono();
+	mountSkillMapRoute(app, store, undefined, { learner: async () => 'learner', store: lab });
+	const door = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map.rooms.find((room) => room.id === 'consequences').door;
+	assert.deepEqual([await door(mine), await door(other)], ['elsewhere', 'through']);
 });

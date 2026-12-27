@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { askCount, checkMap, judgeTasks, modelFlags, score, taskPack } from './map-quality.mjs';
 
@@ -118,4 +120,32 @@ test('a count prompt is flagged whatever else it says, and a changed key needs a
 	for (const item of [kinds, unrelated, mismatch, fixedPair]) assert.ok(openSet(item), item.prompt);
 	assert.ok(!isReviewed(fixedPair, reviewed), 'the reviewed prompt with a one-pair key is not the reviewed question');
 	assert.ok(isReviewed({ prompt: context.prompt, keyIdeas: context.keyIdeas }, reviewed));
+});
+
+// Failure cases: 22 keys held an idea the question never asked for, so a full answer was graded partly right (PR 551), and a room's
+// last question was answered by the words of the two before it (PR 540). The checker cannot tell a real fault from a fair pair, so
+// the pairs it flagged on 2026-12-27 are kept as they stood. A new flag, or a flagged pair whose words change, needs a person to read it.
+test('no curated question starts asking for less than its key holds, or has its answer told before it is asked', () => {
+	const unfair = /^(?:asks-fewer|(?:prompt|lesson|earlier-prompt)-states-key)$/u;
+	const known = JSON.parse(readFileSync(new URL('../evals/map-quality/known-flags.json', import.meta.url), 'utf8'));
+	const dir = new URL('../src/learning/curated-maps/', import.meta.url);
+	const flagged = readdirSync(dir).filter((name) => name.endsWith('.json')).flatMap((name) => checkMap(JSON.parse(readFileSync(new URL(name, dir), 'utf8'))).flatMap((item) => {
+		const flags = item.flags.filter((flag) => unfair.test(flag.rule));
+		const words = createHash('sha256').update(JSON.stringify([item.prompt, item.keyIdeas])).digest('hex').slice(0, 12);
+		return flags.length ? [{ id: `${name.replace('.json', '')} ${item.id}`, mark: `${[...new Set(flags.map((flag) => flag.rule))].join(' ')} ${words}`, flags }] : [];
+	}));
+	const fresh = flagged.filter(({ id, mark }) => known[id] !== mark);
+	assert.equal(fresh.length, 0, `Reword the question or its key. If a full answer to these words does get full marks, add the line to evals/map-quality/known-flags.json:\n${
+		fresh.map(({ id, mark, flags }) => `"${id}": "${mark}"\n${flags.map((flag) => `    ${flag.rule}: ${flag.detail}`).join('\n')}`).join('\n')}`);
+	assert.deepEqual(Object.keys(known).filter((id) => !flagged.some((item) => item.id === id)), [], 'a question that is no longer flagged leaves the list');
+});
+
+test('a later answer that an earlier question of the room already tells is flagged', () => {
+	const keyIdeas = ['odds for the next token, given the text so far'];
+	const rows = checkMap(map([room('odds', '', [
+		{ prompt: 'After the text “Once upon a”, a model gives the token “time” odds of 90%. What must be true of the odds of all the other tokens?', keyIdeas: ['together they are 10%'] },
+		{ prompt: 'What does a language model give back instead?', keyIdeas },
+	]), room('other', '', [{ prompt: 'What does a language model give back instead?', keyIdeas }])]));
+	const told = (row) => row.flags.some((flag) => flag.rule === 'earlier-prompt-states-key');
+	assert.deepEqual(rows.map(told), [false, true, false], 'only within one room');
 });

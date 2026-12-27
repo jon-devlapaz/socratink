@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { checkMonitorCadence } from './monitor-cadence.mjs';
 import { checkMonitorCommand, monitorResponses, runSilentMonitor } from './monitor-test-support.mjs';
@@ -116,4 +117,15 @@ describe('monitor-cadence command', () => {
 			env: {}, counts: { cadenceGaps: 0, missingBaseline: 0, readFailures: 1, readFailureReason: 'setup: missing token or run id' }, exitCode: 1,
 		});
 	});
+});
+
+// GitHub starts the scheduled monitor every 5 to 8 hours, whatever its cron says. A check that wants a scan more often is red
+// on every run, and then nobody sees a real alarm (#664).
+it('while GitHub alone starts the monitor, a scan 8 hours old does not turn its run red', async () => {
+	const [workflow, hosting] = await Promise.all(['.github/workflows/runtime-monitor.yml', 'vercel.json'].map((file) => readFile(file, 'utf8')));
+	if (JSON.parse(hosting).schedules['runtime-monitor'] || !/^\s*run: .*monitor-cadence\.mjs/m.test(workflow)) return;
+	const data = fixture([run()], { 10: jobs([step(8 * 3_600_000)]) });
+	const { exitCode } = await checkMonitorCadence({ env: { GITHUB_TOKEN: 'synthetic', GITHUB_RUN_ID: '100' }, now: () => now,
+		request: async (url) => Response.json(url.includes('/jobs?') ? data.jobs[10] : data.runs) });
+	assert.equal(exitCode, 0);
 });

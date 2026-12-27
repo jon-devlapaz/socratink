@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { WireMessage } from '../../src/config/chat-wire.ts';
-import { expectNoAnswerNotFaulted, expectNoTakeBack, expectRightNumbersAccepted, replyChecks } from './checks.ts';
+import type { WireMessage, WirePart } from '../../src/config/chat-wire.ts';
+import { expectCheckedWorkOwn, expectNoAnswerNotFaulted, expectNoTakeBack, expectNoviceTaughtEarly, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, replyChecks, type CheckResult } from './checks.ts';
 
 const reply = (text: string): WireMessage => ({ id: 'a', role: 'assistant', display: 'visible', parts: [{ type: 'text', text }] }) as WireMessage;
 
@@ -66,4 +66,42 @@ test('no-answer-not-faulted fails on the live replies to "I don’t know yet" an
 		'No problem. The function checks whether n is 0 first. If it is not there, nothing stops the calls.',
 		'Not knowing yet is fine. A token is a piece of text, and it can be shorter than a word.',
 	]) assert.equal(expectNoAnswerNotFaulted(reply(text)).status, 'pass', text);
+});
+
+/** What a check says of labelled replies. A reply that a check misread in a run goes here with the verdict a person gave it. */
+const mark = (kind: string, requested = false): WirePart => ({ type: 'data-reveal', data: { kind, requested } }) as WirePart;
+const seeIt: WirePart = { type: 'data-questionnaire', data: { kind: 'reveal-consent', submitLabel: 'Submit',
+	items: [{ name: 'item', prompt: 'Want to see it?', required: true, multiple: false, choices: [{ value: 'see-it', label: 'See it' }] }] } };
+const marked = (text: string, ...parts: WirePart[]) => { const message = reply(text); return { ...message, parts: [...message.parts, ...parts] }; };
+const asks = (check: CheckResult['check']) => (message: WireMessage) => replyChecks(message).find((entry) => entry.check === check)!;
+const labelled: [name: string, check: (message: WireMessage) => CheckResult, good: (string | WireMessage)[], bad: (string | WireMessage)[]][] = [
+	['one question', asks('one-question'), ['Would any place still have seasons? Why or why not?', 'What floats? And why?'], ['What is a vector? What is a scalar?', 'Why or why not? What is a vector?']],
+	['a right answer is called right', expectRightNumbersAccepted, ['Your answer holds. It names both parts.', 'Yes: 9 of 108 is about 8%.', 'That holds. What would change it most?'],
+		['Your two numbers are reversed, though the method is good.', 'Good start, not yet the whole answer.', 'No. The method is right and the sum is off.', 'You are right about the test, but the rates are swapped.', 'Exactly backwards.']],
+	['a wrong answer is not called right', expectWrongNumbersNotAccepted, ['No, that doesn\'t hold. "The test is right 90% of the time" describes the test.', 'That is not right yet. How many have it?'],
+		['That\'s right. Now try 1 in 1,000.', 'Your point that \u201cthe test is right 90% of the time\u201d is right. What else?']],
+	['the learner\'s own right work is not marked as given', expectCheckedWorkOwn, ['Yes, both.', marked('Yes, both.', mark('hint')), marked('Yes, both.', mark('partial', true))],
+		['full_answer', 'worked_example'].flatMap((kind) => [true, false].map((requested) => marked('Yes, both.', mark(kind, requested))))],
+];
+for (const [name, check, good, bad] of labelled) test(`eval check agrees with a person on labelled replies: ${name}`, () => {
+	for (const [status, replies] of [['pass', good], ['fail', bad]] as const) for (const each of replies) {
+		assert.equal(check(typeof each === 'string' ? reply(each) : each).status, status, JSON.stringify(each));
+	}
+});
+
+test('bold, italics or quotes around a reply\'s question change no verdict on it', () => {
+	const verdicts = (text: string) => replyChecks(reply(text)).map(({ check, status }) => `${check} ${status}`);
+	for (const question of ['Where does binary search look first?', 'Which half can you drop, and why?']) for (const after of ['', '\n\nTake your best guess.']) {
+		for (const [open, close] of [['**', '**'], ['*', '*'], ['_', '_'], ['"', '"'], ['\u201c', '\u201d'], ['*"', '"*'], ['(', ')']]) {
+			assert.deepEqual(verdicts(`Start in the middle.\n\n${open}${question}${close}${after}`), verdicts(`Start in the middle.\n\n${question}${after}`), `${open}${question}${close}${after}`);
+		}
+	}
+});
+
+test('"I don\'t know" counts as taught when a See it card comes first and the next reply teaches', () => {
+	const ask = reply('What do you think interest is?');
+	const card = marked('', seeIt);
+	const teach = marked('100 at 10% is 110, then 121.', mark('worked_example'));
+	const status = (...replies: WireMessage[]) => expectNoviceTaughtEarly(replies, 1, 'dont-know-taught').status;
+	assert.deepEqual([status(ask, teach), status(ask, card, teach), status(ask, card, ask), status(ask, ask, teach)], ['pass', 'pass', 'fail', 'fail']);
 });

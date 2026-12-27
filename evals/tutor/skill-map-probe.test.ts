@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
+import { cardOf } from './checks.ts';
 import { runEval } from './run.ts';
+import type { Turn } from './scenarios.ts';
 import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
 import { probeAnswers, probeScenario, readConversation, summarizeProbe, type ProbeConversation } from './skill-map-probe.ts';
 
@@ -57,6 +59,7 @@ test('the probe reads the map and checks the engine stored, each beside its answ
 			resolveModel: async () => ({ provider: 'jon-local', modelId: 'fake', apiKey: 'fake', baseUrl, contextWindow: 128000, maxTokens: 4096 }),
 			turnTimeoutMs: 20_000 }));
 		assert.equal(results[0]!.turns.length, probeAnswers.length + 1);
+		assert.ok(results[0]!.turns.slice(2).every((turn) => turn.judged), 'each answer is graded before the next message goes');
 		const conversation = await readConversation(store, results[0]!);
 		assert.equal(conversation.map?.rooms.length, 4, 'the engine drew a map once the tutor showed its skill map');
 		assert.deepEqual(conversation.grades.map((grade) => [grade.answer, grade.graded]), [[1, false], [2, true], [3, true], [4, true], [5, true]],
@@ -74,4 +77,18 @@ test('an answer with no check counts against the grade rate, not agreement', () 
 	] };
 	const summary = summarizeProbe([conversation]);
 	assert.deepEqual([summary.maps, summary.answers, summary.graded, summary.agreed, summary.agreement], [0, 5, 1, 1, 1]);
+});
+
+test('the learner still gives every scripted answer when a See it card follows each one', async () => {
+	const scenario = probeScenario();
+	const reply = { id: 'a', role: 'assistant', display: 'visible', parts: [{ type: 'data-questionnaire', data: { kind: 'reveal-consent', submitLabel: 'Submit',
+		items: [{ name: 'item', prompt: 'Want to see it?', required: true, multiple: false, choices: [{ value: 'see-it', label: 'See it' }] }] } }] } as unknown as Turn['reply'];
+	assert.ok(cardOf(reply));
+	const turns: Turn[] = [];
+	while (turns.length < scenario.maxTurns!) {
+		const next = await scenario.next(turns, async () => '');
+		if (!next) break;
+		turns.push({ learner: next.text, outcome: 'completed', step: next.step, autoConsent: next.autoConsent, reply: next.step && next.step !== '0' ? reply : undefined });
+	}
+	for (const { say } of probeAnswers) assert.ok(turns.some((turn) => turn.learner === say), `never sent: ${say}`);
 });

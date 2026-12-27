@@ -7,10 +7,12 @@ import { appConfig } from '../src/config/app.config.ts';
 // to following the device. Light, Dark and System are now three picks, and System is one of them.
 const dom = new JSDOM('<!doctype html><meta id="theme-color" content="#fffcf0"><body>', { url: 'https://socratink.test/' });
 let systemDark = true;
+let deviceChanges = () => {};
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
 	requestAnimationFrame: (run) => setTimeout(run, 0) });
-dom.window.matchMedia = (query) => ({ matches: query.includes('dark') ? systemDark : false, addEventListener() {}, removeEventListener() {} });
-const { chosenAppearance, setAppearance } = await import('../src/ui/theme.ts');
+dom.window.matchMedia = (query) => ({ matches: query.includes('dark') ? systemDark : false,
+	addEventListener(type, run) { deviceChanges = run; }, removeEventListener() {} });
+const { chosenAppearance, setAppearance, watchSystemAppearance } = await import('../src/ui/theme.ts');
 const root = dom.window.document.documentElement;
 const color = () => dom.window.document.querySelector('#theme-color').getAttribute('content');
 const button = dom.window.document.body;
@@ -30,4 +32,14 @@ test('a pinned pick holds, and System lets go of it', async () => {
 	assert.equal(localStorage.getItem(appConfig.themeStorageKey), 'system');
 	assert.equal(chosenAppearance(), 'system');
 	assert.equal(color(), '#100f0f', 'the browser bar follows the device too');
+});
+
+test('in a browser that blocks storage, a picked theme holds when the device changes', async (t) => {
+	for (const call of ['getItem', 'setItem']) t.mock.method(dom.window.Storage.prototype, call, () => { throw new Error('blocked'); });
+	watchSystemAppearance();
+	await setAppearance('light', button);
+	deviceChanges();
+	assert.equal(root.dataset.theme, 'light');
+	assert.equal(chosenAppearance(), 'light');
+	assert.equal(color(), '#fffcf0', 'the browser bar keeps the picked theme too');
 });

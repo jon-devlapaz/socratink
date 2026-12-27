@@ -50,6 +50,13 @@ test('a reveal without supplied prose does not show a label', () => {
 	assert.equal(pending.querySelector('.reveal-mark'), null);
 });
 
+// The wait once held a "Thinking" toggle over one canned line, as if there were steps to read (2026-12-13).
+test('while the learner waits for a reply, Stop is the only thing to press and nothing claims to be a step', () => {
+	const pending = render(PendingTurn, { view: { markdown: '' }, tools: [], onCancel() {}, cancelDisabled: false });
+	assert.deepEqual([...pending.querySelectorAll('button, a, summary, [aria-expanded]')].map((key) => key.getAttribute('aria-label')), ['Stop reply']);
+	assert.equal(pending.querySelector('li, details'), null);
+});
+
 // Failure cases: an answered card-only turn shows an empty body, or a learner
 // turn shows the message sent to the tutor instead of the learner's words.
 test('an answered card shows its question and the answer shows as the learner\'s', () => {
@@ -69,6 +76,15 @@ test('an answered card shows its question and the answer shows as the learner\'s
 		assert.match(root.textContent, /The first, it arrived/);
 		assert.doesNotMatch(root.textContent, /Questionnaire answers|Which request/);
 	}
+});
+
+test('a reply is Socratink\'s, and shows its formatting and not the marks that made it', () => {
+	const [reply] = visibleTurnsFromHistory({ settlements: [], messages: [message('assistant', '**Ice** floats: call `density(ice)`.')] });
+	for (const root of renderViews(reply)) {
+		assert.equal(root.querySelector('.sr-only').textContent, 'Socratink');
+		assert.match(root.textContent, /Ice floats: call density\(ice\)\./);
+	}
+	assert.equal(renderViews(reply)[0].querySelector('strong').textContent, 'Ice');
 });
 
 test('earlier steps preserve the learner’s literal symbols and line breaks', () => {

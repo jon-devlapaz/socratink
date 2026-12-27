@@ -157,3 +157,10 @@ test('help decisions allow the owner, writing fields, comments and the raw audit
 	]), []);
 	assert.equal(findProblems([{ file, text: `${audit} const bypass = check.aided;` }]).length, 1);
 });
+
+test('output-committed fails on files a build, a test or an eval wrote, and passes source with a similar name', () => {
+	const problems = findProblems(['.cache/tutor-eval/run.json', 'dist/client/index.html', '.variate/out.md', 'evals/tutor/coverage/index.html'].map((file) => ({ file, text: '' })));
+	assert.equal(problems.length, 4);
+	assert.match(problems[0], /\[output-committed\].*\.gitignore/);
+	assert.deepEqual(findProblems(['scripts/dist-freshness.mjs', 'evals/loop/logs.ts', 'src/server/durable/storage.test.ts'].map((file) => ({ file, text: '' }))), []);
+});

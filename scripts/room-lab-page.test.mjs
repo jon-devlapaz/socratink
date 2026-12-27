@@ -143,6 +143,15 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 			assert.ok(words.length < check.prompt.length, `the row is shorter than the full question (${words.length} of ${check.prompt.length} characters)`);
 			assert.match(words, new RegExp(`${check.keyIdeas.length} ideas? not seen`));
 		}
+		// 26 of the written questions are one sentence, up to 227 characters: a row shows two lines of it (break-ui, 2026-12-17).
+		const lines = await missed.first().locator('span').first().evaluate((question) => {
+			const was = question.textContent;
+			question.textContent = 'Which speaker looks at what follows from the act, and why would that speaker still say yes '.repeat(4);
+			const tall = question.offsetHeight / parseFloat(getComputedStyle(question).lineHeight);
+			question.textContent = was;
+			return tall;
+		});
+		assert.ok(lines < 2.5, `a long question takes ${lines.toFixed(1)} lines of its row at ${viewport.width}px`);
 		await shot('door-missed');
 		await fits();
 		await page.getByRole('button', { name: 'Go to the tutor' }).click();

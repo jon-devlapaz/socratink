@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { describe, it } from 'node:test';
+import * as v from 'valibot';
 import { looksLikeUnboxedChoices, presentQuestionRetryReason, presentQuestionToolName } from '../src/learning/present-question.ts';
-import { questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
+import { PresentQuestionInputSchema, questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
 
 describe('questionnaireFromPresentQuestion', () => {
 	it('keeps an explicit choice value when later labels repeat', () => {
@@ -58,6 +59,19 @@ describe('looksLikeUnboxedChoices', () => {
 	]) {
 		it(name, () => assert.equal(looksLikeUnboxedChoices(text), expected));
 	}
+});
+
+// Each style was missed once: letters past D (93a22bd7), bold (8ae3bcec), lower case and brackets (599a8212).
+test('choices written out as text are found at every length a card can hold, whatever marks the letters', () => {
+	const card = (count) => ({ prompt: 'Which one?', choices: Array.from({ length: count }, (_, index) => `Answer ${index + 1}`) });
+	let count = 2;
+	for (; v.is(PresentQuestionInputSchema, card(count)); count += 1) {
+		for (const mark of ['A.', 'A)', 'a.', 'a)', '(a)', '(A)', '**A.**', '*A)*', '__A.__', '_a)_', '**(a)**']) {
+			const list = card(count).choices.map((answer, index) => `${mark.replace(/a/iu, (letter) => String.fromCharCode(letter.charCodeAt(0) + index))} ${answer}`).join('\n');
+			for (const text of [list, `Pick one:\n${list}`, `${list}\n\nWhich one is right?`]) assert.equal(looksLikeUnboxedChoices(text), true, text);
+		}
+	}
+	assert.ok(count > 2, 'a card holds at least two choices');
 });
 
 describe('presentQuestionRetryReason', () => {
