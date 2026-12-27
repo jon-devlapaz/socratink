@@ -41,8 +41,8 @@ type DiscoveryProps = {
 	/** Home's desk for a learner who has maps (home-desk.tsx): it leads the library screen, and the cards
 	 * below it become "Start something new". */
 	desk?: ReactNode;
-	/** Home opens on Begin (a writing box, with the library as a shelf under it) instead of the cards: a guest
-	 * with no maps yet. Its "See all" opens the cards. */
+	/** Home opens on Begin (a writing box, with the library as a shelf under it) instead of the cards: a learner
+	 * with no maps yet, signed in or not. Its "See all" opens the cards. */
 	begin?: boolean;
 	/** Another page (History, Your maps, Settings) is open over Home. */
 	away?: boolean;

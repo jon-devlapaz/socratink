@@ -817,7 +817,7 @@ test('a page whose script cannot load shows Home at once, not after the wait for
 test('once the session answers, its time limit no longer ends the wait for a library on its way', async (t) => {
 	// The 5 s limit kept running after the session answered, so a desk still on its way at 5 s lost to the plain Home.
 	const { page } = await openApp(t, { init: watchHome, late: { session: 4_500, maps: 1_500 } });
-	await expect(libraryHeading(page)).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
 	assert.equal(await page.evaluate(() => window.homeSeen.plain), false, 'the plain Home showed before the library');
 });
 
