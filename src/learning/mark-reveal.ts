@@ -63,8 +63,56 @@ export function asksForHint(learnerText: string): boolean {
  * message, including a first message that also asks the question. Card answers,
  * steering, quoted lines and fenced code are not the learner's request. */
 export function asksForAnswer(learnerText: string): boolean {
-	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return false;
-	const own = learnerText.replace(/^(```|~~~)[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm, '')
+	return answerRequest.test(ownWords(learnerText));
+}
+
+/** The words at the start of a clause that say the learner does not know, about themselves: not a no to the answer. Only these
+ * words are set aside; what comes after them still counts. */
+const notKnowing = /^(?:(?:(?:sorry|ok|okay|honestly|well|and|but|so|still|please)\s+)*(?:(?:i|i'?m|i am|i'?ve|i have)\s+)?(?:(?:really|just|still|honestly)\s+)*(?:do(?:n'?t| not)|not|never|no|have no)\s+(?:(?:really|even|quite|at all)\s+)?(?:know|get|understand|remember|have (?:a|any) (?:clue|idea)|have(?! to\b)|sure|idea|clue|a clue|studied|learned|learnt|heard|seen)(?:\s+|$))+/i;
+/** What they are unsure of is whether they want the answer: "I don't know if you should", "I'm not sure I want it". */
+const unsureOfAsking = /^(?:(?:if|whether|that) \S|(?:i|you) (?:should|want|need|would)\b)/i;
+/** Everything a clear request may have in front of it. */
+const asking = /^(?:(?:please|just|ok|okay|so|and|then|but|now|actually|well|idk|sorry|honestly|(?:can|could|would|will) (?:you|u)|why don'?t you|why not|i (?:just )?(?:want|need) you to|i(?:'d| would) like you to)\s+)*$/i;
+/** Any other sign that the learner holds back, or is not sure. */
+const holdsBack = /\b(?:no|nope|nah|not|never|nothing|(?:do|did|wo|would|should)n'?t|without|avoid|stop|wait|hold|hang on|scratch|forget|cancel|nevermind|rather|instead|later|yet|until|unless|let me|try|changed my mind|hints?|clues?|spoil\w*|myself|on my own|(?:figure|work) (?:it|this|that) out|tell me (?:if|whether))\b/i;
+/** A request that hangs on something, or asks about their own answer: "if I'm wrong", "am I right". */
+const depends = /\b(?:if|whether|when|once|after|before|only|am i|is (?:it|this|that|my)|right|correct|the (?:full )?answer (?:is|was|choices|options|format))\b/i;
+/** "Just tell me" does not name what to tell, so it is clear only with nothing beside it but these. */
+const besideTellMe = /^(?:(?:please|ok|okay|so|and|but|well|sorry|honestly|idk|thanks|i give up|i'?m (?:stuck|lost)|i can'?t do (?:it|this))(?:\s+|$))*$/i;
+
+/** What may be left of "I don't know ..." beside it: the answer itself, or how to do it. "Which step I got wrong" is another thing to tell. */
+const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:this|it))|(?:how|where|what) to (?:do|start|begin|answer|solve)(?: (?:this|that|it))?)(?: at all)?)?$/i;
+
+/** What the learner's words say about being shown the answer. `yes`: a clear request, and nothing beside it that holds back.
+ * `unsure`: any no, any wish for only a hint, or a request code cannot read as clear. `unsaid`: neither. */
+function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
+	const clauses = ownWords(learnerText).replace(/[’‘]/gu, "'").split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
+		.map((clause) => clause.trim().replace(/\s+/gu, ' ').replace(/ please$/iu, '')).filter(Boolean)
+		.map((clause) => {
+			const rest = clause.replace(notKnowing, '');
+			return { unknowing: rest !== clause, rest: rest === clause ? rest : rest.replace(/(?:^|\s)yet$/iu, '') };
+		});
+	const requests = clauses.map(({ rest }) => answerRequest.exec(rest));
+	if (clauses.some(({ unknowing, rest }, index) => {
+		const request = requests[index];
+		if (unknowing && unsureOfAsking.test(rest)) return true;
+		return request ? !asking.test(rest.slice(0, request.index)) || holdsBack.test(rest.slice(request.index)) : holdsBack.test(rest);
+	})) return 'unsure';
+	const asked = requests.filter((request) => request !== null);
+	if (!asked.length) return 'unsaid';
+	if (clauses.some(({ rest }) => depends.test(rest))) return 'unsure';
+	const named = asked.some((request) => /\banswer$/iu.test(request[0]));
+	return named || clauses.every(({ unknowing, rest }, index) => requests[index] || (unknowing && notKnown.test(rest)) || besideTellMe.test(rest)) ? 'yes' : 'unsure';
+}
+
+/** Whether the answer may show without a See it card. When the learner's words leave it unsure, Socratink asks first (Jon,
+ * 2026-12-26), whatever the tutor marked: one more press is cheaper than an answer they did not want. A tutor's `requested`
+ * mark counts only when the words say nothing either way. Which written question comes next still goes by `asksForAnswer`. */
+export const allowsAnswer = (learnerText: string): boolean => saidAboutAnswer(learnerText) === 'yes';
+export const refusesAnswer = (learnerText: string): boolean => saidAboutAnswer(learnerText) === 'unsure';
+
+function ownWords(learnerText: string): string {
+	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return '';
+	return learnerText.replace(/^(```|~~~)[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm, '')
 		.split('\n').filter((line) => !line.trimStart().startsWith('>')).join('\n');
-	return answerRequest.test(own);
 }

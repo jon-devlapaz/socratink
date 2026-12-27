@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
-import { curatedFor, isCurated } from '../src/learning/curated-maps.ts';
+import { curatedFor, curatedLibrary, isCurated } from '../src/learning/curated-maps.ts';
 import { unopenedStart } from '../src/learning/step.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { curatedStartStep } from '../src/server/curated-start.ts';
@@ -28,6 +28,15 @@ test('a first message names a curated topic by a whole word, plural allowed', ()
 	assert.ok(curatedFor('Teach me utilitarianism, the Bentham kind'));
 	assert.equal(curatedFor('I want to learn how rivers form'), undefined);
 	assert.equal(curatedFor('nonrecursive grammars'), undefined, 'an alias inside another word is no match');
+});
+
+// Failure case: the library shows "Utilitarianism", and a learner who typed that name got no library room. Its aliases
+// held "utilitarian" and its authors, and a whole word does not match a longer one.
+test('every library topic opens on the name the library shows for it', () => {
+	for (const { id, topic } of curatedLibrary()) {
+		assert.equal(curatedFor(`I want to learn ${topic}.`)?.id, id, `the name "${topic}"`);
+		assert.equal(curatedFor(id.replace(/-/g, ' '))?.id, id, `the id "${id}"`);
+	}
 });
 
 test('a curated topic saves its map and opens on the first room\'s fixed question', async () => {

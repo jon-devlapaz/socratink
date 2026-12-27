@@ -28,7 +28,14 @@ export function visibleCardTools(
 ): DisplayedToolCall[] {
 	// The tutor is offered only present_question and the quiet mark_reveal. A call to any
 	// other name is the model inventing a tool; its harness error is not for the learner.
-	return calls.filter((call) => isQuestionnaireTool(call.name) && !options.questionnaire);
+	// A question that failed never shows either: its error holds the call, with choices that can give the answer away.
+	return calls.filter((call) => isQuestionnaireTool(call.name) && call.state !== 'failed' && !options.questionnaire);
+}
+
+/** Whether a question card failed, so a reply with nothing else in it owes the learner this line. */
+export const failedQuestionText = 'Socratink could not show its question. Send your message again.';
+export function questionFailed(calls: readonly DisplayedToolCall[]): boolean {
+	return calls.some((call) => isQuestionnaireTool(call.name) && call.state === 'failed');
 }
 
 export function applyToolStreamEvent(
@@ -89,7 +96,7 @@ export function toolStateLabel(state: ToolCallState): string {
 export function visibleToolOutput(call: DisplayedToolCall): string | undefined {
 	if (!call.output) return undefined;
 	if (isQuietTool(call.name)) return undefined;
-	if (isQuestionnaireTool(call.name) && call.state === 'done') return undefined;
+	if (isQuestionnaireTool(call.name)) return undefined;
 	return call.output;
 }
 
