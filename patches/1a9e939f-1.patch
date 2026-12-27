@@ -1,0 +1,35 @@
+diff --git a/src/ui/settings.tsx b/src/ui/settings.tsx
+index 5d7b69cc..7ab312e1 100644
+--- a/src/ui/settings.tsx
++++ b/src/ui/settings.tsx
+@@ -6,7 +6,7 @@ import type { mountSoundCues } from './sound-cues.ts';
+ import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
+ import { appearancePicks, chosenAppearance, setAppearance, type AppearancePick } from './theme.ts';
+ import { keepDraftsForSignIn } from './client/chat-draft.ts';
+-import { chooseTutor, chosenTutor, tutorName, tutorPickUnlocked } from './tutor-pick.ts';
++import { chooseTutor, chosenTutor, tutorName } from './tutor-pick.ts';
+ import type { Tutor } from '../config/chat-model.ts';
+ 
+ type SettingsProps = {
+@@ -138,7 +138,7 @@ function SettingsRows({ registered, tutorModels, sound, onForget }: Pick<Setting
+ 				</button>
+ 			</li>
+ 		</ul>
+-		{tutorModels && tutorPickUnlocked() && (
++		{tutorModels && (
+ 			<ul className="settings-rows" aria-label="Tutor">
+ 				<li>
+ 					<span className="settings-label" id="tutor-choice-heading">Tutor</span>
+diff --git a/src/ui/tutor-pick.ts b/src/ui/tutor-pick.ts
+index ce0590da..2958872d 100644
+--- a/src/ui/tutor-pick.ts
++++ b/src/ui/tutor-pick.ts
+@@ -14,7 +14,7 @@ export function unlockTutorPickFromUrl(search: string): void {
+ 	if (new URLSearchParams(search).get('models') === '1') writeBrowserStorage(unlockKey, '1');
+ }
+ 
+-export function tutorPickUnlocked(): boolean {
++function tutorPickUnlocked(): boolean {
+ 	return readBrowserStorage(unlockKey).value === '1';
+ }
+ 

@@ -1,0 +1,36 @@
+diff --git a/src/ui/conversation-layout.tsx b/src/ui/conversation-layout.tsx
+index 55c54a61..a507b828 100644
+--- a/src/ui/conversation-layout.tsx
++++ b/src/ui/conversation-layout.tsx
+@@ -73,9 +73,7 @@ export function ConversationLayout({ history, active, questionActive, room, disc
+ 								strokeLinejoin="round"
+ 							/>
+ 						</svg>
+-						{/* transcript.css shows one: before a room's first answer nothing is newer, there is only more below. */}
+-						<span className="jump-latest-newest"><span className="sr-only">Jump to </span>Latest</span>
+-						<span className="jump-latest-more">More below</span>
++						<span className="sr-only">Jump to </span>Latest
+ 					</Button>
+ 				</Card>
+ 				{/* After the step, so a guest with no turns left meets the sign-in card above the library (chat-gate.css). */}
+diff --git a/src/ui/transcript.css b/src/ui/transcript.css
+index 7862521d..f935052a 100644
+--- a/src/ui/transcript.css
++++ b/src/ui/transcript.css
+@@ -334,16 +334,6 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
+ 	display: none;
+ }
+ 
+-/* The key's name. A room's opening with no turn yet (pinCurrentStart in transcript-scroll.ts) has nothing newer. */
+-.jump-latest-more,
+-.active-node:has(#active-turn > .room-opening):not(:has(#active-turn > .turn)) .jump-latest-newest {
+-	display: none;
+-}
+-
+-.active-node:has(#active-turn > .room-opening):not(:has(#active-turn > .turn)) .jump-latest-more {
+-	display: inline;
+-}
+-
+ #active-turn.is-exiting {
+ 	opacity: 0;
+ 	transform: translateY(-12px);

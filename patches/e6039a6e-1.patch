@@ -1,0 +1,13 @@
+diff --git a/src/ui/transcript.css b/src/ui/transcript.css
+index 7862521d..128a92e4 100644
+--- a/src/ui/transcript.css
++++ b/src/ui/transcript.css
+@@ -30,7 +30,7 @@
+ 
+ .active-node:has(#jump-latest:not([hidden])) {
+ 	/* Latest's own height and its offset below and above, so it never covers the reply's last line. */
+-	--jump-reserve: calc(var(--key-h) + 1.3rem);
++	--jump-reserve: calc(0.65rem + 0.8rem + 0.864rem + 12px);
+ }
+ 
+ .active-scroll {

@@ -1,0 +1,16 @@
+diff --git a/src/ui/styles.css b/src/ui/styles.css
+index a48ebe0b..7dfb420d 100644
+--- a/src/ui/styles.css
++++ b/src/ui/styles.css
+@@ -228,11 +228,6 @@ p {
+ 	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+ }
+ 
+-/* Set for two frames while the page switches between Home and a conversation (snapStageBottom in chat-surface). */
+-.stage-snap .stage {
+-	transition: none;
+-}
+-
+ 
+ .stagger-item {
+ 	opacity: 0;

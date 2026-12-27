@@ -1,15 +1,13 @@
 diff --git a/src/ui/transcript-scroll.ts b/src/ui/transcript-scroll.ts
-index b8943cef..9c51627e 100644
+index b8943cef..f03bc303 100644
 --- a/src/ui/transcript-scroll.ts
 +++ b/src/ui/transcript-scroll.ts
-@@ -298,8 +298,8 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
- 				// A reload sets nothing down, and Reduce Motion keeps the plain cut.
- 				const before = deals && !reduceMotion ? placesBeforeDeal() : undefined;
- 				await mutate();
--				if (landing === 'live-edge' && !pageEnding()) followCurrentStep();
--				else pinCurrentStart(true);
-+				if (landing === 'live-edge' && !pageEnding()) followLiveEdge();
-+				else followLiveEdge();
- 				if (before) glideAboveCard(before);
- 				return;
- 			}
+@@ -123,7 +123,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
+ 			syncChrome();
+ 			return;
+ 		}
+-		const start = Math.max(floor, restOf(anchor));
++		const start = scroller.scrollHeight;
+ 		if (offerRest && start < scroller.scrollHeight - scroller.clientHeight - liveEdgePx) following = false;
+ 		withProgrammaticScroll(() => {
+ 			scroller.scrollTop = start;

@@ -8,6 +8,14 @@
 "test": ".claude/skills/verify-socratink/journeys/composer-rest.mjs (words and lead-in stay put in the frame the card is dealt)"
 },
 {
+"id": "5e61e1d8-1",
+"kind": "chrome",
+"cmds": [
+"JOURNEY composer-rest.mjs"
+],
+"test": "composer-rest: nothing jumps when the reply settles; \"a short current step rests on the writing field, Earlier steps on it\""
+},
+{
 "id": "a0742d86-1",
 "kind": "chrome",
 "cmds": [
@@ -49,24 +57,6 @@
 "test": "stream-recovery (lost send), learning-loop (lost send)"
 },
 {
-"id": "7edf3c22-1",
-"kind": "chrome",
-"cmds": [
-"node --import tsx --test --test-timeout=240000 scripts/begin.test.mjs",
-"node scripts/smoke.mjs"
-],
-"test": "a guest with no turns left meets the sign-in card on Begin, before writing anything; guest-turns-spent-gate"
-},
-{
-"id": "5e61e1d8-1",
-"kind": "chrome",
-"cmds": [
-"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs",
-"JOURNEY composer-rest.mjs"
-],
-"test": "composer-rest: nothing jumps when the reply settles; \"a short current step rests on the writing field, Earlier steps on it\""
-},
-{
 "id": "8b21fe22-1",
 "kind": "chrome",
 "cmds": [
@@ -83,20 +73,20 @@
 "test": "sign-in-browser-smoke.mjs: Send feedback heading is focused"
 },
 {
+"id": "7edf3c22-1",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "a guest with no turns left meets the sign-in card on Begin, before writing anything; guest-turns-spent-gate"
+},
+{
 "id": "b5fcf048-1",
 "kind": "chrome",
 "cmds": [
 "node scripts/smoke.mjs"
 ],
 "test": "guest-wall-question-390, guest-wall-question-1280"
-},
-{
-"id": "a80b04fd-9",
-"kind": "chrome",
-"cmds": [
-"node scripts/smoke.mjs"
-],
-"test": "ui-browser-smoke.mjs: retry-clears-streamed-attempt"
 },
 {
 "id": "a80b04fd-10",
@@ -275,6 +265,14 @@
 "test": "390, Big text: on a new learner's Home, beside its + key, a refused microphone says so in full"
 },
 {
+"id": "3a351d83-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/cross-tab.test.mjs"
+],
+"test": "scripts/cross-tab.test.mjs: an idle tab shows a turn another tab finished, without a reload (#177)"
+},
+{
 "id": "26d36ad3-12",
 "kind": "tests",
 "cmds": [
@@ -307,6 +305,14 @@
 "test": "after placement the key to start is on the screen at every size, right after the reason for that room"
 },
 {
+"id": "7f3e8bd9-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/discovery.test.mjs"
+],
+"test": "scripts/discovery.test.mjs: the menu washes the page with ink, not black, so light paper stays warm; dark keeps black"
+},
+{
 "id": "2733f020-1",
 "kind": "tests",
 "cmds": [
@@ -315,20 +321,20 @@
 "test": "POST /api/feedback > 202: a signed-in learner submits a named report"
 },
 {
+"id": "44ea1e3f-13",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/gauntlet-stage.test.mjs"
+],
+"test": "scripts/gauntlet-stage.test.mjs: the listener and the question hold still from the start through the check to the verdict, and the answer stays in view while it is checked"
+},
+{
 "id": "2005e85d-1",
 "kind": "tests",
 "cmds": [
 "node --import tsx --test --test-timeout=240000 scripts/hand-goal.test.mjs"
 ],
 "test": "scripts/hand-goal.test.mjs: the journal\u2019s handwritten mark rests too, and takes the ink of the page"
-},
-{
-"id": "26d36ad3-11",
-"kind": "tests",
-"cmds": [
-"node --import tsx --test --test-timeout=240000 scripts/home-first-due.test.mjs"
-],
-"test": "on a phone with a check due, the key to the next card is on the first screen"
 },
 {
 "id": "d802fba5-other1",
@@ -507,6 +513,22 @@
 "test": "six orbs, with Feedback built in, sit three over three on a phone and in one row on a wide screen"
 },
 {
+"id": "1c6b1096-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/questionnaire-edge.test.mjs"
+],
+"test": "scripts/questionnaire-edge.test.mjs: 375 \u00d7 667 WebKit: the scanner question shows overflow without dimming or changing the answer"
+},
+{
+"id": "32841b71-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/reload-jump.test.mjs"
+],
+"test": "scripts/reload-jump.test.mjs: a returning learner reopens a room and nothing moves as the page finishes loading"
+},
+{
 "id": "266181c8-2",
 "kind": "tests",
 "cmds": [
@@ -529,6 +551,14 @@
 "node --import tsx --test --test-timeout=240000 scripts/room-opening-reload.test.mjs"
 ],
 "test": "a room's name, can-do line and lesson start on the same edge as every later tutor line"
+},
+{
+"id": "6762f062-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/room-opening-reload.test.mjs"
+],
+"test": "scripts/room-opening-reload.test.mjs: a room taller than the view says More below, beside its words and not over them, at each size, theme and text size"
 },
 {
 "id": "c95cd60b-1",
@@ -561,6 +591,14 @@
 "node --import tsx --test --test-timeout=240000 scripts/sign-in-return.test.mjs"
 ],
 "test": "provider availability and OAuth start destinations stay unchanged"
+},
+{
+"id": "54337aeb-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/sign-in-return.test.mjs"
+],
+"test": "scripts/sign-in-return.test.mjs: guest return preserves saved conversation and session at 390px"
 },
 {
 "id": "4631fd7c-1",
@@ -635,6 +673,14 @@
 "test": "320x568: a long answer being written leaves most of the screen to the question above it"
 },
 {
+"id": "e6039a6e-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs"
+],
+"test": "scripts/tall-screen-layout.test.mjs: 756x900: after a long reply the start of the step is in view, clear of the fade"
+},
+{
 "id": "b25d11e7-1",
 "kind": "tests",
 "cmds": [
@@ -665,5 +711,13 @@
 "node --import tsx --test --test-timeout=240000 scripts/tutor-choice.test.mjs"
 ],
 "test": "scripts/tutor-choice.test.mjs: the pick names prod's tutors by name, Opus included, never by raw model id"
+},
+{
+"id": "1a9e939f-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tutor-choice.test.mjs"
+],
+"test": "scripts/tutor-choice.test.mjs: Settings offers no tutor pick, even when the server still has two tutors"
 }
 ]

@@ -1,0 +1,13 @@
+diff --git a/src/ui/menu.css b/src/ui/menu.css
+index 46262e71..3f4a62a6 100644
+--- a/src/ui/menu.css
++++ b/src/ui/menu.css
+@@ -453,8 +453,3 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
+ 	gap: var(--space-2);
+ }
+ 
+-/* The page behind the menu, Settings and Start over is washed with ink, not blacked out: in light
+-   the cream stays warm (ink at 20%, where shadcn's black at 50% turned it grey-brown). Dark keeps black. */
+-:is([data-slot='sheet-overlay'], [data-slot='dialog-overlay']) {
+-	background: var(--scrim);
+-}

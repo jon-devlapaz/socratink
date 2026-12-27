@@ -1,0 +1,62 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..46829c40 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -22,7 +22,6 @@ import {
+ 	watchChatConversationReset,
+ 	switchChatConversation,
+ 	announceChatTurnSettled,
+-	watchChatTurnSettled,
+ } from './client/conversation.ts';
+ import { checkTrayOwner } from './client/tray-owner.ts';
+ import { pageGoals, takeGoal } from './client/page-goals.ts';
+@@ -449,14 +448,6 @@ export function mountChatSurface(options: Readonly<{
+ 		draft.clear();
+ 		unwindBackSteps(() => location.reload());
+ 	}, () => { storageNotice.textContent = conversationSwitchGuidance; });
+-	// Another tab's turn settled: an idle tab shows it. A busy tab keeps its own state.
+-	let settledElsewhere = false;
+-	watchChatTurnSettled(conversation.id, async () => {
+-		settledElsewhere = true;
+-		const typing = document.activeElement === input;
+-		await restoreConversation();
+-		if (typing && !input.disabled) input.focus();
+-	});
+ 	trailToggle.addEventListener('click', () => setTrailOpen(!trailOpen));
+ 
+ 	const composerShell = requireElement<HTMLElement>('.composer-shell');
+@@ -701,7 +692,6 @@ export function mountChatSurface(options: Readonly<{
+ 
+ 	async function restoreConversation() {
+ 		if (!requests.canRestore) return;
+-		settledElsewhere = false;
+ 		let unsettled: ReturnType<typeof unsettledSubmissionFromHistory> | undefined;
+ 		requests.beginRestore();
+ 		requestState = requests.state;
+@@ -755,7 +745,6 @@ export function mountChatSurface(options: Readonly<{
+ 			await paint('restore');
+ 		} finally {
+ 			applyRequestControls(requestState);
+-			if (settledElsewhere) void restoreConversation();
+ 		}
+ 		if (unsettled) await applyRequestState(await requests.recheck(), false);
+ 	}
+diff --git a/src/ui/client/conversation.ts b/src/ui/client/conversation.ts
+index 6e5d0963..1859edc8 100644
+--- a/src/ui/client/conversation.ts
++++ b/src/ui/client/conversation.ts
+@@ -214,14 +214,6 @@ export function announceChatTurnSettled(conversationId: string) {
+ 	} catch {}
+ }
+ 
+-export function watchChatTurnSettled(conversationId: string, onSettled: () => void): () => void {
+-	const listener = (event: StorageEvent) => {
+-		if (event.key === appConfig.chatTurnSettledKey && event.newValue?.startsWith(`${conversationId}\u0000`)) onSettled();
+-	};
+-	window.addEventListener('storage', listener);
+-	return () => window.removeEventListener('storage', listener);
+-}
+-
+ export function unsettledSubmissionFromHistory(
+ 	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
+ ): { text: string; submissionId: string; cardHelp?: CardHelpAction } | undefined {

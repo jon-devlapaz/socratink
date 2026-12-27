@@ -1,0 +1,56 @@
+diff --git a/src/ui/gauntlet-page.ts b/src/ui/gauntlet-page.ts
+index e93850dc..1f92bad1 100644
+--- a/src/ui/gauntlet-page.ts
++++ b/src/ui/gauntlet-page.ts
+@@ -86,8 +86,6 @@ async function start() {
+ 	const conversation = `${user.userId}:gauntlet`;
+ 	const form = $<HTMLFormElement>('answer');
+ 	const input = $<HTMLTextAreaElement>('message');
+-	const send = $<HTMLButtonElement>('send');
+-	const lockAnswer = (locked: boolean) => { input.readOnly = locked; send.disabled = locked; };
+ 	const toggle = $<HTMLButtonElement>('dictation-toggle');
+ 	const dictation = mountDictation({ input, toggle, status: $('dictation-status'), onSendRequested: () => form.requestSubmit() });
+ 	let carry = loadCarry(key);
+@@ -219,9 +217,7 @@ async function start() {
+ 		busy = true;
+ 		dictation.stopForReview();
+ 		dictation.setEnabled(false);
+-		// The answer stays in view, as sent, while it is checked; the field lets go of focus as it did when it hid.
+-		lockAnswer(true);
+-		input.blur();
++		show('answer', false);
+ 		const box = $('result');
+ 		const checking = document.createElement('p');
+ 		checking.className = 'gauntlet-small gauntlet-checking';
+@@ -234,14 +230,13 @@ async function start() {
+ 			body: JSON.stringify({ topic, listener, again: run.retry, answer: text, ...tutorField() }),
+ 		}).then((response) => response.ok ? response.json() as Promise<{ grade?: PointGrade }> : {}).catch(() => ({}));
+ 		busy = false;
+-		lockAnswer(false);
+ 		if (!grade.grade) {
+ 			checking.classList.remove('gauntlet-checking');
+ 			checking.textContent = 'This answer could not be checked. Nothing changed. Try again.';
++			show('answer', true);
+ 			dictation.setEnabled(true);
+ 			return;
+ 		}
+-		show('answer', false);
+ 		answer(grade.grade);
+ 	});
+ 	input.addEventListener('keydown', (event) => {
+diff --git a/src/ui/gauntlet.css b/src/ui/gauntlet.css
+index 5462912c..f775362d 100644
+--- a/src/ui/gauntlet.css
++++ b/src/ui/gauntlet.css
+@@ -105,9 +105,9 @@ body.gauntlet-page {
+ 	flex: 1;
+ 	flex-direction: column;
+ 	align-items: center;
+-	justify-content: flex-start;
++	justify-content: center;
+ 	gap: var(--space-8);
+-	padding-block: max(var(--space-3), calc(50svh - 18rem)) var(--space-3); /* off-scale: sits the question near the middle of a tall screen. */
++	padding-block: var(--space-3);
+ 	text-align: center;
+ }
+ 

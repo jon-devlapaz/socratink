@@ -1,0 +1,70 @@
+diff --git a/src/ui/login-page.tsx b/src/ui/login-page.tsx
+index a6832ad0..8e04edaf 100644
+--- a/src/ui/login-page.tsx
++++ b/src/ui/login-page.tsx
+@@ -71,7 +71,6 @@ export function LoginPage() {
+ 							</a>
+ 						</Button>
+ 						<h1 id="login-title">Sign in</h1>
+-						<p className="login-reason">Sign in to keep your maps and conversations across devices.</p>
+ 					</header>
+ 
+ 					<div className="login-body" data-opening={opening || undefined}>
+@@ -134,9 +133,6 @@ export function LoginPage() {
+ 							)}
+ 							{lastUsed && <span hidden id="login-last-used">You used this last time.</span>}
+ 						</div>
+-						<Button asChild variant="link" className="login-guest">
+-							<a href="/">Keep going as a guest</a>
+-						</Button>
+ 						{/* Takes the guest link's place, off the keys, so a press leaves their labels as they were. */}
+ 						<p className="login-opening" aria-live="polite">
+ 							{opening && `Opening ${opening === 'google' ? 'Google' : 'GitHub'}…`}
+diff --git a/src/ui/login.css b/src/ui/login.css
+index 5340ec54..7bedfab6 100644
+--- a/src/ui/login.css
++++ b/src/ui/login.css
+@@ -123,16 +123,6 @@ body.login-page {
+ 	text-wrap: balance;
+ }
+ 
+-.login-reason {
+-	margin: var(--space-3) 0 0;
+-	color: var(--muted);
+-	font-family: var(--font-serif);
+-	font-size: var(--serif-sm);
+-	font-style: italic;
+-	line-height: var(--leading-normal);
+-	text-wrap: pretty;
+-}
+-
+ .login-body {
+ 	margin-top: var(--space-10);
+ 	display: flex;
+@@ -140,15 +130,6 @@ body.login-page {
+ 	gap: var(--space-4);
+ }
+ 
+-.login-guest {
+-	align-self: center;
+-	padding-inline: 0;
+-	color: var(--muted);
+-	white-space: normal;
+-	height: auto;
+-	min-height: var(--tap);
+-}
+-
+ .login-error {
+ 	margin: 0;
+ 	font-size: var(--text-sm);
+@@ -214,10 +195,6 @@ body.login-page {
+ 	pointer-events: none;
+ }
+ 
+-.login-body[data-opening] .login-guest {
+-	visibility: hidden;
+-}
+-
+ .login-opening:not(:empty) {
+ 	animation: login-tag-in 150ms var(--ease-out) both;
+ }

@@ -1,0 +1,15 @@
+diff --git a/src/ui/transcript.css b/src/ui/transcript.css
+index 7862521d..2819e18e 100644
+--- a/src/ui/transcript.css
++++ b/src/ui/transcript.css
+@@ -308,10 +308,6 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
+ 	pointer-events: none;
+ }
+ 
+-.active-scroll.is-fading-bottom + .question-overflow-cue:has(+ .jump-latest[hidden]) {
+-	display: block;
+-}
+-
+ .jump-latest {
+ 	position: absolute;
+ 	bottom: 0.65rem;
