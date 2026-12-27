@@ -20,9 +20,10 @@ export const openCard = (userId: string) => cards(userId, 'POST');
 const chatOf = (card: OneCard) => createStreamClient({ url: `${appConfig.chatAgentPath}/${encodeURIComponent(card.id)}` });
 
 /** Sends the learner's words, or a press, to the card's conversation. It names the last message this page read, and first the
- * question too, so the server refuses words written for a card that has moved on. */
-export async function sendToCard(card: OneCard, body: string): Promise<void> {
-	await chatOf(card).send({ message: { kind: 'user', body, after: card.last, ...(card.last === '' ? { shown: card.question } : {}), ...tutorField() } });
+ * question too, so the server refuses words written for a card that has moved on. Returns the new message's id. */
+export async function sendToCard(card: OneCard, body: string): Promise<string> {
+	const { submissionId } = await chatOf(card).send({ message: { kind: 'user', body, after: card.last, ...(card.last === '' ? { shown: card.question } : {}), ...tutorField() } });
+	return submissionId;
 }
 
 const replyWaitMs = 90_000;

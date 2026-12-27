@@ -11,9 +11,9 @@ const key = (card: Written) => `socratink-card-draft:${card.id}`;
  * was lost, as when the page closed first. */
 export function readCardDraft(card: Written): string {
 	try {
-		const kept = JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as { question?: unknown; words?: unknown; turns?: unknown; erased?: unknown; sent?: unknown } | null;
+		const kept = JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as { question?: unknown; words?: unknown; turns?: unknown; erased?: unknown; sent?: { words?: unknown } } | null;
 		// Words erased while their reply was on its way, and the reply came: nothing is left to keep away.
-		if (kept?.erased !== undefined && card.turns.some((turn) => turn.words === kept.sent)) removeBrowserStorage(key(card));
+		if (kept?.erased !== undefined && card.turns.some((turn) => turn.words === kept.sent?.words)) removeBrowserStorage(key(card));
 		if (kept?.question !== card.question || typeof kept.words !== 'string' || typeof kept.turns !== 'number') return '';
 		if (!card.turns.slice(kept.turns).some((turn) => turn.words === kept.words)) return kept.words;
 		removeBrowserStorage(key(card));
@@ -21,30 +21,43 @@ export function readCardDraft(card: Written): string {
 	return '';
 }
 
-type Kept = { sent?: unknown; erased?: unknown };
+/** `sent`: the words this browser last sent from this card, and their message's id once the server gave it. `erased`: the
+ * learner cleared the field when the last message this page knew was that one. */
+type Kept = { words?: unknown; sent?: { words: string; id?: string }; erased?: string };
 const read = (card: Written): Kept | undefined => {
 	try { return JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as Kept | null ?? undefined; } catch { return undefined; }
 };
 
+/** Whether the failed message on the card is the one this browser sent. By its id: the same words can be another message. Only
+ * when the receipt was lost is there no id, and then the words are all there is to go by. */
+const isSent = (card: Written, sent: Kept['sent']): boolean => sent !== undefined && (sent.id === undefined ? sent.words === card.unsent : sent.id === card.last);
+
 /** The words of a last try whose reply failed, or '' when there are none or the learner erased them here. An erasure belongs
- * to one failed message. A tab that erased the words before it heard of the failure knows only what this browser sent, so the
- * first failure with those words takes the erasure, and the same words in a later message come back. */
+ * to the message whose words were in the field: the one this page knew had failed, or the one this browser had just sent. */
 export function unsentWords(card: Written): string {
-	if (!card.unsent) return '';
 	const kept = read(card);
-	if (kept?.erased === undefined) return card.unsent;
-	if (kept.erased !== card.last && kept.sent === card.unsent) writeBrowserStorage(key(card), JSON.stringify({ erased: card.last }));
-	else if (kept.erased !== card.last) return card.unsent;
-	return '';
+	return !card.unsent || (kept?.erased !== undefined && (kept.erased === card.last || isSent(card, kept.sent))) ? '' : card.unsent;
+}
+
+/** Keeps that these words are on their way, so a tab that erases them before their reply fails can say which message it meant. */
+export function sendingDraft(card: Written, words: string): void {
+	writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length, sent: { words } }));
+}
+
+/** The server took them as message `id`. Another tab may have changed or erased the draft since. */
+export function sentDraft(card: Written, words: string, id: string): void {
+	const kept = read(card);
+	if (kept?.sent && kept.sent.id === undefined && kept.sent.words === words) writeBrowserStorage(key(card), JSON.stringify({ ...kept, sent: { words, id } }));
 }
 
 /** False when the browser would not keep it, so the page never says it did. No words is no draft, but words that were sent
  * and then erased can come back from the stored conversation, so this browser keeps that they were erased. */
-export function writeCardDraft(card: Written, words: string, sent = read(card)?.sent): boolean {
-	const more = sent === undefined ? {} : { sent };
-	if (words) return writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length, ...more }));
-	if (card.unsent) return writeBrowserStorage(key(card), JSON.stringify({ erased: card.last }));
-	if (sent !== undefined) return writeBrowserStorage(key(card), JSON.stringify({ erased: card.last, sent }));
+export function writeCardDraft(card: Written, words: string): boolean {
+	const sent = read(card)?.sent;
+	if (words) return writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length, sent }));
+	// A send with no receipt that failed is the message on this card, so its id says enough.
+	const known = card.unsent !== undefined && sent !== undefined && sent.id === undefined && isSent(card, sent);
+	if (card.unsent || sent) return writeBrowserStorage(key(card), JSON.stringify({ erased: card.last, ...(known ? {} : { sent }) }));
 	removeBrowserStorage(key(card));
 	return true;
 }

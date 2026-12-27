@@ -20,10 +20,11 @@ after(async () => { try { await browser?.close(); } finally { await server?.clos
 async function desk(t, cards) {
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 	t.after(() => context.close());
-	const api = { cards, sent: [], down: false, unknown: false, learner: 'learner', onSend: undefined, hold: undefined };
+	const api = { cards, sent: [], down: false, unknown: false, slow: undefined, nextId: '1', learner: 'learner', onSend: undefined, hold: undefined };
 	await context.route('**/api/**', async (route) => {
 		const { pathname } = new URL(route.request().url());
 		const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+		if (pathname.endsWith('/session') && api.slow) await api.slow;
 		if (pathname.endsWith('/session') && api.unknown) return route.abort();
 		if (pathname.endsWith('/session')) return json({ userId: api.learner, aliases: [], kind: 'guest' });
 		if (api.down) return route.abort();
@@ -36,7 +37,7 @@ async function desk(t, cards) {
 		if (route.request().method() !== 'POST') return route.abort();
 		api.sent.push(route.request().postDataJSON());
 		const refused = await api.onSend?.();
-		return refused === 'lost' ? route.abort() : refused ? json(refused, { moved_on: 409, gateway: 504 }[refused.error.type] ?? 403) : json({ submissionId: '1' }, 202);
+		return refused === 'lost' ? route.abort() : refused ? json(refused, { moved_on: 409, gateway: 504 }[refused.error.type] ?? 403) : json({ submissionId: api.nextId }, 202);
 	});
 	const open = async (hash = '') => {
 		const page = await context.newPage();
@@ -309,6 +310,47 @@ test('nothing of the learner shows while the page cannot tell who is signed in, 
 	await press(page, 'Look again');
 	await field(page).waitFor();
 	assert.equal(await field(page).inputValue(), '');
+});
+
+test('coming back again and again does not put off hiding the card', async (t) => {
+	const { api, open } = await desk(t, [card(1, first)]);
+	const page = await open();
+	await field(page).fill('My private words.');
+	api.slow = new Promise(() => {});
+	api.down = true;
+	for (let times = 0; times < 4; times++) {
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await page.waitForTimeout(400);
+	}
+	assert.equal(await field(page).isVisible(), false);
+});
+
+/** Two tabs on one card. The first sends `words` as message `id` and its reply fails; the second erases them before it hears. */
+async function erasedUnheard({ api, open }, id, words) {
+	const [one, two] = [await open(), await open()];
+	await field(one).fill(words);
+	await two.waitForFunction((text) => document.querySelector('#one-card-words')?.value === text, words);
+	api.nextId = id;
+	api.onSend = () => { api.cards = [card(1, first, { last: id, failed: true, unsent: words })]; };
+	await press(one, 'Send');
+	await one.getByText('Sending').waitFor({ state: 'detached' });
+	await field(two).fill('');
+	return two;
+}
+
+test('words erased from a second failed try stay erased, though the tab knows only the first', async (t) => {
+	const desked = await desk(t, [card(1, first, { last: 'old', failed: true, unsent: 'An earlier try.' })]);
+	const two = await erasedUnheard(desked, 'new', 'I take this back.');
+	await two.reload();
+	assert.equal(await field(two).inputValue(), '');
+});
+
+test('an erasure keeps to its own message, though this browser never read that message', async (t) => {
+	const desked = await desk(t, [card(1, first)]);
+	const two = await erasedUnheard(desked, '1', 'I take this back.');
+	desked.api.cards = [card(1, first, { last: '2', failed: true, unsent: 'I take this back.' })];
+	await two.reload();
+	assert.equal(await field(two).inputValue(), 'I take this back.');
 });
 
 test('words erased in a tab that has not heard the reply failed stay erased', async (t) => {

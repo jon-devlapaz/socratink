@@ -6,7 +6,7 @@ import type { CardTurn, OneCard } from '../learning/one-card.ts';
 import { formatQuestionnaireAnswers } from '../questionnaire.ts';
 import wordmark from './brand-wordmark.png';
 import { Markdown } from './chat-markdown.tsx';
-import { readCardDraft, unsentWords, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
+import { readCardDraft, sendingDraft, sentDraft, unsentWords, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
 import { needsSignIn, notTheirs, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
 import { requireElement } from './dom.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
@@ -105,14 +105,17 @@ function Visit({ onGone }: { onGone: () => void }) {
 	 * told, nothing of this learner shows. A quick answer hides nothing, so the screen does not flash. */
 	const [unsure, setUnsure] = useState(false);
 	const asking = useRef(0);
+	/** One second from the first check without an answer. Coming back again does not start it over. */
+	const deadline = useRef<number>(undefined);
 	const whose = useCallback(async () => {
 		const from = learner.current;
 		if (document.visibilityState !== 'visible' || !from) return;
 		const ask = ++asking.current;
-		const slow = setTimeout(() => { if (ask === asking.current) setUnsure(true); }, 1000);
+		deadline.current ??= window.setTimeout(() => setUnsure(true), 1000);
 		const held = await readSession();
-		clearTimeout(slow);
 		if (ask !== asking.current) return;
+		clearTimeout(deadline.current);
+		deadline.current = undefined;
 		if (held !== undefined && held?.userId !== from) onGone();
 		else setUnsure(held === undefined);
 	}, [onGone]);
@@ -137,7 +140,8 @@ function Visit({ onGone }: { onGone: () => void }) {
 		setSending({ cardId: card.id, ...(words === undefined ? {} : { words }) });
 		setDeskId(card.id);
 		try {
-			await sendToCard(card, body);
+			const id = await sendToCard(card, body);
+			if (words !== undefined) sentDraft(card, words, id);
 			if (!await refresh()) setNotice({ text: 'Your answer is sent. The reply can’t be read right now. Check your connection.', retry: true });
 		} catch (error) {
 			const stale = error instanceof ChatApiError && error.status === 409;
@@ -299,7 +303,7 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	const ready = writing && words.trim() !== '' && !tooLong;
 	const submit = () => {
 		if (!ready) return;
-		writeCardDraft(card, words, words);
+		sendingDraft(card, words);
 		onSend?.(words, words);
 	};
 	const choice = card.state === 'choosing' && !waiting ? card.choice : undefined;
