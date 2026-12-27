@@ -64,12 +64,14 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 			snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id));
 	}
 	withoutCardBesideWrittenQuestion(snapshot, hintCards);
-	const settled = new Set(snapshot.submissions.filter((entry) => entry.outcome).map((entry) => entry.id));
+	// Only once settled: a live reply only appends, so moving text while it streams would repeat it. Nor where code ends the reply
+	// on the written question (below): it ends on its one question already, and the move put a line that followed the tutor's own
+	// copy of that question inside the copy, where it stayed and showed (second review of PR 722, 2026-12-27).
+	const movable = new Set(snapshot.submissions.filter(({ outcome, step }) => outcome && !(outcome === 'completed' && writtenEnding(step))).map((entry) => entry.id));
 	for (const message of snapshot.messages) {
 		if (hintCards.has(message.submissionId)) continue;
 		if (message.role === 'assistant' && message.data?.questionnaire?.length) message.text = withoutQuestionBesideCard(message.text);
-		// Only once settled: a live reply only appends, so moving text while it streams would repeat it.
-		else if (message.role === 'assistant' && settled.has(message.submissionId)) message.text = instructionBeforeQuestion(message.text);
+		else if (message.role === 'assistant' && movable.has(message.submissionId)) message.text = instructionBeforeQuestion(message.text);
 	}
 	const projected = withRevealConsent(snapshot, consentRequired);
 	// Only for a reply that was shown: one behind a See it card is another message by now, and was no help.

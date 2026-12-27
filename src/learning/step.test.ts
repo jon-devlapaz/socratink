@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
 import { keepsRevealBack, nextStep, stepNote, withoutWordsAfterQuestion, withWrittenEnding, writtenEnding, type Step, type StepState } from './step.ts';
-import { instructionBeforeQuestion, laterHelpLine } from './learner-text.ts';
+import { laterHelpLine } from './learner-text.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
 // learner's own move, repeats on back-to-back turns, counts a hidden reveal or a
@@ -192,7 +192,7 @@ describe('withWrittenEnding', () => {
 		const told = 'alpha bravo charlie delta echo';
 		const shapes: [where: string, reply: string, running: Step, ended?: Step][] = [
 			['after the copy', `Good. ${counting.question} ${told}`, step],
-			['between its sentences', `Good. ${how} ${told} ${say} And more.`, step],
+			['between its sentences', `Good. ${how} ${told}. ${say} And more.`, step],
 			['between its sentences, the other way round', `Good.\n\nNext question:\n\n${say} ${told}. ${how}`, step],
 			['before the copy', `Good. ${told}\n\nNext question:\n\n${counting.question}`, step],
 			['beside one sentence of it', `Close. ${say} ${told}`, step],
@@ -207,7 +207,7 @@ describe('withWrittenEnding', () => {
 				for (const word of told.split(' ')) assert.ok(!shown.includes(word) || finished.includes(word), `${where}: "${word}" showed after ${sent} pieces and is not in the finished reply`);
 			}
 		}
-		assert.equal(withWrittenEnding(`Good. ${how} ${told} ${say} And more.`, step), `Good.\n\n${told}\n\n${counting.question}`, 'words between the sentences stay, above the question');
+		assert.equal(withWrittenEnding(`Good. ${how} ${told}. ${say} And more.`, step), `Good.\n\n${told}.\n\n${counting.question}`, 'words between the sentences stay, above the question');
 		assert.equal(withWrittenEnding(`Good. ${counting.question} ${told}`, step), `Good.\n\n${counting.question}`, 'words after the copy go, as before');
 	});
 
@@ -232,7 +232,7 @@ describe('withWrittenEnding', () => {
 			assert.equal(withoutWordsAfterQuestion(`Good. ${ending} alpha bravo`, step), `Good. ${ending}`, when);
 		}
 		assert.equal(withoutWordsAfterQuestion(`Good.\n\nNext question:\n\n${say} ${how} alpha bravo`, later), `Good.\n\nNext question:\n\n${say} ${how}`, 'its sentences the other way round');
-		assert.equal(withoutWordsAfterQuestion(`Good. ${how} alpha ${say} bravo`, later), `Good. ${how} alpha ${say}`, 'words between its sentences show, words after them do not');
+		assert.equal(withoutWordsAfterQuestion(`Good. ${how} Alpha. ${say} Bravo.`, later), `Good. ${how} Alpha. ${say}`, 'words between its sentences show, words after them do not');
 		// Only a first answer's reply may yet show the answered question again (withRepairAsked), so only that reply stops after a copy of it.
 		const quoted = `Close. ${open.question} alpha bravo`;
 		assert.equal(withoutWordsAfterQuestion(quoted, { ...later, repair: 'offer' }), `Close. ${open.question}`);
@@ -241,21 +241,27 @@ describe('withWrittenEnding', () => {
 		assert.equal(withoutWordsAfterQuestion(quoted, { ...later, repair: 'used' }), quoted, 'the try after a repair');
 	});
 
-	// Review of PR 722, 2026-12-27. A finished reply's short instruction is moved above its last question before code looks for
-	// the copy (learner-text.ts instructionBeforeQuestion, projection.ts), so a copy of such a question stood in another order
-	// and was read sentence by sentence. "Explain." was then found inside "explained": the feedback after that word went.
-	it('keeps the feedback whole when the written question ends on a short instruction and the tutor wrote the question too', () => {
-		const protect = { question: 'A function counts down from n to 0. Someone calls it with −3 and each call subtracts 1. Does the base case protect it? Explain.', keyIdeas: ['it never reaches 0'] };
-		const step: Step = { kind: 'room-help', roomTitle: 'Base case', open: protect };
-		const feedback = 'You explained why the folder with no folders inside ends the search, and that is the base case. Now use it here.';
-		const finished = instructionBeforeQuestion(`${feedback}\n\n${protect.question}`);
-		assert.notEqual(finished, `${feedback}\n\n${protect.question}`, 'the finished reply holds the copy with "Explain." moved');
-		assert.equal(withWrittenEnding(finished, step), `${feedback}\n\n${protect.question}`);
-		assert.equal(withoutWordsAfterQuestion(`${feedback}\n\n${protect.question} alpha bravo`, step), `${feedback}\n\n${protect.question}`, 'while it runs, the copy stands as written');
-		// The same with words of the feedback that are a whole sentence of the question (library, base rates: "Show your reasoning.").
-		const dismiss = { question: 'An employee tests positive. Should they be dismissed on this result alone? Show your reasoning.', keyIdeas: ['most positives are false'] };
-		const praise = 'Yes, 1 in 5 is right, and you show your reasoning step by step, which is what makes it easy to check.';
-		assert.equal(withWrittenEnding(instructionBeforeQuestion(`${praise}\n\n${dismiss.question}`), { kind: 'room-next', roomTitle: 'Judge the evidence', open, next: dismiss }), `${praise}\n\n${dismiss.question}`);
+	// Both reviews of PR 722, 2026-12-27: a short sentence of the question was found in the feedback before the copy, "Explain." inside
+	// "explained", so the feedback went from that word on, or stayed cut in two. The tutor is told to put an instruction before its
+	// question (chat-policy.ts), so a copy of a question that ends on one may well stand in another order.
+	it('takes for a piece of the tutor\'s copy only what stands as a sentence of its own, so the feedback stays whole', () => {
+		for (const [feedback, scene, asks, short] of [
+			['You explained why the folder with no folders inside ends the search.', 'A function counts down from n to 0. Someone calls it with −3 and each call subtracts 1.', 'Does the base case protect it?', 'Explain.'],
+			['Yes, 1 in 5 is right, and you show your reasoning step by step.', 'An employee tests positive.', 'Should they be dismissed on this result alone?', 'Show your reasoning.'],
+			['Yes. That is why the outcome counts.', 'Pulling a lever kills one person instead of five. Why would someone who judges by consequences favour this?', 'Does it matter who pulls the lever?', 'Why?'],
+		] as const) {
+			const written = { question: `${scene} ${asks} ${short}`, keyIdeas: ['the key'] };
+			const step: Step = { kind: 'room-next', roomTitle: 'Room', open, next: written };
+			for (const copy of [`${scene} ${short} ${asks}`, `${short} ${scene} ${asks}`, `**${short}** ${asks}\n\n${scene}`]) {
+				assert.equal(withWrittenEnding(`${feedback}\n\n${copy}`, step), `${feedback}\n\n${written.question}`, copy);
+				assert.equal(withoutWordsAfterQuestion(`${feedback}\n\n${copy} alpha bravo`, step), `${feedback}\n\n${copy}`, `while it runs, ${copy}`);
+			}
+			assert.equal(withWrittenEnding(`${feedback}\n\n${scene} ${asks} Alpha bravo. ${short}`, step), `${feedback}\n\nAlpha bravo.\n\n${written.question}`, 'words between its sentences stay');
+			// What the rule gives up: a sentence that runs on from other words is no piece. The tutor's words then all show, stay and count.
+			const near = `${feedback}\n\n${scene} ${asks} Please ${short.toLowerCase()} Alpha bravo.`;
+			assert.equal(withoutWordsAfterQuestion(near, step), near);
+			assert.equal(withWrittenEnding(near, step), `${near}\n\n${written.question}`);
+		}
 	});
 
 	it('ends the room in fixed words after the last written question', () => {

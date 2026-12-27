@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { instructionBeforeQuestion, laterHelpLine, practiceLabel, roomDoneLine, typedStartLead } from './learner-text.ts';
+import { laterHelpLine, practiceLabel, roomDoneLine, typedStartLead } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -245,25 +245,24 @@ function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
 const lastQuestion = 'That was the last written question of this room for today. Ask no new question. Socratink ends the room under your reply, so do not say that it is done. ';
 
 /** The same words in any quote marks, emphasis or spacing. */
-const loosely = (words: string) => new RegExp((words.match(/[\p{L}\p{N}]+/gu) ?? []).join('[^\\p{L}\\p{N}]+'), 'iu');
+const loosely = (words: string) => (words.match(/[\p{L}\p{N}]+/gu) ?? []).join('[^\\p{L}\\p{N}]+');
 
 type Stretch = [start: number, end: number];
 
 /** Where the tutor's own copy of the written question stands in its reply: each stretch of it, first to last, or none.
  * The copy may hold the question's sentences in another order (prod practice walk, 2026-12-18: "Next question:" and the
- * two sentences swapped, so the learner read the question twice). One sentence alone is not a copy: feedback may quote it.
- * A finished reply has its short closing instruction moved above its last question (projection.ts), and that moves the
- * last sentence of a copy of a question such as "... Does the base case protect it? Explain." The copy is still one piece. */
+ * two sentences swapped, so the learner read the question twice). One sentence alone is not a copy: feedback may quote it. */
 function ownCopy(text: string, ending: string): Stretch[] | undefined {
 	const find = (words: string): Stretch | undefined => {
-		const found = loosely(words).exec(text);
+		const found = new RegExp(words, 'iu').exec(text);
 		return found ? [found.index, found.index + found[0].length] : undefined;
 	};
-	const whole = find(ending) ?? find(instructionBeforeQuestion(ending));
+	const whole = find(loosely(ending));
 	if (whole) return [whole];
 	const sentences = ending.match(/[^.?!]+[.?!]+/gu)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
 	if (sentences.length < 2) return undefined;
-	const found = sentences.map(find);
+	// Each as a sentence of its own, with no word right before or after it: "Explain." is not in "You explained it well".
+	const found = sentences.map((sentence) => find(`(?<![\\p{L}\\p{N}][^\\S\\n]*)${loosely(sentence)}(?![^\\S\\n]*[\\p{L}\\p{N}])`));
 	return found.every((stretch) => stretch !== undefined) ? found.sort(([a], [b]) => a - b) : undefined;
 }
 

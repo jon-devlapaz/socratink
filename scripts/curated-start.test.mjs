@@ -5,11 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
-import { curatedFor, curatedLibrary, isCurated } from '../src/learning/curated-maps.ts';
-import { unopenedStart, withWrittenEnding } from '../src/learning/step.ts';
+import { curatedById, curatedFor, curatedLibrary, isCurated } from '../src/learning/curated-maps.ts';
+import { unopenedStart, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { curatedStartStep } from '../src/server/curated-start.ts';
+import { inputKind } from '../src/server/durable/contract.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
+import { readSnapshot } from '../src/server/durable/projection.ts';
 import { roomNextStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -261,6 +263,7 @@ for (const [where, pieces, shows, help] of [
 	['after its own copy of the next written question', ['Yes, that is right.\n\n', `**${scene} ${asks}**`, `\n\n${answersIt}`], false, false],
 	['between the sentences of its own copy of it', [`Yes, that is right.\n\n${scene}`, `\n\n${answersIt}\n\n`, asks, ' I have noted your answer.'], true, true],
 	['before its own copy of it', ['Yes, that is right.\n\n', `${answersIt}\n\n`, `${scene} ${asks}`], true, true],
+	['after its own copy of it, in one short line that reads as an instruction', ['Yes, that is right.\n\n', `${scene} ${asks}`, ' Remember that any word is spelled out from short pieces.'], false, false],
 ]) {
 	test(`what a room reply writes ${where} ${shows ? 'shows, stays and counts as help' : 'never shows, live or finished'}`, () => engineFixture({ script: ['Let us start.', { streams: pieces }, 'Yes.'], judge: () => rightTokens }, async ({ options, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
@@ -297,6 +300,43 @@ for (const [where, pieces, shows, help] of [
 		} finally { await engine.close(); await store.close(); }
 	}));
 }
+
+// Second review of PR 722, 2026-12-27: a finished reply's short closing instruction is moved above its last question (learner-text.ts
+// instructionBeforeQuestion). In a reply that code ends on the written question, the move put a line that followed the tutor's own
+// copy inside that copy. The line had been held back while the reply ran, and showed once it ended. The copy of a question that
+// ends on such an instruction ("... Explain.") broke too, and the feedback was cut inside the word "explained".
+test('a finished room reply is the feedback that showed while it ran, then the written question, whatever short line follows the tutor\'s copy', async () => {
+	const feedback = 'You explained it well, and you show your reasoning step by step.';
+	const open = { question: 'What is a token?', keyIdeas: ['a piece of text'] };
+	const shown = async (step, text, status) => (await readSnapshot({
+		conversation: async () => ({}),
+		scanEntries: async () => ({ items: [
+			{ id: 'asked', kind: inputKind, data: { requestId: 'one', step }, model: [{ role: 'user', content: [{ type: 'text', text: 'My answer.' }] }] },
+			{ id: 'replied', kind: 'model', model: [{ role: 'assistant', content: [{ type: 'text', text }] }] }] }),
+		submissionByRequest: async () => ({ id: 'one', status }),
+		findDocument: async () => undefined,
+	})).messages[1].text;
+	// Every library question that ends on an instruction, and one in four of the others: each question costs about 20 ms.
+	const questions = curatedLibrary().flatMap(({ id }) => [...curatedById(id).checks.values()].flat()).map(({ prompt, keyIdeas }) => ({ question: prompt, keyIdeas }))
+		.filter(({ question }, index) => !question.endsWith('?') || index % 4 === 0);
+	assert.ok(questions.some(({ question }) => question.endsWith('? Explain.')));
+	for (const [index, written] of questions.entries()) {
+		// The kinds of step that code ends on a question take turns.
+		const step = [
+			{ kind: 'room-start', roomTitle: 'Room', canDo: 'Do it.', move: 'ask', ...open, placed: [], next: written, repair: 'offer' },
+			{ kind: 'room-next', roomTitle: 'Room', open, next: written },
+			{ kind: 'room-help', roomTitle: 'Room', open: written },
+			{ kind: 'room-ask', roomId: 'page-1', roomTitle: 'Room', ask: written },
+		][index % 4];
+		for (const line of ['', ' Take your time.', ' Remember that it never stops.']) {
+			for (const [when, status] of [['while it runs', 'running'], ['once it ended', 'done']]) {
+				assert.equal(await shown(step, `${feedback}\n\n${written.question}${line}`, status), `${feedback}\n\n${written.question}`, `${when}, ${step.kind}: ${written.question}${line}`);
+			}
+		}
+	}
+	assert.equal(await shown({ kind: 'room-over', roomTitle: 'Room' }, 'Good.\n\nWhat is a token? Take your time.', 'done'),
+		'Good.\n\n*Practice · Not graded*\n\nTake your time. What is a token?', 'a reply that code ends on no question still ends on its own');
+});
 
 test('help that any failed or stopped opening had shown counts for the first written answer: a marked hint or an explanation at length', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
