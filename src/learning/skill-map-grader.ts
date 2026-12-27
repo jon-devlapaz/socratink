@@ -13,6 +13,9 @@ export type GradeContext = {
 	target?: { roomId: string; keyIdeas: readonly string[] };
 	/** The tutor message the learner answered. */
 	question: string; answer: string; submissionId: string; callId: string; turn: number; at: string;
+	/** The learner's answer before this one, when it was graded right and the tutor's message is the reply to it. The message
+	 * often says it back, and the grader can tell that from new help only when it reads the answer. */
+	priorRight?: string;
 	/** The learner pressed the card's I don't know. A typed "I don't know" is found from the answer itself. */
 	dontKnow?: boolean;
 	/** The learner pressed the card's Hint: a request for help, not an answer. */
@@ -29,7 +32,7 @@ export type GradeContext = {
 
 /** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
  * gradeAnswer changes how answers are judged; a test pins the prompt to this version. */
-export const graderVersion = 'grade-2026-12-11';
+export const graderVersion = 'grade-2026-12-27';
 /** Names the map drafter's prompt on the placement checks it makes, as graderVersion does for grades. */
 export const drafterVersion = 'draft-2026-12-06';
 
@@ -137,7 +140,7 @@ export function fenced(text: string): string {
 }
 
 /** `revealed`: the tutor marked its message as a reveal, so the grader also names the room that help is about. */
-export function graderPrompt(map: SkillMap, question: string, answer: string, revealed = false, target?: GradeContext['target']): string {
+export function graderPrompt(map: SkillMap, question: string, answer: string, revealed = false, target?: GradeContext['target'], priorRight?: string): string {
 	const card = answer.startsWith(questionnaireAnswerPrefix);
 	const rooms = target ? map.rooms.filter((room) => room.id === target.roomId) : map.rooms;
 	return `You grade one learner answer for a tutoring app. Reply with one JSON object and nothing else.
@@ -150,7 +153,12 @@ Grade only the opening question for this room against these key ideas. Accept eq
 ${target.keyIdeas.map((idea) => `- ${idea}`).join('\n')}
 For an unrelated response, even a correct answer to another question, reply {"skip": true}. Grade incorrect attempts and "I don't know" as attempts.` : ''}
 
-Tutor's message:
+${priorRight === undefined ? '' : `Learner's answer to an earlier question, already graded right. Use it only to judge aided. Judge result from the new answer alone:
+"""
+${fenced(priorRight)}
+"""
+
+`}Tutor's message:
 """
 ${fenced(question)}
 """
@@ -166,7 +174,7 @@ Fields:
 - roomId: ${target ? `must be "${target.roomId}".` : 'the id of the one room the answer is about.'}
 - kind: recall (states a fact or definition), explain (says why or how), apply (uses the idea on a case), predict (says what will happen), defend (argues for a choice) or teach_back (explains it as if teaching).
 - unprompted: true unless the tutor's message already named the idea the answer gives.
-- aided: true if the tutor's message gave a hint, a worked example or the answer for the new question, or explained or corrected an idea the new question asks about. Feedback that only confirms or restates what the learner already got right is not help.
+- aided: true if the tutor's message gave a hint, a worked example or the answer for the new question, or explained or corrected an idea the new question asks about. Feedback that only confirms or restates what the learner already got right is not help.${priorRight === undefined ? '' : ' An idea that the learner\'s earlier answer already states is theirs, also when the tutor says it back in other words. Anything more than that which the new question asks about is help, also when the tutor words it as what the learner said or meant.'}
 - result: correct, partial or wrong. Judge the content, not the confidence of the wording.
 ${card ? '- reasoned: true if the learner wrote reasoning for the choice and it is sound.\n' : ''}${revealed ? '- helpRoomId: the tutor marked its message as giving a hint, an example or an answer. The id of the one room that help is about, which can differ from the room of the answer.\n' : ''}- misconception: only when result is wrong or partial and a clear wrong idea shows, that idea in your own words, at most 140 characters.
 Add no other fields.`;
@@ -228,7 +236,7 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 	// A grade must not wait on the model naming a room that code already knows (run 50239509575: 5 of 5 answers to a
 	// later check after a marked hint stored no grade).
 	const revealed = marked && context.helpRoom === undefined;
-	const prompt = graderPrompt(context.map, context.question, context.answer, revealed, context.target);
+	const prompt = graderPrompt(context.map, context.question, context.answer, revealed, context.target, context.priorRight);
 	const response = context.answer.startsWith(questionnaireAnswerPrefix) ? 'card' : 'free';
 	const dontKnow = context.dontKnow === true || saysDontKnow(context.answer);
 	let problems: string[] = [];
